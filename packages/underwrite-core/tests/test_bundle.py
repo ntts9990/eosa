@@ -349,6 +349,81 @@ def test_check_manifest_uses_first_double_space_as_the_hex_path_separator() -> N
     assert findings == [(BundleReason.MANIFEST_MISMATCH, path)]
 
 
+# --- _check_manifest: a path on more than one line is a format error --------
+# Parsing the manifest as a dict kept only the LAST declaration of a path, so
+# an earlier line could claim any digest unnoticed. The planner's own (correct)
+# line stays LAST in every case below: a last-line-wins parser sees nothing wrong.
+
+
+def _layout_with_repeated_manifest_path(earlier_line: str) -> tuple[dict[str, bytes], str]:
+    """Plan one blob, then prepend one more manifest line for its path."""
+    blob = Blob(role="receipt", media_type="application/json", data=b'{"a":1}')
+    correct_hex = hashlib.sha256(blob.data).hexdigest()
+    path = f"blobs/sha256/{correct_hex}"
+    earlier_hex = "0" * 64 if earlier_line == "wrong_first" else correct_hex
+    files = dict(plan_layout([blob]))
+    repeated_line = f"{earlier_hex}  {path}\n".encode()
+    files["manifest-sha256.txt"] = repeated_line + files["manifest-sha256.txt"]
+    return files, path
+
+
+@pytest.mark.parametrize("earlier_line", ["wrong_first", "same_twice"])
+def test_verify_layout_rejects_a_manifest_path_listed_twice(earlier_line: str) -> None:
+    files, path = _layout_with_repeated_manifest_path(earlier_line)
+
+    verdict = verify_layout(files, ExpectedSet(required_roles=frozenset({"receipt"})))
+
+    assert verdict == BundleVerdict(ok=False, reasons=((BundleReason.MANIFEST_MISMATCH, path),))
+
+
+@pytest.mark.parametrize("earlier_line", ["wrong_first", "same_twice"])
+def test_check_manifest_reports_a_repeated_path_once(earlier_line: str) -> None:
+    files, path = _layout_with_repeated_manifest_path(earlier_line)
+
+    assert _check_manifest(files) == [(BundleReason.MANIFEST_MISMATCH, path)]
+
+
+def test_check_manifest_reports_a_repeated_path_absent_from_the_layout() -> None:
+    # Nothing hashes or indexes this path, so only the repeated line itself can
+    # reject it: the finding must not depend on a digest comparison.
+    blob = Blob(role="receipt", media_type="application/json", data=b'{"a":1}')
+    files = dict(plan_layout([blob]))
+    absent_path = "blobs/sha256/" + "1" * 64
+    files["manifest-sha256.txt"] += 2 * f"{'2' * 64}  {absent_path}\n".encode()
+
+    assert _check_manifest(files) == [(BundleReason.MANIFEST_MISMATCH, absent_path)]
+
+
+def test_repeated_manifest_path_keeps_every_other_manifest_finding() -> None:
+    files, path = _layout_with_repeated_manifest_path("same_twice")
+    undeclared_path = "blobs/sha256/" + "3" * 64
+    files[undeclared_path] = b"sneaked in"
+
+    findings = _check_manifest(files)
+
+    # One finding for the repeated path (not two), and the ordinary
+    # present-but-undeclared finding for the other path is not crowded out.
+    assert findings == [
+        (BundleReason.MANIFEST_MISMATCH, candidate) for candidate in sorted((path, undeclared_path))
+    ]
+
+
+def test_repeated_manifest_path_preserves_independent_findings() -> None:
+    files, path = _layout_with_repeated_manifest_path("wrong_first")
+
+    verdict = verify_layout(files, ExpectedSet(required_roles=frozenset({"receipt", "evidence"})))
+
+    # The manifest check's finding does not replace the index check's own
+    # independent finding: every check still runs and re-derives its evidence.
+    assert verdict == BundleVerdict(
+        ok=False,
+        reasons=(
+            (BundleReason.MANIFEST_MISMATCH, path),
+            (BundleReason.MISSING_ROLE, "evidence"),
+        ),
+    )
+
+
 _ROLE_POOL: tuple[str, ...] = tuple(f"role-{i}" for i in range(6))
 
 

@@ -13,7 +13,9 @@ network.
 
 What it independently re-verifies (CONTENT INTEGRITY / tamper-evidence):
   1. every blob's sha256 matches its own blobs/sha256/<hex> path and the
-     BagIt manifest (manifest-sha256.txt),
+     BagIt manifest (manifest-sha256.txt); a path listed on more than one
+     manifest line is a format error, rejected whichever digest those lines
+     carry (MANIFEST_MISMATCH for that path),
   2. index.json declares every REQUIRED role -- the required set is fixed
      by --expected-roles (default "receipt"), never read as a default FROM
      index.json itself, so dropping a blob, its manifest line, AND its
@@ -61,7 +63,7 @@ from typing import Any, Final, TypeGuard, cast
 SOURCE_DIGESTS: Final[dict[str, str]] = {
     "canonical.py": "sha256:93205ae1aec4e8efba552ba8541158a992d2b3da9f28ca409926e11ed4ffb38e",
     "chain.py": "sha256:63613689228f4f67ae4a8eac56f77c680a917478a285edca4b26aecf8ecbb55c",
-    "bundle.py": "sha256:c5a733adff571ca35fcd38ea8163d47f08157bf50b79c371d2ea5186293ef4a5",
+    "bundle.py": "sha256:1d17f0bec0d9151d38b4b3fe6ffd538ffea5726fbf40ab627675af257b0305e0",
 }
 
 
@@ -517,7 +519,9 @@ def _check_digests(files: Mapping[str, bytes]) -> list[tuple[BundleReason, str]]
 
 
 def _check_manifest(files: Mapping[str, bytes]) -> list[tuple[BundleReason, str]]:
-    """Every file but index.json/the manifest itself must be listed, digest-correct."""
+    """Every file but index.json/the manifest itself must be listed exactly
+    once, digest-correct. A path on more than one line is a format error,
+    reported for that path whichever digest the lines carry."""
     manifest_data = files.get(_MANIFEST_PATH)
     if manifest_data is None:
         return [(BundleReason.MISSING_MANIFEST, _MANIFEST_PATH)]
@@ -525,8 +529,15 @@ def _check_manifest(files: Mapping[str, bytes]) -> list[tuple[BundleReason, str]
         text = manifest_data.decode("utf-8")
     except UnicodeDecodeError:
         return [(BundleReason.MANIFEST_MISMATCH, _MANIFEST_PATH)]
-    lines = (ln.partition("  ") for ln in text.splitlines() if ln)
-    declared = {path: hexd for hexd, _, path in lines}
+    declared: dict[str, str] = {}
+    repeated: set[str] = set()
+    for line in text.splitlines():
+        if not line:
+            continue
+        hexd, _, path = line.partition("  ")
+        if path in declared:
+            repeated.add(path)
+        declared[path] = hexd
     actual = {
         path: digest_bytes(data).removeprefix("sha256:")
         for path, data in files.items()
@@ -535,7 +546,7 @@ def _check_manifest(files: Mapping[str, bytes]) -> list[tuple[BundleReason, str]
     return [
         (BundleReason.MANIFEST_MISMATCH, path)
         for path in sorted(actual.keys() | declared.keys())
-        if actual.get(path) != declared.get(path)
+        if path in repeated or actual.get(path) != declared.get(path)
     ]
 
 

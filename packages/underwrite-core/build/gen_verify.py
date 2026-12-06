@@ -50,7 +50,9 @@ network.
 
 What it independently re-verifies (CONTENT INTEGRITY / tamper-evidence):
   1. every blob's sha256 matches its own blobs/sha256/<hex> path and the
-     BagIt manifest (manifest-sha256.txt),
+     BagIt manifest (manifest-sha256.txt); a path listed on more than one
+     manifest line is a format error, rejected whichever digest those lines
+     carry (MANIFEST_MISMATCH for that path),
   2. index.json declares every REQUIRED role -- the required set is fixed
      by --expected-roles (default "receipt"), never read as a default FROM
      index.json itself, so dropping a blob, its manifest line, AND its
