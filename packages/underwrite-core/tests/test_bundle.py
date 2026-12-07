@@ -384,8 +384,11 @@ def test_check_manifest_reports_a_repeated_path_once(earlier_line: str) -> None:
 
 
 def test_check_manifest_reports_a_repeated_path_absent_from_the_layout() -> None:
-    # Nothing hashes or indexes this path, so only the repeated line itself can
-    # reject it: the finding must not depend on a digest comparison.
+    # Pins that a repeated path is reported exactly once when it is absent from
+    # the layout as well: a fix that marked a repeated path with an empty
+    # digest would let a missing file compare equal and pass. The old code
+    # rejected this case too, as declared-but-absent, so it passes on main as
+    # well; the red-then-green evidence comes from the other tests.
     blob = Blob(role="receipt", media_type="application/json", data=b'{"a":1}')
     files = dict(plan_layout([blob]))
     absent_path = "blobs/sha256/" + "1" * 64
