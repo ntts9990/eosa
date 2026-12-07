@@ -166,6 +166,34 @@ def test_one_byte_tamper_of_a_blob_is_digest_mismatch(tmp_path: Path) -> None:
     assert "DIGEST_MISMATCH" in codes
 
 
+# --- manifest path on two lines: a format error, not a last-line-wins PASS --
+
+
+@pytest.mark.parametrize("earlier_line", ["wrong_first", "same_twice"])
+def test_repeated_manifest_path_is_rejected(tmp_path: Path, earlier_line: str) -> None:
+    files = _good_bundle_files(_build_chain(_CHAIN_LEN))
+    path = next(p for p in files if p.startswith("blobs/sha256/"))
+    correct_hex = path.removeprefix("blobs/sha256/")
+    earlier_hex = "0" * 64 if earlier_line == "wrong_first" else correct_hex
+    # The planner's own (correct) line stays LAST, so a last-line-wins parser
+    # would keep only a truthful declaration and pass the bundle.
+    repeated_line = f"{earlier_hex}  {path}\n".encode()
+    files["manifest-sha256.txt"] = repeated_line + files["manifest-sha256.txt"]
+    tar_path = tmp_path / "repeated.tar"
+    _write_tar(tar_path, files)
+
+    result = _run_verify_json(tar_path, *_EXPECTED_ROLES)
+
+    assert result.returncode == 1
+    assert "Traceback" not in result.stderr
+    report = _report_of(result)
+    assert report["integrity"] == "FAIL"
+    # The bundle is otherwise clean: the repeated path is the only finding, so
+    # the chain and anchor stay verified rather than reported as unmeasured.
+    assert report["reasons"] == [["MANIFEST_MISMATCH", path]]
+    assert report["ledger_anchored"] == "anchored"
+
+
 # --- drop attack: blob + manifest line + index descriptor, together --------
 
 

@@ -256,6 +256,33 @@ def test_bundle_verify_layout_parity_on_a_one_byte_tamper() -> None:
     assert core_reason_pairs == gen_reason_pairs
 
 
+def test_bundle_verify_layout_parity_on_a_repeated_manifest_path() -> None:
+    # A path on two manifest lines is rejected with the same single finding by
+    # the package and by the inlined copy: this also fails if verify.py is not
+    # regenerated after the manifest check changes.
+    core_blob = bundle.Blob(role="receipt", media_type="application/json", data=b"hello world")
+    core_files = dict(bundle.plan_layout([core_blob]))
+    gen_blob = verify_gen.Blob(role="receipt", media_type="application/json", data=b"hello world")
+    gen_files = dict(verify_gen.plan_layout([gen_blob]))
+
+    path = next(p for p in core_files if p.startswith("blobs/sha256/"))
+    # The planner's own (correct) line stays last.
+    earlier_line = f"{'0' * 64}  {path}\n".encode()
+    core_files["manifest-sha256.txt"] = earlier_line + core_files["manifest-sha256.txt"]
+    gen_files["manifest-sha256.txt"] = earlier_line + gen_files["manifest-sha256.txt"]
+
+    core_verdict = bundle.verify_layout(core_files, bundle.ExpectedSet(frozenset({"receipt"})))
+    gen_verdict = verify_gen.verify_layout(
+        gen_files, verify_gen.ExpectedSet(frozenset({"receipt"}))
+    )
+
+    assert core_verdict.ok is False
+    assert gen_verdict.ok is False
+    core_reason_pairs = {(reason.value, detail) for reason, detail in core_verdict.reasons}
+    gen_reason_pairs = {(reason.value, detail) for reason, detail in gen_verdict.reasons}
+    assert core_reason_pairs == gen_reason_pairs == {("MANIFEST_MISMATCH", path)}
+
+
 # --- SOURCE_DIGESTS is present and well-formed (drift itself is covered by
 #     test_verify_generated_drift.py) -----------------------------------------
 
