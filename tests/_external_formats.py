@@ -8,8 +8,8 @@ from pathlib import Path
 
 from _repo_paths import repo_root
 
-from mapae.instrument.ingest.project import Source
-from mapae.instrument.ingest.transport import Codec, Ingestor
+from eosa.instrument.ingest.project import Source
+from eosa.instrument.ingest.transport import Codec, Ingestor
 
 # Directory -> (producer distribution, format namespace, capture origin).
 EXTERNAL_CAPTURES = {

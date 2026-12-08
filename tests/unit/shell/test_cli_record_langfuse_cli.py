@@ -9,16 +9,16 @@ from typing import Any, cast
 
 import pytest
 from _repo_paths import repo_root
-from mapae_core.canonical import canonical_bytes, digest_bytes
+from eosa_core.canonical import canonical_bytes, digest_bytes
 
-from mapae.cli import main
-from mapae.cli import record_capture as storage
-from mapae.cli import record_langfuse as command
-from mapae.instrument.evidence.langfuse_compat import CLI_READER
-from mapae.instrument.ingest.application import DEFAULT_MAX_BYTES
-from mapae.instrument.ingest.schema import SchemaConfigurationError
-from mapae.service import records
-from mapae.service.records import read_record, read_record_file, verify_record
+from eosa.cli import main
+from eosa.cli import record_capture as storage
+from eosa.cli import record_langfuse as command
+from eosa.instrument.evidence.langfuse_compat import CLI_READER
+from eosa.instrument.ingest.application import DEFAULT_MAX_BYTES
+from eosa.instrument.ingest.schema import SchemaConfigurationError
+from eosa.service import records
+from eosa.service.records import read_record, read_record_file, verify_record
 
 ROOT = repo_root(Path(__file__).resolve())
 FIXTURES = ROOT / "fixtures/examples/langfuse-cli"

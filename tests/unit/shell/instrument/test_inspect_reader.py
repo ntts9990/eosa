@@ -10,13 +10,13 @@ import pytest
 from _external_formats import ingestor, receive, without
 from _repo_paths import repo_root
 
-from mapae.instrument.ingest.codecs.inspect import (
+from eosa.instrument.ingest.codecs.inspect import (
     CODECS,
     InspectPayloadError,
     read_eval_log,
 )
-from mapae.instrument.ingest.project import Source
-from mapae.instrument.ingest.transport import Ingestor, UnsupportedFormat
+from eosa.instrument.ingest.project import Source
+from eosa.instrument.ingest.transport import Ingestor, UnsupportedFormat
 
 FORMAT = "inspect.eval-log"
 VERSION = "0.3.263"

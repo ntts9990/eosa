@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from mapae.cli import accept, gate_rules, measure
+from eosa.cli import accept, gate_rules, measure
 
 ACCEPT = {
     "CANDIDATE_MAX_BYTES": 65536,

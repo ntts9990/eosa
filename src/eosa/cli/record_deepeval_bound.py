@@ -1,0 +1,276 @@
+"""Capture a DeepEval TestRun and owner binding pack before bounded analysis."""
+
+from __future__ import annotations
+
+import unicodedata
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, cast
+
+from eosa_core.canonical import CanonicalizationError, canonical_bytes, digest_bytes
+
+from eosa.cli.audit_deepeval import AUTO_BOUND_HUMAN_LIMIT
+from eosa.cli.evidence import EvidenceError
+from eosa.cli.local_json import Validator
+from eosa.cli.record_capture import (
+    STORAGE_FAILURE_EXIT,
+    admit_record_response,
+    analysis_exit_code,
+    analysis_record_file,
+    finalize_captured_record,
+    render_record_response,
+    storage_validator,
+)
+from eosa.cli.records import OUTPUT_MAX_BYTES, record_error_payload
+from eosa.instrument.evidence.deepeval_binding import (
+    AUTO_PACK_SCHEMA,
+    AUTO_RESULT_SCHEMA,
+    DeepevalBindingError,
+)
+from eosa.instrument.evidence.deepeval_compat import ACCOUNTING_SCHEMA, SOURCE_FORMAT
+from eosa.instrument.ingest.deepeval_accounting import (
+    DeepevalFileError,
+    read_deepeval_file,
+)
+from eosa.instrument.ingest.deepeval_binding import (
+    audit_deepeval_bound_bytes,
+    read_pack_bytes,
+)
+from eosa.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
+from eosa.service._record_format import FormatError, record_id
+from eosa.service.records import (
+    RECORD_READ_MAX_BYTES,
+    CapturedRecordFile,
+    CapturedRecordSpec,
+    RecordError,
+)
+
+AUTO_SCHEMA = "deepeval_bound_record.v2"
+COMMAND = "records audit-deepeval"
+
+
+@dataclass(frozen=True)
+class _Contracts:
+    aggregate: Validator
+    storage: Validator
+    result: Validator
+    evidence_error: Validator
+    record_error: Validator
+    verification: Validator
+
+
+def _contracts() -> _Contracts:
+    aggregate = packaged_validator(AUTO_SCHEMA)
+    storage = storage_validator(aggregate)
+    packaged_validator(ACCOUNTING_SCHEMA)
+    packaged_validator(AUTO_PACK_SCHEMA)
+    return _Contracts(
+        cast(Validator, aggregate),
+        storage,
+        cast(Validator, packaged_validator(AUTO_RESULT_SCHEMA)),
+        cast(Validator, packaged_validator("evidence_error.v1")),
+        cast(Validator, packaged_validator("record_error.v1")),
+        cast(Validator, packaged_validator("record_verification.v1")),
+    )
+
+
+def _acquire(
+    paths: dict[str, Path],
+) -> tuple[dict[str, bytes], dict[str, object], dict[str, dict[str, object]]]:
+    captured: dict[str, bytes] = {}
+    sources: dict[str, object] = {}
+    errors: dict[str, dict[str, object]] = {}
+    for role, reader in (("bindings", read_pack_bytes), ("deepeval", read_deepeval_file)):
+        try:
+            raw = reader(paths[role])
+        except (DeepevalBindingError, DeepevalFileError) as exc:
+            if exc.code == "SCHEMA_CONFIGURATION_ERROR":
+                raise EvidenceError(exc.code, exc.reason, exc.location) from None
+            error = EvidenceError(exc.code, exc.reason, exc.location).payload
+        except Exception:
+            error = EvidenceError("INTERNAL_ERROR", "INTERNAL_ERROR").payload
+        else:
+            captured[role] = raw
+            sources[role] = {"state": "captured", "raw_hash": digest_bytes(raw), "bytes": len(raw)}
+            continue
+        sources[role] = {"state": "unavailable", "error": error}
+        errors[role] = error
+    return captured, sources, errors
+
+
+def _analyze(
+    paths: dict[str, Path],
+) -> tuple[dict[str, bytes], dict[str, object], dict[str, Any]]:
+    captured, sources, errors = _acquire(paths)
+    if errors:
+        primary = errors.get("bindings") or errors["deepeval"]
+        return captured, sources, {"state": "error", "phase": "acquisition", "error": primary}
+    try:
+        result = audit_deepeval_bound_bytes(captured["deepeval"], captured["bindings"])
+        source = cast(dict[str, Any], result["source"])
+        identity = cast(dict[str, object], source["identity"])
+        selected = cast(dict[str, object], sources["deepeval"])
+        if identity["raw_hash"] != selected["raw_hash"]:
+            raise EvidenceError("INTERNAL_ERROR", "RAW_IDENTITY_MISMATCH")
+        declaration = cast(dict[str, object], result["declaration_source"])
+        bindings = cast(dict[str, object], sources["bindings"])
+        if declaration["raw_hash"] != bindings["raw_hash"]:
+            raise EvidenceError("INTERNAL_ERROR", "RAW_IDENTITY_MISMATCH")
+        analysis: dict[str, Any] = {"state": "result", "report": result}
+    except DeepevalBindingError as exc:
+        if exc.code == "SCHEMA_CONFIGURATION_ERROR":
+            raise EvidenceError(exc.code, exc.reason, exc.location) from None
+        analysis = {
+            "state": "error",
+            "phase": "analysis",
+            "error": EvidenceError(exc.code, exc.reason, exc.location).payload,
+        }
+    except (EvidenceError, SchemaConfigurationError):
+        raise
+    except Exception:
+        analysis = {
+            "state": "error",
+            "phase": "analysis",
+            "error": EvidenceError("INTERNAL_ERROR", "INTERNAL_ERROR").payload,
+        }
+    return captured, sources, analysis
+
+
+def _files(
+    paths: dict[str, Path],
+    root: Path,
+    identifier: str,
+    captured: dict[str, bytes],
+    envelope: dict[str, Any],
+    contracts: _Contracts,
+) -> tuple[CapturedRecordFile, ...]:
+    analysis = cast(dict[str, Any], envelope["analysis"])
+    result = analysis["state"] == "result"
+    analysis_file = analysis_record_file(
+        analysis,
+        result_name="analysis/evidence_result.json",
+        result_validator=contracts.result,
+        error_validator=contracts.evidence_error,
+        max_bytes=RECORD_READ_MAX_BYTES,
+    )
+    arguments = {
+        "source_path_display": unicodedata.normalize("NFC", str(paths["deepeval"])),
+        "bindings_path_display": unicodedata.normalize("NFC", str(paths["bindings"])),
+        "root_display": unicodedata.normalize("NFC", str(root)),
+        "record_id": identifier,
+        "selection_mode": "auto",
+    }
+    if result:
+        arguments["reader_profile"] = analysis["report"]["source"]["reader_profile"]
+    invocation = {
+        "command": COMMAND,
+        "execution_mode": "in_process",
+        "arguments": arguments,
+        "sources": envelope["sources"],
+        "analysis_state": analysis["state"],
+        "analysis_exit_code": analysis_exit_code(analysis),
+        "analysis_exit_code_scope": "component_contract_not_os_process",
+        "aggregate_outcome_location": "command_output",
+    }
+    files = [
+        analysis_file,
+        CapturedRecordFile(
+            "invocation.json", "log", canonical_bytes(invocation) + b"\n", "application/json"
+        ),
+    ]
+    files[:0] = [
+        CapturedRecordFile(f"source/{role}.bin", "source", raw) for role, raw in captured.items()
+    ]
+    return tuple(files)
+
+
+def _analysis_text(analysis: dict[str, Any]) -> str:
+    if analysis["state"] == "error":
+        error = analysis["error"]
+        return f"Analysis failed during {analysis['phase']}: {error['code']} ({error['reason']})."
+    population = analysis["report"]["population"]
+    summary = (
+        f"Bound DeepEval result: {population['observed_count']} metric occurrences. "
+        "Name meanings are owner asserted; source claims remain unverified. No approval authority."
+    )
+    return summary + " " + AUTO_BOUND_HUMAN_LIMIT
+
+
+def render_human(report: dict[str, object]) -> str:
+    return render_record_response(
+        report, analysis_text=_analysis_text(cast(dict[str, Any], report["analysis"]))
+    )
+
+
+def run_record_bound_deepeval(
+    path: Path,
+    bindings: Path,
+    root: Path,
+    identifier: str,
+    *,
+    as_json: bool = True,
+) -> dict[str, object]:
+    try:
+        record_id(identifier)
+    except FormatError:
+        raise EvidenceError("USAGE_ERROR", "INVALID_ARGUMENTS_SEE_HELP") from None
+    contracts = _contracts()
+    paths = {"bindings": bindings, "deepeval": path}
+    captured, sources, analysis = _analyze(paths)
+    envelope: dict[str, Any] = {
+        "schema": AUTO_SCHEMA,
+        "command": COMMAND,
+        "sources": sources,
+        "analysis": analysis,
+        "exit_code": analysis_exit_code(analysis),
+    }
+    try:
+        files = _files(paths, root, identifier, captured, envelope, contracts)
+    except CanonicalizationError:
+        envelope["storage"] = {
+            "state": "error",
+            "error": record_error_payload(RecordError("INVALID_SPEC", "/spec/files")),
+            "published_record": None,
+        }
+        envelope["exit_code"] = STORAGE_FAILURE_EXIT
+        admit_record_response(
+            envelope,
+            aggregate_validator=contracts.aggregate,
+            storage_validator=contracts.storage,
+            identifier=identifier,
+            count=0,
+            analysis_text=_analysis_text(analysis),
+            as_json=as_json,
+            max_bytes=OUTPUT_MAX_BYTES,
+        )
+        return envelope
+    metadata = {
+        "format": SOURCE_FORMAT,
+        "analysis_state": analysis["state"],
+        "selection_mode": "auto",
+    }
+    if analysis["state"] == "result":
+        metadata["reader_profile"] = analysis["report"]["source"]["reader_profile"]
+    spec = CapturedRecordSpec(
+        record_id=identifier,
+        kind="deepeval.bound",
+        label="DeepEval bound result capture",
+        metadata=metadata,
+        links=(),
+        selection_excluded=None,
+        rerun_verification={"status": "not_performed", "reference": None},
+        provenance={"verified": False, "attestation_ref": None},
+        files=files,
+    )
+    return finalize_captured_record(
+        envelope,
+        root,
+        spec,
+        aggregate_validator=contracts.aggregate,
+        storage_validator=contracts.storage,
+        verification_validator=contracts.verification,
+        record_error_validator=contracts.record_error,
+        analysis_text=_analysis_text(analysis),
+        as_json=as_json,
+        max_bytes=OUTPUT_MAX_BYTES,
+    )

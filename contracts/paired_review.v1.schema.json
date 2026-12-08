@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:mapae:contract:paired_review.v1",
+  "$id": "urn:eosa:contract:paired_review.v1",
   "title": "paired_review.v1",
   "description": "A bounded review of declared conditions referencing an immutable paired evidence result.",
   "type": "object",

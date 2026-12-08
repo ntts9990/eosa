@@ -1,6 +1,6 @@
 name: Publish PyPI
 
-# The app pins mapae-core to its own version, so every release publishes both.
+# The app pins eosa-core to its own version, so every release publishes both.
 on:
   workflow_dispatch:
 
@@ -48,11 +48,11 @@ jobs:
           )
 
           projects = {
-              "mapae": tomllib.loads(Path("pyproject.toml").read_text())["project"],
-              "mapae-core": tomllib.loads(Path("packages/mapae-core/pyproject.toml").read_text())["project"],
+              "eosa": tomllib.loads(Path("pyproject.toml").read_text())["project"],
+              "eosa-core": tomllib.loads(Path("packages/eosa-core/pyproject.toml").read_text())["project"],
           }
           # Lockstep release: the app's core requirement names exactly this core version.
-          assert projects["mapae-core"]["version"] == projects["mapae"]["version"]
+          assert projects["eosa-core"]["version"] == projects["eosa"]["version"]
           expected = {
               f"{name.replace('-', '_')}-{project['version']}{suffix}"
               for name, project in projects.items()
@@ -62,23 +62,23 @@ jobs:
           assert {path.name for path in artifacts} == expected
           for path in artifacts:
               metadata = BytesParser().parsebytes(read_metadata_bytes(path))
-              package = "mapae-core" if path.name.startswith("mapae_core-") else "mapae"
+              package = "eosa-core" if path.name.startswith("eosa_core-") else "eosa"
               assert metadata["Name"] == package
               assert metadata["Version"] == projects[package]["version"]
               assert metadata["Requires-Python"] == projects[package]["requires-python"]
-              if package == "mapae-core":
+              if package == "eosa-core":
                   assert not metadata.get_all("Requires-Dist")
               else:
                   core_requirement = next(
-                      dependency for dependency in projects["mapae"]["dependencies"]
-                      if dependency.startswith("mapae-core")
+                      dependency for dependency in projects["eosa"]["dependencies"]
+                      if dependency.startswith("eosa-core")
                   )
                   assert core_requirement in (metadata.get_all("Requires-Dist") or [])
-          version = projects["mapae"]["version"]
+          version = projects["eosa"]["version"]
           for name in population(Path.cwd()):
               expected_bytes = check_source(Path.cwd(), name)
-              check_wheel(Path(f"dist/mapae-{version}-py3-none-any.whl"), name, expected_bytes)
-              check_sdist(Path(f"dist/mapae-{version}.tar.gz"), name, expected_bytes)
+              check_wheel(Path(f"dist/eosa-{version}-py3-none-any.whl"), name, expected_bytes)
+              check_sdist(Path(f"dist/eosa-{version}.tar.gz"), name, expected_bytes)
           PY
       - name: Smoke the exact distributions to publish outside the checkout
         run: uv run --frozen --no-sync python scripts/smoke_wheels.py --dist dist
@@ -107,6 +107,6 @@ jobs:
         with:
           version: "0.12.5"
       - name: Publish core first
-        run: uv publish --no-config --trusted-publishing always --check-url https://pypi.org/simple/ dist/mapae_core-*.whl dist/mapae_core-*.tar.gz
+        run: uv publish --no-config --trusted-publishing always --check-url https://pypi.org/simple/ dist/eosa_core-*.whl dist/eosa_core-*.tar.gz
       - name: Publish application after the core succeeds
-        run: uv publish --no-config --trusted-publishing always --check-url https://pypi.org/simple/ dist/mapae-*.whl dist/mapae-*.tar.gz
+        run: uv publish --no-config --trusted-publishing always --check-url https://pypi.org/simple/ dist/eosa-*.whl dist/eosa-*.tar.gz

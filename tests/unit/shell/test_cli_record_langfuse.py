@@ -7,14 +7,14 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from mapae_core.canonical import canonical_bytes, digest_bytes
+from eosa_core.canonical import canonical_bytes, digest_bytes
 
-from mapae.cli import record_capture as storage
-from mapae.cli import record_langfuse as command
-from mapae.cli import records as record_cli
-from mapae.instrument.ingest import langfuse_accounting as adapter
-from mapae.instrument.ingest.schema import SchemaConfigurationError
-from mapae.service import records
+from eosa.cli import record_capture as storage
+from eosa.cli import record_langfuse as command
+from eosa.cli import records as record_cli
+from eosa.instrument.ingest import langfuse_accounting as adapter
+from eosa.instrument.ingest.schema import SchemaConfigurationError
+from eosa.service import records
 
 ANALYSIS_ERROR_EXIT = 2
 STORAGE_ERROR_EXIT = 3

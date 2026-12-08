@@ -9,12 +9,12 @@ from typing import Any, cast
 
 import pytest
 from _repo_paths import repo_root
-from mapae_core.canonical import canonical_bytes
+from eosa_core.canonical import canonical_bytes
 
-from mapae.cli import measure, measurement_flow, record_measure, replay_measure
-from mapae.cli.main import main
-from mapae.instrument.ingest.schema import SchemaConfigurationError
-from mapae.service import records
+from eosa.cli import measure, measurement_flow, record_measure, replay_measure
+from eosa.cli.main import main
+from eosa.instrument.ingest.schema import SchemaConfigurationError
+from eosa.service import records
 
 REFUSAL_EXIT = 2
 

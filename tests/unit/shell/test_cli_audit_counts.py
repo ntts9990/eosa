@@ -12,16 +12,16 @@ from typing import Any
 import pytest
 from _inspection_cases import case, update
 from _repo_paths import repo_root
+from eosa_core.canonical import canonical_bytes, digest_bytes
 from jsonschema import Draft202012Validator
-from mapae_core.canonical import canonical_bytes, digest_bytes
 
-from mapae.cli import audit_counts
-from mapae.cli.evidence import run_cli
-from mapae.instrument.evidence.accounting import ROW_LIMIT
-from mapae.instrument.evidence.promptfoo_compat import ACCOUNTING_SCHEMA, LIMITATIONS
-from mapae.instrument.ingest import accounting as accounting_adapter
-from mapae.instrument.ingest import inspection
-from mapae.instrument.ingest.accounting import audit_case
+from eosa.cli import audit_counts
+from eosa.cli.evidence import run_cli
+from eosa.instrument.evidence.accounting import ROW_LIMIT
+from eosa.instrument.evidence.promptfoo_compat import ACCOUNTING_SCHEMA, LIMITATIONS
+from eosa.instrument.ingest import accounting as accounting_adapter
+from eosa.instrument.ingest import inspection
+from eosa.instrument.ingest.accounting import audit_case
 
 ROOT = repo_root(Path(__file__).resolve())
 GOLDEN = ROOT / "fixtures/golden/external/promptfoo/results.json"
@@ -248,7 +248,7 @@ def test_public_cli_handles_synthetic_task_cards_without_claiming_approval(
 ) -> None:
     manifest = ROOT / "fixtures/examples/evidence" / f"synthetic-promptfoo-{name}.case.json"
     completed = subprocess.run(
-        [sys.executable, "-m", "mapae.cli.main", "audit-counts", str(manifest), "--json"],
+        [sys.executable, "-m", "eosa.cli.main", "audit-counts", str(manifest), "--json"],
         cwd=ROOT,
         capture_output=True,
         text=True,
@@ -328,7 +328,7 @@ def test_unsafe_artifact_entry_is_refused_without_hang(tmp_path: Path, kind: str
         [
             sys.executable,
             "-c",
-            "from mapae.cli.audit_counts import main; import sys; "
+            "from eosa.cli.audit_counts import main; import sys; "
             "sys.exit(main(sys.argv[1:]))",
             str(path),
             "--json",
@@ -492,7 +492,7 @@ def test_counting_uses_one_inspected_buffer_after_artifact_replacement(
 def test_current_schema_failure_precedes_manifest_acquisition(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from mapae.instrument.ingest.schema import SchemaConfigurationError
+    from eosa.instrument.ingest.schema import SchemaConfigurationError
 
     def broken(_: str) -> Any:
         raise SchemaConfigurationError("PRIVATE_SCHEMA_DETAIL")

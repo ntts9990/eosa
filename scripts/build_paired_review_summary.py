@@ -75,7 +75,7 @@ def build_schema() -> dict[str, Any]:
     }
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "urn:mapae:contract:paired_review_summary.v1",
+        "$id": "urn:eosa:contract:paired_review_summary.v1",
         "title": "paired_review_summary.v1",
         "description": (
             "Content-minimized summary of one exact paired review; declared strings "

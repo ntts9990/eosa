@@ -12,9 +12,9 @@ from typing import Any, Protocol, cast
 import pytest
 from jsonschema import Draft202012Validator, ValidationError
 
-from mapae.cli.measure import OBSERVATION_MAX_BYTES, POLICY_MAX_BYTES
-from mapae.cli.records import record_error_payload
-from mapae.service.records import RecordError
+from eosa.cli.measure import OBSERVATION_MAX_BYTES, POLICY_MAX_BYTES
+from eosa.cli.records import record_error_payload
+from eosa.service.records import RecordError
 
 ROOT = Path(__file__).resolve().parents[2]
 NAME = "measurement_record.v1.schema.json"
@@ -98,7 +98,7 @@ def test_generated_contract_and_packaged_asset_are_current() -> None:
     subprocess.run(
         [sys.executable, "scripts/build_measurement_record.py", "--check"], cwd=ROOT, check=True
     )
-    packaged = ROOT / "src/mapae/_contracts" / NAME
+    packaged = ROOT / "src/eosa/_contracts" / NAME
     assert packaged.is_symlink()
     assert packaged.readlink() == Path("../../../contracts") / NAME
     assert packaged.read_bytes() == (ROOT / "contracts" / NAME).read_bytes()

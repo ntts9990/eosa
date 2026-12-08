@@ -13,13 +13,13 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Literal, cast
 
-from mapae_core.canonical import canonical_bytes, digest_bytes
+from eosa_core.canonical import canonical_bytes, digest_bytes
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SUITE = ROOT / "fixtures/agent-surface/selection-intents.v1.json"
 CATALOG_SNAPSHOT = ROOT / "fixtures/agent-surface/tool-catalog-seven.v1.json"
 CATALOG_SCHEMA = "underwrite.agent_surface_catalog_snapshot.v1"
-CATALOG_DIGEST = "sha256:900f28b8bbe6df1c058c81c0567fa999b4351e8e4d084154787a51dcacaa9f6e"
+CATALOG_DIGEST = "sha256:cfb30004124297368fbe68ba79fd3dbb6be43e5d038880c8d6644cc60eb0adf3"
 SUITE_SCHEMA = "underwrite.agent_surface_selection_suite.v1"
 TRIAL_SCHEMA = "underwrite.agent_surface_selection_trial.v1"
 REPORT_SCHEMA = "underwrite.agent_surface_selection_score.v1"

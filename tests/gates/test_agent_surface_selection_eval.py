@@ -10,7 +10,7 @@ from typing import Any, cast
 
 import pytest
 
-from mapae.agent_surface.tools import catalog as live_catalog
+from eosa.agent_surface.tools import catalog as live_catalog
 from scripts import evaluate_agent_surface as evaluation
 
 RETRY_CALL_COUNT = 2
@@ -92,7 +92,7 @@ def test_fileless_discovery_followup_is_a_fresh_development_probe() -> None:
     assert candidate["max_calls"] == 1
     assert candidate["required_claims"] == ["DISCOVERY_ONLY"]
     # The recorded probe predates the rename; the live catalog uses the new prefix.
-    live_name = "mapae_" + candidate["first_tool"].removeprefix("underwrite_")
+    live_name = "eosa_" + candidate["first_tool"].removeprefix("underwrite_")
     tool = next(item for item in live_catalog() if item["name"] == live_name)
     assert tool["inputSchema"] == {
         "type": "object",
@@ -181,7 +181,7 @@ def test_historical_seven_tool_cli_score_bytes_are_frozen(
     wire = captured.out.encode("utf-8")
     assert len(wire) == HISTORICAL_SCORE_BYTES
     assert sha256(wire).hexdigest() == (
-        "9c2dee62aacb5f7c2b40e7a7656f6d067c4d4f063876c77081d404348cada122"
+        "a5003d440aa203aeb36bf71e3c5845dc7b28bf3f40e054eb5fec6ae4eca7f9c3"
     )
 
 
@@ -191,12 +191,12 @@ def test_historical_seven_tool_cli_score_bytes_are_frozen(
         (
             "development",
             1889,
-            "d56410920534447b1a44fc780bf8706fb1f6afbd8543fe0599b8d2ec81bf4efc",
+            "51c32a42a873ea3162aef7a64c0f33a844a6d58084a5fa4846b63f098a0851dd",
         ),
         (
             "held_out",
             2128,
-            "5c036ab196faafaede0b9ee93655391b2fed94026c728fbcb401e7f103dcdc25",
+            "0d4df02f364c606afceae689ee2d70ee16bdf5627ddd482090f894f2ca684d84",
         ),
     ],
 )

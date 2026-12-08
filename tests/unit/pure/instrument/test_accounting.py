@@ -5,9 +5,9 @@ from __future__ import annotations
 import math
 
 import pytest
-from mapae_core.canonical import SAFE_INT_MAX
+from eosa_core.canonical import SAFE_INT_MAX
 
-from mapae.instrument.evidence.accounting import (
+from eosa.instrument.evidence.accounting import (
     ROW_LIMIT,
     AccountingError,
     audit_promptfoo,

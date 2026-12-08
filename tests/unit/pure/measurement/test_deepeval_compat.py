@@ -9,7 +9,7 @@ from typing import Any, cast
 
 import pytest
 
-from mapae.instrument.evidence.deepeval_accounting import (
+from eosa.instrument.evidence.deepeval_accounting import (
     MAX_CASES,
     MAX_METRICS,
     RULE_PROFILE,
@@ -17,7 +17,7 @@ from mapae.instrument.evidence.deepeval_accounting import (
     DeepevalAccountingError,
     account_deepeval,
 )
-from mapae.instrument.evidence.deepeval_compat import (
+from eosa.instrument.evidence.deepeval_compat import (
     EMPTY_LIMITATION,
     FLAKY_READER,
     NO_FLAKY_READER,
@@ -25,7 +25,7 @@ from mapae.instrument.evidence.deepeval_compat import (
     account_deepeval_compatible,
     index_deepeval_compatible,
 )
-from mapae.instrument.evidence.deepeval_trace import index_deepeval_trace
+from eosa.instrument.evidence.deepeval_trace import index_deepeval_trace
 
 ROOT = Path("fixtures/golden/external")
 OLD = ROOT / "deepeval/test_run_20260914_132634.json"

@@ -11,10 +11,10 @@ from pathlib import Path
 
 import pytest
 
-from mapae.cli import commands
-from mapae.fleet import pins
-from mapae.fleet._pin_storage import PinError
-from mapae.instrument.ingest.schema import packaged_validator
+from eosa.cli import commands
+from eosa.fleet import pins
+from eosa.fleet._pin_storage import PinError
+from eosa.instrument.ingest.schema import packaged_validator
 
 SMALL_BLOB_LIMIT = 10
 NONZERO_EXIT = 17

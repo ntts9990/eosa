@@ -1,4 +1,4 @@
-"""Pinned synthetic C55 projection against Mapae's installed common result."""
+"""Pinned synthetic C55 projection against Eosa's installed common result."""
 
 from __future__ import annotations
 
@@ -9,13 +9,13 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from eosa_core.canonical import digest_bytes
 from jsonschema.exceptions import ValidationError
-from mapae_core.canonical import digest_bytes
 
-from mapae.cli.inspect_result import inspect_result_file
-from mapae.cli.local_json import Validator
-from mapae.instrument.evidence.common_result import check_result_invariants
-from mapae.instrument.ingest.schema import packaged_validator
+from eosa.cli.inspect_result import inspect_result_file
+from eosa.cli.local_json import Validator
+from eosa.instrument.evidence.common_result import check_result_invariants
+from eosa.instrument.ingest.schema import packaged_validator
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "fixtures/conformance/goppi-c55-common"
@@ -121,18 +121,22 @@ def test_pinned_public_members_have_exact_bytes() -> None:
         assert _identity_matches(name, (FIXTURE / name).read_bytes()), name
 
 
-def test_every_member_is_source_bytes_named_by_the_source_manifest() -> None:
-    """No member is replaced locally, so Goppi's own listings name the pinned bytes."""
+def test_only_the_declared_member_was_replaced_and_source_members_agree() -> None:
+    """A local replacement is explicit; the untouched Goppi members still name its source."""
     pins = _document("pins.json")["members"]
-    for name, pin in pins.items():
-        assert (sorted(pin), pin["origin"]) == (["bytes", "origin", "sha256"], "source_commit"), (
-            name
-        )
+    replaced = {name for name, pin in pins.items() if pin["origin"] == "local_replacement"}
+    assert replaced == {"ume1-schema.json"}
+    assert {pin["origin"] for pin in pins.values()} == {"source_commit", "local_replacement"}
+    replacement = pins["ume1-schema.json"]
+    source = (replacement["source_bytes"], replacement["source_sha256"])
+    assert source != (replacement["bytes"], replacement["sha256"])
     manifest = {item["path"]: item for item in _document("manifest.json")["files"]}
     assert tuple(manifest) == MEMBERS[:-1]
     for name, item in manifest.items():
-        assert (item["bytes"], item["sha256"]) == (pins[name]["bytes"], pins[name]["sha256"]), name
-    assert _document("schema.json")["ume1"]["sha256"] == pins["ume1-schema.json"]["sha256"]
+        listed = (item["bytes"], item["sha256"])
+        pin = pins[name]
+        assert listed == (source if name in replaced else (pin["bytes"], pin["sha256"])), name
+    assert _document("schema.json")["ume1"]["sha256"] == replacement["source_sha256"]
 
 
 def test_selected_result_obeys_installed_contract_and_c55_source_meanings() -> None:

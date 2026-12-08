@@ -12,7 +12,7 @@ from typing import BinaryIO
 import pytest
 from _repo_paths import repo_root
 
-from mapae.agent_surface import server
+from eosa.agent_surface import server
 
 ROOT = repo_root(Path(__file__).resolve())
 PROJECT_VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"][
@@ -27,7 +27,7 @@ def _stdio(raw: BinaryIO) -> io.TextIOWrapper:
 
 def _cli(*arguments: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, "-m", "mapae.cli.main", *arguments],
+        [sys.executable, "-m", "eosa.cli.main", *arguments],
         cwd=ROOT,
         capture_output=True,
         text=True,
@@ -47,7 +47,7 @@ def test_cli_version_prints_the_package_version() -> None:
     result = _cli("--version")
     assert (result.returncode, result.stdout, result.stderr) == (
         0,
-        f"mapae {PROJECT_VERSION}\n",
+        f"eosa {PROJECT_VERSION}\n",
         "",
     )
 
@@ -60,6 +60,13 @@ def test_cli_help_uses_user_terms_for_goppi_inputs() -> None:
     assert "Goppi exchange" in result.stdout
 
 
+def test_handoff_help_names_the_handoff_without_a_stage_label() -> None:
+    result = _cli("review-handoff", "--help")
+    assert result.returncode == 0
+    assert "P7" not in result.stdout
+    assert "Goppi paired regrade handoff" in " ".join(result.stdout.split())
+
+
 @pytest.mark.parametrize("flag", ["--help", "-h"])
 def test_mcp_help_exits_without_serving(
     flag: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
@@ -68,7 +75,7 @@ def test_mcp_help_exits_without_serving(
     assert server.main([flag]) == 0
     captured = capsys.readouterr()
     assert captured.out == server.USAGE
-    assert captured.out.startswith("usage: mapae-mcp ")
+    assert captured.out.startswith("usage: eosa-mcp ")
     assert captured.err == ""
 
 
@@ -77,7 +84,7 @@ def test_mcp_version_exits_without_serving(
 ) -> None:
     _unreadable_stdin(monkeypatch)
     assert server.main(["--version"]) == 0
-    assert capsys.readouterr() == (f"mapae-mcp {PROJECT_VERSION}\n", "")
+    assert capsys.readouterr() == (f"eosa-mcp {PROJECT_VERSION}\n", "")
 
 
 @pytest.mark.parametrize("arguments", [["--verbose"], ["--help", "--version"], ["serve"]])

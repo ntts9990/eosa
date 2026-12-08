@@ -8,9 +8,9 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from mapae_core.canonical import digest_bytes
+from eosa_core.canonical import digest_bytes
 
-from mapae.instrument.evidence.c55_selected import (
+from eosa.instrument.evidence.c55_selected import (
     C55SelectedError,
     validate_selected_c55_projection,
 )

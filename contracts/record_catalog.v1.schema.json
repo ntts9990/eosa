@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:mapae:contract:record_catalog.v1",
+  "$id": "urn:eosa:contract:record_catalog.v1",
   "title": "record_catalog.v1",
   "description": "Deterministic derived listing of complete records and unpublished captures.",
   "type": "object",

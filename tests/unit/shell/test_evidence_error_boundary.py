@@ -6,10 +6,10 @@ import argparse
 from pathlib import Path
 
 import pytest
-from mapae_core.canonical import canonical_bytes
+from eosa_core.canonical import canonical_bytes
 
-from mapae.cli import audit_deepeval, audit_promptfoo
-from mapae.cli.evidence import EvidenceError, output_limit_error, run_cli
+from eosa.cli import audit_deepeval, audit_promptfoo
+from eosa.cli.evidence import EvidenceError, output_limit_error, run_cli
 
 
 def test_existing_finite_error_keeps_exact_payload_bytes() -> None:

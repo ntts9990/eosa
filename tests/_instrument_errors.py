@@ -1,17 +1,17 @@
 """Expected diagnostic examples shared across library and CLI boundary tests."""
 
-from mapae.instrument.ingest.application import UsageError
-from mapae.instrument.ingest.codecs.deepeval import DeepevalPayloadError
-from mapae.instrument.ingest.codecs.evidence_bundle import EvidenceBundlePayloadError
-from mapae.instrument.ingest.codecs.inspect import InspectPayloadError
-from mapae.instrument.ingest.codecs.langfuse import LangfusePayloadError
-from mapae.instrument.ingest.codecs.openinference import OpenInferencePayloadError
-from mapae.instrument.ingest.codecs.otlp_json import OtlpJsonPayloadError
-from mapae.instrument.ingest.codecs.promptfoo import PromptfooPayloadError
-from mapae.instrument.ingest.formats import CodecConfigurationError
-from mapae.instrument.ingest.project import ProjectionError, SourceError
-from mapae.instrument.ingest.schema import ObservationValidationError, SchemaConfigurationError
-from mapae.instrument.ingest.transport import DecodeError, TransportError, UnsupportedFormat
+from eosa.instrument.ingest.application import UsageError
+from eosa.instrument.ingest.codecs.deepeval import DeepevalPayloadError
+from eosa.instrument.ingest.codecs.evidence_bundle import EvidenceBundlePayloadError
+from eosa.instrument.ingest.codecs.inspect import InspectPayloadError
+from eosa.instrument.ingest.codecs.langfuse import LangfusePayloadError
+from eosa.instrument.ingest.codecs.openinference import OpenInferencePayloadError
+from eosa.instrument.ingest.codecs.otlp_json import OtlpJsonPayloadError
+from eosa.instrument.ingest.codecs.promptfoo import PromptfooPayloadError
+from eosa.instrument.ingest.formats import CodecConfigurationError
+from eosa.instrument.ingest.project import ProjectionError, SourceError
+from eosa.instrument.ingest.schema import ObservationValidationError, SchemaConfigurationError
+from eosa.instrument.ingest.transport import DecodeError, TransportError, UnsupportedFormat
 
 ERROR_CASES: list[tuple[Exception, str, str, int]] = [
     (UsageError("INVALID_ARGUMENTS_SEE_HELP"), "USAGE_ERROR", "INVALID_ARGUMENTS_SEE_HELP", 2),

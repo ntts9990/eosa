@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:mapae:contract:record_verification.v1",
+  "$id": "urn:eosa:contract:record_verification.v1",
   "title": "record_verification.v1",
   "description": "Stored-byte and direct-link integrity findings; valid false is result data, not invocation failure.",
   "type": "object",

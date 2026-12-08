@@ -13,12 +13,12 @@ from types import TracebackType
 from typing import Protocol, Self, cast
 
 import pytest
+from eosa_core.canonical import canonical_bytes, digest_bytes
 from jsonschema import Draft202012Validator
-from mapae_core.canonical import canonical_bytes, digest_bytes
 
-from mapae._fileio import TransportError
-from mapae.service import _record_format, records
-from mapae.service.records import RecordError
+from eosa._fileio import TransportError
+from eosa.service import _record_format, records
+from eosa.service.records import RecordError
 
 PRIVATE_DIR_MODE = 0o700
 PRIVATE_FILE_MODE = 0o600

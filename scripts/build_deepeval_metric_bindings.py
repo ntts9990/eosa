@@ -12,8 +12,8 @@ else:
     from _record_schema import schema_main
     from _schema_compose import embed_contracts, object_schema, reference
 
-from mapae.instrument.evidence.deepeval_binding import AUTO_PACK_SCHEMA
-from mapae.instrument.evidence.deepeval_compat import SOURCE_FORMAT
+from eosa.instrument.evidence.deepeval_binding import AUTO_PACK_SCHEMA
+from eosa.instrument.evidence.deepeval_compat import SOURCE_FORMAT
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / f"contracts/{AUTO_PACK_SCHEMA}.schema.json"
@@ -23,7 +23,7 @@ def build_schema() -> dict[str, Any]:
     definitions, _ = embed_contracts(ROOT, ("metric_definition",))
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "urn:mapae:contract:" + AUTO_PACK_SCHEMA,
+        "$id": "urn:eosa:contract:" + AUTO_PACK_SCHEMA,
         "title": AUTO_PACK_SCHEMA,
         "description": (
             "Version-neutral owner-asserted metric-name meanings for supplied ordinary "

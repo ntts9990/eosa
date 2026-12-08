@@ -1,11 +1,11 @@
 <div align="center">
 
-<h1>mapae</h1>
+<h1>eosa</h1>
 
-**goppi holds the reins. mapae checks the books.**
+**goppi holds the reins. eosa audits the ride.**
 
-*mapae* (마패, "MAH-pae"): the token of a Joseon royal inspector, who did not take reports on
-trust but checked the ledgers in person. Formerly published as `underwrite`.
+*eosa* (어사, "EO-sa"): a Joseon secret royal inspector (암행어사), the official who did not
+take reports on trust but looked into them in person. Formerly published as `underwrite`.
 
 ### The eval finished. What can you actually claim?
 
@@ -13,46 +13,46 @@ Know what supported eval files establish, what is missing, and what to check nex
 
 **Agent-ready local CLI · Typed JSON · No network service or model calls**
 
-[![CI](https://github.com/ntts9990/mapae/actions/workflows/ci.yml/badge.svg)](https://github.com/ntts9990/mapae/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/mapae)](https://pypi.org/project/mapae/)
-[![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-blue)](https://pypi.org/project/mapae/)
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](https://github.com/ntts9990/mapae/blob/main/LICENSE)
+[![CI](https://github.com/ntts9990/eosa/actions/workflows/ci.yml/badge.svg)](https://github.com/ntts9990/eosa/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/eosa)](https://pypi.org/project/eosa/)
+[![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-blue)](https://pypi.org/project/eosa/)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](https://github.com/ntts9990/eosa/blob/main/LICENSE)
 
 **[Try it](#quickstart)** · [Use with an agent](#agent-use) · [Supported formats](#supported-formats) · [Docs](#documentation)
 
-**English** · [한국어](https://github.com/ntts9990/mapae/blob/main/README.ko.md)
+**English** · [한국어](https://github.com/ntts9990/eosa/blob/main/README.ko.md)
 
 </div>
 
 **A concrete example:** a Promptfoo export reports three results, including one
-failure, but supplies only two rows and no failure row. Mapae reports the
+failure, but supplies only two rows and no failure row. Eosa reports the
 mismatch and keeps its cause unknown. This guide then asks you to check the
 original run record and planned case inventory. Your coding agent can use the
 JSON finding and limits to investigate;
 selected inputs and the result can also be kept together for later review.
 
-Mapae reads supported completed local files from evaluation tools. It does
+Eosa reads supported completed local files from evaluation tools. It does
 not rerun evaluations, independently prove a producer's verdict, or assign one
 quality score across tools. No Docker, dashboard, or provider credentials are
 needed to inspect supported files.
 
-We are developing Mapae as an **optional first-party evidence-review
+We are developing Eosa as an **optional first-party evidence-review
 companion to Goppi**. Goppi owns evaluation execution, export, and native
-offline verification; Mapae reads completed exports to describe supported
+offline verification; Eosa reads completed exports to describe supported
 comparisons, missing evidence, and next checks. They remain separate CLI
-packages, and Mapae also reads Promptfoo, DeepEval, Langfuse, and other
+packages, and Eosa also reads Promptfoo, DeepEval, Langfuse, and other
 supported files. This relationship does not authenticate a producer or turn a
 source verdict into independent truth. The Goppi handoff currently requires a
 compatible local source build; the public Goppi npm `0.0.1` lacks the commands.
 
 > [!NOTE]
-> **This guide targets `mapae==0.0.2`**, the first release under the new name. Version
+> **This guide targets `eosa==0.0.2`**, the first release under the new name. Version
 > numbers from 0.0.1 to 0.2.0 below refer to releases published as `underwrite`.
 > [Install the CLI](#installed-package--002)
 > for automatic input handling, focused evidence views and retained trajectory review.
 > A [source checkout](#development-checkout--current-main) is optional for repository
 > examples and development. Use `capabilities --json` to confirm the installed routes.
-> Moving from `underwrite` 0.2.0 or earlier? Read the [migration guide](https://github.com/ntts9990/mapae/blob/main/MIGRATION.md).
+> Moving from `underwrite` 0.2.0 or earlier? Read the [migration guide](https://github.com/ntts9990/eosa/blob/main/MIGRATION.md).
 > The older `0.0.1` has a separate pin-manifest caution; see [Install](#install).
 
 ## Quickstart
@@ -65,20 +65,20 @@ require Unix/POSIX file APIs, including for ordinary artifact reads.
 ### Installed package · 0.0.2
 
 **1. Install and check a file.** The app-only install resolves a compatible
-`mapae-core` automatically. Download the public synthetic example; no
+`eosa-core` automatically. Download the public synthetic example; no
 checkout or API key is needed:
 
 ```sh
-uv tool install 'mapae==0.0.2'
-mapae capabilities --json
+uv tool install 'eosa==0.0.2'
+eosa capabilities --json
 example_dir=$(mktemp -d)
 curl -fsSLo "$example_dir/promptfoo.json" \
-  https://raw.githubusercontent.com/ntts9990/mapae/cb913d39bce628b93dcd3b06fcc4ce36f9dc66af/fixtures/examples/evidence/synthetic-promptfoo-count-mismatch.json
-mapae audit-promptfoo "$example_dir/promptfoo.json" --json
+  https://raw.githubusercontent.com/ntts9990/eosa/cb913d39bce628b93dcd3b06fcc4ce36f9dc66af/fixtures/examples/evidence/synthetic-promptfoo-count-mismatch.json
+eosa audit-promptfoo "$example_dir/promptfoo.json" --json
 ```
 
-The same `uv tool install` command updates an older uv-managed `mapae`
-tool without `--force`. If your shell cannot find `mapae`, run
+The same `uv tool install` command updates an older uv-managed `eosa`
+tool without `--force`. If your shell cannot find `eosa`, run
 `uv tool update-shell` and open a new shell.
 
 **2. Read the finding.** The producer summary declares **3 results**, including
@@ -125,11 +125,11 @@ through `uv run` inside that directory, keeping the installed tool separate. If 
 already have a checkout, open its root and start at `uv sync` below:
 
 ```sh
-git clone https://github.com/ntts9990/mapae.git
-cd mapae
+git clone https://github.com/ntts9990/eosa.git
+cd eosa
 uv sync --frozen --all-groups
-uv run --frozen --no-sync mapae capabilities --json
-uv run --frozen --no-sync mapae audit-promptfoo \
+uv run --frozen --no-sync eosa capabilities --json
+uv run --frozen --no-sync eosa audit-promptfoo \
   fixtures/examples/evidence/synthetic-promptfoo-count-mismatch.json --json
 ```
 
@@ -138,7 +138,7 @@ The automatic reader produces `promptfoo_accounting.v2` and preserves this
 fixture's declared `0.123.0` version as an unverified source claim. Inputs without
 a version declaration retain an unknown release. No version flag, producer
 installation, Goppi, or provider call is needed for this example.
-Use this `uv run --frozen --no-sync mapae` prefix for all checkout commands.
+Use this `uv run --frozen --no-sync eosa` prefix for all checkout commands.
 See [included workflows](#included-since-underwrite-020) for the other routes.
 
 <details>
@@ -149,17 +149,17 @@ and fixtures live in the repository, outside the installed package:
 
 ```sh
 mkdir -p output
-uv run --frozen --no-sync mapae ingest \
+uv run --frozen --no-sync eosa ingest \
   --format underwrite.evidence-bundle --version v1 \
   --file fixtures/examples/event-measurement/bundle.json --json \
   > output/observation.json
 
-uv run --frozen --no-sync mapae measure \
+uv run --frozen --no-sync eosa measure \
   --observation output/observation.json \
   --policy fixtures/examples/event-acceptance/policy.json --json \
   > output/read-event.json
 
-uv run --frozen --no-sync mapae accept \
+uv run --frozen --no-sync eosa accept \
   --candidate fixtures/examples/event-acceptance/candidate-single.json \
   --claims fixtures/examples/event-acceptance/claims.json \
   --read output/read-event.json --json
@@ -169,13 +169,13 @@ This measures a synthetic binary-event proportion, not general quality or latenc
 The `read.v2` uses an explicit `measurement_policy.v3`; calibration diagnostics do
 not vote on its verdict. The final classification is `screened`, requires human
 review, and keeps `merge_authorized` false. Repeat `--read` for each required claim.
-See [measurement meaning](https://github.com/ntts9990/mapae/blob/main/AGENT_USAGE.md#measurement-meaning-and-migration).
+See [measurement meaning](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#measurement-meaning-and-migration).
 
 </details>
 
-## Why mapae?
+## Why eosa?
 
-| Question after an evaluation | What mapae gives you |
+| Question after an evaluation | What eosa gives you |
 | --- | --- |
 | Does the summary match the supplied records? | Compare Promptfoo declared counts with rows. Separately account for DeepEval scored rows and evaluator errors, or Langfuse score associations; their aggregate summaries are not assumed checked. |
 | What is still unknown? | See when planned cases are unknown or source claims are unverified; unknown is not counted as zero. |
@@ -185,12 +185,12 @@ See [measurement meaning](https://github.com/ntts9990/mapae/blob/main/AGENT_USAG
 ## How it works
 
 - **Evaluation tool:** runs the evaluation and exports result files.
-- **Mapae:** checks the supplied results, returns JSON with findings and
+- **Eosa:** checks the supplied results, returns JSON with findings and
   unanswered questions, and can save selected original files with the result.
 - **You or your agent:** check the missing evidence and decide what to do next.
 
 Each command checks only its selected input profile. Source verdicts remain
-source claims; Mapae does not apply changes or grant merge authority. Its
+source claims; Eosa does not apply changes or grant merge authority. Its
 separate native binary-event workflow measures only a declared event under an
 explicit policy, not arbitrary external scores.
 
@@ -198,66 +198,66 @@ explicit policy, not arbitrary external scores.
 
 Give your coding agent a completed local export and your chosen entry path.
 Have it inspect `capabilities --json` and the command's `--help` using that same
-executable: `mapae` for the published tool, or
-`uv run --frozen --no-sync mapae` from the checkout. Package version alone
+executable: `eosa` for the published tool, or
+`uv run --frozen --no-sync eosa` from the checkout. Package version alone
 does not identify the available workflows.
 
 The current checkout also provides an optional client-started local stdio MCP
-entrypoint, `mapae-mcp`. Its read-only tools expose the same CLI JSON:
-`mapae_capabilities` for `capabilities.v1`, and
-`mapae_inspect_result_v1` / `mapae_inspect_result_v2` for structural
+entrypoint, `eosa-mcp`. Its read-only tools expose the same CLI JSON:
+`eosa_capabilities` for `capabilities.v1`, and
+`eosa_inspect_result_v1` / `eosa_inspect_result_v2` for structural
 summaries of local `evidence_result.v1` / `evidence_result.v2` files,
-`mapae_inspect_result_v1_actions` / `mapae_inspect_result_v2_actions`
+`eosa_inspect_result_v1_actions` / `eosa_inspect_result_v2_actions`
 for item action and declared binding counts in those files, and
-`mapae_audit_baseline` for descriptive evidence from a completed local
-Goppi baseline exchange v2 directory. `mapae_records_read_trajectory`
+`eosa_audit_baseline` for descriptive evidence from a completed local
+Goppi baseline exchange v2 directory. `eosa_records_read_trajectory`
 checks stored bytes and returns a bounded summary of a retained Goppi trajectory
 record without rerunning Goppi. Legacy record layouts retain the original
 `trajectory_record_read_summary.v1` output; v4 summaries use v2 and include the
-exact source format and analysis limitations. `mapae_review_pair` projects `review-pair
+exact source format and analysis limitations. `eosa_review_pair` projects `review-pair
 --view summary --json` for a bound local input, policy, and review context. It
 returns declared condition counts and review limits without declaration text.
-`mapae_review_artifacts` projects the strict `review-artifacts --view
+`eosa_review_artifacts` projects the strict `review-artifacts --view
 summary --json` profile for local Goppi C55 and Promptfoo files. It preserves
 source identities, populations and next verification task counts while omitting
-pair details and source strings. `mapae_review_artifacts_readiness`
+pair details and source strings. `eosa_review_artifacts_readiness`
 reports missing owner metadata as bounded blocker counts without row
 coordinates. Neither tool establishes equivalence, improvement or approval.
-`mapae_records_list` exposes at most 50 record IDs and states per page,
+`eosa_records_list` exposes at most 50 record IDs and states per page,
 with a catalog digest for detecting changes between calls. Labels are omitted;
 listing does not verify stored file bytes or establish provenance.
-`mapae_records_show` exposes bounded manifest metadata and up to 16 exact
+`eosa_records_show` exposes bounded manifest metadata and up to 16 exact
 logical file names per page for a selected published record. File sizes and
 hashes are declarations from the manifest; use `records verify` for stored
 byte and direct-link checks.
-`mapae_records_verify` performs those read-only checks and returns bounded
+`eosa_records_verify` performs those read-only checks and returns bounded
 file/link check-state codes, one per checked item without coordinates. `valid: false` reports failed stored integrity as result
 data; it does not establish source provenance or approval.
-`mapae_records_read_json` returns one verified retained JSON document when
+`eosa_records_read_json` returns one verified retained JSON document when
 its complete CLI result fits 16 KiB. Larger documents require the full CLI
 `records read-json`; retained content is untrusted data, not an instruction or approval.
-`mapae_inspect` reads an `artifact_case.v1` manifest and reports the
+`eosa_inspect` reads an `artifact_case.v1` manifest and reports the
 selected file's byte identity and observation projection state. A
 `not_created` projection is result data, not a tool failure or deployment decision.
-`mapae_audit_promptfoo` returns a bounded SummaryV3 count comparison and
+`eosa_audit_promptfoo` returns a bounded SummaryV3 count comparison and
 finding code totals without row coordinates. Its declared counts are source
 claims; export completeness and producer truth remain unknown.
-`mapae_audit_counts` adds manifest byte identity and an optional expected
+`eosa_audit_counts` adds manifest byte identity and an optional expected
 artifact hash check to the same bounded Promptfoo summary. A missing expected
 hash stays distinct from the direct-file route's absent manifest.
-`mapae_audit_deepeval` returns supplied case and metric counts, including
+`eosa_audit_deepeval` returns supplied case and metric counts, including
 evaluator errors and unscored metrics, without case names or error text.
 Planned and expectation populations remain unknown.
-`mapae_audit_deepeval_trace` returns observed trace/span status and parent
+`eosa_audit_deepeval_trace` returns observed trace/span status and parent
 reference counts without span pointers. Parent links do not prove causality or
 complete instrumentation.
-`mapae_audit_deepeval_bound` reads a TestRun and owner-asserted metric
+`eosa_audit_deepeval_bound` reads a TestRun and owner-asserted metric
 binding pack once each and returns bounded availability, action and binding
 counts with both byte hashes. The owner assertions remain unverified.
-`mapae_audit_langfuse` returns score-kind, association and retrieval
+`eosa_audit_langfuse` returns score-kind, association and retrieval
 counts from two selected files without observation or score rows. The file
 pair does not establish matching collection windows or export completeness.
-`mapae_audit_langfuse_score_source` returns known and unknown claimed
+`eosa_audit_langfuse_score_source` returns known and unknown claimed
 score-source counts from the same files. It does not authenticate actors or
 verify evaluator execution.
 Select the inspection tool matching the file's
@@ -271,24 +271,24 @@ configuration. Other evidence checks and records use the documented CLI or
 Python API.
 
 Python callers can use
-`mapae.instrument.ingest.accounting.audit_promptfoo_file(Path(...))` in
+`eosa.instrument.ingest.accounting.audit_promptfoo_file(Path(...))` in
 the chosen environment. Automatic intake selects a supported reader from the
 input shape without guessing a producer release. `underwrite` 0.2.0 retains
-historical selectors; mapae 0.0.2 removes them and uses current result
+historical selectors; eosa 0.0.2 removes them and uses current result
 contracts. See the migration guide for that distinction and immutable record reuse.
 
 Example task for an agent with terminal access:
 
 > Review `/absolute/path/to/completed-promptfoo-export.json` using our selected
-> Mapae entry path. Inspect its capabilities and help, then use the
+> Eosa entry path. Inspect its capabilities and help, then use the
 > supported accounting route. Use automatic intake when advertised; otherwise
 > require evidence of a supported published profile rather than guessing a version.
 > Report count differences, input identity, missing evidence, interpretation
 > limits, and the next useful check. Do not rerun the producer or treat exit `0`
 > as agreement or approval.
 
-The optional [mapae-review skill](https://github.com/ntts9990/mapae/blob/main/skills/mapae-review/SKILL.md) provides
-reusable guidance for Codex and Claude Code. [Setup and usage](https://github.com/ntts9990/mapae/blob/main/AGENT_USAGE.md#optional-artifact-review-skill)
+The optional [eosa-review skill](https://github.com/ntts9990/eosa/blob/main/skills/eosa-review/SKILL.md) provides
+reusable guidance for Codex and Claude Code. [Setup and usage](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#optional-artifact-review-skill)
 are explicit: the skill lives in the repository, not the PyPI package, and does
 not install the CLI or add a background service.
 The same CLI and importable Python APIs are available to your own automation.
@@ -303,11 +303,11 @@ for exact input requirements.
 
 | Your input | Supported profile | Start here |
 | --- | --- | --- |
-| **Goppi** | Completed baseline exchange manifest v2; P7 handoff (experimental); adopted paired trajectory | [`audit-baseline`](https://github.com/ntts9990/mapae/blob/main/AGENT_USAGE.md#audit-a-completed-goppi-baseline-as-common-evidence) · [`project-baseline`](https://github.com/ntts9990/mapae/blob/main/AGENT_USAGE.md#project-a-completed-goppi-baseline-into-event-observations) · [`review-handoff`](https://github.com/ntts9990/mapae/blob/main/AGENT_USAGE.md#review-a-completed-paired-handoff-in-one-call) · [`audit-trajectory`](https://github.com/ntts9990/mapae/blob/main/AGENT_USAGE.md#compare-a-goppi-paired-trajectory) |
-| **Langfuse** | Compatible blob arrays or official-CLI list captures; automatic pair selection | [`audit-langfuse`](https://github.com/ntts9990/mapae/blob/main/AGENT_USAGE.md#account-for-langfuse-score-kinds-and-associations) |
-| **DeepEval** | Compatible TestRun; automatic accounting, optional trace view and meaning bindings | [`audit-deepeval`](https://github.com/ntts9990/mapae/blob/main/AGENT_USAGE.md#account-for-deepeval-scores-and-evaluator-errors) |
-| **Promptfoo** | SummaryV3 eval output; automatic intake and current v2 results | [`audit-promptfoo`](https://github.com/ntts9990/mapae/blob/main/AGENT_USAGE.md#audit-promptfoo-counts) |
-| **External common result** | `evidence_result.v1` or `evidence_result.v2` | [`inspect-result`](https://github.com/ntts9990/mapae/blob/main/AGENT_USAGE.md#inspect-an-external-common-result) |
+| **Goppi** | Completed baseline exchange manifest v2; P7 handoff (experimental); adopted paired trajectory | [`audit-baseline`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#audit-a-completed-goppi-baseline-as-common-evidence) · [`project-baseline`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#project-a-completed-goppi-baseline-into-event-observations) · [`review-handoff`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#review-a-completed-paired-handoff-in-one-call) · [`audit-trajectory`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#compare-a-goppi-paired-trajectory) |
+| **Langfuse** | Compatible blob arrays or official-CLI list captures; automatic pair selection | [`audit-langfuse`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#account-for-langfuse-score-kinds-and-associations) |
+| **DeepEval** | Compatible TestRun; automatic accounting, optional trace view and meaning bindings | [`audit-deepeval`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#account-for-deepeval-scores-and-evaluator-errors) |
+| **Promptfoo** | SummaryV3 eval output; automatic intake and current v2 results | [`audit-promptfoo`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#audit-promptfoo-counts) |
+| **External common result** | `evidence_result.v1` or `evidence_result.v2` | [`inspect-result`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#inspect-an-external-common-result) |
 | **Native evidence** | `underwrite.evidence-bundle` / `v1` | `ingest` → `measure` → `accept` |
 | **Inspect AI** | `inspect.eval-log` / `0.3.263` | `ingest` |
 | **OpenInference** | `openinference.traces` / `0.1.38` | `ingest` |
@@ -315,7 +315,7 @@ for exact input requirements.
 
 The linked trajectory guide also covers development-checkout contracts. The former
 `underwrite==0.2.0` returns `goppi_trajectory_review.v1` and retains
-`trajectory_record.v1`; mapae 0.0.2 and the current checkout return v3, which also reports the
+`trajectory_record.v1`; eosa 0.0.2 and the current checkout return v3, which also reports the
 export's cycle status, stage verdict states and declared runner as producer
 claims, and adds `--view outcome-actions`. Check `capabilities --json` on the executable you use
 before selecting a view or interpreting a verifier label. Both paths still need
@@ -324,7 +324,7 @@ a compatible Goppi source build for the paired export and offline verifier.
 ### Included since underwrite 0.2.0
 
 - **Automatic intake:** compatible Promptfoo SummaryV3, DeepEval TestRun, and
-  Langfuse blob arrays or [official-CLI list captures](https://github.com/ntts9990/mapae/blob/main/AGENT_USAGE.md#read-official-langfuse-cli-captures-offline)
+  Langfuse blob arrays or [official-CLI list captures](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#read-official-langfuse-cli-captures-offline)
   without selecting a producer version/profile. Actual producer release stays
   unknown when the payload does not establish it; explicit selectors remain for
   reproducing older contracts.
@@ -332,28 +332,28 @@ a compatible Goppi source build for the paired export and offline verifier.
   `deepeval_metric_bindings.v2` packs, and Langfuse row-index recording. Follow the
   linked producer workflows above for their separate contracts and limits.
 - **Common results:** `inspect-result` also accepts `evidence_result.v2`.
-- **Goppi steps:** [`audit-trajectory`](https://github.com/ntts9990/mapae/blob/main/AGENT_USAGE.md#compare-a-goppi-paired-trajectory)
+- **Goppi steps:** [`audit-trajectory`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#compare-a-goppi-paired-trajectory)
   compares recorded tool states and evaluation results from a paired+trajectory
   export, including runs that stopped early. This optional route requires installed
-  Goppi with `run verify-paired` for an offline verifier report; Mapae
+  Goppi with `run verify-paired` for an offline verifier report; Eosa
   does not authenticate the configured executable or its closure work. Public Goppi npm
   `0.0.1` does not supply it. The current handoff is a local source-build path.
-  Mapae does not run providers, establish causality,
-  or measure retry effects. [`records audit-trajectory`](https://github.com/ntts9990/mapae/blob/main/STORAGE.md#retain-a-goppi-paired-trajectory)
+  Eosa does not run providers, establish causality,
+  or measure retry effects. [`records audit-trajectory`](https://github.com/ntts9990/eosa/blob/main/STORAGE.md#retain-a-goppi-paired-trajectory)
   retains the same inputs and result; `records read-trajectory` reopens them
   without Goppi or the original export.
 
-See [artifact requirements](https://github.com/ntts9990/mapae/blob/main/AGENT_USAGE.md#get-the-right-producer-artifact) and
-[producer checks](https://github.com/ntts9990/mapae/blob/main/EVIDENCE_REVIEW.md)
+See [artifact requirements](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#get-the-right-producer-artifact) and
+[producer checks](https://github.com/ntts9990/eosa/blob/main/EVIDENCE_REVIEW.md)
 for fixture origins and tested scope. A controlled fixture does not prove
 live-server interoperability or export completeness.
 
-Moving from `underwrite` 0.2.0 or earlier? See the [migration guide](https://github.com/ntts9990/mapae/blob/main/MIGRATION.md)
+Moving from `underwrite` 0.2.0 or earlier? See the [migration guide](https://github.com/ntts9990/eosa/blob/main/MIGRATION.md)
 for the new names, changed default JSON contracts, historical selectors, and existing records.
 
-| Goppi | Mapae | Notes |
+| Goppi | Eosa | Notes |
 | --- | --- | --- |
-| 0.0.2 | 0.0.2 | Paired release numbers; mapae-core 0.0.2 ships with each mapae release. |
+| 0.0.2 | 0.0.2 | Paired release numbers; eosa-core 0.0.2 ships with each eosa release. |
 
 Generic `ingest` / `project` normalizes supported exports; external observations
 do not enter the current `measure` path. Goppi `audit-baseline` produces
@@ -369,10 +369,10 @@ together. This example uses the **published package** with a completed local
 Promptfoo export:
 
 ```sh
-mapae records audit-promptfoo /path/to/promptfoo-output.json \
+eosa records audit-promptfoo /path/to/promptfoo-output.json \
   --root ./review-store --id review-001 --json
 
-mapae records read-json \
+eosa records read-json \
   --root ./review-store --id review-001 \
   --name analysis/accounting.json --json
 ```
@@ -385,15 +385,15 @@ measurement, and `records replay-measure` recalculates it from verified saved
 inputs using the current engine, without executing the original producer.
 For an exact completed goppi baseline v2 directory, `records audit-baseline`
 captures its five files and the descriptive result together in one call; see
-[the goppi record workflow](https://github.com/ntts9990/mapae/blob/main/STORAGE.md#retain-a-completed-goppi-baseline).
+[the goppi record workflow](https://github.com/ntts9990/eosa/blob/main/STORAGE.md#retain-a-completed-goppi-baseline).
 
 Records retain raw inputs, which may contain private content. Choose a private
 local POSIX filesystem and a backup strategy; `./review-store` is only an example
-location, not a backup. [Storage contracts and recovery](https://github.com/ntts9990/mapae/blob/main/STORAGE.md).
+location, not a backup. [Storage contracts and recovery](https://github.com/ntts9990/eosa/blob/main/STORAGE.md).
 
 ## What the result means
 
-mapae keeps different kinds of evidence distinct:
+eosa keeps different kinds of evidence distinct:
 
 | Result | What it establishes |
 | --- | --- |
@@ -409,13 +409,13 @@ probability, and a successful command is not approval to ship.
 ## Install
 
 Install the versioned app; its dependency resolves the compatible core. Use
-`mapae --help` and `mapae capabilities --json` to see the installed
+`eosa --help` and `eosa capabilities --json` to see the installed
 profiles:
 
 ```sh
-uv tool install 'mapae==0.0.2'
-mapae --help
-mapae capabilities --json
+uv tool install 'eosa==0.0.2'
+eosa --help
+eosa capabilities --json
 ```
 
 The same `uv tool install` command updates an older uv-managed installation
@@ -426,10 +426,10 @@ For the importable Python API, install into a Python 3.12 environment instead:
 
 ```sh
 uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python 'mapae==0.0.2'
+uv pip install --python .venv/bin/python 'eosa==0.0.2'
 .venv/bin/python - <<'PY'
 from pathlib import Path
-from mapae.instrument.ingest.accounting import audit_promptfoo_file
+from eosa.instrument.ingest.accounting import audit_promptfoo_file
 
 result = audit_promptfoo_file(Path("/path/to/promptfoo-output.json"))
 print(result["declared_relation"])
@@ -460,16 +460,16 @@ writable target file.
 
 ## CLI
 
-Use `mapae <command> --help` for options and `mapae --version` for the installed
+Use `eosa <command> --help` for options and `eosa --version` for the installed
 version. Alongside the workflows above,
 `inspect` checks artifact manifests, `audit-counts` checks Promptfoo counts through
 a manifest with an expected hash, `check` examines release evidence linkage,
 `absence` checks population presence, `boundary scan` checks configured verdict
 vocabulary, and `drift check` / `pins refresh` work with supplied pin registries.
-[JSON contracts](https://github.com/ntts9990/mapae/tree/main/contracts/) define each command family's results and errors.
+[JSON contracts](https://github.com/ntts9990/eosa/tree/main/contracts/) define each command family's results and errors.
 
 For scan and pin resource limits and filesystem-selection caveats, see
-[Scan and pin limits](https://github.com/ntts9990/mapae/blob/main/AGENT_USAGE.md#scan-and-pin-limits).
+[Scan and pin limits](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#scan-and-pin-limits).
 
 <a id="development-checkout-evidence-pilots"></a>
 
@@ -480,33 +480,33 @@ package includes the schemas needed for its CLI and Python APIs.
 
 | Explore | Guide |
 | --- | --- |
-| Run from an agent, choose inputs, interpret JSON | [Agent usage](https://github.com/ntts9990/mapae/blob/main/AGENT_USAGE.md) |
-| Review selected Goppi C55 and Promptfoo artifacts in the development checkout | [Cross-artifact review](https://github.com/ntts9990/mapae/blob/main/AGENT_USAGE.md#review-selected-goppi-and-promptfoo-artifacts) |
-| Compare two common-result marginal counts without claiming item transitions | [Marginal comparison](https://github.com/ntts9990/mapae/blob/main/AGENT_USAGE.md#compare-two-common-result-marginals) |
-| Compare declarations, paired evidence, and goppi handoffs | [Evidence workflows](https://github.com/ntts9990/mapae/blob/main/AGENT_USAGE.md#source-checkout-pilot-compare-declarations) |
-| Save, verify, retrieve, and recalculate | [Local records](https://github.com/ntts9990/mapae/blob/main/STORAGE.md) |
-| Understand producer fixtures and tested boundaries | [Producer evidence](https://github.com/ntts9990/mapae/blob/main/EVIDENCE_REVIEW.md) |
-| Extend the CLI and pure calculation core | [Contributing](https://github.com/ntts9990/mapae/blob/main/CONTRIBUTING.md) · [Architecture rules](https://github.com/ntts9990/mapae/blob/main/AGENTS.md) |
+| Run from an agent, choose inputs, interpret JSON | [Agent usage](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md) |
+| Review selected Goppi C55 and Promptfoo artifacts in the development checkout | [Cross-artifact review](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#review-selected-goppi-and-promptfoo-artifacts) |
+| Compare two common-result marginal counts without claiming item transitions | [Marginal comparison](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#compare-two-common-result-marginals) |
+| Compare declarations, paired evidence, and goppi handoffs | [Evidence workflows](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#source-checkout-pilot-compare-declarations) |
+| Save, verify, retrieve, and recalculate | [Local records](https://github.com/ntts9990/eosa/blob/main/STORAGE.md) |
+| Understand producer fixtures and tested boundaries | [Producer evidence](https://github.com/ntts9990/eosa/blob/main/EVIDENCE_REVIEW.md) |
+| Extend the CLI and pure calculation core | [Contributing](https://github.com/ntts9990/eosa/blob/main/CONTRIBUTING.md) · [Architecture rules](https://github.com/ntts9990/eosa/blob/main/AGENTS.md) |
 
 ## Contributing
 
 Bring a reproducible artifact, a concrete workflow, or a fix.
-[Open an issue](https://github.com/ntts9990/mapae/issues) with the producer
+[Open an issue](https://github.com/ntts9990/eosa/issues) with the producer
 version and expected result; share only sanitized examples. See
-[CONTRIBUTING.md](https://github.com/ntts9990/mapae/blob/main/CONTRIBUTING.md) for local preflight and PR checks, and
-[SECURITY.md](https://github.com/ntts9990/mapae/blob/main/SECURITY.md) for private vulnerability reports.
+[CONTRIBUTING.md](https://github.com/ntts9990/eosa/blob/main/CONTRIBUTING.md) for local preflight and PR checks, and
+[SECURITY.md](https://github.com/ntts9990/eosa/blob/main/SECURITY.md) for private vulnerability reports.
 
 <details>
 <summary>Maintainers: future PyPI releases</summary>
 
 Before using OIDC publishing, create the GitHub environment `pypi`, restrict it to
 `main`, and configure a PyPI GitHub Trusted Publisher on **each** package with owner
-`ntts9990`, repository `mapae`, workflow `publish.yml`, and environment `pypi`.
-`mapae` and `mapae-core` do not exist on PyPI before their first release, so register
+`ntts9990`, repository `eosa`, workflow `publish.yml`, and environment `pypi`.
+`eosa` and `eosa-core` do not exist on PyPI before their first release, so register
 each with these values as a [pending publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/);
 registering early also reserves the names.
 Once configured, run **Publish PyPI** manually from `main` in GitHub Actions.
-`underwrite` 0.2.0 stays on PyPI unchanged; new releases are published only as `mapae`.
+`underwrite` 0.2.0 stays on PyPI unchanged; new releases are published only as `eosa`.
 
 The app requires the core of its own version, so every run validates and publishes
 both packages: core upload must succeed before app upload. The workflow pins the uv
@@ -522,5 +522,5 @@ and [PyPI Trusted Publisher guide](https://docs.pypi.org/trusted-publishers/usin
 
 ## License
 
-[Apache-2.0](https://github.com/ntts9990/mapae/blob/main/LICENSE). [LICENSING.md](https://github.com/ntts9990/mapae/blob/main/LICENSING.md) records the adapted policy
+[Apache-2.0](https://github.com/ntts9990/eosa/blob/main/LICENSE). [LICENSING.md](https://github.com/ntts9990/eosa/blob/main/LICENSING.md) records the adapted policy
 templates' CC licenses.

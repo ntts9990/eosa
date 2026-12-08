@@ -7,7 +7,7 @@ from typing import cast
 
 import pytest
 
-from mapae.instrument.evidence.common_result import (
+from eosa.instrument.evidence.common_result import (
     MARGINAL_INELIGIBILITY_REASONS,
     POPULATION_UNIT_MISMATCH,
     RESULT_FORMAT_MISMATCH,

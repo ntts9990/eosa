@@ -1,5 +1,5 @@
 [project]
-name = "mapae"
+name = "eosa"
 version = "0.0.2"
 description = "Review local agent eval files: findings, missing evidence, and next checks"
 readme = "README.md"
@@ -7,25 +7,25 @@ requires-python = ">=3.12"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 dependencies = [
-    "mapae-core>=0.0.2,<0.0.3",
+    "eosa-core>=0.0.2,<0.0.3",
     "jsonschema>=4.26.0",
     "pyyaml>=6.0.3",
 ]
 
 [project.urls]
-Repository = "https://github.com/ntts9990/mapae"
-Issues = "https://github.com/ntts9990/mapae/issues"
+Repository = "https://github.com/ntts9990/eosa"
+Issues = "https://github.com/ntts9990/eosa/issues"
 
 [project.scripts]
-mapae = "mapae.cli.main:main"
-mapae-mcp = "mapae.agent_surface.server:main"
+eosa = "eosa.cli.main:main"
+eosa-mcp = "eosa.agent_surface.server:main"
 
 [build-system]
 requires = ["uv_build==0.12.5"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]
-module-name = "mapae"
+module-name = "eosa"
 module-root = "src"
 source-include = [
     "contracts/cross_artifact_correspondence.v1.schema.json",
@@ -129,10 +129,10 @@ source-include = [
 ]
 
 [tool.uv.workspace]
-members = ["packages/mapae-core"]
+members = ["packages/eosa-core"]
 
 [tool.uv.sources]
-mapae-core = { workspace = true }
+eosa-core = { workspace = true }
 
 [dependency-groups]
 dev = [
@@ -146,7 +146,7 @@ dev = [
     "readme-renderer[md]==46.0",
 ]
 pure = [
-    "mapae-core",
+    "eosa-core",
     "pytest",
     "hypothesis",
 ]
@@ -171,26 +171,26 @@ typeCheckingMode = "strict"
 pythonVersion = "3.12"
 include = [
     "src",
-    "packages/mapae-core/src",
-    "packages/mapae-core/tests",
-    "packages/mapae-core/build",
+    "packages/eosa-core/src",
+    "packages/eosa-core/tests",
+    "packages/eosa-core/build",
     "tests",
     "scripts",
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["tests", "packages/mapae-core/tests"]
+testpaths = ["tests", "packages/eosa-core/tests"]
 pythonpath = ["tests", "src"]
 
 [tool.deptry]
 known_first_party = [
-    "mapae", "mapae_core", "_schema_compose", "_record_schema", "_wheel_smoke",
+    "eosa", "eosa_core", "_schema_compose", "_record_schema", "_wheel_smoke",
     "build_deepeval_accounting", "build_deepeval_trace_index", "build_langfuse_record",
     "build_langfuse_accounting", "build_langfuse_cli_accounting",
     "build_deepeval_bound_record",
     "build_deepeval_metric_bindings",
 ]
-# The workspace distribution imports as mapae_core.
-package_module_name_map = { "mapae-core" = ["mapae_core"] }
+# The workspace distribution imports as eosa_core.
+package_module_name_map = { "eosa-core" = ["eosa_core"] }
 # Producer capture recipes run only in isolated SDK environments.
 extend_exclude = ["packages/.*/tests", "fixtures/golden", "fixtures/examples/deepeval-auto-4.3.1"]

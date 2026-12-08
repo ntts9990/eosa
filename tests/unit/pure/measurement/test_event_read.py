@@ -7,9 +7,9 @@ from typing import Any
 import pytest
 from _event_acceptance import inputs
 
-from mapae.measurement.event_read import EventReadError, assemble_event_read
-from mapae.measurement.read_input import ReadInputError
-from mapae.measurement_contract.semantics import (
+from eosa.measurement.event_read import EventReadError, assemble_event_read
+from eosa.measurement.read_input import ReadInputError
+from eosa.measurement_contract.semantics import (
     ASSUMPTIONS,
     parse_semantics,
     semantic_digest,

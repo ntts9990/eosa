@@ -8,12 +8,12 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from mapae_core.canonical import canonical_bytes, content_digest, digest_bytes
+from eosa_core.canonical import canonical_bytes, content_digest, digest_bytes
 
-from mapae.cli import inspect_result
-from mapae.cli.evidence import EvidenceError
-from mapae.cli.main import main
-from mapae.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
+from eosa.cli import inspect_result
+from eosa.cli.evidence import EvidenceError
+from eosa.cli.main import main
+from eosa.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
 
 FIXTURE = Path("fixtures/examples/evidence/common-result-c55.json")
 CANARY = "PRIVATE_CANARY_123"

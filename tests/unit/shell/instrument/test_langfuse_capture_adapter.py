@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from mapae.instrument.ingest import langfuse_accounting as adapter
-from mapae.instrument.ingest import langfuse_compat as auto_adapter
+from eosa.instrument.ingest import langfuse_accounting as adapter
+from eosa.instrument.ingest import langfuse_compat as auto_adapter
 
 GOLDEN = Path(__file__).resolve().parents[4] / "fixtures/golden/external/langfuse"
 OBSERVATIONS = GOLDEN / "observations_v2-2026-09-14T06-40-00.json"

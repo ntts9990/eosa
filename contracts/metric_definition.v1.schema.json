@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:mapae:contract:metric_definition.v1",
+  "$id": "urn:eosa:contract:metric_definition.v1",
   "title": "metric_definition.v1",
   "description": "A declared metric meaning, separate from implementation and policy. This contract does not authorize measurement, read, acceptance, or gates.",
   "type": "object",
@@ -118,7 +118,7 @@
       ]
     },
     "semantic_digest": {
-      "description": "Must equal mapae_core.canonical.content_digest(instance['semantic']): SHA-256 over underwrite-canonical-json/v1 canonical UTF-8 bytes of the semantic object only. Namespace, metric ID, version, method, and policy are excluded. JSON Schema checks syntax; a semantic owner must recompute equality.",
+      "description": "Must equal eosa_core.canonical.content_digest(instance['semantic']): SHA-256 over underwrite-canonical-json/v1 canonical UTF-8 bytes of the semantic object only. Namespace, metric ID, version, method, and policy are excluded. JSON Schema checks syntax; a semantic owner must recompute equality.",
       "$ref": "#/$defs/hash"
     },
     "method": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/identity"}]},

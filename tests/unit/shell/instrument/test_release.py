@@ -9,18 +9,18 @@ import pytest
 from _release_cases import release_case
 from _release_cases import release_contracts as release_contracts
 
-from mapae.instrument.ingest import inspection, release, release_compose
-from mapae.instrument.ingest.application import DEFAULT_MAX_BYTES
-from mapae.instrument.ingest.release import (
+from eosa.instrument.ingest import inspection, release, release_compose
+from eosa.instrument.ingest.application import DEFAULT_MAX_BYTES
+from eosa.instrument.ingest.release import (
     ReleaseError,
     validate_release_case,
     validate_release_report,
 )
-from mapae.instrument.ingest.release import (
+from eosa.instrument.ingest.release import (
     inspect_release as _inspect_release,
 )
-from mapae.instrument.ingest.schema import packaged_validator
-from mapae.instrument.ingest.transport import TransportError
+from eosa.instrument.ingest.schema import packaged_validator
+from eosa.instrument.ingest.transport import TransportError
 
 pytestmark = pytest.mark.usefixtures("release_contracts")
 
@@ -565,7 +565,7 @@ def test_hash_mismatch_fact_matches_summary_and_remedy(tmp_path: Path, change: s
 def test_mapped_source_path_rejects_absent_and_ambiguous_mapping(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from mapae.instrument.ingest import release_bindings
+    from eosa.instrument.ingest import release_bindings
 
     assert release_bindings.binding_source_path("version", "unavailable") is None
     assert release_bindings.binding_source_path("version", "unmapped") is None

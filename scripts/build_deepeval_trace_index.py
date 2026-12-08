@@ -13,16 +13,16 @@ else:
     from _schema_compose import object_schema as _object
     from build_deepeval_accounting import source_identity
 
-from mapae.instrument.evidence.deepeval_accounting import MAX_CASES
-from mapae.instrument.evidence.deepeval_compat import (
+from eosa.instrument.evidence.deepeval_accounting import MAX_CASES
+from eosa.instrument.evidence.deepeval_compat import (
     TRACE_LIMITATIONS_EXTRA,
     TRACE_READER,
     TRACE_SCOPE_EXTRA,
 )
-from mapae.instrument.evidence.deepeval_compat import (
+from eosa.instrument.evidence.deepeval_compat import (
     TRACE_SCHEMA as SCHEMA,
 )
-from mapae.instrument.evidence.deepeval_trace import (
+from eosa.instrument.evidence.deepeval_trace import (
     GROUP_AVAILABILITY,
     GROUP_TYPES,
     LIMITATIONS,
@@ -163,7 +163,7 @@ def _counts() -> dict[str, object]:
 def build_schema() -> dict[str, object]:
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": f"urn:mapae:contract:{SCHEMA}",
+        "$id": f"urn:eosa:contract:{SCHEMA}",
         "title": SCHEMA,
         "description": "Selected DeepEval case and span structure; producer version unknown.",
         **_object(

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:mapae:contract:artifact_inspection.v1",
+  "$id": "urn:eosa:contract:artifact_inspection.v1",
   "title": "artifact_inspection.v1",
   "type": "object",
   "additionalProperties": false,

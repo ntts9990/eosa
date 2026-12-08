@@ -9,14 +9,14 @@ from typing import Any, cast
 
 import pytest
 
-from mapae.instrument.evidence.langfuse_accounting import (
+from eosa.instrument.evidence.langfuse_accounting import (
     MAX_OBSERVATIONS,
     MAX_SCORES,
     LangfuseAccountingError,
     account_langfuse,
 )
-from mapae.instrument.evidence.langfuse_cli import account_langfuse_cli
-from mapae.instrument.evidence.langfuse_compat import (
+from eosa.instrument.evidence.langfuse_cli import account_langfuse_cli
+from eosa.instrument.evidence.langfuse_compat import (
     BLOB_READER,
     CLI_READER,
     account_langfuse_compatible,

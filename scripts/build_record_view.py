@@ -44,7 +44,7 @@ def build_schema(source: dict[str, object]) -> dict[str, object]:
     }
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "urn:mapae:contract:record_view.v1",
+        "$id": "urn:eosa:contract:record_view.v1",
         "title": "record_view.v1",
         "description": "A complete published record plus its separately computed manifest digest.",
         "type": "object",

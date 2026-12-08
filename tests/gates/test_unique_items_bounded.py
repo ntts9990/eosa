@@ -13,7 +13,7 @@ from _repo_paths import repo_root
 from jsonschema import Draft202012Validator
 
 ROOT = repo_root(Path(__file__).resolve())
-PACKAGED = ROOT / "src/mapae/_contracts"
+PACKAGED = ROOT / "src/eosa/_contracts"
 SORTABLE_TYPES = frozenset({"string", "number", "integer"})
 EXHAUSTIVE = ("oneOf", "anyOf")
 
@@ -311,7 +311,7 @@ def product_sources() -> list[Path]:
 
 def test_product_code_never_collects_every_validation_error() -> None:
     sources = product_sources()
-    assert ROOT / "src/mapae/instrument/ingest/schema.py" in sources
+    assert ROOT / "src/eosa/instrument/ingest/schema.py" in sources
     assert any(path.is_relative_to(ROOT / "packages") for path in sources)
     found = {
         f"{path.relative_to(ROOT)}:{line}"

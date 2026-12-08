@@ -10,8 +10,8 @@ from pathlib import Path
 from typing import Any, Protocol, cast
 
 import pytest
+from eosa_core.canonical import content_digest
 from jsonschema import Draft202012Validator, ValidationError
-from mapae_core.canonical import content_digest
 
 ROOT = Path(__file__).resolve().parents[2]
 NAME = "deepeval_metric_bindings.v2.schema.json"
@@ -81,7 +81,7 @@ def test_generated_pack_and_packaged_asset_are_current() -> None:
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
-    packaged = ROOT / "src/mapae/_contracts" / NAME
+    packaged = ROOT / "src/eosa/_contracts" / NAME
     assert packaged.is_symlink()
     assert packaged.readlink() == Path("../../../contracts") / NAME
     assert packaged.read_bytes() == (ROOT / "contracts" / NAME).read_bytes()

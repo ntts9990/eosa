@@ -10,13 +10,13 @@ from typing import Any
 
 import pytest
 from _repo_paths import repo_root
+from eosa_core.canonical import canonical_bytes, content_digest
 from jsonschema import Draft202012Validator
-from mapae_core.canonical import canonical_bytes, content_digest
 
-from mapae.cli import audit_promptfoo, compare_declarations
-from mapae.cli.evidence import run_cli
-from mapae.instrument.evidence.declarations import DeclarationError
-from mapae.instrument.ingest.accounting import audit_case
+from eosa.cli import audit_promptfoo, compare_declarations
+from eosa.cli.evidence import run_cli
+from eosa.instrument.evidence.declarations import DeclarationError
+from eosa.instrument.ingest.accounting import audit_case
 
 ROOT = repo_root(Path(__file__).resolve())
 CASE = ROOT / "fixtures/examples/evidence/synthetic-promptfoo-complete.case.json"
@@ -128,7 +128,7 @@ def test_public_cli_dispatches_the_exact_comparison_command(tmp_path: Path) -> N
         [
             sys.executable,
             "-m",
-            "mapae.cli.main",
+            "eosa.cli.main",
             "compare-declarations",
             "--baseline",
             str(baseline),

@@ -13,13 +13,13 @@ from typing import Any, cast
 import pytest
 from _repo_paths import repo_root
 
-from mapae.instrument.ingest import (
+from eosa.instrument.ingest import (
     accounting,
     deepeval_accounting,
     langfuse_accounting,
     transport,
 )
-from mapae.instrument.ingest.project import Projection, Source
+from eosa.instrument.ingest.project import Projection, Source
 
 ROOT = repo_root(Path(__file__).resolve())
 SCHEMA = ROOT / "contracts/observation.v1.schema.json"

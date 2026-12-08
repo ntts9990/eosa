@@ -21,7 +21,7 @@ ENTRY_LIMIT = 1024
 
 def _run(*args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, "-m", "mapae.cli.main", *args],
+        [sys.executable, "-m", "eosa.cli.main", *args],
         cwd=ROOT,
         capture_output=True,
         text=True,

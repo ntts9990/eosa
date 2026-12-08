@@ -8,7 +8,7 @@ from typing import Any, cast
 
 from jsonschema import Draft202012Validator
 
-from mapae.instrument.ingest.schema import packaged_validator
+from eosa.instrument.ingest.schema import packaged_validator
 from scripts import build_deepeval_accounting_summary as builder
 
 ROOT = Path(__file__).parents[2]
@@ -16,7 +16,7 @@ ROOT = Path(__file__).parents[2]
 
 def test_generated_deepeval_summary_is_installed_and_profile_derived() -> None:
     expected = (json.dumps(builder.build_schema(), ensure_ascii=False, indent=2) + "\n").encode()
-    packaged = ROOT / "src/mapae/_contracts" / builder.TARGET.name
+    packaged = ROOT / "src/eosa/_contracts" / builder.TARGET.name
     assert builder.TARGET.read_bytes() == expected
     assert packaged.resolve() == builder.TARGET.resolve()
     assert packaged.read_bytes() == expected
@@ -35,7 +35,7 @@ def test_generated_deepeval_summary_is_installed_and_profile_derived() -> None:
 
 
 def test_both_reader_profiles_validate_and_empty_population_limit_is_required() -> None:
-    from mapae.cli.audit_deepeval import _summary_file  # pyright: ignore[reportPrivateUsage]
+    from eosa.cli.audit_deepeval import _summary_file  # pyright: ignore[reportPrivateUsage]
 
     validator = Draft202012Validator(builder.build_schema())
     for path in (

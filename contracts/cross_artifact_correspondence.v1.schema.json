@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:mapae:contract:cross_artifact_correspondence.v1",
+  "$id": "urn:eosa:contract:cross_artifact_correspondence.v1",
   "title": "cross_artifact_correspondence.v1",
   "description": "Owner-declared case coordinates bound to three selected local source files. Byte identity and case IDs do not prove shared task inputs, metric equivalence, producer provenance, or improvement.",
   "type": "object",

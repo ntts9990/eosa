@@ -13,24 +13,24 @@ from pathlib import Path
 from typing import Any, Protocol, cast
 
 import pytest
+from eosa_core.canonical import digest_bytes
 from jsonschema import Draft202012Validator, ValidationError
-from mapae_core.canonical import digest_bytes
 
-from mapae.cli.evidence import EvidenceError
-from mapae.cli.inspect_result import INPUT_SCHEMAS, OUTPUT_SCHEMAS, View, inspect_result_file
-from mapae.cli.record_capture import saved_record
-from mapae.cli.record_deepeval_bound import AUTO_SCHEMA as RECORD_SCHEMA
-from mapae.cli.records import record_error_payload
-from mapae.instrument.evidence.deepeval_binding import (
+from eosa.cli.evidence import EvidenceError
+from eosa.cli.inspect_result import INPUT_SCHEMAS, OUTPUT_SCHEMAS, View, inspect_result_file
+from eosa.cli.record_capture import saved_record
+from eosa.cli.record_deepeval_bound import AUTO_SCHEMA as RECORD_SCHEMA
+from eosa.cli.records import record_error_payload
+from eosa.instrument.evidence.deepeval_binding import (
     AUTO_PACK_SCHEMA,
     AUTO_RESULT_SCHEMA,
     bind_deepeval_accounting_auto,
 )
-from mapae.instrument.evidence.deepeval_compat import (
+from eosa.instrument.evidence.deepeval_compat import (
     ACCOUNTING_SCHEMA,
     account_deepeval_compatible,
 )
-from mapae.service.records import RecordError
+from eosa.service.records import RecordError
 from scripts import build_deepeval_neutral_binding
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -45,7 +45,7 @@ INSTALLED_NAMES = (
     RECORD_SCHEMA,
 )
 EXTERNAL_RESULT_HASHES = {
-    "evidence_result.v1": "4ce8e057bb2513aebb9c3b551a204b56bdbc1a99ef915ddfc99103f926c91f5e",
+    "evidence_result.v1": "871b3967641728aae20974368e382fb1b571b1432b873e704ad1aae52e645245",
 }
 
 DIGEST = "sha256:" + "0" * 64
@@ -138,7 +138,7 @@ def test_generated_targets_authored_owner_and_external_input_are_packaged() -> N
     ]["source-include"]
     for name in INSTALLED_NAMES:
         authored = ROOT / "contracts" / f"{name}.schema.json"
-        packaged = ROOT / "src/mapae/_contracts" / authored.name
+        packaged = ROOT / "src/eosa/_contracts" / authored.name
         assert packaged.is_symlink()
         assert packaged.readlink() == Path("../../../contracts") / authored.name
         assert packaged.read_bytes() == authored.read_bytes()

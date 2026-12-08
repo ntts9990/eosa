@@ -24,7 +24,7 @@ def build_schema() -> dict[str, Any]:
         raise ValueError("DUPLICATE_VERIFICATION_FINDING_CODE")
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "urn:mapae:contract:record_verification_summary.v1",
+        "$id": "urn:eosa:contract:record_verification_summary.v1",
         "title": "record_verification_summary.v1",
         "description": (
             "Content-minimized stored-byte and direct-link integrity result. "

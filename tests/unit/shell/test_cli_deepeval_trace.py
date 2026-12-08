@@ -9,16 +9,16 @@ from typing import Any
 
 import pytest
 from _repo_paths import repo_root
-from mapae_core.canonical import canonical_bytes, digest_bytes
+from eosa_core.canonical import canonical_bytes, digest_bytes
 
-from mapae.cli import audit_deepeval
-from mapae.instrument.evidence.deepeval_accounting import MAX_CASES
-from mapae.instrument.evidence.deepeval_trace import MAX_SPANS
-from mapae.instrument.ingest import deepeval_compat as current
-from mapae.instrument.ingest import deepeval_trace as adapter
-from mapae.instrument.ingest.application import DEFAULT_MAX_BYTES, DEFAULT_MAX_DEPTH
-from mapae.instrument.ingest.deepeval_accounting import DeepevalFileError
-from mapae.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
+from eosa.cli import audit_deepeval
+from eosa.instrument.evidence.deepeval_accounting import MAX_CASES
+from eosa.instrument.evidence.deepeval_trace import MAX_SPANS
+from eosa.instrument.ingest import deepeval_compat as current
+from eosa.instrument.ingest import deepeval_trace as adapter
+from eosa.instrument.ingest.application import DEFAULT_MAX_BYTES, DEFAULT_MAX_DEPTH
+from eosa.instrument.ingest.deepeval_accounting import DeepevalFileError
+from eosa.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
 
 ROOT = repo_root(Path(__file__).resolve())
 FIXTURES = ROOT / "fixtures/golden/external/deepeval-4.2.8/traces"

@@ -9,21 +9,21 @@ from typing import Any, cast
 
 import pytest
 from drivers.goppi_p7_fixture import build_goppi_p7_fixture
+from eosa_core.canonical import canonical_bytes, content_digest, digest_bytes
 from jsonschema.exceptions import ValidationError
-from mapae_core.canonical import canonical_bytes, content_digest, digest_bytes
 
-from mapae.cli import handoff_review
-from mapae.cli.local_json import Validator
-from mapae.cli.main import main
-from mapae.instrument.evidence.goppi_p7_handoff import (
+from eosa.cli import handoff_review
+from eosa.cli.local_json import Validator
+from eosa.cli.main import main
+from eosa.instrument.evidence.goppi_p7_handoff import (
     MAPPING_HANDOFF,
     MAPPING_MANIFEST,
     MAPPING_PROVENANCE,
     HandoffMappingError,
 )
-from mapae.instrument.evidence.paired_review import evaluate_paired_review
-from mapae.instrument.ingest.schema import packaged_validator
-from mapae.service.records import RECORD_MAX_FILES, RecordError, read_record, verify_record
+from eosa.instrument.evidence.paired_review import evaluate_paired_review
+from eosa.instrument.ingest.schema import packaged_validator
+from eosa.service.records import RECORD_MAX_FILES, RecordError, read_record, verify_record
 
 ANALYSIS_ERROR_EXIT = 2
 STORAGE_ERROR_EXIT = 3
@@ -222,11 +222,11 @@ def test_record_captures_the_same_source_and_results(
     assert verify_record(store, "review.001")["valid"] is True
     stored = store / "records/review.001/files"
     assert (
-        json.loads((stored / "mapae/evidence.json").read_text())
+        json.loads((stored / "eosa/evidence.json").read_text())
         == report["analysis"]["paired_evidence"]
     )
     assert (
-        json.loads((stored / "mapae/review.json").read_text())
+        json.loads((stored / "eosa/review.json").read_text())
         == report["analysis"]["paired_review"]
     )
     identities = {
@@ -238,7 +238,7 @@ def test_record_captures_the_same_source_and_results(
     assert cast(dict[str, Any], record.manifest["selection"])["excluded"]
     assert cast(dict[str, Any], record.manifest["provenance"])["verified"] is False
     assert len(identities) <= RECORD_MAX_FILES
-    invocation = json.loads((stored / "mapae/invocation.json").read_text())
+    invocation = json.loads((stored / "eosa/invocation.json").read_text())
     assert invocation["analysis_exit_code"] == 0
     assert invocation["scope"] == "analysis_phase"
     assert invocation["storage_outcome_location"] == "outer_cli_envelope"
@@ -263,12 +263,12 @@ def test_acquisition_error_is_an_envelope_and_stores_only_actual_diagnostics(
     if store_requested:
         files = cast(list[dict[str, Any]], read_record(store, "failure.001").manifest["files"])
         assert {item["name"] for item in files} == {
-            "mapae/error.json",
-            "mapae/invocation.json",
+            "eosa/error.json",
+            "eosa/invocation.json",
         }
         assert all(item["role"] == "log" for item in files)
         invocation = json.loads(
-            (store / "records/failure.001/files/mapae/invocation.json").read_text()
+            (store / "records/failure.001/files/eosa/invocation.json").read_text()
         )
         assert invocation["analysis_exit_code"] == ANALYSIS_ERROR_EXIT
         assert invocation["scope"] == "analysis_phase"
@@ -312,7 +312,7 @@ def test_output_refusal_returns_compact_envelope_and_only_diagnostic_record(
     assert report["source"] is report["scope"] is None
     if store_requested:
         files = cast(list[dict[str, Any]], read_record(store, "bounded.001").manifest["files"])
-        assert {f["name"] for f in files} == {"mapae/error.json", "mapae/invocation.json"}
+        assert {f["name"] for f in files} == {"eosa/error.json", "eosa/invocation.json"}
     else:
         assert not store.exists()
 

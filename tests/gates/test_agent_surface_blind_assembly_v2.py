@@ -12,7 +12,7 @@ from typing import Any, cast
 
 import pytest
 
-from mapae.cli.evidence import EvidenceError
+from eosa.cli.evidence import EvidenceError
 from scripts import assemble_agent_surface_trial_v2 as assembly
 from scripts import evaluate_agent_surface_v2 as evaluation
 from scripts import verify_agent_surface_execution_v2 as binding

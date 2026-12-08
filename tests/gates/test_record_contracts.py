@@ -13,10 +13,10 @@ from typing import Any, Protocol, cast
 
 import pytest
 from _repo_paths import repo_root
+from eosa_core.canonical import content_digest
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
-from mapae_core.canonical import content_digest
 
-from mapae.service import _record_format
+from eosa.service import _record_format
 from scripts._record_schema import storage_definition
 
 ROOT = repo_root(Path(__file__).resolve())
@@ -116,7 +116,7 @@ def test_all_record_contracts_are_valid_standalone_local_schemas() -> None:
     for name in NAMES:
         document = schema(name)
         Draft202012Validator.check_schema(document)
-        assert document["$id"] == f"urn:mapae:contract:{name}"
+        assert document["$id"] == f"urn:eosa:contract:{name}"
         for index, node in enumerate(nodes(document)):
             if "$ref" in node:
                 assert cast(str, node["$ref"]).startswith("#/")
@@ -615,9 +615,9 @@ def test_generated_record_read_contracts_are_current(name: str) -> None:
 
 
 def test_record_error_vocabulary_matches_its_runtime_owner() -> None:
-    from mapae.cli.records import record_error_payload
-    from mapae.error_contract.registry import RECORD_PROJECTIONS
-    from mapae.service.records import ERROR_CODES, RecordError
+    from eosa.cli.records import record_error_payload
+    from eosa.error_contract.registry import RECORD_PROJECTIONS
+    from eosa.service.records import ERROR_CODES, RecordError
 
     document = schema("record_error.v1")
     assert set(document["$defs"]) == set(RECORD_PROJECTIONS) == set(ERROR_CODES)
@@ -631,7 +631,7 @@ def test_record_error_vocabulary_matches_its_runtime_owner() -> None:
 
 
 def test_selected_document_reuses_record_identity_definitions() -> None:
-    from mapae.service.records import RECORD_READ_MAX_BYTES
+    from eosa.service.records import RECORD_READ_MAX_BYTES
 
     document = schema("record_document.v1")
     owner = schema("result_record.v1")

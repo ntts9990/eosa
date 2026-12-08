@@ -12,7 +12,7 @@ from jsonschema.exceptions import ValidationError
 
 ROOT = Path(__file__).resolve().parents[3]
 # The packaged path, so a contract dropped from the package fails here too.
-PACKAGED = ROOT / "src/mapae/_contracts"
+PACKAGED = ROOT / "src/eosa/_contracts"
 HASH = "sha256:" + "a" * 64
 LIMITATIONS = [
     "SOURCE_CLAIMS_UNVERIFIED",

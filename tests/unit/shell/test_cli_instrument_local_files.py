@@ -12,7 +12,7 @@ import pytest
 from _repo_paths import repo_root
 
 ROOT = repo_root(Path(__file__).resolve())
-CLI = ROOT / ".venv/bin/mapae"
+CLI = ROOT / ".venv/bin/eosa"
 RAW = (
     b'{"schema_version":"underwrite.evidence-bundle.v1",'
     b'"manifest":{"run_id":"local"},'
@@ -115,7 +115,7 @@ def test_path_swap_immediately_before_open_still_rejects_fifo(tmp_path: Path, ro
     script = """
 import os, sys
 from pathlib import Path
-from mapae.cli.main import main
+from eosa.cli.main import main
 target, fifo = Path(sys.argv[1]), Path(sys.argv[2])
 original = os.open
 def swap(path, flags, *args, **kwargs):
@@ -123,7 +123,7 @@ def swap(path, flags, *args, **kwargs):
         os.replace(fifo, target)
     return original(path, flags, *args, **kwargs)
 os.open = swap
-sys.argv = ['mapae', *sys.argv[3:]]
+sys.argv = ['eosa', *sys.argv[3:]]
 raise SystemExit(main())
 """
     result = _bounded(
@@ -137,7 +137,7 @@ raise SystemExit(main())
 def test_larger_than_default_file_is_accepted_only_with_sufficient_budget(
     tmp_path: Path, command: str, route: str
 ) -> None:
-    from mapae.cli.instrument import DEFAULT_MAX_BYTES
+    from eosa.cli.instrument import DEFAULT_MAX_BYTES
 
     path = tmp_path / "large.json"
     raw = RAW + b" " * DEFAULT_MAX_BYTES

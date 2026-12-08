@@ -11,12 +11,12 @@ from typing import cast
 import pytest
 from _external_formats import EXTERNAL_CAPTURES, EXTERNAL_DIRECTORIES, ingestor
 from _script_loader import load_module_from_path
-from mapae_core.canonical import content_digest
+from eosa_core.canonical import content_digest
 
-from mapae.instrument.ingest import formats
-from mapae.instrument.ingest.application import DEFAULT_MAX_BYTES
-from mapae.instrument.ingest.project import Source
-from mapae.instrument.ingest.transport import Ingestor
+from eosa.instrument.ingest import formats
+from eosa.instrument.ingest.application import DEFAULT_MAX_BYTES
+from eosa.instrument.ingest.project import Source
+from eosa.instrument.ingest.transport import Ingestor
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT_PATH = REPO_ROOT / "scripts" / "external_manifest.py"

@@ -11,7 +11,7 @@ import pytest
 from _repo_paths import repo_root
 
 ROOT = repo_root(Path(__file__).resolve())
-CORE = ROOT / "packages/mapae-core"
+CORE = ROOT / "packages/eosa-core"
 LICENSES = ROOT / "LICENSES"
 PROJECTS = (ROOT, CORE)
 SPDX = "Apache-2.0"

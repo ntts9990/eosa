@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:mapae:contract:deepeval_bound_record.v2",
+  "$id": "urn:eosa:contract:deepeval_bound_record.v2",
   "title": "deepeval_bound_record.v2",
   "description": "Two captured DeepEval inputs with version-neutral owner-declared meanings; stored-byte integrity grants no producer or approval authority.",
   "type": "object",

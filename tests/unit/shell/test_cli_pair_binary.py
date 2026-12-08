@@ -9,9 +9,9 @@ from typing import TYPE_CHECKING, Any, cast
 import pytest
 from jsonschema import Draft202012Validator
 
-from mapae.cli.accept import main as accept_main
-from mapae.cli.main import main as root_main
-from mapae.cli.pair_binary import main
+from eosa.cli.accept import main as accept_main
+from eosa.cli.main import main as root_main
+from eosa.cli.pair_binary import main
 
 if TYPE_CHECKING:
     from jsonschema.protocols import Validator

@@ -71,7 +71,7 @@ def test_invalid_scan_input_has_structured_failure(tmp_path: Path, contents: byt
 
 def _run_cli(*args: str, cwd: Path) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, "-m", "mapae.cli.main", "boundary", "scan", *args],
+        [sys.executable, "-m", "eosa.cli.main", "boundary", "scan", *args],
         cwd=cwd,
         capture_output=True,
         text=True,

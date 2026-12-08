@@ -7,10 +7,10 @@ from typing import Any, NoReturn, cast
 
 import pytest
 from _event_acceptance import inputs
-from mapae_core.canonical import content_digest
+from eosa_core.canonical import content_digest
 
-from mapae.measurement import event_read, read_input
-from mapae.measurement.read_input import ReadInputError, Slot
+from eosa.measurement import event_read, read_input
+from eosa.measurement.read_input import ReadInputError, Slot
 
 
 def _measure(observation: dict[str, Any], policy: dict[str, Any]) -> dict[str, Any]:

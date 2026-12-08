@@ -12,13 +12,13 @@ from typing import Any
 import pytest
 from _instrument_errors import ERROR_CASES
 from _repo_paths import repo_root
-from mapae_core.canonical import CanonicalizationError
+from eosa_core.canonical import CanonicalizationError
 
-from mapae.cli import instrument
-from mapae.instrument.ingest import application
-from mapae.instrument.ingest.project import ProjectionError
-from mapae.instrument.ingest.schema import SchemaConfigurationError
-from mapae.instrument.ingest.transport import Ingestor
+from eosa.cli import instrument
+from eosa.instrument.ingest import application
+from eosa.instrument.ingest.project import ProjectionError
+from eosa.instrument.ingest.schema import SchemaConfigurationError
+from eosa.instrument.ingest.transport import Ingestor
 
 ROOT = repo_root(Path(__file__).resolve())
 GOLDEN = ROOT / "fixtures/examples/measurement/bundle.json"
@@ -47,7 +47,7 @@ def test_malformed_external_values_return_typed_cli_errors(tmp_path: Path, vendo
             sys.executable,
             "-I",
             "-m",
-            "mapae.cli.main",
+            "eosa.cli.main",
             "ingest",
             "--format",
             format_name,
@@ -193,7 +193,7 @@ def test_resource_corruption_has_typed_failure_without_cwd_fallback(
     monkeypatch.chdir(tmp_path)
 
     def package_root(name: str) -> Path:
-        assert name == "mapae"
+        assert name == "eosa"
         return root
 
     monkeypatch.setattr(application, "files", package_root)

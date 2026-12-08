@@ -7,12 +7,12 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from mapae_core.canonical import digest_bytes
+from eosa_core.canonical import digest_bytes
 
-from mapae.cli import evidence, inspect_result
-from mapae.cli.main import main
-from mapae.instrument.ingest.deepeval_binding import audit_deepeval_bound_file
-from mapae.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
+from eosa.cli import evidence, inspect_result
+from eosa.cli.main import main
+from eosa.instrument.ingest.deepeval_binding import audit_deepeval_bound_file
+from eosa.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
 
 SOURCE = Path("fixtures/examples/deepeval-auto-4.3.1/ordinary.json")
 PACK = Path("fixtures/examples/evidence/synthetic-deepeval.bindings.v2.json")

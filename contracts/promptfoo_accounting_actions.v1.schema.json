@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:mapae:contract:promptfoo_accounting_actions.v1",
+  "$id": "urn:eosa:contract:promptfoo_accounting_actions.v1",
   "title": "promptfoo_accounting_actions.v1",
   "description": "Promptfoo count findings with finite next verification actions. Actions request source inspection, not execution, cause inference, or approval.",
   "type": "object",

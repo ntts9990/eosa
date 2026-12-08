@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:mapae:contract:paired_binary_input.v1",
+  "$id": "urn:eosa:contract:paired_binary_input.v1",
   "title": "paired_binary_input.v1",
   "type": "object",
   "additionalProperties": false,

@@ -8,9 +8,9 @@ from typing import Any, cast
 
 import pytest
 from drivers.goppi_p7_fixture import build_goppi_p7_fixture
-from mapae_core.canonical import content_digest
+from eosa_core.canonical import content_digest
 
-from mapae.instrument.evidence.goppi_p7_handoff import (
+from eosa.instrument.evidence.goppi_p7_handoff import (
     MAX_FILES,
     MAX_ROWS,
     ArtifactIdentity,
@@ -267,7 +267,7 @@ def _refresh_receipt_stream(receipt: dict[str, object], row: dict[str, object]) 
     import base64
     import hashlib
 
-    from mapae_core.canonical import canonical_bytes
+    from eosa_core.canonical import canonical_bytes
 
     response = cast(dict[str, object], receipt["response"])
     process = cast(dict[str, object], receipt["process"])
@@ -372,7 +372,7 @@ def test_rewritten_response_trace_is_not_accepted_with_matching_stdout() -> None
 
 
 def test_paired_population_is_bounded_before_canonicalization() -> None:
-    from mapae.instrument.evidence.goppi_p7_handoff import MAX_SLOTS
+    from eosa.instrument.evidence.goppi_p7_handoff import MAX_SLOTS
 
     documents = _documents()
     documents.paired_input["planned_slots"] = [object()] * (MAX_SLOTS + 1)
@@ -403,8 +403,8 @@ def test_response_verifier_unhashable_value_is_typed(key: str) -> None:
 
 
 def test_capacity_is_derived_from_case_arms_and_fixed_members() -> None:
-    from mapae.instrument.evidence import goppi_p7_handoff as profile
-    from mapae.instrument.evidence.paired_binary import ARMS, MAX_PRIMARY_CASES, MAX_SLOTS
+    from eosa.instrument.evidence import goppi_p7_handoff as profile
+    from eosa.instrument.evidence.paired_binary import ARMS, MAX_PRIMARY_CASES, MAX_SLOTS
 
     assert profile.MAX_CASES == min(MAX_PRIMARY_CASES, MAX_SLOTS // (2 * len(ARMS)))
     assert profile.MAX_RECEIPTS == profile.MAX_ROWS == profile.MAX_CASES * len(ARMS)
@@ -414,7 +414,7 @@ def test_capacity_is_derived_from_case_arms_and_fixed_members() -> None:
 
 @pytest.mark.parametrize("population", ["primary_max", "public_max"])
 def test_coherent_graph_at_capacity_with_independent_confirm_population(population: str) -> None:
-    from mapae.instrument.evidence.goppi_p7_handoff import (
+    from eosa.instrument.evidence.goppi_p7_handoff import (
         MAX_CASES,
         MAX_PUBLIC_CASES,
         MAX_SOURCE_FILES,
@@ -430,7 +430,7 @@ def test_coherent_graph_at_capacity_with_independent_confirm_population(populati
 
 @pytest.mark.parametrize("population", ["public", "receipt", "identities"])
 def test_oversize_population_refuses_before_poison_entries(population: str) -> None:
-    from mapae.instrument.evidence.goppi_p7_handoff import (
+    from eosa.instrument.evidence.goppi_p7_handoff import (
         MAX_PUBLIC_CASES,
         MAX_RECEIPTS,
         MAX_SOURCE_FILES,
@@ -457,7 +457,7 @@ def test_oversize_population_refuses_before_poison_entries(population: str) -> N
 def test_primary_max_plus_one_refuses_before_canonicalization(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from mapae.instrument.evidence import goppi_p7_handoff as profile
+    from eosa.instrument.evidence import goppi_p7_handoff as profile
 
     documents = _documents()
     documents.paired_input["primary_case_ids"] = [object()] * (profile.MAX_CASES + 1)

@@ -16,7 +16,7 @@ if __package__:
 else:
     from _schema_compose import embed_contracts, nullable, object_schema, reference, tagged
 
-from mapae.instrument.ingest.application import DEFAULT_MAX_BYTES
+from eosa.instrument.ingest.application import DEFAULT_MAX_BYTES
 
 
 def _state(field: str, state: str) -> dict[str, Any]:
@@ -101,7 +101,7 @@ def build_record_schema(
     definitions["storage"] = storage_definition({"enum": [2, 3]})
     schema: dict[str, Any] = {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "urn:mapae:contract:" + schema_name,
+        "$id": "urn:eosa:contract:" + schema_name,
         "title": schema_name,
         "description": description,
         **object_schema(

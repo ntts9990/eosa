@@ -9,10 +9,10 @@ from typing import Any, cast
 
 import pytest
 
-from mapae.cli import compare_results
-from mapae.cli.main import main
-from mapae.instrument.ingest.deepeval_binding import audit_deepeval_bound_file
-from mapae.instrument.ingest.schema import packaged_validator
+from eosa.cli import compare_results
+from eosa.cli.main import main
+from eosa.instrument.ingest.deepeval_binding import audit_deepeval_bound_file
+from eosa.instrument.ingest.schema import packaged_validator
 
 SOURCE = Path("fixtures/examples/evidence/common-result-c55.json")
 V2_SOURCE = Path("fixtures/examples/deepeval-auto-4.3.1/ordinary.json")

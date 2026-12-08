@@ -9,13 +9,13 @@ from typing import Any, Protocol, cast
 
 import pytest
 from _repo_paths import repo_root
+from eosa_core.canonical import canonical_bytes
 from jsonschema import Draft202012Validator
-from mapae_core.canonical import canonical_bytes
 
-from mapae.cli import audit_run
-from mapae.instrument.evidence.run_audit import audit_run_inventory
-from mapae.instrument.ingest import goppi_pilot
-from mapae.instrument.ingest.goppi_pilot import GoppiPilotError, load_inventory
+from eosa.cli import audit_run
+from eosa.instrument.evidence.run_audit import audit_run_inventory
+from eosa.instrument.ingest import goppi_pilot
+from eosa.instrument.ingest.goppi_pilot import GoppiPilotError, load_inventory
 
 ROOT = repo_root(Path(__file__).resolve())
 SCOPE = "goppi_repo_grounded_pilot_exchange_not_public_product_contract"

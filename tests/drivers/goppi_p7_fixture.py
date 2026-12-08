@@ -8,9 +8,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
-from mapae_core.canonical import canonical_bytes, digest_bytes
+from eosa_core.canonical import canonical_bytes, digest_bytes
 
-from mapae.instrument.evidence.goppi_p7_handoff import (
+from eosa.instrument.evidence.goppi_p7_handoff import (
     MAPPING_HANDOFF,
     MAPPING_INPUT,
     MAPPING_MANIFEST,

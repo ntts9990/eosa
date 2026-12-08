@@ -12,11 +12,11 @@ else:
     from _record_schema import schema_main, storage_definition
     from _schema_compose import embed_contracts, object_schema, reference, tagged
 
-from mapae.cli.record_deepeval_bound import AUTO_SCHEMA
-from mapae.instrument.evidence.deepeval_binding import AUTO_PACK_SCHEMA, AUTO_RESULT_SCHEMA
-from mapae.instrument.evidence.deepeval_compat import ACCOUNTING_READERS
-from mapae.instrument.ingest.application import DEFAULT_MAX_BYTES
-from mapae.instrument.ingest.deepeval_binding import PACK_MAX_BYTES
+from eosa.cli.record_deepeval_bound import AUTO_SCHEMA
+from eosa.instrument.evidence.deepeval_binding import AUTO_PACK_SCHEMA, AUTO_RESULT_SCHEMA
+from eosa.instrument.evidence.deepeval_compat import ACCOUNTING_READERS
+from eosa.instrument.ingest.application import DEFAULT_MAX_BYTES
+from eosa.instrument.ingest.deepeval_binding import PACK_MAX_BYTES
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / f"contracts/{AUTO_SCHEMA}.schema.json"
@@ -145,7 +145,7 @@ def build_schema() -> dict[str, Any]:
     )
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "urn:mapae:contract:" + AUTO_SCHEMA,
+        "$id": "urn:eosa:contract:" + AUTO_SCHEMA,
         "title": AUTO_SCHEMA,
         "description": (
             "Two captured DeepEval inputs with version-neutral owner-declared meanings; "

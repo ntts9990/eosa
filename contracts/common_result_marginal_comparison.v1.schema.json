@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:mapae:contract:common_result_marginal_comparison.v1",
+  "$id": "urn:eosa:contract:common_result_marginal_comparison.v1",
   "title": "common_result_marginal_comparison.v1",
   "description": "Descriptive differences between two selected common-result marginal summaries. No item correspondence, semantic equivalence or measured effect is established.",
   "type": "object",

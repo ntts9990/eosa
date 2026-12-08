@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:mapae:contract:deepeval_metric_bindings.v2",
+  "$id": "urn:eosa:contract:deepeval_metric_bindings.v2",
   "title": "deepeval_metric_bindings.v2",
   "description": "Version-neutral owner-asserted metric-name meanings for supplied ordinary DeepEval occurrences; no evaluator or producer-release verification.",
   "type": "object",
@@ -410,7 +410,7 @@
           ]
         },
         "semantic_digest": {
-          "description": "Must equal mapae_core.canonical.content_digest(instance['semantic']): SHA-256 over underwrite-canonical-json/v1 canonical UTF-8 bytes of the semantic object only. Namespace, metric ID, version, method, and policy are excluded. JSON Schema checks syntax; a semantic owner must recompute equality.",
+          "description": "Must equal eosa_core.canonical.content_digest(instance['semantic']): SHA-256 over underwrite-canonical-json/v1 canonical UTF-8 bytes of the semantic object only. Namespace, metric ID, version, method, and policy are excluded. JSON Schema checks syntax; a semantic owner must recompute equality.",
           "$ref": "#/$defs/metric_definition__hash"
         },
         "method": {

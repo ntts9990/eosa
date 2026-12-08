@@ -14,14 +14,14 @@ if __package__:
     from ._schema_compose import nullable, object_schema
 else:
     from _schema_compose import nullable, object_schema
-from mapae.cli.compare_results import (
+from eosa.cli.compare_results import (
     COMPUTED_TASKS,
     INELIGIBLE_TASKS,
     LIMITATIONS,
     RESULT_SCHEMA,
 )
-from mapae.cli.inspect_result import ACTIONS_SCHEMA
-from mapae.instrument.evidence.common_result import (
+from eosa.cli.inspect_result import ACTIONS_SCHEMA
+from eosa.instrument.evidence.common_result import (
     MARGINAL_INELIGIBILITY_REASONS,
     POPULATION_UNIT_MISMATCH,
     RESULT_FORMAT_MISMATCH,
@@ -165,7 +165,7 @@ def build_schema() -> dict[str, Any]:
     ]
     schema: dict[str, Any] = {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "urn:mapae:contract:" + RESULT_SCHEMA,
+        "$id": "urn:eosa:contract:" + RESULT_SCHEMA,
         "title": RESULT_SCHEMA,
         "description": (
             "Descriptive differences between two selected common-result marginal summaries. "

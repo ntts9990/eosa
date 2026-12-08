@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:mapae:contract:evidence_result.v1",
+  "$id": "urn:eosa:contract:evidence_result.v1",
   "title": "evidence_result.v1",
   "description": "Artifact-scoped descriptive evidence. Source claims and computed values have no read, acceptance, or gate authority under this contract.",
   "type": "object",

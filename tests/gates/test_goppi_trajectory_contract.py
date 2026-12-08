@@ -16,8 +16,8 @@ from typing import Any, cast
 import pytest
 from jsonschema import ValidationError
 
-from mapae.cli.local_json import Validator
-from mapae.instrument.evidence.goppi_trajectory import (
+from eosa.cli.local_json import Validator
+from eosa.instrument.evidence.goppi_trajectory import (
     AVAILABILITIES,
     MEMBERS,
     OUTCOME_ACTIONS_SCHEMA_V3,
@@ -28,7 +28,7 @@ from mapae.instrument.evidence.goppi_trajectory import (
     analyze_goppi_trajectory,
     review_goppi_trajectory,
 )
-from mapae.instrument.ingest.schema import packaged_validator
+from eosa.instrument.ingest.schema import packaged_validator
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "fixtures/conformance/goppi-trajectory/exchange"
@@ -131,7 +131,7 @@ def test_schema_is_generated_from_policy_vocabulary(monkeypatch: pytest.MonkeyPa
         module.build(outcome_actions=True, version=2)
     retired = "goppi_trajectory_outcome_actions.v2.schema.json"
     assert not os.path.lexists(ROOT / "contracts" / retired)
-    assert not os.path.lexists(ROOT / "src/mapae/_contracts" / retired)
+    assert not os.path.lexists(ROOT / "src/eosa/_contracts" / retired)
 
 
 def test_goppi_trajectory_contracts_are_current() -> None:
@@ -167,13 +167,13 @@ def test_context_missing_and_unavailable_outcome_variants(report: dict[str, Any]
 def test_v1_schema_bytes_remain_pinned() -> None:
     raw = (ROOT / "contracts" / f"{RESULT_SCHEMA}.schema.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "6148ef53e7356b56bf9aacdc952814c6e2992f01abfe19708b7a8e6f5bc9324d"
+        "cfa8a8dae6c656fd0d8914b1a146663bc989552ff017b1212d47ad4b97742f93"
     )
     actions_raw = (
         ROOT / "contracts" / "goppi_trajectory_outcome_actions.v1.schema.json"
     ).read_bytes()
     assert hashlib.sha256(actions_raw).hexdigest() == (
-        "eda4dc98c63e2c930ad404ef3f4b12ff3a5344915c092af0cdd7ebcde32c421a"
+        "ffa204cf3dd455bbaaeda1f589868b3f574a91ad438ecf3aebf5b794b7ba232b"
     )
 
 
@@ -482,7 +482,7 @@ def test_v2_review_schema_rejects_claims_when_report_not_performed(
 
 @pytest.fixture
 def action_report(report: dict[str, Any]) -> dict[str, Any]:
-    from mapae.instrument.evidence.goppi_trajectory import analyze_goppi_trajectory_actions
+    from eosa.instrument.evidence.goppi_trajectory import analyze_goppi_trajectory_actions
 
     return analyze_goppi_trajectory_actions(
         json.loads((FIXTURE / "paired/execution.json").read_bytes()),
@@ -497,11 +497,11 @@ def action_report(report: dict[str, Any]) -> dict[str, Any]:
 def test_outcome_actions_schema_accepts_pure_result_and_matches_packaged_asset(
     action_report: dict[str, Any],
 ) -> None:
-    from mapae.instrument.evidence.goppi_trajectory import OUTCOME_ACTIONS_SCHEMA
+    from eosa.instrument.evidence.goppi_trajectory import OUTCOME_ACTIONS_SCHEMA
 
     authored = (ROOT / "contracts" / f"{OUTCOME_ACTIONS_SCHEMA}.schema.json").read_bytes()
     packaged = (
-        ROOT / "src/mapae/_contracts" / f"{OUTCOME_ACTIONS_SCHEMA}.schema.json"
+        ROOT / "src/eosa/_contracts" / f"{OUTCOME_ACTIONS_SCHEMA}.schema.json"
     ).read_bytes()
     assert authored == packaged
     validator = cast(Validator, packaged_validator(OUTCOME_ACTIONS_SCHEMA))
@@ -521,7 +521,7 @@ def test_outcome_actions_schema_accepts_pure_result_and_matches_packaged_asset(
 def test_outcome_actions_schema_refuses_task_masquerades(
     action_report: dict[str, Any], mutation: str
 ) -> None:
-    from mapae.instrument.evidence.goppi_trajectory import OUTCOME_ACTIONS_SCHEMA
+    from eosa.instrument.evidence.goppi_trajectory import OUTCOME_ACTIONS_SCHEMA
 
     task = next(
         item for item in action_report["next_verification_tasks"]
@@ -624,7 +624,7 @@ def test_v3_contracts_accept_pure_and_report_accepted_results(
 ) -> None:
     name = OUTCOME_ACTIONS_SCHEMA_V3 if outcome_actions else RESULT_SCHEMA_V3
     authored = (ROOT / "contracts" / f"{name}.schema.json").read_bytes()
-    assert authored == (ROOT / "src/mapae/_contracts" / f"{name}.schema.json").read_bytes()
+    assert authored == (ROOT / "src/eosa/_contracts" / f"{name}.schema.json").read_bytes()
     report = _current(shape, outcome_actions=outcome_actions)
     if accepted:
         report["trust_scope"].update(ACCEPTED_TRUST)
@@ -758,5 +758,5 @@ def test_retained_v2_review_contract_bytes_remain_pinned() -> None:
     """Stored layout-v2 records keep their v2 analyses; the contract cannot drift."""
     raw = (ROOT / "contracts" / f"{RESULT_SCHEMA_V2}.schema.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "c556e3cba9d915b63cd9f5a42dd51b46b163320d5da8160042e6fc074314a384"
+        "b733ab3b0c3fb6e643d644a6070a5014d52203d925092ca0c53bf0611b1b80c0"
     )

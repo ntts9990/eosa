@@ -8,7 +8,7 @@ from typing import Any
 from _record_schema import schema_main, storage_definition
 from _schema_compose import embed_contracts, object_schema, reference, tagged
 
-from mapae.cli.measure import OBSERVATION_MAX_BYTES, POLICY_MAX_BYTES
+from eosa.cli.measure import OBSERVATION_MAX_BYTES, POLICY_MAX_BYTES
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / "contracts/measurement_record.v1.schema.json"
@@ -119,7 +119,7 @@ def build_schema() -> dict[str, Any]:
             )
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "urn:mapae:contract:measurement_record.v1",
+        "$id": "urn:eosa:contract:measurement_record.v1",
         "title": "measurement_record.v1",
         "description": (
             "Native measurement and private capture outcomes. Stored-byte integrity does not "

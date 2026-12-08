@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:mapae:contract:deepeval_accounting.v3",
+  "$id": "urn:eosa:contract:deepeval_accounting.v3",
   "title": "deepeval_accounting.v3",
   "description": "Selected serialized DeepEval metric occurrences; producer version unknown.",
   "if": {

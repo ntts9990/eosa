@@ -1,30 +1,30 @@
 """Standalone behavior and boundary checks."""
 
-import mapae
-import mapae.acceptance
-import mapae.adjudication
-import mapae.cli
-import mapae.fleet
-import mapae.instrument
-import mapae.instrument.evidence
-import mapae.instrument.ingest
-import mapae.measurement
-import mapae.service
+import eosa
+import eosa.acceptance
+import eosa.adjudication
+import eosa.cli
+import eosa.fleet
+import eosa.instrument
+import eosa.instrument.evidence
+import eosa.instrument.ingest
+import eosa.measurement
+import eosa.service
 
 _SUBPACKAGES = (
-    mapae,
-    mapae.acceptance,
-    mapae.adjudication,
-    mapae.cli,
-    mapae.fleet,
-    mapae.instrument,
-    mapae.instrument.evidence,
-    mapae.instrument.ingest,
-    mapae.measurement,
-    mapae.service,
+    eosa,
+    eosa.acceptance,
+    eosa.adjudication,
+    eosa.cli,
+    eosa.fleet,
+    eosa.instrument,
+    eosa.instrument.evidence,
+    eosa.instrument.ingest,
+    eosa.measurement,
+    eosa.service,
 )
 
 
-def test_mapae_subpackages_import() -> None:
+def test_eosa_subpackages_import() -> None:
     for module in _SUBPACKAGES:
-        assert module.__name__ == "mapae" or module.__name__.startswith("mapae.")
+        assert module.__name__ == "eosa" or module.__name__.startswith("eosa.")
