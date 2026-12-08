@@ -1,16 +1,16 @@
 # Synthetic Goppi operator-answer exchange fixture
 
-Source commit: `8fb1e41f7dfcb7ac76cc6d15c430f6923d306808`
+Source commit: `4a305630432f87ac1017260bd38d535948dfbd78`
 
 The five exchange members in this directory are byte-for-byte copies of Goppi
 commit
-[`8fb1e41f7dfcb7ac76cc6d15c430f6923d306808`](https://github.com/ntts9990/goppi/commit/8fb1e41f7dfcb7ac76cc6d15c430f6923d306808),
+[`4a305630432f87ac1017260bd38d535948dfbd78`](https://github.com/ntts9990/goppi/commit/4a305630432f87ac1017260bd38d535948dfbd78),
 directory `fixtures/conformance/operator-answer-exchange/`, recorded in
 `pins.json`. That commit is the Goppi 0.0.2 release candidate (maintainer
-decision, 2026-12-08); its public snapshot has tree digest
-`sha256:d5b3e1a87af8396ae3d530faebe942719789267e3406c5b69d93ce9f004eee25`. The
-members were rebuilt from that snapshot's `snapshot.input.json` with Goppi's
-exchange profile builder, and the rebuilt bytes equal the committed Goppi files.
+decision, 2026-12-09); its public snapshot has tree digest
+`sha256:a4a0ec7df1fe1fdfd99a201bd9a209da160346cfd671f65b69cb94201bf68116`. The
+members are byte-identical to that commit's committed files and to the same
+paths in its public snapshot.
 The source repository is currently private, so anonymous readers cannot open these
 upstream links or independently rebuild this fixture; the pinned bytes are
 self-contained for consumer regression. `pins.json` records each member's

@@ -1,6 +1,6 @@
 {
   "artifact_checksums_sha256": "5a6a411ca880cd2e5494a3beaae055e34d7c2b1a6647baa71aa887efd97e823a",
-  "goppi_tarball_sha256": "dd0f99fc268fb708a3a33fbfff215e1d7f2879c5e6b593c5087a6cefab939322",
+  "goppi_tarball_sha256": "526083433d3eae50b6a1245e88b3e4f4658f408e836d160aa84d96f347c5a9d2",
   "handoff_sha256": "e2a6213000b34ea75ab3b06ffa7786b9e2e9d8510730d56a7fe614741a7cba4e",
   "members": {
     "build-dir-hash/README.md": {
