@@ -483,7 +483,7 @@ package includes the schemas needed for its CLI and Python APIs.
 | Run from an agent, choose inputs, interpret JSON | [Agent usage](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md) |
 | Review selected Goppi operator-answer exchange and Promptfoo artifacts in the development checkout | [Cross-artifact review](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#review-selected-goppi-and-promptfoo-artifacts) |
 | Compare two common-result marginal counts without claiming item transitions | [Marginal comparison](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#compare-two-common-result-marginals) |
-| Compare declarations, paired evidence, and goppi handoffs | [Evidence workflows](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#source-checkout-pilot-compare-declarations) |
+| Compare declarations, paired evidence, and producer handoffs | [Evidence workflows](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#compare-declarations) |
 | Save, verify, retrieve, and recalculate | [Local records](https://github.com/ntts9990/eosa/blob/main/STORAGE.md) |
 | Understand producer fixtures and tested boundaries | [Producer evidence](https://github.com/ntts9990/eosa/blob/main/EVIDENCE_REVIEW.md) |
 | Extend the CLI and pure calculation core | [Contributing](https://github.com/ntts9990/eosa/blob/main/CONTRIBUTING.md) · [Architecture rules](https://github.com/ntts9990/eosa/blob/main/AGENTS.md) |

@@ -51,9 +51,10 @@ SOURCE_COMMIT_LINE = re.compile(r"^Source commit: `([0-9a-f]{40})`$", re.MULTILI
 GOPPI_COMMIT_LINK = re.compile(
     r"github\.com/ntts9990/goppi/(?:commit|tree|blob)/([0-9a-f]{7,40})", re.IGNORECASE
 )
-# Hex neighbours, not word boundaries: a sha followed by Korean text or "_" is still named,
-# while a 64-digit sha256 digest never contains a 7-40 digit token.
-COMMIT_TOKEN = re.compile(r"(?<![0-9A-Fa-f])[0-9a-f]{7,40}(?![0-9A-Fa-f])", re.IGNORECASE)
+# ASCII letter/digit neighbours, not word boundaries: a sha followed by Korean text or "_" is
+# still named, a hex run inside an English word ("feedback") is not, and a 64-digit sha256
+# digest never contains a 7-40 digit token.
+COMMIT_TOKEN = re.compile(r"(?<![0-9A-Za-z])[0-9a-f]{7,40}(?![0-9A-Za-z])", re.IGNORECASE)
 RECORD_KEYS = frozenset({"source_record", "capture_kind", "tool", "files", "recipe"})
 
 external_manifest = load_module_from_path("external_manifest", SCRIPT_PATH)
@@ -368,3 +369,18 @@ def test_source_commit_check_fails_when_source_and_pins_disagree(
         fault,
         problems,
     )
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Reviewer feedback was applied.",
+        "Deadbeefs are not commits.",
+        "sha256:3f1761f142e3609d8fa89bda1ecec473f0c558f0200c472da83280a4ce477b1e",
+    ],
+)
+def test_commit_token_ignores_words_and_digests(tmp_path: Path, line: str) -> None:
+    fixture = tmp_path / "goppi-operator-answer-exchange"
+    shutil.copytree(REPO_ROOT / "fixtures/conformance/goppi-operator-answer-exchange", fixture)
+    _append(fixture, line)
+    assert source_commit_problems(fixture) == []

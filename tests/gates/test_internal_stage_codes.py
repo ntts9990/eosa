@@ -1,9 +1,11 @@
-"""Internal work-stage codes stay out of every tracked path and text file."""
+"""Internal work-stage codes stay out of every tracked path, text file and archive member."""
 
 from __future__ import annotations
 
+import io
 import re
 import subprocess
+import tarfile
 from pathlib import Path
 
 import pytest
@@ -20,6 +22,10 @@ STAGE_CODE = re.compile(
 # Frozen evaluation input pinned by digest in scripts/evaluate_agent_surface_v2.py. It keeps
 # the names it was evaluated with; see fixtures/agent-surface/README.md.
 FROZEN_RECORDS = frozenset({"fixtures/agent-surface/tool-catalog-twenty-two.v2.json"})
+ARCHIVE_SUFFIXES = (".tar.gz", ".tgz", ".tar")
+# Tracked files (or archive members, as "archive!member") that cannot be read as UTF-8 text.
+# A new entry fails the gate until someone decides how to scan it.
+UNSCANNED = frozenset[str]()
 
 
 def _tracked_files() -> list[str]:
@@ -29,8 +35,34 @@ def _tracked_files() -> list[str]:
     return sorted(name for name in listing.decode("utf-8").split("\0") if name)
 
 
-def stage_code_hits(root: Path, names: list[str]) -> list[str]:
+def _scan_text(label: str, text: str, hits: list[str]) -> None:
+    for number, line in enumerate(text.splitlines(), 1):
+        if STAGE_CODE.search(line):
+            hits.append(f"{label}:{number}")
+
+
+def _scan_archive(name: str, path: Path, hits: list[str], unscanned: list[str]) -> None:
+    try:
+        with tarfile.open(path) as archive:
+            for member in archive.getmembers():
+                label = f"{name}!{member.name}"
+                if STAGE_CODE.search(member.name):
+                    hits.append(f"{label}: path")
+                stream = archive.extractfile(member) if member.isfile() else None
+                if stream is None:
+                    continue
+                try:
+                    _scan_text(label, stream.read().decode("utf-8"), hits)
+                except UnicodeDecodeError:
+                    unscanned.append(label)
+    except tarfile.TarError:
+        unscanned.append(name)
+
+
+def stage_code_scan(root: Path, names: list[str]) -> tuple[list[str], list[str]]:
+    """Return stage-code hits and the files or archive members that could not be read."""
     hits: list[str] = []
+    unscanned: list[str] = []
     for name in names:
         if name in FROZEN_RECORDS:
             continue
@@ -39,14 +71,18 @@ def stage_code_hits(root: Path, names: list[str]) -> list[str]:
         path = root / name
         if not path.is_file():
             continue
-        try:
-            text = path.read_text(encoding="utf-8")
-        except UnicodeDecodeError:
+        if name.endswith(ARCHIVE_SUFFIXES):
+            _scan_archive(name, path, hits, unscanned)
             continue
-        for number, line in enumerate(text.splitlines(), 1):
-            if STAGE_CODE.search(line):
-                hits.append(f"{name}:{number}")
-    return hits
+        try:
+            _scan_text(name, path.read_text(encoding="utf-8"), hits)
+        except UnicodeDecodeError:
+            unscanned.append(name)
+    return hits, unscanned
+
+
+def stage_code_hits(root: Path, names: list[str]) -> list[str]:
+    return stage_code_scan(root, names)[0]
 
 
 def test_no_tracked_file_names_an_internal_stage_code() -> None:
@@ -54,7 +90,9 @@ def test_no_tracked_file_names_an_internal_stage_code() -> None:
         pytest.skip("requires a git checkout")
     tracked = _tracked_files()
     assert FROZEN_RECORDS <= set(tracked)
-    assert stage_code_hits(REPO_ROOT, tracked) == []
+    hits, unscanned = stage_code_scan(REPO_ROOT, tracked)
+    assert hits == []
+    assert sorted(unscanned) == sorted(UNSCANNED)
 
 
 @pytest.mark.parametrize(
@@ -98,3 +136,35 @@ def test_frozen_record_is_the_only_exception(tmp_path: Path) -> None:
     target.write_text("goppi-" + "c" + "55|x", encoding="utf-8")
     (tmp_path / "other.json").write_text("goppi-" + "c" + "55|x", encoding="utf-8")
     assert stage_code_hits(tmp_path, [frozen, "other.json"]) == ["other.json:1"]
+
+
+def _write_archive(path: Path, members: dict[str, bytes]) -> None:
+    with tarfile.open(path, "w:gz") as archive:
+        for name, data in members.items():
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            archive.addfile(info, io.BytesIO(data))
+
+
+def test_archive_member_names_and_text_are_scanned(tmp_path: Path) -> None:
+    _write_archive(
+        tmp_path / "bundle.tar.gz",
+        {
+            "clean.json": b"{}",
+            "goppi-" + "c" + "55/x.json": b"{}",
+            "notes.md": ("ok\ngoppi." + "p" + "7_x\n").encode(),
+        },
+    )
+    hits, unscanned = stage_code_scan(tmp_path, ["bundle.tar.gz"])
+    assert hits == ["bundle.tar.gz!goppi-" + "c" + "55/x.json: path", "bundle.tar.gz!notes.md:2"]
+    assert unscanned == []
+
+
+def test_unreadable_files_and_members_are_reported_not_skipped(tmp_path: Path) -> None:
+    (tmp_path / "blob.bin").write_bytes(b"\xff\xfe" + ("C" + "55").encode())
+    _write_archive(tmp_path / "bundle.tgz", {"image.bin": b"\xff\xfe"})
+    (tmp_path / "broken.tar.gz").write_bytes(b"not an archive")
+    names = ["blob.bin", "bundle.tgz", "broken.tar.gz"]
+    hits, unscanned = stage_code_scan(tmp_path, names)
+    assert hits == []
+    assert unscanned == ["blob.bin", "bundle.tgz!image.bin", "broken.tar.gz"]
