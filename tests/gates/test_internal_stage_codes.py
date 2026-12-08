@@ -22,6 +22,8 @@ STAGE_CODE = re.compile(
 # Frozen evaluation input pinned by digest in scripts/evaluate_agent_surface_v2.py. It keeps
 # the names it was evaluated with; see fixtures/agent-surface/README.md.
 FROZEN_RECORDS = frozenset({"fixtures/agent-surface/tool-catalog-twenty-two.v2.json"})
+# JSON, Python and JavaScript spell a character as \\uXXXX; decode before matching.
+UNICODE_ESCAPE = re.compile(r"\\u([0-9A-Fa-f]{4})")
 ARCHIVE_SUFFIXES = (".tar.gz", ".tgz", ".tar")
 # Tracked files (or archive members, as "archive!member") that cannot be read as UTF-8 text.
 # A new entry fails the gate until someone decides how to scan it.
@@ -35,9 +37,14 @@ def _tracked_files() -> list[str]:
     return sorted(name for name in listing.decode("utf-8").split("\0") if name)
 
 
+def _names_stage_code(line: str) -> bool:
+    decoded = UNICODE_ESCAPE.sub(lambda match: chr(int(match.group(1), 16)), line)
+    return STAGE_CODE.search(line) is not None or STAGE_CODE.search(decoded) is not None
+
+
 def _scan_text(label: str, text: str, hits: list[str]) -> None:
     for number, line in enumerate(text.splitlines(), 1):
-        if STAGE_CODE.search(line):
+        if _names_stage_code(line):
             hits.append(f"{label}:{number}")
 
 
@@ -48,6 +55,9 @@ def _scan_archive(name: str, path: Path, hits: list[str], unscanned: list[str]) 
                 label = f"{name}!{member.name}"
                 if STAGE_CODE.search(member.name):
                     hits.append(f"{label}: path")
+                if member.issym() or member.islnk():
+                    if STAGE_CODE.search(member.linkname):
+                        hits.append(f"{label}: link target")
                 stream = archive.extractfile(member) if member.isfile() else None
                 if stream is None:
                     continue
@@ -138,12 +148,19 @@ def test_frozen_record_is_the_only_exception(tmp_path: Path) -> None:
     assert stage_code_hits(tmp_path, [frozen, "other.json"]) == ["other.json:1"]
 
 
-def _write_archive(path: Path, members: dict[str, bytes]) -> None:
+def _write_archive(
+    path: Path, members: dict[str, bytes], links: dict[str, tuple[bytes, str]] | None = None
+) -> None:
     with tarfile.open(path, "w:gz") as archive:
         for name, data in members.items():
             info = tarfile.TarInfo(name)
             info.size = len(data)
             archive.addfile(info, io.BytesIO(data))
+        for name, (kind, target) in (links or {}).items():
+            info = tarfile.TarInfo(name)
+            info.type = kind
+            info.linkname = target
+            archive.addfile(info)
 
 
 def test_archive_member_names_and_text_are_scanned(tmp_path: Path) -> None:
@@ -168,3 +185,28 @@ def test_unreadable_files_and_members_are_reported_not_skipped(tmp_path: Path) -
     hits, unscanned = stage_code_scan(tmp_path, names)
     assert hits == []
     assert unscanned == ["blob.bin", "bundle.tgz!image.bin", "broken.tar.gz"]
+
+
+@pytest.mark.parametrize("kind", [tarfile.SYMTYPE, tarfile.LNKTYPE])
+def test_archive_link_targets_are_scanned(tmp_path: Path, kind: bytes) -> None:
+    _write_archive(
+        tmp_path / "bundle.tar.gz",
+        {"clean.json": b"{}"},
+        {"alias": (kind, "goppi-" + "c" + "55/x.json"), "ok": (kind, "clean.json")},
+    )
+    hits, unscanned = stage_code_scan(tmp_path, ["bundle.tar.gz"])
+    assert hits == ["bundle.tar.gz!alias: link target"]
+    assert unscanned == []
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        '{"profile": "goppi-\\u0063" + "55|x"}'.replace('" + "', ""),
+        '{"id": "goppi\\u002e" + "p" + "7_x"}'.replace('" + "', ""),
+        '{"label": "\\u0043' + '\\u0035\\u0035"}',
+    ],
+)
+def test_unicode_escaped_stage_codes_are_caught(tmp_path: Path, line: str) -> None:
+    (tmp_path / "doc.json").write_text(line, encoding="utf-8")
+    assert stage_code_hits(tmp_path, ["doc.json"]) == ["doc.json:1"]
