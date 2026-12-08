@@ -492,10 +492,7 @@ OIDC 배포를 사용하기 전에 GitHub 환경 `pypi`를 만들고 `main`으�
 
 앱은 같은 버전의 코어를 요구하므로 매번 두 패키지를 검증하고 함께 배포하며, 코어
 업로드가 성공해야 앱을 배포합니다. 워크플로는 `uv_build` 백엔드와 같은 uv 판을 고정합니다.
-이름 변경 때는 GitHub 저장소 이름을 바꾸기 **전에** `underwrite-notice`(`underwrite` 0.2.1)를
-배포합니다. 기존 `underwrite` 게시자가 이전 저장소 이름에 맞춰져 있기 때문입니다.
-[마이그레이션 안내](https://github.com/ntts9990/mapae/blob/main/MIGRATION.md#release-order-for-the-rename)를
-참고하세요. 배포 작업에만 OIDC 권한이
+PyPI의 `underwrite` 0.2.0은 그대로 남고, 새 판은 `mapae`로만 나옵니다. 배포 작업에만 OIDC 권한이
 부여되며 저장된 PyPI 토큰은 필요하지 않습니다. 일부 업로드를 재시도할 때는 동일한
 아티팩트를 사용하세요. 기존 버전에 바이트가 달라진 재빌드 파일을 올리지 않습니다.
 

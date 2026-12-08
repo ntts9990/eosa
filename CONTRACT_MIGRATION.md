@@ -365,7 +365,7 @@ family and useful interoperable input without hidden downgrade engines.
 
 | Identity / group | Decision and evidence requirement |
 |---|---|
-| Contract URN namespace | The rename moved new schemas to `urn:mapae:contract:<name>`; readers that check an ID accept `urn:underwrite:contract:<name>` for the same contract. Format suffixes are unchanged, and published-byte pins compare after restoring the former namespace. |
+| Contract URN namespace | The rename moved every schema to `urn:mapae:contract:<name>` with unchanged format suffixes; the former namespace is refused like any other wrong ID. |
 | `underwrite-canonical-json/v1` | Retain exact serialization identity/bytes; no alternative algorithm branch introduced. Core canonical vectors and dependent digest bindings remain unchanged. |
 | `chain_row.v1`, `anchor.v1`, `seal_record.v1` | Retain immutable chain/seal identities and one writer/verifier; old hash values/linkage are not reissued. |
 | `https://in-toto.io/Statement/v1` | Retain external standard URI verbatim; Mapae has no authority to rename it. |

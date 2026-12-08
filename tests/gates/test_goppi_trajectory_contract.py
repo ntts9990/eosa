@@ -14,7 +14,6 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from _published_contracts import published_bytes
 from jsonschema import ValidationError
 
 from mapae.cli.local_json import Validator
@@ -166,15 +165,15 @@ def test_context_missing_and_unavailable_outcome_variants(report: dict[str, Any]
 
 
 def test_v1_schema_bytes_remain_pinned() -> None:
-    raw = published_bytes(ROOT / "contracts" / f"{RESULT_SCHEMA}.schema.json")
+    raw = (ROOT / "contracts" / f"{RESULT_SCHEMA}.schema.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "946bbf749acb448899bca0a5438ffc67c69c835a702cd60d38d79c9ae8a80775"
+        "6148ef53e7356b56bf9aacdc952814c6e2992f01abfe19708b7a8e6f5bc9324d"
     )
-    actions_raw = published_bytes(
+    actions_raw = (
         ROOT / "contracts" / "goppi_trajectory_outcome_actions.v1.schema.json"
-    )
+    ).read_bytes()
     assert hashlib.sha256(actions_raw).hexdigest() == (
-        "c3ff3787340fc4cc2c8fb1c6709831375431ff1acb3f70ff10618cf50469af5c"
+        "eda4dc98c63e2c930ad404ef3f4b12ff3a5344915c092af0cdd7ebcde32c421a"
     )
 
 
@@ -757,7 +756,7 @@ def test_v3_contract_refuses_unbound_cycle_and_verdict_claims(mutation: str) -> 
 
 def test_retained_v2_review_contract_bytes_remain_pinned() -> None:
     """Stored layout-v2 records keep their v2 analyses; the contract cannot drift."""
-    raw = published_bytes(ROOT / "contracts" / f"{RESULT_SCHEMA_V2}.schema.json")
+    raw = (ROOT / "contracts" / f"{RESULT_SCHEMA_V2}.schema.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "0108a28992026f4a426cd4e75a6f63ec8dec9d837c832e53fdb932916fa590f0"
+        "c556e3cba9d915b63cd9f5a42dd51b46b163320d5da8160042e6fc074314a384"
     )

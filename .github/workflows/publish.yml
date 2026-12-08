@@ -1,19 +1,8 @@
 name: Publish PyPI
 
-# The app pins mapae-core to its own version, so every mapae release publishes both.
-# `underwrite-notice` publishes the final release under the former name. Its PyPI
-# trusted publisher is bound to the former repository name, so run it before the
-# GitHub repository is renamed.
+# The app pins mapae-core to its own version, so every release publishes both.
 on:
   workflow_dispatch:
-    inputs:
-      release:
-        description: Distributions to publish
-        type: choice
-        options:
-          - mapae
-          - underwrite-notice
-        default: mapae
 
 permissions:
   contents: read
@@ -44,10 +33,8 @@ jobs:
       - name: Use the source commit timestamp for reproducible archives
         run: echo "SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)" >> "$GITHUB_ENV"
       - name: Build registry distributions without workspace sources
-        if: ${{ inputs.release == 'mapae' }}
         run: uv build --all-packages --no-sources
       - name: Validate the exact distributions to publish
-        if: ${{ inputs.release == 'mapae' }}
         run: |
           uv run --frozen --no-sync python - <<'PY'
           from email.parser import BytesParser
@@ -94,14 +81,7 @@ jobs:
               check_sdist(Path(f"dist/mapae-{version}.tar.gz"), name, expected_bytes)
           PY
       - name: Smoke the exact distributions to publish outside the checkout
-        if: ${{ inputs.release == 'mapae' }}
         run: uv run --frozen --no-sync python scripts/smoke_wheels.py --dist dist
-      - name: Build the final release under the former name
-        if: ${{ inputs.release == 'underwrite-notice' }}
-        run: uv build --no-sources --project legacy/underwrite-notice --out-dir dist
-      - name: Check the notice archives and their failure directions
-        if: ${{ inputs.release == 'underwrite-notice' }}
-        run: uv run --frozen --no-sync python scripts/check_underwrite_notice.py --dist dist
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: pypi-distributions
@@ -127,11 +107,6 @@ jobs:
         with:
           version: "0.12.5"
       - name: Publish core first
-        if: ${{ inputs.release == 'mapae' }}
         run: uv publish --no-config --trusted-publishing always --check-url https://pypi.org/simple/ dist/mapae_core-*.whl dist/mapae_core-*.tar.gz
       - name: Publish application after the core succeeds
-        if: ${{ inputs.release == 'mapae' }}
         run: uv publish --no-config --trusted-publishing always --check-url https://pypi.org/simple/ dist/mapae-*.whl dist/mapae-*.tar.gz
-      - name: Publish the final release under the former name
-        if: ${{ inputs.release == 'underwrite-notice' }}
-        run: uv publish --no-config --trusted-publishing always --check-url https://pypi.org/simple/ dist/underwrite-*.whl dist/underwrite-*.tar.gz

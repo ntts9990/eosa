@@ -19,9 +19,8 @@ def _workflow(name: str) -> dict[str, Any]:
 
 def test_release_publishes_core_then_app_after_full_checks() -> None:
     workflow = _workflow("publish.yml")
-    release = workflow["on"]["workflow_dispatch"]["inputs"]["release"]
-    assert release["options"] == ["mapae", "underwrite-notice"]
-    assert release["default"] == "mapae"
+    # No input can skip the core: every run publishes both lockstep packages.
+    assert workflow["on"]["workflow_dispatch"] in ("", None, {})
     build = workflow["jobs"]["build"]
     steps = cast(list[dict[str, Any]], build["steps"])
     assert not any("--registry-core" in step.get("run", "") for step in steps)
@@ -31,11 +30,7 @@ def test_release_publishes_core_then_app_after_full_checks() -> None:
         step for step in steps if step.get("uses", "").startswith("actions/upload-artifact@")
     )
     assert steps.index(smoke) < steps.index(upload)
-    notice_check = next(
-        step for step in steps if "scripts/check_underwrite_notice.py" in step.get("run", "")
-    )
-    assert notice_check["if"] == "${{ inputs.release == 'underwrite-notice' }}"
-    assert steps.index(notice_check) < steps.index(upload)
+    assert all("if" not in step for step in steps)
     assert any("scripts/preflight.py --mode full" in step.get("run", "") for step in steps)
     assert all(
         "continue-on-error" not in step and "always()" not in step.get("if", "") for step in steps
@@ -46,11 +41,8 @@ def test_release_publishes_core_then_app_after_full_checks() -> None:
     assert publish["environment"] == "pypi"
     assert publish["permissions"]["id-token"] == "write"
     publications = [step for step in publish["steps"] if "uv publish" in step.get("run", "")]
-    core, app, notice = publications
-    # Normal success() means a core failure blocks the app; no release skips the core.
-    assert core["if"] == app["if"] == "${{ inputs.release == 'mapae' }}"
-    assert notice["if"] == "${{ inputs.release == 'underwrite-notice' }}"
-    assert "dist/underwrite-*.whl" in notice["run"]
+    core, app = publications
+    assert "if" not in core and "if" not in app  # A core failure blocks the app.
     assert "dist/mapae_core-*.whl" in core["run"]
     assert "dist/mapae-*.whl" in app["run"]
     assert all("--check-url https://pypi.org/simple/" in step["run"] for step in publications)

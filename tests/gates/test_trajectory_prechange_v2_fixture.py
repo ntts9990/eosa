@@ -8,8 +8,6 @@ import tarfile
 from pathlib import Path, PurePosixPath
 from typing import Any, cast
 
-from _published_contracts import published_bytes
-
 from mapae.cli.local_json import Validator
 from mapae.cli.record_trajectory import (
     LAYOUT_V2,
@@ -54,8 +52,7 @@ def test_prechange_v2_record_is_frozen_and_reopens_with_its_original_analysis(
             (tmp_path / member.name).chmod(member.mode)
 
     for name, expected in ledger["contracts"].items():
-        contract = published_bytes(ROOT / "contracts" / f"{name}.schema.json")
-        assert "sha256:" + hashlib.sha256(contract).hexdigest() == expected
+        assert _sha256(ROOT / "contracts" / f"{name}.schema.json") == expected
 
     for identifier, record in ledger["records"].items():
         directory = tmp_path / "records" / identifier

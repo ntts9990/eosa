@@ -83,7 +83,7 @@
     }
   },
   "contracts": {
-    "goppi_trajectory_review.v2": "sha256:0108a28992026f4a426cd4e75a6f63ec8dec9d837c832e53fdb932916fa590f0",
-    "trajectory_verification_history.v2": "sha256:37f4c1ea39fcc2a09076323b59e465418372cec71365ff4265faffc9e3169aea"
+    "goppi_trajectory_review.v2": "sha256:c556e3cba9d915b63cd9f5a42dd51b46b163320d5da8160042e6fc074314a384",
+    "trajectory_verification_history.v2": "sha256:8d3b0e9fae2a5307f17d081aaa2682c37b19c1e6bb29d0f5d94e0066d4856c3c"
   }
 }

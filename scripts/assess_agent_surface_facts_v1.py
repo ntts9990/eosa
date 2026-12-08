@@ -460,7 +460,6 @@ def _rubric(  # noqa: C901 - one closed rubric contract checked against the froz
         for target in targets:
             listed = [row for row in tools["current_22"] if row.get("name") == target.tool]
             snapshot = listed[0].get("outputSchema") if len(listed) == 1 else None
-            # The recorded snapshot predates the rename and may use the former namespace.
             if not isinstance(snapshot, dict) or not is_contract_urn(
                 cast(dict[str, object], snapshot).get("$id"), target.result_schema
             ):
@@ -547,18 +546,6 @@ def _expand_arguments(arguments: dict[str, object], archive_root: Path) -> dict[
     return result
 
 
-def _renamed(snapshot: bytes) -> bytes:
-    """Apply the project rename to a catalog snapshot recorded under the former name."""
-    for former, current in (
-        (b"urn:underwrite:contract:", b"urn:mapae:contract:"),
-        (b"an Underwrite ", b"a Mapae "),
-        (b"Underwrite", b"Mapae"),
-        (b"underwrite", b"mapae"),
-    ):
-        snapshot = snapshot.replace(former, current)
-    return snapshot
-
-
 def _catalog_schema(
     tools: dict[str, list[dict[str, object]]], target: _Target
 ) -> Draft202012Validator:
@@ -568,7 +555,7 @@ def _catalog_schema(
     snapshot = matches[0]["outputSchema"]
     try:
         validator = packaged_validator(target.result_schema)
-        if _renamed(canonical_bytes(snapshot)) != canonical_bytes(validator.schema):
+        if canonical_bytes(snapshot) != canonical_bytes(validator.schema):
             raise _HardIssue("OUTPUT_SCHEMA_MISMATCH")
         return validator
     except (SchemaConfigurationError, CanonicalizationError) as exc:

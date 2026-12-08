@@ -307,38 +307,6 @@ def test_env_override_points_the_default_siblings_root(empty_siblings: Path) -> 
     assert sorted(payload["details"]["unconfigured_repos"]) == _active_repo_names(REAL_PINS_ROOT)
 
 
-def test_former_env_name_still_points_the_default_siblings_root(empty_siblings: Path) -> None:
-    """Configuration written for the former project name keeps working unchanged."""
-    env = {key: value for key, value in os.environ.items() if key != "MAPAE_SIBLINGS_ROOT"}
-    result = _run_cli(
-        "--pins-root",
-        str(REAL_PINS_ROOT),
-        "--json",
-        env={**env, "UNDERWRITE_SIBLINGS_ROOT": str(empty_siblings)},
-    )
-
-    assert result.returncode == _UNCONFIGURED_EXIT, result.stdout + result.stderr
-    payload = _payload(result)
-    assert payload["state"] == "UNCONFIGURED"
-    assert sorted(payload["details"]["unconfigured_repos"]) == _active_repo_names(REAL_PINS_ROOT)
-
-
-def test_current_env_name_precedes_the_former_one(empty_siblings: Path, tmp_path: Path) -> None:
-    result = _run_cli(
-        "--pins-root",
-        str(REAL_PINS_ROOT),
-        "--json",
-        env={
-            **os.environ,
-            "MAPAE_SIBLINGS_ROOT": str(empty_siblings),
-            "UNDERWRITE_SIBLINGS_ROOT": str(tmp_path / "missing"),
-        },
-    )
-
-    assert result.returncode == _UNCONFIGURED_EXIT, result.stdout + result.stderr
-    assert _payload(result)["state"] == "UNCONFIGURED"
-
-
 # --- ci-no-siblings exemption: covers before expiry, expires after ---------
 
 
@@ -399,11 +367,7 @@ def test_missing_siblings_default_is_typed_refusal(pins_tree: Path) -> None:
         "--pins-root",
         str(pins_tree),
         "--json",
-        env={
-            key: value
-            for key, value in os.environ.items()
-            if key not in ("MAPAE_SIBLINGS_ROOT", "UNDERWRITE_SIBLINGS_ROOT")
-        },
+        env={key: value for key, value in os.environ.items() if key != "MAPAE_SIBLINGS_ROOT"},
     )
     assert result.returncode == _UNCONFIGURED_EXIT
     assert _payload(result)["details"] == {
@@ -441,7 +405,6 @@ def test_verified_source_checkout_can_supply_defaults(
     monkeypatch.setattr(commands, "_REPO_ROOT", checkout)
     monkeypatch.setattr(commands, "__file__", str(source))
     monkeypatch.delenv("MAPAE_SIBLINGS_ROOT", raising=False)
-    monkeypatch.delenv("UNDERWRITE_SIBLINGS_ROOT", raising=False)
     assert commands._selected_roots(  # pyright: ignore[reportPrivateUsage]
         argparse.Namespace(pins_root=None, siblings_root=None)
     ) == (

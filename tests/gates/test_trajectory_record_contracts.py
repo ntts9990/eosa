@@ -12,7 +12,6 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from _published_contracts import published_bytes
 from jsonschema import ValidationError
 
 from mapae.cli.local_json import Validator
@@ -72,9 +71,9 @@ def test_generated_trajectory_record_contracts_match_authored_owners(
 
 
 def test_trajectory_record_read_summary_v1_contract_bytes_are_frozen() -> None:
-    raw = published_bytes(ROOT / "contracts/trajectory_record_read_summary.v1.schema.json")
+    raw = (ROOT / "contracts/trajectory_record_read_summary.v1.schema.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "73ac7bccd1ee58a33dfff87313ba7dffb3b24b1a8d25156c2aa59a7b4e1d981c"
+        "41e244a0245223f15fffdfc08beb0ae3a6242e08c268a452ea89949ed2f24e35"
     )
     schema = json.loads(raw)
     assert schema["properties"]["record_layout"]["enum"] == [

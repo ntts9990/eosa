@@ -502,9 +502,7 @@ Before using OIDC publishing, create the GitHub environment `pypi`, restrict it 
 `main`, and configure a PyPI GitHub Trusted Publisher on **each** package with owner
 `ntts9990`, repository `mapae`, workflow `publish.yml`, and environment `pypi`.
 Once configured, run **Publish PyPI** manually from `main` in GitHub Actions.
-For the rename, publish the `underwrite-notice` release (`underwrite` 0.2.1) **before**
-renaming the GitHub repository: the existing `underwrite` publisher matches the
-former repository name. See the [migration guide](https://github.com/ntts9990/mapae/blob/main/MIGRATION.md#release-order-for-the-rename).
+`underwrite` 0.2.0 stays on PyPI unchanged; new releases are published only as `mapae`.
 
 The app requires the core of its own version, so every run validates and publishes
 both packages: core upload must succeed before app upload. The workflow pins the uv

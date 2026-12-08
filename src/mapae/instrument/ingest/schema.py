@@ -10,7 +10,7 @@ from typing import TypeGuard
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError, ValidationError
 
-from mapae._contract_id import contract_urn, is_contract_urn
+from mapae._contract_id import is_contract_urn
 
 
 class SchemaConfigurationError(ValueError):
@@ -27,7 +27,7 @@ def packaged_validator(name: str) -> Draft202012Validator:
     try:
         with as_file(resource) as path:
             schema: object = json.loads(path.read_text(encoding="utf-8"))
-        if not _is_dict(schema) or schema.get("$id") != contract_urn(name):
+        if not _is_dict(schema) or not is_contract_urn(schema.get("$id"), name):
             raise SchemaConfigurationError("WRONG_INSPECTION_CONTRACT")
         _check_local_references(schema)
         Draft202012Validator.check_schema(schema)
@@ -70,7 +70,6 @@ class ObservationSchema:
     def __init__(self, path: Path) -> None:
         try:
             schema: object = json.loads(path.read_text(encoding="utf-8"))
-            # A caller-supplied file may predate the rename and use the former namespace.
             if not _is_dict(schema) or not is_contract_urn(schema.get("$id"), "observation.v1"):
                 raise SchemaConfigurationError("WRONG_OBSERVATION_CONTRACT")
             _check_local_references(schema)

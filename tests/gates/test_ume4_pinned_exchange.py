@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from _published_contracts import published_bytes
 from drivers import ume4_compare
 from drivers.ume4_compare import compare_exchange
 
@@ -35,9 +34,7 @@ def test_pinned_fixture_bytes_match_single_pin_record() -> None:
     assert _sha256(ROOT / "tests/drivers/ume4_negative_probes.mts") == pins[
         "negative_probe_driver_sha256"
     ]
-    assert "sha256:" + hashlib.sha256(
-        published_bytes(ROOT / "contracts/evidence_result.v1.schema.json")
-    ).hexdigest() == pins[
+    assert _sha256(ROOT / "contracts/evidence_result.v1.schema.json") == pins[
         "source_hashes"
     ]["underwrite/contracts/evidence_result.v1.schema.json"]
     assert _sha256(FIXTURE / "negative-results.json") == pins["negative_results_sha256"]

@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from _published_contracts import published_bytes
 from jsonschema.exceptions import ValidationError
 from mapae_core.canonical import digest_bytes
 
@@ -139,9 +138,9 @@ def test_selected_result_obeys_installed_contract_and_c55_source_meanings() -> N
         **expected_counts,
         "total": len(EXPECTED_CASES),
     }
-    assert (FIXTURE / "ume1-schema.json").read_bytes() == published_bytes(
+    assert (FIXTURE / "ume1-schema.json").read_bytes() == (
         ROOT / "contracts/evidence_result.v1.schema.json"
-    )
+    ).read_bytes()
     assert result["source"]["identity"] == {
         "kind": "single_file",
         "raw_hash": digest_bytes((FIXTURE / "assessment.json").read_bytes()),

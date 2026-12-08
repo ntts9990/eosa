@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from _published_contracts import published_bytes
 from jsonschema import Draft202012Validator, ValidationError
 
 from mapae.cli.compare_results import INELIGIBLE_TASKS, RESULT_SCHEMA, compare_result_files
@@ -18,7 +17,7 @@ from mapae.instrument.ingest.schema import packaged_validator
 from scripts import build_common_result_comparison as builder
 
 ROOT = Path(__file__).resolve().parents[2]
-V3_SHA256 = "b3ed0fce0f9ef7ec1f90f43058503afb8550c10c92cc1abbe77c9310f5f6249d"
+V3_SHA256 = "16e9b9c0afa3925afcebf4fd34d0b1f675da750b0f24d42a93db7358f6f024dd"
 
 
 def test_generated_contract_has_one_owner_and_installed_bytes() -> None:
@@ -43,7 +42,7 @@ def test_generated_contract_has_one_owner_and_installed_bytes() -> None:
 
 def test_existing_v3_inspection_contract_bytes_do_not_change() -> None:
     path = ROOT / "contracts/common_result_inspection_actions.v3.schema.json"
-    assert hashlib.sha256(published_bytes(path)).hexdigest() == V3_SHA256
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == V3_SHA256
 
 
 def test_ineligibility_reason_tasks_and_schema_share_one_closed_owner() -> None:

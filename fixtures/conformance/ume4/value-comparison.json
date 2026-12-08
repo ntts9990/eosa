@@ -24,7 +24,7 @@
     }
   },
   "goppi_commit": "77a0a72f2cb545212c0f79a7c696c6837ae4eb6a",
-  "input_pins_sha256": "sha256:616181fa80ea7fdd95b3b373a370f9fdd48115f77426b58083b5017054a17eb2",
+  "input_pins_sha256": "sha256:b9113bf9c36eb40f943c162b95a9aebdd61c161c1ef12e7ccb030d82631b10f4",
   "interpretation": {
     "A_already_answers_prespecified_aggregate_question": true,
     "B0_C_full_trust_or_schema_equivalence_established": false,

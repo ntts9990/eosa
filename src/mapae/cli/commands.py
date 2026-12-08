@@ -44,8 +44,6 @@ from mapae.fleet.pins import (
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 SIBLINGS_ROOT_ENV = "MAPAE_SIBLINGS_ROOT"
-# Read when the current variable is unset, so configuration from before the rename still applies.
-LEGACY_SIBLINGS_ROOT_ENV = "UNDERWRITE_SIBLINGS_ROOT"
 
 
 def _checkout_roots() -> tuple[Path | None, Path | None]:
@@ -70,7 +68,7 @@ def _selected_roots(args: argparse.Namespace) -> tuple[Path | None, Path | None]
     pins_root: Path | None = args.pins_root
     siblings_root: Path | None = args.siblings_root
     if siblings_root is None:
-        override = os.environ.get(SIBLINGS_ROOT_ENV) or os.environ.get(LEGACY_SIBLINGS_ROOT_ENV)
+        override = os.environ.get(SIBLINGS_ROOT_ENV)
         siblings_root = Path(override) if override else None
     if pins_root is None or siblings_root is None:
         checkout_pins, checkout_siblings = _checkout_roots()

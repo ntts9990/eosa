@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import Any, Protocol, cast
 
 import pytest
-from _published_contracts import published_bytes
 from jsonschema import Draft202012Validator, ValidationError
 from mapae_core.canonical import digest_bytes
 
@@ -46,7 +45,7 @@ INSTALLED_NAMES = (
     RECORD_SCHEMA,
 )
 EXTERNAL_RESULT_HASHES = {
-    "evidence_result.v1": "d36d9179ffdc28f6be43727dc5ed6ff3c006f100f523c5f3a2e8677c5b019631",
+    "evidence_result.v1": "4ce8e057bb2513aebb9c3b551a204b56bdbc1a99ef915ddfc99103f926c91f5e",
 }
 
 DIGEST = "sha256:" + "0" * 64
@@ -147,7 +146,7 @@ def test_generated_targets_authored_owner_and_external_input_are_packaged() -> N
         _validator(name)
     for name, digest in EXTERNAL_RESULT_HASHES.items():
         assert (
-            hashlib.sha256(published_bytes(ROOT / "contracts" / f"{name}.schema.json")).hexdigest()
+            hashlib.sha256((ROOT / "contracts" / f"{name}.schema.json").read_bytes()).hexdigest()
             == digest
         )
     for name, build in (

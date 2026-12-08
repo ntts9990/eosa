@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import Any, Protocol, cast
 
 import pytest
-from _published_contracts import published_bytes
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
 from mapae_core.canonical import digest_bytes
@@ -115,19 +114,16 @@ def _score_source_report(family: str) -> dict[str, Any]:
 def test_existing_langfuse_contract_bytes_remain_pinned() -> None:
     expected = {
         "langfuse_accounting.v2": (
-            "03054650a8c4ea7eb248fcd606e971100e1d6a4adfde060f3b1db5c45f8159cd"
+            "97a638a9001bfc20aa24ee2aacf4d35e6f48aac631f8fd66476f187315fd590a"
         ),
-        "langfuse_row_index.v2": "45b84cff1e6ceebb51a9b2f2fa344d7c654c3795b7e3cea72a4e5e919d31fc13",
-        "langfuse_record.v2": "797bc599d8434a08b0b4cb48ac825bb82e1bb5f2d30464679b07bbb647c144f6",
+        "langfuse_row_index.v2": "8517bd03605d13f0322d0071919db7e2501ed5adeb59f2eee873164e4d401991",
+        "langfuse_record.v2": "2ffc557c3328ea1dbd1ee627969af3a61aa8aaec7ba97d8a4b58463678938d1b",
         "langfuse_row_record.v2": (
-            "c4e2e4611f8d09abdde07bdec03182dd147ae3d9014daad5fae6cef04d07ae82"
+            "8dbc750c7c8a96debd237765497a26a225708333b4bd4ef2806dbe9a7713b437"
         ),
     }
     for name, digest in expected.items():
-        raw = published_bytes(
-            ROOT / "contracts" / f"{name}.schema.json",
-            (("is a Mapae policy", "is an Underwrite policy"),),
-        )
+        raw = (ROOT / "contracts" / f"{name}.schema.json").read_bytes()
         assert hashlib.sha256(raw).hexdigest() == digest
 
 

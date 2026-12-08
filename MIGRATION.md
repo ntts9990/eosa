@@ -1,85 +1,21 @@
 # Migration
 
-## From underwrite 0.2.0 to mapae 0.0.2
+## From underwrite to mapae
 
 The project formerly published as `underwrite` is now **mapae** (maintainer
-decision (2026-12-08); the new name is more distinctive and avoids confusion with
-existing names). underwrite 0.2.0 → mapae 0.0.2: the number goes down, but 0.0.2 is
-the newer release. The project starts over under its new name and shares its
-release number with its paired tool goppi (goppi 0.0.2 ↔ mapae 0.0.2).
+decision (2026-12-08)). `underwrite` 0.2.0 stays on PyPI unchanged; new releases
+are published only as `mapae` and `mapae-core`.
 
-mapae 0.0.2 also contains the result-contract changes described in the
-`mapae 0.0.2:` sections below; they are not in the published `underwrite` 0.2.0.
-
-### What changes
-
-| Before (`underwrite` 0.2.0) | Now (mapae 0.0.2) |
+| underwrite 0.2.0 | mapae 0.0.2 |
 | --- | --- |
-| PyPI `underwrite`, `underwrite-core` | PyPI `mapae`, `mapae-core` (always the same version) |
-| Commands `underwrite`, `underwrite-mcp` | `mapae`, `mapae-mcp` |
-| Imports `underwrite`, `underwrite_core` | `mapae`, `mapae_core` |
-| MCP server `underwrite`, tools `underwrite_*` | server `mapae`, tools `mapae_*` |
-| Contract IDs `urn:underwrite:contract:*` | `urn:mapae:contract:*` (format suffixes such as `.v1` unchanged) |
+| `uv tool install underwrite` | `uv tool install mapae` |
+| `underwrite`, `underwrite-mcp` | `mapae`, `mapae-mcp` |
+| `import underwrite`, `import underwrite_core` | `import mapae`, `import mapae_core` |
+| MCP tools `underwrite_*` | `mapae_*` |
+| `urn:underwrite:contract:<name>` | `urn:mapae:contract:<name>` |
 | `UNDERWRITE_SIBLINGS_ROOT` | `MAPAE_SIBLINGS_ROOT` |
-| `review-handoff` record members `underwrite/*.json` | `mapae/*.json` |
-| Skill `underwrite-review` | `mapae-review` |
 
-Install the new package and update scripts, MCP client configuration and tool
-allowlists to the new names:
-
-```sh
-uv tool uninstall underwrite   # optional; the two packages do not conflict
-uv tool install 'mapae==0.0.2'
-mapae capabilities --json
-```
-
-Python callers replace the import roots: `from underwrite.cli.main import main`
-becomes `from mapae.cli.main import main`, and `from underwrite_core.canonical
-import canonical_bytes` becomes `from mapae_core.canonical import canonical_bytes`.
-
-### What keeps working without changes
-
-- **Existing results and schemas.** Readers that check a contract ID accept both
-  `urn:mapae:contract:<name>` and `urn:underwrite:contract:<name>` for the same
-  contract. For example, a caller-supplied `observation.v1` schema saved from
-  underwrite still configures `Transport`. New schemas use only the new ID.
-- **Existing record stores.** Records are immutable and are not rewritten. A
-  `review-handoff` record saved by underwrite keeps its `underwrite/*.json` member
-  names; `records list`, `show`, `verify` and `read-json --name underwrite/review.json`
-  read it unchanged. New records use `mapae/*.json`. Store locations were always
-  explicit (`--root`), so nothing moves on disk.
-- **Environment.** `MAPAE_SIBLINGS_ROOT` takes precedence; when it is unset, the
-  former `UNDERWRITE_SIBLINGS_ROOT` is still read as is.
-- **Stable identities.** Byte and digest identities stay unchanged so existing
-  hashes, seals and inputs remain valid: the `underwrite-canonical-json/v1`
-  serialization name, the `https://underwrite.dev/receipt/v1` predicate, the
-  `underwrite.evidence-bundle.v1` input format, and the digest domains
-  `underwrite.measurement_semantics.v1`, `underwrite.declared_claims.v3`,
-  `underwrite.regression_case.v1` and `underwrite.expected_case_inventory.v1`.
-  See the [protocol ledger](CONTRACT_MIGRATION.md#non-schema-protocol-ledger).
-
-### The final underwrite release
-
-`underwrite` 0.2.1 is a notice-only release: it has no dependencies and no
-evaluation code. `import underwrite` raises `ImportError`, and the `underwrite`
-and `underwrite-mcp` commands print directions to stderr and exit 2. It never runs
-mapae under the old name, so a changed result contract cannot pass for an old one.
-Pin `underwrite==0.2.0` to keep the last working release under the former name.
-
-### Release order for the rename
-
-PyPI trusted publishing for `underwrite` is bound to the former repository name,
-so the maintainer releases in this order:
-
-1. Merge the rename on `main` while the repository is still `ntts9990/underwrite`.
-2. Run **Publish PyPI** with `release: underwrite-notice` to publish `underwrite`
-   0.2.1 from `legacy/underwrite-notice`. This must happen before step 3.
-3. Rename the GitHub repository to `ntts9990/mapae`; GitHub redirects the old URLs.
-4. Add PyPI trusted publishers for `mapae` and `mapae-core` with repository `mapae`,
-   workflow `publish.yml` and environment `pypi`.
-5. Run **Publish PyPI** with `release: mapae`; it publishes `mapae-core` 0.0.2 and
-   then `mapae` 0.0.2. Keep the gap after step 2 short, because the notice points
-   to `mapae`.
+mapae 0.0.2 also includes the result-contract changes in the sections below.
 
 ## mapae 0.0.2: one Promptfoo result family
 
@@ -272,7 +208,7 @@ installation's capabilities.
 
 This section is kept as written for the 0.2.0 release under the former name.
 Its commands and imports use `underwrite` and `underwrite_core`; with mapae, use
-`mapae` and `mapae_core` as described [above](#from-underwrite-020-to-mapae-002).
+`mapae` and `mapae_core` as described [above](#from-underwrite-to-mapae).
 
 The remainder describes the **published 0.2.0 release**, including historical
 selectors that the development checkout above has removed for Promptfoo, Langfuse and DeepEval.

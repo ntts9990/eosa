@@ -24,11 +24,11 @@ ROOT = Path(__file__).resolve().parents[1]
 CATALOGS = {
     "current_seven": (
         ROOT / "fixtures/agent-surface/tool-catalog-current-seven.v2.json",
-        "sha256:fd69eb32568647bea96e3a672d1b9b8fe17da8534ea26061aaf638390eb07c62",
+        "sha256:02aebabc6a9a16889b2902ea021642f8c1c7a0fd8ea5dd41b0287e83023e1218",
     ),
     "current_22": (
         ROOT / "fixtures/agent-surface/tool-catalog-twenty-two.v2.json",
-        "sha256:3f9af48502a2e6586252861637cb954bb7147d61011771e642e1ce4594b10fda",
+        "sha256:cd800a29d88e1982500e844b9fa9047f5ee3196812a0389e99fc519d4ae8aa91",
     ),
 }
 ARMS = ("current_seven", "current_22")

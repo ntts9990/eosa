@@ -72,7 +72,7 @@
     "goppi/src/application/baseline-discovery/service.ts": "sha256:cc969b0ddf8f128a02563a04f25706d7ca1dfd930a8f10c8368131110844d3f0",
     "goppi/tests/application/local-aa/native-fixtures.ts": "sha256:9fadde295657886626c5be952e17824fbc17321f5d74aba298e9fda4eca2b0fb",
     "goppi/tests/application/local-aa/service-fixtures.ts": "sha256:edfd9f3dc3f398d88cb9b3173c06c09c27b45ab9a91d2793113e635082d25cfa",
-    "underwrite/contracts/evidence_result.v1.schema.json": "sha256:d36d9179ffdc28f6be43727dc5ed6ff3c006f100f523c5f3a2e8677c5b019631"
+    "underwrite/contracts/evidence_result.v1.schema.json": "sha256:4ce8e057bb2513aebb9c3b551a204b56bdbc1a99ef915ddfc99103f926c91f5e"
   },
   "toolchain": {
     "node": {

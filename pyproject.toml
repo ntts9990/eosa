@@ -192,8 +192,5 @@ known_first_party = [
 ]
 # The workspace distribution imports as mapae_core.
 package_module_name_map = { "mapae-core" = ["mapae_core"] }
-# Producer capture recipes run only in isolated SDK environments. The former-name
-# notice is a separate distribution with its own (empty) dependency list.
-extend_exclude = [
-    "packages/.*/tests", "fixtures/golden", "fixtures/examples/deepeval-auto-4.3.1", "legacy",
-]
+# Producer capture recipes run only in isolated SDK environments.
+extend_exclude = ["packages/.*/tests", "fixtures/golden", "fixtures/examples/deepeval-auto-4.3.1"]
