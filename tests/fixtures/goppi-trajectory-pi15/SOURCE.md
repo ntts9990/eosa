@@ -1,5 +1,7 @@
 # Public synthetic Goppi Pi 1.5 trajectory fixture
 
+Source commit: `f88cf07c84ec6f1bcbc36fe8f5474d64acf8906c`
+
 The seven files in `exchange.tar.gz` are the exact portable export from accepted
 Goppi source commit `f88cf07c84ec6f1bcbc36fe8f5474d64acf8906c` (Apache-2.0).
 That source repository is currently private, so anonymous readers cannot

@@ -18,6 +18,12 @@
   `eosa-mcp --help` prints a short usage note and exits without serving; other
   arguments to `eosa-mcp` are usage errors (exit 2), and starting it with no
   arguments serves stdio as before.
+- The Goppi conformance fixtures are pinned to the goppi 0.0.2 release candidate
+  (maintainer decision (2026-12-08)): the C55 common-result members are Goppi's
+  own bytes again, including the `evidence_result.v1` schema it now exports, and
+  the execution.v2 fixture names the `@ntts9990/goppi` 0.0.2 tarball digest. A
+  fixture whose `SOURCE.md` names a different source commit than its `pins.json`
+  now fails the fixture provenance gate.
 
 ## 0.2.0
 

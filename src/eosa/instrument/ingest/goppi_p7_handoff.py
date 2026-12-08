@@ -1,4 +1,4 @@
-"""Capture the exact experimental goppi P7 consumer handoff without executing it."""
+"""Capture the exact experimental goppi paired regrade consumer handoff without executing it."""
 
 from __future__ import annotations
 

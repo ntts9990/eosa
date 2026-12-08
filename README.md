@@ -25,22 +25,22 @@ Know what supported eval files establish, what is missing, and what to check nex
 </div>
 
 **A concrete example:** a Promptfoo export reports three results, including one
-failure, but supplies only two rows and no failure row. Eosa reports the
+failure, but supplies only two rows and no failure row. eosa reports the
 mismatch and keeps its cause unknown. This guide then asks you to check the
 original run record and planned case inventory. Your coding agent can use the
 JSON finding and limits to investigate;
 selected inputs and the result can also be kept together for later review.
 
-Eosa reads supported completed local files from evaluation tools. It does
+eosa reads supported completed local files from evaluation tools. It does
 not rerun evaluations, independently prove a producer's verdict, or assign one
 quality score across tools. No Docker, dashboard, or provider credentials are
 needed to inspect supported files.
 
-We are developing Eosa as an **optional first-party evidence-review
+We are developing eosa as an **optional first-party evidence-review
 companion to Goppi**. Goppi owns evaluation execution, export, and native
-offline verification; Eosa reads completed exports to describe supported
+offline verification; eosa reads completed exports to describe supported
 comparisons, missing evidence, and next checks. They remain separate CLI
-packages, and Eosa also reads Promptfoo, DeepEval, Langfuse, and other
+packages, and eosa also reads Promptfoo, DeepEval, Langfuse, and other
 supported files. This relationship does not authenticate a producer or turn a
 source verdict into independent truth. The Goppi handoff currently requires a
 compatible local source build; the public Goppi npm `0.0.1` lacks the commands.
@@ -185,12 +185,12 @@ See [measurement meaning](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE
 ## How it works
 
 - **Evaluation tool:** runs the evaluation and exports result files.
-- **Eosa:** checks the supplied results, returns JSON with findings and
+- **eosa:** checks the supplied results, returns JSON with findings and
   unanswered questions, and can save selected original files with the result.
 - **You or your agent:** check the missing evidence and decide what to do next.
 
 Each command checks only its selected input profile. Source verdicts remain
-source claims; Eosa does not apply changes or grant merge authority. Its
+source claims; eosa does not apply changes or grant merge authority. Its
 separate native binary-event workflow measures only a declared event under an
 explicit policy, not arbitrary external scores.
 
@@ -280,7 +280,7 @@ contracts. See the migration guide for that distinction and immutable record reu
 Example task for an agent with terminal access:
 
 > Review `/absolute/path/to/completed-promptfoo-export.json` using our selected
-> Eosa entry path. Inspect its capabilities and help, then use the
+> eosa entry path. Inspect its capabilities and help, then use the
 > supported accounting route. Use automatic intake when advertised; otherwise
 > require evidence of a supported published profile rather than guessing a version.
 > Report count differences, input identity, missing evidence, interpretation
@@ -303,7 +303,7 @@ for exact input requirements.
 
 | Your input | Supported profile | Start here |
 | --- | --- | --- |
-| **Goppi** | Completed baseline exchange manifest v2; P7 handoff (experimental); adopted paired trajectory | [`audit-baseline`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#audit-a-completed-goppi-baseline-as-common-evidence) · [`project-baseline`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#project-a-completed-goppi-baseline-into-event-observations) · [`review-handoff`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#review-a-completed-paired-handoff-in-one-call) · [`audit-trajectory`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#compare-a-goppi-paired-trajectory) |
+| **Goppi** | Completed baseline exchange manifest v2; paired regrade handoff (experimental); adopted paired trajectory | [`audit-baseline`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#audit-a-completed-goppi-baseline-as-common-evidence) · [`project-baseline`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#project-a-completed-goppi-baseline-into-event-observations) · [`review-handoff`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#review-a-completed-paired-handoff-in-one-call) · [`audit-trajectory`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#compare-a-goppi-paired-trajectory) |
 | **Langfuse** | Compatible blob arrays or official-CLI list captures; automatic pair selection | [`audit-langfuse`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#account-for-langfuse-score-kinds-and-associations) |
 | **DeepEval** | Compatible TestRun; automatic accounting, optional trace view and meaning bindings | [`audit-deepeval`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#account-for-deepeval-scores-and-evaluator-errors) |
 | **Promptfoo** | SummaryV3 eval output; automatic intake and current v2 results | [`audit-promptfoo`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#audit-promptfoo-counts) |
@@ -335,10 +335,10 @@ a compatible Goppi source build for the paired export and offline verifier.
 - **Goppi steps:** [`audit-trajectory`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#compare-a-goppi-paired-trajectory)
   compares recorded tool states and evaluation results from a paired+trajectory
   export, including runs that stopped early. This optional route requires installed
-  Goppi with `run verify-paired` for an offline verifier report; Eosa
+  Goppi with `run verify-paired` for an offline verifier report; eosa
   does not authenticate the configured executable or its closure work. Public Goppi npm
   `0.0.1` does not supply it. The current handoff is a local source-build path.
-  Eosa does not run providers, establish causality,
+  eosa does not run providers, establish causality,
   or measure retry effects. [`records audit-trajectory`](https://github.com/ntts9990/eosa/blob/main/STORAGE.md#retain-a-goppi-paired-trajectory)
   retains the same inputs and result; `records read-trajectory` reopens them
   without Goppi or the original export.
@@ -351,7 +351,7 @@ live-server interoperability or export completeness.
 Moving from `underwrite` 0.2.0 or earlier? See the [migration guide](https://github.com/ntts9990/eosa/blob/main/MIGRATION.md)
 for the new names, changed default JSON contracts, historical selectors, and existing records.
 
-| Goppi | Eosa | Notes |
+| Goppi | eosa | Notes |
 | --- | --- | --- |
 | 0.0.2 | 0.0.2 | Paired release numbers; eosa-core 0.0.2 ships with each eosa release. |
 

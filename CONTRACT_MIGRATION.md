@@ -44,7 +44,7 @@ The initial inventory denominator stays 93; the discovered amendment is explicit
 ## Target architecture and what “v2 consolidation” means
 
 The final product has one current owned computation/output path per semantic
-family; users do not select obsolete Eosa generations through producer
+family; users do not select obsolete eosa generations through producer
 version/profile flags. Current default inputs flow through audit, record, compare
 and inspection consistently. Current generators no longer read retired schemas
 as templates. Old computation engines and old-generation writing paths are
@@ -332,7 +332,7 @@ retention rationale verified against current state.
   `records read-json`/verify must not require retired producer schemas or tools.
 - Use real published 0.1.1 and 0.2.0 history evidence; a report whose schema string
   was manually changed is not a historical fixture. Mutation testing must target
-  Eosa-owned temporary copies, never source stores or Goppi fixtures.
+  eosa-owned temporary copies, never source stores or Goppi fixtures.
 - Generator inversion tests require missing old template files, exact regenerated
   current bytes, and representative semantic negative cases. Resource retirement
   tests inspect actual built distributions, not only package configuration.
@@ -368,7 +368,7 @@ family and useful interoperable input without hidden downgrade engines.
 | Contract URN namespace | The rename moved every schema to `urn:eosa:contract:<name>` with unchanged format suffixes; the former namespace is refused like any other wrong ID. |
 | `underwrite-canonical-json/v1` | Retain exact serialization identity/bytes; no alternative algorithm branch introduced. Core canonical vectors and dependent digest bindings remain unchanged. |
 | `chain_row.v1`, `anchor.v1`, `seal_record.v1` | Retain immutable chain/seal identities and one writer/verifier; old hash values/linkage are not reissued. |
-| `https://in-toto.io/Statement/v1` | Retain external standard URI verbatim; Eosa has no authority to rename it. |
+| `https://in-toto.io/Statement/v1` | Retain external standard URI verbatim; eosa has no authority to rename it. |
 | `https://underwrite.dev/receipt/v1` | Retain current predicate; changing it is a new signed/canonical statement protocol with no cleanup benefit. |
 | `pins.v1` | Retain single current manifest parser/refresh writer; no sibling refresh or new hashes during cleanup. |
 | `underwrite.evidence-bundle.v1` and codec selector | Retain current native wire protocol used by current measurement; not legacy read.v1. Raw retained bundles remain exact. |
@@ -379,7 +379,7 @@ family and useful interoperable input without hidden downgrade engines.
 | DeepEval rule-profile v1/v2 and reader policy IDs | Preserve actual no-flaky/flaky interpretation identities used by current v3; retire only package-version/output selection. |
 | Langfuse blob/CLI rule-profile IDs, Promptfoo SummaryV3 and selected-reader IDs | Preserve semantic source-shape/reader identities, not fake producer release claims. |
 | External Promptfoo/DeepEval/Langfuse/Inspect/OpenInference/OTLP selectors | Preserve supported exact source wire profiles and fixture provenance; ordinary audits stop requiring them, low-level ingest stays explicit. |
-| Goppi P7/baseline/trajectory/C55 wire and verifier identifiers | Preserve accepted pinned source identities; Goppi read-only. Own projected current result changes separately. |
+| Goppi paired-handoff/baseline/trajectory/C55 wire and verifier identifiers | Preserve accepted pinned source identities; Goppi read-only. Own projected current result changes separately. |
 | UME/conformance fixture identities and historical pins | Preserve evidence, distinguish from current runtime writers; no repinning to conceal behavior changes. |
 | `preflight_result.v1`, local inventory/continuity schema labels | Retain current tool diagnostics; not evaluation output generations and not new product contracts. |
 | Metric definition `version`, evaluator/policy identifiers | Caller-owned meaning identities; never globally change strings ending v1/v2. |
@@ -405,8 +405,8 @@ need their full schema/CLI/API/installed/migration acceptance.
 | `artifact_inspection.v1` | KEEP_CURRENT_LINKAGE | S2/S7 | Single bounded artifact/release linkage workflow; codec version and source identity not new accounting generation. |
 | `artifact_inspection_error.v1` | KEEP_CURRENT_LINKAGE | S2/S7 | Single bounded artifact/release linkage workflow; codec version and source identity not new accounting generation. |
 | `baseline_record.v1` | RETIRE | S5 | New baseline_record.v2 embeds evidence_result.v2; published old nested v1 contract is not mutated. |
-| `binary_run_audit.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; P7 binds exact input/policy v1 digests, no alternate engine to retire. |
-| `binary_run_inventory.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; P7 binds exact input/policy v1 digests, no alternate engine to retire. |
+| `binary_run_audit.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; the paired handoff review binds exact input/policy v1 digests, no alternate engine to retire. |
+| `binary_run_inventory.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; the paired handoff review binds exact input/policy v1 digests, no alternate engine to retire. |
 | `boundary_allowlist.v1` | KEEP_CONFIG | S7 | One current configuration format, no competing engine; preserve expiry/unknown rules. |
 | `bundle_index.v1` | KEEP_INTEGRITY | S7 | Single current integrity protocol; byte/digest and external receipt linkage unchanged. |
 | `capabilities.v1` | KEEP_CURRENT_ENVELOPE | S7 | Single current transport/error/catalog result, distinct semantics; no cosmetic rename. |
@@ -461,12 +461,12 @@ need their full schema/CLI/API/installed/migration acceptance.
 | `measurement_semantics.v1` | KEEP_CURRENT_NATIVE | S1/S6/S7 | Current event/acceptance path; own generation and digest domain; no obsolete alternative writer. |
 | `metric_definition.v1` | KEEP_CURRENT_SEMANTIC | S2/S4 | Independent single current declaration/meaning owner, not producer accounting generation. |
 | `observation.v1` | KEEP_CURRENT_ENVELOPE | S7 | Single current transport/error/catalog result, distinct semantics; no cosmetic rename. |
-| `paired_binary_evidence.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; P7 binds exact input/policy v1 digests, no alternate engine to retire. |
-| `paired_binary_input.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; P7 binds exact input/policy v1 digests, no alternate engine to retire. |
-| `paired_binary_policy.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; P7 binds exact input/policy v1 digests, no alternate engine to retire. |
-| `paired_handoff_review.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; P7 binds exact input/policy v1 digests, no alternate engine to retire. |
-| `paired_review.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; P7 binds exact input/policy v1 digests, no alternate engine to retire. |
-| `paired_review_context.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; P7 binds exact input/policy v1 digests, no alternate engine to retire. |
+| `paired_binary_evidence.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; the paired handoff review binds exact input/policy v1 digests, no alternate engine to retire. |
+| `paired_binary_input.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; the paired handoff review binds exact input/policy v1 digests, no alternate engine to retire. |
+| `paired_binary_policy.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; the paired handoff review binds exact input/policy v1 digests, no alternate engine to retire. |
+| `paired_handoff_review.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; the paired handoff review binds exact input/policy v1 digests, no alternate engine to retire. |
+| `paired_review.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; the paired handoff review binds exact input/policy v1 digests, no alternate engine to retire. |
+| `paired_review_context.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; the paired handoff review binds exact input/policy v1 digests, no alternate engine to retire. |
 | `promptfoo_accounting.v1` | RETIRE | S1/S2 | Current v2 owns whole Promptfoo workflow; history remains original data. |
 | `promptfoo_accounting.v2` | KEEP_CURRENT | S1/S2 | Single current writer independent of retired schema generation; no fake producer version. |
 | `promptfoo_record.v1` | RETIRE | S1/S2 | Current v2 owns whole Promptfoo workflow; history remains original data. |

@@ -1,4 +1,4 @@
-"""Pinned producer exchange and neutral output agree with a fresh Eosa audit."""
+"""Pinned producer exchange and neutral output agree with a fresh eosa audit."""
 
 from __future__ import annotations
 

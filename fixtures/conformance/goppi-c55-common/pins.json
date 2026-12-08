@@ -1,6 +1,6 @@
 {
   "schema": "underwrite.goppi_c55_common_fixture_pins.v1",
-  "source_commit": "df9fb6b8e84059f855ba59e1684a717dc1edaf73",
+  "source_commit": "8fb1e41f7dfcb7ac76cc6d15c430f6923d306808",
   "source_directory": "fixtures/conformance/operator-answer-exchange",
   "members": {
     "assessment.json": {
@@ -14,20 +14,18 @@
       "origin": "source_commit"
     },
     "schema.json": {
-      "bytes": 7182,
-      "sha256": "sha256:e137744a007997b5946285b8692da42a676d111182a938f9529a4e28208175ba",
+      "bytes": 7177,
+      "sha256": "sha256:7622dade4a321965250013432de9d194aae9a61c2509a57692168fb977468341",
       "origin": "source_commit"
     },
     "ume1-schema.json": {
       "bytes": 13042,
       "sha256": "sha256:871b3967641728aae20974368e382fb1b571b1432b873e704ad1aae52e645245",
-      "origin": "local_replacement",
-      "source_bytes": 13043,
-      "source_sha256": "sha256:4ce8e057bb2513aebb9c3b551a204b56bdbc1a99ef915ddfc99103f926c91f5e"
+      "origin": "source_commit"
     },
     "manifest.json": {
       "bytes": 913,
-      "sha256": "sha256:cc85af78f5349cd7733689c5e70ab16843ebda0bae6320057286c530a9e2a1f4",
+      "sha256": "sha256:399ed9572faf36094a0afa8942b1f6a7e7b878d85ee98dbbee526eb3b7b1daa4",
       "origin": "source_commit"
     }
   }

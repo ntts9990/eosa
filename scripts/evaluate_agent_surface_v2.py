@@ -28,7 +28,7 @@ CATALOGS = {
     ),
     "current_22": (
         ROOT / "fixtures/agent-surface/tool-catalog-twenty-two.v2.json",
-        "sha256:e1f65583ee5941fc054f654729df9cec073c53eac9f44a86c230c2fe1acd44a5",
+        "sha256:49ff8f31e79dc2cba98fc2eb67584cc24d2937a4677d19bed76155303cafb50e",
     ),
 }
 ARMS = ("current_seven", "current_22")

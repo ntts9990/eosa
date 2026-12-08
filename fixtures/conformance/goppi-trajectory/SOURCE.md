@@ -1,5 +1,7 @@
 # Public synthetic Goppi trajectory fixture
 
+Source commit: `484cccbe0e939db968be39801404a118d81251bc`
+
 The seven immutable source members in `exchange/` were copied from accepted Goppi
 main. `pins.json` records the exact source commit, source directory and member
 SHA-256/byte lengths. The parent adoption audit checked the Git blobs against the

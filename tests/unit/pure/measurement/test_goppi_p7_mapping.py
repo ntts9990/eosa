@@ -1,4 +1,4 @@
-"""Exact P7 handoff joins remain pure, bounded, and dynamically derived."""
+"""Exact paired regrade handoff joins remain pure, bounded, and dynamically derived."""
 
 from __future__ import annotations
 

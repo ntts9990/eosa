@@ -6,12 +6,12 @@ Coding agents already call `eosa` through the documented CLI, the importable
 Python API, and the `eosa-review` skill. The owner has asked for a Model
 Context Protocol (MCP) surface as well. `AGENTS.md` previously said not to expand
 the product into "Docker, a server, or a web interface". That rule exists to keep
-Eosa a local evidence tool: no network listener, hosted service, background
+eosa a local evidence tool: no network listener, hosted service, background
 process, or second product with its own semantics.
 
 MCP calls the tool provider a "server" even when it is a child process speaking
 over stdin/stdout. Such a process can stay inside the rule's intent if it is
-another projection of the same results. Eosa therefore narrows the rule
+another projection of the same results. eosa therefore narrows the rule
 instead of removing it:
 
 - The only permitted server is a **local stdio** MCP server that the calling
@@ -38,7 +38,7 @@ instead of removing it:
   rejects any remaining raw characters. Parsing text yields structured content. Structured content
   is parsed by the client, so serialization escaping does not protect it there:
   fields an agent acts on (status, verdict, reason codes, summaries, next actions,
-  errors) carry only Eosa-owned vocabulary and grammar-checked identifiers,
+  errors) carry only eosa-owned vocabulary and grammar-checked identifiers,
   and input strings appear only in bounded data fields described as data. A client
   that renders those data fields raw remains unprotected; this is stated, not
   claimed solved. Existing action fields that already carry input strings are

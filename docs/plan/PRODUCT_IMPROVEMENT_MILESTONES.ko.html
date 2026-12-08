@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="generator" content="pandoc 3.10.2" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
-  <title>Eosa 개발 계획서</title>
+  <title>eosa 개발 계획서</title>
   <style>
     /* Default styles provided by pandoc.
     ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -214,12 +214,12 @@ blockquote { margin-left: 0; padding: .3rem 1rem; border-left: 4px solid var(--p
 </head>
 <body>
 <div class="source-bar"><span>main 정본 · HTML 열람본 · 원본: </span><a href="https://github.com/ntts9990/eosa/blob/main/docs/plan/PRODUCT_IMPROVEMENT_MILESTONES.ko.md">docs/plan/PRODUCT_IMPROVEMENT_MILESTONES.ko.md</a></div>
-<h1 id="eosa-개발-계획-완료된-평가-근거의-소비">Eosa 개발
+<h1 id="eosa-개발-계획-완료된-평가-근거의-소비">eosa 개발
 계획: 완료된 평가 근거의 소비</h1>
 <nav id="TOC" role="doc-toc">
 <ul>
 <li><a href="#eosa-개발-계획-완료된-평가-근거의-소비"
-id="toc-eosa-개발-계획-완료된-평가-근거의-소비">Eosa 개발
+id="toc-eosa-개발-계획-완료된-평가-근거의-소비">eosa 개발
 계획: 완료된 평가 근거의 소비</a>
 <ul>
 <li><a href="#제품-경계와-가설" id="toc-제품-경계와-가설">제품 경계와
@@ -235,19 +235,19 @@ id="toc-eosa-개발-계획-완료된-평가-근거의-소비">Eosa 개발
 </ul></li>
 </ul>
 </nav>
-<p>기준일: 2026-11-27. 이 문서는 Eosa의 <strong>제품 개발
+<p>기준일: 2026-11-27. 이 문서는 eosa의 <strong>제품 개발
 정본</strong>이다. 기능 목록을 늘리는 목표가 아니라, 에이전트가 완료된
 로컬 평가 파일을 처음부터 올바르게 해석하고 다음 확인에 필요한 자료를
 찾는 일을 줄이는 목표를 다룬다. 배포본, 현재 개발 체크아웃, 계획을
 아래에서 구분한다. 버전 변경과 공개 배포는 유지관리자가 별도로
 결정한다.</p>
 <h2 id="제품-경계와-가설">제품 경계와 가설</h2>
-<p>Eosa는 평가를 실행하거나 제안·재시도를 생산하는 도구가 아니다.
+<p>eosa는 평가를 실행하거나 제안·재시도를 생산하는 도구가 아니다.
 완료 파일의 <strong>관측 사실, 원천의 주장, 미확인 상태, 비교 적격성,
 다음 검증 과제</strong>를 구조화한 JSON으로 반환하는 소비자 부품이다.
 생산자는 원생 실행·trace·export· 검증기를 소유한다. Goppi는 별도
 저장소와 배포물을 가진 선택형 동반 앱이며, Promptfoo·DeepEval·Langfuse도
-각각 독립적인 생산자다. Eosa와 Goppi를 함께 설치해야 하는 일반
+각각 독립적인 생산자다. eosa와 Goppi를 함께 설치해야 하는 일반
 의존성은 만들지 않는다.</p>
 <p>계약에 대응하는 용어는 다음과 같다. <strong>입장 검사</strong>는 지원
 형식·완전한 입력· 검증기 응답을 확인하는 일이고, <strong>증거
@@ -308,7 +308,7 @@ href="https://github.com/ntts9990/eosa/blob/main/fixtures/conformance/goppi-exec
 <tr>
 <td><strong>로컬 호환성 검사</strong></td>
 <td><a href="https://github.com/ntts9990/eosa/blob/main/CONTRIBUTING.md#producer-compatibility">설치 쌍
-검사</a>는 운영자가 지정한 호환 Goppi tarball과 Eosa/core wheel을
+검사</a>는 운영자가 지정한 호환 Goppi tarball과 eosa/core wheel을
 임시 설치해 네이티브 정상·거부 경로, 패키지 바이트, 계약을 검사하는 개발
 도구다.</td>
 <td>선택한 설치물의 호환성만 보이며 일반 감사 경로의 필수 단계가 아니다.
@@ -335,7 +335,7 @@ href="https://github.com/ntts9990/eosa/blob/main/fixtures/conformance/goppi-exec
 저장소에 수록하는 검사 입력은 기존 공개 합성 fixture로 한정한다.
 사용자가 제공한 완료 파일은 그 사용자의 작업 환경에서만 다룬다.</p>
 <p>유지관리자 결정(2026-11-27): 실제 파일 대조를 시작하기 전에 실행
-명세에 입력 바이트 해시, 선택한 Eosa 실행
+명세에 입력 바이트 해시, 선택한 eosa 실행
 파일·<code>capabilities</code>·명령, 기대·금지 주장, 독립 판정 기준을
 고정한다. 궤적 감사처럼 외부 검증기가 필요한 경로에 한해 그 실행 파일과
 응답 계약을 추가한다. 설치물 간 호환성을 주장할 때만 공개된 <a
@@ -395,7 +395,7 @@ owner를 고친다.</td>
 href="https://github.com/ntts9990/eosa/blob/main/.codex/skills/eosa-preflight/SKILL.md">preflight</a>를
 통과한다.</td>
 <td>아래 판정선에서 유지 비용을 상쇄하지 못하면 기능 추가를 종료한다.
-생산자의 실행·제안 책임을 Eosa로 옮기지 않는다.</td>
+생산자의 실행·제안 책임을 eosa로 옮기지 않는다.</td>
 </tr>
 </tbody>
 </table>

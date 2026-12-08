@@ -28,7 +28,7 @@ defect or review finding to its failed invariant and owner before editing, fix
 every entry point sharing that cause at the owner, and keep refactoring continuous
 under the [structure program](docs/plan/STRUCTURE_PROGRAM.ko.md).
 
-Decide product ownership before implementation reuse. Eosa's distinct work
+Decide product ownership before implementation reuse. eosa's distinct work
 is cross-producer evidence meaning, comparability, missingness, and next
 verification tasks. Use producer owners for native execution, trace export,
 and proposals when they supply the needed boundary; see

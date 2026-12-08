@@ -151,7 +151,7 @@ It returns the complete `record_document.v1` only when the escaped CLI JSON
 line, including newline, fits 16 KiB; otherwise it returns
 `record_error.v1 / OUTPUT_LIMIT_EXCEEDED` without partial content. Use the
 default CLI full view for larger documents. The nested `content` is untrusted
-retained data, not an Eosa instruction, verdict, next action, provenance
+retained data, not an eosa instruction, verdict, next action, provenance
 or approval. Other files and links are not checked by this read.
 Point an MCP client at the command only if it supports local stdio tools. The command does
 not start a network listener or background process, and the package does not
@@ -161,7 +161,7 @@ In `required_inputs`, each array entry is required and `|` means alternatives
 within that entry. For registered `ingest`/`project` codecs, `--file` satisfies
 both input-mode clauses; `--http-body-file` additionally requires
 `--transport-locator`. A transport locator is refused with `--file`. The body
-file is an already captured local input; Eosa does not fetch its URL.
+file is an already captured local input; eosa does not fetch its URL.
 
 For released changes and current checkout differences, see [migration](MIGRATION.md).
 Published 0.2.0 retains historical selectors alongside automatic input. The
@@ -229,14 +229,14 @@ real-user demand or measured review-time savings.
 
 ## Get the right producer artifact
 
-Eosa needs the local export file, not the producer's running service or
+eosa needs the local export file, not the producer's running service or
 credentials. A successful SDK call is not evidence that an asynchronous export
 is ready; obtain the completed producer artifact and its version context first.
 
 | Producer | Input boundary |
 | --- | --- |
-| goppi | `audit-baseline` and `project-baseline` accept the exact baseline exchange manifest v2 described below; P7 paired handoffs, the separate C55 operator-answer assessment, and older grounded-pilot exchanges have different contracts. For `audit-trajectory`, supply the complete outer export with `paired/` and `trajectory/` and an already installed compatible offline Goppi verifier; see [trajectory review](#compare-a-goppi-paired-trajectory). No generic ingest profile. A CLI summary is insufficient; do not manufacture rows from counts. |
-| Langfuse | Published `0.1.1` defaults to the `4.35.0` **server blob-export profile**: complete-field, uncompressed JSON arrays for `observations_v2` and `scores`. Underwrite 0.2.0 accepts either that array pair or local official-CLI Observations v2 / Scores v3 `--json` envelopes or `--output` bodies without `--profile`. Check capabilities; file shape selects an Eosa reader, not a verified server/CLI release. Neither path accepts arbitrary REST/UI JSON, Parquet, or an SDK flush result. See [the pinned CLI example](fixtures/examples/langfuse-cli/SOURCE.md). |
+| goppi | `audit-baseline` and `project-baseline` accept the exact baseline exchange manifest v2 described below; Goppi paired regrade handoffs, the separate C55 operator-answer assessment, and older grounded-pilot exchanges have different contracts. For `audit-trajectory`, supply the complete outer export with `paired/` and `trajectory/` and an already installed compatible offline Goppi verifier; see [trajectory review](#compare-a-goppi-paired-trajectory). No generic ingest profile. A CLI summary is insufficient; do not manufacture rows from counts. |
+| Langfuse | Published `0.1.1` defaults to the `4.35.0` **server blob-export profile**: complete-field, uncompressed JSON arrays for `observations_v2` and `scores`. Underwrite 0.2.0 accepts either that array pair or local official-CLI Observations v2 / Scores v3 `--json` envelopes or `--output` bodies without `--profile`. Check capabilities; file shape selects an eosa reader, not a verified server/CLI release. Neither path accepts arbitrary REST/UI JSON, Parquet, or an SDK flush result. See [the pinned CLI example](fixtures/examples/langfuse-cli/SOURCE.md). |
 | DeepEval | Published `0.1.1` defaults to ordinary `4.1.1`; select `--version 4.2.8` for that strict profile. Underwrite 0.2.0 reads compatible old/current TestRuns without a version flag and keeps the actual producer release unknown. `--view trace-index` selects step structure. A version-neutral owner-authored v2 binding pack can attach declared metric meaning without a version flag when advertised; the explicit 4.2.8/v1 pack remains historical. |
 | Promptfoo | Supply a SummaryV3 eval output JSON. Underwrite 0.2.0 builds advertising `promptfoo.eval-output\|auto` read it without a version flag, recording any valid declared producer version separately from their reader policy. Published 0.1.1 predates auto input; its strict profiles require the supported version selection. An assertion-failure exit can accompany a valid export. A supplied `audit-counts` manifest retains its explicit source version and expected-hash check. |
 
@@ -785,7 +785,7 @@ eosa audit-deepeval /path/to/test_run.json --json
 Trace-present default accounting described below is available in eosa 0.0.2
 and the current checkout. Published 0.2.0 may still refuse a nonempty case trace.
 
-The automatic `deepeval_accounting.v3` report applies a selected Eosa
+The automatic `deepeval_accounting.v3` report applies a selected eosa
 reader rule, not a detected DeepEval release. All case/metric `flaky` fields
 absent selects the older rule when its required success/threshold fields hold;
 all present as booleans selects the newer rule. Mixed or malformed presence is
@@ -871,7 +871,7 @@ that codec or the separate release-linkage boundary.
 
 In 0.2.0, use the advertised neutral DeepEval binding with one
 owner-authored `deepeval_metric_bindings.v2` pack with the local TestRun. Omit
-`--version`; Eosa applies the selected ordinary reader and returns
+`--version`; eosa applies the selected ordinary reader and returns
 `evidence_result.v2` with the producer release null/unknown, the actual reader
 profile, original TestRun hash and a separate captured pack hash:
 
@@ -890,11 +890,11 @@ The v2 pack's `source` contains only `{"format":"deepeval.test-run"}` and keeps
 `name_binding_authority` as `owner_asserted_stable_name_not_verified`. Each
 binding still uses a complete `metric_definition.v1` and its semantic digest.
 The owner must make a **one-time choice** to assert that those names and meanings
-apply across the supplied ordinary metric occurrences. Eosa checks exact
+apply across the supplied ordinary metric occurrences. eosa checks exact
 names, unit, numeric type, declared identity, bounds and digest integrity; it
 cannot verify evaluator configuration, stability across unseen releases or the
 truth of the owner's claim. The v2 pack needs no producer-version field and no
-list of Eosa reader profiles. Do not invent definitions from metric names.
+list of eosa reader profiles. Do not invent definitions from metric names.
 A v1 pack is refused; do not strip its 4.2.8 assertion or silently broaden it.
 The declaration owner must review and reassert the applicability of a new v2 pack.
 The [synthetic v2 example pack](fixtures/examples/evidence/synthetic-deepeval.bindings.v2.json)
@@ -904,7 +904,7 @@ authority for unrelated evaluations; obtain an owner's declaration for real
 metric names and meanings.
 
 `evidence_result.v2` separates `source` (TestRun-byte identity, unknown/declared
-producer version and applied Eosa reader) from `declaration_source`
+producer version and applied eosa reader) from `declaration_source`
 (captured pack format, raw hash and owner-asserted authority). Its
 bound metric-definition `version` is the owner's definition version, not a
 DeepEval package version. Scores, errors and unscored occurrences remain source
@@ -1408,8 +1408,8 @@ This is the first-party companion path for an export from a compatible
 **Goppi source build**. The public Goppi npm `0.0.1` does not contain the
 required exporter or portable verifier; the accepted Goppi source build used
 for local integration has not been publicly released as an installable package.
-Goppi owns the run and native verifier; Eosa owns consumer interpretation.
-They remain separate CLI packages, and the same Eosa installation can
+Goppi owns the run and native verifier; eosa owns consumer interpretation.
+They remain separate CLI packages, and the same eosa installation can
 inspect other supported producers. For an eligible terminal native paired run
 with stored lifecycle `completed` or `stopped`, Goppi's documented
 `goppi run export-paired --run RUN --output DIR --json` creates the input
@@ -1447,7 +1447,7 @@ mismatched verifier response is rejected; it does not retry as v1.
 
 Execution.v2 build and split declarations remain self-reported. `not_measured`
 build identity, `indeterminate` stage classification, and `not_run` stage state
-remain separate. For installation-pair acceptance, Eosa independently
+remain separate. For installation-pair acceptance, eosa independently
 recomputes Goppi's directory digest from the pinned tarball and installed tree,
 excluding only each package's top-level `node_modules`; it requires those two
 trees to match. The fixture's `export_build.dirHash` is synthetic, so its match
@@ -1458,7 +1458,7 @@ The `capabilities --json` profiles name that family
 
 Use the complete outer directory containing `paired/` and `trajectory/`; a bare
 paired export is not evidence of zero tool calls. Goppi must already be installed
-with offline trajectory verification support. Eosa does not install it or
+with offline trajectory verification support. eosa does not install it or
 run an evaluation.
 
 The input must be the complete outer directory at a physical path without symlink
@@ -1473,7 +1473,7 @@ eosa audit-trajectory --exchange /absolute/path/to/export --json
 
 The command discovers `goppi` on PATH. If needed, select an existing operator-chosen
 installation with `--goppi-executable /absolute/path/to/goppi`. This is executable
-configuration, not an input field or producer-version selector. Eosa copies
+configuration, not an input field or producer-version selector. eosa copies
 the exact bounded input bytes to a private temporary directory, invokes only
 `goppi run verify-paired`, and analyzes those same bytes. It checks selected
 response fields against selected snapshot facts and confirms the snapshot bytes
@@ -1488,7 +1488,7 @@ its path with `--goppi-executable`; changing the export cannot supply a verifier
 
 `goppi_trajectory_review.v3` separates `populations`, `comparisons`, `trust_scope`
 and `next_verification_tasks`, and also reports what the export says about the
-cycle, stage verdicts and runner. These are producer claims, not Eosa
+cycle, stage verdicts and runner. These are producer claims, not eosa
 acceptance or a confirmed result:
 
 - `cycle.status` is the export's `completed` or `stopped` cycle status, which the
@@ -1549,7 +1549,7 @@ runner disclosures and their tasks. The default review and new retained records
 use review v3; the action view does not create or read a retained record.
 
 Exit 0 means analysis completed, including partial capture or unfavorable results.
-The configured verifier **reports** content consistency; Eosa does not
+The configured verifier **reports** content consistency; eosa does not
 authenticate that executable, the producer or its private projection. Privacy
 checks on the temporary copy say nothing about the original directory. The standalone command
 does not save a record. To keep the exact source bytes and analysis together, use
@@ -1624,7 +1624,7 @@ eosa audit-baseline --exchange /path/to/agent-exchange --json
 ```
 
 Published 0.2.0 emits baseline result v1. The current v2 result identifies its
-applied Eosa reader, keeps the Goppi software version unknown and sets
+applied eosa reader, keeps the Goppi software version unknown and sets
 `declaration_source:null`: the original scope file is not a separate neutral
 metric-meaning pack. The exchange wire version v2 is not a software version.
 Current Goppi baseline result v2 may declare the `pi_1_3_0` runner with

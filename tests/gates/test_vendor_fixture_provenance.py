@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import shutil
 from pathlib import Path
 from typing import cast
@@ -21,6 +22,36 @@ from eosa.instrument.ingest.transport import Ingestor
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT_PATH = REPO_ROOT / "scripts" / "external_manifest.py"
 EXTERNAL = REPO_ROOT / "fixtures/golden/external"
+PINNED_FIXTURE_ROOTS = (REPO_ROOT / "fixtures", REPO_ROOT / "tests/fixtures")
+PINNED_COMMIT_KEYS = ("source_commit", "goppi_commit")
+PINNED_SOURCE_FIXTURES = frozenset(
+    {
+        "fixtures/conformance/goppi-c55-common",
+        "fixtures/conformance/goppi-trajectory",
+        "fixtures/conformance/ume4",
+        "tests/fixtures/goppi-trajectory-pi15",
+    }
+)
+# Pinned fixtures that record no single producer source commit under source_commit. ume4
+# names its producer commit as goppi_commit; execution.v2 pins a handoff and a tarball.
+PINS_WITHOUT_SOURCE_COMMIT = frozenset(
+    {"fixtures/conformance/goppi-execution-v2", "fixtures/conformance/ume4"}
+)
+# Commits a SOURCE.md may name besides its pin, each for a stated non-source role.
+OTHER_NAMED_COMMITS = {
+    # This repository's commit whose evidence_result.v1 schema Goppi exports.
+    "goppi-c55-common": frozenset({"36f6ace6d9cf2c2a278feb0cf56b26fb42c90b6a"}),
+    "goppi-trajectory": frozenset[str](),
+    # The local consumer commit used for the recorded acceptance run.
+    "goppi-trajectory-pi15": frozenset({"5323d21"}),
+    # The consumer base commit used for the negative probes (pins.json underwrite_base_commit).
+    "ume4": frozenset({"1fb05456f4fd77c2d72744e128a03979f9b12b73"}),
+}
+SOURCE_COMMIT_LINE = re.compile(r"^Source commit: `([0-9a-f]{40})`$", re.MULTILINE)
+GOPPI_COMMIT_LINK = re.compile(
+    r"github\.com/ntts9990/goppi/(?:commit|tree|blob)/([0-9a-f]{7,40})", re.IGNORECASE
+)
+COMMIT_TOKEN = re.compile(r"\b[0-9a-f]{7,40}\b", re.IGNORECASE)
 RECORD_KEYS = frozenset({"source_record", "capture_kind", "tool", "files", "recipe"})
 
 external_manifest = load_module_from_path("external_manifest", SCRIPT_PATH)
@@ -163,3 +194,158 @@ def test_matrix_cannot_pass_with_a_missing_or_altered_capture(tmp_path: Path, fa
         assert {(entry["format"], entry["version"]) for entry in derived} != set(
             formats.external_codecs()
         )
+
+
+def _pins_documents() -> dict[str, dict[str, object]]:
+    return {
+        path.parent.relative_to(REPO_ROOT).as_posix(): json.loads(path.read_bytes())
+        for root in PINNED_FIXTURE_ROOTS
+        for path in root.rglob("pins.json")
+    }
+
+
+def _pinned_source_fixtures() -> list[Path]:
+    """Every fixture directory whose pins.json names the producer commit it was copied from."""
+    return sorted(
+        REPO_ROOT / name
+        for name, pins in _pins_documents().items()
+        if any(key in pins for key in PINNED_COMMIT_KEYS)
+    )
+
+
+def _is_prefix_of_any(token: str, commits: frozenset[str]) -> bool:
+    return any(commit.startswith(token) for commit in commits)
+
+
+def source_commit_problems(fixture: Path) -> list[str]:
+    """SOURCE.md must declare the pinned commit, and name or link no other unexplained commit."""
+    pins = json.loads((fixture / "pins.json").read_bytes())
+    pinned = next(pins[key] for key in PINNED_COMMIT_KEYS if key in pins).lower()
+    source = fixture / "SOURCE.md"
+    if not source.is_file():
+        return ["SOURCE.md is missing"]
+    text = source.read_text(encoding="utf-8")
+    problems: list[str] = []
+    declared = SOURCE_COMMIT_LINE.findall(text)
+    if declared != [pinned]:
+        problems.append(f"SOURCE.md declares source commit {declared}, pins.json has {pinned}")
+    linked = sorted(
+        {link for link in GOPPI_COMMIT_LINK.findall(text) if not pinned.startswith(link.lower())}
+    )
+    if linked:
+        problems.append(f"SOURCE.md links other source commits {linked}, pins.json has {pinned}")
+    allowed = frozenset({pinned}) | OTHER_NAMED_COMMITS.get(fixture.name, frozenset())
+    named = sorted(
+        {
+            token
+            for token in COMMIT_TOKEN.findall(text)
+            if not _is_prefix_of_any(token.lower(), allowed)
+        }
+    )
+    if named:
+        problems.append(f"SOURCE.md names other commits {named}, pins.json has {pinned}")
+    return problems
+
+
+def test_every_pinned_fixture_source_names_the_pinned_commit() -> None:
+    fixtures = _pinned_source_fixtures()
+    assert {path.relative_to(REPO_ROOT).as_posix() for path in fixtures} == PINNED_SOURCE_FIXTURES
+    for fixture in fixtures:
+        assert source_commit_problems(fixture) == [], fixture
+
+
+def test_pins_without_source_commit_are_the_known_exceptions() -> None:
+    """A new pinned fixture cannot leave the source-commit check by naming its key differently."""
+    pins = _pins_documents()
+    assert {name for name, document in pins.items() if "source_commit" not in document} == (
+        PINS_WITHOUT_SOURCE_COMMIT
+    )
+
+
+def _pin_other_commit(fixture: Path) -> tuple[str, ...]:
+    pins_path = fixture / "pins.json"
+    pins = json.loads(pins_path.read_bytes())
+    pins["source_commit"] = "0" * 40
+    pins_path.write_text(json.dumps(pins), encoding="utf-8")
+    # The old commit is now the declared commit, a linked commit and a named commit.
+    return ("declares source commit", "links other source commits", "names other commits")
+
+
+def _declare_other_commit(fixture: Path) -> tuple[str, ...]:
+    source = fixture / "SOURCE.md"
+    text = SOURCE_COMMIT_LINE.sub("Source commit: `" + "0" * 40 + "`", source.read_text("utf-8"))
+    source.write_text(text, encoding="utf-8")
+    return ("declares source commit", "names other commits")
+
+
+def _drop_declaration(fixture: Path) -> tuple[str, ...]:
+    source = fixture / "SOURCE.md"
+    source.write_text(SOURCE_COMMIT_LINE.sub("", source.read_text("utf-8")), encoding="utf-8")
+    return ("declares source commit []",)
+
+
+PREVIOUS_PIN = "df9fb6b8e84059f855ba59e1684a717dc1edaf73"
+
+
+def _append(fixture: Path, text: str) -> None:
+    source = fixture / "SOURCE.md"
+    source.write_text(source.read_text("utf-8") + f"\n{text}\n", encoding="utf-8")
+
+
+def _link_other_commit(fixture: Path) -> tuple[str, ...]:
+    _append(fixture, f"Earlier: https://github.com/ntts9990/goppi/commit/{PREVIOUS_PIN}")
+    return ("links other source commits", "names other commits")
+
+
+def _link_tree(fixture: Path) -> tuple[str, ...]:
+    _append(fixture, f"Earlier: https://github.com/ntts9990/goppi/tree/{PREVIOUS_PIN}")
+    return ("links other source commits", "names other commits")
+
+
+def _link_blob(fixture: Path) -> tuple[str, ...]:
+    _append(fixture, f"Earlier: https://github.com/ntts9990/goppi/blob/{PREVIOUS_PIN}/README.md")
+    return ("links other source commits", "names other commits")
+
+
+def _uppercase(fixture: Path) -> tuple[str, ...]:
+    _append(fixture, f"Earlier: https://github.com/ntts9990/Goppi/commit/{PREVIOUS_PIN.upper()}")
+    return ("links other source commits", "names other commits")
+
+
+def _prose_sha(fixture: Path) -> tuple[str, ...]:
+    _append(fixture, f"The members were first copied from Goppi commit `{PREVIOUS_PIN}`.")
+    return ("names other commits",)
+
+
+def _short_sha(fixture: Path) -> tuple[str, ...]:
+    _append(fixture, f"The members were first copied from Goppi commit `{PREVIOUS_PIN[:12]}`.")
+    return ("names other commits",)
+
+
+SOURCE_COMMIT_FAULTS = {
+    "pin_other_commit": _pin_other_commit,
+    "declare_other_commit": _declare_other_commit,
+    "drop_declaration": _drop_declaration,
+    "link_other_commit": _link_other_commit,
+    "link_tree": _link_tree,
+    "link_blob": _link_blob,
+    "uppercase": _uppercase,
+    "prose_sha": _prose_sha,
+    "short_sha": _short_sha,
+}
+
+
+@pytest.mark.parametrize("fault", sorted(SOURCE_COMMIT_FAULTS))
+def test_source_commit_check_fails_when_source_and_pins_disagree(
+    tmp_path: Path, fault: str
+) -> None:
+    fixture = tmp_path / "goppi-c55-common"
+    shutil.copytree(REPO_ROOT / "fixtures/conformance/goppi-c55-common", fixture)
+    assert source_commit_problems(fixture) == []
+    expected = SOURCE_COMMIT_FAULTS[fault](fixture)
+    problems = source_commit_problems(fixture)
+    assert len(problems) == len(expected), (fault, problems)
+    assert all(text in problem for text, problem in zip(expected, problems, strict=True)), (
+        fault,
+        problems,
+    )

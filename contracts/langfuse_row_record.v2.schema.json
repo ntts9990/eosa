@@ -53,7 +53,7 @@
   "$defs": {
     "langfuse_row_index": {
       "title": "langfuse_row_index.v2",
-      "description": "Selected Langfuse array/blob or CLI-list rows; producer version and source windows remain unknown. The reader family is an Eosa policy, not origin proof.",
+      "description": "Selected Langfuse array/blob or CLI-list rows; producer version and source windows remain unknown. The reader family is an eosa policy, not origin proof.",
       "if": {
         "properties": {
           "reader_profile": {
