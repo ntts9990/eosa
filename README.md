@@ -59,8 +59,9 @@ compatible local source build; the public Goppi npm `0.0.1` lacks the commands.
 
 Requires **Python 3.12+** and [uv](https://docs.astral.sh/uv/); the optional
 synthetic download below uses `curl`.
-File-based CLI workflows are tested with CPython 3.12 on Linux and macOS. They
-require Unix/POSIX file APIs, including for ordinary artifact reads.
+File-based CLI workflows are tested with CPython 3.12 on Linux and macOS: CI runs
+the full checks on Ubuntu 26.04 (x64) and macOS 26 (arm64) for every pull request
+and every push to `main`. They require Unix/POSIX file APIs, including for ordinary artifact reads.
 
 ### Installed package · 0.0.2
 

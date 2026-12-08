@@ -57,7 +57,8 @@ Goppi는 평가 실행·내보내기·원생 오프라인
 
 **Python 3.12 이상**과 [uv](https://docs.astral.sh/uv/)가 필요합니다. 아래의 선택형
 합성 예제 다운로드에는 `curl`을 사용합니다.
-파일 기반 CLI 작업은 Linux와 macOS의 CPython 3.12에서 테스트했습니다.
+파일 기반 CLI 작업은 Linux와 macOS의 CPython 3.12에서 테스트합니다. CI는 모든 PR과
+`main` push마다 Ubuntu 26.04(x64)와 macOS 26(arm64)에서 전체 검사를 돌립니다.
 일반 아티팩트 읽기를 포함해 Unix/POSIX 파일 API가 필요합니다.
 
 ### 설치한 패키지 · 0.0.2
