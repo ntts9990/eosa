@@ -15,7 +15,9 @@ are published only as `mapae` and `mapae-core`.
 | `urn:underwrite:contract:<name>` | `urn:mapae:contract:<name>` |
 | `UNDERWRITE_SIBLINGS_ROOT` | `MAPAE_SIBLINGS_ROOT` |
 
-mapae 0.0.2 also includes the result-contract changes in the sections below.
+mapae 0.0.2 also includes the result-contract changes in the sections below. The
+input format name `underwrite.evidence-bundle` (v1) is kept on purpose: it is the
+wire identity of existing native evidence bundles, so it is not renamed.
 
 ## mapae 0.0.2: one Promptfoo result family
 
@@ -86,7 +88,7 @@ records needs neither retired result schemas nor a producer.
 
 The current generic `evidence_result.v2` is an authored contract consumed by
 DeepEval pack/record composition. The inspection contract transition is described in the next section. Published `underwrite` 0.2.0 still retains the old
-DeepEval selectors and writers; the package metadata has not been bumped.
+DeepEval selectors and writers.
 
 ## mapae 0.0.2: one common inspection output per view
 
@@ -98,7 +100,7 @@ exit meanings and unchecked source-claim limits remain the same. Unknown future
 schemas refuse, and invalid installed output contracts fail before input reads.
 
 The additive `compare-results --baseline FILE --candidate FILE --json` command
-emits `common_result_marginal_comparison.v1` in the development checkout. It
+emits `common_result_marginal_comparison.v1` in mapae 0.0.2. It
 does not migrate or rewrite saved inspection reports. Existing summary/actions
 v3 CLI/API/MCP outputs and the default MCP catalog remain unchanged. Consumers
 of the new result must distinguish its computed arithmetic from
@@ -113,10 +115,9 @@ no neutral metric-meaning pack was supplied. Native event projection/measurement
 and external Goppi/C55 source contracts are unchanged.
 
 Published `underwrite` 0.2.0 still emits the old baseline/inspection contracts. Retired output
-schemas are absent from the checkout package, but old records remain byte-readable
+schemas are absent from the mapae 0.0.2 package, but old records remain byte-readable
 and verifiable without a producer or result reanalysis. `evidence_result.v1` remains
-an exact external-input validator, not a Mapae result writer. No package
-version increase or publication is included in this development change.
+an exact external-input validator, not a Mapae result writer.
 
 ## mapae 0.0.2: one current native measurement and acceptance flow
 
@@ -211,7 +212,7 @@ Its commands and imports use `underwrite` and `underwrite_core`; with mapae, use
 `mapae` and `mapae_core` as described [above](#from-underwrite-to-mapae).
 
 The remainder describes the **published 0.2.0 release**, including historical
-selectors that the development checkout above has removed for Promptfoo, Langfuse and DeepEval.
+selectors that mapae 0.0.2 (above) has removed for Promptfoo, Langfuse and DeepEval.
 
 This guide targets **underwrite 0.2.0**. Upgrade the app; the unchanged core remains
 0.1.1 and the app keeps its compatible `underwrite-core>=0.1.0,<0.2` requirement.

@@ -488,6 +488,9 @@ PY
 OIDC 배포를 사용하기 전에 GitHub 환경 `pypi`를 만들고 `main`으로 제한합니다.
 **각** PyPI 패키지에 GitHub Trusted Publisher를 설정합니다. 소유자는 `ntts9990`,
 저장소는 `mapae`, 워크플로는 `publish.yml`, 환경은 `pypi`입니다.
+`mapae`와 `mapae-core`는 첫 배포 전에는 PyPI에 없으므로 같은 값으로
+[pending publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/)를
+등록합니다. 일찍 등록하면 이름도 미리 확보됩니다.
 설정 후 GitHub Actions에서 `main`의 **Publish PyPI**를 수동 실행합니다.
 
 앱은 같은 버전의 코어를 요구하므로 매번 두 패키지를 검증하고 함께 배포하며, 코어

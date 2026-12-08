@@ -501,6 +501,9 @@ version and expected result; share only sanitized examples. See
 Before using OIDC publishing, create the GitHub environment `pypi`, restrict it to
 `main`, and configure a PyPI GitHub Trusted Publisher on **each** package with owner
 `ntts9990`, repository `mapae`, workflow `publish.yml`, and environment `pypi`.
+`mapae` and `mapae-core` do not exist on PyPI before their first release, so register
+each with these values as a [pending publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/);
+registering early also reserves the names.
 Once configured, run **Publish PyPI** manually from `main` in GitHub Actions.
 `underwrite` 0.2.0 stays on PyPI unchanged; new releases are published only as `mapae`.
 

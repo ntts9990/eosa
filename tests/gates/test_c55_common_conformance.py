@@ -121,6 +121,24 @@ def test_pinned_public_members_have_exact_bytes() -> None:
         assert _identity_matches(name, (FIXTURE / name).read_bytes()), name
 
 
+def test_only_the_declared_member_was_replaced_and_source_members_agree() -> None:
+    """A local replacement is explicit; the untouched Goppi members still name its source."""
+    pins = _document("pins.json")["members"]
+    replaced = {name for name, pin in pins.items() if pin["origin"] == "local_replacement"}
+    assert replaced == {"ume1-schema.json"}
+    assert {pin["origin"] for pin in pins.values()} == {"source_commit", "local_replacement"}
+    replacement = pins["ume1-schema.json"]
+    source = (replacement["source_bytes"], replacement["source_sha256"])
+    assert source != (replacement["bytes"], replacement["sha256"])
+    manifest = {item["path"]: item for item in _document("manifest.json")["files"]}
+    for name, pin in pins.items():
+        if name == "manifest.json":
+            continue
+        listed = (manifest[name]["bytes"], manifest[name]["sha256"])
+        assert listed == (source if name in replaced else (pin["bytes"], pin["sha256"])), name
+    assert _document("schema.json")["ume1"]["sha256"] == replacement["source_sha256"]
+
+
 def test_selected_result_obeys_installed_contract_and_c55_source_meanings() -> None:
     assessment = _document("assessment.json")
     result = _document("evidence-result.json")

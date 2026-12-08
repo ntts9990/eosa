@@ -541,6 +541,7 @@ def test_unknown_source_never_opens_artifact_even_when_file_exists(
         ("missing", "INVALID_INSPECTION_SCHEMA"),
         ("malformed", "INVALID_INSPECTION_SCHEMA"),
         ("wrong-id", "WRONG_INSPECTION_CONTRACT"),
+        ("former-id", "WRONG_INSPECTION_CONTRACT"),
         ("metaschema", "INVALID_INSPECTION_SCHEMA"),
         ("remote", "NON_LOCAL_SCHEMA_REFERENCE"),
         ("nested", "NESTED_SCHEMA_RESOURCE"),
@@ -561,6 +562,7 @@ def test_case_schema_failure_never_uses_cwd_or_echoes_exception(
     document = json.loads((ROOT / "contracts/artifact_case.v1.schema.json").read_bytes())
     edits = {
         "wrong-id": {"$id": "urn:secret"},
+        "former-id": {"$id": "urn:underwrite:contract:artifact_case.v1"},
         "metaschema": {"type": "secret"},
         "remote": {"$ref": "https://secret.invalid"},
         "nested": {"$defs": {"secret": {"$id": "urn:secret"}}},

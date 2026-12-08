@@ -20,9 +20,12 @@ README describes its attribution and test scope.
 After the project rename, `ume1-schema.json` was replaced here with this
 repository's current `contracts/evidence_result.v1.schema.json`, whose `$id` is
 `urn:mapae:contract:evidence_result.v1`; `pins.json` records its new hash and
-length. The other four members are unchanged Goppi bytes, so the `ume1-schema.json`
-hash inside `schema.json` and `manifest.json` still names the former copy until
-Goppi exports the renamed schema and this fixture is pinned again.
+length, marks it `"origin": "local_replacement"`, and keeps the replaced Goppi
+copy's length and hash as `source_bytes` and `source_sha256`. The other four
+members are unchanged Goppi bytes (`"origin": "source_commit"`), so the
+`ume1-schema.json` hash inside `schema.json` and `manifest.json` still names the
+former copy; the gate checks that they agree with `source_sha256`. Pin the fixture
+again once Goppi exports the renamed schema.
 
 This repository's gate checks the selected common-result file against its installed
 schema and item invariants, the source assessment byte hash, and the seven ordered

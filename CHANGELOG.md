@@ -9,7 +9,8 @@
   version; the app requires `mapae-core>=0.0.2,<0.0.3`. Commands are `mapae` and
   `mapae-mcp`, imports `mapae` and `mapae_core`, MCP tools `mapae_*`, contract IDs
   `urn:mapae:contract:*`, and `MAPAE_SIBLINGS_ROOT`. Digest and wire identities that
-  contain the former name are unchanged.
+  contain the former name are unchanged, including the input format name
+  `underwrite.evidence-bundle` (v1), which is kept on purpose.
 - Includes the result-contract changes made after underwrite 0.2.0; see the
   [migration guide](MIGRATION.md#from-underwrite-to-mapae). `underwrite` 0.2.0
   stays published unchanged.

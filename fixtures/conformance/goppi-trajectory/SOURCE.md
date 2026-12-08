@@ -14,6 +14,6 @@ effectiveness. No private prompts, answers, provider credentials or raw tool
 payloads are added. Metadata is not claimed anonymous.
 
 The copied native schema files are inert fixture members. Goppi owns native
-closure verification. Underwrite owns bounded admission, descriptive comparison,
+closure verification. mapae owns bounded admission, descriptive comparison,
 missingness and next verification tasks. Pure tests deliberately mutate decoded
 copies to test consumer meanings; those copies are not native-verified bundles.

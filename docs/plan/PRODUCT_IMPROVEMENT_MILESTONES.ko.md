@@ -36,7 +36,7 @@ Goppi를 함께 설치해야 하는 일반 의존성은 만들지 않는다.
 
 | 범위 | 확인된 사실 | 해석 한계 |
 | --- | --- | --- |
-| **배포본** | 공개 설치 안내의 `underwrite==0.2.0`은 완료된 지원 파일을 감사하며, Goppi paired+trajectory 입력에 `goppi_trajectory_review.v1`을 반환한다. [README](../../README.md#installed-package--020)와 [사용 안내](../../AGENT_USAGE.md)를 따른다. | 개발 체크아웃의 v3·v4 계약을 배포본의 기능으로 적지 않는다. 선택한 실행 파일의 `capabilities --json`을 확인한다. |
+| **배포본** | 공개 설치 안내의 `underwrite==0.2.0`은 완료된 지원 파일을 감사하며, Goppi paired+trajectory 입력에 `goppi_trajectory_review.v1`을 반환한다. [README](../../README.md#installed-package--002)와 [사용 안내](../../AGENT_USAGE.md)를 따른다. | 개발 체크아웃의 v3·v4 계약을 배포본의 기능으로 적지 않는다. 선택한 실행 파일의 `capabilities --json`을 확인한다. |
 | **현재 개발 체크아웃** | 공개 `main`의 [소비 안내](../../AGENT_USAGE.md)는 Goppi `execution.v2` / `row.v2` / trajectory document.v2를 별도 입력 계열로 수용한다. 이 계열은 review·outcome-actions·record/read v4, 기존 v1 입력은 v3를 사용한다. 혼합 계열과 맞지 않는 검증기 응답은 거부한다. [공개 합성 적합성 파일](../../fixtures/conformance/goppi-execution-v2/README.md)과 이전 계열 회귀가 있다. | 입력의 build·split 선언은 생산자 주장이다. 검증기 응답과 선택 바이트를 대조해도 실행 파일 신원, 독립 출처, 원생 평가의 정답은 증명하지 못한다. |
 | **로컬 호환성 검사** | [설치 쌍 검사](../../CONTRIBUTING.md#producer-compatibility)는 운영자가 지정한 호환 Goppi tarball과 Mapae/core wheel을 임시 설치해 네이티브 정상·거부 경로, 패키지 바이트, 계약을 검사하는 개발 도구다. | 선택한 설치물의 호환성만 보이며 일반 감사 경로의 필수 단계가 아니다. 공개 Goppi npm `0.0.1`의 paired-export 지원이나 일반 사용 가능성, 생산자 출처를 증명하지 않는다. 합성 fixture의 build digest도 설치물 digest와 별개다. |
 | **효용과 비교 주장** | 단일 파일 감사, `review-artifacts`, `compare-results`, 읽기 전용 에이전트 표면 등은 개발 체크아웃에서 사용 가능하다. 이전 합성·소규모 관측은 결함을 찾는 자료로 남아 있다. | 사람의 최초 올바른 해석 시간, 잘못된 승인·반려 감소, 이종 생산자 총비용의 개선은 미측정이다. 공개 합성 자료만으로 동일 과제·동등 지표·인과적 개선을 선언하지 않는다. |
