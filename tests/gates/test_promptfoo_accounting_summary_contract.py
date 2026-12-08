@@ -9,15 +9,15 @@ from typing import Any, cast
 import pytest
 from jsonschema import Draft202012Validator
 
+from mapae.instrument.ingest.schema import packaged_validator
 from scripts import build_promptfoo_accounting_summary as builder
-from underwrite.instrument.ingest.schema import packaged_validator
 
 ROOT = Path(__file__).parents[2]
 
 
 def test_generated_summary_contract_is_installed_and_action_consistent() -> None:
     expected = (json.dumps(builder.build_schema(), ensure_ascii=False, indent=2) + "\n").encode()
-    packaged = ROOT / "src/underwrite/_contracts" / builder.TARGET.name
+    packaged = ROOT / "src/mapae/_contracts" / builder.TARGET.name
     assert builder.TARGET.read_bytes() == expected
     assert packaged.resolve() == builder.TARGET.resolve()
     assert packaged.read_bytes() == expected
@@ -38,7 +38,7 @@ def test_summary_contract_requires_action_for_positive_finding_count() -> None:
     schema = builder.build_schema()
     validator = Draft202012Validator(schema)
     source = ROOT / "fixtures/examples/evidence/synthetic-promptfoo-count-mismatch.json"
-    from underwrite.cli.audit_promptfoo import _summary_file  # pyright: ignore[reportPrivateUsage]
+    from mapae.cli.audit_promptfoo import _summary_file  # pyright: ignore[reportPrivateUsage]
 
     valid = _summary_file(source)
     assert validator.is_valid(cast(Any, valid))  # pyright: ignore[reportUnknownMemberType]

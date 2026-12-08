@@ -8,8 +8,8 @@ import json
 import pytest
 from jsonschema import Draft202012Validator
 
-from underwrite.cli import evidence
-from underwrite.instrument.ingest.schema import SchemaConfigurationError
+from mapae.cli import evidence
+from mapae.instrument.ingest.schema import SchemaConfigurationError
 
 ERROR_EXIT = 2
 

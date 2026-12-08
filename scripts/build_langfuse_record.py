@@ -16,17 +16,17 @@ else:
     from _record_schema import storage_definition
     from _schema_compose import embed_contracts, object_schema, reference, tagged
 
-from underwrite.cli.record_langfuse import (
+from mapae.cli.record_langfuse import (
     AUTO_RECORD_SCHEMA,
     ROW_RECORD_SCHEMA,
     SCORE_SOURCE_RECORD_SCHEMA,
 )
-from underwrite.instrument.evidence.langfuse_compat import (
+from mapae.instrument.evidence.langfuse_compat import (
     ACCOUNTING_SCHEMA,
     ROW_INDEX_SCHEMA,
     SCORE_SOURCE_SCHEMA,
 )
-from underwrite.instrument.ingest.application import DEFAULT_MAX_BYTES
+from mapae.instrument.ingest.application import DEFAULT_MAX_BYTES
 
 ROOT = Path(__file__).resolve().parents[1]
 AUTO_TARGET = ROOT / f"contracts/{AUTO_RECORD_SCHEMA}.schema.json"
@@ -97,7 +97,7 @@ def _build_schema(record_name: str, analysis_schema: str, description: str) -> d
     definitions["storage"] = storage_definition({"enum": [2, 3, 4]})
     schema: dict[str, Any] = {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": f"urn:underwrite:contract:{record_name}",
+        "$id": f"urn:mapae:contract:{record_name}",
         "title": record_name,
         "description": description,
         **object_schema(

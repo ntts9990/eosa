@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from underwrite.instrument.ingest import goppi_verifier as process
+from mapae.instrument.ingest import goppi_verifier as process
 
 TEST_CLEANUP_DEADLINE = 3
 

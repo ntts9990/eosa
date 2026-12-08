@@ -1,4 +1,4 @@
-"""Pinned synthetic C55 projection against Underwrite's installed common result."""
+"""Pinned synthetic C55 projection against Mapae's installed common result."""
 
 from __future__ import annotations
 
@@ -9,13 +9,14 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from _published_contracts import published_bytes
 from jsonschema.exceptions import ValidationError
-from underwrite_core.canonical import digest_bytes
+from mapae_core.canonical import digest_bytes
 
-from underwrite.cli.inspect_result import inspect_result_file
-from underwrite.cli.local_json import Validator
-from underwrite.instrument.evidence.common_result import check_result_invariants
-from underwrite.instrument.ingest.schema import packaged_validator
+from mapae.cli.inspect_result import inspect_result_file
+from mapae.cli.local_json import Validator
+from mapae.instrument.evidence.common_result import check_result_invariants
+from mapae.instrument.ingest.schema import packaged_validator
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "fixtures/conformance/goppi-c55-common"
@@ -138,9 +139,9 @@ def test_selected_result_obeys_installed_contract_and_c55_source_meanings() -> N
         **expected_counts,
         "total": len(EXPECTED_CASES),
     }
-    assert (FIXTURE / "ume1-schema.json").read_bytes() == (
+    assert (FIXTURE / "ume1-schema.json").read_bytes() == published_bytes(
         ROOT / "contracts/evidence_result.v1.schema.json"
-    ).read_bytes()
+    )
     assert result["source"]["identity"] == {
         "kind": "single_file",
         "raw_hash": digest_bytes((FIXTURE / "assessment.json").read_bytes()),

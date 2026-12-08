@@ -1,4 +1,4 @@
-"""Pinned producer exchange and neutral output agree with a fresh Underwrite audit."""
+"""Pinned producer exchange and neutral output agree with a fresh Mapae audit."""
 
 from __future__ import annotations
 
@@ -9,11 +9,12 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from _published_contracts import published_bytes
 from drivers import ume4_compare
 from drivers.ume4_compare import compare_exchange
 
-from underwrite.instrument.evidence.goppi_baseline import FILES
-from underwrite.instrument.ingest.goppi_baseline import audit_baseline_exchange
+from mapae.instrument.evidence.goppi_baseline import FILES
+from mapae.instrument.ingest.goppi_baseline import audit_baseline_exchange
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "fixtures/conformance/ume4"
@@ -34,7 +35,9 @@ def test_pinned_fixture_bytes_match_single_pin_record() -> None:
     assert _sha256(ROOT / "tests/drivers/ume4_negative_probes.mts") == pins[
         "negative_probe_driver_sha256"
     ]
-    assert _sha256(ROOT / "contracts/evidence_result.v1.schema.json") == pins[
+    assert "sha256:" + hashlib.sha256(
+        published_bytes(ROOT / "contracts/evidence_result.v1.schema.json")
+    ).hexdigest() == pins[
         "source_hashes"
     ]["underwrite/contracts/evidence_result.v1.schema.json"]
     assert _sha256(FIXTURE / "negative-results.json") == pins["negative_results_sha256"]
@@ -61,7 +64,7 @@ def test_pinned_fixture_bytes_match_single_pin_record() -> None:
         ("goppi-v2-false-missing", "neutral-result-false-missing.json"),
     ],
 )
-def test_pinned_exchange_matches_neutral_and_underwrite(
+def test_pinned_exchange_matches_neutral_and_mapae(
     exchange_name: str, neutral_name: str
 ) -> None:
     exchange = FIXTURE / exchange_name
@@ -89,7 +92,7 @@ def test_mismatched_neutral_counts_and_hashes_are_visible(tmp_path: Path) -> Non
     assert result["checks"]["neutral_counts"] is False
     assert result["checks"]["neutral_manifest_identity"] is False
     assert result["checks"]["manifest_member_bytes"] is True
-    assert result["checks"]["underwrite_counts"] is True
+    assert result["checks"]["mapae_counts"] is True
 
 
 def test_numeric_one_is_not_accepted_as_a_boolean(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -130,13 +133,13 @@ def test_wrong_result_profile_is_mismatch(
     assert result["state"] == "mismatch"
     assert result["checks"]["neutral_result_profile"] is False
 
-    underwrite = deepcopy(cast(dict[str, Any], audit_baseline_exchange(EXCHANGE)))
-    underwrite["processing"] = {"state": "unsupported", "reason": "UNSUPPORTED_FORMAT"}
+    mapae = deepcopy(cast(dict[str, Any], audit_baseline_exchange(EXCHANGE)))
+    mapae["processing"] = {"state": "unsupported", "reason": "UNSUPPORTED_FORMAT"}
 
     def altered_audit(_exchange: Path) -> dict[str, object]:
-        return underwrite
+        return mapae
 
     monkeypatch.setattr(ume4_compare, "audit_baseline_exchange", altered_audit)
     result = compare_exchange(EXCHANGE, NEUTRAL)
     assert result["state"] == "mismatch"
-    assert result["checks"]["underwrite_result_profile"] is False
+    assert result["checks"]["mapae_result_profile"] is False

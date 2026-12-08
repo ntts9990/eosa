@@ -1,4 +1,4 @@
-"""``underwrite accept``: goldens rebuilt from real ``measure`` reads, every decision exits 0,
+"""``mapae accept``: goldens rebuilt from real ``measure`` reads, every decision exits 0,
 every ``acceptance_error.v1`` code exits 2 with a schema-valid envelope and no stdout."""
 
 from __future__ import annotations
@@ -14,18 +14,18 @@ from typing import Any, Protocol, cast, get_args
 import pytest
 from _repo_paths import repo_root
 from jsonschema import Draft202012Validator
-from underwrite_core.canonical import canonical_bytes, content_digest
+from mapae_core.canonical import canonical_bytes, content_digest
 
-from underwrite.acceptance import decision as dc
-from underwrite.acceptance.claims import parse_claims
-from underwrite.acceptance.classify import Availability, Verdict, classify_evidence
-from underwrite.cli import accept, local_json
-from underwrite.cli.local_json import LocalJsonError
-from underwrite.cli.main import main
-from underwrite.cli.measure import measurement_validators
-from underwrite.instrument.ingest.application import NEXT_ACTIONS
-from underwrite.instrument.ingest.schema import SchemaConfigurationError
-from underwrite.measurement_contract.read import validate_event_read
+from mapae.acceptance import decision as dc
+from mapae.acceptance.claims import parse_claims
+from mapae.acceptance.classify import Availability, Verdict, classify_evidence
+from mapae.cli import accept, local_json
+from mapae.cli.local_json import LocalJsonError
+from mapae.cli.main import main
+from mapae.cli.measure import measurement_validators
+from mapae.instrument.ingest.application import NEXT_ACTIONS
+from mapae.instrument.ingest.schema import SchemaConfigurationError
+from mapae.measurement_contract.read import validate_event_read
 
 ROOT = repo_root(Path(__file__).resolve())
 GOLDEN = ROOT / "fixtures/examples/event-acceptance"

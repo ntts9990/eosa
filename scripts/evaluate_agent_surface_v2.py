@@ -14,11 +14,11 @@ from dataclasses import asdict, dataclass
 from pathlib import Path, PurePosixPath
 from typing import Literal, cast
 
-from underwrite_core.canonical import canonical_bytes, digest_bytes
+from mapae_core.canonical import canonical_bytes, digest_bytes
 
+from mapae._json import DecodeError, decode_json
+from mapae._model_json_text import has_text_controls
 from scripts._agent_surface_eval_fileio import read_relative
-from underwrite._json import DecodeError, decode_json
-from underwrite._model_json_text import has_text_controls
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOGS = {
@@ -39,7 +39,7 @@ SUITE_SCHEMA = "underwrite.agent_surface_selection_suite.v2"
 TRIAL_SCHEMA = "underwrite.agent_surface_selection_trial.v2"
 PROMPTS_SCHEMA = "underwrite.agent_surface_selection_prompts.v2"
 SCORE_SCHEMA = "underwrite.agent_surface_selection_score.v2"
-LEDGER_SCHEMA = "underwrite.a3_synthetic_input_ledger.v1"
+LEDGER_SCHEMA = "mapae.a3_synthetic_input_ledger.v1"
 CLAIMS = frozenset(
     {
         "DISCOVERY_ONLY",

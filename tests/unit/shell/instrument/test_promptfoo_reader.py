@@ -10,15 +10,15 @@ import pytest
 from _external_formats import ingestor, receive, without
 from _repo_paths import repo_root
 
-from underwrite.instrument.ingest.codecs.promptfoo import (
+from mapae.instrument.ingest.codecs.promptfoo import (
     CODECS,
     SUPPORTED_VERSIONS,
     PromptfooPayloadError,
     read_eval_output,
     read_eval_output_v0_124_1,
 )
-from underwrite.instrument.ingest.project import Source
-from underwrite.instrument.ingest.transport import Ingestor, UnsupportedFormat
+from mapae.instrument.ingest.project import Source
+from mapae.instrument.ingest.transport import Ingestor, UnsupportedFormat
 
 FORMAT = "promptfoo.eval-output"
 VERSION = "0.123.0"
@@ -363,7 +363,7 @@ def test_malformed_or_drifted_shape_fails_closed(fault: str) -> None:
     ],
 )
 def test_every_count_site_accepts_equivalent_numeric_spelling(group: str, key: str) -> None:
-    from underwrite_core.canonical import content_digest, digest_bytes
+    from mapae_core.canonical import content_digest, digest_bytes
 
     observations: list[dict[str, object]] = []
     for value in (1, 1.0):
@@ -394,9 +394,9 @@ def test_signed_count_admission_does_not_add_nonnegative_policy(value: int | flo
 
 
 def test_unsafe_integer_retains_projection_diagnostic_while_float_is_codec_refusal() -> None:
-    from underwrite_core.canonical import SAFE_INT_MAX
+    from mapae_core.canonical import SAFE_INT_MAX
 
-    from underwrite.instrument.ingest.project import ProjectionError
+    from mapae.instrument.ingest.project import ProjectionError
 
     integer = _stats_output(successes=SAFE_INT_MAX + 1)
     read_eval_output(integer)

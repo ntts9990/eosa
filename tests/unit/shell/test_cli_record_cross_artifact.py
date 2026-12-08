@@ -9,10 +9,10 @@ from typing import Any
 
 import pytest
 from jsonschema import Draft202012Validator
-from underwrite_core.canonical import canonical_bytes, digest_bytes
+from mapae_core.canonical import canonical_bytes, digest_bytes
 
-from underwrite.cli.main import main
-from underwrite.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
+from mapae.cli.main import main
+from mapae.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
 
 ROOT = Path(__file__).resolve().parents[3]
 C55 = ROOT / "fixtures/conformance/goppi-c55-common"
@@ -118,7 +118,7 @@ def test_generated_review_failure_is_not_retained_as_input_diagnostic(
     monkeypatch: pytest.MonkeyPatch,
     failure: str,
 ) -> None:
-    from underwrite.instrument.ingest import cross_artifact
+    from mapae.instrument.ingest import cross_artifact
 
     original = cross_artifact.packaged_validator
     broken = Draft202012Validator(
@@ -261,7 +261,7 @@ def test_bad_map_is_diagnostic_and_duplicate_never_overwrites(
 def test_changed_paths_after_capture_do_not_change_record(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from underwrite.cli import record_cross_artifact
+    from mapae.cli import record_cross_artifact
 
     paths = _inputs(tmp_path)
     original = record_cross_artifact.capture_mapped_review_inputs
@@ -309,8 +309,8 @@ def test_map_required_usage_does_not_create_record(
 def test_postpublication_verification_failure_keeps_analysis_and_known_identity(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from underwrite.cli import record_capture
-    from underwrite.service.records import RecordError
+    from mapae.cli import record_capture
+    from mapae.service.records import RecordError
 
     paths = _inputs(tmp_path)
     root = tmp_path / "records"
@@ -332,7 +332,7 @@ def test_postpublication_verification_failure_keeps_analysis_and_known_identity(
 def test_output_admission_failure_does_not_consume_id(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from underwrite.cli import record_cross_artifact
+    from mapae.cli import record_cross_artifact
 
     paths = _inputs(tmp_path)
     root = tmp_path / "records"
@@ -346,7 +346,7 @@ def test_output_admission_failure_does_not_consume_id(
 def test_capture_hash_inconsistency_is_refused_before_storage(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from underwrite.cli import record_cross_artifact
+    from mapae.cli import record_cross_artifact
 
     paths = _inputs(tmp_path)
     root = tmp_path / "records"

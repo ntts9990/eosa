@@ -15,8 +15,8 @@ from typing import Any
 import pytest
 from conftest import SAMPLE_PINS_ROOT
 
-from underwrite.cli import commands
-from underwrite.fleet.pins import load_manifests
+from mapae.cli import commands
+from mapae.fleet.pins import load_manifests
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -62,7 +62,7 @@ def _run_cli(
     *args: str, env: dict[str, str] | None = None, cwd: Path = REPO_ROOT
 ) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, "-m", "underwrite.cli.main", "drift", "check", *args],
+        [sys.executable, "-m", "mapae.cli.main", "drift", "check", *args],
         cwd=cwd,
         capture_output=True,
         text=True,
@@ -288,7 +288,7 @@ def test_empty_pins_covered_by_exemption_is_skipped_with_reason_exit_0(tmp_path:
     assert payload["state"] == "SKIPPED_WITH_REASON"
 
 
-# --- $UNDERWRITE_SIBLINGS_ROOT overrides the --siblings-root default -------
+# --- $MAPAE_SIBLINGS_ROOT overrides the --siblings-root default -------
 
 
 def test_env_override_points_the_default_siblings_root(empty_siblings: Path) -> None:
@@ -298,13 +298,45 @@ def test_env_override_points_the_default_siblings_root(empty_siblings: Path) -> 
         "--pins-root",
         str(REAL_PINS_ROOT),
         "--json",
-        env={**os.environ, "UNDERWRITE_SIBLINGS_ROOT": str(empty_siblings)},
+        env={**os.environ, "MAPAE_SIBLINGS_ROOT": str(empty_siblings)},
     )
 
     assert result.returncode == _UNCONFIGURED_EXIT, result.stdout + result.stderr
     payload = _payload(result)
     assert payload["state"] == "UNCONFIGURED"
     assert sorted(payload["details"]["unconfigured_repos"]) == _active_repo_names(REAL_PINS_ROOT)
+
+
+def test_former_env_name_still_points_the_default_siblings_root(empty_siblings: Path) -> None:
+    """Configuration written for the former project name keeps working unchanged."""
+    env = {key: value for key, value in os.environ.items() if key != "MAPAE_SIBLINGS_ROOT"}
+    result = _run_cli(
+        "--pins-root",
+        str(REAL_PINS_ROOT),
+        "--json",
+        env={**env, "UNDERWRITE_SIBLINGS_ROOT": str(empty_siblings)},
+    )
+
+    assert result.returncode == _UNCONFIGURED_EXIT, result.stdout + result.stderr
+    payload = _payload(result)
+    assert payload["state"] == "UNCONFIGURED"
+    assert sorted(payload["details"]["unconfigured_repos"]) == _active_repo_names(REAL_PINS_ROOT)
+
+
+def test_current_env_name_precedes_the_former_one(empty_siblings: Path, tmp_path: Path) -> None:
+    result = _run_cli(
+        "--pins-root",
+        str(REAL_PINS_ROOT),
+        "--json",
+        env={
+            **os.environ,
+            "MAPAE_SIBLINGS_ROOT": str(empty_siblings),
+            "UNDERWRITE_SIBLINGS_ROOT": str(tmp_path / "missing"),
+        },
+    )
+
+    assert result.returncode == _UNCONFIGURED_EXIT, result.stdout + result.stderr
+    assert _payload(result)["state"] == "UNCONFIGURED"
 
 
 # --- ci-no-siblings exemption: covers before expiry, expires after ---------
@@ -367,7 +399,11 @@ def test_missing_siblings_default_is_typed_refusal(pins_tree: Path) -> None:
         "--pins-root",
         str(pins_tree),
         "--json",
-        env={key: value for key, value in os.environ.items() if key != "UNDERWRITE_SIBLINGS_ROOT"},
+        env={
+            key: value
+            for key, value in os.environ.items()
+            if key not in ("MAPAE_SIBLINGS_ROOT", "UNDERWRITE_SIBLINGS_ROOT")
+        },
     )
     assert result.returncode == _UNCONFIGURED_EXIT
     assert _payload(result)["details"] == {
@@ -386,7 +422,7 @@ def test_explicit_siblings_root_precedes_environment(
         "--siblings-root",
         str(sibling_root),
         "--json",
-        env={**os.environ, "UNDERWRITE_SIBLINGS_ROOT": str(tmp_path / "missing")},
+        env={**os.environ, "MAPAE_SIBLINGS_ROOT": str(tmp_path / "missing")},
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert _payload(result)["state"] == "PASS"
@@ -395,15 +431,16 @@ def test_explicit_siblings_root_precedes_environment(
 def test_verified_source_checkout_can_supply_defaults(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    checkout = tmp_path / "underwrite"
-    source = checkout / "src/underwrite/cli/commands.py"
+    checkout = tmp_path / "mapae"
+    source = checkout / "src/mapae/cli/commands.py"
     source.parent.mkdir(parents=True)
     source.touch()
     pins = checkout / "contracts/pins"
     pins.mkdir(parents=True)
-    (checkout / "pyproject.toml").write_text('[project]\nname = "underwrite"\n')
+    (checkout / "pyproject.toml").write_text('[project]\nname = "mapae"\n')
     monkeypatch.setattr(commands, "_REPO_ROOT", checkout)
     monkeypatch.setattr(commands, "__file__", str(source))
+    monkeypatch.delenv("MAPAE_SIBLINGS_ROOT", raising=False)
     monkeypatch.delenv("UNDERWRITE_SIBLINGS_ROOT", raising=False)
     assert commands._selected_roots(  # pyright: ignore[reportPrivateUsage]
         argparse.Namespace(pins_root=None, siblings_root=None)

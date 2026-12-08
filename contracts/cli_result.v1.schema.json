@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:cli_result.v1",
+  "$id": "urn:mapae:contract:cli_result.v1",
   "title": "cli_result.v1",
   "description": "JSON output for population, pin and vocabulary-boundary checks. State and exit_code use a closed vocabulary, with command-specific conditions defining details.",
   "type": "object",

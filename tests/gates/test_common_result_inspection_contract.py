@@ -12,8 +12,7 @@ from typing import Any, cast
 import pytest
 from jsonschema import Draft202012Validator, ValidationError
 
-from scripts import build_common_result_inspection as builder
-from underwrite.cli.inspect_result import (
+from mapae.cli.inspect_result import (
     ACTIONS_SCHEMA,
     INPUT_SCHEMAS,
     LIMITATIONS,
@@ -21,7 +20,8 @@ from underwrite.cli.inspect_result import (
     inspect_result_file,
     inspection_vocabulary,
 )
-from underwrite.instrument.ingest.schema import SchemaConfigurationError
+from mapae.instrument.ingest.schema import SchemaConfigurationError
+from scripts import build_common_result_inspection as builder
 
 ROOT = Path(__file__).resolve().parents[2]
 

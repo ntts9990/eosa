@@ -10,11 +10,11 @@ from typing import Any, cast
 import pytest
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
-from underwrite_core.canonical import content_digest, digest_bytes
+from mapae_core.canonical import content_digest, digest_bytes
 
-from underwrite.cli.local_json import Validator
-from underwrite.instrument.evidence.goppi_baseline import project_baseline_bundle
-from underwrite.instrument.ingest.goppi_baseline import capture_baseline_documents
+from mapae.cli.local_json import Validator
+from mapae.instrument.evidence.goppi_baseline import project_baseline_bundle
+from mapae.instrument.ingest.goppi_baseline import capture_baseline_documents
 
 ROOT = Path(__file__).resolve().parents[2]
 VECTORS = ROOT / "fixtures/conformance/ume1"

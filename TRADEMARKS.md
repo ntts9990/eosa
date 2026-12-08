@@ -2,7 +2,7 @@
 
 ## Introduction
 
-This document, the "Policy," outlines the underwrite project's (the "Project") policy for the
+This document, the "Policy," outlines the mapae project's (the "Project") policy for the
 use of our trademarks. While our software is available under a free and open source software
 license, the copyright license does not include an implied right or license to use our
 trademark (see [LICENSING.md](LICENSING.md)).
@@ -45,10 +45,13 @@ This Policy covers our word trademarks and service marks (the "Word Marks"):
 
 | Mark | Common descriptive name for the goods or services |
 |---|---|
-| underwrite™ | software |
+| mapae™ | software |
 
 The Project has no logo and no distinctive trade dress at this time. If it adopts one, this
 Policy will be updated before the logo is published.
+
+The Project's software was published as `underwrite` up to version 0.2.0 and is now named
+mapae. This Policy covers the current name.
 
 This Policy encompasses all trademarks and service marks, which are collectively referred to as
 the "Marks." Some Marks may not be registered, but registration does not equal ownership of
@@ -70,13 +73,13 @@ reflects this requirement in two major ways described in more detail
 [below](#what-trademark-law-is-about): it prohibits creating a
 ["likelihood of confusion"](#what-is-likelihood-of-confusion) but allows for
 ["nominative use."](#what-is-nominative-use) For example, you cannot say you are distributing
-the underwrite software when you're distributing a modified version of it, because people would
+the mapae software when you're distributing a modified version of it, because people would
 be confused when they are not getting the same features and functionality they would get if
 they downloaded the software directly from us. You also cannot use the Marks on your website in
 a way that suggests that your website is an official website or that we endorse your website.
-You can, though, say you like the underwrite software, that you participate in the underwrite
-community, that you are providing an unmodified version of the underwrite software, or that you
-wrote a book describing how to use the underwrite software.
+You can, though, say you like the mapae software, that you participate in the mapae
+community, that you are providing an unmodified version of the mapae software, or that you
+wrote a book describing how to use the mapae software.
 
 This fundamental requirement, that it is always clear to people what they are getting and from
 whom, is reflected throughout this Policy. It should also serve as your guide if you are not
@@ -120,7 +123,7 @@ any way.
 
 You may use the Word Marks to truthfully describe the origin of the software that you are
 providing, that is, that the code you are distributing is a modification of our software. You
-may say, for example, that "this software is derived from the source code for underwrite
+may say, for example, that "this software is derived from the source code for mapae
 software."
 
 Of course, you can place your own trademarks or logos on versions of the software to which you
@@ -131,23 +134,23 @@ origin of that exact version.
 
 You may use the Word Marks to truthfully describe the relationship between your software and
 ours. Our Mark should be used after a verb or preposition that describes the relationship
-between your software and ours. So you may say, for example, "Bob's software for the underwrite
-platform" but may not say "Bob's underwrite software." Some other examples that may work for you
+between your software and ours. So you may say, for example, "Bob's software for the mapae
+platform" but may not say "Bob's mapae software." Some other examples that may work for you
 are:
 
-- [Your software] works with underwrite software
-- [Your software] uses underwrite software
-- [Your software] is compatible with underwrite software
-- [Your software] is powered by underwrite software
-- [Your software] runs on underwrite software
-- [Your software] for use with underwrite software
-- [Your software] for underwrite software
+- [Your software] works with mapae software
+- [Your software] uses mapae software
+- [Your software] is compatible with mapae software
+- [Your software] is powered by mapae software
+- [Your software] runs on mapae software
+- [Your software] for use with mapae software
+- [Your software] for mapae software
 
 ### Uses for which we are granting a license
 
 We do not currently grant a license to distribute modified software under the Word Marks. A
 modified version must be distributed under a different name, and may truthfully say that it is
-derived from underwrite software as described above. To ask for permission, see
+derived from mapae software as described above. To ask for permission, see
 ["Where to get further information"](#where-to-get-further-information).
 
 ### Uses we consider infringing without seeking further permission from us
@@ -216,7 +219,7 @@ trademark ("®") or an unregistered trademark ("™"). See our
 Also, if you are using our Marks in a way described in the sections "Uses for which we are
 granting a license," please put following notice at the foot of the page where you have used
 the Mark (or, if in a book, on the credits page), on any packaging or labeling, and on
-advertising or marketing materials: "underwrite is a trademark of ntts9990. Used with
+advertising or marketing materials: "mapae is a trademark of ntts9990. Used with
 permission from ntts9990."
 
 ### What to do when you see abuse
@@ -291,37 +294,37 @@ Marks as well as anyone else's.
 case; they should be distinguishable from surrounding text, for example with code formatting or
 all capital letters.
 Unacceptable: a Word Mark set in running text so that it reads as an ordinary word<br>
-Acceptable: `underwrite`, UNDERWRITE
+Acceptable: `mapae`, MAPAE
 
 **Always use trademarks in their exact form with the correct spelling, neither abbreviated,
 hyphenated, or combined with any other word or words.**<br>
-Unacceptable: under-write, UnderWrite<br>
-Acceptable: underwrite
+Unacceptable: ma-pae, MaPae<br>
+Acceptable: mapae
 
 **Don't pluralize a trademark.**<br>
-Unacceptable: I have seventeen underwrites running in my lab.<br>
-Acceptable: I have seventeen underwrite systems running in my lab.
+Unacceptable: I have seventeen mapaes running in my lab.<br>
+Acceptable: I have seventeen mapae systems running in my lab.
 
 **Don't use "a" or "the" to refer to an instance of the trademark.**<br>
-Unacceptable: I put an underwrite on my mom's computer.<br>
-Acceptable: I put an underwrite system on my mom's computer.
+Unacceptable: I put a mapae on my mom's computer.<br>
+Acceptable: I put a mapae system on my mom's computer.
 
 **Always use a trademark as an adjective modifying a noun.** You can see the nouns we prefer
 under ["Our trademarks."](#our-trademarks)<br>
-Unacceptable: This is an underwrite. Anyone can install it.<br>
-Acceptable: This is an underwrite application. Anyone can install it.
+Unacceptable: This is a mapae. Anyone can install it.<br>
+Acceptable: This is a mapae application. Anyone can install it.
 
 **Don't use a trademark as a verb. Trademarks are products or services, never actions.**<br>
-Unacceptable: I will underwrite my computer today!<br>
-Acceptable: I will install underwrite software on my computer today!
+Unacceptable: I will mapae my computer today!<br>
+Acceptable: I will install mapae software on my computer today!
 
 **Don't use a trademark as a possessive. Instead, the following noun should be used in
 possessive form or the sentence reworded so there is no possessive.**<br>
-Unacceptable: underwrite's command-line interface is very clean.<br>
-Acceptable: The underwrite command-line interface is very clean.
+Unacceptable: mapae's command-line interface is very clean.<br>
+Acceptable: The mapae command-line interface is very clean.
 
 **Don't translate a trademark into another language.**<br>
-Acceptable: Quiero instalar underwrite en mi sistema.<br>
+Acceptable: Quiero instalar mapae en mi sistema.<br>
 Unacceptable: Quiero instalar [the Word Mark translated into Spanish] en mi sistema.
 
 ---

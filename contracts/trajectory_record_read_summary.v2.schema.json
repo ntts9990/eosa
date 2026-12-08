@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:trajectory_record_read_summary.v2",
+  "$id": "urn:mapae:contract:trajectory_record_read_summary.v2",
   "title": "trajectory_record_read_summary.v2",
   "description": "Content-minimized trajectory record reopen result. Current stored-byte verification is distinct from retained historical verifier claims.",
   "type": "object",

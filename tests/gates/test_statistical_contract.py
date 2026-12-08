@@ -16,8 +16,8 @@ from _repo_paths import repo_root
 
 ROOT = repo_root(Path(__file__).resolve())
 POLICY = ROOT / "contracts/measurement_policy.v3.schema.json"
-MEASUREMENT = ROOT / "src/underwrite/measurement"
-POLICY_LOADER = ROOT / "src/underwrite/cli/measure.py"
+MEASUREMENT = ROOT / "src/mapae/measurement"
+POLICY_LOADER = ROOT / "src/mapae/cli/measure.py"
 
 
 _ENUMERATION_MAX_N = 12

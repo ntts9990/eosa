@@ -13,7 +13,7 @@ import pytest
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
 
-from underwrite.instrument.evidence.langfuse_compat import (
+from mapae.instrument.evidence.langfuse_compat import (
     ACCOUNTING_SCHEMA,
     ROW_INDEX_SCHEMA,
     account_langfuse_compatible,

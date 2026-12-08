@@ -29,7 +29,7 @@ entry instead of new fields. The writer-less `goppi_trajectory_outcome_actions.v
 package. Pure v1 calculations and v1 contracts are unchanged.
 
 Scope: unreleased development changes across the entire repository. Published
-0.2.0 remains unchanged. [Milestone #2](https://github.com/ntts9990/underwrite/milestone/2)
+0.2.0 remains unchanged. [Milestone #2](https://github.com/ntts9990/mapae/milestone/2)
 tracks checkpoint delivery and final verification. Package versions and publication
 are outside this milestone. The decisions and migration boundaries below describe
 the current implementation; a planning decision alone is not validation evidence.
@@ -44,7 +44,7 @@ The initial inventory denominator stays 93; the discovered amendment is explicit
 ## Target architecture and what “v2 consolidation” means
 
 The final product has one current owned computation/output path per semantic
-family; users do not select obsolete Underwrite generations through producer
+family; users do not select obsolete Mapae generations through producer
 version/profile flags. Current default inputs flow through audit, record, compare
 and inspection consistently. Current generators no longer read retired schemas
 as templates. Old computation engines and old-generation writing paths are
@@ -332,7 +332,7 @@ retention rationale verified against current state.
   `records read-json`/verify must not require retired producer schemas or tools.
 - Use real published 0.1.1 and 0.2.0 history evidence; a report whose schema string
   was manually changed is not a historical fixture. Mutation testing must target
-  Underwrite-owned temporary copies, never source stores or Goppi fixtures.
+  Mapae-owned temporary copies, never source stores or Goppi fixtures.
 - Generator inversion tests require missing old template files, exact regenerated
   current bytes, and representative semantic negative cases. Resource retirement
   tests inspect actual built distributions, not only package configuration.
@@ -365,9 +365,10 @@ family and useful interoperable input without hidden downgrade engines.
 
 | Identity / group | Decision and evidence requirement |
 |---|---|
+| Contract URN namespace | The rename moved new schemas to `urn:mapae:contract:<name>`; readers that check an ID accept `urn:underwrite:contract:<name>` for the same contract. Format suffixes are unchanged, and published-byte pins compare after restoring the former namespace. |
 | `underwrite-canonical-json/v1` | Retain exact serialization identity/bytes; no alternative algorithm branch introduced. Core canonical vectors and dependent digest bindings remain unchanged. |
 | `chain_row.v1`, `anchor.v1`, `seal_record.v1` | Retain immutable chain/seal identities and one writer/verifier; old hash values/linkage are not reissued. |
-| `https://in-toto.io/Statement/v1` | Retain external standard URI verbatim; Underwrite has no authority to rename it. |
+| `https://in-toto.io/Statement/v1` | Retain external standard URI verbatim; Mapae has no authority to rename it. |
 | `https://underwrite.dev/receipt/v1` | Retain current predicate; changing it is a new signed/canonical statement protocol with no cleanup benefit. |
 | `pins.v1` | Retain single current manifest parser/refresh writer; no sibling refresh or new hashes during cleanup. |
 | `underwrite.evidence-bundle.v1` and codec selector | Retain current native wire protocol used by current measurement; not legacy read.v1. Raw retained bundles remain exact. |

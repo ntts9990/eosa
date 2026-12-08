@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:boundary_allowlist.v1",
+  "$id": "urn:mapae:contract:boundary_allowlist.v1",
   "title": "boundary_allowlist.v1",
   "description": "Caller-supplied dated exceptions for vocabulary-boundary scanning. Matching combines a path glob and exact term. Expired matches do not allow the leak; their row reports allow_expired. The CLI checks the consumed shape before scanning.",
   "type": "object",
@@ -24,7 +24,7 @@
   "$defs": {
     "entry": {
       "type": "object",
-      "description": "One declared exception: a path glob + exact vocabulary term this applies to, plus reason/expiry/ADR (underwrite.cli.boundary.AllowlistEntry).",
+      "description": "One declared exception: a path glob + exact vocabulary term this applies to, plus reason/expiry/ADR (mapae.cli.boundary.AllowlistEntry).",
       "required": [
         "path_glob",
         "term",
@@ -42,7 +42,7 @@
         "term": {
           "type": "string",
           "minLength": 1,
-          "description": "Exact vocabulary term this entry allows (underwrite_core.boundary.Leak.term) -- case-sensitive, no glob."
+          "description": "Exact vocabulary term this entry allows (mapae_core.boundary.Leak.term) -- case-sensitive, no glob."
         },
         "reason": {
           "type": "string",

@@ -2,18 +2,18 @@
 
 `records` stores explicitly selected files in a private, immutable local bundle.
 It does not discover inputs, execute an evaluation, or certify provenance.
-These commands were introduced in published `underwrite` 0.1.0 and remain in the
-0.2.0 release. Use `underwrite records --help` and
-`underwrite capabilities --json` to confirm installed profiles; older packages
+These commands were introduced in published `underwrite` 0.1.0 (the former name)
+and remain in its 0.2.0 release and in mapae. Use `mapae records --help` and
+`mapae capabilities --json` to confirm installed profiles; older packages
 can differ. A GitHub checkout is needed only for repository fixtures.
 
 For native measurement, retain the exact observation and policy used by the
 calculation together with its read or diagnostic:
 
 ```sh
-underwrite records measure --observation observation.json --policy policy.json \
+mapae records measure --observation observation.json --policy policy.json \
   --root PRIVATE_STORE --id measurement-001 --json
-underwrite records read-json --root PRIVATE_STORE --id measurement-001 \
+mapae records read-json --root PRIVATE_STORE --id measurement-001 \
   --name analysis/read.json --json
 ```
 
@@ -50,7 +50,7 @@ measurement reproduction, source authentication or approval.
 To recalculate a saved measurement without its original input paths:
 
 ```sh
-underwrite records replay-measure --root PRIVATE_STORE --id measurement-001 --json
+mapae records replay-measure --root PRIVATE_STORE --id measurement-001 --json
 ```
 
 This read-only command verifies the fixed saved observation, policy and outcome
@@ -86,7 +86,7 @@ For a supported DeepEval TestRun, use
 `records audit-deepeval FILE --root ROOT --id NEW_ID --json` to analyze and retain
 the same complete bytes with their result or diagnostic and invocation metadata.
 In 0.2.0 builds advertising automatic intake, omitted `--version` returns
-`deepeval_record.v3` with `deepeval_accounting.v3`. It selects an Underwrite reader
+`deepeval_record.v3` with `deepeval_accounting.v3`. It selects a Mapae reader
 from consumed fields but leaves the actual producer version unknown. Visible
 non-null case or metric `expectationsData` is a finite ordinary-analysis refusal;
 complete input can still be retained privately with its diagnostic. Exits 0/2/3
@@ -130,7 +130,7 @@ In a 0.2.0 installation advertising neutral DeepEval binding, use
 `records audit-deepeval FILE --bindings PACK.v2.json --root ROOT --id NEW_ID --json`
 with an owner-authored `deepeval_metric_bindings.v2` pack and no version flag.
 The `deepeval_bound_record.v2` result embeds `evidence_result.v2`: its source
-producer version is unknown, its applied reader is an Underwrite rule, and the
+producer version is unknown, its applied reader is a Mapae rule, and the
 pack's raw hash and owner assertion remain separate from the TestRun raw hash.
 This route does not verify metric meaning, evaluator configuration or source
 authenticity. The owner chooses a v2 declaration once for supported ordinary
@@ -158,7 +158,7 @@ In a 0.2.0 installation advertising automatic Langfuse intake, use
 `records audit-langfuse --observations FILE --scores FILE --root ROOT --id NEW_ID --json`.
 It accepts a supported pair of blob arrays or official-CLI list envelopes/bodies
 without a profile flag and returns `langfuse_record.v2`. The selected reader
-family is an Underwrite policy; the actual producer release remains unknown.
+family is a Mapae policy; the actual producer release remains unknown.
 It analyzes and retains the same complete input buffers, the result or diagnostic,
 and invocation metadata. Both paths are attempted independently; incomplete reads
 are never retained as complete sources. Per-input acquisition errors remain in the
@@ -174,7 +174,7 @@ Generated analysis is admitted within the selected-read limit before storage.
 Large original files can be retained without being readable through that JSON route.
 See [the Langfuse workflow](AGENT_USAGE.md#account-for-langfuse-score-kinds-and-associations).
 
-The unreleased checkout removes Langfuse `--profile` and Python `profile=`;
+mapae 0.0.2 removes Langfuse `--profile` and Python `profile=`;
 published 0.2.0 still retains those historical selectors. Old saved records keep
 their original result, invocation and manifest bytes and remain readable.
 The automatic v2 route embeds full `langfuse_accounting.v2` or a finite diagnostic;
@@ -207,20 +207,20 @@ the CLI retains the complete analysis. Sources are never silently omitted.
 
 ## Retain a Goppi paired trajectory
 
-Underwrite 0.2.0 builds advertising these commands can keep a complete paired+trajectory
+mapae, and `underwrite` 0.2.0 builds advertising these commands, can keep a complete paired+trajectory
 export and its analysis in one immutable private record. Published 0.1.1 predates
 this route. The initial audit requires an already installed compatible Goppi
 offline verifier; reopening does not.
 
 ```sh
-underwrite records audit-trajectory --exchange /absolute/path/to/export \
+mapae records audit-trajectory --exchange /absolute/path/to/export \
   --root PRIVATE_STORE --id trajectory.review-001 --json
-underwrite records read-trajectory --root PRIVATE_STORE --id trajectory.review-001 --json
+mapae records read-trajectory --root PRIVATE_STORE --id trajectory.review-001 --json
 ```
 
 The complete outer export must contain `paired/` and `trajectory/`, at a physical
 path without symlink components. An optional `--goppi-executable PATH` selects an
-operator-configured executable for recording. Underwrite requests only the offline
+operator-configured executable for recording. Mapae requests only the offline
 verifier command; it does not sandbox or authenticate the selected executable.
 
 The `goppi.trajectory-review` record contains the seven exact analyzed inputs
@@ -268,8 +268,8 @@ as verified raw bytes, use its existing member limit:
 
 ```python
 from pathlib import Path
-from underwrite.instrument.ingest.goppi_trajectory import trajectory_member_limits
-from underwrite.service.records import read_record_file
+from mapae.instrument.ingest.goppi_trajectory import trajectory_member_limits
+from mapae.service.records import read_record_file
 
 name = "paired/rows.jsonl"
 source = read_record_file(
@@ -289,10 +289,10 @@ captured source bytes and descriptive `evidence_result.v2` together in the curre
 checkout (published 0.2.0 emits v1):
 
 ```sh
-underwrite records audit-baseline --exchange /path/to/exchange \
+mapae records audit-baseline --exchange /path/to/exchange \
   --root PRIVATE_STORE --id baseline.review-001 --json
-underwrite records verify --root PRIVATE_STORE --id baseline.review-001 --json
-underwrite records read-json --root PRIVATE_STORE --id baseline.review-001 \
+mapae records verify --root PRIVATE_STORE --id baseline.review-001 --json
+mapae records read-json --root PRIVATE_STORE --id baseline.review-001 \
   --name analysis/evidence_result.json --json
 ```
 
@@ -331,8 +331,8 @@ request the source profile's bound explicitly:
 
 ```python
 from pathlib import Path
-from underwrite.instrument.ingest.goppi_baseline import ROWS_MAX_BYTES
-from underwrite.service.records import read_record_file
+from mapae.instrument.ingest.goppi_baseline import ROWS_MAX_BYTES
+from mapae.service.records import read_record_file
 
 selected = read_record_file(
     Path("PRIVATE_STORE"), "baseline.review-001", "source/rows.jsonl",
@@ -350,7 +350,7 @@ For a selected Promptfoo export, account and retain it without a handwritten
 record specification:
 
 ```sh
-underwrite records audit-promptfoo FILE --root PRIVATE_STORE --id NEW_ID --json
+mapae records audit-promptfoo FILE --root PRIVATE_STORE --id NEW_ID --json
 ```
 
 Current checkout capture uses SummaryV3 selected-field accounting and returns
@@ -359,7 +359,7 @@ a selected reader or a requirement to match package releases. Unconsumed fields
 are retained without interpretation. Unsupported summaries and malformed consumed
 fields produce finite diagnostics.
 
-The unreleased checkout removes Promptfoo `--version` and Python `version=`.
+mapae 0.0.2 removes Promptfoo `--version` and Python `version=`.
 Published 0.2.0 still supports the old selectors; see [migration](MIGRATION.md).
 Existing v1 records remain readable without their old schema resources. For an
 old explicit-profile diagnostic, its original metadata/invocation may identify
@@ -390,14 +390,14 @@ advertising `records review-artifacts` can analyze and retain the same four
 captured input buffers without a handwritten record specification:
 
 ```sh
-underwrite records review-artifacts \
+mapae records review-artifacts \
   --goppi-assessment /path/to/assessment.json \
   --goppi-result /path/to/evidence-result.json \
   --promptfoo /path/to/promptfoo-results.json \
   --correspondence /path/to/owner-correspondence.json \
   --root PRIVATE_STORE --id NEW_ID --json
-underwrite records verify --root PRIVATE_STORE --id NEW_ID --json
-underwrite records read-json --root PRIVATE_STORE --id NEW_ID \
+mapae records verify --root PRIVATE_STORE --id NEW_ID --json
+mapae records read-json --root PRIVATE_STORE --id NEW_ID \
   --name analysis/review.json
 ```
 
@@ -423,11 +423,11 @@ For manual selection of arbitrary supported evidence, use an explicit spec:
 
 ```sh
 mkdir -p output
-underwrite records save --root output/records-store \
+mapae records save --root output/records-store \
   --spec fixtures/examples/records/record-spec.json --json
-underwrite records list --root output/records-store --json
-underwrite records show --root output/records-store --id synthetic.capture-001 --json
-underwrite records verify --root output/records-store --id synthetic.capture-001 --json
+mapae records list --root output/records-store --json
+mapae records show --root output/records-store --id synthetic.capture-001 --json
+mapae records verify --root output/records-store --id synthetic.capture-001 --json
 ```
 
 The manual example is synthetic. Each `records save` capture needs its own explicit
@@ -437,7 +437,7 @@ specification file's directory; absolute source paths are used as supplied.
 Source paths are execution-only and are not persisted; a `source_locator` is
 recorded only when explicitly supplied as a nonblank string. Omit an unknown
 locator; do not write `"source_locator": null`. The portable
-[complete four-file spec example](skills/underwrite-review/references/recording.md#minimal-manual-record-specification)
+[complete four-file spec example](skills/mapae-review/references/recording.md#minimal-manual-record-specification)
 shows actual input, result, command, and exit files without inventing a locator.
 All spec text must be UTF-8 encodable. Runtime validation also requires NFC for
 non-path text, even when the JSON Schema accepts it. Source path strings are not
@@ -481,7 +481,7 @@ invalid target manifests, and storage failures return exit 2 with
 To read a retained JSON result by its manifest logical name, use:
 
 ```sh
-underwrite records read-json --root STORE --id RECORD_ID --name analysis/accounting.json
+mapae records read-json --root STORE --id RECORD_ID --name analysis/accounting.json
 ```
 
 Find logical names with `records show` when needed. `read-json` always emits JSON;
@@ -511,7 +511,7 @@ widen the `read-json` command's input or output limits:
 
 ```python
 from pathlib import Path
-from underwrite.service.records import read_record_file
+from mapae.service.records import read_record_file
 
 selected = read_record_file(Path("STORE"), "RECORD_ID", "analysis/accounting.json")
 raw = selected.data

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:promptfoo_row_index.v2",
+  "$id": "urn:mapae:contract:promptfoo_row_index.v2",
   "title": "promptfoo_row_index.v2",
   "description": "Selected, content-minimized Promptfoo SummaryV3 source-flag rows.",
   "type": "object",
@@ -181,7 +181,7 @@
             ]
           }
         },
-        "description": "Category is underwrite's source-flag accounting class, not a verified task outcome. Null grading_pass covers both absent and explicit-null gradingResult.",
+        "description": "Category is mapae's source-flag accounting class, not a verified task outcome. Null grading_pass covers both absent and explicit-null gradingResult.",
         "allOf": [
           {
             "if": {

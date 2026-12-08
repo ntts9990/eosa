@@ -14,11 +14,11 @@ from typing import Protocol, Self, cast
 
 import pytest
 from jsonschema import Draft202012Validator
-from underwrite_core.canonical import canonical_bytes, digest_bytes
+from mapae_core.canonical import canonical_bytes, digest_bytes
 
-from underwrite._fileio import TransportError
-from underwrite.service import _record_format, records
-from underwrite.service.records import RecordError
+from mapae._fileio import TransportError
+from mapae.service import _record_format, records
+from mapae.service.records import RecordError
 
 PRIVATE_DIR_MODE = 0o700
 PRIVATE_FILE_MODE = 0o600

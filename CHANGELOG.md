@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.0.2
+
+- The project formerly published as `underwrite` is now **mapae** (maintainer
+  decision (2026-12-08), for name distinctiveness and to avoid confusion with
+  existing names). underwrite 0.2.0 → mapae 0.0.2: the number goes down, but
+  0.0.2 is the newer release. The project starts over under the new name and
+  shares its release number with its paired tool goppi (goppi 0.0.2 ↔ mapae 0.0.2).
+- Distributions are `mapae` and `mapae-core`, released together at the same
+  version; the app requires `mapae-core>=0.0.2,<0.0.3`. Commands are `mapae` and
+  `mapae-mcp`, imports `mapae` and `mapae_core`, MCP tools `mapae_*`.
+- New schemas use `urn:mapae:contract:*`; readers that check a contract ID still
+  accept `urn:underwrite:contract:*`. Existing records, including `review-handoff`
+  members named `underwrite/*.json`, stay readable without rewriting.
+  `MAPAE_SIBLINGS_ROOT` replaces `UNDERWRITE_SIBLINGS_ROOT`, which is still read
+  when the new variable is unset. Digest and wire identities that contain the
+  former name are unchanged.
+- Includes the result-contract changes made after underwrite 0.2.0; see the
+  [migration guide](MIGRATION.md#from-underwrite-020-to-mapae-002) for both the
+  rename and those changes. The final `underwrite` 0.2.1 release only points to mapae.
+
 ## 0.2.0
 
 - Supported Promptfoo SummaryV3, Langfuse blob/official-CLI captures and DeepEval

@@ -8,8 +8,8 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any, cast
 
-from underwrite.cli.records import RECORD_FILE_PAGE_SIZE as PAGE_SIZE
-from underwrite.service.records import MAX_TOTAL_BYTES
+from mapae.cli.records import RECORD_FILE_PAGE_SIZE as PAGE_SIZE
+from mapae.service.records import MAX_TOTAL_BYTES
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "contracts/record_view.v1.schema.json"
@@ -45,7 +45,7 @@ def build_schema() -> dict[str, Any]:
     ]
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "urn:underwrite:contract:record_view_summary.v1",
+        "$id": "urn:mapae:contract:record_view_summary.v1",
         "title": "record_view_summary.v1",
         "description": (
             "Content-minimized manifest metadata for one published local record. "

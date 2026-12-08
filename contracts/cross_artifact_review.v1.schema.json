@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:cross_artifact_review.v1",
+  "$id": "urn:mapae:contract:cross_artifact_review.v1",
   "title": "cross_artifact_review.v1",
   "description": "Descriptive source-claim alignment under optional owner-declared case mapping; never a metric-equivalence, improvement, provenance, or approval decision.",
   "type": "object",

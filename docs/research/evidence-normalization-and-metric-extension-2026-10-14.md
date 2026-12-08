@@ -5,10 +5,10 @@
 [`metric_definition.v1`](../../contracts/metric_definition.v1.schema.json)에 저술했고,
 [공개 적합성 벡터](../../fixtures/conformance/ume1/README.md)로 검토한다. 이 문서는
 그 계약의 근거이며 새 CLI·투영기·수용 API의 구현 완료를 뜻하지 않는다.
-작성일: 2026-10-14. 범위: underwrite의 입력·출력과 goppi 연계의 의미 경계.
+작성일: 2026-10-14. 범위: mapae의 입력·출력과 goppi 연계의 의미 경계.
 goppi 측은 이 공통 계약을 읽기 전용으로 따라가고, 출처·개인정보·중단 복구·판정 의미는
 자기 저장소에서 해결하겠다는 의견을 전했다. UME-0 조사와 UME-1 계약 저술에서
-underwrite는 goppi 저장소를 읽기만 했다. goppi의 계약 채택과 자체 구현은 별도
+mapae는 goppi 저장소를 읽기만 했다. goppi의 계약 채택과 자체 구현은 별도
 결정이며, 앱·코어 패키지 버전, 공개 CLI, 기존 계약은 바뀌지 않는다.
 
 ## 먼저 반박할 가정
@@ -41,7 +41,7 @@ score의 의미·범위·방향이 평가자와 지표에 달려 있다고 명�
 사용자가 명시적으로 지정한 비공개 로컬 저장소에만 보존하고, 자동 공유나 재게시를 하지 않는다.
 원천 locator와 확장 메타데이터도 수신한 개인 정보를 그대로 출력하지 않도록
 수용 경계에서 제한한다. goppi의 개인정보 정책과 별개로 이 출력·보존 경계는
-underwrite가 책임진다. 상위 처리 결과는 분석 가능·근거 부족·지원되지 않음으로 구분한다.
+mapae가 책임진다. 상위 처리 결과는 분석 가능·근거 부족·지원되지 않음으로 구분한다.
 “지원되지 않음”은 의미적 정규화의 성공이 아니다.
 
 서로 다른 자료가 같은 형식으로 출력됐다고 결과 숫자를 합치지는 않는다. 단일 사례의
@@ -65,7 +65,7 @@ underwrite가 책임진다. 상위 처리 결과는 분석 가능·근거 부족
 
 상태 차원은 서로 접지 않는다. 입력이 지원되지 않는 일, 실제 값 0, 관측 누락,
 수집 오류, 해당 없음, 모델 기권, 통계적 미측정, 수락 미결정은 각각 다른 사실이다.
-기존 underwrite의 not_measured·indeterminate·abstained도 별도 의미를 유지한다.
+기존 mapae의 not_measured·indeterminate·abstained도 별도 의미를 유지한다.
 
 | 직교 차원 | 구별할 값의 예 | 잘못된 병합 |
 | --- | --- | --- |
@@ -74,7 +74,7 @@ underwrite가 책임진다. 상위 처리 결과는 분석 가능·근거 부족
 | 적용 여부 | 적용 / 해당 없음 / 알 수 없음 | JevEval의 원천 총점 1을 질문 전부 적용으로 간주 |
 | 가용성 | 관측 / 누락 / 오류 / 기권 | 오류나 기권을 0점으로 표시 |
 | 확인 범위 | 바이트 계산, 선언 결합, 계획 모집단 대조, 계산 재현, 독립 라벨 확인을 각각 근거·방법·대상 범위에 연결 | 단일 verified 불리언으로 출처 인증·정답까지 암시 |
-| 값의 출처 | 생산자 주장 / underwrite가 계산한 결과 | 공급자 점수를 자체 측정으로 이름 변경 |
+| 값의 출처 | 생산자 주장 / mapae가 계산한 결과 | 공급자 점수를 자체 측정으로 이름 변경 |
 | 사용 효력 | 기술 / 참고 / 해당 프로필 read가 허용한 효과 | source claim이라는 출처 종류와 advisory라는 허용 효력을 한 enum으로 합침 |
 
 독립 확인을 표시한다면 무엇을 어떤 파일·방법·사례 집합에서 확인했는지 함께 적는다.
@@ -94,7 +94,7 @@ underwrite가 책임진다. 상위 처리 결과는 분석 가능·근거 부족
 이 예는 전역 품질 점수나 모든 도메인에 쓰는 성과 계산식이 아니다. 예를 들어
 현재 [read.v2](../../contracts/read.v2.schema.json)의 event rate는 관측한 이진 사건에서,
 all-k 진단은 필요한 완전 모집단과 표본에서, Brier/ECE는 동일 사건의 결과 이전 확률·
-짝지은 라벨과 충분한 구간 표본에서만 측정된다. [event_read.py](../../src/underwrite/measurement/event_read.py)는
+짝지은 라벨과 충분한 구간 표본에서만 측정된다. [event_read.py](../../src/mapae/measurement/event_read.py)는
 그 조건이 없으면 미측정 이유를 남긴다. 이 조건을 새 입력 형식에 맞춰 약화하지 않는다.
 
 ## 확장 지표: 선언은 열고, 측정·판정은 근거에 묶는다
@@ -118,7 +118,7 @@ namespace와 지표 ID, 구성개념/추정 대상, 사건 또는 라벨 정의,
    기록하며, 허용 효력은 advisory 이하로 둔다. 뜻을 모르는 숫자를 보정된 확률이나
    통과로 바꾸지 않는다. 미지원 구조에는 타입이 있는 거부/부족 상태와 다음 행동을
    계획한다. 이 경로는 현재 구현된 CLI 기능이 아니다.
-2. **underwrite가 직접 측정:** 실제 사용자 과제에서 필요해지면 버전이 고정된 순수
+2. **mapae가 직접 측정:** 실제 사용자 과제에서 필요해지면 버전이 고정된 순수
    계산과 자격 검사를 추가한다. 동일한 의미·실패 규칙은 한 소유자가 계산하고,
    도메인별 의미는 프로필 안에 남긴다. 임의 Python 모듈·외부 스키마·수식 문장을
    untrusted 입력에서 자동 실행하는 범용 플러그인 엔진은 기본 경로가 아니다.
@@ -134,20 +134,20 @@ namespace와 지표 ID, 구성개념/추정 대상, 사건 또는 라벨 정의,
 
 | 기존 소유자 | 현재 보장 | 이 제안에서 유지할 경계 |
 | --- | --- | --- |
-| [underwrite observation.v1](../../contracts/observation.v1.schema.json) | 등록된 형식·버전의 payload를 원천 주장으로 수용하고 바이트 해시를 기록 | 임의 payload를 공통 숫자 지표로 의미 변환하지 않는다. 미등록 형식은 명시적으로 거부한다. |
+| [mapae observation.v1](../../contracts/observation.v1.schema.json) | 등록된 형식·버전의 payload를 원천 주장으로 수용하고 바이트 해시를 기록 | 임의 payload를 공통 숫자 지표로 의미 변환하지 않는다. 미등록 형식은 명시적으로 거부한다. |
 | [measurement_semantics.v1](../../contracts/measurement_semantics.v1.schema.json) + [policy.v3](../../contracts/measurement_policy.v3.schema.json) | 이진 사건 비율·사례 단위·라벨/루브릭·예상 case ID와 semantic digest를 닫힌 계약으로 결합 | 이 계약에 scalar/임의 확장 필드를 끼워 넣지 않는다. 기존 해시·read 의미는 유지한다. |
-| [underwrite read.v2](../../contracts/read.v2.schema.json) | 정해진 이진 사건 프로필에서만 측정·결손·진단·판독을 제공 | 사용자 정의 지표의 source claim이 자동으로 read나 수락 근거가 되지 않는다. |
-| [goppi 측정 프로필](https://github.com/ntts9990/goppi/blob/0335d892fb517183c5350a5c9b634fe555fdc1e5/docs/MEASUREMENT_PROFILES.md) | 두 구성의 쌍대 이진 결과를 stable로 측정하며 endpoint 실패와 infrastructure missing을 구분. scalar/e-value 실험 근거는 advisory | goppi의 stable 7 claim과 판정 효과를 underwrite의 전역 기본지표로 복사하지 않는다. scalar를 이진 성공이나 stable pass로 승격하지 않는다. |
-| [기존 goppi baseline 투영](../../src/underwrite/instrument/evidence/goppi_baseline.py) | 버전이 지정된 완료된 교환 파일에서 native event observation으로 투영 | 새로운 공통 런타임 대신 이 실제 교환 파일로 호환·결손 사례를 먼저 검증한다. |
+| [mapae read.v2](../../contracts/read.v2.schema.json) | 정해진 이진 사건 프로필에서만 측정·결손·진단·판독을 제공 | 사용자 정의 지표의 source claim이 자동으로 read나 수락 근거가 되지 않는다. |
+| [goppi 측정 프로필](https://github.com/ntts9990/goppi/blob/0335d892fb517183c5350a5c9b634fe555fdc1e5/docs/MEASUREMENT_PROFILES.md) | 두 구성의 쌍대 이진 결과를 stable로 측정하며 endpoint 실패와 infrastructure missing을 구분. scalar/e-value 실험 근거는 advisory | goppi의 stable 7 claim과 판정 효과를 mapae의 전역 기본지표로 복사하지 않는다. scalar를 이진 성공이나 stable pass로 승격하지 않는다. |
+| [기존 goppi baseline 투영](../../src/mapae/instrument/evidence/goppi_baseline.py) | 버전이 지정된 완료된 교환 파일에서 native event observation으로 투영 | 새로운 공통 런타임 대신 이 실제 교환 파일로 호환·결손 사례를 먼저 검증한다. |
 
 두 저장소의 구현 언어는 Python과 TypeScript다. 공유할 것은 실행 코드가 아니라
 **버전이 있는 결과·확장 지표 파일 계약과 의미 테스트 벡터**다.
-이번 작업의 공통 결과/확장 계약 저술 정본은 underwrite가 맡는다. goppi는 자체
+이번 작업의 공통 결과/확장 계약 저술 정본은 mapae가 맡는다. goppi는 자체
 실행·측정·게이트 의미, 원본 교환, 출처·개인정보·중단 복구의 정본을 유지한다.
 이번 설계는 goppi 코드를 읽기 전용으로 참조했다. goppi의 검토나 채택이 완료됐다는
 뜻은 아니며, goppi의 구현이나 안정 판정을 바꾸라는 지시도 아니다.
 
-Underwrite의 첫 정본은 기존 observation.v1/read.v2를 고치지 않는 별도 버전 계약으로
+Mapae의 첫 정본은 기존 observation.v1/read.v2를 고치지 않는 별도 버전 계약으로
 만들고, 실제 입력에서 검증된 필드·상태만 담는다. goppi가 나중에 이를 직접
 생산하려면 계약의 커밋·해시와 conformance 벡터를 핀하고 자체 export를 검증한다.
 공개 클론에 형제 체크아웃이나 새로운 공통 런타임을 요구하지 않는다. 계약 내용
@@ -169,7 +169,7 @@ Underwrite의 첫 정본은 기존 observation.v1/read.v2를 고치지 않는 �
 다른 쪽의 평가 행 7과 같은 성과 모집단으로 합쳐서도 안 된다. 이 실제 차이가
 고정 근거 항목과 도메인별 지표의 분리를 요구한다.
 
-## Underwrite가 소유할 작업 목록
+## Mapae가 소유할 작업 목록
 
 아래 상태는 이 문서 기준이다. 문서를 썼다는 이유로 작업을 완료 처리하지 않는다.
 초안은 goppi가 읽기 전용으로 검토할 수 있게 공개하지만, 검토·채택 완료를 뜻하지 않는다.
@@ -182,9 +182,9 @@ goppi 측 출처·개인정보·중단 복구·판정 의미 작업은 goppi 저
 | UME-1 계약 저술·적합성 검증 | 별도 버전의 근거 결과·확장 정의 스키마와 공개 벡터. 기존 observation/read 스키마 유지 | 일곱 직교 차원을 표현. 독립 확인의 대상·방법·범위를 결속. 정의 identity에는 구성개념/사건·단위/방향·표본/분모·적용/결손·루브릭/라벨을 묶고, 방법·정책 identity는 분리. 구조가 유효한 source claim도 read.v2/goppi stable pass로 승격하지 않음 | 실제 DeepEval·Promptfoo 파일, 공개 합성 goppi v2 교환, 비공개 완료 goppi v2 소비 결과를 각각 대조. 스키마·양성/음성 벡터·패키징·기존 결과 회귀 검사. 런타임 생산·수용은 미구현. |
 | UME-2 조건부: 첫 수용 경로 | 반복 오류가 확인된 실제 사용자 작업에 필요한 최소 로컬 투영 | 원본 좌표와 예상·관측 분모를 유지하고 불충분 상태에 다음 입력을 제시. 없는 계획 목록·독립 라벨을 생성하지 않음 | 설치된 CLI/라이브러리의 정상·결손·미지원 사례, 선택 바이트 저장·조회, 최종 preflight |
 | UME-3 조건부: 확장 지표 | 사용자 정의 값을 source claim으로 수용; 검증 계산은 필요가 입증된 프로필에만 추가 | 이름 충돌·정의 변경·단위 차이·미지원 점수에서 무근거 합산이나 stable pass 0건 | 정의·방법 identity 검사, 0점과 누락의 구별, goppi scalar advisory 보존 |
-| UME-4 조건부: 상호 운용·효용 | 완료된 goppi v2를 새 결과 계약에 표현하고 생산자 도구·현재 underwrite·작은 스크립트와 대조 | goppi 영수증·status·개인정보 의미와 원본 바이트를 보존. 검토 오류를 사전 기준만큼 줄이고 정상 수용·보류·시간/비용의 허용 범위를 지킴 | Underwrite 교환 conformance, goppi가 채택할 때의 별도 핀·자체 테스트, 독립 라벨·새 검토자의 홀드아웃 비교 |
+| UME-4 조건부: 상호 운용·효용 | 완료된 goppi v2를 새 결과 계약에 표현하고 생산자 도구·현재 mapae·작은 스크립트와 대조 | goppi 영수증·status·개인정보 의미와 원본 바이트를 보존. 검토 오류를 사전 기준만큼 줄이고 정상 수용·보류·시간/비용의 허용 범위를 지킴 | Mapae 교환 conformance, goppi가 채택할 때의 별도 핀·자체 테스트, 독립 라벨·새 검토자의 홀드아웃 비교 |
 
-UME-1은 사용자와 goppi의 역할 분담에 따라 underwrite가 먼저 설계할 공통 계약이다.
+UME-1은 사용자와 goppi의 역할 분담에 따라 mapae가 먼저 설계할 공통 계약이다.
 도메인 무관 통과 공식을 추가하는 작업은 아니다. 실제 완료된 goppi v2와 두 도구
 산출물의 입력→예상 출력·거부 벡터를 고정한 뒤 공통 의미만 계약으로 닫는다.
 UME-2 이후는 UME-1이 검증됐다는 사실만으로 자동 시작하지 않는다. 반복되는 사용자
@@ -195,7 +195,7 @@ UME-2 이후는 UME-1이 검증됐다는 사실만으로 자동 시작하지 않
 **사용자 작업:** 에이전트에게 지원되는 두 생산자의 실제 내보내기 파일을 주고
 “각 실행·대상·지표에 대해 무엇을 알며, 무엇이 부족하고, 다음 검토 입력은 무엇인가?”
 를 한 JSON으로 답하게 한다. 먼저 현재 CLI 결과와 원본을 연결해 시도한다.
-goppi baseline v2의 실제 완료 교환은 로컬에 있으며, underwrite가 이미
+goppi baseline v2의 실제 완료 교환은 로컬에 있으며, mapae가 이미
 project-baseline→observation.v1→read.v2 경로로 소비했다. 원본 경로와 내용은
 비공개다. 이 소비 사실은 새 공통 계약의 검증이나 독립 정답의 근거가 아니다.
 원천들의 점수 의미가 같다고 가정하지 않고, 연결 키가 없으면 관계를 미확인으로
@@ -215,7 +215,7 @@ project-baseline→observation.v1→read.v2 경로로 소비했다. 원본 경�
 0건, 지원 사례의 원본 좌표·분모·상태 불일치 0건, 기존 관측·read·goppi 교환
 바이트와 판정 상태 회귀 0건이다. 이는 결과의 진실성을 입증하는 기준이 아니다.
 제품 가치 기준은 [경쟁 비교 계획](judgment-models-product-fit-2026-10-14.md#경쟁자-대비-가치가-있는지-반증-가능한-시험)대로
-같은 원본과 정책을 준 생산자 도구·현재 underwrite·작은 공개 스크립트를
+같은 원본과 정책을 준 생산자 도구·현재 mapae·작은 공개 스크립트를
 독립 정답이 있는 새 사례에서 비교하는 것이다. 정답은 검토자에게 숨기고
 검토자와 사례를 균형 배치한다. 잘못된 안전 추천이 줄면서 정상 수용·보류·
 시간/비용의 사전 허용 범위를 지켜야 한다. 이득이 없으면 범용 추상화를
@@ -228,7 +228,7 @@ project-baseline→observation.v1→read.v2 경로로 소비했다. 원본 경�
   실제로 있는지. DeepEval JevEval의 런타임 score_breakdown이 저장된 TestRun에
   들어가는지는 [앞선 조사](judgment-models-product-fit-2026-10-14.md#이번-조사에서-확인하지-못한-것)에서도
   확인하지 못했다.
-- Underwrite가 저술할 첫 버전 계약에 실제 어떤 필드와 오류 사유가 필요한지.
+- Mapae가 저술할 첫 버전 계약에 실제 어떤 필드와 오류 사유가 필요한지.
   goppi의 현행 영수증/해시·stable gate 의미는 별도 소유로 유지한다.
 
 이 문서는 승인된 제품 스키마가 아니다. UME-1 스키마와 공개 적합성 벡터가 별도
@@ -239,7 +239,7 @@ project-baseline→observation.v1→read.v2 경로로 소비했다. 원본 경�
 ## 2026-10-26 보정: Tracekit 기록 검증과 평가 근거는 별개다
 
 [Tracekit 정본 `218f2bf`](https://github.com/Cygnux-Labs/Tracekit/tree/218f2bf0c4628e8621d984a167136d2e779217d2)는
-도구 호출의 사전 정책 판정과 서명된 실행 기록을 맡는다. Underwrite는 이를 다시
+도구 호출의 사전 정책 판정과 서명된 실행 기록을 맡는다. Mapae는 이를 다시
 구현할 이유가 없다. [Tracekit의 보장 범위](https://github.com/Cygnux-Labs/Tracekit/blob/218f2bf0c4628e8621d984a167136d2e779217d2/docs/guarantees.md)도
 검증된 기록이 모든 행동의 포착, 도구 결과의 진실성, 과제 성공을 증명하지는
 않는다고 구분한다. 같은 사용자로 실행한 signer와 독립 witness의 보증도 다르다.
@@ -263,7 +263,7 @@ SHA-256과 네 검증 결과는 [실험 요약 JSON](tracekit-pilot-summary-2026
 [Tracekit OTLP 내보내기](https://github.com/Cygnux-Labs/Tracekit/blob/218f2bf0c4628e8621d984a167136d2e779217d2/docs/otel.md#exporting-spans)는
 `tracekit.entry_hash`·`run_seq`·정책 판정을 span 속성으로 싣는다. 파일 형식
 시험에서는 상류의 내부 `_otel_v2` 함수를 사용했다. 이것은 제품 통합 API로
-채택하지 않는다. 현재 Underwrite의 일반 `otlp-json.traces` 수집은 이 OTLP를
+채택하지 않는다. 현재 Mapae의 일반 `otlp-json.traces` 수집은 이 OTLP를
 읽었고, 서명 기록의 `allow`를 OTLP에서 `deny`로 바꿔도 원천 주장으로 수집했다.
 `entry_hash`는 그대로였다. 일반 수집기가 서명을 검증한다고 약속하지 않았으므로
 이는 기존 계약 위반이 아니다. **해시 연결 한 필드만 비교해서도 나머지 OTLP
@@ -275,7 +275,7 @@ SHA-256과 네 검증 결과는 [실험 요약 JSON](tracekit-pilot-summary-2026
 연동을 다시 검토할 조건은 (1) 별도로 신뢰한 설정으로 **같은 캡처 바이트**를
 상류 검증기가 확인하고, (2) 서명된 실행·호출과 평가 사례·시도·지표 조건을
 생산자가 확인 가능한 참조로 연결하며, (3) 실제 검토 작업에서 기존 Tracekit
-검증과 현행 Underwrite를 따로 쓰는 방식보다 잘못된 결론이나 검토 시간을 줄이는
+검증과 현행 Mapae를 따로 쓰는 방식보다 잘못된 결론이나 검토 시간을 줄이는
 것이다. 열린 실행·포착 누락·변조·속성만 위조한 OTLP를 부정 사례로 둔다.
 충분한 연결 근거가 없다면 결과는 계속 비교 불가이고 다음 필요한 입력을
 제시한다. 서명된

@@ -48,7 +48,7 @@ def build_schema() -> dict[str, Any]:
     }
     return {
         "$schema": full["$schema"],
-        "$id": "urn:underwrite:contract:deepeval_accounting_summary.v1",
+        "$id": "urn:mapae:contract:deepeval_accounting_summary.v1",
         "title": "deepeval_accounting_summary.v1",
         "description": (
             "Content-minimized supplied DeepEval metric accounting. "

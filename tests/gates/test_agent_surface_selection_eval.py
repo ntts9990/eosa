@@ -10,8 +10,8 @@ from typing import Any, cast
 
 import pytest
 
+from mapae.agent_surface.tools import catalog as live_catalog
 from scripts import evaluate_agent_surface as evaluation
-from underwrite.agent_surface.tools import catalog as live_catalog
 
 RETRY_CALL_COUNT = 2
 OPAQUE_ID_LENGTH = 3
@@ -91,7 +91,9 @@ def test_fileless_discovery_followup_is_a_fresh_development_probe() -> None:
     assert candidate["first_tool"] == "underwrite_capabilities"
     assert candidate["max_calls"] == 1
     assert candidate["required_claims"] == ["DISCOVERY_ONLY"]
-    tool = next(item for item in live_catalog() if item["name"] == candidate["first_tool"])
+    # The recorded probe predates the rename; the live catalog uses the new prefix.
+    live_name = "mapae_" + candidate["first_tool"].removeprefix("underwrite_")
+    tool = next(item for item in live_catalog() if item["name"] == live_name)
     assert tool["inputSchema"] == {
         "type": "object",
         "properties": {},

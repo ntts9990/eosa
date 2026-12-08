@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:declared_comparison_case.v1",
+  "$id": "urn:mapae:contract:declared_comparison_case.v1",
   "title": "declared_comparison_case.v1",
   "description": "Caller-supplied declarations bound to two accounting reports; not observed execution conditions.",
   "type": "object",

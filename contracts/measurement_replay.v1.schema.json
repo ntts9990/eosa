@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:measurement_replay.v1",
+  "$id": "urn:mapae:contract:measurement_replay.v1",
   "title": "measurement_replay.v1",
   "description": "Current in-process recalculation compared with a stored complete outcome. Selected-byte integrity and canonical agreement do not authenticate producers or establish historical implementation identity. Runtime owns digest correctness and full canonical outcome equality.",
   "type": "object",

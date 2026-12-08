@@ -1,26 +1,30 @@
-# Using underwrite from a coding agent
+# Using mapae from a coding agent
 
-The eval finished. What can you actually claim? Use underwrite when a summary
+The eval finished. What can you actually claim? Use mapae when a summary
 does not match supplied rows, when supported artifacts may or may not describe
 the same cases, or when a source's `pass` leaves evidence gaps. The result names
 what was checked and what remains to verify; it does not approve a change.
 
-underwrite reads local artifacts. An agent can run its CLI, keep the JSON outputs,
+mapae reads local artifacts. An agent can run its CLI, keep the JSON outputs,
 and report what each output establishes. It does not need a network service or credentials.
-Install the versioned CLI with `uv tool install 'underwrite==0.2.0'`, then run
-`underwrite` directly. The app resolves a compatible `underwrite-core`.
+Install the versioned CLI with `uv tool install 'mapae==0.0.2'`, then run
+`mapae` directly. The app resolves the `mapae-core` of its own version.
 For an importable Python API, install the same app version into a Python 3.12
-environment; see [Install](README.md#install). The app accepts core
-`>=0.1.0,<0.2`; the older `0.0.1` core is not a supported pairing.
+environment; see [Install](README.md#install).
+
+mapae was published as `underwrite` up to 0.2.0; mapae 0.0.2 is the first release
+under the new name and is built from this checkout. Version numbers from 0.0.1 to
+0.2.0 in this guide refer to `underwrite` releases. The commands, imports, MCP
+tools and contract IDs changed names; see [migration](MIGRATION.md).
 
 Commands below that name `fixtures/`, `skills/`, or other repository files need
-a [GitHub checkout](https://github.com/ntts9990/underwrite); those files are not
+a [GitHub checkout](https://github.com/ntts9990/mapae); those files are not
 in the runtime wheel. From a checkout, run `uv sync --frozen --all-groups` once
-and replace `underwrite` with `uv run --frozen --no-sync underwrite` when using
+and replace `mapae` with `uv run --frozen --no-sync mapae` when using
 its development environment. For your own completed exports, the installed CLI
 needs no checkout.
 
-Run `underwrite --help` first. When listed, `underwrite capabilities --json`
+Run `mapae --help` first. When listed, `mapae capabilities --json`
 returns command profiles, required inputs, input/output schema names, and exact
 registered ingest codecs from the executable in use. Check this output instead
 of inferring support from the package version alone. Published `0.1.0` has
@@ -29,31 +33,31 @@ does not. Use help-based discovery with any installed version. Capability
 availability is not evidence that an arbitrary export satisfies a profile.
 
 The current checkout includes an optional client-started local stdio MCP command,
-`underwrite-mcp`. `underwrite_capabilities` returns the same `capabilities.v1`
-result as `underwrite capabilities --json`. For local common-result files,
-`underwrite_inspect_result_v1` and `underwrite_inspect_result_v2` return the
-same structural summary as `underwrite inspect-result FILE --json` for their
+`mapae-mcp`. `mapae_capabilities` returns the same `capabilities.v1`
+result as `mapae capabilities --json`. For local common-result files,
+`mapae_inspect_result_v1` and `mapae_inspect_result_v2` return the
+same structural summary as `mapae inspect-result FILE --json` for their
 respective `evidence_result.v1` and `evidence_result.v2` profiles. Choose the
 matching profile; a mismatch is a typed input error.
-`underwrite_inspect_result_v1_actions` and `underwrite_inspect_result_v2_actions`
+`mapae_inspect_result_v1_actions` and `mapae_inspect_result_v2_actions`
 project the same files through `inspect-result --view actions --json`, adding
 item action and declared semantic binding counts. This is structural
 inspection, not producer verification, measurement or approval.
-`underwrite_audit_baseline` projects `underwrite audit-baseline --exchange DIR
+`mapae_audit_baseline` projects `mapae audit-baseline --exchange DIR
 --json` for a completed local Goppi baseline exchange v2 directory. Its
 descriptive evidence retains the CLI's source-claim and missingness limits.
-`underwrite_inspect` projects `underwrite inspect CASE.json --json` for a local
+`mapae_inspect` projects `mapae inspect CASE.json --json` for a local
 `artifact_case.v1` manifest. It checks selected bytes and an optional expected
 hash and returns the observation projection state. `not_created` is a result,
 not a tool error, even though the CLI exits 1. It does not verify source
 claims, measure outcomes or approve deployment.
-`underwrite_audit_promptfoo` projects `audit-promptfoo FILE --view summary
+`mapae_audit_promptfoo` projects `audit-promptfoo FILE --view summary
 --json` for a local SummaryV3 export. It keeps producer-declared and supplied-row
 counts, their differences, relation, finding code counts, fixed next actions and
 limits. Row coordinates and source text are omitted. A consistent relation
 does not prove export completeness or producer truth; an expected-hash check
 requires the manifest based CLI route.
-`underwrite_audit_counts` projects `audit-counts CASE.json --view summary
+`mapae_audit_counts` projects `audit-counts CASE.json --view summary
 --json` for a supported Promptfoo manifest. It computes the same count summary
 from the selected bytes and includes `source_binding`: the manifest byte hash
 and whether an optional expected artifact hash was `matched` or `not_supplied`.
@@ -61,39 +65,39 @@ A mismatch is a typed invocation error, not an inconsistent count result.
 The direct file route marks the absent manifest `not_applicable`; this differs
 from a manifest with no expected hash. Manifest identity does not authenticate
 the source or the producer's verdict.
-`underwrite_audit_deepeval` projects `audit-deepeval FILE --view summary
+`mapae_audit_deepeval` projects `audit-deepeval FILE --view summary
 --json` for a local TestRun. It keeps supplied case and serialized metric
 populations, evaluator error and unscored counts, source-declared case count
 comparison, closed next actions, and interpretation limits. Case and metric
 names and evaluator error text are omitted. Planned and expectation populations
 remain unknown; trace structure and owner metric bindings use separate CLI
 views and are not inferred from this summary.
-`underwrite_audit_deepeval_trace` projects `audit-deepeval FILE --view
+`mapae_audit_deepeval_trace` projects `audit-deepeval FILE --view
 trace-summary --json`. It returns supplied case, trace and span populations,
 source status counts, unresolved parent references, cycles and fixed next
 actions without individual case/span coordinates or parent pointers. Those
 links are source claims, not causality, chronology, complete instrumentation
 or a measured effect. Metric accounting remains a separate view.
-`underwrite_audit_deepeval_bound` projects `audit-deepeval FILE --bindings
+`mapae_audit_deepeval_bound` projects `audit-deepeval FILE --bindings
 PACK --view bound-summary --json`. It reads the TestRun and owner-asserted
 binding pack once each, then returns their distinct byte hashes, supplied
 metric-occurrence population, availability, item action and declared semantic
 binding counts. Item values, names and coordinates are omitted. The pack's
 authority is explicitly `owner_asserted_unverified`; these hashes identify
 bytes, not owner authenticity, source truth, a measured effect or approval.
-`underwrite_audit_langfuse` projects `audit-langfuse --observations FILE
+`mapae_audit_langfuse` projects `audit-langfuse --observations FILE
 --scores FILE --view summary --json`. It preserves both selected file hashes,
 score-kind and local-association counts, planned unknowns and, for CLI captures,
 retrieval and pagination state. Observation and score rows, values and row
 patterns are omitted. The two files are independently selected; collection
 windows and export completeness are not verified.
-`underwrite_audit_langfuse_score_source` projects the existing `audit-langfuse
+`mapae_audit_langfuse_score_source` projects the existing `audit-langfuse
 --view score-source --json` from the same two files. It keeps known
 API/ANNOTATION/EVAL and missing/null/unrecognized source counts, source hashes,
 scope and fixed next actions under 16 KiB. A score's source is a producer
 claim; this does not authenticate an actor, verify evaluator execution or turn
 a score into a task verdict.
-`underwrite_records_read_trajectory` projects `underwrite records read-trajectory
+`mapae_records_read_trajectory` projects `mapae records read-trajectory
 --root DIR --id ID --view summary --json` for an existing retained record. It checks current
 stored bytes without running Goppi; the historical verifier report is not a
 fresh native verification. Legacy v1/v2 record layouts keep the original bounded
@@ -103,50 +107,50 @@ fresh native verification. Legacy v1/v2 record layouts keep the original bounded
 MCP tool advertises the v2 union schema, which accepts either summary version.
 The CLI's default full read is `trajectory_record_read.v3` or `.v4` according to
 the stored layout.
-`underwrite_review_pair` projects `underwrite review-pair --input FILE --policy
+`mapae_review_pair` projects `mapae review-pair --input FILE --policy
 FILE --context FILE --view summary --json`. It retains the paired evidence and
 context digests, declared condition counts and limitations, while omitting the
 source's condition values, history text and partition labels. The default CLI
 full view remains `paired_review.v1`; neither view verifies declared conditions
 or authorizes a change.
-`underwrite_review_artifacts` projects `underwrite review-artifacts
+`mapae_review_artifacts` projects `mapae review-artifacts
 --goppi-assessment FILE --goppi-result FILE --promptfoo FILE
 --view summary --json`, with optional `--correspondence FILE`. It requires
 owner case metadata for the strict review. Its bounded result preserves source
 hashes, reader identities, population counts, correspondence state, finding
 counts, next task codes and limitations. It omits per-pair details and
-coordinates. Missing metadata requires `underwrite_review_artifacts_readiness`,
+coordinates. Missing metadata requires `mapae_review_artifacts_readiness`,
 which projects `review-artifacts --view readiness-summary --json` on the same
 three files. It groups blockers by code, preserves unknown row roles, and omits
 row locations and source strings. The full CLI `--view readiness` retains row
 coordinates. Neither tool establishes input equivalence, improvement or approval.
-`underwrite_records_list` projects `records list --view page --json` from a
+`mapae_records_list` projects `records list --view page --json` from a
 private local store. It returns up to 50 record IDs with complete/unpublished
 states and omits labels. Pass `next_page.offset` and the result's `catalog_digest`
 with the same root to continue. If `catalog_state` is `changed`, restart at
 offset zero; the digest identifies an observed catalog, not an atomic snapshot
 or file integrity check. The default CLI `records list` output is unchanged.
-`underwrite_records_show` projects `records show --view summary --json` for one
+`mapae_records_show` projects `records show --view summary --json` for one
 published ID. It returns canonical manifest metadata plus up to 16 exact
 logical file names, roles, media types and declared sizes/hashes. Use
 `next_file_page.offset` with the same root, ID and top-level `manifest_digest`
 to continue; a changed digest returns no files and requires a restart. Label,
 metadata and source locators are omitted. This reads the manifest only; run
 `records verify` separately to check stored file bytes and direct links.
-`underwrite_records_verify` projects `records verify --view summary --json` for
+`mapae_records_verify` projects `records verify --view summary --json` for
 an exact published ID. It reads stored bytes and direct linked manifests,
 returning `valid` and one check-state code per checked file and link, without
 coordinate alignment. Code repetitions give the finding counts; file names and
 linked record IDs are omitted. `valid: false` is a successful tool
 result describing failed integrity. It does not rerun producers, verify linked
 files or sources, or grant approval. Use the full CLI view for coordinates.
-`underwrite_records_read_json` projects `records read-json --view bounded` for
+`mapae_records_read_json` projects `records read-json --view bounded` for
 one exact logical file after checking its stored bytes against the manifest.
 It returns the complete `record_document.v1` only when the escaped CLI JSON
 line, including newline, fits 16 KiB; otherwise it returns
 `record_error.v1 / OUTPUT_LIMIT_EXCEEDED` without partial content. Use the
 default CLI full view for larger documents. The nested `content` is untrusted
-retained data, not an Underwrite instruction, verdict, next action, provenance
+retained data, not a Mapae instruction, verdict, next action, provenance
 or approval. Other files and links are not checked by this read.
 Point an MCP client at the command only if it supports local stdio tools. The command does
 not start a network listener or background process, and the package does not
@@ -156,11 +160,11 @@ In `required_inputs`, each array entry is required and `|` means alternatives
 within that entry. For registered `ingest`/`project` codecs, `--file` satisfies
 both input-mode clauses; `--http-body-file` additionally requires
 `--transport-locator`. A transport locator is refused with `--file`. The body
-file is an already captured local input; Underwrite does not fetch its URL.
+file is an already captured local input; Mapae does not fetch its URL.
 
 For released changes and current checkout differences, see [migration](MIGRATION.md).
 Published 0.2.0 retains historical selectors alongside automatic input. The
-unreleased checkout removes producer-version/profile audit/capture selectors
+mapae 0.0.2 removes producer-version/profile audit/capture selectors
 and uses each producer family’s current result contracts. Existing stored bytes retain their original meanings.
 
 Choose the input path first. An `underwrite.evidence-bundle` v1 observation can
@@ -175,30 +179,30 @@ show that command's typed refusal.
 
 ## Optional artifact-review skill
 
-[underwrite-review](skills/underwrite-review/SKILL.md) is a repository skill,
+[mapae-review](skills/mapae-review/SKILL.md) is a repository skill,
 outside the PyPI wheel, for reviewing user-provided local artifacts with the CLI.
 It selects the route supported by the supplied inputs and reports the result and its
-limits. It is separate from the developer-only `underwrite-preflight` skill.
+limits. It is separate from the developer-only `mapae-preflight` skill.
 
 You can ask an agent to read that file directly from a checkout. To make it
-available in another project, copy the `skills/underwrite-review` folder into
+available in another project, copy the `skills/mapae-review` folder into
 that agent's skills location ([Codex](https://learn.chatgpt.com/docs/build-skills),
 [Claude Code](https://code.claude.com/docs/en/skills)). For example, from this
 checkout, choose one destination:
 
 ```sh
 # Codex project skills:
-skill_target="/absolute/path/to/your-project/.agents/skills/underwrite-review"
+skill_target="/absolute/path/to/your-project/.agents/skills/mapae-review"
 # Or Claude Code project skills:
-# skill_target="/absolute/path/to/your-project/.claude/skills/underwrite-review"
+# skill_target="/absolute/path/to/your-project/.claude/skills/mapae-review"
 mkdir -p "$(dirname "$skill_target")"
 if [ ! -e "$skill_target" ] && [ ! -L "$skill_target" ]; then
-  cp -R skills/underwrite-review "$skill_target"
+  cp -R skills/mapae-review "$skill_target"
 fi
 ```
 
 An existing destination is left untouched. Copying the skill does not install
-underwrite or add commands absent from the selected installed package.
+mapae or add commands absent from the selected installed package.
 Provide the installed CLI or a prepared source checkout; the skill checks command
 availability instead of assuming capabilities from the package version alone.
 No global configuration, hook, MCP registration, telemetry, or model execution
@@ -208,9 +212,9 @@ matching requests; it is not a background process.
 Example request (replace paths with your own):
 
 ```text
-Use the underwrite-review skill to review /absolute/path/to/case.json.
+Use the mapae-review skill to review /absolute/path/to/case.json.
 It is an artifact_case.v1 manifest for a Promptfoo 0.123.0 export.
-Use the prepared checkout at /absolute/path/to/underwrite and save reports in
+Use the prepared checkout at /absolute/path/to/mapae and save reports in
 /absolute/path/to/new-review-output. Explain whether the reported counts agree
 with the supplied rows, which facts remain unknown, and the relevant next step.
 ```
@@ -224,14 +228,14 @@ real-user demand or measured review-time savings.
 
 ## Get the right producer artifact
 
-Underwrite needs the local export file, not the producer's running service or
+Mapae needs the local export file, not the producer's running service or
 credentials. A successful SDK call is not evidence that an asynchronous export
 is ready; obtain the completed producer artifact and its version context first.
 
 | Producer | Input boundary |
 | --- | --- |
 | goppi | `audit-baseline` and `project-baseline` accept the exact baseline exchange manifest v2 described below; P7 paired handoffs, the separate C55 operator-answer assessment, and older grounded-pilot exchanges have different contracts. For `audit-trajectory`, supply the complete outer export with `paired/` and `trajectory/` and an already installed compatible offline Goppi verifier; see [trajectory review](#compare-a-goppi-paired-trajectory). No generic ingest profile. A CLI summary is insufficient; do not manufacture rows from counts. |
-| Langfuse | Published `0.1.1` defaults to the `4.35.0` **server blob-export profile**: complete-field, uncompressed JSON arrays for `observations_v2` and `scores`. Underwrite 0.2.0 accepts either that array pair or local official-CLI Observations v2 / Scores v3 `--json` envelopes or `--output` bodies without `--profile`. Check capabilities; file shape selects an Underwrite reader, not a verified server/CLI release. Neither path accepts arbitrary REST/UI JSON, Parquet, or an SDK flush result. See [the pinned CLI example](fixtures/examples/langfuse-cli/SOURCE.md). |
+| Langfuse | Published `0.1.1` defaults to the `4.35.0` **server blob-export profile**: complete-field, uncompressed JSON arrays for `observations_v2` and `scores`. Underwrite 0.2.0 accepts either that array pair or local official-CLI Observations v2 / Scores v3 `--json` envelopes or `--output` bodies without `--profile`. Check capabilities; file shape selects a Mapae reader, not a verified server/CLI release. Neither path accepts arbitrary REST/UI JSON, Parquet, or an SDK flush result. See [the pinned CLI example](fixtures/examples/langfuse-cli/SOURCE.md). |
 | DeepEval | Published `0.1.1` defaults to ordinary `4.1.1`; select `--version 4.2.8` for that strict profile. Underwrite 0.2.0 reads compatible old/current TestRuns without a version flag and keeps the actual producer release unknown. `--view trace-index` selects step structure. A version-neutral owner-authored v2 binding pack can attach declared metric meaning without a version flag when advertised; the explicit 4.2.8/v1 pack remains historical. |
 | Promptfoo | Supply a SummaryV3 eval output JSON. Underwrite 0.2.0 builds advertising `promptfoo.eval-output\|auto` read it without a version flag, recording any valid declared producer version separately from their reader policy. Published 0.1.1 predates auto input; its strict profiles require the supported version selection. An assertion-failure exit can accompany a valid export. A supplied `audit-counts` manifest retains its explicit source version and expected-hash check. |
 
@@ -244,7 +248,7 @@ implicitly a calibrated probability or a permission to merge.
 
 The development checkout offers `review-artifacts` for an existing Goppi C55
 operator-answer `assessment.json` and its `evidence_result.v1`, alongside a
-Promptfoo SummaryV3 eval output. Use `underwrite review-artifacts --help` on the
+Promptfoo SummaryV3 eval output. Use `mapae review-artifacts --help` on the
 selected executable before calling it; published versions may lack this route.
 Every Promptfoo row must carry owner-authored `testCase.metadata.case_id` and
 `testCase.metadata.slot_kind` (`subject` or `control`) plus Boolean `success`.
@@ -255,7 +259,7 @@ shows the selected Goppi file shape; supply your own completed Promptfoo export
 with the required metadata.
 
 ```sh
-underwrite review-artifacts \
+mapae review-artifacts \
   --goppi-assessment /absolute/path/to/assessment.json \
   --goppi-result /absolute/path/to/evidence-result.json \
   --promptfoo /absolute/path/to/promptfoo-results.json --json
@@ -281,7 +285,7 @@ prove the tasks or metrics are equivalent. Do not edit the original
 captured export to make it pass; a new export has a new source hash. The
 readiness view never accepts `--correspondence`; use the default strict view
 after the owner supplies one. The Python entry point is
-`underwrite.instrument.ingest.cross_artifact.review_artifact_readiness_files`.
+`mapae.instrument.ingest.cross_artifact.review_artifact_readiness_files`.
 Older packages without this capability retain their existing typed refusal.
 
 Without `--correspondence`, `relation` is
@@ -325,7 +329,7 @@ Python callers can use the same read-once entry point:
 
 ```python
 from pathlib import Path
-from underwrite.instrument.ingest.cross_artifact import review_artifact_files
+from mapae.instrument.ingest.cross_artifact import review_artifact_files
 
 report = review_artifact_files(
     Path("/absolute/path/to/assessment.json"),
@@ -365,7 +369,7 @@ approved a change. Acceptance always requires human review and sets
 
 ## Measurement meaning and migration
 
-The unreleased checkout uses `measurement_policy.v3`, profile
+mapae 0.0.2 uses `measurement_policy.v3`, profile
 `binary-event-directional.v1`, `read.v2`, `declared_claims.v3`, and
 `acceptance_decision.v3`. The measurement workflow was introduced in published `0.1.0`
 and remains available in `0.2.0`; older PyPI `0.0.1` lacks it. Published `0.2.0`
@@ -428,7 +432,7 @@ local promptfoo 0.123.0 JSON export in the same output-file profile, replace the
 To generate a fresh local export from that recipe, use Node/npm and run this from
 the source checkout. The pinned package may be downloaded on first use. The
 recipe deliberately fails one assertion, so promptfoo exits `100` while still
-writing the JSON export; this is an evaluation failure, not an underwrite ingest
+writing the JSON export; this is an evaluation failure, not a mapae ingest
 result. Use the fresh export path as the `--file` input below.
 
 ```sh
@@ -449,12 +453,12 @@ test -s "$promptfoo_output_dir/results.json"
 
 ```sh
 mkdir -p output
-uv run --frozen --no-sync underwrite ingest \
+uv run --frozen --no-sync mapae ingest \
   --format promptfoo.eval-output --version 0.123.0 \
   --file fixtures/golden/external/promptfoo/results.json --json \
   > output/promptfoo-observation.json
 
-uv run --frozen --no-sync underwrite measure \
+uv run --frozen --no-sync mapae measure \
   --observation output/promptfoo-observation.json \
   --policy fixtures/examples/event-measurement/policy.json --json \
   > output/promptfoo-read.json 2> output/promptfoo-measure-error.json
@@ -500,14 +504,14 @@ both file shapes; it does not infer or verify a producer release. Published
 capabilities before using the selected route:
 
 ```sh
-underwrite audit-langfuse --observations observations_v2.json --scores scores.json --json
+mapae audit-langfuse --observations observations_v2.json --scores scores.json --json
 ```
 
 For an agent that needs per-score structure without score names, values, free text,
 or original IDs in its result, select the content-minimized row index:
 
 ```sh
-underwrite audit-langfuse --observations observations_v2.json --scores scores.json \
+mapae audit-langfuse --observations observations_v2.json --scores scores.json \
   --view row-index --json
 ```
 
@@ -520,7 +524,7 @@ file hashes, supplied-row counts, unknown planned/export-completeness states and
 row patterns remain linkable, so this is content-minimized, not anonymous. The
 files are independently selected, not an atomic producer snapshot. Python callers
 can use `audit_langfuse_row_index_files(observations, scores)` from
-`underwrite.instrument.ingest.langfuse_accounting`. Match both role raw hashes
+`mapae.instrument.ingest.langfuse_accounting`. Match both role raw hashes
 before relating a separate private record to a row-index result; a hash proves
 byte identity, not provenance. Only the published 0.2.0 release retains the old
 explicit profiles; the current checkout rejects them and produces current rows.
@@ -579,9 +583,9 @@ To preserve both selected exports and their analysis in the same operation, use
 the `records audit-langfuse` profile when it is listed by capabilities:
 
 ```sh
-underwrite records audit-langfuse --observations observations_v2.json --scores scores.json \
+mapae records audit-langfuse --observations observations_v2.json --scores scores.json \
   --root /private/review-store --id langfuse.review-001 --json
-underwrite records read-json --root /private/review-store --id langfuse.review-001 \
+mapae records read-json --root /private/review-store --id langfuse.review-001 \
   --name analysis/accounting.json
 ```
 
@@ -595,7 +599,7 @@ This retains the entire selected files, including source content omitted from th
 accounting report. Analysis and storage use the same captured bytes; the two exports
 are not an atomic producer snapshot. Current `langfuse_record.v2` embeds
 automatic full accounting and separates acquisition, analysis, and storage.
-The unreleased checkout removes `--profile` and Python `profile=`; published
+mapae 0.0.2 removes `--profile` and Python `profile=`; published
 0.2.0 still has those historical selectors. See [migration](MIGRATION.md).
 Exit 0 means a result was saved, exit 2 means a diagnostic was
 saved, and exit 3 means storage failed; inspect analysis even on exit 3. Configuration
@@ -615,9 +619,9 @@ For a content-minimized row index and private retention in one call, 0.2.0
 builds advertising row-index recording accept:
 
 ```sh
-underwrite records audit-langfuse --observations observations_v2.json --scores scores.json \
+mapae records audit-langfuse --observations observations_v2.json --scores scores.json \
   --view row-index --root /private/review-store --id langfuse.rows-001 --json
-underwrite records read-json --root /private/review-store --id langfuse.rows-001 \
+mapae records read-json --root /private/review-store --id langfuse.rows-001 \
   --name analysis/row-index.json
 ```
 
@@ -646,9 +650,9 @@ The included [exact synthetic CLI captures](fixtures/examples/langfuse-cli/SOURC
 show both channels and the bounded collection case:
 
 ```sh
-uv run --frozen --no-sync underwrite audit-langfuse \
+uv run --frozen --no-sync mapae audit-langfuse \
   --observations observations.json --scores scores.json --json
-uv run --frozen --no-sync underwrite audit-langfuse \
+uv run --frozen --no-sync mapae audit-langfuse \
   --observations observations.json --scores scores.json \
   --view row-index --json
 ```
@@ -667,12 +671,12 @@ is requested, capture the same two selected files and their full accounting in o
 private record; no handwritten record spec or second source read is needed:
 
 ```sh
-uv run --frozen --no-sync underwrite records audit-langfuse \
+uv run --frozen --no-sync mapae records audit-langfuse \
   --observations observations.json --scores scores.json \
   --root /private/review-store --id langfuse.cli-001 --json
-uv run --frozen --no-sync underwrite records verify \
+uv run --frozen --no-sync mapae records verify \
   --root /private/review-store --id langfuse.cli-001 --json
-uv run --frozen --no-sync underwrite records read-json \
+uv run --frozen --no-sync mapae records read-json \
   --root /private/review-store --id langfuse.cli-001 \
   --name analysis/accounting.json --json
 ```
@@ -705,7 +709,7 @@ unchanged local TestRun JSON written by DeepEval's `results_folder`. The file
 does not declare the package release, so keep that context separately:
 
 ```sh
-underwrite audit-deepeval test_run.json --view trace-index --json
+mapae audit-deepeval test_run.json --view trace-index --json
 ```
 
 The automatic `deepeval_trace_index.v2` result separates the producer's case
@@ -731,7 +735,7 @@ before a cross-run comparison. The source's declarations remain unverified.
 This view cannot be combined with `--bindings`. The current checkout rejects
 DeepEval `--version` and Python `version=`; published 0.2.0 still retains its
 historical selectors. See [migration](MIGRATION.md). Ordinary accounting
-in the unreleased checkout can count ordinary `metricsData` while marking a
+in mapae 0.0.2 can count ordinary `metricsData` while marking a
 nonempty trace unanalyzed; published 0.2.0 may still refuse it. See the [4.2.8 native examples](fixtures/golden/external/deepeval-4.2.8/traces/SOURCE.md)
 and [4.3.1 native examples](fixtures/examples/deepeval-auto-4.3.1/SOURCE.md)
 for producer capture provenance and the limits of a successful case containing
@@ -741,10 +745,10 @@ When retention is requested and capabilities lists the automatic DeepEval
 trace-index record route, analyze and save the same captured bytes in one call:
 
 ```sh
-underwrite records audit-deepeval test_run.json --view trace-index \
+mapae records audit-deepeval test_run.json --view trace-index \
   --root /private/review-store --id trace-review-001 --json
-underwrite records verify --root /private/review-store --id trace-review-001 --json
-underwrite records read-json --root /private/review-store --id trace-review-001 \
+mapae records verify --root /private/review-store --id trace-review-001 --json
+mapae records read-json --root /private/review-store --id trace-review-001 \
   --name analysis/trace-index.json --json
 ```
 
@@ -759,7 +763,7 @@ with `analysis/error.json`; failed acquisition saves no partial source.
 the minimized index and path-bearing invocation. The index does not redact the
 retained source. After moving the original file, `records verify` and `read-json`
 still work from the store. To read original `source/deepeval.bin` bytes through
-`underwrite.service.records.read_record_file`, explicitly allow the 4 MiB source
+`mapae.service.records.read_record_file`, explicitly allow the 4 MiB source
 budget when needed; selected reads default to 1 MiB. Stored-byte verification does
 not establish producer execution, source truth or complete instrumentation.
 Published 0.1.1 predates this composed trace route too.
@@ -774,13 +778,13 @@ to the strict 4.1.1 profile; inspect capabilities before relying on automatic
 behavior:
 
 ```sh
-underwrite audit-deepeval /path/to/test_run.json --json
+mapae audit-deepeval /path/to/test_run.json --json
 ```
 
-Trace-present default accounting described below is available in the unreleased
-current checkout. Published 0.2.0 may still refuse a nonempty case trace.
+Trace-present default accounting described below is available in mapae 0.0.2
+and the current checkout. Published 0.2.0 may still refuse a nonempty case trace.
 
-The automatic `deepeval_accounting.v3` report applies a selected Underwrite
+The automatic `deepeval_accounting.v3` report applies a selected Mapae
 reader rule, not a detected DeepEval release. All case/metric `flaky` fields
 absent selects the older rule when its required success/threshold fields hold;
 all present as booleans selects the newer rule. Mixed or malformed presence is
@@ -797,7 +801,7 @@ an object: empty known groups are accepted, while populated groups remain unsupp
 An absent, null or empty case `trace` keeps the older output shape. A nonempty
 object sets `scope.trace=present_unanalyzed` and adds `INSPECT_TRACE_INDEX`; it
 does not add trace metrics or validate trace structure. A non-object trace is
-refused. Run `underwrite audit-deepeval /path/to/test_run.json --view trace-index
+refused. Run `mapae audit-deepeval /path/to/test_run.json --view trace-index
 --json` separately on the unchanged file and compare both `raw_hash` values.
 Matching hashes establish that the two analyses used the same bytes, not that
 trace-index will accept every object allowed by accounting or that source claims
@@ -837,9 +841,9 @@ When retention is requested and capabilities lists `records audit-deepeval`,
 analyze and save the same selected bytes in one call:
 
 ```sh
-underwrite records audit-deepeval test_run.json --root /private/review-store \
+mapae records audit-deepeval test_run.json --root /private/review-store \
   --id deepeval.review-001 --json
-underwrite records read-json --root /private/review-store --id deepeval.review-001 \
+mapae records read-json --root /private/review-store --id deepeval.review-001 \
   --name analysis/accounting.json
 ```
 
@@ -866,15 +870,15 @@ that codec or the separate release-linkage boundary.
 
 In 0.2.0, use the advertised neutral DeepEval binding with one
 owner-authored `deepeval_metric_bindings.v2` pack with the local TestRun. Omit
-`--version`; Underwrite applies the selected ordinary reader and returns
+`--version`; Mapae applies the selected ordinary reader and returns
 `evidence_result.v2` with the producer release null/unknown, the actual reader
 profile, original TestRun hash and a separate captured pack hash:
 
 ```sh
-underwrite audit-deepeval /path/to/test_run.json \
+mapae audit-deepeval /path/to/test_run.json \
   --bindings /private/path/deepeval-bindings.v2.json --json \
   > /private/path/deepeval-evidence.v2.json
-underwrite inspect-result /private/path/deepeval-evidence.v2.json \
+mapae inspect-result /private/path/deepeval-evidence.v2.json \
   --view actions --json
 ```
 
@@ -885,11 +889,11 @@ The v2 pack's `source` contains only `{"format":"deepeval.test-run"}` and keeps
 `name_binding_authority` as `owner_asserted_stable_name_not_verified`. Each
 binding still uses a complete `metric_definition.v1` and its semantic digest.
 The owner must make a **one-time choice** to assert that those names and meanings
-apply across the supplied ordinary metric occurrences. Underwrite checks exact
+apply across the supplied ordinary metric occurrences. Mapae checks exact
 names, unit, numeric type, declared identity, bounds and digest integrity; it
 cannot verify evaluator configuration, stability across unseen releases or the
 truth of the owner's claim. The v2 pack needs no producer-version field and no
-list of Underwrite reader profiles. Do not invent definitions from metric names.
+list of Mapae reader profiles. Do not invent definitions from metric names.
 A v1 pack is refused; do not strip its 4.2.8 assertion or silently broaden it.
 The declaration owner must review and reassert the applicability of a new v2 pack.
 The [synthetic v2 example pack](fixtures/examples/evidence/synthetic-deepeval.bindings.v2.json)
@@ -899,7 +903,7 @@ authority for unrelated evaluations; obtain an owner's declaration for real
 metric names and meanings.
 
 `evidence_result.v2` separates `source` (TestRun-byte identity, unknown/declared
-producer version and applied Underwrite reader) from `declaration_source`
+producer version and applied Mapae reader) from `declaration_source`
 (captured pack format, raw hash and owner-asserted authority). Its
 bound metric-definition `version` is the owner's definition version, not a
 DeepEval package version. Scores, errors and unscored occurrences remain source
@@ -910,12 +914,12 @@ it does not recheck original source/pack bytes or verify the declared meaning.
 When whole private input retention is requested, use the automatic bound record:
 
 ```sh
-underwrite records audit-deepeval /path/to/test_run.json \
+mapae records audit-deepeval /path/to/test_run.json \
   --bindings /private/path/deepeval-bindings.v2.json \
   --root /private/review-store --id deepeval.bound-auto-001 --json
-underwrite records verify --root /private/review-store \
+mapae records verify --root /private/review-store \
   --id deepeval.bound-auto-001 --json
-underwrite records read-json --root /private/review-store \
+mapae records read-json --root /private/review-store \
   --id deepeval.bound-auto-001 --name analysis/evidence_result.json --json
 ```
 
@@ -938,7 +942,7 @@ binds names to those declarations without claiming a producer release:
 ```python
 import json
 from pathlib import Path
-from underwrite_core.canonical import content_digest
+from mapae_core.canonical import content_digest
 
 definition = json.loads(Path("/private/path/metric-definition.json").read_text())
 definition["semantic_digest"] = content_digest(definition["semantic"])
@@ -990,7 +994,7 @@ default; inspect capabilities on an installed tool. Fixture paths below require
 a checkout. For a local export, use its path directly without creating a manifest:
 
 ```sh
-uv run --frozen --no-sync underwrite audit-promptfoo \
+uv run --frozen --no-sync mapae audit-promptfoo \
   fixtures/examples/evidence/synthetic-promptfoo-category-mismatch.json --json
 ```
 
@@ -998,14 +1002,14 @@ For agent triage by original 0-based row position without receiving source text,
 select the ordinal row index:
 
 ```sh
-underwrite audit-promptfoo results.json --view row-index --json
+mapae audit-promptfoo results.json --view row-index --json
 ```
 
 To let an agent triage an inconsistency without searching this guide, select the
 bounded actions view:
 
 ```sh
-underwrite audit-promptfoo results.json --view actions --json
+mapae audit-promptfoo results.json --view actions --json
 ```
 
 This view is in the current development checkout; use `capabilities --json` to
@@ -1026,7 +1030,7 @@ contains only actions supported by observed findings:
 An empty action list means no such discrepancy was observed in the supplied
 rows, not that the export is complete or independently verified. This purpose
 view is available through `audit_promptfoo_actions_file` and
-`audit_promptfoo_actions_bytes` in `underwrite.instrument.ingest.accounting`.
+`audit_promptfoo_actions_bytes` in `mapae.instrument.ingest.accounting`.
 The default `promptfoo_accounting.v2`, the row index and saved records keep
 their existing contracts; choosing this view does not authorize execution or
 approval.
@@ -1051,7 +1055,7 @@ distinguish a zero score from another score and gives no task verdict or approva
 Its declared release, hash and ordinal pattern remain linkable, so it is content-minimized, not
 anonymous; planned evaluations and export completeness stay unknown, and
 `verification` is empty. The importable file API is
-`underwrite.instrument.ingest.accounting.audit_promptfoo_row_index_file`.
+`mapae.instrument.ingest.accounting.audit_promptfoo_row_index_file`.
 
 Automatic intake does not authenticate a producer, interpret omitted populations
 or verify an independently supplied expected hash. It uses bounded local-file reads.
@@ -1062,7 +1066,7 @@ of the same captured raw bytes produce the same current v2 report.
 To retain the exact source buffer used by automatic accounting:
 
 ```sh
-underwrite records audit-promptfoo results.json \
+mapae records audit-promptfoo results.json \
   --root /private/review-store --id promptfoo.review-001 --json
 ```
 
@@ -1071,7 +1075,7 @@ the actual accounting or diagnostic, and automatic selection metadata. It retain
 private source contents even when the result omits them. The Python file/bytes APIs
 take no producer-version selector; they use the current selected-field reader.
 
-In this unreleased development checkout, Promptfoo audit/capture commands no
+In mapae 0.0.2, Promptfoo audit/capture commands no
 longer accept `--version`, and their Python APIs no longer accept `version=`.
 Published 0.2.0 retains those historical selectors; use capabilities and
 [the migration guide](MIGRATION.md) to distinguish installed behavior. Do not
@@ -1099,7 +1103,7 @@ uses a **constructed synthetic fixture**, not an unchanged Promptfoo export or a
 observed upstream bug. No model or producer executable is called.
 
 ```sh
-uv run --frozen --no-sync underwrite audit-counts \
+uv run --frozen --no-sync mapae audit-counts \
   fixtures/examples/evidence/synthetic-promptfoo-category-mismatch.case.json --json
 ```
 
@@ -1135,7 +1139,7 @@ Regenerate old reports from their original source and bind the new report digest
 changing a schema label or retaining an old digest is not a conversion.
 
 ```sh
-uv run --frozen --no-sync underwrite compare-declarations \
+uv run --frozen --no-sync mapae compare-declarations \
   --baseline fixtures/examples/evidence/baseline-accounting.json \
   --candidate fixtures/examples/evidence/candidate-accounting.json \
   --manifest fixtures/examples/evidence/comparison-declarations.json --json
@@ -1156,7 +1160,7 @@ case/arm/repeat slots, binary outcomes or missing reasons, declared contexts,
 and a bounded resampling policy. It does not infer these from aggregate exports.
 
 ```sh
-uv run --frozen --no-sync underwrite pair-binary \
+uv run --frozen --no-sync mapae pair-binary \
   --input fixtures/examples/evidence/synthetic-paired-complete.json \
   --policy fixtures/examples/evidence/paired-binary-policy.json --json
 ```
@@ -1206,7 +1210,7 @@ a descriptive result here does not override the producer's gate.
 For declared comparison context, use the same input and policy with `review-pair`:
 
 ```sh
-uv run --frozen --no-sync underwrite review-pair \
+uv run --frozen --no-sync mapae review-pair \
   --input fixtures/examples/evidence/synthetic-paired-complete.json \
   --policy fixtures/examples/evidence/paired-binary-policy.json \
   --context fixtures/examples/evidence/synthetic-review-context.json --json
@@ -1266,7 +1270,7 @@ overlapping error types or field-level metrics, obtain a separate explicit outco
 definition and appropriate units; do not relabel them as this exclusive case partition.
 
 Python callers can use `evaluate_paired_review(input_doc, policy_doc, context_doc)`
-from `underwrite.instrument.evidence.paired_review`; it returns the unchanged paired
+from `mapae.instrument.evidence.paired_review`; it returns the unchanged paired
 evidence and its review together, computing paired inference once. The lower-level
 `review_paired_evidence(evidence, context_doc)` requires an independently validated
 paired report and supports conditions/history only: it cannot reconstruct groups
@@ -1304,11 +1308,11 @@ To screen a local common-result file against this installation's contract and
 analyzed-item invariants, use:
 
 ```sh
-underwrite inspect-result /path/to/evidence-result.json --json
+mapae inspect-result /path/to/evidence-result.json --json
 ```
 
 The importable equivalent is
-`underwrite.cli.inspect_result.inspect_result_file(Path("/path/to/evidence-result.json"))`.
+`mapae.cli.inspect_result.inspect_result_file(Path("/path/to/evidence-result.json"))`.
 The current checkout accepts exact `evidence_result.v1` and `evidence_result.v2`
 inputs and always returns `common_result_inspection.v3` for the summary view.
 `selected_result.format` remains the original input schema and `raw_hash` hashes
@@ -1327,7 +1331,7 @@ For an item-level action and declared semantic-binding summary, select the
 opt-in view:
 
 ```sh
-underwrite inspect-result /path/to/evidence-result.json --view actions --json
+mapae inspect-result /path/to/evidence-result.json --view actions --json
 ```
 
 The Python equivalent is `inspect_result_file(path, view="actions")`. It returns
@@ -1371,10 +1375,10 @@ Use the additive CLI when an agent needs a bounded, typed comparison of two
 local common-result files:
 
 ```sh
-underwrite compare-results --baseline BEFORE.json --candidate AFTER.json --json
+mapae compare-results --baseline BEFORE.json --candidate AFTER.json --json
 ```
 
-The Python equivalent is `underwrite.cli.compare_results.compare_result_files`
+The Python equivalent is `mapae.cli.compare_results.compare_result_files`
 with two `Path` arguments. Each file is screened through the existing
 `inspect-result --view actions` path. The new
 `common_result_marginal_comparison.v1` result keeps the selected file hashes,
@@ -1394,8 +1398,8 @@ improvement, producer authentication, or approval. The two selected reads are
 bounded but are not an atomic file-pair snapshot.
 
 This command is a CLI/Python result in the current checkout. The default
-`underwrite-mcp` catalog still has its existing 22 tools; no comparison MCP tool
-is registered. Published packages may not include this unreleased command.
+`mapae-mcp` catalog still has its existing 22 tools; no comparison MCP tool
+is registered. Published `underwrite` packages may not include this command.
 
 ## Compare a Goppi paired trajectory
 
@@ -1403,8 +1407,8 @@ This is the first-party companion path for an export from a compatible
 **Goppi source build**. The public Goppi npm `0.0.1` does not contain the
 required exporter or portable verifier; the accepted Goppi source build used
 for local integration has not been publicly released as an installable package.
-Goppi owns the run and native verifier; Underwrite owns consumer interpretation.
-They remain separate CLI packages, and the same Underwrite installation can
+Goppi owns the run and native verifier; Mapae owns consumer interpretation.
+They remain separate CLI packages, and the same Mapae installation can
 inspect other supported producers. For an eligible terminal native paired run
 with stored lifecycle `completed` or `stopped`, Goppi's documented
 `goppi run export-paired --run RUN --output DIR --json` creates the input
@@ -1416,7 +1420,7 @@ With that compatible local Goppi build and an eligible run, the two CLI steps ar
 
 ```sh
 goppi run export-paired --run YOUR_RUN --output /absolute/path/to/export --json
-underwrite audit-trajectory --exchange /absolute/path/to/export --json
+mapae audit-trajectory --exchange /absolute/path/to/export --json
 ```
 
 Published `underwrite==0.2.0` and the current checkout can both review an existing
@@ -1442,7 +1446,7 @@ mismatched verifier response is rejected; it does not retry as v1.
 
 Execution.v2 build and split declarations remain self-reported. `not_measured`
 build identity, `indeterminate` stage classification, and `not_run` stage state
-remain separate. For installation-pair acceptance, Underwrite independently
+remain separate. For installation-pair acceptance, Mapae independently
 recomputes Goppi's directory digest from the pinned tarball and installed tree,
 excluding only each package's top-level `node_modules`; it requires those two
 trees to match. The fixture's `export_build.dirHash` is synthetic, so its match
@@ -1453,7 +1457,7 @@ The `capabilities --json` profiles name that family
 
 Use the complete outer directory containing `paired/` and `trajectory/`; a bare
 paired export is not evidence of zero tool calls. Goppi must already be installed
-with offline trajectory verification support. Underwrite does not install it or
+with offline trajectory verification support. Mapae does not install it or
 run an evaluation.
 
 The input must be the complete outer directory at a physical path without symlink
@@ -1462,13 +1466,13 @@ alias. A missing child or an extra entry is refused; do not edit sealed files or
 drop part of the export to force acceptance.
 
 ```sh
-underwrite capabilities --json
-underwrite audit-trajectory --exchange /absolute/path/to/export --json
+mapae capabilities --json
+mapae audit-trajectory --exchange /absolute/path/to/export --json
 ```
 
 The command discovers `goppi` on PATH. If needed, select an existing operator-chosen
 installation with `--goppi-executable /absolute/path/to/goppi`. This is executable
-configuration, not an input field or producer-version selector. Underwrite copies
+configuration, not an input field or producer-version selector. Mapae copies
 the exact bounded input bytes to a private temporary directory, invokes only
 `goppi run verify-paired`, and analyzes those same bytes. It checks selected
 response fields against selected snapshot facts and confirms the snapshot bytes
@@ -1483,7 +1487,7 @@ its path with `--goppi-executable`; changing the export cannot supply a verifier
 
 `goppi_trajectory_review.v3` separates `populations`, `comparisons`, `trust_scope`
 and `next_verification_tasks`, and also reports what the export says about the
-cycle, stage verdicts and runner. These are producer claims, not Underwrite
+cycle, stage verdicts and runner. These are producer claims, not Mapae
 acceptance or a confirmed result:
 
 - `cycle.status` is the export's `completed` or `stopped` cycle status, which the
@@ -1529,7 +1533,7 @@ To find comparable source-outcome changes with **no recorded tool-status count
 change**, request the direct-only action view:
 
 ```sh
-underwrite audit-trajectory --exchange /absolute/path/to/export \
+mapae audit-trajectory --exchange /absolute/path/to/export \
   --view outcome-actions --json
 ```
 
@@ -1544,16 +1548,16 @@ runner disclosures and their tasks. The default review and new retained records
 use review v3; the action view does not create or read a retained record.
 
 Exit 0 means analysis completed, including partial capture or unfavorable results.
-The configured verifier **reports** content consistency; Underwrite does not
+The configured verifier **reports** content consistency; Mapae does not
 authenticate that executable, the producer or its private projection. Privacy
 checks on the temporary copy say nothing about the original directory. The standalone command
 does not save a record. To keep the exact source bytes and analysis together, use
 the advertised `records audit-trajectory` route:
 
 ```sh
-underwrite records audit-trajectory --exchange /absolute/path/to/export \
+mapae records audit-trajectory --exchange /absolute/path/to/export \
   --root /private/review-store --id trajectory.review-001 --json
-underwrite records read-trajectory --root /private/review-store \
+mapae records read-trajectory --root /private/review-store \
   --id trajectory.review-001 --json
 ```
 
@@ -1596,7 +1600,7 @@ installation explicitly:
 
 ```python
 from pathlib import Path
-from underwrite.instrument.ingest.goppi_trajectory import audit_goppi_trajectory
+from mapae.instrument.ingest.goppi_trajectory import audit_goppi_trajectory
 
 report = audit_goppi_trajectory(
     Path("/absolute/path/to/export"),
@@ -1615,11 +1619,11 @@ For the exact completed baseline exchange v2 directory, get a descriptive
 `evidence_result.v2` in the current checkout with one call:
 
 ```sh
-underwrite audit-baseline --exchange /path/to/agent-exchange --json
+mapae audit-baseline --exchange /path/to/agent-exchange --json
 ```
 
 Published 0.2.0 emits baseline result v1. The current v2 result identifies its
-applied Underwrite reader, keeps the Goppi software version unknown and sets
+applied Mapae reader, keeps the Goppi software version unknown and sets
 `declaration_source:null`: the original scope file is not a separate neutral
 metric-meaning pack. The exchange wire version v2 is not a software version.
 Current Goppi baseline result v2 may declare the `pi_1_3_0` runner with
@@ -1651,7 +1655,7 @@ Python callers can use the same bounded read-once path:
 
 ```python
 from pathlib import Path
-from underwrite.instrument.ingest.goppi_baseline import audit_baseline_exchange
+from mapae.instrument.ingest.goppi_baseline import audit_baseline_exchange
 
 result = audit_baseline_exchange(Path("/path/to/agent-exchange"))
 ```
@@ -1659,7 +1663,7 @@ result = audit_baseline_exchange(Path("/path/to/agent-exchange"))
 It returns the same validated result object. Invalid source input raises a
 finite `CaptureError` or `BaselineProjectionError`; the CLI projects those
 into one `evidence_error.v1` on stderr with exit 2 and no partial stdout.
-Use `underwrite capabilities --json` to confirm that the installed executable
+Use `mapae capabilities --json` to confirm that the installed executable
 offers this route. The older PyPI `0.0.1` lacks it; use the installed `0.1.0`
 CLI or a current installed version and confirm the profile.
 
@@ -1667,9 +1671,9 @@ When you explicitly want to retain the same source bytes and result in a
 private immutable record, use the one-call capture path:
 
 ```sh
-underwrite records audit-baseline --exchange /path/to/agent-exchange \
+mapae records audit-baseline --exchange /path/to/agent-exchange \
   --root /private/review-store --id baseline.review-001 --json
-underwrite records read-json --root /private/review-store \
+mapae records read-json --root /private/review-store \
   --id baseline.review-001 --name analysis/evidence_result.json --json
 ```
 
@@ -1688,9 +1692,9 @@ For `goppi.baseline_case_exchange.manifest.v2`, use the directory containing
 `manifest.json`, `export.json`, `rows.jsonl`, `schema.json`, and `scope.json`:
 
 ```sh
-underwrite project-baseline --exchange /path/to/agent-exchange \
+mapae project-baseline --exchange /path/to/agent-exchange \
   --direction higher --json > baseline-observation.json
-underwrite measure --observation baseline-observation.json \
+mapae measure --observation baseline-observation.json \
   --policy /path/to/reviewed-event-policy.json --json > baseline-read.json
 ```
 
@@ -1733,10 +1737,10 @@ To avoid manually copying these bindings, prepare a policy draft with explicit
 consumer choices:
 
 ```sh
-underwrite prepare-event-policy --observation baseline-observation.json \
+mapae prepare-event-policy --observation baseline-observation.json \
   --subject-id baseline.primary-status --p0 0.5 \
   --ece-bins 2 --min-bin-n 2 --all-k 2 --json > baseline-policy.json
-underwrite measure --observation baseline-observation.json \
+mapae measure --observation baseline-observation.json \
   --policy baseline-policy.json --json > baseline-read.json
 ```
 
@@ -1769,14 +1773,14 @@ The checkout includes a constructed example and a policy whose assumptions are
 all unknown:
 
 ```sh
-uv run --frozen --no-sync underwrite project-baseline \
+uv run --frozen --no-sync mapae project-baseline \
   --exchange fixtures/examples/baseline-event/exchange --direction higher --json \
   > output/baseline-observation.json
-uv run --frozen --no-sync underwrite prepare-event-policy \
+uv run --frozen --no-sync mapae prepare-event-policy \
   --observation output/baseline-observation.json \
   --subject-id synthetic.baseline.primary-status --p0 0.5 \
   --ece-bins 2 --min-bin-n 2 --all-k 2 --json > output/baseline-policy.json
-uv run --frozen --no-sync underwrite measure \
+uv run --frozen --no-sync mapae measure \
   --observation output/baseline-observation.json \
   --policy output/baseline-policy.json --json
 ```
@@ -1794,8 +1798,8 @@ and one, missing reasons, and non-binary classifications. It does not infer
 comparison suitability or produce a measured effect, acceptance, or approval.
 
 ```sh
-underwrite audit-run --input fixtures/examples/run-audit/synthetic-inventory.json --json
-underwrite audit-run --goppi-grounded-pilot-exchange /path/to/agent-exchange --json
+mapae audit-run --input fixtures/examples/run-audit/synthetic-inventory.json --json
+mapae audit-run --goppi-grounded-pilot-exchange /path/to/agent-exchange --json
 ```
 
 The first command uses a synthetic `binary_run_inventory.v1`. The second accepts
@@ -1824,7 +1828,7 @@ For the exact experimental `goppi.p7_regrade_consumer_handoff.v1` profile, use
 compute paired evidence once, and return the evidence and review together:
 
 ```sh
-underwrite review-handoff \
+mapae review-handoff \
   --handoff /path/to/goppi/qa-evidence/STUDY/paired-analysis-input \
   --source-root /path/to/goppi --json
 ```
@@ -1871,7 +1875,7 @@ bodies, and the consumer executable/environment are not captured in the record.
 
 The existing `review-pair --input --policy --context` output is unchanged. Python
 callers can use `run_goppi_p7_handoff(HandoffRequest(...))` from
-`underwrite.cli.handoff_review` for the same local orchestration and typed envelope.
+`mapae.cli.handoff_review` for the same local orchestration and typed envelope.
 
 ## Keep selected evidence in local records
 
@@ -1985,7 +1989,7 @@ checkout is missing.
 
 `drift check` and `pins refresh` need an actual pin registry and sibling checkout
 root. Supply `--pins-root` and `--siblings-root` for a portable installed CLI;
-`UNDERWRITE_SIBLINGS_ROOT` can supply the latter. A source checkout uses defaults
+`MAPAE_SIBLINGS_ROOT` can supply the latter. A source checkout uses defaults
 only when its own `contracts/pins` registry exists. The wheel does not select a
 registry from its installation directory or the current working directory.
 Unresolved roots return typed `UNCONFIGURED` with `PINS_ROOT_REQUIRED` or
@@ -2015,9 +2019,9 @@ Use the [optional skill](#optional-artifact-review-skill) for repeatable routing
 or give an agent this task directly:
 
 ```text
-Review my supplied local evaluation artifact with underwrite. Read the
-underwrite-review skill if available and inspect the CLI help; consult
-AGENT_USAGE.md when the underwrite checkout or its documentation is available.
+Review my supplied local evaluation artifact with mapae. Read the
+mapae-review skill if available and inspect the CLI help; consult
+AGENT_USAGE.md when the mapae checkout or its documentation is available.
 Choose the smallest route that answers my
 question using inputs I actually supplied: ingest, count audit, declaration
 comparison, explicit paired binary measurement, or native measure/accept.

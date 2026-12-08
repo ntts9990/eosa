@@ -8,7 +8,9 @@ import tarfile
 from pathlib import Path, PurePosixPath
 from typing import Any, cast
 
-from underwrite.cli.record_trajectory import run_read_trajectory
+from _published_contracts import published_bytes
+
+from mapae.cli.record_trajectory import run_read_trajectory
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "tests/fixtures/trajectory-record-v1"
@@ -81,4 +83,5 @@ def test_prechange_trajectory_records_and_contracts_are_frozen(tmp_path: Path) -
         )
 
     for name, expected in ledger["contracts"].items():
-        assert _sha256(ROOT / "contracts" / f"{name}.schema.json") == expected
+        contract = published_bytes(ROOT / "contracts" / f"{name}.schema.json")
+        assert "sha256:" + hashlib.sha256(contract).hexdigest() == expected

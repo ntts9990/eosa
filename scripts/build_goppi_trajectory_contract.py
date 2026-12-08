@@ -11,7 +11,7 @@ from typing import Any
 
 from _schema_compose import nullable, object_schema, reference, tagged
 
-from underwrite.instrument.evidence.goppi_trajectory import (
+from mapae.instrument.evidence.goppi_trajectory import (
     ABSENT_STAGE_LIMIT,
     AVAILABILITIES,
     CAPTURE_PROFILE_BY_RUNNER,
@@ -927,7 +927,7 @@ def build(*, outcome_actions: bool = False, version: int = 1) -> JSON:
         ]
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": f"urn:underwrite:contract:{schema}",
+        "$id": f"urn:mapae:contract:{schema}",
         **result,
         "$defs": definitions,
     }
@@ -937,7 +937,7 @@ def build_verifier_response_v3() -> JSON:
     """Bind the accepted response envelope to either exact exchange family at runtime."""
     path = ROOT / "contracts/goppi_trajectory_verifier_response.v2.schema.json"
     response = json.loads(path.read_bytes())
-    response["$id"] = "urn:underwrite:contract:goppi_trajectory_verifier_response.v3"
+    response["$id"] = "urn:mapae:contract:goppi_trajectory_verifier_response.v3"
     response["title"] = (
         "Trusted consumed fields of the offline Goppi combined verifier response, "
         "paired execution v1 or v2"

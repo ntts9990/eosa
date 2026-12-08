@@ -9,12 +9,12 @@ from typing import Any, cast
 
 import pytest
 from _repo_paths import repo_root
-from underwrite_core.canonical import canonical_bytes
+from mapae_core.canonical import canonical_bytes
 
-from underwrite.cli import measure, measurement_flow, record_measure, replay_measure
-from underwrite.cli.main import main
-from underwrite.instrument.ingest.schema import SchemaConfigurationError
-from underwrite.service import records
+from mapae.cli import measure, measurement_flow, record_measure, replay_measure
+from mapae.cli.main import main
+from mapae.instrument.ingest.schema import SchemaConfigurationError
+from mapae.service import records
 
 REFUSAL_EXIT = 2
 

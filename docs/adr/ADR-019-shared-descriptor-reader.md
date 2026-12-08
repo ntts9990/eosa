@@ -14,7 +14,7 @@ owners or weaken the existing contract.
 ## Decision
 
 Move only the descriptor reader, its chunk bound, positive-limit check, and
-`TransportError` into stdlib-only `underwrite._fileio`. Place this effectful module
+`TransportError` into stdlib-only `mapae._fileio`. Place this effectful module
 below the independent service/fleet/ingestion adapters and above pure modules.
 Explicitly forbid pure imports of it. Keep the existing AST purity checks.
 

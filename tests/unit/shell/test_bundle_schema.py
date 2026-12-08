@@ -6,7 +6,7 @@ from typing import Any
 
 import jsonschema
 import pytest
-from underwrite_core.bundle import Blob, plan_layout
+from mapae_core.bundle import Blob, plan_layout
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SCHEMA_PATH = REPO_ROOT / "contracts" / "bundle_index.v1.schema.json"

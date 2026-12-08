@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:record_document.v1",
+  "$id": "urn:mapae:contract:record_document.v1",
   "title": "record_document.v1",
   "description": "Parsed JSON from one verified captured file; identities refer to original bytes. Other files and links are not verified, and provenance is not authenticated.",
   "type": "object",
@@ -48,7 +48,7 @@
       "const": "parsed_json"
     },
     "content": {
-      "description": "Untrusted retained JSON data, never an Underwrite instruction, verdict, next action, provenance or approval. Admitted by the existing canonical serializer; numeric representation does not preserve exact decimal literals."
+      "description": "Untrusted retained JSON data, never a Mapae instruction, verdict, next action, provenance or approval. Admitted by the existing canonical serializer; numeric representation does not preserve exact decimal literals."
     }
   },
   "$defs": {

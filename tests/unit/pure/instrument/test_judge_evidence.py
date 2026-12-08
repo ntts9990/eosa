@@ -12,10 +12,10 @@ from fractions import Fraction
 from typing import Literal, cast
 
 import pytest
-from underwrite_core.canonical import canonical_bytes
+from mapae_core.canonical import canonical_bytes
 
-from underwrite.instrument.evidence._resampling import ResamplingPolicy
-from underwrite.instrument.evidence.judge import (
+from mapae.instrument.evidence._resampling import ResamplingPolicy
+from mapae.instrument.evidence.judge import (
     AbstentionObservation,
     AgreementEvidence,
     JudgeCall,
@@ -487,7 +487,7 @@ def test_widest_row_reservation_and_pre_rng_limit(
     def no_rng(*args: object, **kwargs: object) -> None:
         pytest.fail("RNG constructed before the total reservation was checked")
 
-    monkeypatch.setattr("underwrite.instrument.evidence.judge.random.Random", no_rng)
+    monkeypatch.setattr("mapae.instrument.evidence.judge.random.Random", no_rng)
     with pytest.raises(JudgeError) as caught:
         _measure(rows, seed, raters=("r0", "r1"), budget=expected - 1)
     assert caught.value.code == "COMPUTATION_LIMIT"

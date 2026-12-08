@@ -1,12 +1,19 @@
 name: Publish PyPI
 
+# The app pins mapae-core to its own version, so every mapae release publishes both.
+# `underwrite-notice` publishes the final release under the former name. Its PyPI
+# trusted publisher is bound to the former repository name, so run it before the
+# GitHub repository is renamed.
 on:
   workflow_dispatch:
     inputs:
-      publish_core:
-        description: Include an explicitly approved core release
-        type: boolean
-        default: false
+      release:
+        description: Distributions to publish
+        type: choice
+        options:
+          - mapae
+          - underwrite-notice
+        default: mapae
 
 permissions:
   contents: read
@@ -28,14 +35,19 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          # Matches the pinned uv_build backend so release archives use one build engine.
+          version: "0.12.5"
       - run: uv python install 3.12
       - name: Run the full shared preflight before release builds
         run: uv run --frozen --no-sync python scripts/preflight.py --mode full
       - name: Use the source commit timestamp for reproducible archives
         run: echo "SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)" >> "$GITHUB_ENV"
       - name: Build registry distributions without workspace sources
+        if: ${{ inputs.release == 'mapae' }}
         run: uv build --all-packages --no-sources
       - name: Validate the exact distributions to publish
+        if: ${{ inputs.release == 'mapae' }}
         run: |
           uv run --frozen --no-sync python - <<'PY'
           from email.parser import BytesParser
@@ -49,9 +61,11 @@ jobs:
           )
 
           projects = {
-              "underwrite": tomllib.loads(Path("pyproject.toml").read_text())["project"],
-              "underwrite-core": tomllib.loads(Path("packages/underwrite-core/pyproject.toml").read_text())["project"],
+              "mapae": tomllib.loads(Path("pyproject.toml").read_text())["project"],
+              "mapae-core": tomllib.loads(Path("packages/mapae-core/pyproject.toml").read_text())["project"],
           }
+          # Lockstep release: the app's core requirement names exactly this core version.
+          assert projects["mapae-core"]["version"] == projects["mapae"]["version"]
           expected = {
               f"{name.replace('-', '_')}-{project['version']}{suffix}"
               for name, project in projects.items()
@@ -61,29 +75,33 @@ jobs:
           assert {path.name for path in artifacts} == expected
           for path in artifacts:
               metadata = BytesParser().parsebytes(read_metadata_bytes(path))
-              package = "underwrite-core" if path.name.startswith("underwrite_core-") else "underwrite"
+              package = "mapae-core" if path.name.startswith("mapae_core-") else "mapae"
               assert metadata["Name"] == package
               assert metadata["Version"] == projects[package]["version"]
               assert metadata["Requires-Python"] == projects[package]["requires-python"]
-              if package == "underwrite-core":
+              if package == "mapae-core":
                   assert not metadata.get_all("Requires-Dist")
               else:
                   core_requirement = next(
-                      dependency for dependency in projects["underwrite"]["dependencies"]
-                      if dependency.startswith("underwrite-core")
+                      dependency for dependency in projects["mapae"]["dependencies"]
+                      if dependency.startswith("mapae-core")
                   )
                   assert core_requirement in (metadata.get_all("Requires-Dist") or [])
-          version = projects["underwrite"]["version"]
+          version = projects["mapae"]["version"]
           for name in population(Path.cwd()):
               expected_bytes = check_source(Path.cwd(), name)
-              check_wheel(Path(f"dist/underwrite-{version}-py3-none-any.whl"), name, expected_bytes)
-              check_sdist(Path(f"dist/underwrite-{version}.tar.gz"), name, expected_bytes)
+              check_wheel(Path(f"dist/mapae-{version}-py3-none-any.whl"), name, expected_bytes)
+              check_sdist(Path(f"dist/mapae-{version}.tar.gz"), name, expected_bytes)
           PY
       - name: Smoke the exact distributions to publish outside the checkout
+        if: ${{ inputs.release == 'mapae' }}
         run: uv run --frozen --no-sync python scripts/smoke_wheels.py --dist dist
-      - name: Verify application against the published core before app-only release
-        if: ${{ !inputs.publish_core }}
-        run: uv run --frozen --no-sync python scripts/smoke_wheels.py --dist dist --registry-core
+      - name: Build the final release under the former name
+        if: ${{ inputs.release == 'underwrite-notice' }}
+        run: uv build --no-sources --project legacy/underwrite-notice --out-dir dist
+      - name: Check the notice archives and their failure directions
+        if: ${{ inputs.release == 'underwrite-notice' }}
+        run: uv run --frozen --no-sync python scripts/check_underwrite_notice.py --dist dist
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: pypi-distributions
@@ -106,8 +124,14 @@ jobs:
           name: pypi-distributions
           path: dist
       - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version: "0.12.5"
       - name: Publish core first
-        if: ${{ inputs.publish_core }}
-        run: uv publish --no-config --trusted-publishing always --check-url https://pypi.org/simple/ dist/underwrite_core-*.whl dist/underwrite_core-*.tar.gz
-      - name: Publish application after selected prerequisites succeed
+        if: ${{ inputs.release == 'mapae' }}
+        run: uv publish --no-config --trusted-publishing always --check-url https://pypi.org/simple/ dist/mapae_core-*.whl dist/mapae_core-*.tar.gz
+      - name: Publish application after the core succeeds
+        if: ${{ inputs.release == 'mapae' }}
+        run: uv publish --no-config --trusted-publishing always --check-url https://pypi.org/simple/ dist/mapae-*.whl dist/mapae-*.tar.gz
+      - name: Publish the final release under the former name
+        if: ${{ inputs.release == 'underwrite-notice' }}
         run: uv publish --no-config --trusted-publishing always --check-url https://pypi.org/simple/ dist/underwrite-*.whl dist/underwrite-*.tar.gz

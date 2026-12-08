@@ -8,15 +8,15 @@ from typing import Any, cast
 
 import pytest
 from _repo_paths import repo_root
-from underwrite_core.canonical import canonical_bytes, digest_bytes
+from mapae_core.canonical import canonical_bytes, digest_bytes
 
-from underwrite.cli import record_capture
-from underwrite.cli import record_deepeval as command
-from underwrite.instrument.ingest.application import DEFAULT_MAX_BYTES
-from underwrite.instrument.ingest.deepeval_trace import audit_deepeval_trace_bytes
-from underwrite.instrument.ingest.schema import SchemaConfigurationError
-from underwrite.service import records
-from underwrite.service.records import read_record, read_record_file, verify_record
+from mapae.cli import record_capture
+from mapae.cli import record_deepeval as command
+from mapae.instrument.ingest.application import DEFAULT_MAX_BYTES
+from mapae.instrument.ingest.deepeval_trace import audit_deepeval_trace_bytes
+from mapae.instrument.ingest.schema import SchemaConfigurationError
+from mapae.service import records
+from mapae.service.records import read_record, read_record_file, verify_record
 
 ROOT = repo_root(Path(__file__).resolve())
 NATIVE = ROOT / "fixtures/golden/external/deepeval-4.2.8/traces/recovery.json"

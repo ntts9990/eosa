@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:trajectory_record_read.v3",
+  "$id": "urn:mapae:contract:trajectory_record_read.v3",
   "type": "object",
   "required": [
     "record_layout"

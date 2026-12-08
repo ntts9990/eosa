@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:langfuse_record.v2",
+  "$id": "urn:mapae:contract:langfuse_record.v2",
   "title": "langfuse_record.v2",
   "description": "Selected Langfuse wire-family accounting and private capture outcomes. Stored-byte verification is not producer authentication or approval. Null published_record means no returned identity, not proven absence.",
   "type": "object",
@@ -53,7 +53,7 @@
   "$defs": {
     "langfuse_accounting": {
       "title": "langfuse_accounting.v2",
-      "description": "Selected Langfuse array/blob or CLI-list rows; producer version and source windows remain unknown. The reader family is an Underwrite policy, not origin proof.",
+      "description": "Selected Langfuse array/blob or CLI-list rows; producer version and source windows remain unknown. The reader family is a Mapae policy, not origin proof.",
       "if": {
         "properties": {
           "reader_profile": {

@@ -14,7 +14,7 @@ from _schema_compose import reference as _ref
 from _schema_compose import rewrite as _rewrite
 from _schema_compose import tagged as _tagged
 
-from underwrite.cli.handoff_limits import MAX_FILE_BYTES, MAX_SOURCE_FILES, PROFILE
+from mapae.cli.handoff_limits import MAX_FILE_BYTES, MAX_SOURCE_FILES, PROFILE
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / "contracts/paired_handoff_review.v1.schema.json"
@@ -162,7 +162,7 @@ def build_schema() -> dict[str, Any]:
     schema.update(
         {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "$id": "urn:underwrite:contract:paired_handoff_review.v1",
+            "$id": "urn:mapae:contract:paired_handoff_review.v1",
             "title": "paired_handoff_review.v1",
             "$defs": definitions,
             "allOf": [

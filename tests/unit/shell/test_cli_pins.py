@@ -19,7 +19,7 @@ REFUSAL_EXIT = 2
 
 def _run_cli(*args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, "-m", "underwrite.cli.main", "pins", "refresh", *args],
+        [sys.executable, "-m", "mapae.cli.main", "pins", "refresh", *args],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,

@@ -12,12 +12,12 @@ import pytest
 from _event_acceptance import SEMANTIC_DIGEST
 from _event_acceptance import event_read as read
 from _repo_paths import repo_root
-from underwrite_core.canonical import content_digest
+from mapae_core.canonical import content_digest
 
-from underwrite.acceptance import decision as dc
-from underwrite.acceptance.claims import parse_claims
-from underwrite.acceptance.decision import AcceptanceRefusal, authority_keys, decide
-from underwrite.instrument.evidence.split import assign_split
+from mapae.acceptance import decision as dc
+from mapae.acceptance.claims import parse_claims
+from mapae.acceptance.decision import AcceptanceRefusal, authority_keys, decide
+from mapae.instrument.evidence.split import assign_split
 
 ROOT = repo_root(Path(__file__))
 POLICY = "sha256:" + "a" * 64

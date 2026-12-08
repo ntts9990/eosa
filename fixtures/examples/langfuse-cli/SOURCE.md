@@ -43,16 +43,16 @@ a live-service interoperability claim.
 
 For a real task, use the official CLI to capture each chosen local file, inspect
 its actual status and pagination metadata, then use the advertised current
-Underwrite intake. The development checkout selects the supported family from
+mapae intake. The development checkout selects the supported family from
 both files and no longer accepts `--profile`. Published `underwrite==0.1.1`
 predates this route; published 0.2.0 supports automatic intake too:
 
 ```sh
-uv run --frozen --no-sync underwrite audit-langfuse \
+uv run --frozen --no-sync mapae audit-langfuse \
   --observations observations.json --scores scores.json --json
 ```
 
 Keep the original captures private when they include score text, comments,
-headers, observation I/O or identifiers. Underwrite reports only associations
+headers, observation I/O or identifiers. mapae reports only associations
 within the supplied pair; missing planned executions and matching source windows
 remain unknown.

@@ -8,8 +8,8 @@ from typing import Any
 from _record_schema import schema_main, storage_definition
 from _schema_compose import embed_contracts, object_schema, reference, tagged
 
-from underwrite.instrument.ingest.application import DEFAULT_MAX_BYTES
-from underwrite.instrument.ingest.cross_artifact import CORRESPONDENCE_MAX_BYTES
+from mapae.instrument.ingest.application import DEFAULT_MAX_BYTES
+from mapae.instrument.ingest.cross_artifact import CORRESPONDENCE_MAX_BYTES
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / "contracts/cross_artifact_record.v1.schema.json"
@@ -89,7 +89,7 @@ def build_schema() -> dict[str, Any]:
     definitions["storage"] = storage_definition({"const": 6})
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "urn:underwrite:contract:" + SCHEMA,
+        "$id": "urn:mapae:contract:" + SCHEMA,
         "title": SCHEMA,
         "description": (
             "Four captured inputs and a mapped descriptive cross-artifact review. "

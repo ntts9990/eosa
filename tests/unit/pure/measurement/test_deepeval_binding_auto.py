@@ -8,14 +8,14 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from underwrite_core.canonical import content_digest, digest_bytes
+from mapae_core.canonical import content_digest, digest_bytes
 
-from underwrite.instrument.evidence.common_result import check_result_invariants
-from underwrite.instrument.evidence.deepeval_binding import (
+from mapae.instrument.evidence.common_result import check_result_invariants
+from mapae.instrument.evidence.deepeval_binding import (
     DeepevalBindingError,
     bind_deepeval_accounting_auto,
 )
-from underwrite.instrument.evidence.deepeval_compat import (
+from mapae.instrument.evidence.deepeval_compat import (
     ACCOUNTING_SCHEMA,
     FLAKY_READER,
     NO_FLAKY_READER,

@@ -13,21 +13,21 @@ from pathlib import Path
 from typing import Any, Protocol, cast
 
 import pytest
+from _published_contracts import published_bytes
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
-from underwrite_core.canonical import digest_bytes
+from mapae_core.canonical import digest_bytes
 
-from scripts import build_langfuse_compat, build_langfuse_record
-from underwrite.cli.evidence import EvidenceError
-from underwrite.cli.record_capture import saved_record
-from underwrite.cli.record_langfuse import (
+from mapae.cli.evidence import EvidenceError
+from mapae.cli.record_capture import saved_record
+from mapae.cli.record_langfuse import (
     AUTO_RECORD_SCHEMA,
     COMMAND,
     ROW_RECORD_SCHEMA,
     SCORE_SOURCE_RECORD_SCHEMA,
 )
-from underwrite.cli.records import record_error_payload
-from underwrite.instrument.evidence.langfuse_compat import (
+from mapae.cli.records import record_error_payload
+from mapae.instrument.evidence.langfuse_compat import (
     ACCOUNTING_SCHEMA,
     BLOB_READER,
     CLI_READER,
@@ -36,7 +36,8 @@ from underwrite.instrument.evidence.langfuse_compat import (
     account_langfuse_compatible,
     index_langfuse_compatible,
 )
-from underwrite.service.records import RecordError
+from mapae.service.records import RecordError
+from scripts import build_langfuse_compat, build_langfuse_record
 
 ROOT = Path(__file__).resolve().parents[2]
 EXTERNAL = ROOT / "fixtures/golden/external/langfuse"
@@ -123,7 +124,10 @@ def test_existing_langfuse_contract_bytes_remain_pinned() -> None:
         ),
     }
     for name, digest in expected.items():
-        raw = (ROOT / "contracts" / f"{name}.schema.json").read_bytes()
+        raw = published_bytes(
+            ROOT / "contracts" / f"{name}.schema.json",
+            (("is a Mapae policy", "is an Underwrite policy"),),
+        )
         assert hashlib.sha256(raw).hexdigest() == digest
 
 
@@ -238,7 +242,7 @@ def test_generated_packaged_contracts_are_current() -> None:
     ):
         filename = name + ".schema.json"
         authored = ROOT / "contracts" / filename
-        packaged = ROOT / "src/underwrite/_contracts" / filename
+        packaged = ROOT / "src/mapae/_contracts" / filename
         assert packaged.is_symlink()
         assert packaged.readlink() == Path("../../../contracts") / filename
         assert packaged.read_bytes() == authored.read_bytes()

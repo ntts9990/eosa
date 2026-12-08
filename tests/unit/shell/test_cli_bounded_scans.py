@@ -12,8 +12,8 @@ from typing import Any
 import pytest
 from jsonschema import Draft202012Validator
 
-from underwrite.cli import boundary, commands, render
-from underwrite.cli.main import main
+from mapae.cli import boundary, commands, render
+from mapae.cli.main import main
 
 ROOT = Path(__file__).resolve().parents[3]
 SCHEMA = json.loads((ROOT / "contracts/cli_result.v1.schema.json").read_text())
@@ -403,7 +403,7 @@ def test_default_cli_refuses_large_repeated_path_before_partial_stdout(tmp_path:
     selected = tmp_path / "long-key.json"
     selected.write_text(json.dumps({"x" * 1_100_000 + " promote": "safe"}))
     result = subprocess.run(
-        [sys.executable, "-m", "underwrite.cli.main", "boundary", "scan", str(selected), "--json"],
+        [sys.executable, "-m", "mapae.cli.main", "boundary", "scan", str(selected), "--json"],
         cwd=ROOT,
         capture_output=True,
         text=True,

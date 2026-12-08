@@ -108,7 +108,7 @@ def build() -> dict[str, Any]:
 
     return {
         "$schema": review["$schema"],
-        "$id": f"urn:underwrite:contract:{RESULT_SCHEMA}",
+        "$id": f"urn:mapae:contract:{RESULT_SCHEMA}",
         "title": RESULT_SCHEMA,
         "description": (
             "Source metadata readiness for cross-artifact review; no case correspondence, "

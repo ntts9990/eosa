@@ -8,9 +8,9 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from underwrite_core.canonical import canonical_bytes
+from mapae_core.canonical import canonical_bytes
 
-from underwrite.instrument.evidence.goppi_trajectory import (
+from mapae.instrument.evidence.goppi_trajectory import (
     AVAILABILITIES,
     MEMBERS,
     OUTCOME_ACTIONS_POLICY_V2,

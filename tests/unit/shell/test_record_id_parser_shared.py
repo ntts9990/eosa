@@ -8,7 +8,7 @@ from typing import cast
 
 import pytest
 
-from underwrite.cli import (
+from mapae.cli import (
     record_baseline,
     record_cross_artifact,
     record_deepeval,
@@ -17,8 +17,8 @@ from underwrite.cli import (
     record_promptfoo,
     record_trajectory,
 )
-from underwrite.cli.evidence import EvidenceError
-from underwrite.cli.record_capture import new_record_id_argument
+from mapae.cli.evidence import EvidenceError
+from mapae.cli.record_capture import new_record_id_argument
 
 
 def _id_type(configure: Callable[[argparse.ArgumentParser], None]) -> Callable[[str], str]:

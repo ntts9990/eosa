@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:langfuse_accounting_summary.v1",
+  "$id": "urn:mapae:contract:langfuse_accounting_summary.v1",
   "title": "langfuse_accounting_summary.v1",
   "description": "Content-minimized selected Langfuse score kinds and local associations. Observation and score rows are omitted; collection windows and completeness remain unknown.",
   "if": {

@@ -7,9 +7,9 @@ if __package__:
 else:
     from _schema_compose import object_schema as _object
 
-from underwrite_core.canonical import SAFE_INT_MAX
+from mapae_core.canonical import SAFE_INT_MAX
 
-from underwrite.instrument.evidence.deepeval_accounting import (
+from mapae.instrument.evidence.deepeval_accounting import (
     LIMITATIONS,
     LIMITATIONS_V2,
     MAX_CASES,
@@ -22,7 +22,7 @@ from underwrite.instrument.evidence.deepeval_accounting import (
     RULES,
     SCOPE,
 )
-from underwrite.instrument.evidence.deepeval_compat import (
+from mapae.instrument.evidence.deepeval_compat import (
     ACCOUNTING_LIMITATIONS_EXTRA,
     ACCOUNTING_SCHEMA,
     ACCOUNTING_SCOPE_EXTRA,

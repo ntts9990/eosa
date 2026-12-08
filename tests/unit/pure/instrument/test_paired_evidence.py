@@ -12,13 +12,13 @@ from typing import cast
 
 import pytest
 
-from underwrite.instrument.evidence._resampling import (
+from mapae.instrument.evidence._resampling import (
     ResamplingError,
     ResamplingPolicy,
     percentile_interval,
     validate_policy,
 )
-from underwrite.instrument.evidence.paired import (
+from mapae.instrument.evidence.paired import (
     CaseScore,
     PairedError,
     PairedEvidence,
@@ -313,7 +313,7 @@ def test_limit_rejection_precedes_rng(monkeypatch: pytest.MonkeyPatch, seed: int
     def forbidden(*args: object, **kwargs: object) -> None:
         pytest.fail("sampling occurred before reservation validation")
 
-    monkeypatch.setattr("underwrite.instrument.evidence.paired.random.Random", forbidden)
+    monkeypatch.setattr("mapae.instrument.evidence.paired.random.Random", forbidden)
     with pytest.raises(PairedError, match="COMPUTATION_LIMIT"):
         _measure([1, 2], seed, max_work=2007)
     with pytest.raises(PairedError, match="COMPUTATION_LIMIT"):

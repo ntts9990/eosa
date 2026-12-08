@@ -8,15 +8,15 @@ from typing import Any, cast
 
 from jsonschema import Draft202012Validator
 
+from mapae.instrument.ingest.schema import packaged_validator
 from scripts import build_deepeval_bound_summary as builder
-from underwrite.instrument.ingest.schema import packaged_validator
 
 ROOT = Path(__file__).parents[2]
 
 
 def test_generated_bound_summary_is_installed_and_owner_derived() -> None:
     expected = (json.dumps(builder.build_schema(), ensure_ascii=False, indent=2) + "\n").encode()
-    packaged = ROOT / "src/underwrite/_contracts" / builder.TARGET.name
+    packaged = ROOT / "src/mapae/_contracts" / builder.TARGET.name
     assert builder.TARGET.read_bytes() == expected
     assert packaged.resolve() == builder.TARGET.resolve()
     assert packaged.read_bytes() == expected
@@ -33,7 +33,7 @@ def test_generated_bound_summary_is_installed_and_owner_derived() -> None:
 
 
 def test_bound_summary_contract_rejects_owner_and_population_conflation() -> None:
-    from underwrite.cli.audit_deepeval import (
+    from mapae.cli.audit_deepeval import (
         _bound_summary_file,  # pyright: ignore[reportPrivateUsage]
     )
 

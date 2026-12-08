@@ -1,0 +1,25 @@
+[project]
+name = "underwrite"
+version = "0.2.1"
+description = "Renamed to mapae. This final underwrite release only explains the move."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/ntts9990/mapae"
+Migration = "https://github.com/ntts9990/mapae/blob/main/MIGRATION.md"
+
+[project.scripts]
+underwrite = "underwrite_renamed:main"
+underwrite-mcp = "underwrite_renamed:main"
+
+[build-system]
+requires = ["uv_build==0.12.5"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = ["underwrite", "underwrite_renamed"]
+module-root = "src"

@@ -5,9 +5,9 @@ from typing import Any, cast
 
 import pytest
 
-from underwrite.instrument.ingest import deepeval_accounting as adapter
-from underwrite.instrument.ingest import deepeval_compat as current
-from underwrite.instrument.ingest.transport import TransportError
+from mapae.instrument.ingest import deepeval_accounting as adapter
+from mapae.instrument.ingest import deepeval_compat as current
+from mapae.instrument.ingest.transport import TransportError
 
 GOLDEN = (
     Path(__file__).resolve().parents[4]

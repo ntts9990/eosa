@@ -9,12 +9,13 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from _published_contracts import published_bytes
 from jsonschema import Draft202012Validator, ValidationError
 
+from mapae.cli.compare_results import INELIGIBLE_TASKS, RESULT_SCHEMA, compare_result_files
+from mapae.instrument.evidence.common_result import MARGINAL_INELIGIBILITY_REASONS
+from mapae.instrument.ingest.schema import packaged_validator
 from scripts import build_common_result_comparison as builder
-from underwrite.cli.compare_results import INELIGIBLE_TASKS, RESULT_SCHEMA, compare_result_files
-from underwrite.instrument.evidence.common_result import MARGINAL_INELIGIBILITY_REASONS
-from underwrite.instrument.ingest.schema import packaged_validator
 
 ROOT = Path(__file__).resolve().parents[2]
 V3_SHA256 = "b3ed0fce0f9ef7ec1f90f43058503afb8550c10c92cc1abbe77c9310f5f6249d"
@@ -26,7 +27,7 @@ def test_generated_contract_has_one_owner_and_installed_bytes() -> None:
     expected = (json.dumps(builder.build_schema(), ensure_ascii=False, indent=2) + "\n").encode()
     assert authored == expected
     assert (
-        ROOT / f"src/underwrite/_contracts/{RESULT_SCHEMA}.schema.json"
+        ROOT / f"src/mapae/_contracts/{RESULT_SCHEMA}.schema.json"
     ).read_bytes() == authored
     schema = cast(dict[str, Any], json.loads(authored))
     Draft202012Validator.check_schema(schema)
@@ -42,7 +43,7 @@ def test_generated_contract_has_one_owner_and_installed_bytes() -> None:
 
 def test_existing_v3_inspection_contract_bytes_do_not_change() -> None:
     path = ROOT / "contracts/common_result_inspection_actions.v3.schema.json"
-    assert hashlib.sha256(path.read_bytes()).hexdigest() == V3_SHA256
+    assert hashlib.sha256(published_bytes(path)).hexdigest() == V3_SHA256
 
 
 def test_ineligibility_reason_tasks_and_schema_share_one_closed_owner() -> None:

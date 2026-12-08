@@ -2,8 +2,8 @@
 
 from typing import Any
 
-from underwrite.measurement.event_read import assemble_event_read
-from underwrite.measurement_contract.semantics import (
+from mapae.measurement.event_read import assemble_event_read
+from mapae.measurement_contract.semantics import (
     ASSUMPTIONS,
     PROFILE,
     parse_semantics,

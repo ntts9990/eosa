@@ -3,11 +3,11 @@
 from pathlib import Path
 
 from _repo_paths import repo_root
-from underwrite_core.canonical import digest_bytes
+from mapae_core.canonical import digest_bytes
 
-from underwrite.instrument.ingest.formats import native_codecs
-from underwrite.instrument.ingest.project import Source
-from underwrite.instrument.ingest.transport import Ingestor
+from mapae.instrument.ingest.formats import native_codecs
+from mapae.instrument.ingest.project import Source
+from mapae.instrument.ingest.transport import Ingestor
 
 
 def test_native_example_file_and_body_match() -> None:

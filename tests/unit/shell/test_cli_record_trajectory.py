@@ -17,17 +17,17 @@ from typing import Any, cast
 import pytest
 from drivers.goppi_trajectory_verifier_stub import verifier_response
 from jsonschema import Draft202012Validator, ValidationError
-from underwrite_core.canonical import canonical_bytes, digest_bytes
+from mapae_core.canonical import canonical_bytes, digest_bytes
 
-from underwrite.cli import main, record_capture, records
-from underwrite.cli import record_trajectory as command
-from underwrite.cli.evidence import EvidenceError
-from underwrite.cli.local_json import Validator
-from underwrite.instrument.evidence.goppi_trajectory import MEMBERS
-from underwrite.instrument.ingest import goppi_trajectory as ingest
-from underwrite.instrument.ingest.goppi_verifier import VerifierError
-from underwrite.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
-from underwrite.service.records import RecordError, read_record, read_record_file, verify_record
+from mapae.cli import main, record_capture, records
+from mapae.cli import record_trajectory as command
+from mapae.cli.evidence import EvidenceError
+from mapae.cli.local_json import Validator
+from mapae.instrument.evidence.goppi_trajectory import MEMBERS
+from mapae.instrument.ingest import goppi_trajectory as ingest
+from mapae.instrument.ingest.goppi_verifier import VerifierError
+from mapae.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
+from mapae.service.records import RecordError, read_record, read_record_file, verify_record
 
 DIAGNOSTIC_EXIT = 2
 STORAGE_EXIT = 3
@@ -581,7 +581,7 @@ def test_same_buffer_capture_survives_source_removal_and_no_native_on_reopen(
     )
     raw_record = canonical_bytes(result)
     assert str(exchange).encode() not in raw_record
-    assert b"underwrite-trajectory-" not in raw_record
+    assert b"mapae-trajectory-" not in raw_record
 
 
 def test_summary_separates_current_storage_from_historical_verifier_claim(
@@ -904,12 +904,12 @@ def test_summary_maps_frozen_legacy_result_and_error_populations(tmp_path: Path)
 
 
 def _trajectory_summary_tool_validator() -> Validator:
-    from underwrite.agent_surface.tools import catalog
+    from mapae.agent_surface.tools import catalog
 
     schema = next(
         tool["outputSchema"]
         for tool in catalog()
-        if tool["name"] == "underwrite_records_read_trajectory"
+        if tool["name"] == "mapae_records_read_trajectory"
     )
     return cast(Validator, Draft202012Validator(cast(dict[str, Any], schema)))
 

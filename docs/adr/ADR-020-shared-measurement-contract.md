@@ -12,8 +12,8 @@ copying validation or adding an import exemption would give those meanings two o
 
 ## Decision
 
-Place `underwrite.measurement_contract` below the independent pure domains and above
-`underwrite_core`. This stdlib/core-only shared contract layer owns semantic value
+Place `mapae.measurement_contract` below the independent pure domains and above
+`mapae_core`. This stdlib/core-only shared contract layer owns semantic value
 parsing/projection/tagged identity, closed read binding validation, and deterministic
 status/verdict/availability mappings. Measurement owns statistical calculations and
 use-case composition. Acceptance consumes the validated binding view and its required

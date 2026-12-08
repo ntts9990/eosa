@@ -15,15 +15,15 @@ from types import SimpleNamespace
 
 import pytest
 from conftest import SAMPLE_PINS_ROOT
-from underwrite_core.canonical import digest_bytes
+from mapae_core.canonical import digest_bytes
 
-from underwrite.fleet._pin_storage import PinError, PinRegistry
-from underwrite.fleet.pins import Manifest, PinState, load_manifests, refresh_pins, verify_pins
+from mapae.fleet._pin_storage import PinError, PinRegistry
+from mapae.fleet.pins import Manifest, PinState, load_manifests, refresh_pins, verify_pins
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 REAL_PINS_ROOT = SAMPLE_PINS_ROOT
-PINS_PY = REPO_ROOT / "src" / "underwrite" / "fleet" / "pins.py"
+PINS_PY = REPO_ROOT / "src" / "mapae" / "fleet" / "pins.py"
 _RED_INJECTION_MIN_BYTES = 10_000
 PIN_MODE = 0o600
 MANIFEST_MODE = 0o640
@@ -379,7 +379,7 @@ def test_exclusive_temp_collision_does_not_unlink_unowned_file(
     pin = parent / "sample.schema.json"
     before = pin.read_bytes()
     monkeypatch.setattr(
-        "underwrite.fleet._pin_storage.uuid.uuid4",
+        "mapae.fleet._pin_storage.uuid.uuid4",
         lambda: SimpleNamespace(hex="fixed"),
     )
 
@@ -450,8 +450,8 @@ def test_pins_module_has_attribution_docstring_and_imports_only_stdlib_and_core(
     assert docstring
 
     stdlib = set(sys.stdlib_module_names)
-    allowed = {*stdlib, "underwrite_core"}
-    local = {"underwrite._fileio", "underwrite._json", "underwrite.fleet._pin_storage"}
+    allowed = {*stdlib, "mapae_core"}
+    local = {"mapae._fileio", "mapae._json", "mapae.fleet._pin_storage"}
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:

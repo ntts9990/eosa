@@ -12,13 +12,13 @@ from typing import Any
 import pytest
 from _instrument_errors import ERROR_CASES
 from _repo_paths import repo_root
-from underwrite_core.canonical import CanonicalizationError
+from mapae_core.canonical import CanonicalizationError
 
-from underwrite.cli import instrument
-from underwrite.instrument.ingest import application
-from underwrite.instrument.ingest.project import ProjectionError
-from underwrite.instrument.ingest.schema import SchemaConfigurationError
-from underwrite.instrument.ingest.transport import Ingestor
+from mapae.cli import instrument
+from mapae.instrument.ingest import application
+from mapae.instrument.ingest.project import ProjectionError
+from mapae.instrument.ingest.schema import SchemaConfigurationError
+from mapae.instrument.ingest.transport import Ingestor
 
 ROOT = repo_root(Path(__file__).resolve())
 GOLDEN = ROOT / "fixtures/examples/measurement/bundle.json"
@@ -47,7 +47,7 @@ def test_malformed_external_values_return_typed_cli_errors(tmp_path: Path, vendo
             sys.executable,
             "-I",
             "-m",
-            "underwrite.cli.main",
+            "mapae.cli.main",
             "ingest",
             "--format",
             format_name,
@@ -193,7 +193,7 @@ def test_resource_corruption_has_typed_failure_without_cwd_fallback(
     monkeypatch.chdir(tmp_path)
 
     def package_root(name: str) -> Path:
-        assert name == "underwrite"
+        assert name == "mapae"
         return root
 
     monkeypatch.setattr(application, "files", package_root)

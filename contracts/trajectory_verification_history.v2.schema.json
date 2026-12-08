@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:trajectory_verification_history.v2",
+  "$id": "urn:mapae:contract:trajectory_verification_history.v2",
   "type": "object",
   "required": [
     "verifier_report_state"

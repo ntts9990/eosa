@@ -174,7 +174,7 @@ def test_generated_authored_and_packaged_contracts_match() -> None:
     )
     assert result.returncode == 0, result.stdout + result.stderr
     authored = ROOT / "contracts" / NAME
-    packaged = ROOT / "src/underwrite/_contracts" / NAME
+    packaged = ROOT / "src/mapae/_contracts" / NAME
     assert packaged.is_symlink()
     assert packaged.readlink() == Path("../../../contracts") / NAME
     assert packaged.read_bytes() == authored.read_bytes()

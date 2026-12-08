@@ -5,9 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from underwrite_core.canonical import canonical_bytes, digest_bytes
+from mapae_core.canonical import canonical_bytes, digest_bytes
 
-from underwrite.instrument.evidence.goppi_baseline import (
+from mapae.instrument.evidence.goppi_baseline import (
     EXPORT_SCHEMA,
     FORMAT_SCOPE,
     MANIFEST_SCHEMA,
@@ -15,7 +15,7 @@ from underwrite.instrument.evidence.goppi_baseline import (
     SCOPE_SCHEMA,
     BaselineDocuments,
 )
-from underwrite.instrument.evidence.goppi_identity import length_prefixed_digest
+from mapae.instrument.evidence.goppi_identity import length_prefixed_digest
 
 
 def _digest(text: str) -> str:

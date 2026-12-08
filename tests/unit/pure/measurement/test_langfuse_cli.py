@@ -8,8 +8,8 @@ from typing import Any, cast
 
 import pytest
 
-from underwrite.instrument.evidence.langfuse_accounting import LangfuseAccountingError
-from underwrite.instrument.evidence.langfuse_cli import (
+from mapae.instrument.evidence.langfuse_accounting import LangfuseAccountingError
+from mapae.instrument.evidence.langfuse_cli import (
     ASSOCIATIONS,
     VALUE_TYPES,
     account_langfuse_cli,

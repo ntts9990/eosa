@@ -12,12 +12,12 @@ from dataclasses import FrozenInstanceError, asdict, replace
 from typing import cast
 
 import pytest
-from underwrite_core.canonical import canonical_bytes
+from mapae_core.canonical import canonical_bytes
 
-from underwrite.instrument.evidence import aa, selfcheck
-from underwrite.instrument.evidence.aa import AACase, AAError, AAPolicy, measure_aa
-from underwrite.instrument.evidence.paired import PermutationEvidence
-from underwrite.instrument.evidence.selfcheck import (
+from mapae.instrument.evidence import aa, selfcheck
+from mapae.instrument.evidence.aa import AACase, AAError, AAPolicy, measure_aa
+from mapae.instrument.evidence.paired import PermutationEvidence
+from mapae.instrument.evidence.selfcheck import (
     CheckObservation,
     SelfCheckError,
     compare_selfcheck,

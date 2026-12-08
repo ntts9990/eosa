@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Accept installed Goppi and Underwrite artifacts against a pinned trajectory."""
+"""Accept installed Goppi and Mapae artifacts against a pinned trajectory."""
 
 from __future__ import annotations
 
@@ -36,26 +36,26 @@ POPULATIONS = {
 }
 ARTIFACT_ROLES = (
     "goppi_tarball",
-    "underwrite_wheel",
-    "underwrite_core_wheel",
+    "mapae_wheel",
+    "mapae_core_wheel",
     "node_executable",
 )
 CONTRACTS = {
     "fixture_pins": "underwrite.goppi_trajectory_fixture_pins.v1",
     "fixture_v2_pins": "underwrite.goppi_execution_v2_fixture_pins.v1",
     "native_verification": "goppi.paired_run_verification_result.v2",
-    "underwrite_review": "goppi_trajectory_review.v3",
-    "underwrite_review_v2": "goppi_trajectory_review.v4",
+    "mapae_review": "goppi_trajectory_review.v3",
+    "mapae_review_v2": "goppi_trajectory_review.v4",
 }
 TRUST_LIMITS = {
     "goppi_native_verification": "separately_performed",
     "goppi_native_integrity_scope": "self_consistent_content_closure",
     "goppi_native_authenticity": "content_digest_only",
-    "underwrite_independent_native_verification_claimed": False,
-    "underwrite_verifier_report_state": "report_accepted",
-    "underwrite_verifier_identity_verified": False,
-    "underwrite_content_closure": "verifier_reported_valid",
-    "underwrite_authenticity": "verifier_reported_content_digest_only",
+    "mapae_independent_native_verification_claimed": False,
+    "mapae_verifier_report_state": "report_accepted",
+    "mapae_verifier_identity_verified": False,
+    "mapae_content_closure": "verifier_reported_valid",
+    "mapae_authenticity": "verifier_reported_content_digest_only",
     "independent_provenance_established": False,
     "producer_projection_independently_verified": False,
     "source_authentication_independently_verified": False,
@@ -284,13 +284,13 @@ def validate_v2_native_refusal(
     )
 
 
-def validate_v2_underwrite_refusal(
+def validate_v2_mapae_refusal(
     result: subprocess.CompletedProcess[bytes], case_name: str
 ) -> Literal["pre_verifier", "after_verifier"]:
     expectation = V2_REFUSAL_EXPECTATIONS.get(case_name)
     if expectation is None:
         raise Failure("FIXTURE_V2_REFUSAL_SET_DRIFT", "/refusals_v2/" + case_name)
-    payload = error_payload(result, "underwrite_v2_refusal")
+    payload = error_payload(result, "mapae_v2_refusal")
     require(
         result.returncode == expectation.exit_code
         and payload.get("schema") == "evidence_error.v1"
@@ -300,7 +300,7 @@ def validate_v2_underwrite_refusal(
         and payload.get("exit_code") == expectation.exit_code
         and payload.get("next_action") == expectation.next_action
         and payload.get("retryable") is expectation.retryable,
-        "UNDERWRITE_V2_REFUSAL_DRIFT",
+        "MAPAE_V2_REFUSAL_DRIFT",
         "/refusals_v2/" + case_name,
     )
     return expectation.phase
@@ -364,7 +364,7 @@ class InstalledPair(NamedTuple):
     work: Path
     node: Path
     goppi: Path
-    underwrite: Path
+    mapae: Path
     env: dict[str, str]
     package: PackageCli
     npm_root: Path
@@ -525,7 +525,7 @@ def installed_cli(npm_root: Path, package: PackageCli) -> Path:
 def checked_exercise(
     work: Path, exchange: Path, node: Path, pair: InstalledPair, env: dict[str, str]
 ) -> list[dict[str, str]]:
-    checks = exercise(work, exchange, node, pair.goppi, pair.underwrite, env)
+    checks = exercise(work, exchange, node, pair.goppi, pair.mapae, env)
     # The checks executed installed code; the verified files must still be in place.
     try:
         installed_cli(pair.npm_root, pair.package)
@@ -1107,7 +1107,7 @@ def stable_change(review: dict[str, Any]) -> bool:
 def validate_review(review: dict[str, Any]) -> None:
     populations = review.get("populations", {})
     require(
-        review.get("schema") == CONTRACTS["underwrite_review"]
+        review.get("schema") == CONTRACTS["mapae_review"]
         and review.get("state") == "analyzed"
         and review.get("trust_scope") == REVIEW_TRUST
         and review.get("cycle") == REVIEW_CYCLE
@@ -1115,7 +1115,7 @@ def validate_review(review: dict[str, Any]) -> None:
         and all(populations.get(key) == value for key, value in POPULATIONS.items())
         and len(review.get("comparisons", [])) == POPULATIONS["case_stage_repeat_pairs"]
         and stable_change(review),
-        "UNDERWRITE_POSITIVE_CONTRACT_DRIFT",
+        "MAPAE_POSITIVE_CONTRACT_DRIFT",
         "/audit",
     )
 
@@ -1132,7 +1132,7 @@ def validate_v2_review(review: dict[str, Any], export_dir_hash: str) -> None:
     trust = cast(dict[str, Any], review.get("trust_scope", {}))
     split = cast(dict[str, Any], declarations.get("split", {}))
     require(
-        review.get("schema") == CONTRACTS["underwrite_review_v2"]
+        review.get("schema") == CONTRACTS["mapae_review_v2"]
         and review.get("state") == "analyzed"
         and populations.get("paired_rows") == V2_PAIRED_ROWS
         and populations.get("case_stage_repeat_pairs") == V2_REPEAT_PAIRS
@@ -1149,7 +1149,7 @@ def validate_v2_review(review: dict[str, Any], export_dir_hash: str) -> None:
         and held_out.get("classification") == "not_evaluated"
         and held_out.get("not_run_reason") == "earlier_stage_partial_stop"
         and review.get("cycle") == {"status": "stopped", "stages_absent_from_export": []},
-        "UNDERWRITE_V2_POSITIVE_CONTRACT_DRIFT",
+        "MAPAE_V2_POSITIVE_CONTRACT_DRIFT",
         "/audit_v2",
     )
 
@@ -1166,8 +1166,8 @@ def validate_missing(
     require(
         error_reason(audit_result, "negative_missing")
         == "TRAJECTORY_COMPLETE_HANDOFF_REQUIRED",
-        "UNDERWRITE_MISSING_TRAJECTORY_REASON_DRIFT",
-        "/negative/missing/underwrite",
+        "MAPAE_MISSING_TRAJECTORY_REASON_DRIFT",
+        "/negative/missing/mapae",
     )
 
 
@@ -1255,11 +1255,11 @@ def exercise_v2(
     rejections: Path,
     export_dir_hash: str,
 ) -> list[dict[str, str]]:
-    work, node, goppi, underwrite, env = (
+    work, node, goppi, mapae, env = (
         pair.work,
         pair.node,
         pair.goppi,
-        pair.underwrite,
+        pair.mapae,
         pair.env,
     )
     complete = shutil.copytree(exchange, work / "complete-v2")
@@ -1277,7 +1277,7 @@ def exercise_v2(
         "/native_v2",
     )
     review = success(
-        audit(underwrite, complete, goppi, env),
+        audit(mapae, complete, goppi, env),
         "AUDIT_V2_FAILED",
         "audit_v2",
     )
@@ -1298,8 +1298,8 @@ def exercise_v2(
             target.chmod(0o600)
         native_result = native(node, goppi, invalid, work, env)
         validate_v2_native_refusal(native_result, case.name)
-        underwrite_result = audit(underwrite, invalid, goppi, env)
-        refusal_phase = validate_v2_underwrite_refusal(underwrite_result, case.name)
+        mapae_result = audit(mapae, invalid, goppi, env)
+        refusal_phase = validate_v2_mapae_refusal(mapae_result, case.name)
         checked.append(v2_refusal_check_record(case.name, refusal_phase))
     require(
         len(checked) == V2_REFUSAL_CASES + 1,
@@ -1314,7 +1314,7 @@ def exercise(
     exchange: Path,
     node: Path,
     goppi: Path,
-    underwrite: Path,
+    mapae: Path,
     env: dict[str, str],
 ) -> list[dict[str, str]]:
     complete = shutil.copytree(exchange, work / "complete")
@@ -1326,14 +1326,14 @@ def exercise(
         "NATIVE_CONTRACT_DRIFT",
         "/native",
     )
-    review = success(audit(underwrite, complete, goppi, env), "AUDIT_FAILED", "audit")
+    review = success(audit(mapae, complete, goppi, env), "AUDIT_FAILED", "audit")
     validate_review(review)
 
     missing = shutil.copytree(complete, work / "missing-trajectory")
     shutil.rmtree(missing / "trajectory")
     validate_missing(
         native(node, goppi, missing, work, env),
-        audit(underwrite, missing, goppi, env),
+        audit(mapae, missing, goppi, env),
     )
 
     tampered = shutil.copytree(complete, work / "tampered-row")
@@ -1351,14 +1351,14 @@ def exercise(
         "/negative/tamper/native",
     )
     require(
-        error_reason(audit(underwrite, tampered, goppi, env), "negative_tamper")
+        error_reason(audit(mapae, tampered, goppi, env), "negative_tamper")
         == "GOPPI_VERIFIER_REFUSED",
-        "UNDERWRITE_TAMPER_REASON_DRIFT",
-        "/negative/tamper/underwrite",
+        "MAPAE_TAMPER_REASON_DRIFT",
+        "/negative/tamper/mapae",
     )
     require(
         error_reason(
-            audit(underwrite, complete, work / "missing-goppi", env), "negative_unavailable"
+            audit(mapae, complete, work / "missing-goppi", env), "negative_unavailable"
         )
         == "GOPPI_VERIFIER_UNAVAILABLE",
         "UNAVAILABLE_VERIFIER_REASON_DRIFT",
@@ -1417,12 +1417,12 @@ def install(
         "/python_environment",
     )
     python = venv / "bin/python"
-    wheels = [str(snapshots["underwrite_core_wheel"]), str(snapshots["underwrite_wheel"])]
+    wheels = [str(snapshots["mapae_core_wheel"]), str(snapshots["mapae_wheel"])]
     require(
         run([uv_path, "pip", "install", "--python", str(python), *wheels], work, env).returncode
         == 0,
         "WHEEL_INSTALL_FAILED",
-        "/underwrite_wheel",
+        "/mapae_wheel",
     )
     require(
         run([uv_path, "pip", "check", "--python", str(python)], work, env).returncode == 0,
@@ -1430,19 +1430,19 @@ def install(
         "/python_resolution",
     )
     summary["python_resolution"] = python_resolution(python, work, env)
-    underwrite = venv / "bin/underwrite"
-    require(underwrite.is_file(), "UNDERWRITE_CLI_MISSING", "/underwrite_wheel")
-    return InstalledPair(work, node, goppi, underwrite, env, package, npm_root)
+    mapae = venv / "bin/mapae"
+    require(mapae.is_file(), "MAPAE_CLI_MISSING", "/mapae_wheel")
+    return InstalledPair(work, node, goppi, mapae, env, package, npm_root)
 
 
 def accept(args: argparse.Namespace, summary: dict[str, Any]) -> None:
-    with tempfile.TemporaryDirectory(prefix="underwrite-goppi-installed-pair-") as raw_work:
+    with tempfile.TemporaryDirectory(prefix="mapae-goppi-installed-pair-") as raw_work:
         work = Path(raw_work).resolve()
         snapshots, summary["artifacts"] = snapshot_artifacts(
             {
                 "goppi_tarball": args.goppi_tarball,
-                "underwrite_wheel": args.underwrite_wheel,
-                "underwrite_core_wheel": args.underwrite_core_wheel,
+                "mapae_wheel": args.mapae_wheel,
+                "mapae_core_wheel": args.mapae_core_wheel,
                 "node_executable": args.node,
             },
             work,
@@ -1518,8 +1518,8 @@ def parser() -> argparse.ArgumentParser:
         type=expected_sha256,
         help="digest of the tarball built from the accepted source commit",
     )
-    result.add_argument("--underwrite-wheel", required=True, type=Path)
-    result.add_argument("--underwrite-core-wheel", required=True, type=Path)
+    result.add_argument("--mapae-wheel", required=True, type=Path)
+    result.add_argument("--mapae-core-wheel", required=True, type=Path)
     result.add_argument("--node", required=True, type=Path, help="explicit Node 24 executable")
     result.add_argument("--report", type=Path, help="optional JSON summary path")
     return result
@@ -1528,7 +1528,7 @@ def parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     summary: dict[str, Any] = {
-        "schema": "underwrite.goppi_installed_pair_acceptance.v2",
+        "schema": "mapae.goppi_installed_pair_acceptance.v2",
         "status": "failed",
         "artifacts": {},
         "checks": [],

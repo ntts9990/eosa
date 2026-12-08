@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import json
 
-from underwrite_core.canonical import canonical_bytes
+from mapae_core.canonical import canonical_bytes
 
-from underwrite._model_json_text import escape_text_controls, has_text_controls
+from mapae._model_json_text import escape_text_controls, has_text_controls
 
 
 def test_escape_controls_preserves_json_value_including_astral_format_character() -> None:

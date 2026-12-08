@@ -18,9 +18,9 @@ from _trusted_contracts import trust_contracts
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
 
-from underwrite.cli import gate_rules
-from underwrite.cli.gate_rules import GateRulesError, load_gate_rules
-from underwrite.instrument.ingest.schema import packaged_validator
+from mapae.cli import gate_rules
+from mapae.cli.gate_rules import GateRulesError, load_gate_rules
+from mapae.instrument.ingest.schema import packaged_validator
 
 ROOT = repo_root(Path(__file__).resolve())
 CONTRACT = "gate_rules.v1"
@@ -79,7 +79,7 @@ def test_contract_is_a_local_draft_2020_12_schema_loaded_as_a_trusted_contract(
 ) -> None:
     schema = json.loads((ROOT / "contracts" / f"{CONTRACT}.schema.json").read_text())
     Draft202012Validator.check_schema(schema)
-    assert schema["$id"] == f"urn:underwrite:contract:{CONTRACT}"
+    assert schema["$id"] == f"urn:mapae:contract:{CONTRACT}"
     assert validator.schema == schema
 
 
@@ -620,7 +620,7 @@ def test_surface_driver_names_each_refusal_on_its_last_stderr_line(tmp_path: Pat
         path = tmp_path / f"{name}.yaml"
         path.write_text(str(content), encoding="utf-8")
         driver = (
-            "from pathlib import Path; from underwrite.cli.gate_rules import load_gate_rules; "
+            "from pathlib import Path; from mapae.cli.gate_rules import load_gate_rules; "
             f"load_gate_rules(Path({str(path)!r}))"
         )
         run = subprocess.run(

@@ -15,8 +15,8 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from underwrite.measurement import eprocess
-from underwrite.measurement.eprocess import (
+from mapae.measurement import eprocess
+from mapae.measurement.eprocess import (
     CONTRACT_P0,
     CONTRACT_PASS_E,
     CONTRACT_PRIOR_A,

@@ -9,16 +9,16 @@ from typing import Any, cast
 
 import pytest
 from jsonschema import Draft202012Validator, ValidationError
-from underwrite_core.canonical import digest_bytes
+from mapae_core.canonical import digest_bytes
 
-from underwrite.cli import review_artifacts as command
-from underwrite.cli.main import main
-from underwrite.instrument.ingest.cross_artifact import (
+from mapae.cli import review_artifacts as command
+from mapae.cli.main import main
+from mapae.instrument.ingest.cross_artifact import (
     MAX_PROMPTFOO_ROWS,
     CrossArtifactResultError,
     review_artifact_readiness_files,
 )
-from underwrite.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
+from mapae.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
 
 ROOT = Path(__file__).resolve().parents[3]
 C55 = ROOT / "fixtures/conformance/goppi-c55-common"
@@ -68,7 +68,7 @@ def _source(path: Path, *, canary: str = "") -> dict[str, Any]:
 def test_generated_readiness_validation_failure_is_not_input_failure(
     capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, failure: str
 ) -> None:
-    from underwrite.instrument.ingest import cross_artifact
+    from mapae.instrument.ingest import cross_artifact
 
     original = cross_artifact.packaged_validator
     broken = Draft202012Validator(
@@ -329,7 +329,7 @@ def test_disjoint_source_case_ids_need_new_export_before_mapping(
     }
     for index, row in enumerate(source["results"]["results"]):
         row["testCase"]["metadata"].update(
-            {"case_id": f"underwrite-no-match-{index}", "slot_kind": "subject"}
+            {"case_id": f"mapae-no-match-{index}", "slot_kind": "subject"}
         )
     assert case_ids.isdisjoint(
         row["testCase"]["metadata"]["case_id"] for row in source["results"]["results"]
@@ -348,7 +348,7 @@ def test_disjoint_source_case_ids_need_new_export_before_mapping(
     assert streams.err == ""
     assert strict["relation"] == "incomparable_on_supplied_evidence"
     assert strict["next_verification_tasks"][0]["code"] == "PROVIDE_MATCHING_SOURCE_CASE_IDS"
-    assert "underwrite-no-match" not in streams.out
+    assert "mapae-no-match" not in streams.out
 
 
 def test_missing_ids_and_all_control_roles_report_both_owner_prerequisites(
@@ -437,7 +437,7 @@ def test_missing_test_case_is_a_structural_blocker_not_an_empty_subject(
 def test_readiness_captures_each_selected_file_once(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from underwrite.instrument.ingest import cross_artifact as adapter
+    from mapae.instrument.ingest import cross_artifact as adapter
 
     original = adapter.read_local_file
     reads: list[Path] = []
@@ -542,8 +542,8 @@ def test_readiness_blockers_remain_bounded_at_the_supported_row_limit(
 
 
 def test_readiness_view_is_advertised_by_capabilities() -> None:
-    from underwrite.cli import capabilities
-    from underwrite.cli import main as cli_main
+    from mapae.cli import capabilities
+    from mapae.cli import main as cli_main
 
     commands = cast(
         list[dict[str, Any]], capabilities.report(cli_main.COMMAND_DESCRIPTORS)["commands"]

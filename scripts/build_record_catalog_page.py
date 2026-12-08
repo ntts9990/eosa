@@ -8,7 +8,7 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any, cast
 
-from underwrite.cli.records import CATALOG_PAGE_SIZE as PAGE_SIZE
+from mapae.cli.records import CATALOG_PAGE_SIZE as PAGE_SIZE
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "contracts/record_catalog.v1.schema.json"
@@ -29,7 +29,7 @@ def build_schema() -> dict[str, Any]:
     del definitions["captured_at"]
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "urn:underwrite:contract:record_catalog_page.v1",
+        "$id": "urn:mapae:contract:record_catalog_page.v1",
         "title": "record_catalog_page.v1",
         "description": (
             "One bounded observation of a local record catalog. Continuations bind to the "

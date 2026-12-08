@@ -12,10 +12,10 @@ from typing import Any, Protocol, cast
 import pytest
 from _repo_paths import repo_root
 from jsonschema import Draft202012Validator
-from underwrite_core.canonical import content_digest
+from mapae_core.canonical import content_digest
 
-from underwrite.cli import measure, measurement_flow
-from underwrite.cli.main import main
+from mapae.cli import measure, measurement_flow
+from mapae.cli.main import main
 
 ROOT = repo_root(Path(__file__).resolve())
 FIXTURES = ROOT / "fixtures/examples/event-measurement"
@@ -316,8 +316,8 @@ def test_case_limit_rejects_before_statistics(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    from underwrite.measurement import event_read
-    from underwrite.measurement.read_input import MAX_CASES
+    from mapae.measurement import event_read
+    from mapae.measurement.read_input import MAX_CASES
 
     observation = _load("read-input.json")
     row = observation["payload"]["readings"][1]["rows"][0]
@@ -381,7 +381,7 @@ def test_current_packaged_contract_failure_cannot_retrieve_or_use_cwd(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    from underwrite.instrument.ingest import schema as schema_owner
+    from mapae.instrument.ingest import schema as schema_owner
 
     root = tmp_path / "trusted"
     folder = root / "_contracts"
@@ -410,7 +410,7 @@ def test_current_packaged_contract_failure_cannot_retrieve_or_use_cwd(
     monkeypatch.chdir(tmp_path)
 
     def resources(name: str) -> Path:
-        assert name == "underwrite"
+        assert name == "mapae"
         return root
 
     def forbidden(*args: object, **kwargs: object) -> None:
@@ -529,7 +529,7 @@ def test_measure_lazy_input_failure_precedence(
 def test_buffer_measurement_matches_cli_and_consumes_each_role_once(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    from underwrite.cli.local_json import decode_document
+    from mapae.cli.local_json import decode_document
 
     consumed: list[measure.InputRole] = []
 

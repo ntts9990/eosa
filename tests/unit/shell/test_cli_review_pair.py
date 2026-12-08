@@ -9,14 +9,14 @@ from typing import Any, cast
 
 import pytest
 from jsonschema.exceptions import ValidationError
-from underwrite_core.canonical import content_digest
+from mapae_core.canonical import content_digest
 
-from underwrite.cli import review_pair as command
-from underwrite.cli.accept import main as accept_main
-from underwrite.cli.local_json import Validator
-from underwrite.cli.main import main
-from underwrite.instrument.evidence.paired_binary import evaluate_paired_binary
-from underwrite.instrument.ingest.schema import packaged_validator
+from mapae.cli import review_pair as command
+from mapae.cli.accept import main as accept_main
+from mapae.cli.local_json import Validator
+from mapae.cli.main import main
+from mapae.instrument.evidence.paired_binary import evaluate_paired_binary
+from mapae.instrument.ingest.schema import packaged_validator
 
 ROOT = Path(__file__).resolve().parents[3]
 EXAMPLES = ROOT / "fixtures/examples/evidence"

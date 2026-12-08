@@ -10,17 +10,17 @@ from typing import Any
 import pytest
 from _repo_paths import repo_root
 from jsonschema import Draft202012Validator
-from underwrite_core.canonical import SAFE_INT_MAX, canonical_bytes, content_digest, digest_bytes
+from mapae_core.canonical import SAFE_INT_MAX, canonical_bytes, content_digest, digest_bytes
 
-from underwrite.cli import instrument as instrument_cli
-from underwrite.instrument.ingest.formats import (
+from mapae.cli import instrument as instrument_cli
+from mapae.instrument.ingest.formats import (
     CodecConfigurationError,
     native_codecs,
     trusted_codecs,
 )
 
 ROOT = repo_root(Path(__file__).resolve())
-CLI = ROOT / ".venv/bin/underwrite"
+CLI = ROOT / ".venv/bin/mapae"
 GOLDEN = ROOT / "fixtures/examples/measurement/bundle.json"
 DEEPEVAL = ROOT / "fixtures/golden/external/deepeval/test_run_20260914_132634.json"
 

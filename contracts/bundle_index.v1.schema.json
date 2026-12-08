@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:bundle_index.v1",
+  "$id": "urn:mapae:contract:bundle_index.v1",
   "title": "bundle_index.v1",
   "description": "One descriptor per sealed artifact role, pointing to a content-addressed blob. Required roles are fixed independently by the caller or verifier and never inferred from this index.",
   "type": "object",
@@ -44,7 +44,7 @@
         },
         "digest": {
           "type": "string",
-          "description": "sha256 content digest of the artifact's bytes (underwrite_core.canonical.digest_bytes), OCI style.",
+          "description": "sha256 content digest of the artifact's bytes (mapae_core.canonical.digest_bytes), OCI style.",
           "pattern": "^sha256:[0-9a-f]{64}$"
         },
         "size": {

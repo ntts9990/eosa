@@ -10,10 +10,10 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from underwrite_core.canonical import canonical_bytes
+from mapae_core.canonical import canonical_bytes
 
-from underwrite.instrument.evidence import goppi_cq_provenance as cq
-from underwrite.instrument.evidence.goppi_identity import length_prefixed_digest
+from mapae.instrument.evidence import goppi_cq_provenance as cq
+from mapae.instrument.evidence.goppi_identity import length_prefixed_digest
 
 ROOT = Path(__file__).resolve().parents[4]
 FIXTURE = ROOT / "tests/fixtures/cq-provenance-v1.json.raw"

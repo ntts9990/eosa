@@ -15,10 +15,10 @@ import pytest
 from _baseline_exchange import build_baseline_exchange
 from jsonschema import Draft202012Validator, ValidationError
 
+from mapae.cli.records import record_error_payload
+from mapae.instrument.evidence.goppi_baseline import FILES, project_baseline_result
+from mapae.service.records import RecordError
 from scripts import build_baseline_record
-from underwrite.cli.records import record_error_payload
-from underwrite.instrument.evidence.goppi_baseline import FILES, project_baseline_result
-from underwrite.service.records import RecordError
 
 ROOT = Path(__file__).resolve().parents[2]
 NAME = "baseline_record.v2.schema.json"
@@ -107,7 +107,7 @@ def test_generated_contract_is_current_and_packaged() -> None:
     subprocess.run(
         [sys.executable, "scripts/build_baseline_record.py", "--check"], cwd=ROOT, check=True
     )
-    packaged = ROOT / "src/underwrite/_contracts" / NAME
+    packaged = ROOT / "src/mapae/_contracts" / NAME
     assert packaged.is_symlink()
     assert packaged.readlink() == Path("../../../contracts") / NAME
     assert packaged.read_bytes() == (ROOT / "contracts" / NAME).read_bytes()

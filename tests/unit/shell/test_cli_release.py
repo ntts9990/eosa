@@ -5,8 +5,8 @@ import pytest
 from _release_cases import release_case
 from _release_cases import release_contracts as release_contracts
 
-from underwrite.cli import release
-from underwrite.cli.main import main
+from mapae.cli import release
+from mapae.cli.main import main
 
 pytestmark = pytest.mark.usefixtures("release_contracts")
 INVOCATION_ERROR = 2

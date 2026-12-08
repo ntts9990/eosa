@@ -12,12 +12,12 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError, ValidationError
-from underwrite_core.canonical import SAFE_INT_MAX, canonical_bytes, content_digest, digest_bytes
+from mapae_core.canonical import SAFE_INT_MAX, canonical_bytes, content_digest, digest_bytes
 
-from underwrite.instrument.ingest import project
-from underwrite.instrument.ingest.project import Projection, ProjectionError, Source, SourceError
-from underwrite.instrument.ingest.schema import ObservationValidationError, SchemaConfigurationError
-from underwrite.instrument.ingest.transport import (
+from mapae.instrument.ingest import project
+from mapae.instrument.ingest.project import Projection, ProjectionError, Source, SourceError
+from mapae.instrument.ingest.schema import ObservationValidationError, SchemaConfigurationError
+from mapae.instrument.ingest.transport import (
     DecodeError,
     Ingestor,
     TransportError,
@@ -509,6 +509,46 @@ def test_invalid_projected_kind_is_rejected_by_actual_schema() -> None:
     assert error.value.args == ("INVALID_OBSERVATION",)
     assert isinstance(error.value.__cause__, ValidationError)
     assert list(error.value.__cause__.path) == ["kind"]
+
+
+@pytest.mark.parametrize(
+    ("namespace", "accepted"),
+    [
+        ("urn:underwrite:contract:", True),
+        ("urn:mapae:contract:", True),
+        ("urn:other:contract:", False),
+    ],
+)
+def test_schema_saved_before_the_rename_still_configures(
+    tmp_path: Path, namespace: str, accepted: bool
+) -> None:
+    """A caller-supplied observation schema keeps working under the former namespace."""
+    schema = json.loads(SCHEMA.read_bytes())
+    assert schema["$id"] == "urn:mapae:contract:observation.v1"
+    schema["$id"] = namespace + "observation.v1"
+    path = tmp_path / "schema.json"
+    path.write_text(json.dumps(schema), encoding="utf-8")
+    if not accepted:
+        with pytest.raises(SchemaConfigurationError, match="WRONG_OBSERVATION_CONTRACT"):
+            Ingestor(path, {}, max_bytes=32, max_depth=8)
+        return
+    body = GOLDEN.read_bytes()
+    current = Ingestor(
+        SCHEMA,
+        {("underwrite.evidence-bundle", "v1"): _sample_codec},
+        max_bytes=len(body),
+        max_depth=32,
+    )
+    former = Ingestor(
+        path,
+        {("underwrite.evidence-bundle", "v1"): _sample_codec},
+        max_bytes=len(body),
+        max_depth=32,
+    )
+    assert (
+        former.http_body(body, "receipt", SOURCE).observation
+        == current.http_body(body, "receipt", SOURCE).observation
+    )
 
 
 @pytest.mark.parametrize(

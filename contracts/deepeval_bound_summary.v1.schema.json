@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:deepeval_bound_summary.v1",
+  "$id": "urn:mapae:contract:deepeval_bound_summary.v1",
   "title": "deepeval_bound_summary.v1",
   "description": "Selected DeepEval metric occurrences and owner-asserted binding counts. No item values, names, coordinates or owner assertion text are returned.",
   "type": "object",

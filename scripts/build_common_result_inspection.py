@@ -12,14 +12,14 @@ from pathlib import Path
 from typing import Any, cast
 
 from jsonschema import Draft202012Validator
-from underwrite_core.canonical import CanonicalizationError, canonical_bytes
+from mapae_core.canonical import CanonicalizationError, canonical_bytes
 
 if __package__:
     from ._schema_compose import nullable, object_schema
 else:
     from _schema_compose import nullable, object_schema
 
-from underwrite.cli.inspect_result import (
+from mapae.cli.inspect_result import (
     ACTIONS_SCHEMA,
     INPUT_SCHEMAS,
     LIMITATIONS,
@@ -27,7 +27,7 @@ from underwrite.cli.inspect_result import (
     closed_vocabulary_names,
     inspection_vocabulary,
 )
-from underwrite.instrument.ingest.schema import SchemaConfigurationError
+from mapae.instrument.ingest.schema import SchemaConfigurationError
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -89,7 +89,7 @@ def _histogram(names: list[str]) -> dict[str, Any]:
 def _summary(fields: dict[str, Any]) -> dict[str, Any]:
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "urn:underwrite:contract:" + SCHEMA,
+        "$id": "urn:mapae:contract:" + SCHEMA,
         "title": SCHEMA,
         "description": (
             "Content-minimized structural screening of the exact selected common-result "
@@ -150,7 +150,7 @@ def build_schemas() -> dict[str, dict[str, Any]]:
     fields = _shared_fields()
     summary = _summary(fields)
     actions = deepcopy(summary)
-    actions["$id"] = "urn:underwrite:contract:" + ACTIONS_SCHEMA
+    actions["$id"] = "urn:mapae:contract:" + ACTIONS_SCHEMA
     actions["title"] = ACTIONS_SCHEMA
     actions["description"] = (
         "Content-minimized screening with source-declared action and semantic-binding "

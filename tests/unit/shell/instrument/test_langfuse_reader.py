@@ -9,16 +9,16 @@ from typing import cast
 import pytest
 from _external_formats import ingestor, receive, without
 from _repo_paths import repo_root
-from underwrite_core.canonical import digest_bytes
+from mapae_core.canonical import digest_bytes
 
-from underwrite.instrument.ingest.codecs.langfuse import (
+from mapae.instrument.ingest.codecs.langfuse import (
     CODECS,
     LangfusePayloadError,
     read_observations_v2,
     read_scores,
 )
-from underwrite.instrument.ingest.project import Source
-from underwrite.instrument.ingest.transport import Ingestor, UnsupportedFormat
+from mapae.instrument.ingest.project import Source
+from mapae.instrument.ingest.transport import Ingestor, UnsupportedFormat
 
 ROOT = repo_root(Path(__file__))
 GOLDEN = ROOT / "fixtures/golden/external/langfuse"

@@ -7,10 +7,10 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from underwrite_core.canonical import digest_bytes
+from mapae_core.canonical import digest_bytes
 
-from underwrite.cli import audit_promptfoo, main
-from underwrite.instrument.ingest import accounting as adapter
+from mapae.cli import audit_promptfoo, main
+from mapae.instrument.ingest import accounting as adapter
 
 ROOT = Path(__file__).resolve().parents[3]
 GOLDEN = ROOT / "fixtures/golden/external"

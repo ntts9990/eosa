@@ -8,24 +8,24 @@ from typing import Any, cast
 
 import pytest
 from _repo_paths import repo_root
-from underwrite_core.canonical import canonical_bytes, digest_bytes
+from mapae_core.canonical import canonical_bytes, digest_bytes
 
-from underwrite.cli import record_capture
-from underwrite.cli import record_langfuse as record_command
-from underwrite.cli.main import main
-from underwrite.instrument.evidence.langfuse_compat import (
+from mapae.cli import record_capture
+from mapae.cli import record_langfuse as record_command
+from mapae.cli.main import main
+from mapae.instrument.evidence.langfuse_compat import (
     ACCOUNTING_SCHEMA,
     BLOB_READER,
     CLI_READER,
     ROW_INDEX_SCHEMA,
     SCORE_SOURCE_SCHEMA,
 )
-from underwrite.instrument.ingest import langfuse_accounting as adapter
-from underwrite.instrument.ingest import langfuse_compat as auto_adapter
-from underwrite.instrument.ingest.application import DEFAULT_MAX_DEPTH
-from underwrite.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
-from underwrite.service import records
-from underwrite.service.records import read_record, read_record_file, verify_record
+from mapae.instrument.ingest import langfuse_accounting as adapter
+from mapae.instrument.ingest import langfuse_compat as auto_adapter
+from mapae.instrument.ingest.application import DEFAULT_MAX_DEPTH
+from mapae.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
+from mapae.service import records
+from mapae.service.records import read_record, read_record_file, verify_record
 
 ROOT = repo_root(Path(__file__).resolve())
 BLOB = ROOT / "fixtures/golden/external/langfuse"
@@ -670,5 +670,5 @@ def test_retired_cli_envelope_module_is_not_an_alternate_writer() -> None:
     import importlib
 
     with pytest.raises(ModuleNotFoundError) as caught:
-        importlib.import_module("underwrite.instrument.ingest.langfuse_cli")
-    assert caught.value.name == "underwrite.instrument.ingest.langfuse_cli"
+        importlib.import_module("mapae.instrument.ingest.langfuse_cli")
+    assert caught.value.name == "mapae.instrument.ingest.langfuse_cli"

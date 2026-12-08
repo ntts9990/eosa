@@ -3,12 +3,12 @@
 import pytest
 from _inspection_cases import inspection_contracts as inspection_contracts
 from _instrument_errors import ERROR_CASES
-from underwrite_core.canonical import CanonicalizationError
+from mapae_core.canonical import CanonicalizationError
 
-from underwrite.instrument.ingest import application
-from underwrite.instrument.ingest.project import ProjectionError, Source
-from underwrite.instrument.ingest.schema import SchemaConfigurationError
-from underwrite.instrument.ingest.transport import DecodeError, TransportError
+from mapae.instrument.ingest import application
+from mapae.instrument.ingest.project import ProjectionError, Source
+from mapae.instrument.ingest.schema import SchemaConfigurationError
+from mapae.instrument.ingest.transport import DecodeError, TransportError
 
 
 @pytest.mark.parametrize(("error", "code", "reason", "exit_code"), ERROR_CASES)

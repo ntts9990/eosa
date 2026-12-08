@@ -9,11 +9,11 @@ from typing import Any, cast
 import pytest
 from _repo_paths import repo_root
 
-from underwrite.cli import record_deepeval, record_deepeval_bound
-from underwrite.cli.main import main
-from underwrite.instrument.ingest import deepeval_accounting, deepeval_binding, deepeval_trace
-from underwrite.instrument.ingest.schema import SchemaConfigurationError
-from underwrite.service.records import read_record, read_record_file
+from mapae.cli import record_deepeval, record_deepeval_bound
+from mapae.cli.main import main
+from mapae.instrument.ingest import deepeval_accounting, deepeval_binding, deepeval_trace
+from mapae.instrument.ingest.schema import SchemaConfigurationError
+from mapae.service.records import read_record, read_record_file
 
 FIXTURES = repo_root(Path(__file__).resolve()) / "fixtures/golden/external"
 ERROR_EXIT = 2

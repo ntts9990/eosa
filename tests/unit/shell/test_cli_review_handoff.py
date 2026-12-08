@@ -10,20 +10,20 @@ from typing import Any, cast
 import pytest
 from drivers.goppi_p7_fixture import build_goppi_p7_fixture
 from jsonschema.exceptions import ValidationError
-from underwrite_core.canonical import canonical_bytes, content_digest, digest_bytes
+from mapae_core.canonical import canonical_bytes, content_digest, digest_bytes
 
-from underwrite.cli import handoff_review
-from underwrite.cli.local_json import Validator
-from underwrite.cli.main import main
-from underwrite.instrument.evidence.goppi_p7_handoff import (
+from mapae.cli import handoff_review
+from mapae.cli.local_json import Validator
+from mapae.cli.main import main
+from mapae.instrument.evidence.goppi_p7_handoff import (
     MAPPING_HANDOFF,
     MAPPING_MANIFEST,
     MAPPING_PROVENANCE,
     HandoffMappingError,
 )
-from underwrite.instrument.evidence.paired_review import evaluate_paired_review
-from underwrite.instrument.ingest.schema import packaged_validator
-from underwrite.service.records import RECORD_MAX_FILES, RecordError, read_record, verify_record
+from mapae.instrument.evidence.paired_review import evaluate_paired_review
+from mapae.instrument.ingest.schema import packaged_validator
+from mapae.service.records import RECORD_MAX_FILES, RecordError, read_record, verify_record
 
 ANALYSIS_ERROR_EXIT = 2
 STORAGE_ERROR_EXIT = 3
@@ -222,11 +222,11 @@ def test_record_captures_the_same_source_and_results(
     assert verify_record(store, "review.001")["valid"] is True
     stored = store / "records/review.001/files"
     assert (
-        json.loads((stored / "underwrite/evidence.json").read_text())
+        json.loads((stored / "mapae/evidence.json").read_text())
         == report["analysis"]["paired_evidence"]
     )
     assert (
-        json.loads((stored / "underwrite/review.json").read_text())
+        json.loads((stored / "mapae/review.json").read_text())
         == report["analysis"]["paired_review"]
     )
     identities = {
@@ -238,7 +238,7 @@ def test_record_captures_the_same_source_and_results(
     assert cast(dict[str, Any], record.manifest["selection"])["excluded"]
     assert cast(dict[str, Any], record.manifest["provenance"])["verified"] is False
     assert len(identities) <= RECORD_MAX_FILES
-    invocation = json.loads((stored / "underwrite/invocation.json").read_text())
+    invocation = json.loads((stored / "mapae/invocation.json").read_text())
     assert invocation["analysis_exit_code"] == 0
     assert invocation["scope"] == "analysis_phase"
     assert invocation["storage_outcome_location"] == "outer_cli_envelope"
@@ -263,12 +263,12 @@ def test_acquisition_error_is_an_envelope_and_stores_only_actual_diagnostics(
     if store_requested:
         files = cast(list[dict[str, Any]], read_record(store, "failure.001").manifest["files"])
         assert {item["name"] for item in files} == {
-            "underwrite/error.json",
-            "underwrite/invocation.json",
+            "mapae/error.json",
+            "mapae/invocation.json",
         }
         assert all(item["role"] == "log" for item in files)
         invocation = json.loads(
-            (store / "records/failure.001/files/underwrite/invocation.json").read_text()
+            (store / "records/failure.001/files/mapae/invocation.json").read_text()
         )
         assert invocation["analysis_exit_code"] == ANALYSIS_ERROR_EXIT
         assert invocation["scope"] == "analysis_phase"
@@ -312,7 +312,7 @@ def test_output_refusal_returns_compact_envelope_and_only_diagnostic_record(
     assert report["source"] is report["scope"] is None
     if store_requested:
         files = cast(list[dict[str, Any]], read_record(store, "bounded.001").manifest["files"])
-        assert {f["name"] for f in files} == {"underwrite/error.json", "underwrite/invocation.json"}
+        assert {f["name"] for f in files} == {"mapae/error.json", "mapae/invocation.json"}
     else:
         assert not store.exists()
 
@@ -546,3 +546,45 @@ def test_larger_analysis_survives_storage_capacity_refusal_without_mutation(
     assert store.exists() is existing_store
     assert {p.relative_to(store): p.read_bytes() for p in store.rglob("*") if p.is_file()} == before
     cast(Validator, packaged_validator("paired_handoff_review.v1")).validate(refused.envelope)
+
+
+def test_record_written_under_the_former_name_prefix_stays_readable(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Records saved before the rename keep their ``underwrite/`` member names."""
+    current = handoff_review._generated_documents  # pyright: ignore[reportPrivateUsage]
+
+    def former_names(*args: Any) -> dict[str, tuple[str, object]]:
+        return {
+            name.replace("mapae/", "underwrite/", 1): value
+            for name, value in current(*args).items()
+        }
+
+    monkeypatch.setattr(handoff_review, "_generated_documents", former_names)
+    store = tmp_path / "store"
+    code, report = invoke(tmp_path, capsys, "--record-root", str(store), "--record-id", "old.001")
+    assert code == 0 and report["storage"]["state"] == "saved"
+    monkeypatch.undo()
+
+    assert verify_record(store, "old.001")["valid"] is True
+    files = cast(list[dict[str, Any]], read_record(store, "old.001").manifest["files"])
+    names = {cast(str, item["name"]) for item in files}
+    assert "underwrite/review.json" in names
+    assert not any(name.startswith("mapae/") for name in names)
+    code = main(
+        [
+            "records",
+            "read-json",
+            "--root",
+            str(store),
+            "--id",
+            "old.001",
+            "--name",
+            "underwrite/review.json",
+            "--json",
+        ]
+    )
+    streams = capsys.readouterr()
+    assert code == 0, streams.out + streams.err
+    document = json.loads(streams.out)
+    assert document["content"] == report["analysis"]["paired_review"]

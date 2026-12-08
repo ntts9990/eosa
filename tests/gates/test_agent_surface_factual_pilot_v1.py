@@ -11,8 +11,9 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from underwrite_core.canonical import canonical_bytes
+from mapae_core.canonical import canonical_bytes
 
+from mapae.service import records as record_service
 from scripts import assess_agent_surface_facts_v1 as factual
 from scripts import evaluate_agent_surface_v2 as evaluation
 from tests.gates.test_agent_surface_execution_binding_v2 import (
@@ -24,7 +25,6 @@ from tests.unit.shell.test_agent_surface_stdio import (
     INITIALIZED,
     _transcript,  # pyright: ignore[reportPrivateUsage]
 )
-from underwrite.service import records as record_service
 
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "fixtures/examples/records"
@@ -208,7 +208,11 @@ def _fixture(  # noqa: C901, PLR0912, PLR0915 - synthetic three-case fixture con
                 "jsonrpc": "2.0",
                 "id": 3,
                 "method": "tools/call",
-                "params": {"name": tool, "arguments": arguments},
+                # The frozen catalog predates the rename; the live server uses the new prefix.
+                "params": {
+                    "name": "mapae_" + tool.removeprefix("underwrite_"),
+                    "arguments": arguments,
+                },
             },
         )
         assert stderr == b""
@@ -657,7 +661,7 @@ def _mutated_rubric(  # noqa: C901, PLR0912 - one closed list of rubric shape fa
         for field in ("tool", "result_schema", "json_pointer", "comparison"):
             two_target["targets"][1][field] = other[field]
     elif mutation == "unknown_tool":
-        single["targets"][0]["tool"] = "underwrite_not_registered"
+        single["targets"][0]["tool"] = "mapae_not_registered"
     elif mutation == "schema_of_other_tool":
         other = next(case for case in cases if case is not single)
         single["targets"][0]["result_schema"] = other["targets"][0]["result_schema"]

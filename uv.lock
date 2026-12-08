@@ -9,8 +9,8 @@ resolution-markers = [
 
 [manifest]
 members = [
-    "underwrite",
-    "underwrite-core",
+    "mapae",
+    "mapae-core",
 ]
 
 [[package]]
@@ -321,6 +321,62 @@ sdist = { url = "https://files.pythonhosted.org/packages/19/74/a633ee74eb36c44aa
 wheels = [
     { url = "https://files.pythonhosted.org/packages/41/45/1a4ed80516f02155c51f51e8cedb3c1902296743db0bbc66608a0db2814f/jsonschema_specifications-2025.9.1-py3-none-any.whl", hash = "sha256:98802fee3a11ee76ecaca44429fda8a41bff98b00a0f2838151b113f210cc6fe", size = 18437, upload-time = "2025-09-08T01:34:57.871Z" },
 ]
+
+[[package]]
+name = "mapae"
+version = "0.0.2"
+source = { editable = "." }
+dependencies = [
+    { name = "jsonschema" },
+    { name = "mapae-core" },
+    { name = "pyyaml" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "deptry" },
+    { name = "hypothesis" },
+    { name = "import-linter" },
+    { name = "pyright" },
+    { name = "pytest" },
+    { name = "pytest-xdist" },
+    { name = "readme-renderer", extra = ["md"] },
+    { name = "ruff" },
+]
+pure = [
+    { name = "hypothesis" },
+    { name = "mapae-core" },
+    { name = "pytest" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "jsonschema", specifier = ">=4.26.0" },
+    { name = "mapae-core", editable = "packages/mapae-core" },
+    { name = "pyyaml", specifier = ">=6.0.3" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "deptry" },
+    { name = "hypothesis" },
+    { name = "import-linter" },
+    { name = "pyright" },
+    { name = "pytest" },
+    { name = "pytest-xdist", specifier = "==3.8.0" },
+    { name = "readme-renderer", extras = ["md"], specifier = "==46.0" },
+    { name = "ruff" },
+]
+pure = [
+    { name = "hypothesis" },
+    { name = "mapae-core", editable = "packages/mapae-core" },
+    { name = "pytest" },
+]
+
+[[package]]
+name = "mapae-core"
+version = "0.0.2"
+source = { editable = "packages/mapae-core" }
 
 [[package]]
 name = "markdown-it-py"
@@ -742,59 +798,3 @@ sdist = { url = "https://files.pythonhosted.org/packages/f6/cc/6253133b5bb138fc3
 wheels = [
     { url = "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl", hash = "sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8", size = 45571, upload-time = "2026-07-02T08:40:04.659Z" },
 ]
-
-[[package]]
-name = "underwrite"
-version = "0.2.0"
-source = { editable = "." }
-dependencies = [
-    { name = "jsonschema" },
-    { name = "pyyaml" },
-    { name = "underwrite-core" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "deptry" },
-    { name = "hypothesis" },
-    { name = "import-linter" },
-    { name = "pyright" },
-    { name = "pytest" },
-    { name = "pytest-xdist" },
-    { name = "readme-renderer", extra = ["md"] },
-    { name = "ruff" },
-]
-pure = [
-    { name = "hypothesis" },
-    { name = "pytest" },
-    { name = "underwrite-core" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "jsonschema", specifier = ">=4.26.0" },
-    { name = "pyyaml", specifier = ">=6.0.3" },
-    { name = "underwrite-core", editable = "packages/underwrite-core" },
-]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "deptry" },
-    { name = "hypothesis" },
-    { name = "import-linter" },
-    { name = "pyright" },
-    { name = "pytest" },
-    { name = "pytest-xdist", specifier = "==3.8.0" },
-    { name = "readme-renderer", extras = ["md"], specifier = "==46.0" },
-    { name = "ruff" },
-]
-pure = [
-    { name = "hypothesis" },
-    { name = "pytest" },
-    { name = "underwrite-core", editable = "packages/underwrite-core" },
-]
-
-[[package]]
-name = "underwrite-core"
-version = "0.1.1"
-source = { editable = "packages/underwrite-core" }

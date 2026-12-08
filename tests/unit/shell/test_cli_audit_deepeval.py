@@ -8,13 +8,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from underwrite_core.canonical import canonical_bytes, digest_bytes
+from mapae_core.canonical import canonical_bytes, digest_bytes
 
-from underwrite.cli import audit_deepeval
-from underwrite.cli.evidence import ReportOutput, run_cli
-from underwrite.instrument.ingest import deepeval_accounting as adapter
-from underwrite.instrument.ingest import deepeval_compat as current
-from underwrite.instrument.ingest import transport
+from mapae.cli import audit_deepeval
+from mapae.cli.evidence import ReportOutput, run_cli
+from mapae.instrument.ingest import deepeval_accounting as adapter
+from mapae.instrument.ingest import deepeval_compat as current
+from mapae.instrument.ingest import transport
 
 ERROR_EXIT = 2
 
@@ -342,7 +342,7 @@ def test_unscored_occurrence_and_absent_case_flag_remain_unknown(
 def test_packaged_schema_failure_is_not_reported_as_source_content_error(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from underwrite.instrument.ingest.schema import SchemaConfigurationError
+    from mapae.instrument.ingest.schema import SchemaConfigurationError
 
     def fail(name: str) -> Any:
         del name
@@ -360,7 +360,7 @@ def test_numeric_spelling_and_empty_trace_groups_share_domain_results_not_raw_id
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    from underwrite_core.canonical import digest_bytes
+    from mapae_core.canonical import digest_bytes
 
     reports: list[dict[str, Any]] = []
     for spelling in (1, 1.0):

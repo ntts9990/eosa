@@ -13,12 +13,12 @@ from typing import Any, Protocol, cast
 import pytest
 from _repo_paths import repo_root
 from jsonschema import Draft202012Validator, ValidationError
-from underwrite_core.canonical import canonical_bytes, digest_bytes
+from mapae_core.canonical import canonical_bytes, digest_bytes
 
-from underwrite.cli import records
-from underwrite.instrument.ingest.schema import SchemaConfigurationError
-from underwrite.service import records as record_service
-from underwrite.service.records import RecordError
+from mapae.cli import records
+from mapae.instrument.ingest.schema import SchemaConfigurationError
+from mapae.service import records as record_service
+from mapae.service.records import RecordError
 
 ROOT = repo_root(Path(__file__).resolve())
 FIXTURES = ROOT / "fixtures/examples/records"
@@ -573,7 +573,7 @@ def test_distinct_cli_processes_share_record_capacity_lock(tmp_path: Path) -> No
 
     def save(spec: Path) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
-            [sys.executable, "-m", "underwrite.cli.main", "records", *_save_args(root, spec)],
+            [sys.executable, "-m", "mapae.cli.main", "records", *_save_args(root, spec)],
             cwd=ROOT,
             capture_output=True,
             text=True,
@@ -777,7 +777,7 @@ def test_schema_configuration_failure_is_typed(
 
 
 def test_cli_error_mapping_matches_every_contract_branch() -> None:
-    from underwrite.error_contract.registry import RECORD_PROJECTIONS
+    from mapae.error_contract.registry import RECORD_PROJECTIONS
 
     compiled = _validator("record_error.v1")
     contract = json.loads((ROOT / "contracts/record_error.v1.schema.json").read_bytes())
@@ -791,7 +791,7 @@ def test_cli_error_mapping_matches_every_contract_branch() -> None:
 
 
 def _read_json_args(tmp_path: Path, raw: bytes) -> tuple[list[str], Path]:
-    from underwrite.service.records import save_record
+    from mapae.service.records import save_record
 
     root, spec_path, source = _inputs(tmp_path)
     source.write_bytes(raw)
@@ -849,7 +849,7 @@ def test_manifest_validator_bug_remains_internal_error(
     command: str,
     exception: type[Exception],
 ) -> None:
-    from underwrite.service import _record_format
+    from mapae.service import _record_format
 
     args, root = _read_json_args(tmp_path, b"{}")
     path = root / "records/synthetic.capture-001/manifest.json"
@@ -881,7 +881,7 @@ def test_manifest_validator_bug_remains_internal_error(
 def test_read_json_accepts_all_admitted_values_and_always_emits_json(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], raw: bytes, value: object
 ) -> None:
-    from underwrite.service.records import read_record
+    from mapae.service.records import read_record
 
     args, root = _read_json_args(tmp_path, raw)
     assert records.main(args) == 0
@@ -1063,7 +1063,7 @@ def test_read_json_keeps_one_mib_bound_despite_larger_explicit_byte_reads(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    from underwrite.service.records import RECORD_READ_MAX_BYTES, read_record_file
+    from mapae.service.records import RECORD_READ_MAX_BYTES, read_record_file
 
     raw = b'"' + b"x" * RECORD_READ_MAX_BYTES + b'"'
     args, root = _read_json_args(tmp_path, raw)

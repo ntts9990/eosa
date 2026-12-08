@@ -10,29 +10,29 @@ from typing import Any, cast
 import pytest
 from _repo_paths import repo_root
 from jsonschema.exceptions import ValidationError
-from underwrite_core.canonical import content_digest, digest_bytes
+from mapae_core.canonical import content_digest, digest_bytes
 
-from underwrite.cli import record_capture, record_deepeval_bound
-from underwrite.cli.evidence import EvidenceError
-from underwrite.cli.main import main
-from underwrite.instrument.evidence.deepeval_binding import (
+from mapae.cli import record_capture, record_deepeval_bound
+from mapae.cli.evidence import EvidenceError
+from mapae.cli.main import main
+from mapae.instrument.evidence.deepeval_binding import (
     DeepevalBindingError,
     bind_deepeval_accounting_auto,
 )
-from underwrite.instrument.ingest import deepeval_binding as binding_adapter
-from underwrite.instrument.ingest.deepeval_accounting import (
+from mapae.instrument.ingest import deepeval_binding as binding_adapter
+from mapae.instrument.ingest.deepeval_accounting import (
     audit_deepeval_bytes,
     audit_deepeval_file,
 )
-from underwrite.instrument.ingest.deepeval_binding import (
+from mapae.instrument.ingest.deepeval_binding import (
     PACK_MAX_BYTES,
     audit_deepeval_bound_bytes,
     audit_deepeval_bound_file,
     decode_validate_pack_bytes,
 )
-from underwrite.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
-from underwrite.service import records
-from underwrite.service.records import read_record_file, verify_record
+from mapae.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
+from mapae.service import records
+from mapae.service.records import read_record_file, verify_record
 
 ROOT = repo_root(Path(__file__).resolve())
 ERROR_EXIT = 2

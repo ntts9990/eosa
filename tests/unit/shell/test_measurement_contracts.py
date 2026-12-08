@@ -44,12 +44,12 @@ def test_error_contract_is_finite_and_never_echoes_arbitrary_diagnostics() -> No
 
 
 def test_current_event_contract_assets_and_policy_required_fields() -> None:
-    from underwrite.cli.measure import measurement_validators
+    from mapae.cli.measure import measurement_validators
 
     current = ("measurement_semantics.v1", "measurement_policy.v3", "read.v2")
     for name in current:
         Draft202012Validator.check_schema(_schema(name))
-        assert (ROOT / "src/underwrite/_contracts" / f"{name}.schema.json").read_bytes() == (
+        assert (ROOT / "src/mapae/_contracts" / f"{name}.schema.json").read_bytes() == (
             ROOT / "contracts" / f"{name}.schema.json"
         ).read_bytes()
     _, validator = measurement_validators()
@@ -65,7 +65,7 @@ def test_current_event_contract_assets_and_policy_required_fields() -> None:
 
 
 def test_current_event_policy_nested_objects_are_closed() -> None:
-    from underwrite.cli.measure import measurement_validators
+    from mapae.cli.measure import measurement_validators
 
     _, validator = measurement_validators()
     original = json.loads((ROOT / "fixtures/examples/event-measurement/policy.json").read_bytes())

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:paired_review_context.v1",
+  "$id": "urn:mapae:contract:paired_review_context.v1",
   "title": "paired_review_context.v1",
   "description": "Declared treatment and invariant conditions bound to paired binary evidence inputs.",
   "type": "object",

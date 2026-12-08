@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:cross_artifact_readiness.v1",
+  "$id": "urn:mapae:contract:cross_artifact_readiness.v1",
   "title": "cross_artifact_readiness.v1",
   "description": "Source metadata readiness for cross-artifact review; no case correspondence, improvement, provenance, or approval decision.",
   "type": "object",

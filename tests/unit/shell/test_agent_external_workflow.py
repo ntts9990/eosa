@@ -10,7 +10,7 @@ from typing import Any
 
 from _repo_paths import repo_root
 from jsonschema import Draft202012Validator
-from underwrite_core.canonical import digest_bytes
+from mapae_core.canonical import digest_bytes
 
 ROOT = repo_root(Path(__file__).resolve())
 EXPORT = ROOT / "fixtures/golden/external/promptfoo/results.json"
@@ -23,7 +23,7 @@ def test_promptfoo_ingest_does_not_imply_measurable_profile(tmp_path: Path) -> N
         [
             sys.executable,
             "-m",
-            "underwrite.cli.main",
+            "mapae.cli.main",
             "ingest",
             "--format",
             "promptfoo.eval-output",
@@ -53,7 +53,7 @@ def test_promptfoo_ingest_does_not_imply_measurable_profile(tmp_path: Path) -> N
         [
             sys.executable,
             "-m",
-            "underwrite.cli.main",
+            "mapae.cli.main",
             "measure",
             "--observation",
             str(path),

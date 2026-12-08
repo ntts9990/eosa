@@ -10,17 +10,17 @@ from typing import Any, cast
 import pytest
 from _repo_paths import repo_root
 from jsonschema.exceptions import ValidationError
-from underwrite_core.canonical import canonical_bytes, digest_bytes
+from mapae_core.canonical import canonical_bytes, digest_bytes
 
-from underwrite.cli import record_capture
-from underwrite.cli import record_langfuse as command
-from underwrite.cli.main import main
-from underwrite.instrument.ingest.langfuse_accounting import (
+from mapae.cli import record_capture
+from mapae.cli import record_langfuse as command
+from mapae.cli.main import main
+from mapae.instrument.ingest.langfuse_accounting import (
     audit_langfuse_row_index_files,
     output_schema,
 )
-from underwrite.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
-from underwrite.service.records import RecordError, read_record, read_record_file, verify_record
+from mapae.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
+from mapae.service.records import RecordError, read_record, read_record_file, verify_record
 
 ERROR_EXIT = 2
 STORAGE_EXIT = 3
