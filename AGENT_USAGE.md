@@ -33,7 +33,8 @@ does not. Use help-based discovery with any installed version. Capability
 availability is not evidence that an arbitrary export satisfies a profile.
 
 The current checkout includes an optional client-started local stdio MCP command,
-`mapae-mcp`. `mapae_capabilities` returns the same `capabilities.v1`
+`mapae-mcp`; `mapae-mcp --help` and `--version` print usage or the version and
+exit without serving. `mapae_capabilities` returns the same `capabilities.v1`
 result as `mapae capabilities --json`. For local common-result files,
 `mapae_inspect_result_v1` and `mapae_inspect_result_v2` return the
 same structural summary as `mapae inspect-result FILE --json` for their

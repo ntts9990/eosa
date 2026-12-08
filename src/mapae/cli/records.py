@@ -179,7 +179,8 @@ def configure(parser: argparse.ArgumentParser) -> None:
     from mapae.cli import record_cross_artifact
 
     cross_artifact = commands.add_parser(
-        "review-artifacts", help="Review and retain strict owner-mapped C55 and Promptfoo inputs."
+        "review-artifacts",
+        help="Review and retain strict owner-mapped Goppi exchange and Promptfoo inputs.",
     )
     record_cross_artifact.configure(cross_artifact)
 

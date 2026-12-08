@@ -879,6 +879,23 @@ def serve(reader: BinaryIO, writer: BinaryIO) -> None:
             writer.flush()
 
 
-def main() -> int:
+USAGE = """usage: mapae-mcp [--help | --version]
+
+Read-only MCP server for mapae CLI results. An MCP client starts it and exchanges
+JSON-RPC lines over standard input and output until standard input closes.
+"""
+
+
+def main(argv: list[str] | None = None) -> int:
+    arguments = sys.argv[1:] if argv is None else argv
+    if arguments in (["--help"], ["-h"]):
+        sys.stdout.write(USAGE)
+        return 0
+    if arguments == ["--version"]:
+        sys.stdout.write(f"mapae-mcp {version('mapae')}\n")
+        return 0
+    if arguments:
+        sys.stderr.write(USAGE)
+        return 2
     serve(sys.stdin.buffer, sys.stdout.buffer)
     return 0

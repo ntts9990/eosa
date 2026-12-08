@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import sys
 from collections.abc import Callable
+from importlib.metadata import version
 from pathlib import Path
 
 from mapae.acceptance import claims as acceptance_claims
@@ -239,7 +240,7 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
     ),
     CommandDescriptor(
         "review-artifacts",
-        "Align selected Goppi C55 and Promptfoo source claims under an optional owner case map.",
+        "Align Goppi exchange and Promptfoo source claims under an optional owner case map.",
         review_artifacts.configure,
         (
             profile(
@@ -779,6 +780,7 @@ def build_parser() -> argparse.ArgumentParser:
             "and what to check next."
         ),
     )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {version('mapae')}")
     subparsers = parser.add_subparsers(dest="command", required=True)
     for descriptor in COMMAND_DESCRIPTORS:
         child = subparsers.add_parser(

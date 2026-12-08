@@ -14,6 +14,10 @@
 - Includes the result-contract changes made after underwrite 0.2.0; see the
   [migration guide](MIGRATION.md#from-underwrite-to-mapae). `underwrite` 0.2.0
   stays published unchanged.
+- `mapae --version` and `mapae-mcp --version` print the installed version.
+  `mapae-mcp --help` prints a short usage note and exits without serving; other
+  arguments to `mapae-mcp` are usage errors (exit 2), and starting it with no
+  arguments serves stdio as before.
 
 ## 0.2.0
 
