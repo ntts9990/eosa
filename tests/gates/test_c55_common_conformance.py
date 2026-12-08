@@ -121,22 +121,18 @@ def test_pinned_public_members_have_exact_bytes() -> None:
         assert _identity_matches(name, (FIXTURE / name).read_bytes()), name
 
 
-def test_only_the_declared_member_was_replaced_and_source_members_agree() -> None:
-    """A local replacement is explicit; the untouched Goppi members still name its source."""
+def test_every_member_is_source_bytes_named_by_the_source_manifest() -> None:
+    """No member is replaced locally, so Goppi's own listings name the pinned bytes."""
     pins = _document("pins.json")["members"]
-    replaced = {name for name, pin in pins.items() if pin["origin"] == "local_replacement"}
-    assert replaced == {"ume1-schema.json"}
-    assert {pin["origin"] for pin in pins.values()} == {"source_commit", "local_replacement"}
-    replacement = pins["ume1-schema.json"]
-    source = (replacement["source_bytes"], replacement["source_sha256"])
-    assert source != (replacement["bytes"], replacement["sha256"])
+    for name, pin in pins.items():
+        assert (sorted(pin), pin["origin"]) == (["bytes", "origin", "sha256"], "source_commit"), (
+            name
+        )
     manifest = {item["path"]: item for item in _document("manifest.json")["files"]}
     assert tuple(manifest) == MEMBERS[:-1]
     for name, item in manifest.items():
-        listed = (item["bytes"], item["sha256"])
-        pin = pins[name]
-        assert listed == (source if name in replaced else (pin["bytes"], pin["sha256"])), name
-    assert _document("schema.json")["ume1"]["sha256"] == replacement["source_sha256"]
+        assert (item["bytes"], item["sha256"]) == (pins[name]["bytes"], pins[name]["sha256"]), name
+    assert _document("schema.json")["ume1"]["sha256"] == pins["ume1-schema.json"]["sha256"]
 
 
 def test_selected_result_obeys_installed_contract_and_c55_source_meanings() -> None:

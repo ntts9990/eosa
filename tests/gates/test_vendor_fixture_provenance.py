@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import shutil
 from pathlib import Path
 from typing import cast
@@ -21,6 +22,16 @@ from eosa.instrument.ingest.transport import Ingestor
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT_PATH = REPO_ROOT / "scripts" / "external_manifest.py"
 EXTERNAL = REPO_ROOT / "fixtures/golden/external"
+PINNED_FIXTURE_ROOTS = (REPO_ROOT / "fixtures", REPO_ROOT / "tests/fixtures")
+PINNED_SOURCE_FIXTURES = frozenset(
+    {
+        "fixtures/conformance/goppi-c55-common",
+        "fixtures/conformance/goppi-trajectory",
+        "tests/fixtures/goppi-trajectory-pi15",
+    }
+)
+SOURCE_COMMIT_LINE = re.compile(r"^Source commit: `([0-9a-f]{40})`$", re.MULTILINE)
+GOPPI_COMMIT_LINK = re.compile(r"github\.com/ntts9990/goppi/commit/([0-9a-f]{40})")
 RECORD_KEYS = frozenset({"source_record", "capture_kind", "tool", "files", "recipe"})
 
 external_manifest = load_module_from_path("external_manifest", SCRIPT_PATH)
@@ -163,3 +174,90 @@ def test_matrix_cannot_pass_with_a_missing_or_altered_capture(tmp_path: Path, fa
         assert {(entry["format"], entry["version"]) for entry in derived} != set(
             formats.external_codecs()
         )
+
+
+def _pinned_source_fixtures() -> list[Path]:
+    """Every fixture directory whose pins.json names the producer commit it was copied from."""
+    return sorted(
+        path.parent
+        for root in PINNED_FIXTURE_ROOTS
+        for path in root.rglob("pins.json")
+        if "source_commit" in json.loads(path.read_bytes())
+    )
+
+
+def source_commit_problems(fixture: Path) -> list[str]:
+    """SOURCE.md must declare, and link only to, the commit that pins.json records."""
+    pinned = json.loads((fixture / "pins.json").read_bytes())["source_commit"]
+    source = fixture / "SOURCE.md"
+    if not source.is_file():
+        return ["SOURCE.md is missing"]
+    text = source.read_text(encoding="utf-8")
+    problems: list[str] = []
+    declared = SOURCE_COMMIT_LINE.findall(text)
+    if declared != [pinned]:
+        problems.append(f"SOURCE.md declares source commit {declared}, pins.json has {pinned}")
+    linked = sorted(set(GOPPI_COMMIT_LINK.findall(text)) - {pinned})
+    if linked:
+        problems.append(f"SOURCE.md links other source commits {linked}, pins.json has {pinned}")
+    return problems
+
+
+def test_every_pinned_fixture_source_names_the_pinned_commit() -> None:
+    fixtures = _pinned_source_fixtures()
+    assert {path.relative_to(REPO_ROOT).as_posix() for path in fixtures} == PINNED_SOURCE_FIXTURES
+    for fixture in fixtures:
+        assert source_commit_problems(fixture) == [], fixture
+
+
+def _pin_other_commit(fixture: Path) -> tuple[str, ...]:
+    pins_path = fixture / "pins.json"
+    pins = json.loads(pins_path.read_bytes())
+    pins["source_commit"] = "0" * 40
+    pins_path.write_text(json.dumps(pins), encoding="utf-8")
+    # The old commit is now both the declared commit and a linked commit other than the pin.
+    return ("declares source commit", "links other source commits")
+
+
+def _declare_other_commit(fixture: Path) -> tuple[str, ...]:
+    source = fixture / "SOURCE.md"
+    text = SOURCE_COMMIT_LINE.sub("Source commit: `" + "0" * 40 + "`", source.read_text("utf-8"))
+    source.write_text(text, encoding="utf-8")
+    return ("declares source commit",)
+
+
+def _drop_declaration(fixture: Path) -> tuple[str, ...]:
+    source = fixture / "SOURCE.md"
+    source.write_text(SOURCE_COMMIT_LINE.sub("", source.read_text("utf-8")), encoding="utf-8")
+    return ("declares source commit []",)
+
+
+def _link_other_commit(fixture: Path) -> tuple[str, ...]:
+    source = fixture / "SOURCE.md"
+    link = "https://github.com/ntts9990/goppi/commit/" + "0" * 40
+    source.write_text(source.read_text("utf-8") + f"\nEarlier: {link}\n", encoding="utf-8")
+    return ("links other source commits",)
+
+
+SOURCE_COMMIT_FAULTS = {
+    "pin_other_commit": _pin_other_commit,
+    "declare_other_commit": _declare_other_commit,
+    "drop_declaration": _drop_declaration,
+    "link_other_commit": _link_other_commit,
+}
+
+
+@pytest.mark.parametrize("fault", sorted(SOURCE_COMMIT_FAULTS))
+def test_source_commit_check_fails_when_source_and_pins_disagree(
+    tmp_path: Path, fault: str
+) -> None:
+    fixture = tmp_path / "goppi-c55-common"
+    shutil.copytree(REPO_ROOT / "fixtures/conformance/goppi-c55-common", fixture)
+    assert source_commit_problems(fixture) == []
+    expected = SOURCE_COMMIT_FAULTS[fault](fixture)
+    problems = source_commit_problems(fixture)
+    assert len(problems) == len(expected), (fault, problems)
+    assert all(text in problem for text, problem in zip(expected, problems, strict=True)), (
+        fault,
+        problems,
+    )

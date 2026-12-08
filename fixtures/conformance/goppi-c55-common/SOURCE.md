@@ -1,13 +1,16 @@
 # Synthetic Goppi C55 common-result fixture
 
+Source commit: `8fb1e41f7dfcb7ac76cc6d15c430f6923d306808`
+
 The five exchange members in this directory are byte-for-byte copies of Goppi
 commit
-[`df9fb6b8e84059f855ba59e1684a717dc1edaf73`](https://github.com/ntts9990/goppi/commit/df9fb6b8e84059f855ba59e1684a717dc1edaf73),
+[`8fb1e41f7dfcb7ac76cc6d15c430f6923d306808`](https://github.com/ntts9990/goppi/commit/8fb1e41f7dfcb7ac76cc6d15c430f6923d306808),
 directory `fixtures/conformance/operator-answer-exchange/`, recorded in
-`pins.json`. That commit merged [PR #376](https://github.com/ntts9990/goppi/pull/376)
-into a Goppi integration branch; it is not yet on Goppi main. The members were
-first captured from Goppi commit `0da07b7a2b032a345b0bd9aa3ec526f3c4d15663` and
-later pinned at Goppi main commit `ff037e517830dec3a311ac652a52cd3ca3ad0140`.
+`pins.json`. That commit is the Goppi 0.0.2 release candidate (maintainer
+decision, 2026-12-08); its public snapshot has tree digest
+`sha256:d5b3e1a87af8396ae3d530faebe942719789267e3406c5b69d93ce9f004eee25`. The
+members were rebuilt from that snapshot's `snapshot.input.json` with Goppi's
+exchange profile builder, and the rebuilt bytes equal the committed Goppi files.
 The source repository is currently private, so anonymous readers cannot open these
 upstream links or independently rebuild this fixture; the pinned bytes are
 self-contained for consumer regression. `pins.json` records each member's
@@ -16,19 +19,15 @@ answer, integrity key, or private verifier material is included. The Goppi sourc
 README describes its attribution and test scope.
 
 Goppi exports
-[`contracts/evidence_result.v1.schema.json`](https://github.com/ntts9990/eosa/blob/14f7257a74c303ce50991f0af1be636b35203abb/contracts/evidence_result.v1.schema.json)
-from this repository's commit `14f7257a74c303ce50991f0af1be636b35203abb` as
-`ume1-schema.json`. That copy predates the `urn:eosa:contract:` contract IDs, so
-`ume1-schema.json` is replaced here with this repository's current
-`contracts/evidence_result.v1.schema.json`, an Apache-2.0 schema whose `$id` is
-`urn:eosa:contract:evidence_result.v1`. `pins.json` records its new hash and
-length, marks it `"origin": "local_replacement"`, and keeps the replaced Goppi
-copy's length and hash as `source_bytes` and `source_sha256`. The other four
-members are unchanged Goppi bytes (`"origin": "source_commit"`), so the
-`ume1-schema.json` hash inside `schema.json` and `manifest.json` still names the
-Goppi copy; the gate checks that they agree with `source_sha256` and that
-`ume1-schema.json` equals this repository's current contract file. Pin the fixture
-again once Goppi exports the schema with the current contract ID.
+[`contracts/evidence_result.v1.schema.json`](https://github.com/ntts9990/eosa/blob/36f6ace6d9cf2c2a278feb0cf56b26fb42c90b6a/contracts/evidence_result.v1.schema.json)
+from this repository's commit `36f6ace6d9cf2c2a278feb0cf56b26fb42c90b6a` as
+`ume1-schema.json`, an Apache-2.0 schema whose `$id` is
+`urn:eosa:contract:evidence_result.v1`. Every member in `pins.json` therefore
+has `"origin": "source_commit"`, and no member is replaced locally. The gate
+checks that the `ume1-schema.json` and member hashes named inside `schema.json`
+and `manifest.json` match the pinned bytes, that `ume1-schema.json` equals
+this repository's current contract file, and that the source commit above equals
+`pins.json`'s `source_commit`.
 
 This repository's gate checks the selected common-result file against its installed
 schema and item invariants, the source assessment byte hash, and the seven ordered
