@@ -26,6 +26,9 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "fixtures/conformance/goppi-trajectory"
 FIXTURE_V2 = ROOT / "fixtures/conformance/goppi-execution-v2"
 DEADLINE_SECONDS = 180.0
+# Node.js major versions Goppi 0.0.2 supports (its package.json engines); development uses 26.
+SUPPORTED_NODE_MAJORS = frozenset({24, 26})
+NODE_VERSION = re.compile(r"v([0-9]+)\.[0-9]+\.[0-9]+")
 STDOUT_MAX_BYTES = 1024 * 1024
 STDERR_MAX_BYTES = 256 * 1024
 POPULATIONS = {
@@ -1482,7 +1485,7 @@ def accept(args: argparse.Namespace, summary: dict[str, Any]) -> None:
         version = run([str(node), "--version"], work, env)
         node_version = version.stdout.decode().strip()
         require(
-            version.returncode == 0 and node_version.startswith("v24."),
+            version.returncode == 0 and node_version_supported(node_version),
             "NODE_VERSION_UNSUPPORTED",
             "/node_executable",
         )
@@ -1509,6 +1512,12 @@ def expected_sha256(value: str) -> str:
     return value
 
 
+def node_version_supported(text: str) -> bool:
+    """Accept only an exact `node --version` line whose major version Goppi supports."""
+    match = NODE_VERSION.fullmatch(text)
+    return match is not None and int(match.group(1)) in SUPPORTED_NODE_MAJORS
+
+
 def parser() -> argparse.ArgumentParser:
     result = argparse.ArgumentParser(description=__doc__)
     result.add_argument("--goppi-tarball", required=True, type=Path)
@@ -1520,7 +1529,9 @@ def parser() -> argparse.ArgumentParser:
     )
     result.add_argument("--eosa-wheel", required=True, type=Path)
     result.add_argument("--eosa-core-wheel", required=True, type=Path)
-    result.add_argument("--node", required=True, type=Path, help="explicit Node 24 executable")
+    result.add_argument(
+        "--node", required=True, type=Path, help="explicit Node 24 or 26 executable"
+    )
     result.add_argument("--report", type=Path, help="optional JSON summary path")
     return result
 

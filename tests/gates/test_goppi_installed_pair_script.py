@@ -1043,3 +1043,24 @@ def test_installed_files_are_verified_again_after_the_checks(
         "GOPPI_CLI_CHANGED_DURING_CHECKS",
         "verification",
     )
+
+
+@pytest.mark.parametrize(
+    ("text", "supported"),
+    [
+        ("v24.20.0", True),
+        ("v26.14.0", True),
+        ("v22.19.0", False),
+        ("v25.8.1", False),
+        ("v27.0.0", False),
+        ("v240.0.0", False),
+        ("v2.6.0", False),
+        ("26.14.0", False),
+        ("v26.14", False),
+        ("v26.14.0-nightly", False),
+        ("", False),
+    ],
+)
+def test_node_version_accepts_only_goppi_supported_majors(text: str, supported: bool) -> None:
+    assert check.SUPPORTED_NODE_MAJORS == frozenset({24, 26})
+    assert check.node_version_supported(text) is supported
