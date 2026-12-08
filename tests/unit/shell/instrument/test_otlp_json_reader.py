@@ -10,14 +10,14 @@ import pytest
 from _external_formats import ingestor, receive, without
 from _repo_paths import repo_root
 
-from mapae.instrument.ingest.codecs.otlp_json import (
+from eosa.instrument.ingest.codecs.otlp_json import (
     CODECS,
     GEN_AI_ATTRIBUTE_KEYS,
     OtlpJsonPayloadError,
     read_traces,
 )
-from mapae.instrument.ingest.project import Source
-from mapae.instrument.ingest.transport import Ingestor, UnsupportedFormat
+from eosa.instrument.ingest.project import Source
+from eosa.instrument.ingest.transport import Ingestor, UnsupportedFormat
 
 FORMAT = "otlp-json.traces"
 VERSION = "0.160.0"

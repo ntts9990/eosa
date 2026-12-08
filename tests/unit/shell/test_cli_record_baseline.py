@@ -8,15 +8,15 @@ from typing import Any, cast
 
 import pytest
 from _baseline_exchange import build_baseline_exchange, build_pi13_v2_exchange
-from mapae_core.canonical import canonical_bytes, digest_bytes
+from eosa_core.canonical import canonical_bytes, digest_bytes
 
-from mapae.cli import record_baseline
-from mapae.cli.main import main
-from mapae.instrument.evidence.goppi_baseline import FILES
-from mapae.instrument.ingest import goppi_baseline
-from mapae.instrument.ingest.local_capture import RootReader
-from mapae.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
-from mapae.service import records
+from eosa.cli import record_baseline
+from eosa.cli.main import main
+from eosa.instrument.evidence.goppi_baseline import FILES
+from eosa.instrument.ingest import goppi_baseline
+from eosa.instrument.ingest.local_capture import RootReader
+from eosa.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
+from eosa.service import records
 
 PRIVATE = "PRIVATE_BASELINE_ANSWER"
 FILE_COUNT = 7
@@ -304,7 +304,7 @@ def test_post_publication_failure_returns_known_identity(
         del root, identifier
         raise OSError("private text")
 
-    from mapae.cli import record_capture
+    from eosa.cli import record_capture
 
     monkeypatch.setattr(record_capture, "verify_record", fail)
     code, report, stdout, _ = _invoke(exchange, store, capsys)
@@ -326,7 +326,7 @@ def test_storage_failure_with_unknown_identity_requires_inspection_before_retry(
 ) -> None:
     exchange, store = tmp_path / "exchange", tmp_path / "store"
     _exchange(exchange)
-    from mapae.cli import record_capture
+    from eosa.cli import record_capture
 
     original = record_capture.save_captured_record
 

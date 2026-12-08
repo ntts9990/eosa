@@ -24,13 +24,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, cast
 
+from eosa_core.canonical import CanonicalizationError, canonical_bytes, digest_bytes
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
-from mapae_core.canonical import CanonicalizationError, canonical_bytes, digest_bytes
 
-from mapae._contract_id import is_contract_urn
-from mapae._json import DecodeError, decode_json
-from mapae.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
+from eosa._contract_id import is_contract_urn
+from eosa._json import DecodeError, decode_json
+from eosa.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
 from scripts import assemble_agent_surface_trial_v2 as blind
 from scripts import evaluate_agent_surface_v2 as evaluation
 from scripts import verify_agent_surface_execution_v2 as execution

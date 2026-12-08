@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:mapae:contract:promptfoo_accounting.v2",
+  "$id": "urn:eosa:contract:promptfoo_accounting.v2",
   "title": "promptfoo_accounting.v2",
   "description": "Selected Promptfoo SummaryV3 row-count agreement. Producer version is only a source declaration; unconsumed fields and populations are not analyzed.",
   "type": "object",

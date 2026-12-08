@@ -9,11 +9,11 @@ from typing import Any
 
 import pytest
 from _repo_paths import repo_root
-from mapae_core.canonical import content_digest, tagged_digest
+from eosa_core.canonical import content_digest, tagged_digest
 
-from mapae.acceptance import incident as inc
-from mapae.acceptance.incident import IncidentInputError, extend_eval_set, regression_case
-from mapae.instrument.evidence.split import assign_split
+from eosa.acceptance import incident as inc
+from eosa.acceptance.incident import IncidentInputError, extend_eval_set, regression_case
+from eosa.instrument.evidence.split import assign_split
 
 ROOT = repo_root(Path(__file__))
 RAW_HASH = "sha256:" + "c" * 64

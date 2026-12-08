@@ -6,11 +6,11 @@ from copy import deepcopy
 from typing import Any, cast
 
 import pytest
-from mapae_core.canonical import content_digest
+from eosa_core.canonical import content_digest
 
-from mapae.instrument.evidence import paired_review
-from mapae.instrument.evidence.paired_binary import evaluate_paired_binary
-from mapae.instrument.evidence.paired_review import (
+from eosa.instrument.evidence import paired_review
+from eosa.instrument.evidence.paired_binary import evaluate_paired_binary
+from eosa.instrument.evidence.paired_review import (
     PairedReviewError,
     evaluate_paired_review,
     review_paired_evidence,

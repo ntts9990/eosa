@@ -10,12 +10,12 @@ import pytest
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
 
-from mapae.instrument.ingest import release
-from mapae.instrument.ingest.release_bindings import FIELDS, MAX_IDENTITY_LENGTH
+from eosa.instrument.ingest import release
+from eosa.instrument.ingest.release_bindings import FIELDS, MAX_IDENTITY_LENGTH
 
 ROOT = Path(__file__).resolve().parents[3]
 # The packaged path, so a contract dropped from the package fails here too.
-PACKAGED = ROOT / "src/mapae/_contracts"
+PACKAGED = ROOT / "src/eosa/_contracts"
 HASH = "sha256:" + "a" * 64
 LIMITATIONS = [
     "SOURCE_CLAIMS_UNVERIFIED",

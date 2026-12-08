@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:mapae:contract:measurement_policy.v3",
+  "$id": "urn:eosa:contract:measurement_policy.v3",
   "title": "measurement_policy.v3",
   "description": "Closed representation. Shared pure owners additionally enforce semantic and cross-field invariants.",
   "type": "object",

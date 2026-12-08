@@ -5,8 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from mapae.instrument.ingest.cross_artifact import READINESS_LIMITATIONS
-from mapae.instrument.ingest.schema import packaged_validator
+from eosa.instrument.ingest.cross_artifact import READINESS_LIMITATIONS
+from eosa.instrument.ingest.schema import packaged_validator
 from scripts import build_cross_artifact_readiness_summary as builder
 
 ROOT = Path(__file__).parents[2]
@@ -14,7 +14,7 @@ ROOT = Path(__file__).parents[2]
 
 def test_readiness_summary_contract_is_generated_installed_and_owner_derived() -> None:
     authored = builder.TARGET
-    packaged = ROOT / "src/mapae/_contracts" / authored.name
+    packaged = ROOT / "src/eosa/_contracts" / authored.name
     expected = (json.dumps(builder.build_schema(), ensure_ascii=False, indent=2) + "\n").encode()
     assert authored.read_bytes() == expected
     assert packaged.resolve() == authored.resolve()

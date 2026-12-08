@@ -18,11 +18,11 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any, cast
 
-from mapae_core.canonical import CanonicalizationError, canonical_bytes, digest_bytes
+from eosa_core.canonical import CanonicalizationError, canonical_bytes, digest_bytes
 
-from mapae._json import DecodeError, decode_json
-from mapae._model_json_text import has_text_controls
-from mapae.cli.evidence import EvidenceError
+from eosa._json import DecodeError, decode_json
+from eosa._model_json_text import has_text_controls
+from eosa.cli.evidence import EvidenceError
 from scripts import evaluate_agent_surface_v2 as evaluation
 from scripts._agent_surface_eval_fileio import read_relative
 

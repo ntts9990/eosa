@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:mapae:contract:cross_artifact_record.v1",
+  "$id": "urn:eosa:contract:cross_artifact_record.v1",
   "title": "cross_artifact_record.v1",
   "description": "Four captured inputs and a mapped descriptive cross-artifact review. Stored-byte integrity does not authenticate producers or authorize approval. Runtime owns equality between captured hashes and report identities, and between published and verified record identities.",
   "type": "object",

@@ -9,30 +9,30 @@ from typing import Any, cast
 
 import pytest
 from _repo_paths import repo_root
+from eosa_core.canonical import content_digest, digest_bytes
 from jsonschema.exceptions import ValidationError
-from mapae_core.canonical import content_digest, digest_bytes
 
-from mapae.cli import record_capture, record_deepeval_bound
-from mapae.cli.evidence import EvidenceError
-from mapae.cli.main import main
-from mapae.instrument.evidence.deepeval_binding import (
+from eosa.cli import record_capture, record_deepeval_bound
+from eosa.cli.evidence import EvidenceError
+from eosa.cli.main import main
+from eosa.instrument.evidence.deepeval_binding import (
     DeepevalBindingError,
     bind_deepeval_accounting_auto,
 )
-from mapae.instrument.ingest import deepeval_binding as binding_adapter
-from mapae.instrument.ingest.deepeval_accounting import (
+from eosa.instrument.ingest import deepeval_binding as binding_adapter
+from eosa.instrument.ingest.deepeval_accounting import (
     audit_deepeval_bytes,
     audit_deepeval_file,
 )
-from mapae.instrument.ingest.deepeval_binding import (
+from eosa.instrument.ingest.deepeval_binding import (
     PACK_MAX_BYTES,
     audit_deepeval_bound_bytes,
     audit_deepeval_bound_file,
     decode_validate_pack_bytes,
 )
-from mapae.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
-from mapae.service import records
-from mapae.service.records import read_record_file, verify_record
+from eosa.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
+from eosa.service import records
+from eosa.service.records import read_record_file, verify_record
 
 ROOT = repo_root(Path(__file__).resolve())
 ERROR_EXIT = 2

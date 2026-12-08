@@ -6,7 +6,7 @@ from copy import deepcopy
 
 import pytest
 
-from mapae.instrument.evidence.declarations import DeclarationError, compare_declarations
+from eosa.instrument.evidence.declarations import DeclarationError, compare_declarations
 
 
 def _conditions() -> dict[str, object]:

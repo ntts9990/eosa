@@ -18,23 +18,23 @@ _STDLIB = set(sys.stdlib_module_names)
 
 
 # agent-assurance-app-plan.md §3.1). Each app package may depend on stdlib,
-# mapae_core, and its pure siblings, but never on the shell layer.
-_CORE_DIR = REPO_ROOT / "packages" / "mapae-core" / "src" / "mapae_core"
+# eosa_core, and its pure siblings, but never on the shell layer.
+_CORE_DIR = REPO_ROOT / "packages" / "eosa-core" / "src" / "eosa_core"
 _PURE_APP_DIRS = {
-    "mapae.instrument.evidence": REPO_ROOT / "src/mapae/instrument/evidence",
-    "mapae.measurement": REPO_ROOT / "src/mapae/measurement",
-    "mapae.acceptance": REPO_ROOT / "src/mapae/acceptance",
-    "mapae.adjudication": REPO_ROOT / "src/mapae/adjudication",
-    "mapae.measurement_contract": REPO_ROOT / "src/mapae/measurement_contract",
-    "mapae.error_contract": REPO_ROOT / "src/mapae/error_contract",
+    "eosa.instrument.evidence": REPO_ROOT / "src/eosa/instrument/evidence",
+    "eosa.measurement": REPO_ROOT / "src/eosa/measurement",
+    "eosa.acceptance": REPO_ROOT / "src/eosa/acceptance",
+    "eosa.adjudication": REPO_ROOT / "src/eosa/adjudication",
+    "eosa.measurement_contract": REPO_ROOT / "src/eosa/measurement_contract",
+    "eosa.error_contract": REPO_ROOT / "src/eosa/error_contract",
 }
 _PURE_APP_PREFIXES = tuple(_PURE_APP_DIRS.keys())
-_PURE_APP_ALLOWED_PREFIXES = ("mapae_core", *_PURE_APP_PREFIXES)
+_PURE_APP_ALLOWED_PREFIXES = ("eosa_core", *_PURE_APP_PREFIXES)
 
-_CORE_PURITY_TEST_PATH = REPO_ROOT / "packages" / "mapae-core" / "tests" / "test_purity.py"
+_CORE_PURITY_TEST_PATH = REPO_ROOT / "packages" / "eosa-core" / "tests" / "test_purity.py"
 # Attribute access: clock/env. Bare names: open(...), socket, subprocess,
 # random. Identical to
-# packages/mapae-core/tests/test_purity.py's sets of the same name --
+# packages/eosa-core/tests/test_purity.py's sets of the same name --
 # test_purity_forbidden_sets_match_core_purity_gate below binds the two.
 _FORBIDDEN_ATTRS = {"now", "today", "time", "monotonic", "environ"}
 _FORBIDDEN_NAMES = {"open", "socket", "subprocess", "random"}
@@ -53,7 +53,7 @@ def _population_gate(count: int, *, now: str) -> None:
 
 def _assert_pure_package_population(prefix: str, directory: Path) -> None:
     assert directory.is_dir(), f"{prefix} package directory is missing"
-    if prefix != "mapae.adjudication":
+    if prefix != "eosa.adjudication":
         _population_gate(_count_real_modules(directory), now=date.today().isoformat())
 
 
@@ -100,11 +100,11 @@ def test_importlinter_config_declares_no_import_exceptions() -> None:
 
 
 def test_adjudication_is_in_ast_purity_gate_population() -> None:
-    assert "mapae.adjudication" in _PURE_APP_DIRS
+    assert "eosa.adjudication" in _PURE_APP_DIRS
 
 
 def test_core_package_has_no_third_party_imports() -> None:
-    violations = find_disallowed_imports(_CORE_DIR, allowed_prefixes=("mapae_core",))
+    violations = find_disallowed_imports(_CORE_DIR, allowed_prefixes=("eosa_core",))
     assert violations == []
 
 
@@ -180,7 +180,7 @@ def test_pure_app_package_avoids_wallclock_and_io(prefix: str) -> None:
 
 def test_purity_forbidden_sets_match_core_purity_gate() -> None:
     """`_FORBIDDEN_ATTRS`/`_FORBIDDEN_NAMES` above must stay identical to
-    packages/mapae-core/tests/test_purity.py's sets of the same name. Read via
+    packages/eosa-core/tests/test_purity.py's sets of the same name. Read via
     AST rather than imported (that module lives in a sibling package's tests/ tree
     with no stable cross-package import path from here), so a drift in either copy
     is caught here instead of silently diverging."""
@@ -258,11 +258,11 @@ def test_future_adjudication_module_is_scanned(
         "def decide() -> bytes:\n    return P('secret').read_bytes()\n",
         encoding="utf-8",
     )
-    monkeypatch.setitem(_PURE_APP_DIRS, "mapae.adjudication", directory)
+    monkeypatch.setitem(_PURE_APP_DIRS, "eosa.adjudication", directory)
     with pytest.raises(AssertionError, match="psycopg"):
-        test_pure_app_package_has_no_third_party_imports("mapae.adjudication")
+        test_pure_app_package_has_no_third_party_imports("eosa.adjudication")
     with pytest.raises(AssertionError, match="read_bytes"):
-        test_pure_app_package_avoids_wallclock_and_io("mapae.adjudication")
+        test_pure_app_package_avoids_wallclock_and_io("eosa.adjudication")
 
 
 @pytest.mark.parametrize(
@@ -359,34 +359,34 @@ def _assert_shared_shell_import_contract(config_text: str) -> None:
     config.read_string(config_text)
     pure = config["importlinter:contract:pure-layer-stdlib-and-core-only"]
     forbidden = pure["forbidden_modules"].split()
-    for owner in ("mapae._fileio", "mapae._json"):
+    for owner in ("eosa._fileio", "eosa._json"):
         assert forbidden.count(owner) == 1
     assert "|" not in forbidden
     layers = config["importlinter:contract:layer-hierarchy"]["layers"].splitlines()
-    assert "mapae._fileio | mapae._json" in {line.strip() for line in layers}
+    assert "eosa._fileio | eosa._json" in {line.strip() for line in layers}
 
 
 def test_shared_shell_owners_are_forbidden_separately_below_pure_domains() -> None:
     current = IMPORTLINTER_CONFIG.read_text(encoding="utf-8")
     _assert_shared_shell_import_contract(current)
     broken = current.replace(
-        "    mapae._fileio\n    mapae._json\n",
-        "    mapae._fileio | mapae._json\n",
+        "    eosa._fileio\n    eosa._json\n",
+        "    eosa._fileio | eosa._json\n",
         1,
     )
     assert broken != current
     with pytest.raises(AssertionError):
         _assert_shared_shell_import_contract(broken)
 
-    copy_dir = REPO_ROOT / "src/mapae/instrument/evidence"
+    copy_dir = REPO_ROOT / "src/eosa/instrument/evidence"
     assert find_disallowed_imports(copy_dir, _PURE_APP_ALLOWED_PREFIXES) == []
-    assert not _module_is_allowed("mapae._fileio", _PURE_APP_ALLOWED_PREFIXES)
-    assert not _module_is_allowed("mapae._json", _PURE_APP_ALLOWED_PREFIXES)
+    assert not _module_is_allowed("eosa._fileio", _PURE_APP_ALLOWED_PREFIXES)
+    assert not _module_is_allowed("eosa._json", _PURE_APP_ALLOWED_PREFIXES)
 
 
 def test_disallowed_import_is_detected_in_temp_copy(tmp_path: Path) -> None:
     copy_dir = tmp_path / "measurement"
-    shutil.copytree(_PURE_APP_DIRS["mapae.measurement"], copy_dir)
+    shutil.copytree(_PURE_APP_DIRS["eosa.measurement"], copy_dir)
     (copy_dir / "_offender.py").write_text("import psycopg\n", encoding="utf-8")
 
     violations = find_disallowed_imports(copy_dir, _PURE_APP_ALLOWED_PREFIXES)
@@ -395,16 +395,16 @@ def test_disallowed_import_is_detected_in_temp_copy(tmp_path: Path) -> None:
 
 
 def test_descriptor_reader_has_one_effectful_owner_and_compatible_reexports() -> None:
-    import mapae._fileio as fileio
-    from mapae.instrument.ingest import transport
+    import eosa._fileio as fileio
+    from eosa.instrument.ingest import transport
 
     assert transport.read_descriptor is fileio.read_descriptor
     assert transport.TransportError is fileio.TransportError
 
 
 def test_json_decoder_has_one_effectful_owner_and_compatible_reexports() -> None:
-    import mapae._json as shared_json
-    from mapae.instrument.ingest import transport
+    import eosa._json as shared_json
+    from eosa.instrument.ingest import transport
 
     assert transport.decode_json is shared_json.decode_json
     assert transport.DecodeError is shared_json.DecodeError
@@ -419,7 +419,7 @@ def test_json_decoder_has_one_effectful_owner_and_compatible_reexports() -> None
 
 
 def test_shared_json_owner_imports_only_stdlib() -> None:
-    source = REPO_ROOT / "src/mapae/_json.py"
+    source = REPO_ROOT / "src/eosa/_json.py"
     tree = ast.parse(source.read_text(encoding="utf-8"))
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):

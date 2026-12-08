@@ -10,8 +10,8 @@ import pytest
 from _repo_paths import repo_root
 from jsonschema import Draft202012Validator
 
-from mapae.cli.evidence import ERROR_ACTIONS, EvidenceError, run_cli
-from mapae.instrument.ingest.inspection import inspect_artifact
+from eosa.cli.evidence import ERROR_ACTIONS, EvidenceError, run_cli
+from eosa.instrument.ingest.inspection import inspect_artifact
 
 ROOT = repo_root(Path(__file__).resolve())
 ERROR_EXIT = 2

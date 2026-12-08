@@ -12,11 +12,11 @@ from typing import Any, cast
 import pytest
 from drivers.goppi_trajectory_verifier_stub import verifier_response
 
-from mapae.instrument.ingest import goppi_trajectory as app
-from mapae.instrument.ingest import local_capture
-from mapae.instrument.ingest.goppi_verifier import VerifierError
-from mapae.instrument.ingest.local_capture import CaptureError
-from mapae.instrument.ingest.schema import SchemaConfigurationError
+from eosa.instrument.ingest import goppi_trajectory as app
+from eosa.instrument.ingest import local_capture
+from eosa.instrument.ingest.goppi_verifier import VerifierError
+from eosa.instrument.ingest.local_capture import CaptureError
+from eosa.instrument.ingest.schema import SchemaConfigurationError
 
 FIXTURE = Path(__file__).parents[3] / "fixtures/conformance/goppi-trajectory/exchange"
 V2_FIXTURE = (
@@ -207,7 +207,7 @@ def test_v2_verifier_admission_refuses_false_trajectory_crosslink_claims(
     document["producer_claims"][field] = False
     path.write_text(json.dumps(document))
     verifier = StubVerifier()
-    from mapae.instrument.evidence.goppi_trajectory import TrajectoryError
+    from eosa.instrument.evidence.goppi_trajectory import TrajectoryError
 
     with pytest.raises(TrajectoryError, match="TRAJECTORY_BINDING_MISMATCH"):
         app.audit_goppi_trajectory(v2_exchange, verifier=verifier)
@@ -218,7 +218,7 @@ def test_v2_verifier_admission_refuses_false_trajectory_crosslink_claims(
 def test_response_v3_contract_is_packaged_and_admits_both_families() -> None:
     contract = app.RESPONSE_SCHEMA
     authored = Path(__file__).parents[3] / "contracts" / f"{contract}.schema.json"
-    packaged = Path(__file__).parents[3] / "src/mapae/_contracts" / f"{contract}.schema.json"
+    packaged = Path(__file__).parents[3] / "src/eosa/_contracts" / f"{contract}.schema.json"
     assert authored.read_bytes() == packaged.read_bytes()
     schema = json.loads(authored.read_bytes())
     data = schema["properties"]["data"]["properties"]
@@ -720,7 +720,7 @@ def test_source_decode_failure_preserves_facade_error(exchange: Path) -> None:
 def test_post_native_semantic_failure_preserves_facade_error(exchange: Path) -> None:
     _edit(exchange, "trajectory/trajectory.json", lambda value: value.update(schema="unsupported"))
     verifier = StubVerifier()
-    from mapae.instrument.evidence.goppi_trajectory import TrajectoryError
+    from eosa.instrument.evidence.goppi_trajectory import TrajectoryError
 
     with pytest.raises(TrajectoryError):
         app.audit_goppi_trajectory(exchange, verifier=verifier)

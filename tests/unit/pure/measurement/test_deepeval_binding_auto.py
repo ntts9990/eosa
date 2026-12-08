@@ -8,14 +8,14 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from mapae_core.canonical import content_digest, digest_bytes
+from eosa_core.canonical import content_digest, digest_bytes
 
-from mapae.instrument.evidence.common_result import check_result_invariants
-from mapae.instrument.evidence.deepeval_binding import (
+from eosa.instrument.evidence.common_result import check_result_invariants
+from eosa.instrument.evidence.deepeval_binding import (
     DeepevalBindingError,
     bind_deepeval_accounting_auto,
 )
-from mapae.instrument.evidence.deepeval_compat import (
+from eosa.instrument.evidence.deepeval_compat import (
     ACCOUNTING_SCHEMA,
     FLAKY_READER,
     NO_FLAKY_READER,

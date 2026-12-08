@@ -8,15 +8,15 @@ from typing import Any, cast
 
 import pytest
 from _repo_paths import repo_root
-from mapae_core.canonical import canonical_bytes, digest_bytes
+from eosa_core.canonical import canonical_bytes, digest_bytes
 
-from mapae.cli import record_capture
-from mapae.cli import record_deepeval as command
-from mapae.instrument.ingest.application import DEFAULT_MAX_BYTES
-from mapae.instrument.ingest.deepeval_trace import audit_deepeval_trace_bytes
-from mapae.instrument.ingest.schema import SchemaConfigurationError
-from mapae.service import records
-from mapae.service.records import read_record, read_record_file, verify_record
+from eosa.cli import record_capture
+from eosa.cli import record_deepeval as command
+from eosa.instrument.ingest.application import DEFAULT_MAX_BYTES
+from eosa.instrument.ingest.deepeval_trace import audit_deepeval_trace_bytes
+from eosa.instrument.ingest.schema import SchemaConfigurationError
+from eosa.service import records
+from eosa.service.records import read_record, read_record_file, verify_record
 
 ROOT = repo_root(Path(__file__).resolve())
 NATIVE = ROOT / "fixtures/golden/external/deepeval-4.2.8/traces/recovery.json"

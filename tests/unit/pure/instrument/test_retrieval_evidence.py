@@ -8,9 +8,9 @@ from dataclasses import FrozenInstanceError, asdict, fields, replace
 from typing import Any, cast
 
 import pytest
-from mapae_core.boundary import scan_strings
+from eosa_core.boundary import scan_strings
 
-from mapae.instrument.evidence.retrieval import (
+from eosa.instrument.evidence.retrieval import (
     CapabilityProfile,
     MetricObservation,
     RetrievalContext,

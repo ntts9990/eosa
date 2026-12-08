@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:mapae:contract:gate_rules.v1",
+  "$id": "urn:eosa:contract:gate_rules.v1",
   "title": "gate_rules.v1",
   "description": "Declarative gate-rule conditions and decision labels. The loader checks structure, types, ranges, unique rule ids and canonical decimal bounds only. Labels are uninterpreted declarations: loading a rule grants no approval, adoption or deployment authority. Rule order carries no evaluation meaning and no evaluator is implemented here. Unmatched input is declared Hold; not_measured and indeterminate have no matchable predicate values.",
   "type": "object",

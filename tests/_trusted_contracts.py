@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from _repo_paths import repo_root
 
-from mapae.instrument.ingest import application, schema
+from eosa.instrument.ingest import application, schema
 
 
 def trust_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *names: str) -> None:
@@ -20,11 +20,11 @@ def trust_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *names: str
     for name in names:
         filename = f"{name}.schema.json"
         (deployed / "_contracts" / filename).write_bytes(
-            (root / "src/mapae/_contracts" / filename).read_bytes()
+            (root / "src/eosa/_contracts" / filename).read_bytes()
         )
 
     def resources(name: str) -> Path:
-        assert name == "mapae"
+        assert name == "eosa"
         return deployed
 
     monkeypatch.setattr(application, "files", resources)

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from mapae.instrument.evidence.common_result import (
+from eosa.instrument.evidence.common_result import (
     ResultInvariantError,
     check_result_invariants,
     item_histograms,

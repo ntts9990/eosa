@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:mapae:contract:term_registry.v1",
+  "$id": "urn:eosa:contract:term_registry.v1",
   "title": "term_registry.v1",
   "description": "Caller-supplied canonical vocabulary, aliases, forbidden mappings and first-mention rules. Canonical entries and aliases resolve deterministically; incompatible meanings remain distinct.",
   "type": "object",
@@ -38,7 +38,7 @@
   "$defs": {
     "term": {
       "type": "object",
-      "description": "One canonical vocabulary entry. `id` is the machine key; `canonical` is the literal string as it appears (or should appear) in a mapae contract schema or UI surface.",
+      "description": "One canonical vocabulary entry. `id` is the machine key; `canonical` is the literal string as it appears (or should appear) in an eosa contract schema or UI surface.",
       "required": [
         "id",
         "canonical",
@@ -77,7 +77,7 @@
         },
         "layer": {
           "type": "string",
-          "description": "Architectural home. \"core\" = the mapae_core package (canonical/seal/chain/boundary/absence/registry/bundle/verify); \"cross\" = spans multiple layers or sits outside all five (product-philosophy vocabulary, Non-Goal boundary concepts).",
+          "description": "Architectural home. \"core\" = the eosa_core package (canonical/seal/chain/boundary/absence/registry/bundle/verify); \"cross\" = spans multiple layers or sits outside all five (product-philosophy vocabulary, Non-Goal boundary concepts).",
           "enum": [
             "measurement",
             "acceptance",

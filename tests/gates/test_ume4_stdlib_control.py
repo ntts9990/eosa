@@ -13,7 +13,7 @@ from typing import Any, cast
 import pytest
 from drivers.ume4_stdlib_control import project
 
-from mapae.instrument.ingest.goppi_baseline import audit_baseline_exchange
+from eosa.instrument.ingest.goppi_baseline import audit_baseline_exchange
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "fixtures/conformance/ume4"
@@ -37,15 +37,15 @@ def test_stdlib_control_matches_common_descriptive_fields(
 ) -> None:
     exchange = FIXTURE / exchange_name
     control = project(exchange, FIXTURE / neutral_name)
-    mapae = cast(dict[str, Any], audit_baseline_exchange(exchange))
-    assert control["population"] == mapae["population"]
+    eosa = cast(dict[str, Any], audit_baseline_exchange(exchange))
+    assert control["population"] == eosa["population"]
     assert control["source_identity"] == {
-        key: value for key, value in mapae["source"]["identity"].items() if key != "kind"
+        key: value for key, value in eosa["source"]["identity"].items() if key != "kind"
     }
-    assert control["verification"] == mapae["verification"] == []
+    assert control["verification"] == eosa["verification"] == []
     control_items = cast(list[dict[str, Any]], control["items"])
-    mapae_items = cast(list[dict[str, Any]], mapae["items"])
-    for left, right in zip(control_items, mapae_items, strict=True):
+    eosa_items = cast(list[dict[str, Any]], eosa["items"])
+    for left, right in zip(control_items, eosa_items, strict=True):
         for key in ("coordinate", "availability", "value", "reason", "origin", "permitted_effect"):
             assert left[key] == right[key]
     visible = json.dumps(control)

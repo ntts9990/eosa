@@ -1,43 +1,43 @@
 [importlinter]
 root_packages=
-    mapae
-    mapae_core
+    eosa
+    eosa_core
 
 [importlinter:contract:core-imports-nothing-internal]
 name = Core imports nothing internal
 type = forbidden
 source_modules=
-    mapae_core
+    eosa_core
 forbidden_modules=
-    mapae
+    eosa
 
 [importlinter:contract:pure-layer-stdlib-and-core-only]
 name = Pure layer does not import the shell layer
 type = forbidden
 source_modules=
-    mapae.instrument.evidence
-    mapae.measurement
-    mapae.acceptance
-    mapae.adjudication
-    mapae.measurement_contract
-    mapae.error_contract
+    eosa.instrument.evidence
+    eosa.measurement
+    eosa.acceptance
+    eosa.adjudication
+    eosa.measurement_contract
+    eosa.error_contract
 forbidden_modules=
-    mapae.agent_surface
-    mapae.instrument.ingest
-    mapae.fleet
-    mapae.service
-    mapae.cli
-    mapae._fileio
-    mapae._json
+    eosa.agent_surface
+    eosa.instrument.ingest
+    eosa.fleet
+    eosa.service
+    eosa.cli
+    eosa._fileio
+    eosa._json
 
 [importlinter:contract:layer-hierarchy]
 name = Layer hierarchy: shell above pure above core
 type = layers
 layers=
-    mapae.agent_surface
-    mapae.cli
-    mapae.service | mapae.fleet | mapae.instrument.ingest
-    mapae._fileio | mapae._json
-    mapae.instrument.evidence | mapae.measurement | mapae.acceptance | mapae.adjudication
-    mapae.measurement_contract | mapae.error_contract
-    mapae_core
+    eosa.agent_surface
+    eosa.cli
+    eosa.service | eosa.fleet | eosa.instrument.ingest
+    eosa._fileio | eosa._json
+    eosa.instrument.evidence | eosa.measurement | eosa.acceptance | eosa.adjudication
+    eosa.measurement_contract | eosa.error_contract
+    eosa_core

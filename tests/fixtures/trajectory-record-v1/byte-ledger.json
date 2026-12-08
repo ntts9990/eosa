@@ -149,12 +149,12 @@
     }
   },
   "contracts": {
-    "goppi_trajectory_review.v1": "sha256:6148ef53e7356b56bf9aacdc952814c6e2992f01abfe19708b7a8e6f5bc9324d",
-    "goppi_trajectory_outcome_actions.v1": "sha256:eda4dc98c63e2c930ad404ef3f4b12ff3a5344915c092af0cdd7ebcde32c421a",
-    "trajectory_verification_history.v1": "sha256:b09cb3bd0d588922c23f68c6ac57b2c4834b5722e770b63f99bd8d888de715b0",
-    "trajectory_record.v1": "sha256:eccc6a45b671236d56de58aef7ef5bcf0656ef6f4069b76d0bbc1d6f835a7d09",
-    "trajectory_record_read.v1": "sha256:609eb7073b0ba918e0c0083c4842233a9262256eead049cdbf7d6515ddd6be8a",
-    "goppi_trajectory_verifier_response.v1": "sha256:975f286c8fedd097c790ac7b2c89626c55c82aa96d4bba7706b73493d1f93ee1"
+    "goppi_trajectory_review.v1": "sha256:cfa8a8dae6c656fd0d8914b1a146663bc989552ff017b1212d47ad4b97742f93",
+    "goppi_trajectory_outcome_actions.v1": "sha256:ffa204cf3dd455bbaaeda1f589868b3f574a91ad438ecf3aebf5b794b7ba232b",
+    "trajectory_verification_history.v1": "sha256:46aede890d961e4314b8449461298666a803b75ddd724bebd6e4f2521df3cf70",
+    "trajectory_record.v1": "sha256:b628bdcd3b6438d456abd4df2192a7b0f2d5cf15ffa4864157ad6e71dbbc7e64",
+    "trajectory_record_read.v1": "sha256:df80175ef2a3f49f039a0c9276d4bba27c62c74809f03dd7ab3d3d313a52ba17",
+    "goppi_trajectory_verifier_response.v1": "sha256:6aa01ff378755a0996cb6f416c33e2c026a67747b2de0766b81a6283ee9aecae"
   },
   "historical_claim_warning": "Stored v1 verifier claims are not independent executable or closure authentication; preserve as historical data only."
 }

@@ -19,9 +19,11 @@
       "origin": "source_commit"
     },
     "ume1-schema.json": {
-      "bytes": 13043,
-      "sha256": "sha256:4ce8e057bb2513aebb9c3b551a204b56bdbc1a99ef915ddfc99103f926c91f5e",
-      "origin": "source_commit"
+      "bytes": 13042,
+      "sha256": "sha256:871b3967641728aae20974368e382fb1b571b1432b873e704ad1aae52e645245",
+      "origin": "local_replacement",
+      "source_bytes": 13043,
+      "source_sha256": "sha256:4ce8e057bb2513aebb9c3b551a204b56bdbc1a99ef915ddfc99103f926c91f5e"
     },
     "manifest.json": {
       "bytes": 913,

@@ -36,7 +36,7 @@ def require(condition: bool, message: str) -> None:
 def wheels(dist: Path) -> tuple[Path, Path]:
     require(dist.is_dir(), f"distribution directory is missing: {dist}")
     pairs: list[Path] = []
-    for pattern in ("mapae_core-*.whl", "mapae-*.whl"):
+    for pattern in ("eosa_core-*.whl", "eosa-*.whl"):
         found = sorted(dist.glob(pattern))
         require(len(found) == 1, f"expected one {pattern} in {dist}; found {len(found)}")
         pairs.append(found[0])
@@ -135,7 +135,7 @@ def install_wheels(work: Path, venv: Path, wheels: tuple[Path, Path]) -> None:
             str(python),
             "-I",
             "-c",
-            "from importlib.metadata import version; print(version('mapae-core'))",
+            "from importlib.metadata import version; print(version('eosa-core'))",
         ],
         work,
         project_environment=venv,
@@ -173,17 +173,17 @@ def published_core(work: Path, version: str) -> tuple[Path, dict[str, object]]:
 
 
 def published_core_artifact(work: Path, version: str) -> tuple[Path, dict[str, object]]:
-    url = "https://pypi.org/pypi/mapae-core/" + urllib.parse.quote(version, safe="") + "/json"
+    url = "https://pypi.org/pypi/eosa-core/" + urllib.parse.quote(version, safe="") + "/json"
     metadata = json.loads(registry_bytes(url))
     require(
-        metadata["info"]["name"] == "mapae-core" and metadata["info"]["version"] == version,
+        metadata["info"]["name"] == "eosa-core" and metadata["info"]["version"] == version,
         "published core release metadata mismatch",
     )
     choices = [
         item
         for item in metadata["urls"]
         if item["packagetype"] == "bdist_wheel"
-        and item["filename"] == f"mapae_core-{version}-py3-none-any.whl"
+        and item["filename"] == f"eosa_core-{version}-py3-none-any.whl"
     ]
     require(len(choices) == 1, "expected one published portable core wheel")
     selected = choices[0]
@@ -194,10 +194,10 @@ def published_core_artifact(work: Path, version: str) -> tuple[Path, dict[str, o
     wheel = work / selected["filename"]
     wheel.write_bytes(raw)
     with zipfile.ZipFile(wheel) as archive:
-        name = f"mapae_core-{version}.dist-info/METADATA"
+        name = f"eosa_core-{version}.dist-info/METADATA"
         project = BytesParser().parsebytes(archive.read(name))
         require(
-            project["Name"] == "mapae-core" and project["Version"] == version,
+            project["Name"] == "eosa-core" and project["Version"] == version,
             "published core wheel metadata mismatch",
         )
     return wheel, {"version": version, "url": selected["url"], "sha256": digest}
@@ -238,7 +238,7 @@ def install_registry_core(
             str(python),
             "-I",
             "-c",
-            "from importlib.metadata import version; print(version('mapae-core'))",
+            "from importlib.metadata import version; print(version('eosa-core'))",
         ],
         work,
         registry_only=True,
@@ -250,21 +250,21 @@ def install_registry_core(
 
 def stale_core_upgrade(work: Path, wheels: tuple[Path, Path]) -> None:
     """Use a synthetic old-version surrogate, not published PyPI bytes."""
-    build = tomllib.loads((ROOT / "packages/mapae-core/pyproject.toml").read_text())[
+    build = tomllib.loads((ROOT / "packages/eosa-core/pyproject.toml").read_text())[
         "build-system"
     ]
     source = work / "stale-core-source"
-    package = source / "src/mapae_core"
+    package = source / "src/eosa_core"
     package.mkdir(parents=True)
     (package / "__init__.py").write_text("", encoding="utf-8")
     (package / "canonical.py").write_text("", encoding="utf-8")
     (source / "pyproject.toml").write_text(
-        '[project]\nname = "mapae-core"\nversion = "0.0.1"\n'
+        '[project]\nname = "eosa-core"\nversion = "0.0.1"\n'
         'requires-python = ">=3.12"\n'
         "[build-system]\n"
         f"requires = [{', '.join(json.dumps(requirement) for requirement in build['requires'])}]\n"
         f"build-backend = {json.dumps(build['build-backend'])}\n"
-        '[tool.uv.build-backend]\nmodule-name = "mapae_core"\nmodule-root = "src"\n',
+        '[tool.uv.build-backend]\nmodule-name = "eosa_core"\nmodule-root = "src"\n',
         encoding="utf-8",
     )
     dist = work / "stale-core-dist"
@@ -282,7 +282,7 @@ def stale_core_upgrade(work: Path, wheels: tuple[Path, Path]) -> None:
         ],
         work,
     )
-    old = list(dist.glob("mapae_core-0.0.1-*.whl"))
+    old = list(dist.glob("eosa_core-0.0.1-*.whl"))
     require(len(old) == 1, "stale-core surrogate wheel missing")
     venv = work / "stale-venv"
     prepare_wheel_environment(work, venv)
@@ -293,13 +293,13 @@ def stale_core_upgrade(work: Path, wheels: tuple[Path, Path]) -> None:
         project_environment=venv,
     )
     missing = command(
-        [str(python), "-I", "-c", "from mapae_core.canonical import safe_integer_value"],
+        [str(python), "-I", "-c", "from eosa_core.canonical import safe_integer_value"],
         work,
     )
     require(missing.returncode != 0, "stale-core surrogate unexpectedly has the new API")
     install_app_from_local_dist(work, venv, wheels)
     check_wheel_origins(venv, wheels)
-    success([str(venv / "bin/mapae"), "--help"], work)
+    success([str(venv / "bin/eosa"), "--help"], work)
 
 
 def check_wheel_origins(venv: Path, wheels: tuple[Path, Path]) -> None:
@@ -307,7 +307,7 @@ def check_wheel_origins(venv: Path, wheels: tuple[Path, Path]) -> None:
     site = (
         venv / "lib" / f"python{sys.version_info.major}.{sys.version_info.minor}" / "site-packages"
     )
-    for distribution, wheel in zip(("mapae_core", "mapae"), wheels, strict=True):
+    for distribution, wheel in zip(("eosa_core", "eosa"), wheels, strict=True):
         with zipfile.ZipFile(wheel) as archive:
             metadata_name = next(
                 name for name in archive.namelist() if name.endswith(".dist-info/METADATA")
@@ -337,11 +337,11 @@ def check_wheel_origins(venv: Path, wheels: tuple[Path, Path]) -> None:
                     (site / name).read_bytes() == archive.read(name),
                     f"installed {distribution} bytes differ from built wheel",
                 )
-        if distribution == "mapae":
+        if distribution == "eosa":
             origin: object = json.loads((records[0] / "direct_url.json").read_text())
-            require(isinstance(origin, dict), "invalid mapae origin record")
+            require(isinstance(origin, dict), "invalid eosa origin record")
             record = cast(dict[str, object], origin)
             require(
                 record.get("url") == wheel.as_uri() and "dir_info" not in record,
-                "mapae was not installed from its built wheel",
+                "eosa was not installed from its built wheel",
             )

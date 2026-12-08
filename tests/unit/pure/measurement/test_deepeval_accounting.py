@@ -6,9 +6,9 @@ from copy import deepcopy
 from typing import Any, cast
 
 import pytest
-from mapae_core.canonical import SAFE_INT_MAX
+from eosa_core.canonical import SAFE_INT_MAX
 
-from mapae.instrument.evidence.deepeval_accounting import (
+from eosa.instrument.evidence.deepeval_accounting import (
     LIMITATIONS,
     LIMITATIONS_V2,
     MAX_CASES,
@@ -356,7 +356,7 @@ def test_each_known_trace_group_only_admits_an_empty_mapping(group: str) -> None
 
 
 def test_default_v1_canonical_output_is_unchanged() -> None:
-    from mapae_core.canonical import content_digest
+    from eosa_core.canonical import content_digest
 
     payload = {
         "testCases": [

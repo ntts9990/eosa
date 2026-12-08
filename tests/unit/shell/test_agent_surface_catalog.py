@@ -8,17 +8,17 @@ from typing import Any, cast
 import pytest
 from jsonschema import Draft202012Validator
 
-from mapae.cli import main as cli_main
-from mapae.cli import records as record_cli
-from mapae.instrument.ingest.schema import packaged_validator
+from eosa.cli import main as cli_main
+from eosa.cli import records as record_cli
+from eosa.instrument.ingest.schema import packaged_validator
 
 
 def test_capabilities_tool_uses_registered_descriptor_and_installed_schema() -> None:
-    from mapae.agent_surface.tools import catalog
+    from eosa.agent_surface.tools import catalog
 
-    tool = next(item for item in catalog() if item["name"] == "mapae_capabilities")
+    tool = next(item for item in catalog() if item["name"] == "eosa_capabilities")
     descriptor = next(row for row in cli_main.COMMAND_DESCRIPTORS if row.command == "capabilities")
-    assert tool["name"] == "mapae_capabilities"
+    assert tool["name"] == "eosa_capabilities"
     description = tool["description"]
     assert isinstance(description, str)
     assert description.startswith(descriptor.help)
@@ -40,32 +40,32 @@ def test_capabilities_tool_uses_registered_descriptor_and_installed_schema() -> 
 
 
 def test_inspect_result_summary_tools_follow_the_registered_input_profiles() -> None:
-    from mapae.agent_surface.tools import catalog
+    from eosa.agent_surface.tools import catalog
 
     tools = catalog()
     assert [tool["name"] for tool in tools] == [
-        "mapae_capabilities",
-        "mapae_inspect_result_v1",
-        "mapae_inspect_result_v2",
-        "mapae_audit_baseline",
-        "mapae_inspect",
-        "mapae_audit_promptfoo",
-        "mapae_audit_counts",
-        "mapae_audit_deepeval",
-        "mapae_audit_deepeval_trace",
-        "mapae_audit_deepeval_bound",
-        "mapae_audit_langfuse",
-        "mapae_audit_langfuse_score_source",
-        "mapae_inspect_result_v1_actions",
-        "mapae_inspect_result_v2_actions",
-        "mapae_records_read_trajectory",
-        "mapae_review_pair",
-        "mapae_review_artifacts",
-        "mapae_review_artifacts_readiness",
-        "mapae_records_list",
-        "mapae_records_show",
-        "mapae_records_verify",
-        "mapae_records_read_json",
+        "eosa_capabilities",
+        "eosa_inspect_result_v1",
+        "eosa_inspect_result_v2",
+        "eosa_audit_baseline",
+        "eosa_inspect",
+        "eosa_audit_promptfoo",
+        "eosa_audit_counts",
+        "eosa_audit_deepeval",
+        "eosa_audit_deepeval_trace",
+        "eosa_audit_deepeval_bound",
+        "eosa_audit_langfuse",
+        "eosa_audit_langfuse_score_source",
+        "eosa_inspect_result_v1_actions",
+        "eosa_inspect_result_v2_actions",
+        "eosa_records_read_trajectory",
+        "eosa_review_pair",
+        "eosa_review_artifacts",
+        "eosa_review_artifacts_readiness",
+        "eosa_records_list",
+        "eosa_records_show",
+        "eosa_records_verify",
+        "eosa_records_read_json",
     ]
     descriptor = next(
         row for row in cli_main.COMMAND_DESCRIPTORS if row.command == "inspect-result"
@@ -87,9 +87,9 @@ def test_inspect_result_summary_tools_follow_the_registered_input_profiles() -> 
 
 
 def test_baseline_tool_follows_registered_directory_profile() -> None:
-    from mapae.agent_surface.tools import catalog
+    from eosa.agent_surface.tools import catalog
 
-    tool = next(item for item in catalog() if item["name"] == "mapae_audit_baseline")
+    tool = next(item for item in catalog() if item["name"] == "eosa_audit_baseline")
     descriptor = next(
         row for row in cli_main.COMMAND_DESCRIPTORS if row.command == "audit-baseline"
     )
@@ -110,9 +110,9 @@ def test_baseline_tool_follows_registered_directory_profile() -> None:
 
 
 def test_inspect_tool_follows_registered_artifact_case_profile() -> None:
-    from mapae.agent_surface.tools import catalog
+    from eosa.agent_surface.tools import catalog
 
-    tool = next(item for item in catalog() if item["name"] == "mapae_inspect")
+    tool = next(item for item in catalog() if item["name"] == "eosa_inspect")
     descriptor = next(row for row in cli_main.COMMAND_DESCRIPTORS if row.command == "inspect")
     profile = descriptor.profiles[0]
     assert profile.name == "artifact-case"
@@ -131,9 +131,9 @@ def test_inspect_tool_follows_registered_artifact_case_profile() -> None:
 
 
 def test_promptfoo_tool_follows_registered_summary_profile() -> None:
-    from mapae.agent_surface.tools import catalog
+    from eosa.agent_surface.tools import catalog
 
-    tool = next(item for item in catalog() if item["name"] == "mapae_audit_promptfoo")
+    tool = next(item for item in catalog() if item["name"] == "eosa_audit_promptfoo")
     descriptor = next(
         row for row in cli_main.COMMAND_DESCRIPTORS if row.command == "audit-promptfoo"
     )
@@ -155,9 +155,9 @@ def test_promptfoo_tool_follows_registered_summary_profile() -> None:
 
 
 def test_audit_counts_tool_follows_both_manifest_summary_profiles() -> None:
-    from mapae.agent_surface.tools import catalog
+    from eosa.agent_surface.tools import catalog
 
-    tool = next(item for item in catalog() if item["name"] == "mapae_audit_counts")
+    tool = next(item for item in catalog() if item["name"] == "eosa_audit_counts")
     descriptor = next(row for row in cli_main.COMMAND_DESCRIPTORS if row.command == "audit-counts")
     profiles = [row for row in descriptor.profiles if row.name.endswith("|summary")]
     assert {row.name for row in profiles} == {
@@ -178,9 +178,9 @@ def test_audit_counts_tool_follows_both_manifest_summary_profiles() -> None:
 
 
 def test_deepeval_tool_follows_registered_bounded_accounting_profile() -> None:
-    from mapae.agent_surface.tools import catalog
+    from eosa.agent_surface.tools import catalog
 
-    tool = next(item for item in catalog() if item["name"] == "mapae_audit_deepeval")
+    tool = next(item for item in catalog() if item["name"] == "eosa_audit_deepeval")
     descriptor = next(
         row for row in cli_main.COMMAND_DESCRIPTORS if row.command == "audit-deepeval"
     )
@@ -202,9 +202,9 @@ def test_deepeval_tool_follows_registered_bounded_accounting_profile() -> None:
 
 
 def test_deepeval_trace_tool_follows_registered_summary_profile() -> None:
-    from mapae.agent_surface.tools import catalog
+    from eosa.agent_surface.tools import catalog
 
-    tool = next(item for item in catalog() if item["name"] == "mapae_audit_deepeval_trace")
+    tool = next(item for item in catalog() if item["name"] == "eosa_audit_deepeval_trace")
     descriptor = next(
         row for row in cli_main.COMMAND_DESCRIPTORS if row.command == "audit-deepeval"
     )
@@ -226,9 +226,9 @@ def test_deepeval_trace_tool_follows_registered_summary_profile() -> None:
 
 
 def test_deepeval_bound_tool_follows_owner_pack_summary_profile() -> None:
-    from mapae.agent_surface.tools import catalog
+    from eosa.agent_surface.tools import catalog
 
-    tool = next(item for item in catalog() if item["name"] == "mapae_audit_deepeval_bound")
+    tool = next(item for item in catalog() if item["name"] == "eosa_audit_deepeval_bound")
     descriptor = next(
         row for row in cli_main.COMMAND_DESCRIPTORS if row.command == "audit-deepeval"
     )
@@ -254,9 +254,9 @@ def test_deepeval_bound_tool_follows_owner_pack_summary_profile() -> None:
 
 
 def test_langfuse_tool_follows_two_file_summary_profile() -> None:
-    from mapae.agent_surface.tools import catalog
+    from eosa.agent_surface.tools import catalog
 
-    tool = next(item for item in catalog() if item["name"] == "mapae_audit_langfuse")
+    tool = next(item for item in catalog() if item["name"] == "eosa_audit_langfuse")
     descriptor = next(
         row for row in cli_main.COMMAND_DESCRIPTORS if row.command == "audit-langfuse"
     )
@@ -279,10 +279,10 @@ def test_langfuse_tool_follows_two_file_summary_profile() -> None:
 
 
 def test_langfuse_score_source_tool_follows_existing_closed_profile() -> None:
-    from mapae.agent_surface.tools import catalog
+    from eosa.agent_surface.tools import catalog
 
     tool = next(
-        item for item in catalog() if item["name"] == "mapae_audit_langfuse_score_source"
+        item for item in catalog() if item["name"] == "eosa_audit_langfuse_score_source"
     )
     descriptor = next(
         row for row in cli_main.COMMAND_DESCRIPTORS if row.command == "audit-langfuse"
@@ -306,7 +306,7 @@ def test_langfuse_score_source_tool_follows_existing_closed_profile() -> None:
 
 
 def test_action_tools_follow_registered_source_and_view_profiles() -> None:
-    from mapae.agent_surface.tools import catalog
+    from eosa.agent_surface.tools import catalog
 
     tools = catalog()
     descriptor = next(
@@ -318,7 +318,7 @@ def test_action_tools_follow_registered_source_and_view_profiles() -> None:
             for row in descriptor.profiles
             if row.name == f"evidence_result.{version}|actions"
         )
-        assert tool["name"] == f"mapae_inspect_result_{version}_actions"
+        assert tool["name"] == f"eosa_inspect_result_{version}_actions"
         assert profile.required_inputs == ("file", "view")
         assert profile.output_schemas == ("common_result_inspection_actions.v3",)
         assert tool["outputSchema"] == packaged_validator(profile.output_schemas[0]).schema
@@ -332,10 +332,10 @@ def test_action_tools_follow_registered_source_and_view_profiles() -> None:
 
 
 def test_stored_trajectory_tool_follows_records_read_profile() -> None:
-    from mapae.agent_surface.tools import catalog
+    from eosa.agent_surface.tools import catalog
 
     tool = next(
-        item for item in catalog() if item["name"] == "mapae_records_read_trajectory"
+        item for item in catalog() if item["name"] == "eosa_records_read_trajectory"
     )
     descriptor = next(row for row in cli_main.COMMAND_DESCRIPTORS if row.command == "records")
     profile = next(row for row in descriptor.profiles if row.name == "read-trajectory|summary")
@@ -363,9 +363,9 @@ def test_stored_trajectory_tool_follows_records_read_profile() -> None:
 
 
 def test_paired_review_tool_follows_bounded_summary_profile() -> None:
-    from mapae.agent_surface.tools import catalog
+    from eosa.agent_surface.tools import catalog
 
-    tool = next(item for item in catalog() if item["name"] == "mapae_review_pair")
+    tool = next(item for item in catalog() if item["name"] == "eosa_review_pair")
     descriptor = next(row for row in cli_main.COMMAND_DESCRIPTORS if row.command == "review-pair")
     profile = next(row for row in descriptor.profiles if row.name == "binary-review|summary")
     assert profile.required_inputs == ("input", "policy", "context", "view")
@@ -389,9 +389,9 @@ def test_paired_review_tool_follows_bounded_summary_profile() -> None:
 
 
 def test_cross_artifact_review_tool_follows_strict_summary_profile() -> None:
-    from mapae.agent_surface.tools import catalog
+    from eosa.agent_surface.tools import catalog
 
-    tool = next(item for item in catalog() if item["name"] == "mapae_review_artifacts")
+    tool = next(item for item in catalog() if item["name"] == "eosa_review_artifacts")
     descriptor = next(
         row for row in cli_main.COMMAND_DESCRIPTORS if row.command == "review-artifacts"
     )
@@ -417,10 +417,10 @@ def test_cross_artifact_review_tool_follows_strict_summary_profile() -> None:
 
 
 def test_cross_artifact_readiness_tool_follows_summary_profile() -> None:
-    from mapae.agent_surface.tools import catalog
+    from eosa.agent_surface.tools import catalog
 
     tool = next(
-        item for item in catalog() if item["name"] == "mapae_review_artifacts_readiness"
+        item for item in catalog() if item["name"] == "eosa_review_artifacts_readiness"
     )
     descriptor = next(
         row for row in cli_main.COMMAND_DESCRIPTORS if row.command == "review-artifacts"
@@ -446,9 +446,9 @@ def test_cross_artifact_readiness_tool_follows_summary_profile() -> None:
 
 
 def test_record_list_tool_follows_bounded_page_profile() -> None:
-    from mapae.agent_surface.tools import catalog
+    from eosa.agent_surface.tools import catalog
 
-    tool = next(item for item in catalog() if item["name"] == "mapae_records_list")
+    tool = next(item for item in catalog() if item["name"] == "eosa_records_list")
     descriptor = next(row for row in cli_main.COMMAND_DESCRIPTORS if row.command == "records")
     profile = next(row for row in descriptor.profiles if row.name == "list|page")
     assert profile.required_inputs == ("root", "view")
@@ -468,9 +468,9 @@ def test_record_list_tool_follows_bounded_page_profile() -> None:
 
 
 def test_record_show_tool_follows_manifest_summary_profile() -> None:
-    from mapae.agent_surface.tools import catalog
+    from eosa.agent_surface.tools import catalog
 
-    tool = next(item for item in catalog() if item["name"] == "mapae_records_show")
+    tool = next(item for item in catalog() if item["name"] == "eosa_records_show")
     descriptor = next(row for row in cli_main.COMMAND_DESCRIPTORS if row.command == "records")
     profile = next(row for row in descriptor.profiles if row.name == "show|summary")
     assert profile.required_inputs == ("root", "id", "view")
@@ -497,9 +497,9 @@ def test_record_show_tool_follows_manifest_summary_profile() -> None:
 
 
 def test_record_verify_tool_follows_bounded_finding_profile() -> None:
-    from mapae.agent_surface.tools import catalog
+    from eosa.agent_surface.tools import catalog
 
-    tool = next(item for item in catalog() if item["name"] == "mapae_records_verify")
+    tool = next(item for item in catalog() if item["name"] == "eosa_records_verify")
     descriptor = next(row for row in cli_main.COMMAND_DESCRIPTORS if row.command == "records")
     profile = next(row for row in descriptor.profiles if row.name == "verify|summary")
     assert profile.required_inputs == ("root", "id", "view")
@@ -518,9 +518,9 @@ def test_record_verify_tool_follows_bounded_finding_profile() -> None:
 
 
 def test_record_read_json_tool_follows_bounded_content_profile() -> None:
-    from mapae.agent_surface.tools import catalog
+    from eosa.agent_surface.tools import catalog
 
-    tool = next(item for item in catalog() if item["name"] == "mapae_records_read_json")
+    tool = next(item for item in catalog() if item["name"] == "eosa_records_read_json")
     descriptor = next(row for row in cli_main.COMMAND_DESCRIPTORS if row.command == "records")
     profile = next(row for row in descriptor.profiles if row.name == "read-json|bounded")
     assert profile.required_inputs == ("root", "id", "name", "view")
@@ -538,7 +538,7 @@ def test_record_read_json_tool_follows_bounded_content_profile() -> None:
 
 
 def test_missing_capabilities_registration_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
-    from mapae.agent_surface.tools import catalog
+    from eosa.agent_surface.tools import catalog
 
     without_capabilities = tuple(
         descriptor
@@ -553,7 +553,7 @@ def test_missing_capabilities_registration_is_refused(monkeypatch: pytest.Monkey
 def test_model_visible_tool_description_rejects_format_controls(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from mapae.agent_surface.tools import catalog
+    from eosa.agent_surface.tools import catalog
 
     descriptors = tuple(
         replace(descriptor, help=descriptor.help + "\u202e")

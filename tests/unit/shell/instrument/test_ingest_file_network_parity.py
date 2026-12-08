@@ -8,16 +8,16 @@ from pathlib import Path
 from typing import Any, TypeGuard
 
 import pytest
+from eosa_core.canonical import SAFE_INT_MAX, canonical_bytes, content_digest, digest_bytes
 from hypothesis import given, settings
 from hypothesis import strategies as st
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError, ValidationError
-from mapae_core.canonical import SAFE_INT_MAX, canonical_bytes, content_digest, digest_bytes
 
-from mapae.instrument.ingest import project
-from mapae.instrument.ingest.project import Projection, ProjectionError, Source, SourceError
-from mapae.instrument.ingest.schema import ObservationValidationError, SchemaConfigurationError
-from mapae.instrument.ingest.transport import (
+from eosa.instrument.ingest import project
+from eosa.instrument.ingest.project import Projection, ProjectionError, Source, SourceError
+from eosa.instrument.ingest.schema import ObservationValidationError, SchemaConfigurationError
+from eosa.instrument.ingest.transport import (
     DecodeError,
     Ingestor,
     TransportError,
@@ -515,12 +515,13 @@ def test_invalid_projected_kind_is_rejected_by_actual_schema() -> None:
     "identifier",
     [
         "urn:underwrite:contract:observation.v1",
-        "urn:mapae:contract:observation.v2",
+        "urn:mapae:contract:observation.v1",
+        "urn:eosa:contract:observation.v2",
         7,
         None,
         True,
-        ["urn:mapae:contract:observation.v1"],
-        {"urn:mapae:contract:observation.v1": True},
+        ["urn:eosa:contract:observation.v1"],
+        {"urn:eosa:contract:observation.v1": True},
     ],
 )
 def test_schema_with_another_identifier_is_a_configuration_error(
@@ -528,7 +529,7 @@ def test_schema_with_another_identifier_is_a_configuration_error(
 ) -> None:
     """Only the exact current ID is accepted; other values, of any type, are refused."""
     schema = json.loads(SCHEMA.read_bytes())
-    assert schema["$id"] == "urn:mapae:contract:observation.v1"
+    assert schema["$id"] == "urn:eosa:contract:observation.v1"
     schema["$id"] = identifier
     path = tmp_path / "schema.json"
     path.write_text(json.dumps(schema), encoding="utf-8")

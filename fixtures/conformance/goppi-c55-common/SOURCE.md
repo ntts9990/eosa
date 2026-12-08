@@ -15,15 +15,20 @@ SHA-256 and byte length. The files are public synthetic examples; no live
 answer, integrity key, or private verifier material is included. The Goppi source
 README describes its attribution and test scope.
 
-After the project rename, Goppi exports
-[`contracts/evidence_result.v1.schema.json`](https://github.com/ntts9990/mapae/blob/14f7257a74c303ce50991f0af1be636b35203abb/contracts/evidence_result.v1.schema.json)
+Goppi exports
+[`contracts/evidence_result.v1.schema.json`](https://github.com/ntts9990/eosa/blob/14f7257a74c303ce50991f0af1be636b35203abb/contracts/evidence_result.v1.schema.json)
 from this repository's commit `14f7257a74c303ce50991f0af1be636b35203abb` as
-`ume1-schema.json`, an Apache-2.0 schema whose `$id` is
-`urn:mapae:contract:evidence_result.v1`. Every member in `pins.json` therefore
-has `"origin": "source_commit"`, and no member is replaced locally. The gate
-checks that the `ume1-schema.json` and member hashes named inside `schema.json`
-and `manifest.json` match the pinned bytes, and that `ume1-schema.json` equals
-this repository's current contract file.
+`ume1-schema.json`. That copy predates the `urn:eosa:contract:` contract IDs, so
+`ume1-schema.json` is replaced here with this repository's current
+`contracts/evidence_result.v1.schema.json`, an Apache-2.0 schema whose `$id` is
+`urn:eosa:contract:evidence_result.v1`. `pins.json` records its new hash and
+length, marks it `"origin": "local_replacement"`, and keeps the replaced Goppi
+copy's length and hash as `source_bytes` and `source_sha256`. The other four
+members are unchanged Goppi bytes (`"origin": "source_commit"`), so the
+`ume1-schema.json` hash inside `schema.json` and `manifest.json` still names the
+Goppi copy; the gate checks that they agree with `source_sha256` and that
+`ume1-schema.json` equals this repository's current contract file. Pin the fixture
+again once Goppi exports the schema with the current contract ID.
 
 This repository's gate checks the selected common-result file against its installed
 schema and item invariants, the source assessment byte hash, and the seven ordered

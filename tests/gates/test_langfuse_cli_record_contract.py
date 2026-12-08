@@ -13,10 +13,10 @@ import pytest
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
 
-from mapae.cli.evidence import EvidenceError
-from mapae.cli.record_capture import saved_record
-from mapae.cli.record_langfuse import AUTO_RECORD_SCHEMA, COMMAND, ROW_RECORD_SCHEMA
-from mapae.instrument.ingest.langfuse_accounting import (
+from eosa.cli.evidence import EvidenceError
+from eosa.cli.record_capture import saved_record
+from eosa.cli.record_langfuse import AUTO_RECORD_SCHEMA, COMMAND, ROW_RECORD_SCHEMA
+from eosa.instrument.ingest.langfuse_accounting import (
     audit_langfuse_files,
     audit_langfuse_row_index_files,
 )

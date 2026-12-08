@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:mapae:contract:result_record.v1",
+  "$id": "urn:eosa:contract:result_record.v1",
   "title": "result_record.v1",
   "description": "Published immutable record manifest; existence states bundle publication only.",
   "type": "object",

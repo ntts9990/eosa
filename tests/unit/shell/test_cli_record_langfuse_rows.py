@@ -9,18 +9,18 @@ from typing import Any, cast
 
 import pytest
 from _repo_paths import repo_root
+from eosa_core.canonical import canonical_bytes, digest_bytes
 from jsonschema.exceptions import ValidationError
-from mapae_core.canonical import canonical_bytes, digest_bytes
 
-from mapae.cli import record_capture
-from mapae.cli import record_langfuse as command
-from mapae.cli.main import main
-from mapae.instrument.ingest.langfuse_accounting import (
+from eosa.cli import record_capture
+from eosa.cli import record_langfuse as command
+from eosa.cli.main import main
+from eosa.instrument.ingest.langfuse_accounting import (
     audit_langfuse_row_index_files,
     output_schema,
 )
-from mapae.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
-from mapae.service.records import RecordError, read_record, read_record_file, verify_record
+from eosa.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
+from eosa.service.records import RecordError, read_record, read_record_file, verify_record
 
 ERROR_EXIT = 2
 STORAGE_EXIT = 3

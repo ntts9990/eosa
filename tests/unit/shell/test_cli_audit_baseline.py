@@ -14,11 +14,11 @@ from _baseline_exchange import (
     build_pi13_v2_exchange,
 )
 
-from mapae.cli.main import main
-from mapae.instrument.evidence.goppi_baseline import BaselineProjectionError
-from mapae.instrument.ingest.goppi_baseline import audit_baseline_exchange
-from mapae.instrument.ingest.local_capture import CapturedBytes, CaptureError, RootReader
-from mapae.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
+from eosa.cli.main import main
+from eosa.instrument.evidence.goppi_baseline import BaselineProjectionError
+from eosa.instrument.ingest.goppi_baseline import audit_baseline_exchange
+from eosa.instrument.ingest.local_capture import CapturedBytes, CaptureError, RootReader
+from eosa.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
 
 STATUSES = ("observed_true", "observed_false", "observed_false", "missing")
 PRIVATE = "PRIVATE_SENTINEL"
@@ -211,7 +211,7 @@ def test_usage_refuses_before_capture_and_command_is_discoverable(
     capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from mapae.cli import audit_baseline
+    from eosa.cli import audit_baseline
 
     def unexpected_capture(exchange: Path) -> dict[str, Any]:
         pytest.fail("invalid arguments must not capture source files")
@@ -248,7 +248,7 @@ def test_generated_contract_faults_are_finite(
     code: str,
     reason: str,
 ) -> None:
-    from mapae.instrument.ingest import goppi_baseline
+    from eosa.instrument.ingest import goppi_baseline
 
     _write(tmp_path, build_baseline_exchange(STATUSES).files())
     if failure == "invalid_result":

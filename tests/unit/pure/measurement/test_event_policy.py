@@ -9,8 +9,8 @@ from typing import Any, overload
 import pytest
 from _event_acceptance import inputs
 
-from mapae.measurement.event_policy import EventPolicyError, prepare_event_policy
-from mapae.measurement_contract.semantics import ASSUMPTIONS, parse_semantics, semantic_digest
+from eosa.measurement.event_policy import EventPolicyError, prepare_event_policy
+from eosa.measurement_contract.semantics import ASSUMPTIONS, parse_semantics, semantic_digest
 
 
 def _prepare(ids: Any = None, **choices: Any) -> dict[str, Any]:

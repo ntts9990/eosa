@@ -10,15 +10,15 @@ import pytest
 from _external_formats import ingestor, receive, without
 from _repo_paths import repo_root
 
-from mapae.instrument.ingest import formats
-from mapae.instrument.ingest.codecs.deepeval import (
+from eosa.instrument.ingest import formats
+from eosa.instrument.ingest.codecs.deepeval import (
     CODECS,
     DeepevalPayloadError,
     read_test_run,
     read_test_run_v4_2_8,
 )
-from mapae.instrument.ingest.project import Source
-from mapae.instrument.ingest.transport import Ingestor, UnsupportedFormat
+from eosa.instrument.ingest.project import Source
+from eosa.instrument.ingest.transport import Ingestor, UnsupportedFormat
 
 ROOT = repo_root(Path(__file__))
 GOLDEN = ROOT / "fixtures/golden/external/deepeval"
@@ -274,7 +274,7 @@ def test_malformed_or_drifted_shape_fails_closed(fault: str) -> None:
 def test_numeric_spellings_preserve_meaning_and_bind_distinct_raw_bytes(
     number: int | float,
 ) -> None:
-    from mapae_core.canonical import content_digest, digest_bytes
+    from eosa_core.canonical import content_digest, digest_bytes
 
     observations: list[dict[str, object]] = []
     for spelling in (number, float(number)):

@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:mapae:contract:langfuse_accounting.v2",
+  "$id": "urn:eosa:contract:langfuse_accounting.v2",
   "title": "langfuse_accounting.v2",
-  "description": "Selected Langfuse array/blob or CLI-list rows; producer version and source windows remain unknown. The reader family is a Mapae policy, not origin proof.",
+  "description": "Selected Langfuse array/blob or CLI-list rows; producer version and source windows remain unknown. The reader family is an Eosa policy, not origin proof.",
   "if": {
     "properties": {
       "reader_profile": {

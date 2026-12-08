@@ -8,22 +8,22 @@ from typing import Any, cast
 
 import pytest
 from _repo_paths import repo_root
-from mapae_core.canonical import canonical_bytes, digest_bytes
+from eosa_core.canonical import canonical_bytes, digest_bytes
 
-from mapae.cli import record_capture
-from mapae.cli import record_promptfoo as record_command
-from mapae.cli.evidence import run_cli
-from mapae.cli.main import main
-from mapae.instrument.evidence.promptfoo_compat import (
+from eosa.cli import record_capture
+from eosa.cli import record_promptfoo as record_command
+from eosa.cli.evidence import run_cli
+from eosa.cli.main import main
+from eosa.instrument.evidence.promptfoo_compat import (
     ACCOUNTING_SCHEMA,
     ROW_INDEX_SCHEMA,
     SUMMARY_VERSION,
 )
-from mapae.instrument.ingest import accounting as adapter
-from mapae.instrument.ingest.application import DEFAULT_MAX_DEPTH
-from mapae.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
-from mapae.service import records
-from mapae.service.records import read_record, read_record_file, verify_record
+from eosa.instrument.ingest import accounting as adapter
+from eosa.instrument.ingest.application import DEFAULT_MAX_DEPTH
+from eosa.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
+from eosa.service import records
+from eosa.service.records import read_record, read_record_file, verify_record
 
 ROOT = repo_root(Path(__file__).resolve())
 FIXTURES = ROOT / "fixtures/golden/external"
@@ -220,7 +220,7 @@ def test_auto_decoder_depth_uses_shared_finite_diagnostic(
 def test_auto_direct_output_limit_is_atomic(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    from mapae.cli import audit_promptfoo
+    from eosa.cli import audit_promptfoo
 
     code = run_cli(
         "audit-promptfoo",

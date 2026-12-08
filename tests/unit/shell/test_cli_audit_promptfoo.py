@@ -9,16 +9,16 @@ from typing import Any, cast
 
 import pytest
 from _inspection_cases import case, update
-from mapae_core.canonical import canonical_bytes, digest_bytes
+from eosa_core.canonical import canonical_bytes, digest_bytes
 
-from mapae.cli import audit_counts, audit_promptfoo
-from mapae.cli.evidence import run_cli
-from mapae.instrument.evidence import accounting as pure
-from mapae.instrument.evidence import promptfoo_compat
-from mapae.instrument.evidence.promptfoo_compat import ACCOUNTING_SCHEMA, SOURCE_FORMAT
-from mapae.instrument.ingest import accounting as adapter
-from mapae.instrument.ingest.project import Projection
-from mapae.instrument.ingest.transport import TransportError
+from eosa.cli import audit_counts, audit_promptfoo
+from eosa.cli.evidence import run_cli
+from eosa.instrument.evidence import accounting as pure
+from eosa.instrument.evidence import promptfoo_compat
+from eosa.instrument.evidence.promptfoo_compat import ACCOUNTING_SCHEMA, SOURCE_FORMAT
+from eosa.instrument.ingest import accounting as adapter
+from eosa.instrument.ingest.project import Projection
+from eosa.instrument.ingest.transport import TransportError
 
 ROOT = Path(__file__).resolve().parents[3]
 GOLDEN = ROOT / "fixtures/golden/external/promptfoo/results.json"
@@ -335,7 +335,7 @@ def test_removed_version_selector_is_a_finite_usage_error_before_acquisition(
 def test_numeric_range_and_total_overflow_keep_existing_owned_reasons(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], fault: str
 ) -> None:
-    from mapae_core.canonical import SAFE_INT_MAX
+    from eosa_core.canonical import SAFE_INT_MAX
 
     data = json.loads(GOLDEN.read_bytes())
     data["results"]["stats"] = {
@@ -355,7 +355,7 @@ def test_numeric_range_and_total_overflow_keep_existing_owned_reasons(
 def test_raw_schema_failure_is_not_an_input_content_failure(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from mapae.instrument.ingest.schema import SchemaConfigurationError
+    from eosa.instrument.ingest.schema import SchemaConfigurationError
 
     artifact, _ = files(tmp_path)
 

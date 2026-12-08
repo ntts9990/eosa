@@ -10,11 +10,11 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from mapae_core.canonical import canonical_bytes
+from eosa_core.canonical import canonical_bytes
 
-from mapae.instrument.evidence import goppi_trajectory as goppi_trajectory_module
-from mapae.instrument.evidence.goppi_identity import length_prefixed_digest
-from mapae.instrument.evidence.goppi_trajectory import (
+from eosa.instrument.evidence import goppi_trajectory as goppi_trajectory_module
+from eosa.instrument.evidence.goppi_identity import length_prefixed_digest
+from eosa.instrument.evidence.goppi_trajectory import (
     AVAILABILITIES,
     MAX_ROWS,
     MAX_SPANS_PER_UNIT,
@@ -1020,7 +1020,7 @@ def test_pi15_unavailable_unit_still_binds_capture_profile(
 def test_outcome_actions_selects_exactly_comparable_observed_changed_pairs(
     documents: Documents,
 ) -> None:
-    from mapae.instrument.evidence.goppi_trajectory import (
+    from eosa.instrument.evidence.goppi_trajectory import (
         OUTCOME_ACTIONS_SCHEMA,
         analyze_goppi_trajectory_actions,
     )
@@ -1072,7 +1072,7 @@ def test_outcome_actions_selects_exactly_comparable_observed_changed_pairs(
 def test_outcome_actions_preserves_existing_tasks_and_order_independence(
     documents: Documents,
 ) -> None:
-    from mapae.instrument.evidence.goppi_trajectory import analyze_goppi_trajectory_actions
+    from eosa.instrument.evidence.goppi_trajectory import analyze_goppi_trajectory_actions
 
     ordinary = analyze(documents)
     actions = analyze_goppi_trajectory_actions(*documents)

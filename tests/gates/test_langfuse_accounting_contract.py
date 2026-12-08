@@ -13,8 +13,8 @@ import pytest
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
 
-from mapae.cli.local_json import Validator
-from mapae.instrument.evidence.langfuse_compat import (
+from eosa.cli.local_json import Validator
+from eosa.instrument.evidence.langfuse_compat import (
     ACCOUNTING_SCHEMA,
     ROW_INDEX_SCHEMA,
     account_langfuse_compatible,

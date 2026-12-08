@@ -13,14 +13,14 @@ else:
     from build_langfuse_accounting import scope_schema, source_schema
     from build_langfuse_accounting import tag_schema as _tag
 
-from mapae.instrument.evidence.langfuse_accounting import (
+from eosa.instrument.evidence.langfuse_accounting import (
     MAX_ID_LENGTH,
     MAX_LABEL_LENGTH,
     MAX_OBSERVATIONS,
     MAX_SCORES,
     MAX_STRING_VALUE_LENGTH,
 )
-from mapae.instrument.evidence.langfuse_cli import (
+from eosa.instrument.evidence.langfuse_cli import (
     ASSOCIATIONS,
     CAPTURE_KINDS,
     CURSOR_STATES,
@@ -38,7 +38,7 @@ from mapae.instrument.evidence.langfuse_cli import (
     SUBJECT_KINDS,
     VALUE_TYPES,
 )
-from mapae.instrument.evidence.langfuse_compat import (
+from eosa.instrument.evidence.langfuse_compat import (
     ACCOUNTING_SCHEMA,
     CLI_READER,
     ROW_INDEX_SCHEMA,

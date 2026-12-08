@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import pytest
+from eosa_core.canonical import CanonicalizationError, canonical_bytes
 from jsonschema import Draft202012Validator
-from mapae_core.canonical import CanonicalizationError, canonical_bytes
 
-from mapae.cli.evidence import EvidenceError
-from mapae.cli.record_capture import analysis_record_file
+from eosa.cli.evidence import EvidenceError
+from eosa.cli.record_capture import analysis_record_file
 
 RESULT = Draft202012Validator({"properties": {"kind": {"const": "result"}}, "required": ["kind"]})
 ERROR = Draft202012Validator({"properties": {"kind": {"const": "error"}}, "required": ["kind"]})

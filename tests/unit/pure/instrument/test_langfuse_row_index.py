@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import Any, cast
 
-from mapae.instrument.evidence.langfuse_accounting import account_langfuse
-from mapae.instrument.evidence.langfuse_row_index import index_langfuse_body
+from eosa.instrument.evidence.langfuse_accounting import account_langfuse
+from eosa.instrument.evidence.langfuse_row_index import index_langfuse_body
 
 
 def test_allowlist_withholds_values_names_and_ids() -> None:

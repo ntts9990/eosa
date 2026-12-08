@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:mapae:contract:release_case.v1",
+  "$id": "urn:eosa:contract:release_case.v1",
   "title": "release_case.v1",
   "type": "object",
   "additionalProperties": false,

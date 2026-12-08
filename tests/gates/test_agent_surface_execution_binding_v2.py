@@ -12,10 +12,10 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from mapae_core.canonical import canonical_bytes
+from eosa_core.canonical import canonical_bytes
 
-from mapae.cli.evidence import EvidenceError
-from mapae.service import records as record_service
+from eosa.cli.evidence import EvidenceError
+from eosa.service import records as record_service
 from scripts import evaluate_agent_surface_v2 as evaluation
 from scripts import verify_agent_surface_execution_v2 as binding
 from scripts._agent_surface_eval_fileio import read_relative
@@ -411,7 +411,7 @@ def test_actual_local_record_document_response_binds_to_its_case(
             "id": 3,
             "method": "tools/call",
             # The live server uses the renamed tool; the recorded wire keeps the frozen name.
-            "params": {"name": "mapae_records_read_json", "arguments": arguments},
+            "params": {"name": "eosa_records_read_json", "arguments": arguments},
         },
     )
     assert stderr == b""

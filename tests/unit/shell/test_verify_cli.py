@@ -11,13 +11,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from mapae_core import chain as core_chain
-from mapae_core.bundle import Blob, plan_layout
-from mapae_core.canonical import canonical_bytes
-from mapae_core.receipt import Artifact, Ladder, Limitations, build_statement
+from eosa_core import chain as core_chain
+from eosa_core.bundle import Blob, plan_layout
+from eosa_core.canonical import canonical_bytes
+from eosa_core.receipt import Artifact, Ladder, Limitations, build_statement
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-VERIFY_PY = REPO_ROOT / "packages" / "mapae-core" / "build" / "verify.py"
+VERIFY_PY = REPO_ROOT / "packages" / "eosa-core" / "build" / "verify.py"
 _CHAIN_LEN = 10
 _TAMPERED_SEQ = 4
 _EXPECTED_ROLES = ("--expected-roles", "receipt,ledger_chain,anchor")

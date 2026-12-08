@@ -9,7 +9,7 @@ if __package__:
 else:
     from _schema_compose import object_schema as _object
 
-from mapae.instrument.evidence.langfuse_accounting import (
+from eosa.instrument.evidence.langfuse_accounting import (
     ASSOCIATION_RULES,
     KIND_RULES,
     LIMITATIONS,
@@ -22,7 +22,7 @@ from mapae.instrument.evidence.langfuse_accounting import (
     RULE_PROFILE,
     SCOPE,
 )
-from mapae.instrument.evidence.langfuse_compat import (
+from eosa.instrument.evidence.langfuse_compat import (
     ACCOUNTING_SCHEMA,
     BLOB_READER,
     EXTRA_SCOPE,
@@ -31,10 +31,10 @@ from mapae.instrument.evidence.langfuse_compat import (
     SOURCE_FORMATS,
     extended_limitations,
 )
-from mapae.instrument.evidence.langfuse_row_index import (
+from eosa.instrument.evidence.langfuse_row_index import (
     LIMITATIONS as ROW_INDEX_LIMITATIONS,
 )
-from mapae.instrument.evidence.langfuse_row_index import (
+from eosa.instrument.evidence.langfuse_row_index import (
     SCOPE as ROW_INDEX_SCOPE,
 )
 

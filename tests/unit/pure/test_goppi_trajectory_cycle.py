@@ -8,9 +8,9 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from mapae_core.canonical import canonical_bytes
+from eosa_core.canonical import canonical_bytes
 
-from mapae.instrument.evidence.goppi_trajectory import (
+from eosa.instrument.evidence.goppi_trajectory import (
     AVAILABILITIES,
     MEMBERS,
     OUTCOME_ACTIONS_POLICY_V2,

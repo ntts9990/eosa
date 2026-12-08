@@ -85,7 +85,7 @@ This Code of Conduct applies within all community spaces, and also applies when 
 
 This Code of Conduct is adapted from the Contributor Covenant, version 3.0, permanently available at [https://www.contributor-covenant.org/version/3/0/](https://www.contributor-covenant.org/version/3/0/).
 
-Changes made for mapae: the reporting placeholder was filled in, and the adopter note before the enforcement ladder was removed; the ladder is adopted as written. This adapted version is licensed under CC BY-SA 4.0 (see [LICENSES/CC-BY-SA-4.0.txt](LICENSES/CC-BY-SA-4.0.txt)).
+Changes made for eosa: the reporting placeholder was filled in, and the adopter note before the enforcement ladder was removed; the ladder is adopted as written. This adapted version is licensed under CC BY-SA 4.0 (see [LICENSES/CC-BY-SA-4.0.txt](LICENSES/CC-BY-SA-4.0.txt)).
 
 Contributor Covenant is stewarded by the Organization for Ethical Source and licensed under CC BY-SA 4.0. To view a copy of this license, visit [https://creativecommons.org/licenses/by-sa/4.0/](https://creativecommons.org/licenses/by-sa/4.0/)
 

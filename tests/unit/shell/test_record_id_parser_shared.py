@@ -8,7 +8,7 @@ from typing import cast
 
 import pytest
 
-from mapae.cli import (
+from eosa.cli import (
     record_baseline,
     record_cross_artifact,
     record_deepeval,
@@ -17,8 +17,8 @@ from mapae.cli import (
     record_promptfoo,
     record_trajectory,
 )
-from mapae.cli.evidence import EvidenceError
-from mapae.cli.record_capture import new_record_id_argument
+from eosa.cli.evidence import EvidenceError
+from eosa.cli.record_capture import new_record_id_argument
 
 
 def _id_type(configure: Callable[[argparse.ArgumentParser], None]) -> Callable[[str], str]:

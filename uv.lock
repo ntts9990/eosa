@@ -9,8 +9,8 @@ resolution-markers = [
 
 [manifest]
 members = [
-    "mapae",
-    "mapae-core",
+    "eosa",
+    "eosa-core",
 ]
 
 [[package]]
@@ -323,12 +323,12 @@ wheels = [
 ]
 
 [[package]]
-name = "mapae"
+name = "eosa"
 version = "0.0.2"
 source = { editable = "." }
 dependencies = [
     { name = "jsonschema" },
-    { name = "mapae-core" },
+    { name = "eosa-core" },
     { name = "pyyaml" },
 ]
 
@@ -345,14 +345,14 @@ dev = [
 ]
 pure = [
     { name = "hypothesis" },
-    { name = "mapae-core" },
+    { name = "eosa-core" },
     { name = "pytest" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "jsonschema", specifier = ">=4.26.0" },
-    { name = "mapae-core", editable = "packages/mapae-core" },
+    { name = "eosa-core", editable = "packages/eosa-core" },
     { name = "pyyaml", specifier = ">=6.0.3" },
 ]
 
@@ -369,14 +369,14 @@ dev = [
 ]
 pure = [
     { name = "hypothesis" },
-    { name = "mapae-core", editable = "packages/mapae-core" },
+    { name = "eosa-core", editable = "packages/eosa-core" },
     { name = "pytest" },
 ]
 
 [[package]]
-name = "mapae-core"
+name = "eosa-core"
 version = "0.0.2"
-source = { editable = "packages/mapae-core" }
+source = { editable = "packages/eosa-core" }
 
 [[package]]
 name = "markdown-it-py"

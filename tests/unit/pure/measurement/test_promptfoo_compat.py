@@ -9,8 +9,8 @@ from typing import Any, cast
 
 import pytest
 
-from mapae.instrument.evidence.accounting import audit_promptfoo_with_rows
-from mapae.instrument.evidence.promptfoo_compat import (
+from eosa.instrument.evidence.accounting import audit_promptfoo_with_rows
+from eosa.instrument.evidence.promptfoo_compat import (
     READER_PROFILE,
     PromptfooCompatibilityError,
     account_promptfoo_compatible,

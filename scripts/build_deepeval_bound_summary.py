@@ -8,7 +8,7 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any, cast
 
-from mapae.cli.audit_deepeval import BOUND_SUMMARY_LIMITATIONS
+from eosa.cli.audit_deepeval import BOUND_SUMMARY_LIMITATIONS
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULT = ROOT / "contracts/evidence_result.v2.schema.json"
@@ -32,7 +32,7 @@ def build_schema() -> dict[str, Any]:
     definitions = cast(dict[str, Any], result["$defs"])
     return {
         "$schema": result["$schema"],
-        "$id": "urn:mapae:contract:deepeval_bound_summary.v1",
+        "$id": "urn:eosa:contract:deepeval_bound_summary.v1",
         "title": "deepeval_bound_summary.v1",
         "description": (
             "Selected DeepEval metric occurrences and owner-asserted binding counts. "

@@ -11,9 +11,9 @@ from typing import Any, get_args
 import pytest
 from _repo_paths import repo_root
 
-from mapae.acceptance import lifecycle as lc
-from mapae.acceptance.classify import CLASSIFICATIONS
-from mapae.acceptance.lifecycle import LifecycleError, project_lifecycle
+from eosa.acceptance import lifecycle as lc
+from eosa.acceptance.classify import CLASSIFICATIONS
+from eosa.acceptance.lifecycle import LifecycleError, project_lifecycle
 
 ROOT = repo_root(Path(__file__))
 # Rows: current state; columns: CLASSIFICATIONS order; None = refused.
@@ -115,7 +115,7 @@ def test_projection_does_not_mutate_the_table() -> None:
 
 def test_acceptance_reads_no_clock() -> None:
     """Standalone behavior and boundary checks."""
-    for path in sorted((ROOT / "src/mapae/acceptance").glob("*.py")):
+    for path in sorted((ROOT / "src/eosa/acceptance").glob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):

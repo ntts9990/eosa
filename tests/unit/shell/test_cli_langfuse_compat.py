@@ -8,24 +8,24 @@ from typing import Any, cast
 
 import pytest
 from _repo_paths import repo_root
-from mapae_core.canonical import canonical_bytes, digest_bytes
+from eosa_core.canonical import canonical_bytes, digest_bytes
 
-from mapae.cli import record_capture
-from mapae.cli import record_langfuse as record_command
-from mapae.cli.main import main
-from mapae.instrument.evidence.langfuse_compat import (
+from eosa.cli import record_capture
+from eosa.cli import record_langfuse as record_command
+from eosa.cli.main import main
+from eosa.instrument.evidence.langfuse_compat import (
     ACCOUNTING_SCHEMA,
     BLOB_READER,
     CLI_READER,
     ROW_INDEX_SCHEMA,
     SCORE_SOURCE_SCHEMA,
 )
-from mapae.instrument.ingest import langfuse_accounting as adapter
-from mapae.instrument.ingest import langfuse_compat as auto_adapter
-from mapae.instrument.ingest.application import DEFAULT_MAX_DEPTH
-from mapae.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
-from mapae.service import records
-from mapae.service.records import read_record, read_record_file, verify_record
+from eosa.instrument.ingest import langfuse_accounting as adapter
+from eosa.instrument.ingest import langfuse_compat as auto_adapter
+from eosa.instrument.ingest.application import DEFAULT_MAX_DEPTH
+from eosa.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
+from eosa.service import records
+from eosa.service.records import read_record, read_record_file, verify_record
 
 ROOT = repo_root(Path(__file__).resolve())
 BLOB = ROOT / "fixtures/golden/external/langfuse"
@@ -670,5 +670,5 @@ def test_retired_cli_envelope_module_is_not_an_alternate_writer() -> None:
     import importlib
 
     with pytest.raises(ModuleNotFoundError) as caught:
-        importlib.import_module("mapae.instrument.ingest.langfuse_cli")
-    assert caught.value.name == "mapae.instrument.ingest.langfuse_cli"
+        importlib.import_module("eosa.instrument.ingest.langfuse_cli")
+    assert caught.value.name == "eosa.instrument.ingest.langfuse_cli"

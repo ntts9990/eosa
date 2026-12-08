@@ -8,7 +8,7 @@ import tarfile
 from pathlib import Path, PurePosixPath
 from typing import Any, cast
 
-from mapae.cli.record_trajectory import run_read_trajectory
+from eosa.cli.record_trajectory import run_read_trajectory
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "tests/fixtures/trajectory-record-v1"

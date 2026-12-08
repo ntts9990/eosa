@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:mapae:contract:baseline_record.v2",
+  "$id": "urn:eosa:contract:baseline_record.v2",
   "title": "baseline_record.v2",
   "description": "Complete five-file baseline capture, descriptive analysis, and private record outcome. Stored-byte verification does not authenticate the producer or approve claims. Null published_record means no identity was returned, not proven absence. Runtime owns cross-field identity equality. Incomplete capture emits standalone evidence_error.v1 on stderr.",
   "type": "object",

@@ -9,13 +9,13 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from eosa_core.canonical import digest_bytes
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
-from mapae_core.canonical import digest_bytes
 
-from mapae.cli import main
-from mapae.instrument.evidence.promptfoo_compat import ACTIONS_SCHEMA
-from mapae.instrument.ingest.accounting import (
+from eosa.cli import main
+from eosa.instrument.evidence.promptfoo_compat import ACTIONS_SCHEMA
+from eosa.instrument.ingest.accounting import (
     audit_promptfoo_actions_bytes,
     audit_promptfoo_actions_file,
     audit_promptfoo_file,
@@ -50,7 +50,7 @@ def test_actions_view_is_a_checked_projection_of_the_same_selected_bytes(
     assert report["next_actions"] == ["RECONCILE_SOURCE_DECLARED_COUNTS"]
     assert report["declared_relation"] == "inconsistent"
     assert report["source"]["claims_verified"] is False
-    resource = files("mapae").joinpath("_contracts", ACTIONS_SCHEMA + ".schema.json")
+    resource = files("eosa").joinpath("_contracts", ACTIONS_SCHEMA + ".schema.json")
     schema = json.loads(resource.read_bytes())
     Draft202012Validator(schema).validate(report)  # pyright: ignore[reportUnknownMemberType]
     for actions in ([], ["INSPECT_SOURCE_FLAG_DISAGREEMENTS"], ["PRIVATE_ACTION"]):
@@ -104,7 +104,7 @@ def test_action_view_preserves_typed_refusal_and_default_contract(
 def test_actions_file_reads_once_and_unknown_view_refuses_before_read(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from mapae.instrument.ingest import accounting as adapter
+    from eosa.instrument.ingest import accounting as adapter
 
     source = tmp_path / "source.json"
     source.write_bytes(MISMATCH.read_bytes())
@@ -127,7 +127,7 @@ def test_actions_file_reads_once_and_unknown_view_refuses_before_read(
 
 
 def test_actions_view_is_discoverable_in_capabilities() -> None:
-    from mapae.cli.capabilities import report
+    from eosa.cli.capabilities import report
 
     commands = cast(list[dict[str, Any]], report(main.COMMAND_DESCRIPTORS)["commands"])
     command = next(item for item in commands if item["command"] == "audit-promptfoo")

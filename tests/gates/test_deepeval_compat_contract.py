@@ -16,22 +16,22 @@ import pytest
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
 
-from mapae.cli.evidence import EvidenceError
-from mapae.cli.record_capture import saved_record
-from mapae.cli.record_deepeval import (
+from eosa.cli.evidence import EvidenceError
+from eosa.cli.record_capture import saved_record
+from eosa.cli.record_deepeval import (
     AUTO_RECORD_SCHEMA,
     AUTO_TRACE_RECORD_SCHEMA,
     COMMAND,
 )
-from mapae.cli.records import record_error_payload
-from mapae.instrument.evidence.deepeval_compat import (
+from eosa.cli.records import record_error_payload
+from eosa.instrument.evidence.deepeval_compat import (
     ACCOUNTING_SCHEMA,
     EMPTY_LIMITATION,
     TRACE_SCHEMA,
     account_deepeval_compatible,
     index_deepeval_compatible,
 )
-from mapae.service.records import RecordError
+from eosa.service.records import RecordError
 from scripts import build_deepeval_compat
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -112,7 +112,7 @@ def test_generated_packaged_contracts_and_original_source_bytes() -> None:
     ]
     for name in (ACCOUNTING_SCHEMA, TRACE_SCHEMA, AUTO_RECORD_SCHEMA, AUTO_TRACE_RECORD_SCHEMA):
         authored = ROOT / "contracts" / f"{name}.schema.json"
-        packaged = ROOT / "src/mapae/_contracts" / authored.name
+        packaged = ROOT / "src/eosa/_contracts" / authored.name
         assert packaged.is_symlink()
         assert packaged.read_bytes() == authored.read_bytes()
         assert f"contracts/{authored.name}" in includes

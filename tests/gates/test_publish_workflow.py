@@ -43,14 +43,14 @@ def test_release_publishes_core_then_app_after_full_checks() -> None:
     publications = [step for step in publish["steps"] if "uv publish" in step.get("run", "")]
     core, app = publications
     assert "if" not in core and "if" not in app  # A core failure blocks the app.
-    assert "dist/mapae_core-*.whl" in core["run"]
-    assert "dist/mapae-*.whl" in app["run"]
+    assert "dist/eosa_core-*.whl" in core["run"]
+    assert "dist/eosa-*.whl" in app["run"]
     assert all("--check-url https://pypi.org/simple/" in step["run"] for step in publications)
     assert all("continue-on-error" not in step for step in publications)
 
 
 def test_workflows_pin_the_uv_release_that_matches_the_build_backend() -> None:
-    for project in ("pyproject.toml", "packages/mapae-core/pyproject.toml"):
+    for project in ("pyproject.toml", "packages/eosa-core/pyproject.toml"):
         requires = tomllib.loads((ROOT / project).read_text())["build-system"]["requires"]
         assert requires == ["uv_build==0.12.5"]
     for name in ("ci.yml", "publish.yml"):
@@ -62,7 +62,7 @@ def test_workflows_pin_the_uv_release_that_matches_the_build_backend() -> None:
 
 def test_app_requires_the_core_of_its_own_version() -> None:
     app = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
-    core = tomllib.loads((ROOT / "packages/mapae-core/pyproject.toml").read_text())["project"]
+    core = tomllib.loads((ROOT / "packages/eosa-core/pyproject.toml").read_text())["project"]
     assert core["version"] == app["version"]
     major, minor, patch = (int(part) for part in app["version"].split("."))
-    assert f"mapae-core>={app['version']},<{major}.{minor}.{patch + 1}" in app["dependencies"]
+    assert f"eosa-core>={app['version']},<{major}.{minor}.{patch + 1}" in app["dependencies"]

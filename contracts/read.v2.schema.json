@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:mapae:contract:read.v2",
+  "$id": "urn:eosa:contract:read.v2",
   "title": "read.v2",
   "description": "Closed representation. Shared pure owners additionally enforce semantic and cross-field invariants.",
   "type": "object",

@@ -7,15 +7,15 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from mapae_core.canonical import canonical_bytes, digest_bytes
+from eosa_core.canonical import canonical_bytes, digest_bytes
 
-from mapae.cli import record_capture
-from mapae.cli import record_deepeval as command
-from mapae.cli import records as record_cli
-from mapae.instrument.ingest import deepeval_accounting as adapter
-from mapae.instrument.ingest import deepeval_compat as current
-from mapae.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
-from mapae.service import records
+from eosa.cli import record_capture
+from eosa.cli import record_deepeval as command
+from eosa.cli import records as record_cli
+from eosa.instrument.ingest import deepeval_accounting as adapter
+from eosa.instrument.ingest import deepeval_compat as current
+from eosa.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
+from eosa.service import records
 
 ROOT = Path(__file__).resolve().parents[3]
 GOLDEN = ROOT / "fixtures/golden/external/deepeval/test_run_20260914_132634.json"

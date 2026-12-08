@@ -4,8 +4,8 @@ from itertools import product
 
 import pytest
 
-from mapae.instrument.ingest.project import Projection
-from mapae.instrument.ingest.release_bindings import (
+from eosa.instrument.ingest.project import Projection
+from eosa.instrument.ingest.release_bindings import (
     FIELDS,
     PROFILES,
     binding_facts,

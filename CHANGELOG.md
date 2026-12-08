@@ -2,21 +2,21 @@
 
 ## 0.0.2
 
-- The project formerly published as `underwrite` is now **mapae** (maintainer
+- The project formerly published as `underwrite` is now **eosa** (maintainer
   decision (2026-12-08), for name distinctiveness and to avoid confusion with
-  existing names). Its release number now matches goppi (goppi 0.0.2 ↔ mapae 0.0.2).
-- Distributions are `mapae` and `mapae-core`, released together at the same
-  version; the app requires `mapae-core>=0.0.2,<0.0.3`. Commands are `mapae` and
-  `mapae-mcp`, imports `mapae` and `mapae_core`, MCP tools `mapae_*`, contract IDs
-  `urn:mapae:contract:*`, and `MAPAE_SIBLINGS_ROOT`. Digest and wire identities that
+  existing names). Its release number now matches goppi (goppi 0.0.2 ↔ eosa 0.0.2).
+- Distributions are `eosa` and `eosa-core`, released together at the same
+  version; the app requires `eosa-core>=0.0.2,<0.0.3`. Commands are `eosa` and
+  `eosa-mcp`, imports `eosa` and `eosa_core`, MCP tools `eosa_*`, contract IDs
+  `urn:eosa:contract:*`, and `EOSA_SIBLINGS_ROOT`. Digest and wire identities that
   contain the former name are unchanged, including the input format name
   `underwrite.evidence-bundle` (v1), which is kept on purpose.
 - Includes the result-contract changes made after underwrite 0.2.0; see the
-  [migration guide](MIGRATION.md#from-underwrite-to-mapae). `underwrite` 0.2.0
+  [migration guide](MIGRATION.md#from-underwrite-to-eosa). `underwrite` 0.2.0
   stays published unchanged.
-- `mapae --version` and `mapae-mcp --version` print the installed version.
-  `mapae-mcp --help` prints a short usage note and exits without serving; other
-  arguments to `mapae-mcp` are usage errors (exit 2), and starting it with no
+- `eosa --version` and `eosa-mcp --version` print the installed version.
+  `eosa-mcp --help` prints a short usage note and exits without serving; other
+  arguments to `eosa-mcp` are usage errors (exit 2), and starting it with no
   arguments serves stdio as before.
 
 ## 0.2.0

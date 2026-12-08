@@ -7,7 +7,7 @@ from dataclasses import replace
 
 import pytest
 
-from mapae.cli import main as cli_main
+from eosa.cli import main as cli_main
 from scripts import agent_surface_metrics
 
 # The retained-trajectory summary adds its 6,176-byte schema; the A3 discovery
@@ -46,28 +46,28 @@ from scripts import agent_surface_metrics
 # known/unknown source count contract, without another CLI schema or view.
 MAX_TOOLS_LIST_CANONICAL_JSON_BYTES = 153102
 MAX_TOOL_DESCRIPTION_UTF8_BYTES = {
-    "mapae_capabilities": 221,
-    "mapae_inspect_result_v1": 243,
-    "mapae_inspect_result_v2": 243,
-    "mapae_audit_baseline": 271,
-    "mapae_audit_promptfoo": 347,
-    "mapae_audit_counts": 377,
-    "mapae_audit_deepeval": 402,
-    "mapae_audit_deepeval_trace": 316,
-    "mapae_audit_deepeval_bound": 364,
-    "mapae_audit_langfuse": 356,
-    "mapae_audit_langfuse_score_source": 316,
-    "mapae_inspect": 341,
-    "mapae_inspect_result_v1_actions": 247,
-    "mapae_inspect_result_v2_actions": 247,
-    "mapae_records_read_trajectory": 290,
-    "mapae_review_pair": 242,
-    "mapae_review_artifacts": 356,
-    "mapae_review_artifacts_readiness": 380,
-    "mapae_records_list": 353,
-    "mapae_records_show": 432,
-    "mapae_records_verify": 300,
-    "mapae_records_read_json": 389,
+    "eosa_capabilities": 221,
+    "eosa_inspect_result_v1": 243,
+    "eosa_inspect_result_v2": 243,
+    "eosa_audit_baseline": 271,
+    "eosa_audit_promptfoo": 347,
+    "eosa_audit_counts": 377,
+    "eosa_audit_deepeval": 402,
+    "eosa_audit_deepeval_trace": 316,
+    "eosa_audit_deepeval_bound": 364,
+    "eosa_audit_langfuse": 356,
+    "eosa_audit_langfuse_score_source": 316,
+    "eosa_inspect": 341,
+    "eosa_inspect_result_v1_actions": 247,
+    "eosa_inspect_result_v2_actions": 247,
+    "eosa_records_read_trajectory": 290,
+    "eosa_review_pair": 242,
+    "eosa_review_artifacts": 356,
+    "eosa_review_artifacts_readiness": 380,
+    "eosa_records_list": 353,
+    "eosa_records_show": 432,
+    "eosa_records_verify": 300,
+    "eosa_records_read_json": 389,
 }
 
 
@@ -89,34 +89,34 @@ def test_measurement_is_versioned_and_matches_registered_surface(
     measured = agent_surface_metrics.measure()
 
     assert measured == agent_surface_metrics.measure()
-    assert measured["schema"] == "mapae.agent_surface_metrics.v1"
+    assert measured["schema"] == "eosa.agent_surface_metrics.v1"
     assert measured["descriptor_commands"] == len(cli_main.COMMAND_DESCRIPTORS)
     assert measured["descriptor_profiles"] == sum(
         len(descriptor.profiles) for descriptor in cli_main.COMMAND_DESCRIPTORS
     )
     assert set(measured["tool_description_utf8_bytes"]) == {
-        "mapae_capabilities",
-        "mapae_inspect_result_v1",
-        "mapae_inspect_result_v2",
-        "mapae_audit_baseline",
-        "mapae_audit_promptfoo",
-        "mapae_audit_counts",
-        "mapae_audit_deepeval",
-        "mapae_audit_deepeval_trace",
-        "mapae_audit_deepeval_bound",
-        "mapae_audit_langfuse",
-        "mapae_audit_langfuse_score_source",
-        "mapae_inspect",
-        "mapae_inspect_result_v1_actions",
-        "mapae_inspect_result_v2_actions",
-        "mapae_records_read_trajectory",
-        "mapae_review_pair",
-        "mapae_review_artifacts",
-        "mapae_review_artifacts_readiness",
-        "mapae_records_list",
-        "mapae_records_show",
-        "mapae_records_verify",
-        "mapae_records_read_json",
+        "eosa_capabilities",
+        "eosa_inspect_result_v1",
+        "eosa_inspect_result_v2",
+        "eosa_audit_baseline",
+        "eosa_audit_promptfoo",
+        "eosa_audit_counts",
+        "eosa_audit_deepeval",
+        "eosa_audit_deepeval_trace",
+        "eosa_audit_deepeval_bound",
+        "eosa_audit_langfuse",
+        "eosa_audit_langfuse_score_source",
+        "eosa_inspect",
+        "eosa_inspect_result_v1_actions",
+        "eosa_inspect_result_v2_actions",
+        "eosa_records_read_trajectory",
+        "eosa_review_pair",
+        "eosa_review_artifacts",
+        "eosa_review_artifacts_readiness",
+        "eosa_records_list",
+        "eosa_records_show",
+        "eosa_records_verify",
+        "eosa_records_read_json",
     }
     assert measured["tool_canonical_json_bytes"].keys() == (
         measured["tool_description_utf8_bytes"].keys()
@@ -165,12 +165,12 @@ def test_description_shrink_passes_and_growth_fails_ceiling(
     shorter = agent_surface_metrics.measure()
 
     assert (
-        shorter["tool_description_utf8_bytes"]["mapae_capabilities"]
-        < baseline["tool_description_utf8_bytes"]["mapae_capabilities"]
+        shorter["tool_description_utf8_bytes"]["eosa_capabilities"]
+        < baseline["tool_description_utf8_bytes"]["eosa_capabilities"]
     )
     assert shorter["tools_list_canonical_json_bytes"] < baseline["tools_list_canonical_json_bytes"]
-    assert shorter["tool_canonical_json_bytes"]["mapae_capabilities"] < (
-        baseline["tool_canonical_json_bytes"]["mapae_capabilities"]
+    assert shorter["tool_canonical_json_bytes"]["eosa_capabilities"] < (
+        baseline["tool_canonical_json_bytes"]["eosa_capabilities"]
     )
     _assert_tool_description_budget(shorter)
     _assert_tools_list_budget(shorter)
@@ -191,8 +191,8 @@ def test_description_shrink_passes_and_growth_fails_ceiling(
     assert grown["descriptor_commands"] == baseline["descriptor_commands"]
     assert grown["descriptor_profiles"] == baseline["descriptor_profiles"]
     assert (
-        grown["tool_description_utf8_bytes"]["mapae_capabilities"]
-        > baseline["tool_description_utf8_bytes"]["mapae_capabilities"]
+        grown["tool_description_utf8_bytes"]["eosa_capabilities"]
+        > baseline["tool_description_utf8_bytes"]["eosa_capabilities"]
     )
     assert grown["tools_list_canonical_json_bytes"] > baseline["tools_list_canonical_json_bytes"]
     with pytest.raises(AssertionError):
@@ -203,4 +203,4 @@ def test_description_shrink_passes_and_growth_fails_ceiling(
 
 def test_cli_prints_versioned_json(capsys: pytest.CaptureFixture[str]) -> None:
     assert agent_surface_metrics.main([]) == 0
-    assert json.loads(capsys.readouterr().out)["schema"] == ("mapae.agent_surface_metrics.v1")
+    assert json.loads(capsys.readouterr().out)["schema"] == ("eosa.agent_surface_metrics.v1")

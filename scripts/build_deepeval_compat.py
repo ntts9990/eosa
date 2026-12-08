@@ -16,12 +16,12 @@ else:
     from build_deepeval_accounting import build_branch
     from build_deepeval_trace_index import build_schema as build_trace
 
-from mapae.cli.record_deepeval import (
+from eosa.cli.record_deepeval import (
     AUTO_RECORD_SCHEMA,
     AUTO_TRACE_RECORD_SCHEMA,
     COMMAND,
 )
-from mapae.instrument.evidence.deepeval_compat import (
+from eosa.instrument.evidence.deepeval_compat import (
     ACCOUNTING_SCHEMA,
     NO_FLAKY_READER,
     TRACE_SCHEMA,
@@ -33,7 +33,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def build_accounting() -> dict[str, Any]:
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": f"urn:mapae:contract:{ACCOUNTING_SCHEMA}",
+        "$id": f"urn:eosa:contract:{ACCOUNTING_SCHEMA}",
         "title": ACCOUNTING_SCHEMA,
         "description": "Selected serialized DeepEval metric occurrences; producer version unknown.",
         "if": {

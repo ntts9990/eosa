@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:mapae:contract:observation.v1",
+  "$id": "urn:eosa:contract:observation.v1",
   "title": "observation.v1",
   "description": "Projection of a supported native or external artifact. raw.ref and raw.hash bind the source reference and bytes; raw.locator is an optional retrieval hint. Kind uses OpenInference span kinds plus eval_run, incident_record and human_correction. The codec refuses unsupported format/version pairs. The projector normalizes strings to NFC and rejects non-finite numbers before serialization. Payload remains format-specific, unverified source content.",
   "type": "object",

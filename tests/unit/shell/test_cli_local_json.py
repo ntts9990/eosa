@@ -7,11 +7,11 @@ import os
 from pathlib import Path
 
 import pytest
+from eosa_core.canonical import content_digest
 from jsonschema import Draft202012Validator
-from mapae_core.canonical import content_digest
 
-from mapae.cli.local_json import LocalJsonError, read_document, read_object, validate
-from mapae.instrument.ingest.schema import SchemaConfigurationError
+from eosa.cli.local_json import LocalJsonError, read_document, read_object, validate
+from eosa.instrument.ingest.schema import SchemaConfigurationError
 
 LIMIT = 64
 DEPTH = 3
@@ -166,7 +166,7 @@ def test_validate_refuses_as_the_command_and_a_broken_validator_is_configuration
 def test_buffer_and_path_decoding_have_identical_results_and_errors(
     raw: bytes, max_bytes: int, max_depth: int, tmp_path: Path
 ) -> None:
-    from mapae.cli.local_json import decode_document, decode_object
+    from eosa.cli.local_json import decode_document, decode_object
 
     path = tmp_path / "input.json"
     path.write_bytes(raw)

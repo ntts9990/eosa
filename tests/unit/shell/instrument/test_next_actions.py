@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from _repo_paths import repo_root
 
-from mapae.error_contract.registry import (
+from eosa.error_contract.registry import (
     ACCEPTANCE_ACTIONS,
     BASE_ACTIONS,
     EVIDENCE_ACTIONS,
@@ -23,13 +23,13 @@ NEXT_ACTIONS = BASE_ACTIONS
 
 ROOT = repo_root(Path(__file__).resolve().parent)
 SCANNED = (
-    "src/mapae/cli",
-    "src/mapae/instrument/ingest",
-    "src/mapae/service",
+    "src/eosa/cli",
+    "src/eosa/instrument/ingest",
+    "src/eosa/service",
 )
-OWNER = "src/mapae/instrument/ingest/application.py"
+OWNER = "src/eosa/instrument/ingest/application.py"
 TABLE = "NEXT_ACTIONS"
-REGISTRY = "src/mapae/error_contract/registry.py"
+REGISTRY = "src/eosa/error_contract/registry.py"
 ACTION_PARAMETERS = ("next_action", "action")
 # The inspect/check parsers name CORRECT_MANIFEST for a usage error because their v1 error
 # contracts (the value) admit no CORRECT_ARGUMENTS, and a v1 contract does not change here.
@@ -72,24 +72,24 @@ REGISTRY_BASE_ACTION_LOOKUPS = {
     ("release", "UNSUPPORTED_PLATFORM", "UNSUPPORTED_PLATFORM"),
 }
 KNOWN_DYNAMIC_LITERAL_ACTIONS = {
-    ("src/mapae/instrument/ingest/inspection.py", "str(detail['code'])", "CORRECT_ARTIFACT"),
+    ("src/eosa/instrument/ingest/inspection.py", "str(detail['code'])", "CORRECT_ARTIFACT"),
     (
-        "src/mapae/instrument/ingest/release_compose.py",
+        "src/eosa/instrument/ingest/release_compose.py",
         "unsupported",
         "SELECT_SUPPORTED_PROFILE",
     ),
 }
 ERROR_EMITTER_ACTIONS = {
-    "src/mapae/cli/accept.py": {("code", "projection.next_action")},
-    "src/mapae/cli/evidence.py": {("code", "projection.next_action")},
-    "src/mapae/cli/measurement_flow.py": {("code", "projection.next_action")},
-    "src/mapae/cli/records.py": {("code", "projection.next_action")},
-    "src/mapae/instrument/ingest/inspection.py": {
+    "src/eosa/cli/accept.py": {("code", "projection.next_action")},
+    "src/eosa/cli/evidence.py": {("code", "projection.next_action")},
+    "src/eosa/cli/measurement_flow.py": {("code", "projection.next_action")},
+    "src/eosa/cli/records.py": {("code", "projection.next_action")},
+    "src/eosa/instrument/ingest/inspection.py": {
         ("code", "action"),
         ("code", "projection.next_action"),
         ("str(detail['code'])", "'CORRECT_ARTIFACT'"),
     },
-    "src/mapae/instrument/ingest/release_compose.py": {
+    "src/eosa/instrument/ingest/release_compose.py": {
         ("code", "action"),
         ("code", "projection.next_action"),
         ("unsupported", "'SELECT_SUPPORTED_PROFILE'"),
@@ -412,7 +412,7 @@ def test_dynamic_codes_cannot_gain_unreviewed_literal_actions() -> None:
 
 def test_error_payload_literal_action_fails_the_scan() -> None:
     sources = _sources()
-    path = "src/mapae/cli/evidence.py"
+    path = "src/eosa/cli/evidence.py"
     original = '"next_action": projection.next_action,'
     assert sources[path].count(original) == 1
     changed = sources[path].replace(original, '"next_action": "REDUCE_OUTPUT_SIZE",')
@@ -425,7 +425,7 @@ def test_error_emitters_keep_the_code_bound_action() -> None:
 
 def test_wrong_error_action_lookup_fails_the_scan() -> None:
     sources = _sources()
-    path = "src/mapae/cli/evidence.py"
+    path = "src/eosa/cli/evidence.py"
     changed = sources[path].replace(
         "projection.next_action",
         'ERROR_ACTIONS["OUTPUT_LIMIT_EXCEEDED"]',
@@ -436,7 +436,7 @@ def test_wrong_error_action_lookup_fails_the_scan() -> None:
 
 def test_release_emitter_action_lookup_fails_the_scan() -> None:
     sources = _sources()
-    path = "src/mapae/instrument/ingest/release_compose.py"
+    path = "src/eosa/instrument/ingest/release_compose.py"
     changed = sources[path].replace(
         "next_action=projection.next_action,", "next_action=NEXT_ACTIONS['SOURCE_READ_FAILED'],"
     )

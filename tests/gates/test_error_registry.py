@@ -15,7 +15,7 @@ RECORD_ERROR_EXIT = 2
 
 
 def test_record_projection_is_the_runtime_and_schema_owner() -> None:
-    from mapae.error_contract.registry import (
+    from eosa.error_contract.registry import (
         ACCEPTANCE_FIXED_ACTIONS,
         ACCEPTANCE_LOCATION_ROOTS,
         BASE_ACTIONS,
@@ -30,7 +30,7 @@ def test_record_projection_is_the_runtime_and_schema_owner() -> None:
         ErrorContext,
         record_projection,
     )
-    from mapae.instrument.ingest.application import NEXT_ACTIONS
+    from eosa.instrument.ingest.application import NEXT_ACTIONS
 
     schema = json.loads((ROOT / "contracts/record_error.v1.schema.json").read_bytes())
     assert NEXT_ACTIONS is BASE_ACTIONS
@@ -58,8 +58,8 @@ def test_record_projection_is_the_runtime_and_schema_owner() -> None:
 
 
 def test_instrument_exit_codes_match_schema_and_adapter() -> None:
-    from mapae.error_contract.registry import INSTRUMENT_EXIT_CODES, instrument_exit_code
-    from mapae.instrument.ingest.application import instrument_diagnostic
+    from eosa.error_contract.registry import INSTRUMENT_EXIT_CODES, instrument_exit_code
+    from eosa.instrument.ingest.application import instrument_diagnostic
 
     schema = json.loads((ROOT / "contracts/instrument_error.v1.schema.json").read_bytes())
     assert set(INSTRUMENT_EXIT_CODES) == set(schema["properties"]["code"]["enum"])
@@ -71,15 +71,15 @@ def test_instrument_exit_codes_match_schema_and_adapter() -> None:
     } == elevated
     for code, exit_code in INSTRUMENT_EXIT_CODES.items():
         assert instrument_exit_code(code) == exit_code
-    from mapae.instrument.ingest.transport import UnsupportedFormat
+    from eosa.instrument.ingest.transport import UnsupportedFormat
 
     actual = instrument_diagnostic(UnsupportedFormat("UNSUPPORTED_FORMAT"), "ingest")
     assert actual["exit_code"] == INSTRUMENT_EXIT_CODES["UNSUPPORTED_FORMAT"]
 
 
 def test_acceptance_registry_matches_schema_and_location_actions() -> None:
-    from mapae.acceptance.decision import REFUSAL_ACTIONS
-    from mapae.error_contract.registry import (
+    from eosa.acceptance.decision import REFUSAL_ACTIONS
+    from eosa.error_contract.registry import (
         ACCEPTANCE_FIXED_ACTIONS,
         ACCEPTANCE_LOCATION_ROOTS,
         ACCEPTANCE_ROOT_ACTIONS,
@@ -104,7 +104,7 @@ def test_acceptance_registry_matches_schema_and_location_actions() -> None:
 
 
 def test_inspection_registry_matches_schema_and_artifact_context() -> None:
-    from mapae.error_contract.registry import INSPECTION_ACTIONS, inspection_projection
+    from eosa.error_contract.registry import INSPECTION_ACTIONS, inspection_projection
 
     schema = json.loads((ROOT / "contracts/artifact_inspection_error.v1.schema.json").read_bytes())
     assert set(INSPECTION_ACTIONS) == set(schema["properties"]["code"]["enum"])
@@ -119,7 +119,7 @@ def test_inspection_registry_matches_schema_and_artifact_context() -> None:
 
 
 def test_release_registry_matches_schema_and_limit_contexts() -> None:
-    from mapae.error_contract.registry import RELEASE_ACTIONS, release_projection
+    from eosa.error_contract.registry import RELEASE_ACTIONS, release_projection
 
     schema = json.loads((ROOT / "contracts/release_inspection_error.v1.schema.json").read_bytes())
     assert set(RELEASE_ACTIONS) == set(schema["properties"]["code"]["enum"])
@@ -135,7 +135,7 @@ def test_release_registry_matches_schema_and_limit_contexts() -> None:
 
 
 def test_record_failure_kinds_keep_distinct_meanings() -> None:
-    from mapae.error_contract.registry import ERROR_IDENTITIES, RECORD_PROJECTIONS, FailureKind
+    from eosa.error_contract.registry import ERROR_IDENTITIES, RECORD_PROJECTIONS, FailureKind
 
     grouped = {
         kind: {
@@ -173,7 +173,7 @@ def test_record_failure_kinds_keep_distinct_meanings() -> None:
 
 
 def test_unknown_record_code_or_context_is_refused() -> None:
-    from mapae.error_contract.registry import (
+    from eosa.error_contract.registry import (
         ErrorContext,
         UnknownErrorProjection,
         acceptance_projection,
@@ -209,7 +209,7 @@ def test_unknown_record_code_or_context_is_refused() -> None:
 
 
 def test_evidence_verifier_context_is_the_only_action_override() -> None:
-    from mapae.error_contract.registry import (
+    from eosa.error_contract.registry import (
         EVIDENCE_CONTEXT_ACTIONS,
         EVIDENCE_PROJECTIONS,
         evidence_projection,
@@ -226,7 +226,7 @@ def test_evidence_verifier_context_is_the_only_action_override() -> None:
 
 
 def test_public_registry_tables_are_immutable() -> None:
-    from mapae.error_contract.registry import (
+    from eosa.error_contract.registry import (
         BASE_ACTIONS,
         ERROR_IDENTITIES,
         EVIDENCE_ACTIONS,
@@ -252,7 +252,7 @@ def test_record_usage_error_keeps_exact_cli_bytes() -> None:
         [
             sys.executable,
             "-c",
-            "from mapae.cli.main import main; raise SystemExit(main())",
+            "from eosa.cli.main import main; raise SystemExit(main())",
             "records",
             "list",
             "--json",
@@ -270,8 +270,8 @@ def test_record_usage_error_keeps_exact_cli_bytes() -> None:
 
 
 def test_measurement_projection_matches_its_v1_envelope() -> None:
-    from mapae.cli.measurement_flow import MeasurementError
-    from mapae.error_contract.registry import (
+    from eosa.cli.measurement_flow import MeasurementError
+    from eosa.error_contract.registry import (
         ERROR_IDENTITIES,
         MEASUREMENT_EXIT_CODE,
         MEASUREMENT_PROJECTIONS,
@@ -320,7 +320,7 @@ def test_measurement_usage_error_keeps_exact_cli_bytes() -> None:
         [
             sys.executable,
             "-c",
-            "from mapae.cli.main import main; raise SystemExit(main())",
+            "from eosa.cli.main import main; raise SystemExit(main())",
             "measure",
             "--json",
         ],
@@ -337,8 +337,8 @@ def test_measurement_usage_error_keeps_exact_cli_bytes() -> None:
 
 
 def test_evidence_projection_matches_its_v1_envelope() -> None:
-    from mapae.cli.evidence import ERROR_ACTIONS, EvidenceError
-    from mapae.error_contract.registry import (
+    from eosa.cli.evidence import ERROR_ACTIONS, EvidenceError
+    from eosa.error_contract.registry import (
         ERROR_IDENTITIES,
         EVIDENCE_ACTIONS,
         EVIDENCE_PROJECTIONS,
@@ -406,7 +406,7 @@ def test_evidence_usage_error_keeps_exact_cli_bytes() -> None:
         [
             sys.executable,
             "-c",
-            "from mapae.cli.main import main; raise SystemExit(main())",
+            "from eosa.cli.main import main; raise SystemExit(main())",
             "audit-promptfoo",
             "--json",
         ],

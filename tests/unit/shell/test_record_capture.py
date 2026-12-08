@@ -8,12 +8,12 @@ from pathlib import Path
 from typing import cast
 
 import pytest
-from mapae_core.canonical import digest_bytes
+from eosa_core.canonical import digest_bytes
 
-from mapae.cli.evidence import EvidenceError
-from mapae.cli.record_capture import analysis_exit_code
-from mapae.service import _record_format, records
-from mapae.service.records import (
+from eosa.cli.evidence import EvidenceError
+from eosa.cli.record_capture import analysis_exit_code
+from eosa.service import _record_format, records
+from eosa.service.records import (
     CapturedRecordFile,
     CapturedRecordSpec,
     RecordError,

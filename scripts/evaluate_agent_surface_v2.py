@@ -14,21 +14,21 @@ from dataclasses import asdict, dataclass
 from pathlib import Path, PurePosixPath
 from typing import Literal, cast
 
-from mapae_core.canonical import canonical_bytes, digest_bytes
+from eosa_core.canonical import canonical_bytes, digest_bytes
 
-from mapae._json import DecodeError, decode_json
-from mapae._model_json_text import has_text_controls
+from eosa._json import DecodeError, decode_json
+from eosa._model_json_text import has_text_controls
 from scripts._agent_surface_eval_fileio import read_relative
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOGS = {
     "current_seven": (
         ROOT / "fixtures/agent-surface/tool-catalog-current-seven.v2.json",
-        "sha256:02aebabc6a9a16889b2902ea021642f8c1c7a0fd8ea5dd41b0287e83023e1218",
+        "sha256:f38e7a667e075fc8015cdaa789152734e40d6e643bcedd6278b89e9384b3cd2e",
     ),
     "current_22": (
         ROOT / "fixtures/agent-surface/tool-catalog-twenty-two.v2.json",
-        "sha256:cd800a29d88e1982500e844b9fa9047f5ee3196812a0389e99fc519d4ae8aa91",
+        "sha256:e1f65583ee5941fc054f654729df9cec073c53eac9f44a86c230c2fe1acd44a5",
     ),
 }
 ARMS = ("current_seven", "current_22")
@@ -39,7 +39,7 @@ SUITE_SCHEMA = "underwrite.agent_surface_selection_suite.v2"
 TRIAL_SCHEMA = "underwrite.agent_surface_selection_trial.v2"
 PROMPTS_SCHEMA = "underwrite.agent_surface_selection_prompts.v2"
 SCORE_SCHEMA = "underwrite.agent_surface_selection_score.v2"
-LEDGER_SCHEMA = "mapae.a3_synthetic_input_ledger.v1"
+LEDGER_SCHEMA = "eosa.a3_synthetic_input_ledger.v1"
 CLAIMS = frozenset(
     {
         "DISCOVERY_ONLY",

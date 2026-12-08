@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:mapae:contract:deepeval_record.v3",
+  "$id": "urn:eosa:contract:deepeval_record.v3",
   "title": "deepeval_record.v3",
   "description": "Independent selected DeepEval analysis and private capture outcomes. A saved record verifies bytes, not producer execution or approval.",
   "type": "object",

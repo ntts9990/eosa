@@ -8,8 +8,8 @@ from typing import Any
 
 import pytest
 
-from mapae.cli import evidence
-from mapae.instrument.ingest.schema import SchemaConfigurationError
+from eosa.cli import evidence
+from eosa.instrument.ingest.schema import SchemaConfigurationError
 
 ERROR_EXIT = 2
 

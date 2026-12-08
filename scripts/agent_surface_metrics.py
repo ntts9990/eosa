@@ -9,10 +9,10 @@ import sys
 from contextlib import redirect_stdout
 from typing import TypedDict, cast
 
-from mapae_core.canonical import canonical_bytes
+from eosa_core.canonical import canonical_bytes
 
-from mapae.agent_surface.tools import catalog
-from mapae.cli import main as cli_main
+from eosa.agent_surface.tools import catalog
+from eosa.cli import main as cli_main
 
 
 class DuplicateSchemaGroup(TypedDict):
@@ -96,7 +96,7 @@ def measure() -> Metrics:
     tools, description_bytes = _tool_catalog()
     schema_bytes, schema_total, schema_unique, duplicate_groups = _schema_costs(tools)
     return {
-        "schema": "mapae.agent_surface_metrics.v1",
+        "schema": "eosa.agent_surface_metrics.v1",
         "descriptor_commands": len(descriptors),
         "descriptor_profiles": sum(len(descriptor.profiles) for descriptor in descriptors),
         "capabilities_json_stdout_bytes": len(_capabilities_stdout()),

@@ -14,9 +14,9 @@ import pytest
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
 
-from mapae.cli import capabilities, main
-from mapae.instrument.evidence.accounting import audit_promptfoo_with_rows
-from mapae.instrument.ingest.accounting import audit_promptfoo_row_index_file
+from eosa.cli import capabilities, main
+from eosa.instrument.evidence.accounting import audit_promptfoo_with_rows
+from eosa.instrument.ingest.accounting import audit_promptfoo_row_index_file
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = ROOT / "contracts/promptfoo_row_index.v2.schema.json"
@@ -38,7 +38,7 @@ def test_generated_and_packaged_contract_match() -> None:
         check=False,
     )
     assert checked.returncode == 0, checked.stdout + checked.stderr
-    packaged = files("mapae").joinpath("_contracts", SCHEMA.name)
+    packaged = files("eosa").joinpath("_contracts", SCHEMA.name)
     assert packaged.read_bytes() == SCHEMA.read_bytes()
 
 

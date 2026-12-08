@@ -7,7 +7,7 @@ destination. The existing ingest transport already owns strict UTF-8, duplicate
 key, nonfinite number, lone-surrogate, and depth handling. Importing ingest from
 fleet would make one independent shell adapter depend on another.
 
-Move that decoder unchanged to stdlib-only `mapae._json`. Ingest transport
+Move that decoder unchanged to stdlib-only `eosa._json`. Ingest transport
 re-exports the same `DecodeError` class and `decode_json` function, preserving
 existing caller identity and behavior. Fleet uses the shared decoder for its
 bounded manifest read. Pure domains cannot import `_json`; the import-linter

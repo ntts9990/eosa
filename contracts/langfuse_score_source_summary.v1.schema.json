@@ -288,7 +288,7 @@
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:mapae:contract:langfuse_score_source_summary.v1",
+  "$id": "urn:eosa:contract:langfuse_score_source_summary.v1",
   "title": "langfuse_score_source_summary.v1",
   "description": "Aggregate score source classes in independently selected Langfuse files. Source labels are producer claims; hashes bind selected bytes but do not authenticate actors, execution, completeness, task verdicts, or approval.",
   "allOf": [

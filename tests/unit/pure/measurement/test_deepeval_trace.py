@@ -9,13 +9,13 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from mapae_core.canonical import canonical_bytes
+from eosa_core.canonical import canonical_bytes
 
-from mapae.instrument.evidence.deepeval_accounting import (
+from eosa.instrument.evidence.deepeval_accounting import (
     MAX_CASES,
     DeepevalAccountingError,
 )
-from mapae.instrument.evidence.deepeval_trace import (
+from eosa.instrument.evidence.deepeval_trace import (
     GROUP_TYPES,
     MAX_ID_LENGTH,
     MAX_SPANS,

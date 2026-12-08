@@ -13,11 +13,11 @@ from typing import Any, cast
 import pytest
 from jsonschema import Draft202012Validator
 
-from mapae.cli import commands, render
-from mapae.cli.main import main
-from mapae.fleet import pins
-from mapae.fleet.pins import PinReadError, PinState, refresh_pins, verify_pins
-from mapae.instrument.ingest.schema import packaged_validator
+from eosa.cli import commands, render
+from eosa.cli.main import main
+from eosa.fleet import pins
+from eosa.fleet.pins import PinReadError, PinState, refresh_pins, verify_pins
+from eosa.instrument.ingest.schema import packaged_validator
 
 ROOT = Path(__file__).resolve().parents[3]
 CONTRACT = json.loads((ROOT / "contracts/cli_result.v1.schema.json").read_text())
@@ -31,7 +31,7 @@ def _cli(pins_root: Path, siblings_root: Path) -> subprocess.CompletedProcess[st
         [
             sys.executable,
             "-m",
-            "mapae.cli.main",
+            "eosa.cli.main",
             "drift",
             "check",
             "--pins-root",
@@ -199,7 +199,7 @@ def test_missing_registry_is_unconfigured_even_with_empty_pins_exemption(tmp_pat
         [
             sys.executable,
             "-m",
-            "mapae.cli.main",
+            "eosa.cli.main",
             "drift",
             "check",
             "--pins-root",

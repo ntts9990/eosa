@@ -8,7 +8,7 @@ from typing import Any, cast
 
 import pytest
 
-from mapae.instrument.evidence.paired_binary import (
+from eosa.instrument.evidence.paired_binary import (
     PairedBinaryError,
     evaluate_paired_binary,
     evaluate_paired_binary_with_groups,
@@ -615,7 +615,7 @@ def test_invalid_group_binding_is_rejected_before_measurement(
         raise AssertionError("measurement must not run before group binding validation")
 
     monkeypatch.setattr(
-        "mapae.instrument.evidence.paired_binary._measure",
+        "eosa.instrument.evidence.paired_binary._measure",
         fail_if_called,
     )
     with pytest.raises(PairedBinaryError) as exc:

@@ -47,7 +47,7 @@ def test_command_timeout_has_finite_failure(
 def test_local_install_failure_prevents_origin_checks_and_pilots(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    for name in ("mapae_core", "mapae"):
+    for name in ("eosa_core", "eosa"):
         (tmp_path / f"{name}-0.0.2-py3-none-any.whl").write_bytes(b"candidate")
     calls: list[list[str]] = []
 
@@ -124,17 +124,17 @@ def test_locked_dependency_sync_precedes_app_only_local_resolution(
 
 def test_origin_guard_rejects_editable_install(tmp_path: Path) -> None:
     version = tomllib.loads(
-        (smoke_wheels.wheel.ROOT / "packages/mapae-core/pyproject.toml").read_text()
+        (smoke_wheels.wheel.ROOT / "packages/eosa-core/pyproject.toml").read_text()
     )["project"]["version"]
     venv = tmp_path / "venv"
     site = (
         venv / "lib" / f"python{sys.version_info.major}.{sys.version_info.minor}" / "site-packages"
     )
     wheels = (
-        tmp_path / f"mapae_core-{version}-py3-none-any.whl",
-        tmp_path / f"mapae-{version}-py3-none-any.whl",
+        tmp_path / f"eosa_core-{version}-py3-none-any.whl",
+        tmp_path / f"eosa-{version}-py3-none-any.whl",
     )
-    for name, wheel in zip(("mapae_core", "mapae"), wheels, strict=True):
+    for name, wheel in zip(("eosa_core", "eosa"), wheels, strict=True):
         metadata = f"Name: {name.replace('_', '-')}\nVersion: {version}\n"
         with zipfile.ZipFile(wheel, "w") as archive:
             archive.writestr(f"{name}/__init__.py", b"# installed fixture\n")
@@ -145,15 +145,15 @@ def test_origin_guard_rejects_editable_install(tmp_path: Path) -> None:
         record = site / f"{name}-{version}.dist-info"
         record.mkdir()
         (record / "METADATA").write_text(metadata)
-        if name == "mapae":
+        if name == "eosa":
             (record / "direct_url.json").write_text(json.dumps({"url": wheel.as_uri()}))
     smoke_wheels.wheel.check_wheel_origins(venv, wheels)
-    core_file = site / "mapae_core/__init__.py"
+    core_file = site / "eosa_core/__init__.py"
     core_file.write_text("# wrong core bytes\n")
     with pytest.raises(smoke_wheels.wheel.SmokeFailure, match="core bytes differ"):
         smoke_wheels.wheel.check_wheel_origins(venv, wheels)
     core_file.write_bytes(b"# installed fixture\n")
-    editable_record = site / f"mapae-{version}.dist-info/direct_url.json"
+    editable_record = site / f"eosa-{version}.dist-info/direct_url.json"
     editable_record.write_text(
         json.dumps({"url": tmp_path.as_uri(), "dir_info": {"editable": True}}), encoding="utf-8"
     )
@@ -167,7 +167,7 @@ def test_missing_wheel_fails_before_install(
     assert smoke_wheels.main(["--dist", str(tmp_path)]) == 1
     captured = capsys.readouterr()
     assert captured.out == ""
-    assert "expected one mapae_core-*.whl" in captured.err
+    assert "expected one eosa_core-*.whl" in captured.err
 
 
 @pytest.mark.parametrize(
@@ -199,7 +199,7 @@ def test_cli_output_failures_are_not_written_as_evidence(
     output = tmp_path / "observation.json"
     with pytest.raises(smoke_wheels.wheel.SmokeFailure, match=failure):
         smoke_wheels._cli_json(  # pyright: ignore[reportPrivateUsage]
-            tmp_path / "mapae", ["ingest"], output, tmp_path
+            tmp_path / "eosa", ["ingest"], output, tmp_path
         )
     assert not output.exists()
 
@@ -251,7 +251,7 @@ def test_registry_core_install_has_no_local_dependency_sources(
     monkeypatch.setenv("PYTHONPATH", str(smoke_wheels.wheel.ROOT))
     calls: list[tuple[list[str], dict[str, str]]] = []
     checked: list[tuple[Path, tuple[Path, Path]]] = []
-    venv, app = tmp_path / "venv", tmp_path / "mapae-0.0.2-py3-none-any.whl"
+    venv, app = tmp_path / "venv", tmp_path / "eosa-0.0.2-py3-none-any.whl"
     core = tmp_path / "registry-core.whl"
 
     def record(args: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
@@ -295,7 +295,7 @@ def test_registry_install_failure_prevents_fetch_and_tasks(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    (tmp_path / "mapae-0.0.2-py3-none-any.whl").write_bytes(b"candidate")
+    (tmp_path / "eosa-0.0.2-py3-none-any.whl").write_bytes(b"candidate")
     calls: list[list[str]] = []
 
     def response(args: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
@@ -322,11 +322,11 @@ def test_published_core_identity_failure_is_closed(
     fault: str,
 ) -> None:
     metadata: dict[str, Any] = {
-        "info": {"name": "mapae-core", "version": "0.0.2"},
+        "info": {"name": "eosa-core", "version": "0.0.2"},
         "urls": [
             {
                 "packagetype": "bdist_wheel",
-                "filename": "mapae_core-0.0.2-py3-none-any.whl",
+                "filename": "eosa_core-0.0.2-py3-none-any.whl",
                 "url": "https://files.pythonhosted.org/core.whl",
                 "digests": {"sha256": "wrong"},
             }
@@ -394,5 +394,5 @@ def test_registry_redirect_is_refused_before_following(monkeypatch: pytest.Monke
     with pytest.raises(
         smoke_wheels.wheel.SmokeFailure, match="registry redirects are not accepted"
     ):
-        smoke_wheels.wheel.registry_bytes("https://pypi.org/pypi/mapae-core/0.0.2/json")
-    assert requested == ["https://pypi.org/pypi/mapae-core/0.0.2/json"]
+        smoke_wheels.wheel.registry_bytes("https://pypi.org/pypi/eosa-core/0.0.2/json")
+    assert requested == ["https://pypi.org/pypi/eosa-core/0.0.2/json"]

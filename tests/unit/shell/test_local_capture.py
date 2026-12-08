@@ -10,8 +10,8 @@ from typing import Any
 
 import pytest
 
-from mapae.instrument.ingest import local_capture
-from mapae.instrument.ingest.local_capture import (
+from eosa.instrument.ingest import local_capture
+from eosa.instrument.ingest.local_capture import (
     CaptureError,
     CapturePolicy,
     RootReader,

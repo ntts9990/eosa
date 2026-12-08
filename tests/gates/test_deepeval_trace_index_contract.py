@@ -10,12 +10,12 @@ from pathlib import Path
 from typing import Any, Protocol, cast
 
 import pytest
+from eosa_core.canonical import digest_bytes
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
-from mapae_core.canonical import digest_bytes
 
-from mapae.instrument.evidence.deepeval_compat import TRACE_SCHEMA as SCHEMA
-from mapae.instrument.evidence.deepeval_compat import index_deepeval_compatible
+from eosa.instrument.evidence.deepeval_compat import TRACE_SCHEMA as SCHEMA
+from eosa.instrument.evidence.deepeval_compat import index_deepeval_compatible
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = ROOT / "fixtures/golden/external/deepeval-4.2.8/traces"

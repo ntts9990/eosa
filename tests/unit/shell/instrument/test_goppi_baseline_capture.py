@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 from _baseline_exchange import build_baseline_exchange
 
-from mapae.instrument.evidence.goppi_baseline import BaselineProjectionError
-from mapae.instrument.ingest import goppi_baseline
-from mapae.instrument.ingest.local_capture import CapturedBytes, CaptureError, RootReader
+from eosa.instrument.evidence.goppi_baseline import BaselineProjectionError
+from eosa.instrument.ingest import goppi_baseline
+from eosa.instrument.ingest.local_capture import CapturedBytes, CaptureError, RootReader
 
 
 def _write(root: Path) -> dict[str, bytes]:

@@ -9,9 +9,9 @@ from typing import Any
 import pytest
 from _baseline_exchange import build_baseline_exchange
 
-from mapae.cli import prepare_event_policy
-from mapae.cli.main import COMMAND_DESCRIPTORS, main
-from mapae.measurement_contract.semantics import parse_semantics, semantic_digest
+from eosa.cli import prepare_event_policy
+from eosa.cli.main import COMMAND_DESCRIPTORS, main
+from eosa.measurement_contract.semantics import parse_semantics, semantic_digest
 
 ERROR_EXIT = 2
 

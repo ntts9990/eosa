@@ -7,14 +7,14 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from mapae_core.canonical import canonical_bytes, digest_bytes
+from eosa_core.canonical import canonical_bytes, digest_bytes
 
-from mapae.cli import record_capture
-from mapae.cli import record_promptfoo as command
-from mapae.cli import records as record_cli
-from mapae.instrument.ingest import accounting as adapter
-from mapae.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
-from mapae.service import records
+from eosa.cli import record_capture
+from eosa.cli import record_promptfoo as command
+from eosa.cli import records as record_cli
+from eosa.instrument.ingest import accounting as adapter
+from eosa.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
+from eosa.service import records
 
 ROOT = Path(__file__).resolve().parents[3]
 GOLDEN = ROOT / "fixtures/golden/external/promptfoo/results.json"
@@ -391,8 +391,8 @@ def test_large_analysis_full_scans_do_not_scale_with_error_candidate_count(
     capsys: pytest.CaptureFixture[str],
     all_candidates: bool,
 ) -> None:
-    from mapae.cli import evidence
-    from mapae.instrument.evidence.accounting import ROW_LIMIT, audit_promptfoo
+    from eosa.cli import evidence
+    from eosa.instrument.evidence.accounting import ROW_LIMIT, audit_promptfoo
 
     path = source(tmp_path)
     base = adapter.audit_promptfoo_file(path)

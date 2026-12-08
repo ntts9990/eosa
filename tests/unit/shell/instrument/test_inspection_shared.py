@@ -11,10 +11,10 @@ import pytest
 from _inspection_cases import case, update
 from _inspection_cases import inspection_contracts as inspection_contracts
 from _repo_paths import repo_root
-from mapae_core.canonical import content_digest, digest_bytes
+from eosa_core.canonical import content_digest, digest_bytes
 
-from mapae.instrument.ingest import inspection, project, transport
-from mapae.instrument.ingest.project import Projection, Source
+from eosa.instrument.ingest import inspection, project, transport
+from eosa.instrument.ingest.project import Projection, Source
 
 ROOT = repo_root(Path(__file__).resolve())
 pytestmark = pytest.mark.usefixtures("inspection_contracts")

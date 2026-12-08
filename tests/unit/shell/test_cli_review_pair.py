@@ -8,15 +8,15 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from eosa_core.canonical import content_digest
 from jsonschema.exceptions import ValidationError
-from mapae_core.canonical import content_digest
 
-from mapae.cli import review_pair as command
-from mapae.cli.accept import main as accept_main
-from mapae.cli.local_json import Validator
-from mapae.cli.main import main
-from mapae.instrument.evidence.paired_binary import evaluate_paired_binary
-from mapae.instrument.ingest.schema import packaged_validator
+from eosa.cli import review_pair as command
+from eosa.cli.accept import main as accept_main
+from eosa.cli.local_json import Validator
+from eosa.cli.main import main
+from eosa.instrument.evidence.paired_binary import evaluate_paired_binary
+from eosa.instrument.ingest.schema import packaged_validator
 
 ROOT = Path(__file__).resolve().parents[3]
 EXAMPLES = ROOT / "fixtures/examples/evidence"

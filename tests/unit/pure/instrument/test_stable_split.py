@@ -14,8 +14,8 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from mapae.instrument.evidence import split
-from mapae.instrument.evidence.split import SplitAssignment, SplitInputError, assign_split
+from eosa.instrument.evidence import split
+from eosa.instrument.evidence.split import SplitAssignment, SplitInputError, assign_split
 
 
 class CustomString(str):

@@ -3,11 +3,11 @@
 from pathlib import Path
 
 from _repo_paths import repo_root
-from mapae_core.canonical import digest_bytes
+from eosa_core.canonical import digest_bytes
 
-from mapae.instrument.ingest.formats import native_codecs
-from mapae.instrument.ingest.project import Source
-from mapae.instrument.ingest.transport import Ingestor
+from eosa.instrument.ingest.formats import native_codecs
+from eosa.instrument.ingest.project import Source
+from eosa.instrument.ingest.transport import Ingestor
 
 
 def test_native_example_file_and_body_match() -> None:

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:mapae:contract:evidence_error.v1",
+  "$id": "urn:eosa:contract:evidence_error.v1",
   "title": "evidence_error.v1",
   "description": "Invocation or input failure of an evidence pilot command. No successful report was emitted. This is not a measurement verdict.",
   "type": "object",

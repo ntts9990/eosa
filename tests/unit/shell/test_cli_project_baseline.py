@@ -10,12 +10,12 @@ from typing import Any
 import pytest
 from _baseline_exchange import build_baseline_exchange, build_pi13_v2_exchange
 from _repo_paths import repo_root
-from mapae_core.canonical import canonical_bytes
+from eosa_core.canonical import canonical_bytes
 
-from mapae.cli.main import main
-from mapae.instrument.evidence.goppi_baseline import project_baseline_bundle
-from mapae.instrument.ingest.goppi_baseline import capture_baseline_documents
-from mapae.measurement_contract.semantics import parse_semantics, semantic_digest
+from eosa.cli.main import main
+from eosa.instrument.evidence.goppi_baseline import project_baseline_bundle
+from eosa.instrument.ingest.goppi_baseline import capture_baseline_documents
+from eosa.measurement_contract.semantics import parse_semantics, semantic_digest
 
 ERROR_EXIT = 2
 ROOT = repo_root(Path(__file__).resolve())
@@ -197,7 +197,7 @@ def test_invalid_direction_fails_before_capture(
     monkeypatch: pytest.MonkeyPatch,
     direction: str | None,
 ) -> None:
-    from mapae.cli import project_baseline
+    from eosa.cli import project_baseline
 
     def unexpected_capture(path: Path) -> None:
         pytest.fail("invalid arguments must not capture source files")

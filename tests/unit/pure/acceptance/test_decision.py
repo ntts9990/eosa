@@ -12,12 +12,12 @@ import pytest
 from _event_acceptance import SEMANTIC_DIGEST
 from _event_acceptance import event_read as read
 from _repo_paths import repo_root
-from mapae_core.canonical import content_digest
+from eosa_core.canonical import content_digest
 
-from mapae.acceptance import decision as dc
-from mapae.acceptance.claims import parse_claims
-from mapae.acceptance.decision import AcceptanceRefusal, authority_keys, decide
-from mapae.instrument.evidence.split import assign_split
+from eosa.acceptance import decision as dc
+from eosa.acceptance.claims import parse_claims
+from eosa.acceptance.decision import AcceptanceRefusal, authority_keys, decide
+from eosa.instrument.evidence.split import assign_split
 
 ROOT = repo_root(Path(__file__))
 POLICY = "sha256:" + "a" * 64

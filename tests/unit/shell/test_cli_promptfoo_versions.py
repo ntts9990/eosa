@@ -9,15 +9,15 @@ from typing import Any, cast
 import pytest
 from _inspection_cases import case, update
 from _repo_paths import repo_root
-from mapae_core.canonical import canonical_bytes
+from eosa_core.canonical import canonical_bytes
 
-from mapae.cli import record_promptfoo
-from mapae.cli.main import main
-from mapae.instrument.evidence.promptfoo_compat import SOURCE_FORMAT
-from mapae.instrument.ingest import accounting as adapter
-from mapae.instrument.ingest.codecs.promptfoo import read_eval_output_v0_124_1
-from mapae.instrument.ingest.schema import SchemaConfigurationError
-from mapae.service.records import read_record, read_record_file
+from eosa.cli import record_promptfoo
+from eosa.cli.main import main
+from eosa.instrument.evidence.promptfoo_compat import SOURCE_FORMAT
+from eosa.instrument.ingest import accounting as adapter
+from eosa.instrument.ingest.codecs.promptfoo import read_eval_output_v0_124_1
+from eosa.instrument.ingest.schema import SchemaConfigurationError
+from eosa.service.records import read_record, read_record_file
 
 FIXTURES = repo_root(Path(__file__).resolve()) / "fixtures/golden/external"
 ERROR_EXIT = 2
@@ -216,7 +216,7 @@ def test_configuration_fault_preempts_source_acquisition(
 def test_current_reader_preserves_existing_resource_bounds(
     capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, axis: str
 ) -> None:
-    from mapae.instrument.evidence import accounting as pure
+    from eosa.instrument.evidence import accounting as pure
 
     if axis == "rows":
         monkeypatch.setattr(pure, "ROW_LIMIT", 1)

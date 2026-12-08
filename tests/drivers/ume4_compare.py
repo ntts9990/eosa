@@ -1,4 +1,4 @@
-"""Compare a pinned neutral interpretation with a fresh Mapae baseline audit.
+"""Compare a pinned neutral interpretation with a fresh Eosa baseline audit.
 
 This test-only driver emits counts, hashes, and named checks, never case IDs.
 """
@@ -12,13 +12,13 @@ from collections import Counter
 from pathlib import Path
 from typing import Any, TypedDict, cast
 
-from mapae.instrument.evidence.goppi_baseline import (
+from eosa.instrument.evidence.goppi_baseline import (
     FILES,
     READER_PROFILE,
     RESULT_SCHEMA,
     SOURCE_FORMAT,
 )
-from mapae.instrument.ingest.goppi_baseline import audit_baseline_exchange
+from eosa.instrument.ingest.goppi_baseline import audit_baseline_exchange
 
 STATUSES = ("observed_true", "observed_false", "missing")
 
@@ -50,16 +50,16 @@ def compare_exchange(exchange: Path, neutral_path: Path) -> Comparison:
     scope = _load(captured["scope.json"])
     rows = [_load(line) for line in captured["rows.jsonl"].splitlines()]
     neutral = _load(neutral_path.read_bytes())
-    mapae = cast(dict[str, Any], audit_baseline_exchange(exchange))
+    eosa = cast(dict[str, Any], audit_baseline_exchange(exchange))
     unchanged = all((exchange / name).read_bytes() == raw for name, raw in captured.items())
 
     selection = scope["selection"]["case_ids"]
     scope_cases = [case["case_id"] for case in scope["cases"]]
     row_cases = [row["case_id"] for row in rows]
     row_counts = Counter(row["outcome"]["primary_status"] for row in rows)
-    source = cast(dict[str, Any], mapae["source"])
-    population = cast(dict[str, Any], mapae["population"])
-    items = cast(list[dict[str, Any]], mapae["items"])
+    source = cast(dict[str, Any], eosa["source"])
+    population = cast(dict[str, Any], eosa["population"])
+    items = cast(list[dict[str, Any]], eosa["items"])
     identity = cast(dict[str, Any], source["identity"])
     observed = Counter(
         "missing"
@@ -80,15 +80,15 @@ def compare_exchange(exchange: Path, neutral_path: Path) -> Comparison:
     checks: dict[str, bool] = {
         "neutral_result_profile": neutral.get("schema")
         == "goppi.product_baseline_neutral_interpretation.v1",
-        "mapae_result_profile": mapae.get("schema") == RESULT_SCHEMA
-        and mapae.get("processing")
+        "eosa_result_profile": eosa.get("schema") == RESULT_SCHEMA
+        and eosa.get("processing")
         == {"state": "analyzed", "reason": None, "next_action": "none"}
         and source.get("format") == SOURCE_FORMAT
         and source.get("producer_version") is None
         and source.get("producer_version_state") == "unknown"
         and source.get("reader_profile") == READER_PROFILE
-        and "declaration_source" in mapae
-        and mapae["declaration_source"] is None,
+        and "declaration_source" in eosa
+        and eosa["declaration_source"] is None,
         "captured_bytes_unchanged": unchanged,
         "ordered_scope_row_roster": selection == scope_cases == row_cases,
         "manifest_member_bytes": set(claimed_members) == set(FILES) - {"manifest.json"}
@@ -97,7 +97,7 @@ def compare_exchange(exchange: Path, neutral_path: Path) -> Comparison:
             for name in FILES
             if name != "manifest.json"
         ),
-        "mapae_member_hashes": identity.get("members") == hashes
+        "eosa_member_hashes": identity.get("members") == hashes
         and identity.get("manifest_raw_hash") == hashes["manifest.json"],
         "neutral_manifest_identity": neutral.get("source_manifest_sha256")
         == hashes["manifest.json"]
@@ -105,7 +105,7 @@ def compare_exchange(exchange: Path, neutral_path: Path) -> Comparison:
         "neutral_scope_identity": neutral.get("scope_content_digest") == scope["content_digest"],
         "neutral_counts": neutral.get("counts") == counts and neutral.get("row_count") == len(rows),
         "export_counts": exported.get("counts") == counts,
-        "mapae_counts": observed_counts == counts
+        "eosa_counts": observed_counts == counts
         and population.get("observed_count") == len(rows),
         "case_coordinates": population.get("unit") == "case"
         and [item["coordinate"] for item in items]
@@ -137,7 +137,7 @@ def compare_exchange(exchange: Path, neutral_path: Path) -> Comparison:
         and neutral.get("claims", {}).get("statistical_inference_performed") is False
         and exported["claims"]["paired_effect_claimed"] is False
         and exported["claims"]["human_approval_claimed"] is False
-        and mapae["verification"] == []
+        and eosa["verification"] == []
         and all(item["method"] is None and item["policy"] is None for item in items),
     }
     return {

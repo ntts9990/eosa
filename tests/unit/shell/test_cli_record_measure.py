@@ -8,13 +8,13 @@ from typing import Any, cast
 
 import pytest
 from _repo_paths import repo_root
-from mapae_core.canonical import canonical_bytes, digest_bytes
+from eosa_core.canonical import canonical_bytes, digest_bytes
 
-from mapae.cli import measure, measurement_flow, record_capture
-from mapae.cli import record_measure as command
-from mapae.cli.main import main
-from mapae.instrument.ingest.schema import SchemaConfigurationError
-from mapae.service import records
+from eosa.cli import measure, measurement_flow, record_capture
+from eosa.cli import record_measure as command
+from eosa.cli.main import main
+from eosa.instrument.ingest.schema import SchemaConfigurationError
+from eosa.service import records
 
 FIXTURES = repo_root(Path(__file__).resolve()) / "fixtures/examples/event-measurement"
 ERROR_EXIT = 2
@@ -87,7 +87,7 @@ def test_success_exact_sources_actual_read_and_readback(
 
 
 def test_composed_measurement_uses_component_error_exit() -> None:
-    from mapae.cli.record_capture import analysis_exit_code
+    from eosa.cli.record_capture import analysis_exit_code
 
     assert analysis_exit_code({"state": "result"}) == 0
     assert analysis_exit_code({"state": "error", "error": {"exit_code": 1}}) == 1
@@ -311,7 +311,7 @@ def test_output_admission_reserves_every_storage_response_before_effects(
     monkeypatch: pytest.MonkeyPatch,
     as_json: bool,
 ) -> None:
-    from mapae.cli.records import record_error_candidates
+    from eosa.cli.records import record_error_candidates
 
     observation, policy = inputs(tmp_path)
     report = command.run_record_measure(observation, policy, tmp_path / "reference", "sample")
@@ -357,7 +357,7 @@ def test_missing_policy_contract_prevents_diagnostic_publication(
     monkeypatch: pytest.MonkeyPatch,
     observation_raw: bytes | None,
 ) -> None:
-    from mapae.instrument.ingest import schema as schema_owner
+    from eosa.instrument.ingest import schema as schema_owner
 
     package = tmp_path / "package"
     contracts = package / "_contracts"
@@ -366,7 +366,7 @@ def test_missing_policy_contract_prevents_diagnostic_publication(
         if source.name != "measurement_policy.v3.schema.json":
             (contracts / source.name).write_bytes(source.read_bytes())
     def resources(name: str) -> Path:
-        assert name == "mapae"
+        assert name == "eosa"
         return package
 
     monkeypatch.setattr(schema_owner, "files", resources)

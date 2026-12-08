@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:mapae:contract:change_candidate.v1",
+  "$id": "urn:eosa:contract:change_candidate.v1",
   "title": "change_candidate.v1",
   "description": "One candidate submitted for acceptance classification. The author declares basis and current lifecycle state; terminal states refuse further classification. claims_digest binds the declared claims. Any declared hard failure rejects. This document grants no merge or deployment authorization.",
   "type": "object",

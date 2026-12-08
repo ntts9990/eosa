@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:mapae:contract:declared_comparison.v1",
+  "$id": "urn:eosa:contract:declared_comparison.v1",
   "title": "declared_comparison.v1",
   "description": "Differences and unknowns in supplied declarations, without runtime or semantic verification.",
   "type": "object",

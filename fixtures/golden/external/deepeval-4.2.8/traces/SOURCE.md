@@ -47,11 +47,11 @@ the recipe does not promise byte-identical regeneration.
 ## Review recorded steps
 
 From a checkout advertising `deepeval.test-run|auto|trace-index` in
-`mapae capabilities --json`, use the current reader without a version flag.
+`eosa capabilities --json`, use the current reader without a version flag.
 The pinned producer context above remains separate from the file's own claims:
 
 ```sh
-uv run --frozen --no-sync mapae audit-deepeval \
+uv run --frozen --no-sync eosa audit-deepeval \
   fixtures/golden/external/deepeval-4.2.8/traces/recovery.json \
   --view trace-index --json
 ```
