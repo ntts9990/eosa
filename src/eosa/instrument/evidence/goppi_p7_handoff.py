@@ -1,4 +1,4 @@
-"""Pure verification of one exact goppi P7 regrade consumer handoff."""
+"""Pure verification of one exact goppi paired regrade consumer handoff."""
 
 from __future__ import annotations
 
@@ -1890,7 +1890,7 @@ def _verify_limits_and_transitions(
 
 
 def verify_goppi_p7_mapping(documents: GoppiP7Documents) -> VerifiedHandoff:
-    """Verify exact P7 joins and return bounded paired inputs without claiming provenance."""
+    """Verify exact handoff joins and return bounded paired inputs without claiming provenance."""
     if type(documents) is not GoppiP7Documents:
         raise _fail("HANDOFF_DOCUMENTS_REQUIRED", "/")
     if type(documents.byte_identities) is not dict or len(documents.byte_identities) > MAX_FILES:

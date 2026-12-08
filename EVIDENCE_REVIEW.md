@@ -12,7 +12,7 @@ agree with the rows in the supplied file. Both methods received the same raw
 bytes and declared selector. The [jq comparator](fixtures/examples/evidence/counts-baseline.jq)
 checks required counters and row flags before counting, and refuses a different
 selector. It is a task-scoped baseline, not a full producer schema validator.
-Eosa additionally runs its bounded artifact/manifest and codec checks.
+eosa additionally runs its bounded artifact/manifest and codec checks.
 No claims about equivalent total validation coverage are made.
 
 The four cases were total mismatch, equal totals with category mismatch,

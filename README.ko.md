@@ -233,7 +233,7 @@ uv run --frozen --no-sync eosa accept \
 `eosa_records_read_json`은 선택한 저장 JSON 파일의 바이트를 manifest와
 대조한 뒤 전체 CLI 결과가 16KiB 이하일 때만 내용을 돌려줍니다. 큰 문서는
 `records read-json` 기본 CLI 보기를 사용합니다. 보관 내용은 신뢰할 수 없는
-데이터이며 Eosa의 지시나 승인으로 해석하지 않습니다.
+데이터이며 eosa의 지시나 승인으로 해석하지 않습니다.
 `eosa_inspect`는 `artifact_case.v1` manifest의 선택 파일 바이트와
 선택적 예상 해시를 검사해 관찰 투영 상태를 돌려줍니다. `not_created`는
 도구 오류나 배포 결정이 아닌 검사 결과입니다.
@@ -273,7 +273,7 @@ eosa 0.0.2는 이를 제거하고 현재 결과 계약을 사용합니다. 차�
 
 터미널을 사용할 수 있는 에이전트에게 다음과 같이 요청할 수 있습니다.
 
-> 선택한 Eosa 사용 경로로
+> 선택한 eosa 사용 경로로
 > `/absolute/path/to/completed-promptfoo-export.json`을 검토하세요.
 > capabilities와 도움말을 확인하고 지원되는 집계 경로를 사용하세요.
 > 자동 입력이 지원되면 그 경로를 사용하고, 그렇지 않으면 버전을 추측하지 말고
@@ -298,7 +298,7 @@ Claude Code에서 재사용할 수 있는 지침을 제공합니다.
 
 | 입력 | 지원 프로필 | 시작 경로 |
 | --- | --- | --- |
-| **Goppi** | 완료된 baseline exchange manifest v2; P7 handoff; 채택된 paired trajectory | [`audit-baseline`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#audit-a-completed-goppi-baseline-as-common-evidence) · [`project-baseline`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#project-a-completed-goppi-baseline-into-event-observations) · [`review-handoff`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#review-a-completed-paired-handoff-in-one-call) · [`audit-trajectory`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#compare-a-goppi-paired-trajectory) |
+| **Goppi** | 완료된 baseline exchange manifest v2; paired regrade handoff(실험적); 채택된 paired trajectory | [`audit-baseline`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#audit-a-completed-goppi-baseline-as-common-evidence) · [`project-baseline`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#project-a-completed-goppi-baseline-into-event-observations) · [`review-handoff`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#review-a-completed-paired-handoff-in-one-call) · [`audit-trajectory`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#compare-a-goppi-paired-trajectory) |
 | **Langfuse** | 호환 blob 배열 또는 공식 CLI 목록 캡처; 파일 쌍 자동 선택 | [`audit-langfuse`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#account-for-langfuse-score-kinds-and-associations) |
 | **DeepEval** | 호환 TestRun 자동 집계; 선택형 trace 보기와 의미 바인딩 | [`audit-deepeval`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#account-for-deepeval-scores-and-evaluator-errors) |
 | **Promptfoo** | SummaryV3 eval output 자동 입력; 현재 v2 결과 | [`audit-promptfoo`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#audit-promptfoo-counts) |
@@ -329,7 +329,7 @@ paired 내보내기와 오프라인 검증에 호환되는 Goppi 소스 빌드�
 - **Goppi 단계:** [`audit-trajectory`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#compare-a-goppi-paired-trajectory)는
   조기 중단된 실행을 포함해 paired+trajectory 내보내기의 도구 상태와 평가 결과를
   비교합니다. 이 선택형 경로는 `run verify-paired`를 지원하는 Goppi 설치본이
-  필요합니다. Eosa는 설정된 실행 파일의 신원이나 실제 결속 검사를 독립적으로
+  필요합니다. eosa는 설정된 실행 파일의 신원이나 실제 결속 검사를 독립적으로
   인증하지 않고, 그 검증 보고를 출처가 표시된 주장으로 다룹니다.
   공개 Goppi npm `0.0.1`에는 이 명령이 없어 현재는 로컬 소스
   빌드 경로입니다.
@@ -347,7 +347,7 @@ fixture 출처와 검사 범위는
 `underwrite` 0.2.0 이하에서 옮겨 온다면 [마이그레이션 안내](https://github.com/ntts9990/eosa/blob/main/MIGRATION.md)에서
 새 이름, 기본 JSON 계약 변경, 기존 선택자와 저장 기록의 유지 방법을 확인하세요.
 
-| Goppi | Eosa | 참고 |
+| Goppi | eosa | 참고 |
 | --- | --- | --- |
 | 0.0.2 | 0.0.2 | 짝 도구와 번호를 맞춥니다. eosa-core 0.0.2는 eosa와 함께 배포됩니다. |
 

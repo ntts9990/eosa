@@ -52,7 +52,7 @@ def _view(
         "title": name,
         "description": (
             "Selected Langfuse array/blob or CLI-list rows; producer version and source windows "
-            "remain unknown. The reader family is an Eosa policy, not origin proof."
+            "remain unknown. The reader family is an eosa policy, not origin proof."
         ),
         "if": {
             "properties": {"reader_profile": {"const": BLOB_READER}},

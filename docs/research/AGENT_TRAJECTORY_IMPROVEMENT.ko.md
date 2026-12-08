@@ -8,7 +8,7 @@
 
 | 저장소 | 읽은 스냅샷 | 이 문서에서의 지위 |
 | --- | --- | --- |
-| Eosa | `67469d661037d253bc00c0b81d9da07c541f07b5` | 이 문서의 구현 기준. 이후 릴리스 준비는 아래 측정 의미를 바꾸지 않는다. |
+| eosa | `67469d661037d253bc00c0b81d9da07c541f07b5` | 이 문서의 구현 기준. 이후 릴리스 준비는 아래 측정 의미를 바꾸지 않는다. |
 | Goppi | `9814f533c0d629f8b87ce43388d820f3ac3be213` (`origin/main`) | 수용된 main 구현 기준. |
 | Goppi | `69b46e79168893fdf167fb4af3fef30e4755285d` (`feat/operator-answer-comparison-audit`) | 검사한 로컬 개발 분기. 아래에서 **개발 분기**라고 명시한 기능은 main 수용 기능으로 취급하지 않는다. |
 | Goppi | `38b99893659be9b1f202075c75be85086f0356cb` (draft PR #13) | 생산자 응답이 언급한 수리된 로컬 구성 증명. **미병합**이며 main의 기능 보증이 아니다. |
@@ -19,7 +19,7 @@
 
 ## 확인된 구현과 해석 한계
 
-### 1. Eosa의 현재 측정 단위는 선언된 결과 사건이다
+### 1. eosa의 현재 측정 단위는 선언된 결과 사건이다
 
 현재 CLI의 `measure` 경로는 `measurement_policy.v3`에 정의된
 `binary-event-directional.v1` 의미와 네이티브 `underwrite.evidence-bundle` 관측을
@@ -53,7 +53,7 @@ DeepEval·Langfuse·Promptfoo 경로는 점수, 결측, 오류, 연결 및 출�
 
 ### 2. 보존된 trace와 사례별 인과 연결은 다르다
 
-Eosa의 OTLP/OpenInference/Inspect ingest는 선택한 형식의 span, event,
+eosa의 OTLP/OpenInference/Inspect ingest는 선택한 형식의 span, event,
 link, 속성 또는 EvalLog sample을 원천 주장으로 보존한다. 이는 후속 분석 재료지만,
 현재 계약은 단계 정렬, 재시도 식별, 도구 결과 소비 관계, 사례 결과에 대한
 인과 귀속을 계산하지 않는다. `metric_definition.v1`의 값은 숫자·불리언이고
@@ -81,7 +81,7 @@ baseline/candidate 결과의 네 전이 셀(`fail_fail`, `fail_pass`, `pass_fail
 인과 효과를 확인한 것은 아니다. [G11], [G12]
 
 `goppi.eval_trace.v1`은 Goppi 고유의 닫힌 trace 계약이다. 내부에
-`resourceSpans`가 있어도 Eosa의 현재 OTLP JSON 입력 형식과 동일한
+`resourceSpans`가 있어도 eosa의 현재 OTLP JSON 입력 형식과 동일한
 envelope로 간주할 수 없다. 생산자 인계가 실제로 제공된 뒤에만 정확한
 버전별 adapter와 소비자 바이트 결합을 설계한다. [G3], [U9]
 
@@ -106,7 +106,7 @@ verifier outcome의 identity와 provenance를 실제로 대조한다. 빠진
 기록하고 run/stage attestation에 evidence·trace digest를 남긴다. 그 경로에서
 정규화된 `goppi.eval_trace.v1` **바이트 자체를 외부 소비자용으로 내보내는 동작은
 확인되지 않았다**. 따라서 P0의 실제 공백은 Goppi가 이미 수행한 결합을
-Eosa가 재현하는 일이 아니라, 그 결과와 trace 바이트를 검토 가능한
+eosa가 재현하는 일이 아니라, 그 결과와 trace 바이트를 검토 가능한
 portable handoff로 제공하는 일이다. 이는 해당 경로의 소스 검사 결론이며
 Goppi 전체의 모든 비공개 저장 위치 부재 주장으로 넓히지 않는다. [G15]
 
@@ -118,7 +118,7 @@ canonical JSON 및 숫자 직렬화의 언어 간 동등성 비용을 치르며 
 ### 2026-10-15 생산자 응답: 작은 companion 인계 제안, 아직 미구현
 
 Goppi 측의 별도 답변을 받았다. 이는 **생산자의 설계 제안**이지 채택된 main 구현,
-공개 교환 표준, Eosa 입력 계약 또는 `0.0.2` 범위 확정이 아니다. 답변은
+공개 교환 표준, eosa 입력 계약 또는 `0.0.2` 범위 확정이 아니다. 답변은
 먼저 기존 아티팩트만으로 가능한 **부분 연결**을 인정하고, Goppi가 네이티브 Pi
 실행의 첫 trajectory capture/binding을 소유하자고 제안한다. 답변이 기준으로 든
 `goppi.paired_run_exchange` v1의 네 파일 portable closure와 행의 사례·arm·반복·
@@ -153,7 +153,7 @@ Verifier 실행은 application/process 관측으로 확인하며 model/tool span
 Pi에 한정하고, Claude preview의 좁은 포착 범위나 실행 관측이 없는 answer
 assessment를 조용히 변환하지 않는다. prompts·answers·인수·결과·credential·
 원시 stream은 기본 export에서 제외한다. 원본 trace digest와 공개 projection의
-바이트 hash는 다른 identity다. Eosa가 공개 바이트를 검사해도 비공개
+바이트 hash는 다른 identity다. eosa가 공개 바이트를 검사해도 비공개
 원본→projection 변환이나 생산자 identity를 독립 증명한 것은 아니다.
 
 답변은 첫 fixture로 **사례 2개 × 반복 2회 × 두 arm**을 제안한다. 실제 결정론적
@@ -162,11 +162,11 @@ verifier `false→true`, 하나는 변화 없음으로 한다. 잘못된 run/arm
 verifier/harness, 중복·미해결 span, digest만 있고 trace 없음, 중단·redaction된
 0-call trace, 병렬 순서 변경·앞 단계 삽입, 관측되지 않은 verifier, 연결 없는
 유익한 retry, 비밀 canary를 반례로 고정한다. 이 fixture와 실제 export가 동결되기
-전에는 새 Eosa 교환 스키마나 CLI를 약속하지 않는다. 답변의 실험 제안은
+전에는 새 eosa 교환 스키마나 CLI를 약속하지 않는다. 답변의 실험 제안은
 현실의 개선 효과나 외부 소비자의 독립 호환성 증명이 아니다.
 
 당장은 각 제품이 **이미 지원하는 범위**에서 identity·가용성의 부분 검사만
-재사용할 수 있다. Eosa의 한 파일 `inspect-result`와 Goppi의 portable
+재사용할 수 있다. eosa의 한 파일 `inspect-result`와 Goppi의 portable
 bundle closure 검사는 서로 다른 한계를 갖는다. 이 자료만으로 사례→tool span,
 verifier 생략, 인수 오류, retry 효용, trajectory 원인 개선을 주장할 수 없다.
 `not_measured`만 새 형식으로 내보내기 위한 bundle-audit 명령을 만들지 않고,
@@ -192,7 +192,7 @@ component·대상 일치를 검사하지, trace에서 자동으로 원인을 찾
 ### 지금의 결론
 
 Goppi 내부의 trace ↔ 사례 ↔ outcome 결합은 이미 있다. 제품 간 부족한 연결은
-**그 결합과 trace 바이트의 검토 가능한 인계 → Eosa의 의미·coverage 비교 →
+**그 결합과 trace 바이트의 검토 가능한 인계 → eosa의 의미·coverage 비교 →
 근거가 지지하는 진단 → 실행 가능한 다음 조사/변경 → 통제된 재실행**이다.
 관측된 행동과 생성된 설명을 분리한다. 에이전트가 기록한 rationale은
 `self_report`이지 내부 추론의 충실한 증거가 아니며, 비공개 내부 추론을 복원할
@@ -200,22 +200,22 @@ Goppi 내부의 trace ↔ 사례 ↔ outcome 결합은 이미 있다. 제품 간
 
 ## 제안: 의미와 책임의 경계
 
-구현 재사용보다 **제품 소유권**을 먼저 결정한다. Eosa의 차별적 역할은
+구현 재사용보다 **제품 소유권**을 먼저 결정한다. eosa의 차별적 역할은
 생산자 사이의 근거 의미·비교 가능성·결측과 다음 검증 과제다. Goppi는
 실행·trace/receipt 수집, 원래의 trace/verifier 결합과 export, 기존 proposal 및
 재실행을 소유한다. 호출 LLM은 이 JSON을 소비해 별도 `hypothesis`·서술·패치
-초안을 작성할 수 있지만, 가설을 관측 사실로 승격하지 않는다. Eosa 안에
+초안을 작성할 수 있지만, 가설을 관측 사실로 승격하지 않는다. eosa 안에
 모델 서비스·서버·Docker를 추가하지 않는다.
 
-Goppi가 제공할 **정확한 제품 인계**가 확인되면 Eosa는 명시적 버전의
+Goppi가 제공할 **정확한 제품 인계**가 확인되면 eosa는 명시적 버전의
 adapter로 입력 크기·계약·선택한 원시 바이트와 manifest의 무결성·상호 참조·
 선언된 사례 roster·coverage를 검사하고 관측 가능한 과정을 의미에 맞게 비교한다.
-Goppi 고유 verifier binding은 여전히 **생산자 주장**이며 Eosa가 독립
+Goppi 고유 verifier binding은 여전히 **생산자 주장**이며 eosa가 독립
 검증한 출처로 표시하지 않는다. 다른 구현이 아무리 좋아 보여도 그 고유 역할을
 중복하기 전에 좁은 통합만으로 사용자 과제가 끝나는지 확인한다. 통합이 부족하고
-Eosa 고유 결과를 자신 있게 개선할 근거가 있다면 새 구현을 허용한다.
+eosa 고유 결과를 자신 있게 개선할 근거가 있다면 새 구현을 허용한다.
 사용자 단계·의미·유지비용·측정된 결과를 비교하지, 새 코드의 양을 목표로 삼지
-않는다. 독자적인 도메인 측정이 Eosa의 고유 의미일 때는 계속 소유할 수 있다.
+않는다. 독자적인 도메인 측정이 eosa의 고유 의미일 때는 계속 소유할 수 있다.
 
 안정적인 공통 필드는 `meaning`, `unit`, `coverage`, `evidence`, `method identity`다.
 도메인별 지표는 확장 가능하되 모든 지표를 모든 에이전트에 적용하지 않는다.
@@ -304,10 +304,10 @@ fingerprint, capture completeness와 redaction 상태를 제공할 수 있다. �
 
 | 단계 | 소유자·재사용 지점 | 산출물과 선행 조건 | 반드시 거부할 반례 / 중단 조건 |
 | --- | --- | --- | --- |
-| **P0 — 생산자 인계와 동결 fixture** | Goppi: 기존 runner/trace/binder/digest owner, post-aggregation trace 보관·인증 및 제안된 별도 버전 companion; Eosa: 현재 bounded read·의미·coverage 경계 | **미병합 후보 anchor인 paired exchange v1의 main 채택·동결 여부부터 확인**한다. 그 바이트를 유지하고 정확한 manifest digest에 연결된 portable companion을 Goppi가 실제로 제공하며, native Pi 2사례×2반복×2arm 결정론적 binder fixture를 동결한다. 원본 가용성·계측 완전성·export redaction을 각각 표기한다. Eosa는 그 뒤에만 원시 바이트·manifest closure·상호 참조·선언 roster·coverage·출처 주장 한계를 검사할 최소 소비자 경계를 결정한다. | 응답을 구현으로 취급하거나 세 번째 trace/outcome 복사본·Python Goppi digest/bind·가짜 `--trace --evidence` 입력을 만들지 않는다. `not_retained`를 재구성하지 않는다. export/fixture가 없으면 새 CLI 없이 기존 부분 검사 결과와 구체적 capture 과제를 반환한다. 잘못된 run/arm/repeat/verifier/harness, 누락·중복 span, digest만 있는 trace, 중단·redaction·canary 반례가 동결되어야 P1에 들어간다. |
-| **P1 — 첫 수직 슬라이스** | Eosa: P0에서 실제로 제공된 버전의 bounded adapter·순수 기술 비교·현재 JSON 오류 소유자; Goppi: 생산자 고유 검증·protected storage | **동결된 export/fixture와 사용자 필요가 확인된 뒤에만** 같은 사례/반복의 tool `error/ok`와 verifier `false/true`를 근거 참조·coverage와 함께 기술하고 호출 에이전트의 다음 조사 과제를 JSON으로 반환한다. 소비자는 원시 바이트/manifest/join을 확인하지만 비공개 원본→projection이나 생산자 인증을 독립 증명했다고 말하지 않는다. | `not_measured`만 출력하려는 새 bundle-audit/CLI를 선제 출하하지 않는다. 기존 부분 inspection으로 충분하면 이를 재사용한다. 비교 identity가 다르거나 verifier 계측이 없으면 알 수 없는 상태와 수집 과제를 반환한다. 유익한 retry·결과 악화·expected error를 무시하거나 error만으로 인수 오류라 단정하지 않는다. 원인 귀속이 부족하면 `investigate`를 내고 임의 확률·점수는 내지 않는다. |
-| **P2 — 선택적 과정 provenance** | Goppi: Pi lifecycle에서 이미 보는 call ID/인수/결과와 보호 저장; Eosa: P0 handoff·P1 비교 | 선택적 `turn/call/retry_of/result_consumed_by`와 보호 참조·완전성 표시, 병렬·삽입을 견디는 관계 비교. Claude 등 좁은 exporter는 지원 필드만 명시. | 순서가 바뀐 병렬 호출·앞에 삽입된 단계·부모 span만 있는 경우를 같은 인과/재시도로 판정하지 않음. 비공개 참조 누출, 반복/span 수를 독립 사례 `n`으로 승격하면 중지. |
-| **P3 — 제안과 통제된 재실행** | Goppi: 기존 `proposeReviewArtifact`/proposal-import·재실행·human review; Eosa: 근거 결합 finding, 의미·비열화 제약 | 확인된 target snapshot과 충분한 근거가 있을 때만 `change` 과제를 기존 제안기로 넘기고, 그 외에는 `investigate`/계측 과제. 고정 입력·도구·모델·평가기·예산·반복에서 결과/과정/검증·비용을 따로 비교. | 무개입 상관만으로 인과 신뢰도 수치(예: `0.93`)를 만들지 않음. 결과가 나빠졌거나 verifier가 빠졌으면 호출 절감만으로 성공 처리하지 않음. 적용/병합 권한은 계속 false; 재실행 조건을 고정할 수 없으면 효과 주장을 중단. |
+| **P0 — 생산자 인계와 동결 fixture** | Goppi: 기존 runner/trace/binder/digest owner, post-aggregation trace 보관·인증 및 제안된 별도 버전 companion; eosa: 현재 bounded read·의미·coverage 경계 | **미병합 후보 anchor인 paired exchange v1의 main 채택·동결 여부부터 확인**한다. 그 바이트를 유지하고 정확한 manifest digest에 연결된 portable companion을 Goppi가 실제로 제공하며, native Pi 2사례×2반복×2arm 결정론적 binder fixture를 동결한다. 원본 가용성·계측 완전성·export redaction을 각각 표기한다. eosa는 그 뒤에만 원시 바이트·manifest closure·상호 참조·선언 roster·coverage·출처 주장 한계를 검사할 최소 소비자 경계를 결정한다. | 응답을 구현으로 취급하거나 세 번째 trace/outcome 복사본·Python Goppi digest/bind·가짜 `--trace --evidence` 입력을 만들지 않는다. `not_retained`를 재구성하지 않는다. export/fixture가 없으면 새 CLI 없이 기존 부분 검사 결과와 구체적 capture 과제를 반환한다. 잘못된 run/arm/repeat/verifier/harness, 누락·중복 span, digest만 있는 trace, 중단·redaction·canary 반례가 동결되어야 P1에 들어간다. |
+| **P1 — 첫 수직 슬라이스** | eosa: P0에서 실제로 제공된 버전의 bounded adapter·순수 기술 비교·현재 JSON 오류 소유자; Goppi: 생산자 고유 검증·protected storage | **동결된 export/fixture와 사용자 필요가 확인된 뒤에만** 같은 사례/반복의 tool `error/ok`와 verifier `false/true`를 근거 참조·coverage와 함께 기술하고 호출 에이전트의 다음 조사 과제를 JSON으로 반환한다. 소비자는 원시 바이트/manifest/join을 확인하지만 비공개 원본→projection이나 생산자 인증을 독립 증명했다고 말하지 않는다. | `not_measured`만 출력하려는 새 bundle-audit/CLI를 선제 출하하지 않는다. 기존 부분 inspection으로 충분하면 이를 재사용한다. 비교 identity가 다르거나 verifier 계측이 없으면 알 수 없는 상태와 수집 과제를 반환한다. 유익한 retry·결과 악화·expected error를 무시하거나 error만으로 인수 오류라 단정하지 않는다. 원인 귀속이 부족하면 `investigate`를 내고 임의 확률·점수는 내지 않는다. |
+| **P2 — 선택적 과정 provenance** | Goppi: Pi lifecycle에서 이미 보는 call ID/인수/결과와 보호 저장; eosa: P0 handoff·P1 비교 | 선택적 `turn/call/retry_of/result_consumed_by`와 보호 참조·완전성 표시, 병렬·삽입을 견디는 관계 비교. Claude 등 좁은 exporter는 지원 필드만 명시. | 순서가 바뀐 병렬 호출·앞에 삽입된 단계·부모 span만 있는 경우를 같은 인과/재시도로 판정하지 않음. 비공개 참조 누출, 반복/span 수를 독립 사례 `n`으로 승격하면 중지. |
+| **P3 — 제안과 통제된 재실행** | Goppi: 기존 `proposeReviewArtifact`/proposal-import·재실행·human review; eosa: 근거 결합 finding, 의미·비열화 제약 | 확인된 target snapshot과 충분한 근거가 있을 때만 `change` 과제를 기존 제안기로 넘기고, 그 외에는 `investigate`/계측 과제. 고정 입력·도구·모델·평가기·예산·반복에서 결과/과정/검증·비용을 따로 비교. | 무개입 상관만으로 인과 신뢰도 수치(예: `0.93`)를 만들지 않음. 결과가 나빠졌거나 verifier가 빠졌으면 호출 절감만으로 성공 처리하지 않음. 적용/병합 권한은 계속 false; 재실행 조건을 고정할 수 없으면 효과 주장을 중단. |
 
 P0의 성공 조건은 해당 fixture에서 재해결 가능하고 제한·redaction·로컬 인증
 상태가 정직하게 드러나는 생산자 결합이다. P1의 성공 조건은 고정된 비교 identity
@@ -347,25 +347,25 @@ trace의 호출/오류 수 0도 “없음”의 증명이 아니다.
 3. 비교 identity와 통제 재실행에서 반드시 같아야 하는 필드, 의도적으로 바뀐
    필드, 현장에서 검증할 수 없는 필드를 구분한다.
 4. `investigate`를 기존 Goppi CLI/MCP 다음 작업으로 어떻게 전달할지, 사람이
-   승인한 `change`만 기존 proposal-import로 연결할지 정한다. Eosa가
+   승인한 `change`만 기존 proposal-import로 연결할지 정한다. eosa가
    패치 생성 권한을 가져오는 설계는 이 계획에 없다.
 
 위 결정은 이 **현황 문서 작성**을 막지 않는다. Goppi가 export·fixture를 실제로
-제공해야 P0의 소비자 계약과 Eosa 어댑터 필요 여부를 판단할 수 있다.
+제공해야 P0의 소비자 계약과 eosa 어댑터 필요 여부를 판단할 수 있다.
 
 ## 근거 링크
 
-- [U1] Eosa 현재 사건 진단과 네이티브 입력
-- [U2] Eosa all-k 수식과 비-pass@k 한계
-- [U3] Eosa 방향별 e-value, [beta-mixture 엔진](../../src/eosa/measurement/eprocess.py#L1-L7)
-- [U4] Eosa 의미 선언·가정·한계
-- [U5] Eosa primary repeat 0과 별도 반복 집계
-- [U6] Eosa review-pair의 선언 경계
-- [U7] Eosa 외부 result의 action count와 한계, [집계 owner](../../src/eosa/instrument/evidence/common_result.py#L92-L111)
-- [U8] Eosa DeepEval metric binding 계약, [Langfuse accounting](../../src/eosa/instrument/ingest/langfuse_accounting.py), [Promptfoo accounting](../../src/eosa/instrument/ingest/accounting.py)
-- [U9] Eosa OTLP span/events/links, [OpenInference 보존](../../src/eosa/instrument/ingest/codecs/openinference.py#L375-L382), [Inspect EvalLog 보존](../../src/eosa/instrument/ingest/codecs/inspect.py#L187-L210)
-- [U10] Eosa metric 정의의 값과 표본 단위
-- [U11] Eosa CLI의 현재 event_read 연결, [이전 jury 기반 read](../../src/eosa/measurement/read.py#L10-L24)
+- [U1] eosa 현재 사건 진단과 네이티브 입력
+- [U2] eosa all-k 수식과 비-pass@k 한계
+- [U3] eosa 방향별 e-value, [beta-mixture 엔진](../../src/eosa/measurement/eprocess.py#L1-L7)
+- [U4] eosa 의미 선언·가정·한계
+- [U5] eosa primary repeat 0과 별도 반복 집계
+- [U6] eosa review-pair의 선언 경계
+- [U7] eosa 외부 result의 action count와 한계, [집계 owner](../../src/eosa/instrument/evidence/common_result.py#L92-L111)
+- [U8] eosa DeepEval metric binding 계약, [Langfuse accounting](../../src/eosa/instrument/ingest/langfuse_accounting.py), [Promptfoo accounting](../../src/eosa/instrument/ingest/accounting.py)
+- [U9] eosa OTLP span/events/links, [OpenInference 보존](../../src/eosa/instrument/ingest/codecs/openinference.py#L375-L382), [Inspect EvalLog 보존](../../src/eosa/instrument/ingest/codecs/inspect.py#L187-L210)
+- [U10] eosa metric 정의의 값과 표본 단위
+- [U11] eosa CLI의 현재 event_read 연결, [이전 jury 기반 read](../../src/eosa/measurement/read.py#L10-L24)
 - [G1] Goppi main Pi tool lifecycle
 - [G2] Goppi main Pi trace output
 - [G3] Goppi main 엄격한 span 계약

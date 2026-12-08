@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Accept installed Goppi and Eosa artifacts against a pinned trajectory."""
+"""Accept installed Goppi and eosa artifacts against a pinned trajectory."""
 
 from __future__ import annotations
 

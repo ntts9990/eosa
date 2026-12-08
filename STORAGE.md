@@ -86,7 +86,7 @@ For a supported DeepEval TestRun, use
 `records audit-deepeval FILE --root ROOT --id NEW_ID --json` to analyze and retain
 the same complete bytes with their result or diagnostic and invocation metadata.
 In 0.2.0 builds advertising automatic intake, omitted `--version` returns
-`deepeval_record.v3` with `deepeval_accounting.v3`. It selects an Eosa reader
+`deepeval_record.v3` with `deepeval_accounting.v3`. It selects an eosa reader
 from consumed fields but leaves the actual producer version unknown. Visible
 non-null case or metric `expectationsData` is a finite ordinary-analysis refusal;
 complete input can still be retained privately with its diagnostic. Exits 0/2/3
@@ -130,7 +130,7 @@ In a 0.2.0 installation advertising neutral DeepEval binding, use
 `records audit-deepeval FILE --bindings PACK.v2.json --root ROOT --id NEW_ID --json`
 with an owner-authored `deepeval_metric_bindings.v2` pack and no version flag.
 The `deepeval_bound_record.v2` result embeds `evidence_result.v2`: its source
-producer version is unknown, its applied reader is an Eosa rule, and the
+producer version is unknown, its applied reader is an eosa rule, and the
 pack's raw hash and owner assertion remain separate from the TestRun raw hash.
 This route does not verify metric meaning, evaluator configuration or source
 authenticity. The owner chooses a v2 declaration once for supported ordinary
@@ -158,7 +158,7 @@ In a 0.2.0 installation advertising automatic Langfuse intake, use
 `records audit-langfuse --observations FILE --scores FILE --root ROOT --id NEW_ID --json`.
 It accepts a supported pair of blob arrays or official-CLI list envelopes/bodies
 without a profile flag and returns `langfuse_record.v2`. The selected reader
-family is an Eosa policy; the actual producer release remains unknown.
+family is an eosa policy; the actual producer release remains unknown.
 It analyzes and retains the same complete input buffers, the result or diagnostic,
 and invocation metadata. Both paths are attempted independently; incomplete reads
 are never retained as complete sources. Per-input acquisition errors remain in the
@@ -220,7 +220,7 @@ eosa records read-trajectory --root PRIVATE_STORE --id trajectory.review-001 --j
 
 The complete outer export must contain `paired/` and `trajectory/`, at a physical
 path without symlink components. An optional `--goppi-executable PATH` selects an
-operator-configured executable for recording. Eosa requests only the offline
+operator-configured executable for recording. eosa requests only the offline
 verifier command; it does not sandbox or authenticate the selected executable.
 
 The `goppi.trajectory-review` record contains the seven exact analyzed inputs

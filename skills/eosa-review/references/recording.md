@@ -26,7 +26,7 @@ Missing captured inputs are not replayed from remembered errors. Exit 2 uses
 typed stderr (`record_error.v1` or `evidence_error.v1`) and no comparison stdout.
 The record's original reproduction claim is never rewritten.
 
-For a supported completed goppi P7 handoff, prefer the `review-handoff` command's
+For a supported completed goppi paired regrade handoff, prefer the `review-handoff` command's
 explicit `--record-root` and `--record-id` options. It captures the same bytes
 used for analysis and returns independent analysis/storage outcomes. Use the
 manual composition below only when no supported one-call path fits.
@@ -212,7 +212,7 @@ eosa records read-trajectory --root ROOT --id ID --json
 
 Recording sends a private copy to an operator-configured Goppi executable for
 an offline verifier report; `--goppi-executable PATH` selects that installation.
-Eosa does not authenticate the executable or independently confirm its
+eosa does not authenticate the executable or independently confirm its
 closure work. Preserve source, analysis, verifier-report history and storage
 states separately. All seven raw files
 are retained in full. A saved diagnostic is not a successful analysis; a verifier

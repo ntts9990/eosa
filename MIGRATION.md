@@ -117,7 +117,7 @@ and external Goppi/C55 source contracts are unchanged.
 Published `underwrite` 0.2.0 still emits the old baseline/inspection contracts. Retired output
 schemas are absent from the eosa 0.0.2 package, but old records remain byte-readable
 and verifiable without a producer or result reanalysis. `evidence_result.v1` remains
-an exact external-input validator, not an Eosa result writer.
+an exact external-input validator, not an eosa result writer.
 
 ## eosa 0.0.2: one current native measurement and acceptance flow
 

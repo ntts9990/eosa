@@ -3,7 +3,7 @@ name: eosa-preflight
 description: Verify changes in the eosa repository locally before reporting completion, committing, or pushing. Use for code, tests, contracts, packaging, CI, and documentation changes in this project.
 ---
 
-# Eosa preflight
+# eosa preflight
 
 Run from the repository root. The shared runner owns the checks used locally and
 in GitHub CI; do not reconstruct its command list or substitute a prior CI pass.

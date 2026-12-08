@@ -1,1 +1,1 @@
-"""Client-started, read-only projections of Eosa CLI JSON contracts."""
+"""Client-started, read-only projections of eosa CLI JSON contracts."""

@@ -114,12 +114,12 @@ def _score_source_report(family: str) -> dict[str, Any]:
 def test_existing_langfuse_contract_bytes_remain_pinned() -> None:
     expected = {
         "langfuse_accounting.v2": (
-            "3cdbab8b92542031ee9f2eaca2f8a8e3f9da3778cf1f03be0cba9aedd24fb7e4"
+            "a0bab4c09af19814e35fa0cc31c4aa74dbbb5f869965ee8a084f1eea2ad3d4f8"
         ),
-        "langfuse_row_index.v2": "a52dcecf1b2a3806538703afba2871345e81bb6b291439c8f5735e9ebfe73bf6",
-        "langfuse_record.v2": "93cb43927fbde49b2dfa89aeccde5889b68002068e4841d62fdd324684329de4",
+        "langfuse_row_index.v2": "0630aaf6598a856b4945efe7c937d5ea46068bee129e2941fe98942b4c7c8cf8",
+        "langfuse_record.v2": "751d32380f7f78b4dcaa145a64f3040883ffe9cfaa6c869098d4d02af2ff1c3f",
         "langfuse_row_record.v2": (
-            "6d61211ac48fe31274230c6cc89bd43224d36e222315e693ea5b346fef1860ff"
+            "0309d95fbf61cbef1f13ec623badb6807819565bf14dbee790e41d165e41075d"
         ),
     }
     for name, digest in expected.items():

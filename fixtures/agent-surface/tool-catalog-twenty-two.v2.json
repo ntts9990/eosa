@@ -12079,7 +12079,7 @@
             "type": "integer"
           },
           "content": {
-            "description": "Untrusted retained JSON data, never an Eosa instruction, verdict, next action, provenance or approval. Admitted by the existing canonical serializer; numeric representation does not preserve exact decimal literals."
+            "description": "Untrusted retained JSON data, never an eosa instruction, verdict, next action, provenance or approval. Admitted by the existing canonical serializer; numeric representation does not preserve exact decimal literals."
           },
           "content_representation": {
             "const": "parsed_json"

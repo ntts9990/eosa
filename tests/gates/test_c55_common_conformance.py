@@ -1,4 +1,4 @@
-"""Pinned synthetic C55 projection against Eosa's installed common result."""
+"""Pinned synthetic C55 projection against eosa's installed common result."""
 
 from __future__ import annotations
 

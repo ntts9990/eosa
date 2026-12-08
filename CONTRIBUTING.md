@@ -73,7 +73,7 @@ See [AGENTS.md](AGENTS.md) for repository layout and technical constraints.
 Normal intake should interpret supported format families without asking users to
 choose producer package versions. Keep exact version/profile options for legacy
 reproduction. Distinguish a file's declared producer version (or unknown) from
-Eosa's reader policy; structural compatibility does not identify or
+eosa's reader policy; structural compatibility does not identify or
 authenticate the producer. A compatible release string alone is not an admission
 gate, and accepting its shape does not certify an untested release.
 
@@ -92,7 +92,7 @@ installable. The public Goppi npm `0.0.1` does not include the native paired-exp
 commands; use a compatible accepted Goppi source build when checking this path.
 Build the Goppi tarball from an isolated copy of an accepted source commit with
 its declared Node/pnpm toolchain (`pnpm pack`); `uv build --all-packages --wheel
---out-dir output/eosa-dist` builds both Eosa wheels. A compatible
+--out-dir output/eosa-dist` builds both eosa wheels. A compatible
 `npm` CLI must be on `PATH`; the checker launches it with the explicit Node 24
 binary supplied below. Then run local installed-pair acceptance:
 
@@ -129,7 +129,7 @@ authentication, real-provider performance, or permission to merge. Run it for Go
 release preparation, not as a scheduled or everyday CI dependency. Before changing
 how a Goppi contract, fixture pin, or verifier output is consumed, tell the Goppi
 maintainers and agree on the integration order. The normal
-Eosa preflight remains mandatory for changed code and documentation.
+eosa preflight remains mandatory for changed code and documentation.
 
 ## Implementation owners
 
@@ -140,8 +140,8 @@ another gate. Standalone contributors use this guide and AGENTS.md without a
 sibling checkout. Keep the observable contract stable during refactoring and
 record why a genuinely different boundary needs a new implementation.
 
-Decide whether Eosa should own a feature before assigning its module.
-Eosa's distinctive result is comparable, missingness-aware evidence and
+Decide whether eosa should own a feature before assigning its module.
+eosa's distinctive result is comparable, missingness-aware evidence and
 the next verification task across producer formats. It may own a domain
 measurement when that meaning and evidence boundary are its distinctive work;
 it does not need to own every statistic or every useful agent feature. A producer
@@ -150,15 +150,15 @@ export, proposals, and controlled reruns. The calling agent can write narrative,
 label hypotheses, and prepare a patch through the producer's review path.
 
 For a proposed integration, record the user's concrete task, the producer-owned
-artifact/operation, and the smallest handoff that lets Eosa check it.
-Eosa still validates bounded input and selected raw-byte identity. It checks
+artifact/operation, and the smallest handoff that lets eosa check it.
+eosa still validates bounded input and selected raw-byte identity. It checks
 manifest bindings, cross-references, roster and coverage when the chosen contract
 declares them, and owns the meaning of its comparison. Producer-native verification
 stays a source claim. Independently reperforming a calculation can establish
 calculation agreement, not authenticate producer execution or the truth of
 source claims.
 If that narrow handoff cannot deliver the result, explain the
-observed gap before adding an Eosa implementation; compare user steps,
+observed gap before adding an eosa implementation; compare user steps,
 semantic correctness, maintenance cost, and measured result, not code volume.
 For example, ask goppi to export its already bound case trace and verifier facts
 before porting its digest and sort rules to Python. A version-specific local

@@ -35,7 +35,7 @@ def configure(parser: argparse.ArgumentParser) -> None:
         "in a completed Goppi paired+trajectory export. Consumes the configured offline "
         "verify-paired report over a private copy of the captured bytes. "
         "Verifier identity and its content-closure work are not independently proven. "
-        "Eosa requests no evaluation or model call and grants no approval."
+        "eosa requests no evaluation or model call and grants no approval."
     )
     parser.epilog = (
         "Goppi must already be installed with paired trajectory verification support; "

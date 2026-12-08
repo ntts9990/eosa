@@ -1,4 +1,4 @@
-"""Small public synthetic P7 handoff builder; no private producer artifacts."""
+"""Small public synthetic paired regrade handoff builder; no private producer artifacts."""
 
 from __future__ import annotations
 

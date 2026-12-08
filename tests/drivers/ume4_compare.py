@@ -1,4 +1,4 @@
-"""Compare a pinned neutral interpretation with a fresh Eosa baseline audit.
+"""Compare a pinned neutral interpretation with a fresh eosa baseline audit.
 
 This test-only driver emits counts, hashes, and named checks, never case IDs.
 """
