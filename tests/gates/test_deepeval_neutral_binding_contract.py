@@ -36,7 +36,7 @@ from scripts import build_deepeval_neutral_binding
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "fixtures/examples/deepeval-auto-4.3.1/ordinary.json"
 PACK = ROOT / "fixtures/examples/evidence/synthetic-deepeval.bindings.v2.json"
-INSPECTION_SOURCE = ROOT / "fixtures/examples/evidence/common-result-c55.json"
+INSPECTION_SOURCE = ROOT / "fixtures/examples/evidence/common-result-operator-answer.json"
 INSTALLED_NAMES = (
     AUTO_PACK_SCHEMA,
     AUTO_RESULT_SCHEMA,

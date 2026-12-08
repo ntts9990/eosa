@@ -235,7 +235,7 @@ is ready; obtain the completed producer artifact and its version context first.
 
 | Producer | Input boundary |
 | --- | --- |
-| goppi | `audit-baseline` and `project-baseline` accept the exact baseline exchange manifest v2 described below; Goppi paired regrade handoffs, the separate C55 operator-answer assessment, and older grounded-pilot exchanges have different contracts. For `audit-trajectory`, supply the complete outer export with `paired/` and `trajectory/` and an already installed compatible offline Goppi verifier; see [trajectory review](#compare-a-goppi-paired-trajectory). No generic ingest profile. A CLI summary is insufficient; do not manufacture rows from counts. |
+| goppi | `audit-baseline` and `project-baseline` accept the exact baseline exchange manifest v2 described below; the separate Goppi operator-answer exchange and older grounded-pilot exchanges have different contracts. For `audit-trajectory`, supply the complete outer export with `paired/` and `trajectory/` and an already installed compatible offline Goppi verifier; see [trajectory review](#compare-a-goppi-paired-trajectory). No generic ingest profile. A CLI summary is insufficient; do not manufacture rows from counts. |
 | Langfuse | Published `0.1.1` defaults to the `4.35.0` **server blob-export profile**: complete-field, uncompressed JSON arrays for `observations_v2` and `scores`. Underwrite 0.2.0 accepts either that array pair or local official-CLI Observations v2 / Scores v3 `--json` envelopes or `--output` bodies without `--profile`. Check capabilities; file shape selects an eosa reader, not a verified server/CLI release. Neither path accepts arbitrary REST/UI JSON, Parquet, or an SDK flush result. See [the pinned CLI example](fixtures/examples/langfuse-cli/SOURCE.md). |
 | DeepEval | Published `0.1.1` defaults to ordinary `4.1.1`; select `--version 4.2.8` for that strict profile. Underwrite 0.2.0 reads compatible old/current TestRuns without a version flag and keeps the actual producer release unknown. `--view trace-index` selects step structure. A version-neutral owner-authored v2 binding pack can attach declared metric meaning without a version flag when advertised; the explicit 4.2.8/v1 pack remains historical. |
 | Promptfoo | Supply a SummaryV3 eval output JSON. Underwrite 0.2.0 builds advertising `promptfoo.eval-output\|auto` read it without a version flag, recording any valid declared producer version separately from their reader policy. Published 0.1.1 predates auto input; its strict profiles require the supported version selection. An assertion-failure exit can accompany a valid export. A supplied `audit-counts` manifest retains its explicit source version and expected-hash check. |
@@ -247,15 +247,15 @@ implicitly a calibrated probability or a permission to merge.
 
 ## Review selected Goppi and Promptfoo artifacts
 
-The development checkout offers `review-artifacts` for an existing Goppi C55
-operator-answer `assessment.json` and its `evidence_result.v1`, alongside a
+The development checkout offers `review-artifacts` for an existing Goppi operator-answer exchange
+`assessment.json` and its `evidence_result.v1`, alongside a
 Promptfoo SummaryV3 eval output. Use `eosa review-artifacts --help` on the
 selected executable before calling it; published versions may lack this route.
 Every Promptfoo row must carry owner-authored `testCase.metadata.case_id` and
 `testCase.metadata.slot_kind` (`subject` or `control`) plus Boolean `success`.
 The subject/control roles are source declarations, not independently verified
 roles or proof that the two producers ran the same task. The public
-[C55 fixture](fixtures/conformance/goppi-c55-common/SOURCE.md)
+[operator-answer fixture](fixtures/conformance/goppi-operator-answer-exchange/SOURCE.md)
 shows the selected Goppi file shape; supply your own completed Promptfoo export
 with the required metadata.
 
@@ -268,7 +268,7 @@ eosa review-artifacts \
 
 An ordinary completed Promptfoo export may lack the owner-authored case IDs
 and subject/control roles needed for the strict review. If the installed
-`capabilities --json` advertises `goppi-c55|promptfoo-summary-v3|readiness`, use
+`capabilities --json` advertises `goppi-operator-answer|promptfoo-summary-v3|readiness`, use
 the same three files with `--view readiness --json` **without** a correspondence
 file. `cross_artifact_readiness.v1` checks the selected Goppi assessment/result
 binding and Promptfoo row accounting once, returns the three exact raw hashes,
@@ -277,10 +277,10 @@ and `control_rows` are `null`, not zero. Its relation is always incomparable;
 an empty blocker list means only that the row metadata is present, not that
 the tasks or metrics match. `next_verification_tasks` requests a new
 owner-authored export with the required metadata or, once that metadata and
-subject rows are present with at least one literal C55 case ID in common, a
+subject rows are present with at least one literal Goppi case ID in common, a
 source-bound correspondence declaration. An all-control or empty export needs
 actual owner-authored subject rows. If no subject case ID matches the selected
-C55 cases, the owner must select the correct sources or provide a new export
+Goppi cases, the owner must select the correct sources or provide a new export
 with matching IDs before a declaration is possible. Literal ID overlap does not
 prove the tasks or metrics are equivalent. Do not edit the original
 captured export to make it pass; a new export has a new source hash. The
@@ -314,7 +314,7 @@ supplied result rows is a typed refusal. With a map, equal and different
 findings describe co-occurrence of two **source Boolean fields**.
 Goppi `missing`, `error`, or `abstained` cases and Promptfoo error rows are
 `value_comparison_ineligible`; they are never counted as agreement. The
-selected Goppi assessment/result fields are checked for consistency. Goppi C55
+selected Goppi assessment/result fields are checked for consistency. Goppi operator-answer exchange
 terminal/control admission and portable bundle closure are not reperformed;
 `checks.goppi_terminal_controls` and `checks.goppi_portable_closure` report this
 explicitly. The source reviewer must perform the reported
@@ -1361,7 +1361,7 @@ producer, verify the asserted metric meaning, reperform embedded verification
 references, or grant measurement or acceptance authority. Missing, unknown or
 path-like schema tokens receive a finite input error without echoing source content.
 
-The [public synthetic C55 example](fixtures/examples/evidence/common-result-c55.json)
+The [public synthetic operator-answer example](fixtures/examples/evidence/common-result-operator-answer.json)
 was copied byte-for-byte from goppi commit
 `b53fa730056142e532f7fef1417f60d5927d8bec`, file
 `fixtures/conformance/operator-answer-exchange/evidence-result.json`, with raw
@@ -1650,7 +1650,7 @@ file bytes, manifest/scope binding, ordered roster and counts while accepting
 the exchange; an empty verification list avoids claiming a portable proof or
 producer authentication. No statistical direction or policy is inferred, and
 this result is not a `read.v2`, acceptance decision, or gate input. It does not
-accept goppi's separate C55 operator-answer assessment.
+accept goppi's separate operator-answer exchange.
 
 Python callers can use the same bounded read-once path:
 
@@ -1821,62 +1821,6 @@ independent cases. There are no pooled outcome counts or rates across groups.
 `binary_run_audit.v1` on stdout with exit 0 means accounting completed. Invalid
 inputs produce `evidence_error.v1` on stderr with exit 2. Neither result is a
 `read.v2` or a replacement for `pair-binary` when actual paired evidence exists.
-
-## Review a completed paired handoff in one call
-
-For the exact experimental `goppi.p7_regrade_consumer_handoff.v1` profile, use
-`review-handoff` to validate the declared files and receipt-to-slot mapping,
-compute paired evidence once, and return the evidence and review together:
-
-```sh
-eosa review-handoff \
-  --handoff /path/to/goppi/qa-evidence/STUDY/paired-analysis-input \
-  --source-root /path/to/goppi --json
-```
-
-For Goppi paired trajectory exports, use
-[trajectory review](#compare-a-goppi-paired-trajectory).
-
-The handoff directory contains `consumer-handoff.json` and `manifest.json`.
-The explicit source root must contain that directory and every referenced file.
-Without `--source-root`, only files inside the handoff directory are allowed;
-parents are never inferred. Caller paths may be relative, but producer pointers
-cannot escape the root or traverse symlinks. This profile reads completed local
-artifacts; it never runs goppi, a model, the supplied verifier, or a producer schema.
-
-Add `--record-root /path/to/private-store --record-id review-001` to save the same
-captured bytes and generated results. The installed `|record` capability profile
-lists `handoff`, `record_root`, and `record_id` as required inputs. The store
-parent must exist. No handwritten record specification is needed. Without those
-options, no store is created.
-An existing ID is a conflict; it is never overwritten or treated as a new success.
-Analysis and storage have separate resource limits. A valid analysis can exceed
-the record file budget: requested storage then returns `INPUT_LIMIT_EXCEEDED`
-with exit 3 and the complete analysis, without creating or changing the store.
-No selected source is dropped to make a record fit.
-
-`paired_handoff_review.v1` separates `analysis` from `storage` and includes the
-actual process `exit_code`. A result with no requested storage or saved storage
-exits 0, including `not_measured`. An analysis error exits 2; any storage error
-exits 3 while retaining the analysis result or error. Component error envelopes
-retain their own exit-code fields, which are distinct from the enclosing process.
-Parsing errors use the existing stderr error envelope and exit 2. Ordinary input
-and output-limit refusals use the aggregate on stdout. An unusable installed
-response schema is an exceptional configuration failure on stderr; an output
-budget smaller than its truthful diagnostic cannot admit storage side effects.
-
-The included policy is used unchanged. Missing comparison context produces a
-consumer-authored empty condition list with canonical input/policy bindings;
-condition coverage remains unknown. Observed outcome counts are descriptive,
-not causal improvement, statistical equivalence, or approval. Original missing
-outcomes and offline regrade outcomes retain their distinct identities.
-Contradictory producer flags remain findings when the required bytes and bindings
-are valid; integrity failures are errors. Raw answers, keys, private material
-bodies, and the consumer executable/environment are not captured in the record.
-
-The existing `review-pair --input --policy --context` output is unchanged. Python
-callers can use `run_goppi_p7_handoff(HandoffRequest(...))` from
-`eosa.cli.handoff_review` for the same local orchestration and typed envelope.
 
 ## Keep selected evidence in local records
 

@@ -43,7 +43,7 @@
           "additionalProperties": false,
           "required": ["profile", "assessment_schema", "result_schema"],
           "properties": {
-            "profile": {"const": "goppi.c55-selected-fields.v1"},
+            "profile": {"const": "goppi.operator-answer-selected-fields.v1"},
             "assessment_schema": {"const": "goppi.operator_answer_exchange_assessment.v1"},
             "result_schema": {"const": "evidence_result.v1"}
           }

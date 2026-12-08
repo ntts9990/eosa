@@ -1,4 +1,4 @@
-"""Pure relationship between declared C55 cases and Promptfoo subject rows.
+"""Pure relationship between declared Goppi operator-answer cases and Promptfoo subject rows.
 
 The result describes source Boolean fields and missingness only. It makes no
 claim that inputs, metrics, or producer execution are equivalent or authentic.

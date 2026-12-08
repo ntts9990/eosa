@@ -1,4 +1,4 @@
-"""Retain one strict, owner-mapped C55 and Promptfoo review over captured bytes."""
+"""Retain one strict, owner-mapped Goppi operator-answer/Promptfoo review over captured bytes."""
 
 from __future__ import annotations
 

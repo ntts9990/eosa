@@ -49,7 +49,7 @@ def _report(*, complete: bool) -> dict[str, Any]:
         },
         "readers": {
             "goppi": {
-                "profile": "goppi.c55-selected-fields.v1",
+                "profile": "goppi.operator-answer-selected-fields.v1",
                 "assessment_schema": "goppi.operator_answer_exchange_assessment.v1",
                 "result_schema": "evidence_result.v1",
             },

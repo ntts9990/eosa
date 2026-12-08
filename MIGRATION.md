@@ -19,6 +19,13 @@ eosa 0.0.2 also includes the result-contract changes in the sections below. The
 input format name `underwrite.evidence-bundle` (v1) is kept on purpose: it is the
 wire identity of existing native evidence bundles, so it is not renamed.
 
+The underwrite 0.2.0 `review-handoff` command is not in eosa 0.0.2 (maintainer
+decision (2026-12-09)): no public tool produces the Goppi paired regrade handoff
+bundle it read. Its handoff capability profiles, the `paired_handoff_review.v1`
+result contract and the `underwrite.cli.handoff_review` Python module with its
+handoff run function are removed with it and have no eosa replacement. `review-pair`
+with explicit `--input`, `--policy` and `--context` files is unchanged.
+
 ## eosa 0.0.2: one Promptfoo result family
 
 eosa 0.0.2 removes Promptfoo's legacy output selection. This change is **not in
@@ -112,7 +119,7 @@ of the new result must distinguish its computed arithmetic from
 members, same hashes and seven saved files. Software producer version remains
 unknown, the applied reader is explicit, and `declaration_source` is null because
 no neutral metric-meaning pack was supplied. Native event projection/measurement
-and external Goppi/C55 source contracts are unchanged.
+and external Goppi operator-answer source contracts are unchanged.
 
 Published `underwrite` 0.2.0 still emits the old baseline/inspection contracts. Retired output
 schemas are absent from the eosa 0.0.2 package, but old records remain byte-readable

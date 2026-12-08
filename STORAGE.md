@@ -192,19 +192,6 @@ path, while a selected-file read does not replace whole-record verification.
 Published `0.1.1` still defaults to the blob `langfuse_record.v1` contract;
 0.2.0 intentionally migrates omitted `--profile` to v2.
 
-For an exact supported goppi paired handoff, `review-handoff` can analyze and save
-in one call with `--record-root ROOT --record-id ID`; see
-[the agent workflow](AGENT_USAGE.md#review-a-completed-paired-handoff-in-one-call).
-Its optional capture uses the already-read bytes without reopening source files.
-It saves actual error diagnostics if analysis fails, and preserves a computed
-analysis in the output if storage fails. Generated invocation records identify
-the analysis phase's exit code; the enclosing storage/process outcome is returned
-by the CLI envelope, avoiding a self-referential saved result.
-The record file budget includes both captured sources and generated documents.
-A larger supported handoff may be analyzed without fitting a single record; in
-that case requested storage fails before serialization or store mutation, while
-the CLI retains the complete analysis. Sources are never silently omitted.
-
 ## Retain a Goppi paired trajectory
 
 eosa, and `underwrite` 0.2.0 builds advertising these commands, can keep a complete paired+trajectory
@@ -347,8 +334,8 @@ raw_rows = selected.data
 
 The selected-file read checks those bytes against their manifest. Use
 `records verify` for the whole seven-file record. Neither operation reruns goppi
-or changes the original record. This route does not accept the separate C55
-operator-answer assessment.
+or changes the original record. This route does not accept the separate Goppi
+operator-answer exchange.
 
 For a selected Promptfoo export, account and retain it without a handwritten
 record specification:
@@ -389,7 +376,7 @@ its known record identity in `storage.published_record`; null means no identity
 was returned, not proof that the requested ID is absent. Never overwrite or
 silently retry a reserved ID. Analysis-only `audit-promptfoo` never saves a record.
 
-For a **strict owner-mapped** C55 and Promptfoo review, current development builds
+For a **strict owner-mapped** Goppi operator-answer exchange and Promptfoo review, current development builds
 advertising `records review-artifacts` can analyze and retain the same four
 captured input buffers without a handwritten record specification:
 

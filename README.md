@@ -218,7 +218,7 @@ exact source format and analysis limitations. `eosa_review_pair` projects `revie
 --view summary --json` for a bound local input, policy, and review context. It
 returns declared condition counts and review limits without declaration text.
 `eosa_review_artifacts` projects the strict `review-artifacts --view
-summary --json` profile for local Goppi C55 and Promptfoo files. It preserves
+summary --json` profile for local Goppi operator-answer exchange and Promptfoo files. It preserves
 source identities, populations and next verification task counts while omitting
 pair details and source strings. `eosa_review_artifacts_readiness`
 reports missing owner metadata as bounded blocker counts without row
@@ -303,7 +303,7 @@ for exact input requirements.
 
 | Your input | Supported profile | Start here |
 | --- | --- | --- |
-| **Goppi** | Completed baseline exchange manifest v2; paired regrade handoff (experimental); adopted paired trajectory | [`audit-baseline`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#audit-a-completed-goppi-baseline-as-common-evidence) · [`project-baseline`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#project-a-completed-goppi-baseline-into-event-observations) · [`review-handoff`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#review-a-completed-paired-handoff-in-one-call) · [`audit-trajectory`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#compare-a-goppi-paired-trajectory) |
+| **Goppi** | Completed baseline exchange manifest v2; adopted paired trajectory | [`audit-baseline`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#audit-a-completed-goppi-baseline-as-common-evidence) · [`project-baseline`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#project-a-completed-goppi-baseline-into-event-observations) · [`audit-trajectory`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#compare-a-goppi-paired-trajectory) |
 | **Langfuse** | Compatible blob arrays or official-CLI list captures; automatic pair selection | [`audit-langfuse`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#account-for-langfuse-score-kinds-and-associations) |
 | **DeepEval** | Compatible TestRun; automatic accounting, optional trace view and meaning bindings | [`audit-deepeval`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#account-for-deepeval-scores-and-evaluator-errors) |
 | **Promptfoo** | SummaryV3 eval output; automatic intake and current v2 results | [`audit-promptfoo`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#audit-promptfoo-counts) |
@@ -481,7 +481,7 @@ package includes the schemas needed for its CLI and Python APIs.
 | Explore | Guide |
 | --- | --- |
 | Run from an agent, choose inputs, interpret JSON | [Agent usage](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md) |
-| Review selected Goppi C55 and Promptfoo artifacts in the development checkout | [Cross-artifact review](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#review-selected-goppi-and-promptfoo-artifacts) |
+| Review selected Goppi operator-answer exchange and Promptfoo artifacts in the development checkout | [Cross-artifact review](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#review-selected-goppi-and-promptfoo-artifacts) |
 | Compare two common-result marginal counts without claiming item transitions | [Marginal comparison](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#compare-two-common-result-marginals) |
 | Compare declarations, paired evidence, and goppi handoffs | [Evidence workflows](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#source-checkout-pilot-compare-declarations) |
 | Save, verify, retrieve, and recalculate | [Local records](https://github.com/ntts9990/eosa/blob/main/STORAGE.md) |

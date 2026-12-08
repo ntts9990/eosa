@@ -89,7 +89,7 @@
 | --- | --- | --- | --- |
 | **A0 측정** | 1절 표를 다시 만드는 측정 스크립트. 도구 후보 목록(명령 descriptor에서 파생)과 설명 초안의 모델 노출 바이트. 설명마다 "언제 쓰는가/언제 쓰지 않는가" 슬롯 | 같은 커밋에서 같은 숫자. 오류 코드는 `scripts/structure_metrics.py`의 측정을 모든 인자 위치로 넓혀 A1 기준값을 정한다 | 관문은 아직 두지 않는다. 예산과 줄어들기만 하는 래칫 관문은 A2에서 첫 도구와 함께 preflight 선택기 안에 둔다 |
 | **A1 결과 계약과 오류 registry** | 오류 코드 registry 하나(코드, 실패 종류, 종료 코드, 다음 행동 종류). 기존 결과 계약에 공통 투영 규칙(상태, 사유, 한계, 다음 행동, 권한 상수)을 정의. 상한 초과 때의 작은 결과 모양. 흩어진 literal을 registry로 옮기는 래칫 | registry 밖 literal이 줄어들기만 함(관문). 같은 의미의 다른 코드는 registry 안의 별칭 표로 묶어 출력 코드는 그대로 둠(owner는 registry 하나). 별칭을 걷어 내는 조건(계약 버전을 올릴 때)을 registry에 적음. 다른 의미의 같은 코드는 0. 기존 CLI stdout/stderr/종료 코드 바이트 불변(회귀 시험). 행동 필드 가운데 이미 입력 문자열을 담는 곳을 목록으로 만들고, 그 이동은 이행 계획을 가진 별도 기능 조각으로 넘김 | 기존 스키마 필드 이름이나 출력 코드를 바꾸지 않는다. 새 봉투로 기존 출력을 감싸지 않는다 |
-| **A2 읽기 전용 stdio 서버** | `eosa_` 도구. 첫 범위는 `capabilities`, `audit-*`, `inspect`, `inspect-result`, `review-artifacts`, `review-pair`, `records list/show/read-json/verify`. 실험 프로필 `review-handoff`(Goppi paired regrade handoff)는 넣지 않는다. 이스케이프 owner와 크기 상한 owner 하나씩. 예산 관문, 줄어들기만 하는 래칫, "언제 쓰는가/언제 쓰지 않는가" 슬롯 규칙을 첫 도구와 **같은 커밋**에 넣는다. 처음 상한은 A2에서 잰 값 그대로(여유 0)이고, 올릴 때는 이유를 기록한다. README와 `AGENT_USAGE.md`의 해당 문장 갱신 | 도구마다 structuredContent가 같은 입력의 CLI stdout을 parse한 값과 같음. text를 parse한 값과 structuredContent의 일치, text의 원문 Cc·Cf·Zl·Zp 부재, 행동 필드에 입력 문자열이 들어가지 않음, 상한 초과 시험, 잘못된 입력의 `isError` 시험이 실제 stdio 진입점으로 통과. 보안 검토 통과 | 파일 쓰기, 네트워크, 모델 호출, 상주 프로세스 |
+| **A2 읽기 전용 stdio 서버** | `eosa_` 도구. 첫 범위는 `capabilities`, `audit-*`, `inspect`, `inspect-result`, `review-artifacts`, `review-pair`, `records list/show/read-json/verify`. 실험 프로필 `review-handoff`(Goppi paired regrade handoff)는 넣지 않는다(0.0.2에서 명령 자체를 뺐다). 이스케이프 owner와 크기 상한 owner 하나씩. 예산 관문, 줄어들기만 하는 래칫, "언제 쓰는가/언제 쓰지 않는가" 슬롯 규칙을 첫 도구와 **같은 커밋**에 넣는다. 처음 상한은 A2에서 잰 값 그대로(여유 0)이고, 올릴 때는 이유를 기록한다. README와 `AGENT_USAGE.md`의 해당 문장 갱신 | 도구마다 structuredContent가 같은 입력의 CLI stdout을 parse한 값과 같음. text를 parse한 값과 structuredContent의 일치, text의 원문 Cc·Cf·Zl·Zp 부재, 행동 필드에 입력 문자열이 들어가지 않음, 상한 초과 시험, 잘못된 입력의 `isError` 시험이 실제 stdio 진입점으로 통과. 보안 검토 통과 | 파일 쓰기, 네트워크, 모델 호출, 상주 프로세스 |
 | **A3 도구 선택 평가** | 의도 묶음을 개발용과 held-out으로 나눔. 첫 호출 정확도, 호출 수, 금지 행동, 결과 해석 충실도. 같은 의도를 다시 쓰지 않음 | 사전에 정한 채택 규칙(구간이 겹치지 않는 개선, 금지 행동 증가 없음). 측정하지 않은 개선은 주장하지 않음 | 유료 모델 실행은 소유자 승인 뒤에만 |
 | **A4 효과가 있는 도구** | 필요가 증명될 때만. 예: `records` 저장 | 시작 플래그, annotations(힌트), 별도 결정 기록 | 기본 활성화 |
 
@@ -547,14 +547,13 @@ A1은 MCP 없이도 CLI 사용자에게 이득이다. 결과 해석이 쉬워지
 | `cli/compare_declarations.py`의 예외 문장 분류 | 세 등록 토큰만 reason에 대응시키고 나머지는 고정 `INVALID_DECLARATION`을 쓴다. 입력 문장 자체를 reason에 내지 않는다. |
 | `instrument/ingest/application.py`의 진단·`cli/local_json.py`의 파일 입력 오류 | 정상 진입점은 검사 단계·전송 실패를 고정 토큰으로 축약한다. OpenInference payload에 예외 문장이 들어갈 수 있으나 현재 CLI 오류 봉투 reason으로 직접 전달되는 경로는 찾지 못했다. |
 | `cli/record_trajectory.py`와 기록 adapter | `TRAJECTORY_RECORD_` 접미사는 고정 `RecordError.code`에서 오고, `TransportError`도 정상 경로에서는 고정 토큰을 준다. |
-| `cli/handoff_review.py` ← Goppi paired regrade handoff 영수증 capture | 영수증 파일 이름의 입력 유래 digest는 정확한 `logical_name`에만 남기고, 읽기·해시·크기·JSON 파싱 실패의 진단 위치는 `/regrade/files/<정수>`로 낸다. digest 첫 글자와 무관하게 같은 오류 의미를 유지한다. |
 | 순수 도메인의 `PairedError`·`JudgeError` | 예외 문장에는 입력 ID가 섞일 수 있다. 현재 CLI의 `EvidenceError` reason/location으로 그 문장을 직접 전달하는 경로는 찾지 못했다. 새 forwarding에는 별도 검사가 필요하다. |
 
 직접 forwarding 호출자는 `audit_counts`, `audit_deepeval`, `audit_promptfoo`,
 `audit_trajectory`, `audit_baseline`, `project_baseline`, `prepare_event_policy`,
 `review_artifacts`, `record_promptfoo`, `record_langfuse`, `record_deepeval`,
 `record_deepeval_bound`, `record_cross_artifact`, `record_baseline`,
-`record_trajectory`, `inspect_result`, `handoff_review`의 CLI adapter까지
+`record_trajectory`, `inspect_result`의 CLI adapter까지
 확인했다. 각 adapter의 상위 오류 타입은 현재 고정 토큰을 사용하며, 위치는 대체로
 고정 필드와 정수 색인으로 만든다. trajectory의 순수 분석은 기존 고정 위치
 `trajectory`를 내므로 중앙 검사에서 이 값만 호환 예외로 보존한다.

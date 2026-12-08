@@ -587,7 +587,7 @@ def test_inspect_result_summary_tools_match_selected_cli_profile(
     version: str, view: str, tmp_path: Path
 ) -> None:
     if version == "v1":
-        source = ROOT / "fixtures/examples/evidence/common-result-c55.json"
+        source = ROOT / "fixtures/examples/evidence/common-result-operator-answer.json"
     else:
         source = tmp_path / "PRIVATE_CANARY-result.json"
         result = audit_deepeval_bound_file(
@@ -651,7 +651,7 @@ def test_inspect_result_profile_mismatch_is_a_typed_input_error(
     tmp_path: Path, view: str, selected_version: str, malformed: bool
 ) -> None:
     if selected_version == "v1":
-        source = ROOT / "fixtures/examples/evidence/common-result-c55.json"
+        source = ROOT / "fixtures/examples/evidence/common-result-operator-answer.json"
     else:
         source = tmp_path / "PRIVATE_CANARY-result.json"
         report = audit_deepeval_bound_file(
@@ -835,7 +835,7 @@ def test_paired_review_tool_refuses_invalid_input_without_path_leak(
 def test_cross_artifact_review_tool_matches_bounded_cli_and_omits_source_strings(
     tmp_path: Path,
 ) -> None:
-    source = ROOT / "fixtures/conformance/goppi-c55-common"
+    source = ROOT / "fixtures/conformance/goppi-operator-answer-exchange"
     assessment = source / "assessment.json"
     result_file = source / "evidence-result.json"
     case_ids = [case["case_id"] for case in json.loads(assessment.read_bytes())["cases"]]
@@ -934,7 +934,7 @@ def test_cross_artifact_review_tool_refuses_invalid_input_without_path_leak(
 def test_cross_artifact_readiness_tool_matches_cli_without_blocker_coordinates(
     tmp_path: Path,
 ) -> None:
-    source = ROOT / "fixtures/conformance/goppi-c55-common"
+    source = ROOT / "fixtures/conformance/goppi-operator-answer-exchange"
     promptfoo = tmp_path / "PRIVATE_CANARY-promptfoo.json"
     golden = ROOT / "fixtures/golden/external/promptfoo-0.124.1/results.json"
     export = json.loads(golden.read_bytes())
@@ -2046,7 +2046,9 @@ def test_inspect_result_output_limit_is_a_stdio_tool_error_without_partial_resul
                     else "eosa_inspect_result_v1"
                 ),
                 "arguments": {
-                    "file": str(ROOT / "fixtures/examples/evidence/common-result-c55.json")
+                    "file": str(
+                        ROOT / "fixtures/examples/evidence/common-result-operator-answer.json"
+                    )
                 },
             },
         },

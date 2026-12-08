@@ -181,7 +181,7 @@ def test_baseline_capture_rejects_valid_generic_result_with_other_source_claims(
 
 
 def test_baseline_capture_rejects_valid_external_v1_result_without_relabeling() -> None:
-    original = ROOT / "fixtures/conformance/goppi-c55-common/evidence-result.json"
+    original = ROOT / "fixtures/conformance/goppi-operator-answer-exchange/evidence-result.json"
     raw = original.read_bytes()
     report = json.loads(raw)
     validator = Draft202012Validator(

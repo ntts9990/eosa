@@ -21,7 +21,7 @@ from eosa.instrument.ingest.cross_artifact import (
 from eosa.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
 
 ROOT = Path(__file__).resolve().parents[3]
-C55 = ROOT / "fixtures/conformance/goppi-c55-common"
+GOPPI = ROOT / "fixtures/conformance/goppi-operator-answer-exchange"
 PROMPTFOO = ROOT / "fixtures/golden/external/promptfoo-0.124.1/results.json"
 ERROR_EXIT = 2
 ROW_COUNT = 7
@@ -32,9 +32,9 @@ def _arguments(promptfoo: Path = PROMPTFOO) -> list[str]:
     return [
         "review-artifacts",
         "--goppi-assessment",
-        str(C55 / "assessment.json"),
+        str(GOPPI / "assessment.json"),
         "--goppi-result",
-        str(C55 / "evidence-result.json"),
+        str(GOPPI / "evidence-result.json"),
         "--promptfoo",
         str(promptfoo),
     ]
@@ -96,12 +96,12 @@ def test_generated_readiness_validation_failure_is_not_input_failure(
     if failure != "rejected_report":
         with pytest.raises(SchemaConfigurationError):
             review_artifact_readiness_files(
-                C55 / "assessment.json", C55 / "evidence-result.json", PROMPTFOO
+                GOPPI / "assessment.json", GOPPI / "evidence-result.json", PROMPTFOO
             )
     else:
         with pytest.raises(CrossArtifactResultError) as raised:
             review_artifact_readiness_files(
-                C55 / "assessment.json", C55 / "evidence-result.json", PROMPTFOO
+                GOPPI / "assessment.json", GOPPI / "evidence-result.json", PROMPTFOO
             )
         assert raised.value.code == "INTERNAL_ERROR"
 
@@ -111,7 +111,7 @@ def test_native_export_returns_bound_readiness_without_invented_roles(
 ) -> None:
     report = _readiness(PROMPTFOO, capsys)
     assert report == review_artifact_readiness_files(
-        C55 / "assessment.json", C55 / "evidence-result.json", PROMPTFOO
+        GOPPI / "assessment.json", GOPPI / "evidence-result.json", PROMPTFOO
     )
     assert report["schema"] == "cross_artifact_readiness.v1"
     assert report["relation"] == "incomparable_on_supplied_evidence"
@@ -255,7 +255,7 @@ def test_complete_source_metadata_only_enables_a_future_owner_declaration(
     source = _source(path)
     case_ids = [
         case["case_id"]
-        for case in json.loads((C55 / "assessment.json").read_bytes())["cases"]
+        for case in json.loads((GOPPI / "assessment.json").read_bytes())["cases"]
     ]
     for index, row in enumerate(source["results"]["results"]):
         metadata = row["testCase"]["metadata"]
@@ -325,7 +325,7 @@ def test_disjoint_source_case_ids_need_new_export_before_mapping(
     source = _source(path)
     case_ids = {
         case["case_id"]
-        for case in json.loads((C55 / "assessment.json").read_bytes())["cases"]
+        for case in json.loads((GOPPI / "assessment.json").read_bytes())["cases"]
     }
     for index, row in enumerate(source["results"]["results"]):
         row["testCase"]["metadata"].update(
@@ -448,9 +448,9 @@ def test_readiness_captures_each_selected_file_once(
 
     monkeypatch.setattr(adapter, "read_local_file", read)
     adapter.review_artifact_readiness_files(
-        C55 / "assessment.json", C55 / "evidence-result.json", PROMPTFOO
+        GOPPI / "assessment.json", GOPPI / "evidence-result.json", PROMPTFOO
     )
-    assert reads == [C55 / "assessment.json", C55 / "evidence-result.json", PROMPTFOO]
+    assert reads == [GOPPI / "assessment.json", GOPPI / "evidence-result.json", PROMPTFOO]
 
 
 def test_readiness_keeps_invalid_sources_and_declarations_as_typed_refusals(
@@ -487,8 +487,8 @@ def test_goppi_selected_binding_drift_stays_a_refusal(
 ) -> None:
     assessment = tmp_path / "assessment.json"
     result = tmp_path / "result.json"
-    assessment.write_bytes((C55 / "assessment.json").read_bytes() + b" ")
-    result.write_bytes((C55 / "evidence-result.json").read_bytes())
+    assessment.write_bytes((GOPPI / "assessment.json").read_bytes() + b" ")
+    result.write_bytes((GOPPI / "evidence-result.json").read_bytes())
     assert (
         main(
             [
@@ -508,7 +508,7 @@ def test_goppi_selected_binding_drift_stays_a_refusal(
     )
     streams = capsys.readouterr()
     assert streams.out == ""
-    assert json.loads(streams.err)["reason"] == "C55_RESULT_SOURCE_MISMATCH"
+    assert json.loads(streams.err)["reason"] == "OPERATOR_ANSWER_RESULT_SOURCE_MISMATCH"
 
 
 def test_readiness_blockers_remain_bounded_at_the_supported_row_limit(
@@ -551,7 +551,9 @@ def test_readiness_view_is_advertised_by_capabilities() -> None:
     command = next(item for item in commands if item["command"] == "review-artifacts")
     profiles = cast(list[dict[str, Any]], command["profiles"])
     readiness = next(
-        item for item in profiles if item["name"] == "goppi-c55|promptfoo-summary-v3|readiness"
+        item
+        for item in profiles
+        if item["name"] == "goppi-operator-answer|promptfoo-summary-v3|readiness"
     )
     assert readiness["required_inputs"] == [
         "goppi_assessment",

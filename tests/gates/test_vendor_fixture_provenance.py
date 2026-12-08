@@ -26,7 +26,7 @@ PINNED_FIXTURE_ROOTS = (REPO_ROOT / "fixtures", REPO_ROOT / "tests/fixtures")
 PINNED_COMMIT_KEYS = ("source_commit", "goppi_commit")
 PINNED_SOURCE_FIXTURES = frozenset(
     {
-        "fixtures/conformance/goppi-c55-common",
+        "fixtures/conformance/goppi-operator-answer-exchange",
         "fixtures/conformance/goppi-trajectory",
         "fixtures/conformance/ume4",
         "tests/fixtures/goppi-trajectory-pi15",
@@ -40,7 +40,7 @@ PINS_WITHOUT_SOURCE_COMMIT = frozenset(
 # Commits a SOURCE.md may name besides its pin, each for a stated non-source role.
 OTHER_NAMED_COMMITS = {
     # This repository's commit whose evidence_result.v1 schema Goppi exports.
-    "goppi-c55-common": frozenset({"36f6ace6d9cf2c2a278feb0cf56b26fb42c90b6a"}),
+    "goppi-operator-answer-exchange": frozenset({"36f6ace6d9cf2c2a278feb0cf56b26fb42c90b6a"}),
     "goppi-trajectory": frozenset[str](),
     # The local consumer commit used for the recorded acceptance run.
     "goppi-trajectory-pi15": frozenset({"5323d21"}),
@@ -51,7 +51,9 @@ SOURCE_COMMIT_LINE = re.compile(r"^Source commit: `([0-9a-f]{40})`$", re.MULTILI
 GOPPI_COMMIT_LINK = re.compile(
     r"github\.com/ntts9990/goppi/(?:commit|tree|blob)/([0-9a-f]{7,40})", re.IGNORECASE
 )
-COMMIT_TOKEN = re.compile(r"\b[0-9a-f]{7,40}\b", re.IGNORECASE)
+# Hex neighbours, not word boundaries: a sha followed by Korean text or "_" is still named,
+# while a 64-digit sha256 digest never contains a 7-40 digit token.
+COMMIT_TOKEN = re.compile(r"(?<![0-9A-Fa-f])[0-9a-f]{7,40}(?![0-9A-Fa-f])", re.IGNORECASE)
 RECORD_KEYS = frozenset({"source_record", "capture_kind", "tool", "files", "recipe"})
 
 external_manifest = load_module_from_path("external_manifest", SCRIPT_PATH)
@@ -265,10 +267,14 @@ def test_pins_without_source_commit_are_the_known_exceptions() -> None:
 def _pin_other_commit(fixture: Path) -> tuple[str, ...]:
     pins_path = fixture / "pins.json"
     pins = json.loads(pins_path.read_bytes())
-    pins["source_commit"] = "0" * 40
+    key = next(key for key in PINNED_COMMIT_KEYS if key in pins)
+    pins[key] = "0" * 40
     pins_path.write_text(json.dumps(pins), encoding="utf-8")
-    # The old commit is now the declared commit, a linked commit and a named commit.
-    return ("declares source commit", "links other source commits", "names other commits")
+    # The old commit is now the declared commit, a named commit and, where SOURCE.md links
+    # the producer commit, a linked commit.
+    if GOPPI_COMMIT_LINK.search((fixture / "SOURCE.md").read_text("utf-8")):
+        return ("declares source commit", "links other source commits", "names other commits")
+    return ("declares source commit", "names other commits")
 
 
 def _declare_other_commit(fixture: Path) -> tuple[str, ...]:
@@ -322,6 +328,16 @@ def _short_sha(fixture: Path) -> tuple[str, ...]:
     return ("names other commits",)
 
 
+def _prose_sha_korean(fixture: Path) -> tuple[str, ...]:
+    _append(fixture, f"Goppi 커밋 {PREVIOUS_PIN}에서 복사했어요.")
+    return ("names other commits",)
+
+
+def _prose_sha_underscore(fixture: Path) -> tuple[str, ...]:
+    _append(fixture, f"Copied at commit_{PREVIOUS_PIN}.")
+    return ("names other commits",)
+
+
 SOURCE_COMMIT_FAULTS = {
     "pin_other_commit": _pin_other_commit,
     "declare_other_commit": _declare_other_commit,
@@ -332,15 +348,18 @@ SOURCE_COMMIT_FAULTS = {
     "uppercase": _uppercase,
     "prose_sha": _prose_sha,
     "short_sha": _short_sha,
+    "prose_sha_korean": _prose_sha_korean,
+    "prose_sha_underscore": _prose_sha_underscore,
 }
 
 
+@pytest.mark.parametrize("pinned", sorted(PINNED_SOURCE_FIXTURES))
 @pytest.mark.parametrize("fault", sorted(SOURCE_COMMIT_FAULTS))
 def test_source_commit_check_fails_when_source_and_pins_disagree(
-    tmp_path: Path, fault: str
+    tmp_path: Path, fault: str, pinned: str
 ) -> None:
-    fixture = tmp_path / "goppi-c55-common"
-    shutil.copytree(REPO_ROOT / "fixtures/conformance/goppi-c55-common", fixture)
+    fixture = tmp_path / Path(pinned).name
+    shutil.copytree(REPO_ROOT / pinned, fixture)
     assert source_commit_problems(fixture) == []
     expected = SOURCE_COMMIT_FAULTS[fault](fixture)
     problems = source_commit_problems(fixture)

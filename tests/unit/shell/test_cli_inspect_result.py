@@ -15,7 +15,7 @@ from eosa.cli.evidence import EvidenceError
 from eosa.cli.main import main
 from eosa.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
 
-FIXTURE = Path("fixtures/examples/evidence/common-result-c55.json")
+FIXTURE = Path("fixtures/examples/evidence/common-result-operator-answer.json")
 CANARY = "PRIVATE_CANARY_123"
 ERROR_EXIT = 2
 FIXTURE_SHA256 = "5475c11c8e5ca0d6eb7f2134383fbffa3e47a6b4c96e952354c47a81a6bff16f"
@@ -54,7 +54,7 @@ def _control(raw: bytes) -> tuple[dict[str, int], dict[str, int]]:
     )
 
 
-def test_c55_file_api_cli_and_capability(
+def test_operator_answer_file_api_cli_and_capability(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     path = _selected(tmp_path)

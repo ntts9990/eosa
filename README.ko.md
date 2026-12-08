@@ -213,7 +213,7 @@ uv run --frozen --no-sync eosa accept \
 `eosa_review_pair`는 결속된 입력·정책·review context 파일을 CLI의
 `review-pair --view summary --json`으로 읽어 선언된 조건 분포와 검토 한계만 돌려줍니다.
 입력에서 온 조건 문장은 요약에 싣지 않으며 변경 승인 권한을 부여하지 않습니다.
-`eosa_review_artifacts`는 로컬 Goppi C55·Promptfoo 파일을
+`eosa_review_artifacts`는 로컬 Goppi operator-answer exchange·Promptfoo 파일을
 `review-artifacts --view summary --json`으로 읽어 원본 해시, 모집단, 대응 상태,
 발견 개수와 다음 검증 작업의 종류·소유자별 개수를 돌려줍니다. 개별 짝의 값과 좌표는
 생략합니다. 소유자 사례 메타데이터가 없으면
@@ -298,7 +298,7 @@ Claude Code에서 재사용할 수 있는 지침을 제공합니다.
 
 | 입력 | 지원 프로필 | 시작 경로 |
 | --- | --- | --- |
-| **Goppi** | 완료된 baseline exchange manifest v2; paired regrade handoff(실험적); 채택된 paired trajectory | [`audit-baseline`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#audit-a-completed-goppi-baseline-as-common-evidence) · [`project-baseline`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#project-a-completed-goppi-baseline-into-event-observations) · [`review-handoff`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#review-a-completed-paired-handoff-in-one-call) · [`audit-trajectory`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#compare-a-goppi-paired-trajectory) |
+| **Goppi** | 완료된 baseline exchange manifest v2; 채택된 paired trajectory | [`audit-baseline`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#audit-a-completed-goppi-baseline-as-common-evidence) · [`project-baseline`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#project-a-completed-goppi-baseline-into-event-observations) · [`audit-trajectory`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#compare-a-goppi-paired-trajectory) |
 | **Langfuse** | 호환 blob 배열 또는 공식 CLI 목록 캡처; 파일 쌍 자동 선택 | [`audit-langfuse`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#account-for-langfuse-score-kinds-and-associations) |
 | **DeepEval** | 호환 TestRun 자동 집계; 선택형 trace 보기와 의미 바인딩 | [`audit-deepeval`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#account-for-deepeval-scores-and-evaluator-errors) |
 | **Promptfoo** | SummaryV3 eval output 자동 입력; 현재 v2 결과 | [`audit-promptfoo`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#audit-promptfoo-counts) |

@@ -397,7 +397,7 @@ def test_cross_artifact_review_tool_follows_strict_summary_profile() -> None:
     )
     profile = next(
         row for row in descriptor.profiles
-        if row.name == "goppi-c55|promptfoo-summary-v3|summary"
+        if row.name == "goppi-operator-answer|promptfoo-summary-v3|summary"
     )
     assert profile.required_inputs == ("goppi_assessment", "goppi_result", "promptfoo", "view")
     assert profile.output_schemas == ("cross_artifact_review_summary.v1",)
@@ -427,7 +427,7 @@ def test_cross_artifact_readiness_tool_follows_summary_profile() -> None:
     )
     profile = next(
         row for row in descriptor.profiles
-        if row.name == "goppi-c55|promptfoo-summary-v3|readiness-summary"
+        if row.name == "goppi-operator-answer|promptfoo-summary-v3|readiness-summary"
     )
     assert profile.required_inputs == ("goppi_assessment", "goppi_result", "promptfoo", "view")
     assert profile.output_schemas == ("cross_artifact_readiness_summary.v1",)

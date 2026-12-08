@@ -1,4 +1,4 @@
-# Synthetic Goppi C55 common-result fixture
+# Synthetic Goppi operator-answer exchange fixture
 
 Source commit: `8fb1e41f7dfcb7ac76cc6d15c430f6923d306808`
 
@@ -31,7 +31,7 @@ this repository's current contract file, and that the source commit above equals
 
 This repository's gate checks the selected common-result file against its installed
 schema and item invariants, the source assessment byte hash, and the seven ordered
-C55-to-common-result meanings in this fixture. The fixture's manifest is retained
+operator-answer-to-common-result meanings in this fixture. The fixture's manifest is retained
 as a pinned source member, but this gate does not verify its content digest,
 permissions, source authentication, task correctness, or deployment authority.
 Goppi's own portable verifier owns bundle closure checks. These source claims

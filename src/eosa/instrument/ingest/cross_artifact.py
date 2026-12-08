@@ -9,10 +9,6 @@ from typing import Any, cast
 from eosa_core.canonical import digest_bytes
 from jsonschema.exceptions import ValidationError
 
-from eosa.instrument.evidence.c55_selected import (
-    C55SelectedError,
-    validate_selected_c55_projection,
-)
 from eosa.instrument.evidence.common_result import (
     ResultInvariantError,
     availability_counts,
@@ -25,6 +21,10 @@ from eosa.instrument.evidence.cross_artifact_relation import (
     review_declared_cases,
     review_source_case_readiness,
     unmapped_case_verification_tasks,
+)
+from eosa.instrument.evidence.operator_answer_selected import (
+    OperatorAnswerSelectedError,
+    validate_selected_operator_answer_projection,
 )
 from eosa.instrument.evidence.promptfoo_compat import (
     PromptfooCompatibilityError,
@@ -45,7 +45,7 @@ READINESS_SCHEMA = "cross_artifact_readiness.v1"
 CORRESPONDENCE_MAX_BYTES = 128 * 1024
 MAX_PROMPTFOO_ROWS = 1000
 GOPPI_ASSESSMENT_SCHEMA = "goppi.operator_answer_exchange_assessment.v1"
-GOPPI_READER_PROFILE = "goppi.c55-selected-fields.v1"
+GOPPI_READER_PROFILE = "goppi.operator-answer-selected-fields.v1"
 PROMPTFOO_LIMITATIONS = [
     "SOURCE_CLAIMS_UNVERIFIED",
     "GOPPI_PORTABLE_CLOSURE_NOT_REPERFORMED",
@@ -140,12 +140,14 @@ def _goppi_selected(
     _validate_schema(result, "evidence_result.v1", "/goppi_result")
     try:
         check_result_invariants(result)
-        case_ids, items = validate_selected_c55_projection(assessment, result, assessment_hash)
+        case_ids, items = validate_selected_operator_answer_projection(
+            assessment, result, assessment_hash
+        )
     except ResultInvariantError as exc:
         raise CrossArtifactInputError(
             "INVALID_INPUT", exc.reason, "/goppi_result" + exc.location
         ) from None
-    except C55SelectedError as exc:
+    except OperatorAnswerSelectedError as exc:
         raise CrossArtifactInputError("INVALID_INPUT", exc.reason, exc.location) from None
     counts = availability_counts(result)
     assert counts is not None

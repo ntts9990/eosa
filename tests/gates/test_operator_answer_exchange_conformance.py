@@ -1,4 +1,4 @@
-"""Pinned synthetic C55 projection against eosa's installed common result."""
+"""Pinned synthetic Goppi operator-answer projection against eosa's installed common result."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from eosa.instrument.evidence.common_result import check_result_invariants
 from eosa.instrument.ingest.schema import packaged_validator
 
 ROOT = Path(__file__).resolve().parents[2]
-FIXTURE = ROOT / "fixtures/conformance/goppi-c55-common"
+FIXTURE = ROOT / "fixtures/conformance/goppi-operator-answer-exchange"
 MEMBERS = (
     "assessment.json",
     "evidence-result.json",
@@ -80,8 +80,10 @@ def _validate_common_result(result: dict[str, Any]) -> None:
     check_result_invariants(result)
 
 
-def _assert_c55_correspondence(assessment: dict[str, Any], result: dict[str, Any]) -> None:
-    """Check this fixture's seven ordered source meanings, not a general C55 parser."""
+def _assert_operator_answer_correspondence(
+    assessment: dict[str, Any], result: dict[str, Any]
+) -> None:
+    """Check this fixture's seven ordered source meanings, not a general operator-answer parser."""
     assert (result["source"]["format"], result["source"]["format_version"]) == (
         "goppi.operator_answer_assessment",
         "v1",
@@ -112,7 +114,7 @@ def _assert_c55_correspondence(assessment: dict[str, Any], result: dict[str, Any
 
 def test_pinned_public_members_have_exact_bytes() -> None:
     pins = _document("pins.json")
-    assert pins["schema"] == "underwrite.goppi_c55_common_fixture_pins.v1"
+    assert pins["schema"] == "underwrite.goppi_operator_answer_fixture_pins.v1"
     assert type(pins["source_commit"]) is str
     assert re.fullmatch(r"[0-9a-f]{40}", pins["source_commit"]) is not None
     assert pins["source_directory"] == "fixtures/conformance/operator-answer-exchange"
@@ -135,7 +137,7 @@ def test_every_member_is_source_bytes_named_by_the_source_manifest() -> None:
     assert _document("schema.json")["ume1"]["sha256"] == pins["ume1-schema.json"]["sha256"]
 
 
-def test_selected_result_obeys_installed_contract_and_c55_source_meanings() -> None:
+def test_selected_result_obeys_installed_contract_and_operator_answer_source_meanings() -> None:
     assessment = _document("assessment.json")
     result = _document("evidence-result.json")
     _validate_common_result(result)
@@ -166,7 +168,7 @@ def test_selected_result_obeys_installed_contract_and_c55_source_meanings() -> N
     assert assessment["control_expectations_authenticated"] is False
     assert assessment["merge_authorized"] is False
     assert assessment["human_review"] == "required"
-    _assert_c55_correspondence(assessment, result)
+    _assert_operator_answer_correspondence(assessment, result)
 
 
 def test_changed_member_bytes_break_pinned_identity() -> None:
@@ -182,7 +184,7 @@ def test_schema_invalid_item_is_rejected() -> None:
         _validate_common_result(changed)
 
 
-def test_schema_valid_unknown_to_missing_drift_needs_c55_oracle(tmp_path: Path) -> None:
+def test_schema_valid_unknown_to_missing_drift_needs_operator_answer_oracle(tmp_path: Path) -> None:
     assessment = _document("assessment.json")
     changed = deepcopy(_document("evidence-result.json"))
     changed["items"][2].update(
@@ -194,10 +196,10 @@ def test_schema_valid_unknown_to_missing_drift_needs_c55_oracle(tmp_path: Path) 
     checks = cast(dict[str, str], inspect_result_file(selected)["checks"])
     assert checks["contract_shape"] == "valid"
     with pytest.raises(AssertionError):
-        _assert_c55_correspondence(assessment, changed)
+        _assert_operator_answer_correspondence(assessment, changed)
 
 
-def test_schema_valid_boolean_to_numeric_drift_needs_c55_oracle(tmp_path: Path) -> None:
+def test_schema_valid_boolean_to_numeric_drift_needs_operator_answer_oracle(tmp_path: Path) -> None:
     assessment = _document("assessment.json")
     changed = deepcopy(_document("evidence-result.json"))
     changed["items"][0]["value"] = 1
@@ -207,4 +209,4 @@ def test_schema_valid_boolean_to_numeric_drift_needs_c55_oracle(tmp_path: Path) 
     checks = cast(dict[str, str], inspect_result_file(selected)["checks"])
     assert checks["contract_shape"] == "valid"
     with pytest.raises(AssertionError):
-        _assert_c55_correspondence(assessment, changed)
+        _assert_operator_answer_correspondence(assessment, changed)

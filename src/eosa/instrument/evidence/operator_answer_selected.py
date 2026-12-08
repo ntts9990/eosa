@@ -1,4 +1,4 @@
-"""Check selected C55 assessment/result consistency without bundle provenance."""
+"""Check selected Goppi operator-answer assessment/result consistency without bundle provenance."""
 
 from __future__ import annotations
 
@@ -54,7 +54,7 @@ _COUNT_FIELDS = {
 }
 
 
-class C55SelectedError(ValueError):
+class OperatorAnswerSelectedError(ValueError):
     """Finite selected-file refusal without raw source content in the message."""
 
     def __init__(self, reason: str, location: str) -> None:
@@ -64,47 +64,53 @@ class C55SelectedError(ValueError):
 
 def _mapping(value: object, reason: str, location: str) -> Mapping[str, object]:
     if not isinstance(value, Mapping):
-        raise C55SelectedError(reason, location)
+        raise OperatorAnswerSelectedError(reason, location)
     mapping = cast(Mapping[object, object], value)
     if any(type(key) is not str for key in mapping):
-        raise C55SelectedError(reason, location)
+        raise OperatorAnswerSelectedError(reason, location)
     return cast(Mapping[str, object], mapping)
 
 
 def _list(value: object, reason: str, location: str) -> list[object]:
     if type(value) is not list:
-        raise C55SelectedError(reason, location)
+        raise OperatorAnswerSelectedError(reason, location)
     return cast(list[object], value)
 
 
 def _exact(value: object, expected: object, reason: str, location: str) -> None:
     if type(value) is not type(expected) or value != expected:
-        raise C55SelectedError(reason, location)
+        raise OperatorAnswerSelectedError(reason, location)
 
 
 def _assessment_cases(assessment: Mapping[str, object]) -> list[tuple[str, str]]:
     _exact(
         assessment.get("schema"),
         _ASSESSMENT_SCHEMA,
-        "C55_PROFILE_UNSUPPORTED",
+        "OPERATOR_ANSWER_PROFILE_UNSUPPORTED",
         "/assessment/schema",
     )
-    raw_cases = _list(assessment.get("cases"), "C55_CASES_INVALID", "/assessment/cases")
+    raw_cases = _list(assessment.get("cases"), "OPERATOR_ANSWER_CASES_INVALID", "/assessment/cases")
     if not 1 <= len(raw_cases) <= _MAX_CASES:
-        raise C55SelectedError("C55_CASES_INVALID", "/assessment/cases")
+        raise OperatorAnswerSelectedError("OPERATOR_ANSWER_CASES_INVALID", "/assessment/cases")
     cases: list[tuple[str, str]] = []
     seen_ids: set[str] = set()
     for index, value in enumerate(raw_cases):
         location = f"/assessment/cases/{index}"
-        case = _mapping(value, "C55_CASE_INVALID", location)
+        case = _mapping(value, "OPERATOR_ANSWER_CASE_INVALID", location)
         case_id = case.get("case_id")
         if type(case_id) is not str or not case_id or case_id in seen_ids:
-            raise C55SelectedError("C55_CASE_ID_INVALID", f"{location}/case_id")
+            raise OperatorAnswerSelectedError(
+                "OPERATOR_ANSWER_CASE_ID_INVALID", f"{location}/case_id"
+            )
         disposition, reason = case.get("disposition"), case.get("reason_code")
         if type(disposition) is not str or disposition not in _REASONS:
-            raise C55SelectedError("C55_DISPOSITION_INVALID", f"{location}/disposition")
+            raise OperatorAnswerSelectedError(
+                "OPERATOR_ANSWER_DISPOSITION_INVALID", f"{location}/disposition"
+            )
         if type(reason) is not str or reason not in _REASONS[disposition]:
-            raise C55SelectedError("C55_REASON_MISMATCH", f"{location}/reason_code")
+            raise OperatorAnswerSelectedError(
+                "OPERATOR_ANSWER_REASON_MISMATCH", f"{location}/reason_code"
+            )
         seen_ids.add(case_id)
         cases.append((case_id, disposition))
     _assessment_counts(assessment.get("counts"), cases)
@@ -112,11 +118,11 @@ def _assessment_cases(assessment: Mapping[str, object]) -> list[tuple[str, str]]
 
 
 def _assessment_counts(value: object, cases: list[tuple[str, str]]) -> None:
-    counts = _mapping(value, "C55_COUNTS_INVALID", "/assessment/counts")
+    counts = _mapping(value, "OPERATOR_ANSWER_COUNTS_INVALID", "/assessment/counts")
     _exact(
         counts.get("count_scope"),
         "terminal_complete",
-        "C55_COUNTS_INVALID",
+        "OPERATOR_ANSWER_COUNTS_INVALID",
         "/assessment/counts/count_scope",
     )
     by_disposition = Counter(disposition for _, disposition in cases)
@@ -126,75 +132,94 @@ def _assessment_counts(value: object, cases: list[tuple[str, str]]) -> None:
         submissions_provided=len(cases) - by_disposition["not_provided"],
     )
     for field, count in expected.items():
-        _exact(counts.get(field), count, "C55_COUNTS_MISMATCH", f"/assessment/counts/{field}")
+        _exact(
+            counts.get(field),
+            count,
+            "OPERATOR_ANSWER_COUNTS_MISMATCH",
+            f"/assessment/counts/{field}",
+        )
 
 
 def _result_header(result: Mapping[str, object], assessment_hash: str, count: int) -> None:
     if type(assessment_hash) is not str or _HASH.fullmatch(assessment_hash) is None:
-        raise C55SelectedError("C55_ASSESSMENT_HASH_INVALID", "/assessment_hash")
+        raise OperatorAnswerSelectedError(
+            "OPERATOR_ANSWER_ASSESSMENT_HASH_INVALID", "/assessment_hash"
+        )
     _exact(
         result.get("schema"),
         "evidence_result.v1",
-        "C55_RESULT_PROFILE_UNSUPPORTED",
+        "OPERATOR_ANSWER_RESULT_PROFILE_UNSUPPORTED",
         "/result/schema",
     )
-    source = _mapping(result.get("source"), "C55_RESULT_SOURCE_INVALID", "/result/source")
+    source = _mapping(
+        result.get("source"), "OPERATOR_ANSWER_RESULT_SOURCE_INVALID", "/result/source"
+    )
     for field, expected in (("format", _SOURCE_FORMAT), ("format_version", "v1")):
-        _exact(source.get(field), expected, "C55_RESULT_SOURCE_MISMATCH", f"/result/source/{field}")
+        _exact(
+            source.get(field),
+            expected,
+            "OPERATOR_ANSWER_RESULT_SOURCE_MISMATCH",
+            f"/result/source/{field}",
+        )
     identity = _mapping(
-        source.get("identity"), "C55_RESULT_SOURCE_INVALID", "/result/source/identity"
+        source.get("identity"), "OPERATOR_ANSWER_RESULT_SOURCE_INVALID", "/result/source/identity"
     )
     for field, expected in (("kind", "single_file"), ("raw_hash", assessment_hash)):
         _exact(
             identity.get(field),
             expected,
-            "C55_RESULT_SOURCE_MISMATCH",
+            "OPERATOR_ANSWER_RESULT_SOURCE_MISMATCH",
             f"/result/source/identity/{field}",
         )
     processing = _mapping(
-        result.get("processing"), "C55_RESULT_PROCESSING_INVALID", "/result/processing"
+        result.get("processing"), "OPERATOR_ANSWER_RESULT_PROCESSING_INVALID", "/result/processing"
     )
     for field, expected in (("state", "analyzed"), ("reason", None), ("next_action", "none")):
         _exact(
             processing.get(field),
             expected,
-            "C55_RESULT_PROCESSING_MISMATCH",
+            "OPERATOR_ANSWER_RESULT_PROCESSING_MISMATCH",
             f"/result/processing/{field}",
         )
     population = _mapping(
-        result.get("population"), "C55_RESULT_POPULATION_INVALID", "/result/population"
+        result.get("population"), "OPERATOR_ANSWER_RESULT_POPULATION_INVALID", "/result/population"
     )
     for field, expected in (("unit", "case"), ("observed_count", count), ("planned_count", count)):
         _exact(
             population.get(field),
             expected,
-            "C55_RESULT_POPULATION_MISMATCH",
+            "OPERATOR_ANSWER_RESULT_POPULATION_MISMATCH",
             f"/result/population/{field}",
         )
     _exact(
-        result.get("verification"), [], "C55_RESULT_VERIFICATION_MISMATCH", "/result/verification"
+        result.get("verification"),
+        [],
+        "OPERATOR_ANSWER_RESULT_VERIFICATION_MISMATCH",
+        "/result/verification",
     )
 
 
 def _projected_item(value: object, index: int, disposition: str) -> dict[str, object]:
     location = f"/result/items/{index}"
-    item = _mapping(value, "C55_RESULT_ITEM_INVALID", location)
+    item = _mapping(value, "OPERATOR_ANSWER_RESULT_ITEM_INVALID", location)
     coordinate = _mapping(
-        item.get("coordinate"), "C55_RESULT_ITEM_MISMATCH", f"{location}/coordinate"
+        item.get("coordinate"), "OPERATOR_ANSWER_RESULT_ITEM_MISMATCH", f"{location}/coordinate"
     )
     for field, expected in (("kind", "case"), ("index", index)):
         _exact(
             coordinate.get(field),
             expected,
-            "C55_RESULT_ITEM_MISMATCH",
+            "OPERATOR_ANSWER_RESULT_ITEM_MISMATCH",
             f"{location}/coordinate/{field}",
         )
-    metric = _mapping(item.get("metric"), "C55_RESULT_ITEM_MISMATCH", f"{location}/metric")
+    metric = _mapping(
+        item.get("metric"), "OPERATOR_ANSWER_RESULT_ITEM_MISMATCH", f"{location}/metric"
+    )
     for field, expected in (("semantic_binding", "unbound"), ("source_metric_index", 0)):
         _exact(
             metric.get(field),
             expected,
-            "C55_RESULT_ITEM_MISMATCH",
+            "OPERATOR_ANSWER_RESULT_ITEM_MISMATCH",
             f"{location}/metric/{field}",
         )
     expected_fields: dict[str, object] = {
@@ -209,11 +234,13 @@ def _projected_item(value: object, index: int, disposition: str) -> dict[str, ob
         availability=availability, value=result_value, reason=reason, next_action=action
     )
     for field, expected in expected_fields.items():
-        _exact(item.get(field), expected, "C55_RESULT_ITEM_MISMATCH", f"{location}/{field}")
+        _exact(
+            item.get(field), expected, "OPERATOR_ANSWER_RESULT_ITEM_MISMATCH", f"{location}/{field}"
+        )
     return {"availability": availability, "value": result_value}
 
 
-def validate_selected_c55_projection(
+def validate_selected_operator_answer_projection(
     assessment: Mapping[str, object],
     result: Mapping[str, object],
     assessment_hash: str,
@@ -225,8 +252,10 @@ def validate_selected_c55_projection(
     """
     cases = _assessment_cases(assessment)
     _result_header(result, assessment_hash, len(cases))
-    raw_items = _list(result.get("items"), "C55_RESULT_ITEMS_INVALID", "/result/items")
+    raw_items = _list(result.get("items"), "OPERATOR_ANSWER_RESULT_ITEMS_INVALID", "/result/items")
     if len(raw_items) != len(cases):
-        raise C55SelectedError("C55_RESULT_ITEM_COUNT_MISMATCH", "/result/items")
+        raise OperatorAnswerSelectedError(
+            "OPERATOR_ANSWER_RESULT_ITEM_COUNT_MISMATCH", "/result/items"
+        )
     items = [_projected_item(item, index, cases[index][1]) for index, item in enumerate(raw_items)]
     return [case_id for case_id, _ in cases], items

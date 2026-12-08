@@ -21,7 +21,7 @@ from eosa.instrument.ingest.cross_artifact import (
 from eosa.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
 
 ROOT = Path(__file__).resolve().parents[3]
-C55 = ROOT / "fixtures/conformance/goppi-c55-common"
+GOPPI = ROOT / "fixtures/conformance/goppi-operator-answer-exchange"
 CANARY = "PRIVATE_CASE_AND_ANSWER_CANARY"
 ERROR_EXIT = 2
 
@@ -40,8 +40,8 @@ def _promptfoo(case_ids: list[str]) -> dict[str, Any]:
             "prompt": {"raw": CANARY},
         }
     ]
-    # The second subject intentionally differs from the C55 false field. Missing,
-    # abstained and error C55 cases remain ineligible despite Promptfoo false.
+    # The second subject intentionally differs from the Goppi false field. Missing,
+    # abstained and error Goppi cases remain ineligible despite Promptfoo false.
     for index, case_id in enumerate(case_ids):
         success = index in (0, 1)
         rows.append(
@@ -65,8 +65,8 @@ def _promptfoo(case_ids: list[str]) -> dict[str, Any]:
 def _inputs(tmp_path: Path) -> tuple[Path, Path, Path, dict[str, Any], dict[str, Any]]:
     assessment = tmp_path / "assessment.json"
     result = tmp_path / "result.json"
-    assessment.write_bytes((C55 / "assessment.json").read_bytes())
-    result.write_bytes((C55 / "evidence-result.json").read_bytes())
+    assessment.write_bytes((GOPPI / "assessment.json").read_bytes())
+    result.write_bytes((GOPPI / "evidence-result.json").read_bytes())
     case_ids = [case["case_id"] for case in json.loads(assessment.read_bytes())["cases"]]
     promptfoo = _promptfoo(case_ids)
     promptfoo_path = _write(tmp_path / "promptfoo.json", promptfoo)
@@ -448,7 +448,7 @@ def test_bad_declarations_fail_atomically_and_hide_owner_text(
     assert all(str(path) not in stderr for path in (*paths, declaration))
 
 
-def test_schema_valid_c55_semantic_drift_and_unsupported_promptfoo_refuse(
+def test_schema_valid_operator_answer_semantic_drift_and_unsupported_promptfoo_refuse(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assessment, result, promptfoo, promptfoo_doc, result_doc = _inputs(tmp_path)
@@ -458,9 +458,12 @@ def test_schema_valid_c55_semantic_drift_and_unsupported_promptfoo_refuse(
     packaged_validator("evidence_result.v1").validate(result_doc)  # pyright: ignore[reportUnknownMemberType]
     code, error, stdout, _ = _invoke(capsys, paths, None)
     assert code == ERROR_EXIT and stdout == ""
-    assert (error["code"], error["reason"]) == ("INVALID_INPUT", "C55_RESULT_ITEM_MISMATCH")
+    assert (error["code"], error["reason"]) == (
+        "INVALID_INPUT",
+        "OPERATOR_ANSWER_RESULT_ITEM_MISMATCH",
+    )
 
-    result.write_bytes((C55 / "evidence-result.json").read_bytes())
+    result.write_bytes((GOPPI / "evidence-result.json").read_bytes())
     promptfoo_doc["results"]["version"] = 4
     _write(promptfoo, promptfoo_doc)
     code, error, stdout, _ = _invoke(capsys, paths, None)
@@ -482,13 +485,13 @@ def test_assessment_bytes_must_match_selected_result_binding_without_echo(
     assert code == ERROR_EXIT and stdout == ""
     assert (error["code"], error["reason"]) == (
         "INVALID_INPUT",
-        "C55_RESULT_SOURCE_MISMATCH",
+        "OPERATOR_ANSWER_RESULT_SOURCE_MISMATCH",
     )
     assert CANARY not in stderr
     assert str(assessment) not in stderr
 
 
-def test_self_consistent_forged_c55_pair_remains_an_unauthenticated_source_claim(
+def test_self_consistent_forged_operator_answer_pair_remains_an_unauthenticated_source_claim(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assessment, result, promptfoo, _, result_doc = _inputs(tmp_path)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import re
 import subprocess
 import sys
 import tomllib
@@ -56,15 +57,8 @@ def test_cli_help_uses_user_terms_for_goppi_inputs() -> None:
     result = _cli("--help")
     assert result.returncode == 0
     assert "--version" in result.stdout
-    assert "C55" not in result.stdout
+    assert re.search(r"\b[Cc]5{2}\b", result.stdout) is None
     assert "Goppi exchange" in result.stdout
-
-
-def test_handoff_help_names_the_handoff_without_a_stage_label() -> None:
-    result = _cli("review-handoff", "--help")
-    assert result.returncode == 0
-    assert "P7" not in result.stdout
-    assert "Goppi paired regrade handoff" in " ".join(result.stdout.split())
 
 
 @pytest.mark.parametrize("flag", ["--help", "-h"])
