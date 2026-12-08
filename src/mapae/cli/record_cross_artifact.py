@@ -44,7 +44,7 @@ SOURCE_NAMES = (
 
 def configure(parser: argparse.ArgumentParser) -> None:
     parser.description = (
-        "Capture and retain a strict owner-mapped C55 and Promptfoo review. "
+        "Capture and retain a strict owner-mapped Goppi exchange and Promptfoo review. "
         "A complete captured analysis refusal may be retained. Stored bytes do not "
         "authenticate source claims or establish improvement or approval."
     )

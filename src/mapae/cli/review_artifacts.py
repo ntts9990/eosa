@@ -33,7 +33,7 @@ SUMMARY_OUTPUT_MAX_BYTES = 16 * 1024
 
 def configure(parser: argparse.ArgumentParser) -> None:
     parser.description = (
-        "Review selected Goppi C55 and Promptfoo source claims. The default strict view "
+        "Review selected Goppi exchange and Promptfoo source claims. The default strict view "
         "requires owner-authored case IDs and subject/control roles on every Promptfoo row. "
         "Without a case map, --view readiness reports missing metadata or subject rows while "
         "preserving unknown roles. --view readiness-summary omits blocker coordinates. "

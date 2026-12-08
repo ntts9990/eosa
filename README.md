@@ -460,7 +460,8 @@ writable target file.
 
 ## CLI
 
-Use `mapae <command> --help` for options. Alongside the workflows above,
+Use `mapae <command> --help` for options and `mapae --version` for the installed
+version. Alongside the workflows above,
 `inspect` checks artifact manifests, `audit-counts` checks Promptfoo counts through
 a manifest with an expected hash, `check` examines release evidence linkage,
 `absence` checks population presence, `boundary scan` checks configured verdict

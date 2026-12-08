@@ -707,7 +707,7 @@ def _cross_artifact_review_tool(descriptor: CommandDescriptor) -> dict[str, obje
         "name": "mapae_" + descriptor.command.replace("-", "_"),
         "description": _description(
             descriptor.help
-            + " Use when: you have local Goppi C55 and Promptfoo files with owner case "
+            + " Use when: you have both local files with owner case "
             "metadata, and need bounded source-claim alignment, optionally under a "
             "source-bound case map. Do not use when: metadata is missing, or you need "
             "input equivalence, provenance, improvement or approval."
@@ -746,7 +746,7 @@ def _cross_artifact_readiness_tool(descriptor: CommandDescriptor) -> dict[str, o
         "name": "mapae_review_artifacts_readiness",
         "description": _description(
             descriptor.help
-            + " Use when: you have local Goppi C55 and Promptfoo files and need to "
+            + " Use when: you have both local files and need to "
             "locate missing owner case metadata before strict cross-artifact review. "
             "Returns bounded blocker code counts with unknown roles preserved. "
             "Do not use when: you need case comparison, producer provenance, "
