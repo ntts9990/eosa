@@ -9,7 +9,7 @@ from typing import Any, cast
 
 from _schema_compose import embed_contracts, nullable, object_schema, reference, tagged
 
-from underwrite.cli.record_trajectory import (
+from mapae.cli.record_trajectory import (
     LAYOUT,
     LAYOUT_V2,
     LAYOUT_V4,
@@ -23,13 +23,13 @@ from underwrite.cli.record_trajectory import (
     SUMMARY_SCHEMA,
     SUMMARY_SCHEMA_V2,
 )
-from underwrite.instrument.evidence.goppi_trajectory import (
+from mapae.instrument.evidence.goppi_trajectory import (
     MEMBERS,
     RESULT_SCHEMA_V2,
     RESULT_SCHEMA_V3,
     RESULT_SCHEMA_V4,
 )
-from underwrite.instrument.ingest.goppi_trajectory import (
+from mapae.instrument.ingest.goppi_trajectory import (
     HISTORY_SCHEMA,
     HISTORY_SCHEMA_V2,
     SOURCE_FORMAT_UNKNOWN,
@@ -70,7 +70,7 @@ def build_history() -> dict[str, Any]:
     }
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "urn:underwrite:contract:" + HISTORY_SCHEMA,
+        "$id": "urn:mapae:contract:" + HISTORY_SCHEMA,
         **tagged(
             [
                 object_schema(
@@ -101,7 +101,7 @@ def build_history_v2() -> dict[str, Any]:
     }
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "urn:underwrite:contract:" + HISTORY_SCHEMA_V2,
+        "$id": "urn:mapae:contract:" + HISTORY_SCHEMA_V2,
         **tagged(
             [
                 object_schema(
@@ -541,7 +541,7 @@ def build_envelopes(root: Path) -> dict[str, dict[str, Any]]:
     ):
         schemas[name] = {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "$id": "urn:underwrite:contract:" + name,
+            "$id": "urn:mapae:contract:" + name,
             **object_schema({"schema": {"const": name}, **fields}),
             "$defs": definitions,
         }
@@ -779,7 +779,7 @@ def build_envelopes_v3(root: Path) -> dict[str, dict[str, Any]]:
 
     record = {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "urn:underwrite:contract:" + SCHEMA_V3,
+        "$id": "urn:mapae:contract:" + SCHEMA_V3,
         **object_schema(
             {
                 "schema": {"const": SCHEMA_V3},
@@ -862,7 +862,7 @@ def build_envelopes_v3(root: Path) -> dict[str, dict[str, Any]]:
     ]
     read = {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "urn:underwrite:contract:" + READ_SCHEMA_V3,
+        "$id": "urn:mapae:contract:" + READ_SCHEMA_V3,
         **tagged([historical_read, current_read], field="record_layout"),
         "$defs": definitions,
     }
@@ -945,7 +945,7 @@ def build_envelopes_v4(root: Path) -> dict[str, dict[str, Any]]:
 
     record = {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "urn:underwrite:contract:" + SCHEMA_V4,
+        "$id": "urn:mapae:contract:" + SCHEMA_V4,
         **object_schema(
             {
                 "schema": {"const": SCHEMA_V4},
@@ -1035,7 +1035,7 @@ def build_envelopes_v4(root: Path) -> dict[str, dict[str, Any]]:
     ]
     read = {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "urn:underwrite:contract:" + READ_SCHEMA_V4,
+        "$id": "urn:mapae:contract:" + READ_SCHEMA_V4,
         **tagged([historical_read, current_read], field="record_layout"),
         "$defs": definitions,
     }
@@ -1045,7 +1045,7 @@ def build_envelopes_v4(root: Path) -> dict[str, dict[str, Any]]:
 def build_read_summary_v2() -> dict[str, Any]:
     schema = {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "urn:underwrite:contract:" + SUMMARY_SCHEMA_V2,
+        "$id": "urn:mapae:contract:" + SUMMARY_SCHEMA_V2,
         "title": SUMMARY_SCHEMA_V2,
         "description": (
             "Content-minimized trajectory record reopen result. Current stored-byte "

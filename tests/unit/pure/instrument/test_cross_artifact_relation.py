@@ -6,7 +6,7 @@ from typing import cast
 
 import pytest
 
-from underwrite.instrument.evidence.cross_artifact_relation import (
+from mapae.instrument.evidence.cross_artifact_relation import (
     CASE_ID_MAX_LENGTH,
     RelationError,
     declared_case_verification_tasks,

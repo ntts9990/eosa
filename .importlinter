@@ -1,43 +1,43 @@
 [importlinter]
 root_packages=
-    underwrite
-    underwrite_core
+    mapae
+    mapae_core
 
 [importlinter:contract:core-imports-nothing-internal]
 name = Core imports nothing internal
 type = forbidden
 source_modules=
-    underwrite_core
+    mapae_core
 forbidden_modules=
-    underwrite
+    mapae
 
 [importlinter:contract:pure-layer-stdlib-and-core-only]
 name = Pure layer does not import the shell layer
 type = forbidden
 source_modules=
-    underwrite.instrument.evidence
-    underwrite.measurement
-    underwrite.acceptance
-    underwrite.adjudication
-    underwrite.measurement_contract
-    underwrite.error_contract
+    mapae.instrument.evidence
+    mapae.measurement
+    mapae.acceptance
+    mapae.adjudication
+    mapae.measurement_contract
+    mapae.error_contract
 forbidden_modules=
-    underwrite.agent_surface
-    underwrite.instrument.ingest
-    underwrite.fleet
-    underwrite.service
-    underwrite.cli
-    underwrite._fileio
-    underwrite._json
+    mapae.agent_surface
+    mapae.instrument.ingest
+    mapae.fleet
+    mapae.service
+    mapae.cli
+    mapae._fileio
+    mapae._json
 
 [importlinter:contract:layer-hierarchy]
 name = Layer hierarchy: shell above pure above core
 type = layers
 layers=
-    underwrite.agent_surface
-    underwrite.cli
-    underwrite.service | underwrite.fleet | underwrite.instrument.ingest
-    underwrite._fileio | underwrite._json
-    underwrite.instrument.evidence | underwrite.measurement | underwrite.acceptance | underwrite.adjudication
-    underwrite.measurement_contract | underwrite.error_contract
-    underwrite_core
+    mapae.agent_surface
+    mapae.cli
+    mapae.service | mapae.fleet | mapae.instrument.ingest
+    mapae._fileio | mapae._json
+    mapae.instrument.evidence | mapae.measurement | mapae.acceptance | mapae.adjudication
+    mapae.measurement_contract | mapae.error_contract
+    mapae_core

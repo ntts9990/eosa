@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:langfuse_score_source_record.v1",
+  "$id": "urn:mapae:contract:langfuse_score_source_record.v1",
   "title": "langfuse_score_source_record.v1",
   "description": "Declared Langfuse score-source coverage and whole-file private capture outcomes. The complete selected originals are retained, including possible headers and text. Stored-byte verification is not producer authentication or approval. Null published_record means no returned identity, not proven absence.",
   "type": "object",

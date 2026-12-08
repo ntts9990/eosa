@@ -7,14 +7,14 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from underwrite_core.canonical import canonical_bytes, digest_bytes
+from mapae_core.canonical import canonical_bytes, digest_bytes
 
-from underwrite.cli import record_capture
-from underwrite.cli import record_promptfoo as command
-from underwrite.cli import records as record_cli
-from underwrite.instrument.ingest import accounting as adapter
-from underwrite.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
-from underwrite.service import records
+from mapae.cli import record_capture
+from mapae.cli import record_promptfoo as command
+from mapae.cli import records as record_cli
+from mapae.instrument.ingest import accounting as adapter
+from mapae.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
+from mapae.service import records
 
 ROOT = Path(__file__).resolve().parents[3]
 GOLDEN = ROOT / "fixtures/golden/external/promptfoo/results.json"
@@ -391,8 +391,8 @@ def test_large_analysis_full_scans_do_not_scale_with_error_candidate_count(
     capsys: pytest.CaptureFixture[str],
     all_candidates: bool,
 ) -> None:
-    from underwrite.cli import evidence
-    from underwrite.instrument.evidence.accounting import ROW_LIMIT, audit_promptfoo
+    from mapae.cli import evidence
+    from mapae.instrument.evidence.accounting import ROW_LIMIT, audit_promptfoo
 
     path = source(tmp_path)
     base = adapter.audit_promptfoo_file(path)

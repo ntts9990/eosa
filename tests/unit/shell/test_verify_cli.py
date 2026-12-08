@@ -11,13 +11,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from underwrite_core import chain as core_chain
-from underwrite_core.bundle import Blob, plan_layout
-from underwrite_core.canonical import canonical_bytes
-from underwrite_core.receipt import Artifact, Ladder, Limitations, build_statement
+from mapae_core import chain as core_chain
+from mapae_core.bundle import Blob, plan_layout
+from mapae_core.canonical import canonical_bytes
+from mapae_core.receipt import Artifact, Ladder, Limitations, build_statement
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-VERIFY_PY = REPO_ROOT / "packages" / "underwrite-core" / "build" / "verify.py"
+VERIFY_PY = REPO_ROOT / "packages" / "mapae-core" / "build" / "verify.py"
 _CHAIN_LEN = 10
 _TAMPERED_SEQ = 4
 _EXPECTED_ROLES = ("--expected-roles", "receipt,ledger_chain,anchor")

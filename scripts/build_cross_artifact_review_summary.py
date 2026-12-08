@@ -8,7 +8,7 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any, cast
 
-from underwrite.instrument.evidence.cross_artifact_relation import TASK_OWNERS
+from mapae.instrument.evidence.cross_artifact_relation import TASK_OWNERS
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "contracts/cross_artifact_review.v1.schema.json"
@@ -69,7 +69,7 @@ def build_schema() -> dict[str, Any]:
     }
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "urn:underwrite:contract:cross_artifact_review_summary.v1",
+        "$id": "urn:mapae:contract:cross_artifact_review_summary.v1",
         "title": "cross_artifact_review_summary.v1",
         "description": (
             "Bounded source-claim alignment; per-pair coordinates and source-declared "

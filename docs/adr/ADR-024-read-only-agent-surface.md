@@ -2,16 +2,16 @@
 
 Status: accepted and implemented for the bounded read-only stdio surface.
 
-Coding agents already call `underwrite` through the documented CLI, the importable
-Python API, and the `underwrite-review` skill. The owner has asked for a Model
+Coding agents already call `mapae` through the documented CLI, the importable
+Python API, and the `mapae-review` skill. The owner has asked for a Model
 Context Protocol (MCP) surface as well. `AGENTS.md` previously said not to expand
 the product into "Docker, a server, or a web interface". That rule exists to keep
-Underwrite a local evidence tool: no network listener, hosted service, background
+Mapae a local evidence tool: no network listener, hosted service, background
 process, or second product with its own semantics.
 
 MCP calls the tool provider a "server" even when it is a child process speaking
 over stdin/stdout. Such a process can stay inside the rule's intent if it is
-another projection of the same results. Underwrite therefore narrows the rule
+another projection of the same results. Mapae therefore narrows the rule
 instead of removing it:
 
 - The only permitted server is a **local stdio** MCP server that the calling
@@ -38,13 +38,13 @@ instead of removing it:
   rejects any remaining raw characters. Parsing text yields structured content. Structured content
   is parsed by the client, so serialization escaping does not protect it there:
   fields an agent acts on (status, verdict, reason codes, summaries, next actions,
-  errors) carry only Underwrite-owned vocabulary and grammar-checked identifiers,
+  errors) carry only Mapae-owned vocabulary and grammar-checked identifiers,
   and input strings appear only in bounded data fields described as data. A client
   that renders those data fields raw remains unprotected; this is stated, not
   claimed solved. Existing action fields that already carry input strings are
   listed first and moved by a feature slice with its own migration, not silently.
   Input validation failures are tool execution errors.
-- Tool names use the `underwrite_` prefix so the server can sit beside other MCP
+- Tool names use the `mapae_` prefix so the server can sit beside other MCP
   servers in one client without collisions.
 
 A new runtime dependency (for example the official MCP Python SDK) is not accepted
@@ -54,7 +54,7 @@ footprint, and pure-layer isolation, and records the result before adding anythi
 
 ## First-tool implementation decision (2026-11-16)
 
-For one no-input `underwrite_capabilities` tool, choose a standard-library JSON-RPC
+For one no-input `mapae_capabilities` tool, choose a standard-library JSON-RPC
 stdio adapter. It adds no dependency and calls the existing CLI result path. The
 official Python SDK's [low-level Server](https://py.sdk.modelcontextprotocol.io/advanced/low-level-server/)
 would handle more transport and lifecycle machinery, but its low-level tool
@@ -123,7 +123,7 @@ The strict `review-artifacts` MCP entry uses a separate CLI `--view summary`
 profile. Its output keeps source hashes, reader profiles and version state,
 populations, correspondence state, finding counts, grouped verification tasks,
 and limits. Pair details, row coordinates and source strings are omitted under
-16 KiB. A separate `underwrite_review_artifacts_readiness` tool projects
+16 KiB. A separate `mapae_review_artifacts_readiness` tool projects
 `--view readiness-summary` with blocker code counts and explicit unknown roles,
 without row coordinates. The existing `--view review` and `--view readiness`
 CLI contracts keep their prior behavior.

@@ -10,9 +10,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import pytest
-from underwrite_core.canonical import digest_bytes
+from mapae_core.canonical import digest_bytes
 
-_SAMPLE = TemporaryDirectory(prefix="underwrite-pins-")
+_SAMPLE = TemporaryDirectory(prefix="mapae-pins-")
 SAMPLE_PINS_ROOT = Path(_SAMPLE.name) / "pins"
 SAMPLE_SOURCE_PATH = "contracts/sample.schema.json"
 

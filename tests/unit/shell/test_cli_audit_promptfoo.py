@@ -9,16 +9,16 @@ from typing import Any, cast
 
 import pytest
 from _inspection_cases import case, update
-from underwrite_core.canonical import canonical_bytes, digest_bytes
+from mapae_core.canonical import canonical_bytes, digest_bytes
 
-from underwrite.cli import audit_counts, audit_promptfoo
-from underwrite.cli.evidence import run_cli
-from underwrite.instrument.evidence import accounting as pure
-from underwrite.instrument.evidence import promptfoo_compat
-from underwrite.instrument.evidence.promptfoo_compat import ACCOUNTING_SCHEMA, SOURCE_FORMAT
-from underwrite.instrument.ingest import accounting as adapter
-from underwrite.instrument.ingest.project import Projection
-from underwrite.instrument.ingest.transport import TransportError
+from mapae.cli import audit_counts, audit_promptfoo
+from mapae.cli.evidence import run_cli
+from mapae.instrument.evidence import accounting as pure
+from mapae.instrument.evidence import promptfoo_compat
+from mapae.instrument.evidence.promptfoo_compat import ACCOUNTING_SCHEMA, SOURCE_FORMAT
+from mapae.instrument.ingest import accounting as adapter
+from mapae.instrument.ingest.project import Projection
+from mapae.instrument.ingest.transport import TransportError
 
 ROOT = Path(__file__).resolve().parents[3]
 GOLDEN = ROOT / "fixtures/golden/external/promptfoo/results.json"
@@ -335,7 +335,7 @@ def test_removed_version_selector_is_a_finite_usage_error_before_acquisition(
 def test_numeric_range_and_total_overflow_keep_existing_owned_reasons(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], fault: str
 ) -> None:
-    from underwrite_core.canonical import SAFE_INT_MAX
+    from mapae_core.canonical import SAFE_INT_MAX
 
     data = json.loads(GOLDEN.read_bytes())
     data["results"]["stats"] = {
@@ -355,7 +355,7 @@ def test_numeric_range_and_total_overflow_keep_existing_owned_reasons(
 def test_raw_schema_failure_is_not_an_input_content_failure(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from underwrite.instrument.ingest.schema import SchemaConfigurationError
+    from mapae.instrument.ingest.schema import SchemaConfigurationError
 
     artifact, _ = files(tmp_path)
 

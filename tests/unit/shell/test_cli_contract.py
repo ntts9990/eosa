@@ -13,9 +13,9 @@ from conftest import SAMPLE_PINS_ROOT
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
 
-from underwrite.cli import boundary, commands
-from underwrite.fleet import pins as pins_module
-from underwrite.fleet._pin_storage import PinError
+from mapae.cli import boundary, commands
+from mapae.fleet import pins as pins_module
+from mapae.fleet._pin_storage import PinError
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -456,7 +456,7 @@ def test_unregistered_state_and_wrong_exit_code_fail_validation() -> None:
         _validate(offender)
 
 
-# --- the schema's state enum is exactly underwrite.cli.commands.STATES -----
+# --- the schema's state enum is exactly mapae.cli.commands.STATES -----
 
 
 def test_schema_state_enum_equals_states_constant() -> None:

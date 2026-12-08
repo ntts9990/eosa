@@ -8,15 +8,15 @@ from typing import Any
 from _record_schema import schema_main
 from _schema_compose import embed_contracts, object_schema, reference, tagged
 
-from underwrite.cli.measure import OBSERVATION_MAX_BYTES, POLICY_MAX_BYTES
-from underwrite.cli.replay_measure import (
+from mapae.cli.measure import OBSERVATION_MAX_BYTES, POLICY_MAX_BYTES
+from mapae.cli.replay_measure import (
     COMPARISON_SCOPE,
     ELIGIBLE_DIAGNOSTIC_CODES,
     EXECUTION_MODE,
     LIMITATIONS,
     VERIFICATION_SCOPE,
 )
-from underwrite.service.records import RECORD_READ_MAX_BYTES
+from mapae.service.records import RECORD_READ_MAX_BYTES
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / "contracts/measurement_replay.v1.schema.json"
@@ -73,7 +73,7 @@ def build_schema() -> dict[str, Any]:
     ]
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "urn:underwrite:contract:measurement_replay.v1",
+        "$id": "urn:mapae:contract:measurement_replay.v1",
         "title": "measurement_replay.v1",
         "description": (
             "Current in-process recalculation compared with a stored complete outcome. "

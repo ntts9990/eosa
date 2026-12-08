@@ -12,7 +12,7 @@ from typing import Any
 
 from _schema_compose import bounded_nonblank_string, nullable, object_schema
 
-from underwrite.measurement_contract.semantics import (
+from mapae.measurement_contract.semantics import (
     ALPHA_TOTAL,
     ASSUMPTIONS,
     DECISION_REASONS,
@@ -282,7 +282,7 @@ def build_schemas() -> dict[str, JSON]:
     return {
         name: {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "$id": "urn:underwrite:contract:" + name,
+            "$id": "urn:mapae:contract:" + name,
             "title": name,
             "description": (
                 "Closed representation. Shared pure owners additionally enforce "

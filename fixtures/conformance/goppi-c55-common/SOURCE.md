@@ -14,10 +14,20 @@ upstream links or independently rebuild this fixture; the pinned bytes are
 self-contained for consumer regression. `pins.json` records each member's
 SHA-256 and byte length. The files are public synthetic examples; no live
 answer, integrity key, or private verifier material is included. The copied
-`ume1-schema.json` is an Apache-2.0 Underwrite schema already present in this
-repository. The Goppi source README describes its attribution and test scope.
+`ume1-schema.json` is an Apache-2.0 schema from this repository. The Goppi source
+README describes its attribution and test scope.
 
-Underwrite's gate checks the selected common-result file against its installed
+After the project rename, `ume1-schema.json` was replaced here with this
+repository's current `contracts/evidence_result.v1.schema.json`, whose `$id` is
+`urn:mapae:contract:evidence_result.v1`; `pins.json` records its new hash and
+length, marks it `"origin": "local_replacement"`, and keeps the replaced Goppi
+copy's length and hash as `source_bytes` and `source_sha256`. The other four
+members are unchanged Goppi bytes (`"origin": "source_commit"`), so the
+`ume1-schema.json` hash inside `schema.json` and `manifest.json` still names the
+former copy; the gate checks that they agree with `source_sha256`. Pin the fixture
+again once Goppi exports the renamed schema.
+
+This repository's gate checks the selected common-result file against its installed
 schema and item invariants, the source assessment byte hash, and the seven ordered
 C55-to-common-result meanings in this fixture. The fixture's manifest is retained
 as a pinned source member, but this gate does not verify its content digest,

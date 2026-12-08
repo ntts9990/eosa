@@ -9,7 +9,7 @@ from typing import Any, cast
 
 import pytest
 
-from underwrite.instrument.evidence.run_audit import RunAuditError, audit_run_inventory
+from mapae.instrument.evidence.run_audit import RunAuditError, audit_run_inventory
 
 EXPECTED_INITIAL_UNIT_COUNT = 5
 EXPECTED_CANDIDATE_PLAN = 3

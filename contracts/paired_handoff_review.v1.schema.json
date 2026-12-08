@@ -400,7 +400,7 @@
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:paired_handoff_review.v1",
+  "$id": "urn:mapae:contract:paired_handoff_review.v1",
   "title": "paired_handoff_review.v1",
   "$defs": {
     "paired_binary_evidence": {

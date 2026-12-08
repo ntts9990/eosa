@@ -10,8 +10,8 @@ from typing import Any, cast
 
 import pytest
 
+from mapae.agent_surface.tools import catalog as live_catalog
 from scripts import evaluate_agent_surface as evaluation
-from underwrite.agent_surface.tools import catalog as live_catalog
 
 RETRY_CALL_COUNT = 2
 OPAQUE_ID_LENGTH = 3
@@ -91,7 +91,9 @@ def test_fileless_discovery_followup_is_a_fresh_development_probe() -> None:
     assert candidate["first_tool"] == "underwrite_capabilities"
     assert candidate["max_calls"] == 1
     assert candidate["required_claims"] == ["DISCOVERY_ONLY"]
-    tool = next(item for item in live_catalog() if item["name"] == candidate["first_tool"])
+    # The recorded probe predates the rename; the live catalog uses the new prefix.
+    live_name = "mapae_" + candidate["first_tool"].removeprefix("underwrite_")
+    tool = next(item for item in live_catalog() if item["name"] == live_name)
     assert tool["inputSchema"] == {
         "type": "object",
         "properties": {},
@@ -179,7 +181,7 @@ def test_historical_seven_tool_cli_score_bytes_are_frozen(
     wire = captured.out.encode("utf-8")
     assert len(wire) == HISTORICAL_SCORE_BYTES
     assert sha256(wire).hexdigest() == (
-        "087bfd733035790dd1e852ca98c5c1e9ac4a4e67fe61e307fbe5bca6d092b14d"
+        "9c2dee62aacb5f7c2b40e7a7656f6d067c4d4f063876c77081d404348cada122"
     )
 
 
@@ -189,12 +191,12 @@ def test_historical_seven_tool_cli_score_bytes_are_frozen(
         (
             "development",
             1889,
-            "9f4598ebd54e628900f876c3b37753f80f066578154d234bf17fe4b708cfc3ef",
+            "d56410920534447b1a44fc780bf8706fb1f6afbd8543fe0599b8d2ec81bf4efc",
         ),
         (
             "held_out",
             2128,
-            "5e53d9373e7ff7cb0614c8a6b9efad419152eda4dcc7e784a3a0ae20f9ef97b2",
+            "5c036ab196faafaede0b9ee93655391b2fed94026c728fbcb401e7f103dcdc25",
         ),
     ],
 )

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:deepeval_accounting_summary.v1",
+  "$id": "urn:mapae:contract:deepeval_accounting_summary.v1",
   "title": "deepeval_accounting_summary.v1",
   "description": "Content-minimized supplied DeepEval metric accounting. Case names, metric names and evaluator error text are omitted; planned and expectation populations remain unknown.",
   "type": "object",

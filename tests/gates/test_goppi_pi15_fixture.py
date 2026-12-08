@@ -12,7 +12,7 @@ from typing import Any, cast
 
 from drivers.goppi_trajectory_verifier_stub import verifier_response
 
-from underwrite.instrument.ingest.goppi_trajectory import audit_goppi_trajectory
+from mapae.instrument.ingest.goppi_trajectory import audit_goppi_trajectory
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "tests/fixtures/goppi-trajectory-pi15"

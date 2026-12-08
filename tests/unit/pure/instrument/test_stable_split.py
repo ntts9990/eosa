@@ -14,8 +14,8 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from underwrite.instrument.evidence import split
-from underwrite.instrument.evidence.split import SplitAssignment, SplitInputError, assign_split
+from mapae.instrument.evidence import split
+from mapae.instrument.evidence.split import SplitAssignment, SplitInputError, assign_split
 
 
 class CustomString(str):

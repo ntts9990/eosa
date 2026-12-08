@@ -8,15 +8,15 @@ from typing import Any, cast
 
 import pytest
 from _baseline_exchange import build_baseline_exchange, build_pi13_v2_exchange
-from underwrite_core.canonical import canonical_bytes, digest_bytes
+from mapae_core.canonical import canonical_bytes, digest_bytes
 
-from underwrite.cli import record_baseline
-from underwrite.cli.main import main
-from underwrite.instrument.evidence.goppi_baseline import FILES
-from underwrite.instrument.ingest import goppi_baseline
-from underwrite.instrument.ingest.local_capture import RootReader
-from underwrite.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
-from underwrite.service import records
+from mapae.cli import record_baseline
+from mapae.cli.main import main
+from mapae.instrument.evidence.goppi_baseline import FILES
+from mapae.instrument.ingest import goppi_baseline
+from mapae.instrument.ingest.local_capture import RootReader
+from mapae.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
+from mapae.service import records
 
 PRIVATE = "PRIVATE_BASELINE_ANSWER"
 FILE_COUNT = 7
@@ -304,7 +304,7 @@ def test_post_publication_failure_returns_known_identity(
         del root, identifier
         raise OSError("private text")
 
-    from underwrite.cli import record_capture
+    from mapae.cli import record_capture
 
     monkeypatch.setattr(record_capture, "verify_record", fail)
     code, report, stdout, _ = _invoke(exchange, store, capsys)
@@ -326,7 +326,7 @@ def test_storage_failure_with_unknown_identity_requires_inspection_before_retry(
 ) -> None:
     exchange, store = tmp_path / "exchange", tmp_path / "store"
     _exchange(exchange)
-    from underwrite.cli import record_capture
+    from mapae.cli import record_capture
 
     original = record_capture.save_captured_record
 

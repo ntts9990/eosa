@@ -17,8 +17,8 @@ else:
     from build_deepeval_bound_record import build_schema as build_record_v2
     from build_deepeval_metric_bindings import build_schema as build_pack_v2
 
-from underwrite.cli.record_deepeval_bound import AUTO_SCHEMA as AUTO_RECORD_SCHEMA
-from underwrite.instrument.evidence.deepeval_binding import AUTO_PACK_SCHEMA
+from mapae.cli.record_deepeval_bound import AUTO_SCHEMA as AUTO_RECORD_SCHEMA
+from mapae.instrument.evidence.deepeval_binding import AUTO_PACK_SCHEMA
 
 ROOT = Path(__file__).resolve().parents[1]
 

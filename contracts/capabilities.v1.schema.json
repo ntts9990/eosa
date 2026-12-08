@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:capabilities.v1",
+  "$id": "urn:mapae:contract:capabilities.v1",
   "title": "capabilities.v1",
   "description": "Installed command and exact codec capabilities derived from runtime registrations.",
   "type": "object",

@@ -12,8 +12,8 @@ import pytest
 from _repo_paths import repo_root
 from jsonschema import Draft202012Validator
 
-from underwrite.cli import capabilities, main
-from underwrite.instrument.ingest.formats import external_codecs, native_codecs, trusted_codecs
+from mapae.cli import capabilities, main
+from mapae.instrument.ingest.formats import external_codecs, native_codecs, trusted_codecs
 
 ROOT = repo_root(Path(__file__).resolve())
 ERROR_EXIT = 2
@@ -24,7 +24,7 @@ class Validator(Protocol):
 
 
 def _validator(name: str) -> Validator:
-    resource = files("underwrite").joinpath("_contracts", f"{name}.schema.json")
+    resource = files("mapae").joinpath("_contracts", f"{name}.schema.json")
     schema = json.loads(resource.read_bytes())
     Draft202012Validator.check_schema(schema)
     return cast("Validator", Draft202012Validator(schema))
@@ -462,7 +462,7 @@ def test_every_declared_input_and_output_schema_has_an_authored_contract() -> No
     }
     packaged = {
         resource.name.removesuffix(".schema.json")
-        for resource in files("underwrite").joinpath("_contracts").iterdir()
+        for resource in files("mapae").joinpath("_contracts").iterdir()
         if resource.name.endswith(".schema.json")
     }
     authored = {

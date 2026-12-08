@@ -10,12 +10,12 @@ from typing import Any, TypeGuard
 import pytest
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
-from underwrite_core.boundary import GATE_VOCAB
-from underwrite_core.canonical import digest_bytes
+from mapae_core.boundary import GATE_VOCAB
+from mapae_core.canonical import digest_bytes
 
-from underwrite.instrument.ingest.formats import native_codecs
-from underwrite.instrument.ingest.project import Source
-from underwrite.instrument.ingest.transport import Ingestor
+from mapae.instrument.ingest.formats import native_codecs
+from mapae.instrument.ingest.project import Source
+from mapae.instrument.ingest.transport import Ingestor
 
 _ROOT_MARKER = "pyproject.toml"
 
@@ -62,7 +62,7 @@ def _minimal_observation(kind: str) -> dict[str, Any]:
 
 def _is_object_dict(value: object) -> TypeGuard[dict[str, object]]:
     """`isinstance(value, dict)`, narrowed to `dict[str, object]` (mirrors
-    underwrite_core.canonical._is_object_dict) so callers type-check with no
+    mapae_core.canonical._is_object_dict) so callers type-check with no
     further `Any`."""
     return isinstance(value, dict)
 
@@ -101,7 +101,7 @@ def test_schema_itself_is_valid_draft_2020_12() -> None:
 def test_schema_has_exactly_one_id_matching_house_pattern() -> None:
     schema = _schema()
     assert _count_id_keys(schema) == 1
-    assert schema["$id"] == "urn:underwrite:contract:observation.v1"
+    assert schema["$id"] == "urn:mapae:contract:observation.v1"
 
 
 # ---------------------------------------------------------------------------

@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:exemptions.v1",
+  "$id": "urn:mapae:contract:exemptions.v1",
   "title": "exemptions.v1",
-  "description": "Declared, dated exemptions for the absence/drift gates: a reasoned, unexpired exemption downgrades a below-population/UNCONFIGURED failure to a reported skip, never a silent pass. Loaded by the CLI (underwrite.cli.commands.load_exemptions) from rules/exemptions.json and evaluated by underwrite_core.absence.check_population / underwrite.fleet.drift.drift_check. The CLI validates the installed contract, calendar dates and input limits before applying an exemption.",
+  "description": "Declared, dated exemptions for the absence/drift gates: a reasoned, unexpired exemption downgrades a below-population/UNCONFIGURED failure to a reported skip, never a silent pass. Loaded by the CLI (mapae.cli.commands.load_exemptions) from rules/exemptions.json and evaluated by mapae_core.absence.check_population / mapae.fleet.drift.drift_check. The CLI validates the installed contract, calendar dates and input limits before applying an exemption.",
   "type": "object",
   "required": [
     "schema",
@@ -15,7 +15,7 @@
     },
     "exemptions": {
       "type": "object",
-      "description": "Keyed by exemption key (e.g. \"ci-no-siblings\", \"empty-pins\") -- the key a caller passes as --exemption-key, or that underwrite.fleet.drift.drift_check looks up for its two branches.",
+      "description": "Keyed by exemption key (e.g. \"ci-no-siblings\", \"empty-pins\") -- the key a caller passes as --exemption-key, or that mapae.fleet.drift.drift_check looks up for its two branches.",
       "additionalProperties": {
         "$ref": "#/$defs/exemption"
       }
@@ -24,7 +24,7 @@
   "$defs": {
     "exemption": {
       "type": "object",
-      "description": "A single declared exemption: reason + dated expiry + owning ADR (underwrite_core.absence.Exemption).",
+      "description": "A single declared exemption: reason + dated expiry + owning ADR (mapae_core.absence.Exemption).",
       "required": [
         "reason",
         "expiry"
@@ -43,7 +43,7 @@
         "adr": {
           "type": "string",
           "minLength": 1,
-          "description": "The ADR that authorizes this exemption (optional -- underwrite_core.absence.Exemption.adr defaults to None)."
+          "description": "The ADR that authorizes this exemption (optional -- mapae_core.absence.Exemption.adr defaults to None)."
         }
       }
     }

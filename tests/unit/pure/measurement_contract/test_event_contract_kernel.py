@@ -7,8 +7,8 @@ from typing import Any
 
 import pytest
 
-from underwrite.measurement_contract.read import validate_event_read
-from underwrite.measurement_contract.semantics import (
+from mapae.measurement_contract.read import validate_event_read
+from mapae.measurement_contract.semantics import (
     ASSUMPTIONS,
     FORECAST_LIMITATION,
     LIMITATIONS,

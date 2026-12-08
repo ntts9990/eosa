@@ -12,7 +12,7 @@ agree with the rows in the supplied file. Both methods received the same raw
 bytes and declared selector. The [jq comparator](fixtures/examples/evidence/counts-baseline.jq)
 checks required counters and row flags before counting, and refuses a different
 selector. It is a task-scoped baseline, not a full producer schema validator.
-Underwrite additionally runs its bounded artifact/manifest and codec checks.
+Mapae additionally runs its bounded artifact/manifest and codec checks.
 No claims about equivalent total validation coverage are made.
 
 The four cases were total mismatch, equal totals with category mismatch,
@@ -26,16 +26,16 @@ An initial expected category delta incorrectly assumed which row the total
 mismatch fixture omitted. The initial warmup was stopped; inspection of the raw
 flags showed one success and one error against declared 1/1/1, so the failure
 delta is -1. The expected answer was corrected before rerunning both methods.
-This was a study-oracle correction, not an underwrite defect.
+This was a study-oracle correction, not a mapae defect.
 
 One local run used Darwin arm64, Python 3.12.13, jq 1.7.1-apple,
-and uv 0.12.5 against underwrite commit `3785940`. Each command had one warmup
+and uv 0.12.5 against mapae commit `3785940`. Each command had one warmup
 and three timed subprocess invocations, alternating tool order. Timings include
-`uv run` startup for underwrite and reflect different amounts of validation.
+`uv run` startup for mapae and reflect different amounts of validation.
 They are milliseconds of **command wall time**, not human review time, general
 performance estimates, or an acceptance threshold.
 
-| Case | Exit: jq / underwrite | jq median (range), ms | underwrite median (range), ms |
+| Case | Exit: jq / mapae | jq median (range), ms | mapae median (range), ms |
 | --- | --- | --- | --- |
 | `total-mismatch` | 0 / 0 | 2.87 (2.76–3.22) | 77.11 (76.29–77.79) |
 | `category-mismatch` | 0 / 0 | 2.92 (2.83–3.29) | 74.53 (74.48–76.55) |
@@ -52,7 +52,7 @@ Reproduce a count question from a prepared checkout:
 jq --arg format promptfoo.eval-output --arg version 0.123.0 \
   -f fixtures/examples/evidence/counts-baseline.jq \
   fixtures/examples/evidence/synthetic-promptfoo-category-mismatch.json
-uv run --frozen --no-sync underwrite audit-counts \
+uv run --frozen --no-sync mapae audit-counts \
   fixtures/examples/evidence/synthetic-promptfoo-category-mismatch.case.json --json
 ```
 
@@ -83,7 +83,7 @@ producer behavior, or another cause.
 The same one-warmup/three-invocation command-wall protocol was used after the
 diagnostic follow-up; both methods answered both questions correctly.
 
-| Case | Exit: jq / underwrite | jq median (range), ms | underwrite median (range), ms |
+| Case | Exit: jq / mapae | jq median (range), ms | mapae median (range), ms |
 | --- | --- | --- | --- |
 | results | 0 / 0 | 3.25 (3.15–3.55) | 80.77 (80.44–82.47) |
 | derived-missing-row | 0 / 0 | 3.52 (3.04–3.55) | 80.10 (79.55–80.22) |
@@ -105,7 +105,7 @@ not customer workloads or a head-to-head ranking of tools with different roles.
 
 | Tool | Actual exercise and outcome | Consumer boundary |
 | --- | --- | --- |
-| goppi `0.1.0-alpha.1`, Node 24.20.0 | Built a tarball from a recorded local committed snapshot, installed it separately, and ran native `try`. `report` exited 0; `gate` exited 2 for `indeterminate`, with 36 aggregate pairs and 0 missing. This is not 36 unique cases. | The gate envelope's completion `exit_code` is 0 while process/quality exit codes are 2. Human review remains required and merge authority is false. No underwrite ingest profile was invented. |
+| goppi `0.1.0-alpha.1`, Node 24.20.0 | Built a tarball from a recorded local committed snapshot, installed it separately, and ran native `try`. `report` exited 0; `gate` exited 2 for `indeterminate`, with 36 aggregate pairs and 0 missing. This is not 36 unique cases. | The gate envelope's completion `exit_code` is 0 while process/quality exit codes are 2. Human review remains required and merge authority is false. No mapae ingest profile was invented. |
 | Langfuse server `4.35.0`, SDK `4.7.0` | A fresh SDK trace was ingested by a separate server. The worker's completed blob manifest listed 3 observations and 5 scores spanning NUMERIC, BOOLEAN, CATEGORICAL, and TEXT. | Both exact export selectors produced `observation.v1`; raw hashes and canonical payload arrays matched the server files. Null/text score fields were retained. Native `measure` refused the external profile. |
 | DeepEval `4.1.1`, Python 3.12.13 | Three deterministic custom-metric cases produced a real TestRun JSON: 1 passed, 2 failed; producer exit 1 was expected. A scored zero remained distinct from an error metric with no score. | Ingest preserved the raw hash and canonical payload. A valid native policy still produced `UNSUPPORTED_PROFILE`, exit 2, and no read. |
 | Promptfoo `0.123.0`, Node 26.7.0 | A fresh built-in echo evaluation wrote 3 rows with source counts 2 successes, 1 failure, 0 errors; producer exit 100 reflected the intentional failed assertion. | Ingest preserved the raw hash/payload; count audit and jq agreed with zero deltas. Native `measure` correctly refused the external observation. |
@@ -124,7 +124,7 @@ events newer than 20 minutes. SDK success and S3 validation therefore preceded t
 completed export manifest. The worker ran through the actual authenticated UI
 operation; no fabricated export, direct database mutation, clock change, or
 backdated event was used to force a result. This is test infrastructure, not a
-server/Docker requirement for underwrite.
+server/Docker requirement for mapae.
 
 Public reproduction starting points are the existing
 [DeepEval recipe](fixtures/golden/external/deepeval/sample_eval.py),
@@ -139,7 +139,7 @@ independent execution truth, calibrated scores, additional user value, or approv
 
 ## Consumer requirements for a future producer export
 
-These are requirements of the current underwrite consumer, not a claim that
+These are requirements of the current mapae consumer, not a claim that
 any other product exports them. An adapter remains out of scope until a
 producer-owned, authorized export and a concrete user task exist.
 
@@ -158,7 +158,7 @@ Neither interval proves equivalence or authorizes a change. The fixture regressi
 checks the relationship, rather than pinning those interval endpoints.
 
 ```sh
-uv run --frozen --no-sync underwrite pair-binary \
+uv run --frozen --no-sync mapae pair-binary \
   --input fixtures/examples/evidence/synthetic-summary-aligned.json \
   --policy fixtures/examples/evidence/paired-binary-policy.json --json
 # Repeat with synthetic-summary-crossed.json.

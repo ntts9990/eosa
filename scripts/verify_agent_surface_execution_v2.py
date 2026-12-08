@@ -18,13 +18,13 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any, cast
 
-from underwrite_core.canonical import CanonicalizationError, canonical_bytes, digest_bytes
+from mapae_core.canonical import CanonicalizationError, canonical_bytes, digest_bytes
 
+from mapae._json import DecodeError, decode_json
+from mapae._model_json_text import has_text_controls
+from mapae.cli.evidence import EvidenceError
 from scripts import evaluate_agent_surface_v2 as evaluation
 from scripts._agent_surface_eval_fileio import read_relative
-from underwrite._json import DecodeError, decode_json
-from underwrite._model_json_text import has_text_controls
-from underwrite.cli.evidence import EvidenceError
 
 BUNDLE_SCHEMA = "underwrite.agent_surface_execution_bundle.v1"
 REPORT_SCHEMA = "underwrite.agent_surface_execution_binding.v1"

@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from underwrite.error_contract.registry import RECORD_EXIT_CODE, RECORD_PROJECTIONS
+from mapae.error_contract.registry import RECORD_EXIT_CODE, RECORD_PROJECTIONS
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / "contracts/record_error.v1.schema.json"
@@ -19,7 +19,7 @@ TARGET = ROOT / "contracts/record_error.v1.schema.json"
 def build_schema() -> dict[str, Any]:
     schema: dict[str, Any] = {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "urn:underwrite:contract:record_error.v1",
+        "$id": "urn:mapae:contract:record_error.v1",
         "title": "record_error.v1",
         "description": "Finite records command failure without caller-supplied diagnostics.",
         "type": "object",

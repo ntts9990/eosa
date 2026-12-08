@@ -8,7 +8,7 @@ from typing import Any
 
 from _repo_paths import repo_root
 
-from underwrite.instrument.evidence.paired_binary import evaluate_paired_binary
+from mapae.instrument.evidence.paired_binary import evaluate_paired_binary
 
 EXAMPLES = repo_root(Path(__file__).resolve()) / "fixtures/examples/evidence"
 

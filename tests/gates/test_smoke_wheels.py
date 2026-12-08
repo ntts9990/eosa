@@ -47,8 +47,8 @@ def test_command_timeout_has_finite_failure(
 def test_local_install_failure_prevents_origin_checks_and_pilots(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    for name in ("underwrite_core", "underwrite"):
-        (tmp_path / f"{name}-0.1.1-py3-none-any.whl").write_bytes(b"candidate")
+    for name in ("mapae_core", "mapae"):
+        (tmp_path / f"{name}-0.0.2-py3-none-any.whl").write_bytes(b"candidate")
     calls: list[list[str]] = []
 
     def response(args: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
@@ -124,17 +124,17 @@ def test_locked_dependency_sync_precedes_app_only_local_resolution(
 
 def test_origin_guard_rejects_editable_install(tmp_path: Path) -> None:
     version = tomllib.loads(
-        (smoke_wheels.wheel.ROOT / "packages/underwrite-core/pyproject.toml").read_text()
+        (smoke_wheels.wheel.ROOT / "packages/mapae-core/pyproject.toml").read_text()
     )["project"]["version"]
     venv = tmp_path / "venv"
     site = (
         venv / "lib" / f"python{sys.version_info.major}.{sys.version_info.minor}" / "site-packages"
     )
     wheels = (
-        tmp_path / f"underwrite_core-{version}-py3-none-any.whl",
-        tmp_path / f"underwrite-{version}-py3-none-any.whl",
+        tmp_path / f"mapae_core-{version}-py3-none-any.whl",
+        tmp_path / f"mapae-{version}-py3-none-any.whl",
     )
-    for name, wheel in zip(("underwrite_core", "underwrite"), wheels, strict=True):
+    for name, wheel in zip(("mapae_core", "mapae"), wheels, strict=True):
         metadata = f"Name: {name.replace('_', '-')}\nVersion: {version}\n"
         with zipfile.ZipFile(wheel, "w") as archive:
             archive.writestr(f"{name}/__init__.py", b"# installed fixture\n")
@@ -145,15 +145,15 @@ def test_origin_guard_rejects_editable_install(tmp_path: Path) -> None:
         record = site / f"{name}-{version}.dist-info"
         record.mkdir()
         (record / "METADATA").write_text(metadata)
-        if name == "underwrite":
+        if name == "mapae":
             (record / "direct_url.json").write_text(json.dumps({"url": wheel.as_uri()}))
     smoke_wheels.wheel.check_wheel_origins(venv, wheels)
-    core_file = site / "underwrite_core/__init__.py"
+    core_file = site / "mapae_core/__init__.py"
     core_file.write_text("# wrong core bytes\n")
     with pytest.raises(smoke_wheels.wheel.SmokeFailure, match="core bytes differ"):
         smoke_wheels.wheel.check_wheel_origins(venv, wheels)
     core_file.write_bytes(b"# installed fixture\n")
-    editable_record = site / f"underwrite-{version}.dist-info/direct_url.json"
+    editable_record = site / f"mapae-{version}.dist-info/direct_url.json"
     editable_record.write_text(
         json.dumps({"url": tmp_path.as_uri(), "dir_info": {"editable": True}}), encoding="utf-8"
     )
@@ -167,7 +167,7 @@ def test_missing_wheel_fails_before_install(
     assert smoke_wheels.main(["--dist", str(tmp_path)]) == 1
     captured = capsys.readouterr()
     assert captured.out == ""
-    assert "expected one underwrite_core-*.whl" in captured.err
+    assert "expected one mapae_core-*.whl" in captured.err
 
 
 @pytest.mark.parametrize(
@@ -199,7 +199,7 @@ def test_cli_output_failures_are_not_written_as_evidence(
     output = tmp_path / "observation.json"
     with pytest.raises(smoke_wheels.wheel.SmokeFailure, match=failure):
         smoke_wheels._cli_json(  # pyright: ignore[reportPrivateUsage]
-            tmp_path / "underwrite", ["ingest"], output, tmp_path
+            tmp_path / "mapae", ["ingest"], output, tmp_path
         )
     assert not output.exists()
 
@@ -251,17 +251,17 @@ def test_registry_core_install_has_no_local_dependency_sources(
     monkeypatch.setenv("PYTHONPATH", str(smoke_wheels.wheel.ROOT))
     calls: list[tuple[list[str], dict[str, str]]] = []
     checked: list[tuple[Path, tuple[Path, Path]]] = []
-    venv, app = tmp_path / "venv", tmp_path / "underwrite-0.1.1-py3-none-any.whl"
+    venv, app = tmp_path / "venv", tmp_path / "mapae-0.0.2-py3-none-any.whl"
     core = tmp_path / "registry-core.whl"
 
     def record(args: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
         calls.append((args, cast(dict[str, str], kwargs["env"])))
         return subprocess.CompletedProcess(
-            args, 0, "0.1.1\n" if args[0] == str(venv / "bin/python") else "", ""
+            args, 0, "0.0.2\n" if args[0] == str(venv / "bin/python") else "", ""
         )
 
     def published(work: Path, version: str) -> tuple[Path, dict[str, object]]:
-        assert work == tmp_path and version == "0.1.1"
+        assert work == tmp_path and version == "0.0.2"
         return core, {"version": version}
 
     monkeypatch.setattr(smoke_wheels.wheel.subprocess, "run", record)
@@ -295,7 +295,7 @@ def test_registry_install_failure_prevents_fetch_and_tasks(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    (tmp_path / "underwrite-0.1.1-py3-none-any.whl").write_bytes(b"candidate")
+    (tmp_path / "mapae-0.0.2-py3-none-any.whl").write_bytes(b"candidate")
     calls: list[list[str]] = []
 
     def response(args: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
@@ -322,11 +322,11 @@ def test_published_core_identity_failure_is_closed(
     fault: str,
 ) -> None:
     metadata: dict[str, Any] = {
-        "info": {"name": "underwrite-core", "version": "0.1.1"},
+        "info": {"name": "mapae-core", "version": "0.0.2"},
         "urls": [
             {
                 "packagetype": "bdist_wheel",
-                "filename": "underwrite_core-0.1.1-py3-none-any.whl",
+                "filename": "mapae_core-0.0.2-py3-none-any.whl",
                 "url": "https://files.pythonhosted.org/core.whl",
                 "digests": {"sha256": "wrong"},
             }
@@ -344,7 +344,7 @@ def test_published_core_identity_failure_is_closed(
 
     monkeypatch.setattr(smoke_wheels.wheel, "registry_bytes", read)
     with pytest.raises(smoke_wheels.wheel.SmokeFailure):
-        smoke_wheels.wheel.published_core(tmp_path, "0.1.1")
+        smoke_wheels.wheel.published_core(tmp_path, "0.0.2")
     assert list(tmp_path.glob("*.whl")) == []
 
 
@@ -366,7 +366,7 @@ def test_malformed_registry_metadata_has_finite_failure(
     with pytest.raises(
         smoke_wheels.wheel.SmokeFailure, match="invalid published core metadata or archive"
     ):
-        smoke_wheels.wheel.published_core(tmp_path, "0.1.1")
+        smoke_wheels.wheel.published_core(tmp_path, "0.0.2")
 
 
 def test_registry_redirect_is_refused_before_following(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -394,5 +394,5 @@ def test_registry_redirect_is_refused_before_following(monkeypatch: pytest.Monke
     with pytest.raises(
         smoke_wheels.wheel.SmokeFailure, match="registry redirects are not accepted"
     ):
-        smoke_wheels.wheel.registry_bytes("https://pypi.org/pypi/underwrite-core/0.1.1/json")
-    assert requested == ["https://pypi.org/pypi/underwrite-core/0.1.1/json"]
+        smoke_wheels.wheel.registry_bytes("https://pypi.org/pypi/mapae-core/0.0.2/json")
+    assert requested == ["https://pypi.org/pypi/mapae-core/0.0.2/json"]

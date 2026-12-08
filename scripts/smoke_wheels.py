@@ -84,7 +84,7 @@ def _pin_cli_pilot(cli: Path, work: Path) -> None:
         )
         return observed.returncode, result
 
-    with patch.dict(os.environ, {"UNDERWRITE_SIBLINGS_ROOT": str(work / "absent")}, clear=False):
+    with patch.dict(os.environ, {"MAPAE_SIBLINGS_ROOT": str(work / "absent")}, clear=False):
         code, result = invoke("drift", "check")
         wheel.require(
             code == EVIDENCE_ERROR_EXIT
@@ -831,7 +831,7 @@ def _check_mcp_extended_tools(
 
 def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wire transcript
     """The installed stdio tools must project their installed CLI results."""
-    mcp = cli.with_name("underwrite-mcp")
+    mcp = cli.with_name("mapae-mcp")
     wheel.require(mcp.is_file(), "installed read-only MCP entrypoint is missing")
     first = wheel.ROOT / "fixtures/examples/evidence/common-result-c55.json"
     second = work / "private-input-v2.json"
@@ -891,26 +891,26 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "jsonrpc": "2.0",
             "id": 3,
             "method": "tools/call",
-            "params": {"name": "underwrite_capabilities", "arguments": {}},
+            "params": {"name": "mapae_capabilities", "arguments": {}},
         },
         {
             "jsonrpc": "2.0",
             "id": 4,
             "method": "tools/call",
-            "params": {"name": "underwrite_inspect_result_v1", "arguments": {"file": str(first)}},
+            "params": {"name": "mapae_inspect_result_v1", "arguments": {"file": str(first)}},
         },
         {
             "jsonrpc": "2.0",
             "id": 5,
             "method": "tools/call",
-            "params": {"name": "underwrite_inspect_result_v2", "arguments": {"file": str(second)}},
+            "params": {"name": "mapae_inspect_result_v2", "arguments": {"file": str(second)}},
         },
         {
             "jsonrpc": "2.0",
             "id": 6,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_audit_baseline",
+                "name": "mapae_audit_baseline",
                 "arguments": {"exchange": str(baseline_exchange)},
             },
         },
@@ -919,7 +919,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 7,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_inspect_result_v1_actions",
+                "name": "mapae_inspect_result_v1_actions",
                 "arguments": {"file": str(first)},
             },
         },
@@ -928,7 +928,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 8,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_inspect_result_v2_actions",
+                "name": "mapae_inspect_result_v2_actions",
                 "arguments": {"file": str(second)},
             },
         },
@@ -937,7 +937,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 9,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_review_pair",
+                "name": "mapae_review_pair",
                 "arguments": {
                     "input": str(paired_paths[0]),
                     "policy": str(paired_paths[1]),
@@ -950,7 +950,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 10,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_review_artifacts",
+                "name": "mapae_review_artifacts",
                 "arguments": {
                     "goppi_assessment": str(cross_artifact_paths[0]),
                     "goppi_result": str(cross_artifact_paths[1]),
@@ -963,7 +963,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 11,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_review_artifacts_readiness",
+                "name": "mapae_review_artifacts_readiness",
                 "arguments": {
                     "goppi_assessment": str(readiness_paths[0]),
                     "goppi_result": str(readiness_paths[1]),
@@ -976,7 +976,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 12,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_records_list",
+                "name": "mapae_records_list",
                 "arguments": {"root": str(record_root)},
             },
         },
@@ -985,7 +985,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 13,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_records_list",
+                "name": "mapae_records_list",
                 "arguments": {"root": str(work / "private-missing-record-root")},
             },
         },
@@ -994,7 +994,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 14,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_records_show",
+                "name": "mapae_records_show",
                 "arguments": {"root": str(record_root), "id": "synthetic.capture-001"},
             },
         },
@@ -1003,7 +1003,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 15,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_records_show",
+                "name": "mapae_records_show",
                 "arguments": {"root": str(record_root), "id": "missing.record"},
             },
         },
@@ -1012,7 +1012,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 16,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_records_verify",
+                "name": "mapae_records_verify",
                 "arguments": {"root": str(record_root), "id": "synthetic.capture-001"},
             },
         },
@@ -1021,7 +1021,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 17,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_records_verify",
+                "name": "mapae_records_verify",
                 "arguments": {"root": str(record_root), "id": "missing.record"},
             },
         },
@@ -1030,7 +1030,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 18,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_records_read_json",
+                "name": "mapae_records_read_json",
                 "arguments": {
                     "root": str(record_json_root),
                     "id": "synthetic.capture-001",
@@ -1043,7 +1043,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 19,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_records_read_json",
+                "name": "mapae_records_read_json",
                 "arguments": {
                     "root": str(record_json_root),
                     "id": "missing.record",
@@ -1055,20 +1055,20 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "jsonrpc": "2.0",
             "id": 20,
             "method": "tools/call",
-            "params": {"name": "underwrite_inspect", "arguments": {"case": str(inspect_case)}},
+            "params": {"name": "mapae_inspect", "arguments": {"case": str(inspect_case)}},
         },
         {
             "jsonrpc": "2.0",
             "id": 21,
             "method": "tools/call",
-            "params": {"name": "underwrite_inspect", "arguments": {"case": str(mismatch_case)}},
+            "params": {"name": "mapae_inspect", "arguments": {"case": str(mismatch_case)}},
         },
         {
             "jsonrpc": "2.0",
             "id": 22,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_audit_promptfoo",
+                "name": "mapae_audit_promptfoo",
                 "arguments": {"file": str(promptfoo_source)},
             },
         },
@@ -1077,7 +1077,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 23,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_audit_promptfoo",
+                "name": "mapae_audit_promptfoo",
                 "arguments": {"file": str(work / "PRIVATE_MISSING_PROMPTFOO")},
             },
         },
@@ -1086,7 +1086,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 24,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_audit_counts",
+                "name": "mapae_audit_counts",
                 "arguments": {"case": str(inspect_case)},
             },
         },
@@ -1095,7 +1095,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 25,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_audit_counts",
+                "name": "mapae_audit_counts",
                 "arguments": {"case": str(work / "PRIVATE_MISSING_CASE")},
             },
         },
@@ -1104,7 +1104,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 26,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_audit_deepeval",
+                "name": "mapae_audit_deepeval",
                 "arguments": {"file": str(deepeval_source)},
             },
         },
@@ -1113,7 +1113,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 27,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_audit_deepeval",
+                "name": "mapae_audit_deepeval",
                 "arguments": {"file": str(work / "PRIVATE_MISSING_DEEPEVAL")},
             },
         },
@@ -1122,7 +1122,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 28,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_audit_deepeval_trace",
+                "name": "mapae_audit_deepeval_trace",
                 "arguments": {"file": str(trace_source)},
             },
         },
@@ -1131,7 +1131,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 29,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_audit_deepeval_trace",
+                "name": "mapae_audit_deepeval_trace",
                 "arguments": {"file": str(work / "PRIVATE_MISSING_TRACE")},
             },
         },
@@ -1140,7 +1140,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 30,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_audit_deepeval_bound",
+                "name": "mapae_audit_deepeval_bound",
                 "arguments": {"file": str(deepeval_source), "bindings": str(deepeval_pack)},
             },
         },
@@ -1149,7 +1149,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 31,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_audit_deepeval_bound",
+                "name": "mapae_audit_deepeval_bound",
                 "arguments": {
                     "file": str(deepeval_source),
                     "bindings": str(work / "PRIVATE_MISSING_PACK"),
@@ -1161,7 +1161,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 32,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_audit_langfuse",
+                "name": "mapae_audit_langfuse",
                 "arguments": {
                     "observations": str(langfuse_observations),
                     "scores": str(langfuse_scores),
@@ -1173,7 +1173,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 33,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_audit_langfuse",
+                "name": "mapae_audit_langfuse",
                 "arguments": {
                     "observations": str(langfuse_observations),
                     "scores": str(work / "PRIVATE_MISSING_SCORES"),
@@ -1185,7 +1185,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 34,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_audit_langfuse_score_source",
+                "name": "mapae_audit_langfuse_score_source",
                 "arguments": {
                     "observations": str(langfuse_observations),
                     "scores": str(langfuse_scores),
@@ -1197,7 +1197,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 35,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_audit_langfuse_score_source",
+                "name": "mapae_audit_langfuse_score_source",
                 "arguments": {
                     "observations": str(langfuse_observations),
                     "scores": str(work / "PRIVATE_MISSING_SOURCE_SCORES"),
@@ -1236,28 +1236,28 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
     wheel.require(
         [tool["name"] for tool in tools]
         == [
-            "underwrite_capabilities",
-            "underwrite_inspect_result_v1",
-            "underwrite_inspect_result_v2",
-            "underwrite_audit_baseline",
-            "underwrite_inspect",
-            "underwrite_audit_promptfoo",
-            "underwrite_audit_counts",
-            "underwrite_audit_deepeval",
-            "underwrite_audit_deepeval_trace",
-            "underwrite_audit_deepeval_bound",
-            "underwrite_audit_langfuse",
-            "underwrite_audit_langfuse_score_source",
-            "underwrite_inspect_result_v1_actions",
-            "underwrite_inspect_result_v2_actions",
-            "underwrite_records_read_trajectory",
-            "underwrite_review_pair",
-            "underwrite_review_artifacts",
-            "underwrite_review_artifacts_readiness",
-            "underwrite_records_list",
-            "underwrite_records_show",
-            "underwrite_records_verify",
-            "underwrite_records_read_json",
+            "mapae_capabilities",
+            "mapae_inspect_result_v1",
+            "mapae_inspect_result_v2",
+            "mapae_audit_baseline",
+            "mapae_inspect",
+            "mapae_audit_promptfoo",
+            "mapae_audit_counts",
+            "mapae_audit_deepeval",
+            "mapae_audit_deepeval_trace",
+            "mapae_audit_deepeval_bound",
+            "mapae_audit_langfuse",
+            "mapae_audit_langfuse_score_source",
+            "mapae_inspect_result_v1_actions",
+            "mapae_inspect_result_v2_actions",
+            "mapae_records_read_trajectory",
+            "mapae_review_pair",
+            "mapae_review_artifacts",
+            "mapae_review_artifacts_readiness",
+            "mapae_records_list",
+            "mapae_records_show",
+            "mapae_records_verify",
+            "mapae_records_read_json",
         ],
         "MCP tool drift",
     )
@@ -1423,17 +1423,17 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
 
 
 def _registry_core_smoke(dist: Path) -> None:
-    candidates = sorted(dist.glob("underwrite-*.whl"))
+    candidates = sorted(dist.glob("mapae-*.whl"))
     wheel.require(len(candidates) == 1, "expected one application wheel for registry-core smoke")
     app = candidates[0]
-    with tempfile.TemporaryDirectory(prefix="underwrite-registry-core-smoke-") as directory:
+    with tempfile.TemporaryDirectory(prefix="mapae-registry-core-smoke-") as directory:
         work = Path(directory).resolve()
         wheel.require(
             not work.is_relative_to(wheel.ROOT), "temporary directory must be outside checkout"
         )
         venv = work / "venv"
         _, registry = wheel.install_registry_core(work, venv, app)
-        cli = venv / "bin/underwrite"
+        cli = venv / "bin/mapae"
         _legacy_usage_pilot(cli, work)
         _mcp_surface_pilot(cli, work)
         _pin_cli_pilot(cli, work)
@@ -1741,7 +1741,7 @@ def _promptfoo_auto_pilot(cli: Path, work: Path) -> None:
             "-c",
             "import json,sys; from importlib.resources import files; "
             "names=json.loads(sys.argv[1]); "
-            "print(json.dumps({name: files('underwrite').joinpath('_contracts', "
+            "print(json.dumps({name: files('mapae').joinpath('_contracts', "
             "name+'.v1.schema.json').is_file() for name in names}))",
             json.dumps(retired),
         ],
@@ -1789,7 +1789,7 @@ def _promptfoo_auto_pilot(cli: Path, work: Path) -> None:
                 str(cli.with_name("python")),
                 "-c",
                 "import json,sys; from pathlib import Path; "
-                "from underwrite.instrument.ingest.accounting import audit_promptfoo_bytes; "
+                "from mapae.instrument.ingest.accounting import audit_promptfoo_bytes; "
                 "print(json.dumps(audit_promptfoo_bytes(Path(sys.argv[1]).read_bytes())))",
                 str(source),
             ],
@@ -1807,7 +1807,7 @@ def _promptfoo_auto_pilot(cli: Path, work: Path) -> None:
                 str(cli.with_name("python")),
                 "-c",
                 "import json,sys; from pathlib import Path; "
-                "from underwrite.instrument.ingest.accounting "
+                "from mapae.instrument.ingest.accounting "
                 "import audit_promptfoo_actions_bytes; "
                 "print(json.dumps(audit_promptfoo_actions_bytes(Path(sys.argv[1]).read_bytes())))",
                 str(source),
@@ -2138,7 +2138,7 @@ def _bound_deepeval_record_pilot(
     )
     recovery_code = (
         "import json,sys; from pathlib import Path; "
-        "from underwrite.service.records import read_record_file; "
+        "from mapae.service.records import read_record_file; "
         "print(json.dumps({role:read_record_file(Path(sys.argv[1]),'bound',"
         "f'source/{role}.bin',max_bytes=4*1024*1024).sha256 "
         "for role in ('deepeval','bindings')}))"
@@ -2229,7 +2229,7 @@ def _deepeval_legacy_pack_refusals(cli: Path, work: Path) -> None:
 def _record_pilots(cli: Path, fixtures: Path, work: Path) -> None:
     installed_capabilities = _cli_json(cli, ["capabilities"], work / "capabilities.json", work)
     checkout_capabilities = wheel.success(
-        [sys.executable, "-m", "underwrite.cli.main", "capabilities", "--json"], wheel.ROOT
+        [sys.executable, "-m", "mapae.cli.main", "capabilities", "--json"], wheel.ROOT
     )
     wheel.require(
         installed_capabilities == json.loads(checkout_capabilities.stdout),
@@ -2472,8 +2472,8 @@ def _deepeval_record_pilot(
             str(cli.with_name("python")),
             "-c",
             "import sys; from pathlib import Path; "
-            "from underwrite.service.records import read_record_file; "
-            "from underwrite.instrument.ingest.application import DEFAULT_MAX_BYTES; "
+            "from mapae.service.records import read_record_file; "
+            "from mapae.instrument.ingest.application import DEFAULT_MAX_BYTES; "
             "print(read_record_file(Path(sys.argv[1]), 'captured', 'source/deepeval.bin', "
             "max_bytes=DEFAULT_MAX_BYTES).sha256)",
             str(store),
@@ -2555,8 +2555,8 @@ def _deepeval_pilot(cli: Path, work: Path) -> None:
             str(cli.parent / "python"),
             "-c",
             "import json, sys; from pathlib import Path; "
-            "from underwrite.instrument.ingest.application import packaged_ingestor; "
-            "from underwrite.instrument.ingest.project import Source; "
+            "from mapae.instrument.ingest.application import packaged_ingestor; "
+            "from mapae.instrument.ingest.project import Source; "
             "result = packaged_ingestor(max_bytes=4096, max_depth=16).file("
             "Path(sys.argv[1]), Source('deepeval.test-run', '4.1.1', None)); "
             "print(json.dumps(result.observation, sort_keys=True))",
@@ -2773,7 +2773,7 @@ def _deepeval_trace_pilot(cli: Path, work: Path) -> None:
                 str(python),
                 "-c",
                 "import json,sys; from pathlib import Path; "
-                "from underwrite.instrument.ingest.deepeval_trace "
+                "from mapae.instrument.ingest.deepeval_trace "
                 "import audit_deepeval_trace_bytes; "
                 "print(json.dumps(audit_deepeval_trace_bytes(Path(sys.argv[1]).read_bytes())))",
                 str(source),
@@ -2798,7 +2798,7 @@ def _deepeval_auto_pilot(cli: Path, work: Path) -> None:
     retired_filenames = [name + ".schema.json" for name in retired_assets]
     check_assets = (
         "import json; from importlib.resources import files; "
-        "names={item.name for item in files('underwrite').joinpath('_contracts').iterdir()}; "
+        "names={item.name for item in files('mapae').joinpath('_contracts').iterdir()}; "
         f"print(json.dumps(sorted(names.intersection({retired_filenames!r}))))"
     )
     resources = wheel.success([str(cli.with_name("python")), "-c", check_assets], work)
@@ -2834,7 +2834,7 @@ def _deepeval_auto_pilot(cli: Path, work: Path) -> None:
         function = "audit_deepeval_bytes" if view == "accounting" else "audit_deepeval_trace_bytes"
         code = (
             "import json,sys; from pathlib import Path; "
-            f"from underwrite.instrument.ingest.{module} import {function}; "
+            f"from mapae.instrument.ingest.{module} import {function}; "
             f"print(json.dumps({function}(Path(sys.argv[1]).read_bytes()),sort_keys=True))"
         )
         api = wheel.success([str(cli.parent / "python"), "-c", code, str(source)], selected)
@@ -2964,8 +2964,8 @@ def _langfuse_record_pilot(  # noqa: PLR0913 — keep both source roles and view
         )
     source_code = (
         "import json,sys; from pathlib import Path; "
-        "from underwrite.service.records import read_record_file; "
-        "from underwrite.instrument.ingest.application import DEFAULT_MAX_BYTES; "
+        "from mapae.service.records import read_record_file; "
+        "from mapae.instrument.ingest.application import DEFAULT_MAX_BYTES; "
         "print(json.dumps({role:read_record_file(Path(sys.argv[1]),'captured',"
         "f'source/{role}.bin',max_bytes=DEFAULT_MAX_BYTES).sha256 "
         "for role in ('observations','scores')}))"
@@ -3107,7 +3107,7 @@ def _langfuse_cli_pilot(cli: Path, work: Path) -> None:
         )
     api_code = (
         "import json,sys; from pathlib import Path; "
-        "from underwrite.instrument.ingest.langfuse_accounting import audit_langfuse_bytes; "
+        "from mapae.instrument.ingest.langfuse_accounting import audit_langfuse_bytes; "
         "print(json.dumps(audit_langfuse_bytes("
         "Path(sys.argv[1]).read_bytes(),Path(sys.argv[2]).read_bytes()),sort_keys=True))"
     )
@@ -3148,7 +3148,7 @@ def _langfuse_auto_pilot(cli: Path, work: Path) -> None:
             str(cli.parent / "python"),
             "-I",
             "-c",
-            "from importlib.resources import files; r=files('underwrite').joinpath('_contracts'); "
+            "from importlib.resources import files; r=files('mapae').joinpath('_contracts'); "
             "assert all(not r.joinpath(n+'.v1.schema.json').is_file() for n in "
             "('langfuse_accounting','langfuse_row_index','langfuse_cli_accounting',"
             "'langfuse_cli_row_index','langfuse_record','langfuse_cli_record',"
@@ -3236,7 +3236,7 @@ def _langfuse_auto_pilot(cli: Path, work: Path) -> None:
         )
         source_api_code = (
             "import json,sys; from pathlib import Path; "
-            "from underwrite.instrument.ingest.langfuse_accounting import audit_langfuse_bytes; "
+            "from mapae.instrument.ingest.langfuse_accounting import audit_langfuse_bytes; "
             "print(json.dumps(audit_langfuse_bytes(Path(sys.argv[1]).read_bytes(),"
             "Path(sys.argv[2]).read_bytes(),view='score-source'),sort_keys=True))"
         )
@@ -3250,7 +3250,7 @@ def _langfuse_auto_pilot(cli: Path, work: Path) -> None:
         )
         api_code = (
             "import json,sys; from pathlib import Path; "
-            "from underwrite.instrument.ingest.langfuse_accounting import audit_langfuse_bytes; "
+            "from mapae.instrument.ingest.langfuse_accounting import audit_langfuse_bytes; "
             "print(json.dumps(audit_langfuse_bytes("
             "Path(sys.argv[1]).read_bytes(),Path(sys.argv[2]).read_bytes()),sort_keys=True))"
         )
@@ -3337,11 +3337,11 @@ def _native_measurement_pilot(cli: Path, fixtures: Path, work: Path) -> None:
             "-c",
             "import json,sys; from importlib.resources import files; "
             "from importlib.util import find_spec; "
-            "root=files('underwrite').joinpath('_contracts'); "
+            "root=files('mapae').joinpath('_contracts'); "
             "print(json.dumps({'schemas': [name for name in json.loads(sys.argv[1]) "
             "if root.joinpath(name+'.schema.json').is_file()], "
             "'modules': [name for name in ('read','availability','jury','stratify') "
-            "if find_spec('underwrite.measurement.'+name) is not None]}))",
+            "if find_spec('mapae.measurement.'+name) is not None]}))",
             json.dumps(retired),
         ],
         work,
@@ -3520,7 +3520,7 @@ def _baseline_evidence_pilot(cli: Path, exchange: Path, work: Path) -> None:
     )
     api_code = (
         "import json,sys; from pathlib import Path; "
-        "from underwrite.instrument.ingest.goppi_baseline import audit_baseline_exchange; "
+        "from mapae.instrument.ingest.goppi_baseline import audit_baseline_exchange; "
         "print(json.dumps(audit_baseline_exchange(Path(sys.argv[1])),sort_keys=True))"
     )
     api = wheel.success([str(cli.parent / "python"), "-c", api_code, str(exchange)], work)
@@ -3564,8 +3564,8 @@ def _native_subject_pilot(cli: Path, fixtures: Path, work: Path) -> None:
             """
 import json, sys
 from pathlib import Path
-from underwrite.acceptance.claims import parse_claims
-from underwrite_core.canonical import canonical_bytes, content_digest
+from mapae.acceptance.claims import parse_claims
+from mapae_core.canonical import canonical_bytes, content_digest
 source, work = map(Path, sys.argv[1:3])
 subject = sys.argv[3]
 policy = json.loads((source / 'policy.json').read_bytes())
@@ -3635,7 +3635,7 @@ def _common_result_inspection_pilot(cli: Path, fixtures: Path, work: Path) -> No
             str(cli.parent / "python"),
             "-I",
             "-c",
-            "from importlib.resources import files; r=files('underwrite').joinpath('_contracts'); "
+            "from importlib.resources import files; r=files('mapae').joinpath('_contracts'); "
             "assert all(not r.joinpath(n+'.schema.json').is_file() for n in "
             "('common_result_inspection.v1','common_result_inspection.v2',"
             "'common_result_inspection_actions.v1','common_result_inspection_actions.v2',"
@@ -3669,7 +3669,7 @@ def _common_result_inspection_pilot(cli: Path, fixtures: Path, work: Path) -> No
     )
     api_code = (
         "import json,sys; from pathlib import Path; "
-        "from underwrite.cli.inspect_result import inspect_result_file; "
+        "from mapae.cli.inspect_result import inspect_result_file; "
         "print(json.dumps(inspect_result_file(Path(sys.argv[1])),sort_keys=True))"
     )
     api = wheel.success([str(cli.parent / "python"), "-c", api_code, str(selected)], work)
@@ -3701,7 +3701,7 @@ def _common_result_inspection_pilot(cli: Path, fixtures: Path, work: Path) -> No
     )
     action_api_code = (
         "import json,sys; from pathlib import Path; "
-        "from underwrite.cli.inspect_result import inspect_result_file; "
+        "from mapae.cli.inspect_result import inspect_result_file; "
         "print(json.dumps(inspect_result_file(Path(sys.argv[1]),view='actions'),sort_keys=True))"
     )
     action_api = wheel.success(
@@ -3841,7 +3841,7 @@ def _cross_artifact_unmapped_prerequisites_pilot(
         (
             "disjoint",
             "subject",
-            "underwrite-no-match-",
+            "mapae-no-match-",
             len(case_ids) + 1,
             "missing_matching_case_ids",
             "PROVIDE_MATCHING_SOURCE_CASE_IDS",
@@ -3926,7 +3926,7 @@ def _cross_artifact_missing_metadata_pilot(
             "-I",
             "-c",
             "import json,sys; from pathlib import Path; "
-            "from underwrite.instrument.ingest.cross_artifact "
+            "from mapae.instrument.ingest.cross_artifact "
             "import review_artifact_readiness_files; "
             "print(json.dumps(review_artifact_readiness_files(*[Path(p) for p in sys.argv[1:]])))",
             str(assessment),
@@ -4049,7 +4049,7 @@ def _cross_artifact_review_pilot(cli: Path, work: Path) -> None:
     )
     api_code = (
         "import json,sys; from pathlib import Path; "
-        "from underwrite.instrument.ingest.cross_artifact import review_artifact_files; "
+        "from mapae.instrument.ingest.cross_artifact import review_artifact_files; "
         "args=[Path(p) for p in sys.argv[1:]]; "
         "print(json.dumps(review_artifact_files(*args),sort_keys=True))"
     )
@@ -4190,9 +4190,9 @@ def _baseline_event_pilot(cli: Path, fixtures: Path, work: Path) -> None:
     api_refusal_code = (
         "import json,sys\n"
         "from pathlib import Path\n"
-        "from underwrite.instrument.ingest.goppi_baseline import audit_baseline_exchange\n"
-        "from underwrite.instrument.ingest.local_capture import CaptureError\n"
-        "from underwrite.instrument.evidence.goppi_baseline import BaselineProjectionError\n"
+        "from mapae.instrument.ingest.goppi_baseline import audit_baseline_exchange\n"
+        "from mapae.instrument.ingest.local_capture import CaptureError\n"
+        "from mapae.instrument.evidence.goppi_baseline import BaselineProjectionError\n"
         "try:\n"
         "    audit_baseline_exchange(Path(sys.argv[1]))\n"
         "except (CaptureError, BaselineProjectionError) as exc:\n"
@@ -4288,8 +4288,8 @@ def _baseline_record_pilot(cli: Path, fixtures: Path, work: Path) -> None:
     )
     raw_code = (
         "import hashlib,sys; from pathlib import Path; "
-        "from underwrite.service.records import read_record_file; "
-        "from underwrite.instrument.ingest.goppi_baseline import ROWS_MAX_BYTES; "
+        "from mapae.service.records import read_record_file; "
+        "from mapae.instrument.ingest.goppi_baseline import ROWS_MAX_BYTES; "
         "print(hashlib.sha256(read_record_file(Path(sys.argv[1]),sys.argv[2],"
         "'source/rows.jsonl',max_bytes=ROWS_MAX_BYTES).data).hexdigest())"
     )
@@ -4547,7 +4547,7 @@ def _trajectory_pilot(cli: Path, work: Path) -> None:
     )
     code = (
         "import json,sys; from pathlib import Path; "
-        "from underwrite.instrument.ingest.goppi_trajectory import audit_goppi_trajectory; "
+        "from mapae.instrument.ingest.goppi_trajectory import audit_goppi_trajectory; "
         "kwargs={} if len(sys.argv)==3 else {'view':sys.argv[3]}; "
         "print(json.dumps(audit_goppi_trajectory(Path(sys.argv[1]),"
         "goppi_executable=Path(sys.argv[2]),**kwargs)))"
@@ -4565,10 +4565,10 @@ def _trajectory_pilot(cli: Path, work: Path) -> None:
     )
     installed_contract = (
         "import hashlib,json,sys; from importlib.resources import files; "
-        "from underwrite.instrument.ingest.schema import packaged_validator; "
+        "from mapae.instrument.ingest.schema import packaged_validator; "
         "name='goppi_trajectory_outcome_actions.v3'; "
         "packaged_validator(name).validate(json.load(open(sys.argv[1],encoding='utf-8'))); "
-        "print(hashlib.sha256(files('underwrite').joinpath('_contracts',"
+        "print(hashlib.sha256(files('mapae').joinpath('_contracts',"
         "name+'.schema.json').read_bytes()).hexdigest())"
     )
     checked = wheel.success(
@@ -4732,7 +4732,7 @@ def _trajectory_record_pilot(
         work,
     )
     wheel.require(reopened["analysis"] == analysis, "trajectory reopen changed historical analysis")
-    mcp = cli.with_name("underwrite-mcp")
+    mcp = cli.with_name("mapae-mcp")
     messages: tuple[dict[str, object], ...] = (
         {
             "jsonrpc": "2.0",
@@ -4750,7 +4750,7 @@ def _trajectory_record_pilot(
             "id": 2,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_records_read_trajectory",
+                "name": "mapae_records_read_trajectory",
                 "arguments": {"root": str(store), "id": identifier},
             },
         },
@@ -4822,8 +4822,8 @@ def _trajectory_record_pilot(
     wheel.require(verification["valid"] is True, "trajectory retained bytes did not verify")
     code = (
         "import hashlib,json,sys; from pathlib import Path; "
-        "from underwrite.service.records import read_record_file; "
-        "from underwrite.instrument.ingest.goppi_trajectory import trajectory_member_limits; "
+        "from mapae.service.records import read_record_file; "
+        "from mapae.instrument.ingest.goppi_trajectory import trajectory_member_limits; "
         "print(json.dumps({name:hashlib.sha256(read_record_file(Path(sys.argv[1]),"
         "sys.argv[2],'source/'+name,max_bytes=limit).data).hexdigest() "
         "for name,limit in trajectory_member_limits().items()}))"
@@ -4907,8 +4907,8 @@ def _trajectory_record_v4_summary_pilot(
     captured_path = work / "trajectory-record-v2.json"
     rebind_legacy_report = (
         "import json,sys; from pathlib import Path; "
-        "from underwrite_core.canonical import canonical_bytes,digest_bytes; "
-        "from underwrite.instrument.ingest.schema import packaged_validator; "
+        "from mapae_core.canonical import canonical_bytes,digest_bytes; "
+        "from mapae.instrument.ingest.schema import packaged_validator; "
         "store=Path(sys.argv[1]); identifier=sys.argv[2]; "
         "report=json.loads(Path(sys.argv[3]).read_bytes()); "
         "captured=json.loads(Path(sys.argv[4]).read_bytes()); "
@@ -4971,13 +4971,13 @@ def _trajectory_record_v4_summary_pilot(
 def _smoke(dist: Path) -> None:
     core_wheel, app_wheel = wheel.wheels(dist)
     fixtures = wheel.ROOT / "fixtures/examples"
-    with tempfile.TemporaryDirectory(prefix="underwrite-wheel-smoke-") as directory:
+    with tempfile.TemporaryDirectory(prefix="mapae-wheel-smoke-") as directory:
         work = Path(directory).resolve()
         wheel.require(
             not work.is_relative_to(wheel.ROOT), "temporary directory must be outside checkout"
         )
         venv = work / "venv"
-        cli = venv / "bin/underwrite"
+        cli = venv / "bin/mapae"
         wheels = (core_wheel, app_wheel)
         wheel.install_wheels(work, venv, wheels)
         wheel.check_wheel_origins(venv, wheels)

@@ -111,7 +111,7 @@ def _positive_review() -> dict[str, Any]:
         },
     }
     return {
-        "schema": check.CONTRACTS["underwrite_review"],
+        "schema": check.CONTRACTS["mapae_review"],
         "state": "analyzed",
         "trust_scope": dict(check.REVIEW_TRUST),
         "cycle": dict(check.REVIEW_CYCLE),
@@ -132,7 +132,7 @@ def test_positive_review_rejects_population_or_semantic_drift(mutation: str) -> 
     else:
         for comparison in review["comparisons"]:
             comparison["difference"]["outcome_changed"] = False
-    with pytest.raises(check.Failure, match="UNDERWRITE_POSITIVE_CONTRACT_DRIFT"):
+    with pytest.raises(check.Failure, match="MAPAE_POSITIVE_CONTRACT_DRIFT"):
         check.validate_review(review)
 
 
@@ -144,12 +144,12 @@ def test_positive_review_rejects_population_or_semantic_drift(mutation: str) -> 
         ("content_closure", "self_consistent_content_closure"),
     ],
 )
-def test_positive_review_rejects_native_or_elevated_underwrite_trust(
+def test_positive_review_rejects_native_or_elevated_mapae_trust(
     field: str, value: object
 ) -> None:
     review = _positive_review()
     review["trust_scope"][field] = value
-    with pytest.raises(check.Failure, match="UNDERWRITE_POSITIVE_CONTRACT_DRIFT"):
+    with pytest.raises(check.Failure, match="MAPAE_POSITIVE_CONTRACT_DRIFT"):
         check.validate_review(review)
 
 
@@ -250,7 +250,7 @@ def test_v2_refusal_case_set_rejects_fixture_drift(mutation: str) -> None:
 
 
 @pytest.mark.parametrize("case_name", sorted(check.V2_REFUSAL_EXPECTATIONS))
-def test_v2_underwrite_refusal_validates_each_case_contract(case_name: str) -> None:
+def test_v2_mapae_refusal_validates_each_case_contract(case_name: str) -> None:
     expected = check.V2_REFUSAL_EXPECTATIONS[case_name]
     payload = {
         "schema": "evidence_error.v1",
@@ -264,7 +264,7 @@ def test_v2_underwrite_refusal_validates_each_case_contract(case_name: str) -> N
     result = subprocess.CompletedProcess(
         [], expected.exit_code, b"", json.dumps(payload).encode()
     )
-    assert check.validate_v2_underwrite_refusal(result, case_name) == expected.phase
+    assert check.validate_v2_mapae_refusal(result, case_name) == expected.phase
 
 
 @pytest.mark.parametrize(
@@ -291,7 +291,7 @@ def test_v2_refusal_report_marks_phase_as_inferred(
     "case_name", ["malformed-assignment-commitment", "missing-trajectory-binding"]
 )
 @pytest.mark.parametrize("field", ["code", "reason", "location", "exit_code", "next_action"])
-def test_v2_underwrite_refusal_rejects_each_public_error_field_drift(
+def test_v2_mapae_refusal_rejects_each_public_error_field_drift(
     case_name: str, field: str
 ) -> None:
     expected = check.V2_REFUSAL_EXPECTATIONS[case_name]
@@ -313,8 +313,8 @@ def test_v2_underwrite_refusal_rejects_each_public_error_field_drift(
     result = subprocess.CompletedProcess(
         [], result_exit_code, b"", json.dumps(payload).encode()
     )
-    with pytest.raises(check.Failure, match="UNDERWRITE_V2_REFUSAL_DRIFT"):
-        check.validate_v2_underwrite_refusal(result, case_name)
+    with pytest.raises(check.Failure, match="MAPAE_V2_REFUSAL_DRIFT"):
+        check.validate_v2_mapae_refusal(result, case_name)
 
 
 @pytest.mark.parametrize("field", ["schema", "status", "code", "exit_code", "storage_code"])
@@ -421,9 +421,9 @@ def test_failure_summary_is_structured_and_path_free(
         [
             "--goppi-tarball",
             str(missing),
-            "--underwrite-wheel",
+            "--mapae-wheel",
             str(missing),
-            "--underwrite-core-wheel",
+            "--mapae-core-wheel",
             str(missing),
             "--node",
             str(missing),
@@ -774,10 +774,10 @@ def test_installed_cli_refuses_other_bytes_or_redirected_paths(
 ARGUMENTS = [
     "--goppi-tarball",
     "producer.tgz",
-    "--underwrite-wheel",
-    "underwrite.whl",
-    "--underwrite-core-wheel",
-    "underwrite_core.whl",
+    "--mapae-wheel",
+    "mapae.whl",
+    "--mapae-core-wheel",
+    "mapae_core.whl",
     "--node",
     "node",
 ]
@@ -822,10 +822,10 @@ def test_different_tarball_is_refused_before_installation(
         [
             "--goppi-tarball",
             str(inputs["goppi_tarball"]),
-            "--underwrite-wheel",
-            str(inputs["underwrite_wheel"]),
-            "--underwrite-core-wheel",
-            str(inputs["underwrite_core_wheel"]),
+            "--mapae-wheel",
+            str(inputs["mapae_wheel"]),
+            "--mapae-core-wheel",
+            str(inputs["mapae_core_wheel"]),
             "--node",
             str(inputs["node_executable"]),
             "--goppi-tarball-sha256",
@@ -1021,7 +1021,7 @@ def test_installed_files_are_verified_again_after_the_checks(
         tmp_path,
         tmp_path / "node",
         cli,
-        tmp_path / "underwrite",
+        tmp_path / "mapae",
         {},
         package,
         npm_root,

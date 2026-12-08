@@ -7,14 +7,14 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from underwrite_core.canonical import canonical_bytes, digest_bytes
+from mapae_core.canonical import canonical_bytes, digest_bytes
 
-from underwrite.cli import record_capture as storage
-from underwrite.cli import record_langfuse as command
-from underwrite.cli import records as record_cli
-from underwrite.instrument.ingest import langfuse_accounting as adapter
-from underwrite.instrument.ingest.schema import SchemaConfigurationError
-from underwrite.service import records
+from mapae.cli import record_capture as storage
+from mapae.cli import record_langfuse as command
+from mapae.cli import records as record_cli
+from mapae.instrument.ingest import langfuse_accounting as adapter
+from mapae.instrument.ingest.schema import SchemaConfigurationError
+from mapae.service import records
 
 ANALYSIS_ERROR_EXIT = 2
 STORAGE_ERROR_EXIT = 3

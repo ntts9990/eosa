@@ -27,9 +27,9 @@
 | `acceptance` | 순수 | 6 | 734 |
 | `measurement_contract` | 순수 공유 계약 | 3 | 446 |
 | `adjudication` | 순수(예약) | 1 | 0(빈 `__init__.py`) |
-| `underwrite_core` | 핵심 | 9 | 1,100 |
+| `mapae_core` | 핵심 | 9 | 1,100 |
 
-`src/underwrite` 합계는 135파일, 27,385줄이다.
+`src/mapae` 합계는 135파일, 27,385줄이다.
 
 ### 1.2 큰 모듈 (상위 8)
 
@@ -53,9 +53,9 @@
   `instrument.ingest`와 `instrument.evidence`로 나눈다. 단위 간선 25종, import 지점 243개
   (`scripts/structure_metrics.py`). 같은 계층의 형제(`service | fleet | instrument.ingest` 등)는
   `.importlinter`의 layers 계약이 서로 import하지 못하게 하므로, 순환은 새 관문 없이 이미 막혀 있다.
-  다만 계약 밖에 있는 부모 패키지(`underwrite`, `underwrite.instrument`의 `__init__`)는 이 보장에서 빠진다.
+  다만 계약 밖에 있는 부모 패키지(`mapae`, `mapae.instrument`의 `__init__`)는 이 보장에서 빠진다.
   둘 다 지금은 비어 있다.
-- 순수 계층 AST 검사: `tests/gates/test_layers.py`와 `packages/underwrite-core/tests/test_purity.py`가
+- 순수 계층 AST 검사: `tests/gates/test_layers.py`와 `packages/mapae-core/tests/test_purity.py`가
   시계, 파일, 네트워크, 프로세스, 시드 없는 난수, 제3자 import를 막는다. 금지 집합이 두 시험에서 같은지도
   확인한다.
 
@@ -78,7 +78,7 @@ uv run --frozen --no-sync python scripts/structure_metrics.py
 ```
 
 `scripts/structure_metrics.py`는 패키지별 파일·줄 수, 큰 모듈, 단위 간선과 순환, 3모듈 이상에서 반복되는
-모듈 수준 사적 helper 이름, 단위 간선 목록, 오류 호출의 대문자 literal 후보 수를 `underwrite.structure_metrics.v1` JSON으로 낸다.
+모듈 수준 사적 helper 이름, 단위 간선 목록, 오류 호출의 대문자 literal 후보 수를 `mapae.structure_metrics.v1` JSON으로 낸다.
 측정만 하고 관문은 아니다. 이 문서의 숫자는 이 스크립트의 출력이다.
 
 ## 3. 목표 경계
@@ -101,7 +101,7 @@ uv run --frozen --no-sync python scripts/structure_metrics.py
 
 - `tests/gates/test_layers.py`: `lint-imports` 통과, `ignore_imports` 0, 순수 계층 AST 검사,
   금지 집합 일치
-- `packages/underwrite-core/tests/test_purity.py`: core 순수성
+- `packages/mapae-core/tests/test_purity.py`: core 순수성
 - `scripts/preflight.py`의 `lint-imports`와 `deptry` 단계
 
 관문을 약하게 바꾸는 변경(계약 삭제, `ignore_imports` 추가, 금지 집합 축소)은 ADR 없이 하지 않는다.

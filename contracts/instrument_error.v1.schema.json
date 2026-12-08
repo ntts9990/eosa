@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:instrument_error.v1",
+  "$id": "urn:mapae:contract:instrument_error.v1",
   "title": "instrument_error.v1",
   "description": "Technical ingest/project diagnostics, not measurement or authorization states. JSON failures emit only this object to stderr; successful stdout is observation.v1. Reasons are bounded adapter-owned tokens, never original payload or exception text.",
   "type": "object",

@@ -8,12 +8,12 @@ from typing import Any
 
 import pytest
 from _repo_paths import repo_root
-from underwrite_core.canonical import canonical_bytes, digest_bytes
+from mapae_core.canonical import canonical_bytes, digest_bytes
 
-from underwrite.cli import main
-from underwrite.instrument.ingest import langfuse_compat as adapter
-from underwrite.instrument.ingest.langfuse_accounting import LangfuseFileError
-from underwrite.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
+from mapae.cli import main
+from mapae.instrument.ingest import langfuse_compat as adapter
+from mapae.instrument.ingest.langfuse_accounting import LangfuseFileError
+from mapae.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
 
 ROOT = repo_root(Path(__file__).resolve())
 FIXTURES = ROOT / "fixtures/examples/langfuse-cli"

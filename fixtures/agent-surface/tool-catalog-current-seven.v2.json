@@ -131,7 +131,7 @@
             "uniqueItems": true
           }
         },
-        "$id": "urn:underwrite:contract:capabilities.v1",
+        "$id": "urn:mapae:contract:capabilities.v1",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "description": "Installed command and exact codec capabilities derived from runtime registrations.",
@@ -188,7 +188,7 @@
       },
       "name": "underwrite_inspect_result_v1",
       "outputSchema": {
-        "$id": "urn:underwrite:contract:common_result_inspection.v3",
+        "$id": "urn:mapae:contract:common_result_inspection.v3",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "allOf": [
@@ -551,7 +551,7 @@
       },
       "name": "underwrite_inspect_result_v2",
       "outputSchema": {
-        "$id": "urn:underwrite:contract:common_result_inspection.v3",
+        "$id": "urn:mapae:contract:common_result_inspection.v3",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "allOf": [
@@ -1452,7 +1452,7 @@
             "type": "string"
           }
         },
-        "$id": "urn:underwrite:contract:evidence_result.v2",
+        "$id": "urn:mapae:contract:evidence_result.v2",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "allOf": [
@@ -2000,7 +2000,7 @@
       },
       "name": "underwrite_inspect_result_v1_actions",
       "outputSchema": {
-        "$id": "urn:underwrite:contract:common_result_inspection_actions.v3",
+        "$id": "urn:mapae:contract:common_result_inspection_actions.v3",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "allOf": [
@@ -2452,7 +2452,7 @@
       },
       "name": "underwrite_inspect_result_v2_actions",
       "outputSchema": {
-        "$id": "urn:underwrite:contract:common_result_inspection_actions.v3",
+        "$id": "urn:mapae:contract:common_result_inspection_actions.v3",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "allOf": [
@@ -3004,7 +3004,7 @@
             "type": "string"
           }
         },
-        "$id": "urn:underwrite:contract:trajectory_record_read_summary.v1",
+        "$id": "urn:mapae:contract:trajectory_record_read_summary.v1",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "allOf": [

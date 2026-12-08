@@ -8,7 +8,7 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any, cast
 
-from underwrite.cli.audit_langfuse import SUMMARY_LINKABILITY
+from mapae.cli.audit_langfuse import SUMMARY_LINKABILITY
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "contracts/langfuse_accounting.v2.schema.json"
@@ -52,7 +52,7 @@ def build_schema() -> dict[str, Any]:
         raise ValueError("LANGFUSE_ACCOUNTING_CONTRACT_CHANGED")
     return {
         "$schema": full["$schema"],
-        "$id": "urn:underwrite:contract:langfuse_accounting_summary.v1",
+        "$id": "urn:mapae:contract:langfuse_accounting_summary.v1",
         "title": "langfuse_accounting_summary.v1",
         "description": (
             "Content-minimized selected Langfuse score kinds and local associations. "

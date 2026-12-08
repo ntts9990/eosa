@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="generator" content="pandoc 3.10.2" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
-  <title>Underwrite 개발 계획서</title>
+  <title>Mapae 개발 계획서</title>
   <style>
     /* Default styles provided by pandoc.
     ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -213,13 +213,13 @@ blockquote { margin-left: 0; padding: .3rem 1rem; border-left: 4px solid var(--p
 </style>
 </head>
 <body>
-<div class="source-bar"><span>main 정본 · HTML 열람본 · 원본: </span><a href="https://github.com/ntts9990/underwrite/blob/main/docs/plan/PRODUCT_IMPROVEMENT_MILESTONES.ko.md">docs/plan/PRODUCT_IMPROVEMENT_MILESTONES.ko.md</a></div>
-<h1 id="underwrite-개발-계획-완료된-평가-근거의-소비">Underwrite 개발
+<div class="source-bar"><span>main 정본 · HTML 열람본 · 원본: </span><a href="https://github.com/ntts9990/mapae/blob/main/docs/plan/PRODUCT_IMPROVEMENT_MILESTONES.ko.md">docs/plan/PRODUCT_IMPROVEMENT_MILESTONES.ko.md</a></div>
+<h1 id="mapae-개발-계획-완료된-평가-근거의-소비">Mapae 개발
 계획: 완료된 평가 근거의 소비</h1>
 <nav id="TOC" role="doc-toc">
 <ul>
-<li><a href="#underwrite-개발-계획-완료된-평가-근거의-소비"
-id="toc-underwrite-개발-계획-완료된-평가-근거의-소비">Underwrite 개발
+<li><a href="#mapae-개발-계획-완료된-평가-근거의-소비"
+id="toc-mapae-개발-계획-완료된-평가-근거의-소비">Mapae 개발
 계획: 완료된 평가 근거의 소비</a>
 <ul>
 <li><a href="#제품-경계와-가설" id="toc-제품-경계와-가설">제품 경계와
@@ -235,19 +235,19 @@ id="toc-underwrite-개발-계획-완료된-평가-근거의-소비">Underwrite �
 </ul></li>
 </ul>
 </nav>
-<p>기준일: 2026-11-27. 이 문서는 Underwrite의 <strong>제품 개발
+<p>기준일: 2026-11-27. 이 문서는 Mapae의 <strong>제품 개발
 정본</strong>이다. 기능 목록을 늘리는 목표가 아니라, 에이전트가 완료된
 로컬 평가 파일을 처음부터 올바르게 해석하고 다음 확인에 필요한 자료를
 찾는 일을 줄이는 목표를 다룬다. 배포본, 현재 개발 체크아웃, 계획을
 아래에서 구분한다. 버전 변경과 공개 배포는 유지관리자가 별도로
 결정한다.</p>
 <h2 id="제품-경계와-가설">제품 경계와 가설</h2>
-<p>Underwrite는 평가를 실행하거나 제안·재시도를 생산하는 도구가 아니다.
+<p>Mapae는 평가를 실행하거나 제안·재시도를 생산하는 도구가 아니다.
 완료 파일의 <strong>관측 사실, 원천의 주장, 미확인 상태, 비교 적격성,
 다음 검증 과제</strong>를 구조화한 JSON으로 반환하는 소비자 부품이다.
 생산자는 원생 실행·trace·export· 검증기를 소유한다. Goppi는 별도
 저장소와 배포물을 가진 선택형 동반 앱이며, Promptfoo·DeepEval·Langfuse도
-각각 독립적인 생산자다. Underwrite와 Goppi를 함께 설치해야 하는 일반
+각각 독립적인 생산자다. Mapae와 Goppi를 함께 설치해야 하는 일반
 의존성은 만들지 않는다.</p>
 <p>계약에 대응하는 용어는 다음과 같다. <strong>입장 검사</strong>는 지원
 형식·완전한 입력· 검증기 응답을 확인하는 일이고, <strong>증거
@@ -260,7 +260,7 @@ id="toc-underwrite-개발-계획-완료된-평가-근거의-소비">Underwrite �
 <code>indeterminate</code>, <code>abstained</code>,
 <code>not_run</code>을 성공이나 서로 같은 결측으로 바꾸지 않는다. 사람이
 승인·반려할 권한도 생성하지 않는다. 구현 owner와 계층은 <a
-href="https://github.com/ntts9990/underwrite/blob/main/CONTRIBUTING.md#implementation-owners">기여 가이드</a>를
+href="https://github.com/ntts9990/mapae/blob/main/CONTRIBUTING.md#implementation-owners">기여 가이드</a>를
 따른다.</p>
 <p>유지관리자 결정(2026-11-27): 자체 구현 비용이 내려간 환경에서는 기능
 수나 어댑터 수 자체를 효용으로 세지 않는다. 제품 가설은 <strong>같은
@@ -283,19 +283,19 @@ href="https://github.com/ntts9990/underwrite/blob/main/CONTRIBUTING.md#implement
 <td>공개 설치 안내의 <code>underwrite==0.2.0</code>은 완료된 지원 파일을
 감사하며, Goppi paired+trajectory 입력에
 <code>goppi_trajectory_review.v1</code>을 반환한다. <a
-href="https://github.com/ntts9990/underwrite/blob/main/README.md#installed-package--020">README</a>와 <a
-href="https://github.com/ntts9990/underwrite/blob/main/AGENT_USAGE.md">사용 안내</a>를 따른다.</td>
+href="https://github.com/ntts9990/mapae/blob/main/README.md#installed-package--002">README</a>와 <a
+href="https://github.com/ntts9990/mapae/blob/main/AGENT_USAGE.md">사용 안내</a>를 따른다.</td>
 <td>개발 체크아웃의 v3·v4 계약을 배포본의 기능으로 적지 않는다. 선택한
 실행 파일의 <code>capabilities --json</code>을 확인한다.</td>
 </tr>
 <tr>
 <td><strong>현재 개발 체크아웃</strong></td>
-<td>공개 <code>main</code>의 <a href="https://github.com/ntts9990/underwrite/blob/main/AGENT_USAGE.md">소비
+<td>공개 <code>main</code>의 <a href="https://github.com/ntts9990/mapae/blob/main/AGENT_USAGE.md">소비
 안내</a>는 Goppi <code>execution.v2</code> / <code>row.v2</code> /
 trajectory document.v2를 별도 입력 계열로 수용한다. 이 계열은
 review·outcome-actions·record/read v4, 기존 v1 입력은 v3를 사용한다.
 혼합 계열과 맞지 않는 검증기 응답은 거부한다. <a
-href="https://github.com/ntts9990/underwrite/blob/main/fixtures/conformance/goppi-execution-v2/README.md">공개 합성
+href="https://github.com/ntts9990/mapae/blob/main/fixtures/conformance/goppi-execution-v2/README.md">공개 합성
 적합성 파일</a>과 이전 계열 회귀가 있다.</td>
 <td>입력의 build·split 선언은 생산자 주장이다. 검증기 응답과 선택
 바이트를 대조해도 실행 파일 신원, 독립 출처, 원생 평가의 정답은 증명하지
@@ -303,8 +303,8 @@ href="https://github.com/ntts9990/underwrite/blob/main/fixtures/conformance/gopp
 </tr>
 <tr>
 <td><strong>로컬 호환성 검사</strong></td>
-<td><a href="https://github.com/ntts9990/underwrite/blob/main/CONTRIBUTING.md#producer-compatibility">설치 쌍
-검사</a>는 운영자가 지정한 호환 Goppi tarball과 Underwrite/core wheel을
+<td><a href="https://github.com/ntts9990/mapae/blob/main/CONTRIBUTING.md#producer-compatibility">설치 쌍
+검사</a>는 운영자가 지정한 호환 Goppi tarball과 Mapae/core wheel을
 임시 설치해 네이티브 정상·거부 경로, 패키지 바이트, 계약을 검사하는 개발
 도구다.</td>
 <td>선택한 설치물의 호환성만 보이며 일반 감사 경로의 필수 단계가 아니다.
@@ -331,11 +331,11 @@ href="https://github.com/ntts9990/underwrite/blob/main/fixtures/conformance/gopp
 저장소에 수록하는 검사 입력은 기존 공개 합성 fixture로 한정한다.
 사용자가 제공한 완료 파일은 그 사용자의 작업 환경에서만 다룬다.</p>
 <p>유지관리자 결정(2026-11-27): 실제 파일 대조를 시작하기 전에 실행
-명세에 입력 바이트 해시, 선택한 Underwrite 실행
+명세에 입력 바이트 해시, 선택한 Mapae 실행
 파일·<code>capabilities</code>·명령, 기대·금지 주장, 독립 판정 기준을
 고정한다. 궤적 감사처럼 외부 검증기가 필요한 경로에 한해 그 실행 파일과
 응답 계약을 추가한다. 설치물 간 호환성을 주장할 때만 공개된 <a
-href="https://github.com/ntts9990/underwrite/blob/main/CONTRIBUTING.md#producer-compatibility">설치 쌍 검사</a>를
+href="https://github.com/ntts9990/mapae/blob/main/CONTRIBUTING.md#producer-compatibility">설치 쌍 검사</a>를
 수행한다. 사용자 파일과 선택 설치물의 경로·해시·검사 결과는 해당 검증의
 로컬 기록에 두고 공개 계획에는 계약과 해석 한계만 남긴다. 실행 명세가
 없으면 대조를 시작하지 않는다.</p>
@@ -388,10 +388,10 @@ href="https://github.com/ntts9990/underwrite/blob/main/CONTRIBUTING.md#producer-
 owner를 고친다.</td>
 <td>변경 전후 같은 과제의 정확성·시간·복구 비용과 어댑터 유지 비용을
 비교하고, 계약 회귀·독립 검토·<a
-href="https://github.com/ntts9990/underwrite/blob/main/.codex/skills/underwrite-preflight/SKILL.md">preflight</a>를
+href="https://github.com/ntts9990/mapae/blob/main/.codex/skills/mapae-preflight/SKILL.md">preflight</a>를
 통과한다.</td>
 <td>아래 판정선에서 유지 비용을 상쇄하지 못하면 기능 추가를 종료한다.
-생산자의 실행·제안 책임을 Underwrite로 옮기지 않는다.</td>
+생산자의 실행·제안 책임을 Mapae로 옮기지 않는다.</td>
 </tr>
 </tbody>
 </table>
@@ -448,7 +448,7 @@ fixture·계약 갱신, 설치 쌍 재검사, 회귀 수리, 리뷰와 사용자
 분리한다. 같은 원천을 재포장한 여러 행이나 모델의 동의는 독립 표본이
 아니다. 새 결과 계약은 측정된 오판 또는 반복 마찰을 해결하는 최소 필드가
 있을 때만 고려한다. 읽기 전용 stdio 표면과 구조 개선은 각각 <a
-href="https://github.com/ntts9990/underwrite/blob/main/docs/plan/AGENT_SURFACE_PROGRAM.ko.md">에이전트 표면 계획</a>, <a
-href="https://github.com/ntts9990/underwrite/blob/main/docs/plan/STRUCTURE_PROGRAM.ko.md">구조 계획</a>의 owner를 따른다.</p>
+href="https://github.com/ntts9990/mapae/blob/main/docs/plan/AGENT_SURFACE_PROGRAM.ko.md">에이전트 표면 계획</a>, <a
+href="https://github.com/ntts9990/mapae/blob/main/docs/plan/STRUCTURE_PROGRAM.ko.md">구조 계획</a>의 owner를 따른다.</p>
 </body>
 </html>

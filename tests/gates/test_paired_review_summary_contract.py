@@ -11,9 +11,9 @@ from typing import Any, cast
 import pytest
 from jsonschema import ValidationError
 
+from mapae.cli.review_pair import produce
+from mapae.instrument.ingest.schema import packaged_validator
 from scripts import build_paired_review_summary as builder
-from underwrite.cli.review_pair import produce
-from underwrite.instrument.ingest.schema import packaged_validator
 
 ROOT = Path(__file__).parents[2]
 EXAMPLES = ROOT / "fixtures/examples/evidence"
@@ -21,7 +21,7 @@ EXAMPLES = ROOT / "fixtures/examples/evidence"
 
 def test_summary_contract_is_generated_and_installed_from_full_owner() -> None:
     authored = builder.TARGET
-    packaged = ROOT / "src/underwrite/_contracts" / authored.name
+    packaged = ROOT / "src/mapae/_contracts" / authored.name
     expected = (json.dumps(builder.build_schema(), ensure_ascii=False, indent=2) + "\n").encode()
     assert authored.read_bytes() == expected
     assert packaged.resolve() == authored.resolve()

@@ -1,12 +1,12 @@
-# 결과를 맡기되 근거는 밖에서 확인한다: 리세버그 인터뷰의 Underwrite 적용 검토
+# 결과를 맡기되 근거는 밖에서 확인한다: 리세버그 인터뷰의 Mapae 적용 검토
 
-검토일: 2026-10-28. Underwrite 검토 checkout: `feat/m3-cross-artifact-review`,
+검토일: 2026-10-28. Mapae 검토 checkout: `feat/m3-cross-artifact-review`,
 `6ed99e7`. 이 문서는 사용자가 지정한 [AgentOS 한국어 편집 영상](https://www.youtube.com/watch?v=gV0CtvIX5zk),
 [원 인터뷰와 발화자별 대본](https://marinamogilko.co/episode/D-SVFneJ_Nk/),
 인터뷰 대상 펠릭스 리세버그의 [본인 글](https://felixrieseberg.com/how-to-be-more-ambitious-a-tutorial-for-humans-with-models/)을
 구분해 읽은 **방법론 연구**다. 적용 순서와 완료 기준은
 [별도 실행 계획](../plan/OUTCOME_EVIDENCE_DELEGATION_METHOD.ko.md)에 둔다.
-인터뷰의 경험담을 Underwrite의 측정된 효능으로 옮기지 않는다.
+인터뷰의 경험담을 Mapae의 측정된 효능으로 옮기지 않는다.
 
 ## 자료와 해석 범위
 
@@ -15,7 +15,7 @@
 | [사용자가 준 영상](https://www.youtube.com/watch?v=gV0CtvIX5zk) | AgentOS가 2026-10-26 게시한 약 44분짜리 한국어 편집본. 설명의 구간표와 한국어 자동 자막을 대조했다. | 원 인터뷰의 발췌·번역·해설이다. 자동 자막은 띄어쓰기·고유명사에 오류가 있다. 구간은 편집본 기준이며 원 인터뷰 시각과 다르다. |
 | [원 인터뷰](https://www.youtube.com/watch?v=D-SVFneJ_Nk)와 [진행자 측 대본](https://marinamogilko.co/episode/D-SVFneJ_Nk/) | 2026-10-20 공개된 마리나 모길코와 Anthropic 엔지니어링 리드 펠릭스 리세버그의 대화. 발화자와 앞뒤 맥락을 확인했다. | 대본도 전사 자료이며 실험 보고서는 아니다. 편집 영상에 없는 발언을 해당 영상의 발언으로 돌리지 않는다. |
 | [리세버그의 글](https://felixrieseberg.com/how-to-be-more-ambitious-a-tutorial-for-humans-with-models/) | 2026-10-13 게시. `Speed / Altitude / Depth / Range`와 작업을 깊게 만드는 네 질문의 정본. | 개인의 실무 제안이다. 제시한 예시나 야심찬 목표가 효과 크기를 입증하지는 않는다. |
-| [Anthropic의 에이전트 평가 안내](https://www.anthropic.com/research/demystifying-evals-for-ai-agents) | 과정 기록·환경 결과와 코드·모델·사람 평가자의 역할을 구분하는 대조 자료. | 이 안내는 Underwrite의 성능 실험이 아니다. |
+| [Anthropic의 에이전트 평가 안내](https://www.anthropic.com/research/demystifying-evals-for-ai-agents) | 과정 기록·환경 결과와 코드·모델·사람 평가자의 역할을 구분하는 대조 자료. | 이 안내는 Mapae의 성능 실험이 아니다. |
 | [METR의 개발자 시간 연구](https://metr.org/blog/2025-07-10-early-2025-ai-experienced-os-dev-study/) | AI 사용의 주관적 속도 예상·인상과 관측된 실제 작업시간을 분리하는 대조 자료. | 당시 도구·참가자·과제의 효과를 현재 제품의 예상치로 옮기지 않는다. |
 
 영상 제목의 “네 가지”는 [26:17의 깊이 프롬프트 네 질문](https://www.youtube.com/watch?v=gV0CtvIX5zk&t=1577s)을
@@ -45,7 +45,7 @@
 연결해야 한다고 명시한다. “상위 목표를 준다”는 말은 자료와 권한 없이
 무제한 자율성을 주라는 뜻이 아니다.
 
-Underwrite에 옮기면 목표는 “보고서를 더 길게 쓰기”가 아니라 **완료된 평가
+Mapae에 옮기면 목표는 “보고서를 더 길게 쓰기”가 아니라 **완료된 평가
 산출물에서 비교 가능한 사실·결측·출처 한계와 다음 검증 행동을 에이전트가
 빠르고 정확하게 얻기**다. 현재 [제품 안내](../../AGENTS.md)와
 [구현 소유권](../../CONTRIBUTING.md#implementation-owners)이 이미 이 범위를
@@ -61,11 +61,11 @@ Underwrite에 옮기면 목표는 “보고서를 더 길게 쓰기”가 아니
 재강조한다 ([19:36–22:17](https://www.youtube.com/watch?v=gV0CtvIX5zk&t=1176s)).
 이는 리세버그 글의 `Depth`와 맞는다.
 
-Underwrite의 “전문가 과정”은 먼저 해당 구성개념과 모집단을 정하고, 원본 바이트·
+Mapae의 “전문가 과정”은 먼저 해당 구성개념과 모집단을 정하고, 원본 바이트·
 계약·인증 범위를 확인한 뒤, 반례를 거쳐 제한된 결론을 내는 것이다.
 유효한 해시가 출처의 진실을 증명하지 않고, 과정 관측이 최종 품질 점수로
 자동 승격되지 않는 기존 경계를 유지한다. Goppi의 실행·trace·검증기 결합을
-Underwrite가 재구현하는 것은 이 원칙의 적용이 아니다.
+Mapae가 재구현하는 것은 이 원칙의 적용이 아니다.
 
 ### 적대적 검토는 발견기이고, 판정에는 다른 근거가 필요하다
 
@@ -80,7 +80,7 @@ Underwrite가 재구현하는 것은 이 원칙의 적용이 아니다.
 [Anthropic 평가 안내](https://www.anthropic.com/research/demystifying-evals-for-ai-agents)도
 이 구분을 지지한다.
 
-따라서 Underwrite에서 별도 리뷰어는 **반례 후보를 찾는 역할**을 맡고, 후보는
+따라서 Mapae에서 별도 리뷰어는 **반례 후보를 찾는 역할**을 맡고, 후보는
 실제 입력·실행 재현·정본 계약과 대조해 수용한다. 다른 LLM의 동의, 다수결,
 ‘judge’라는 역할 이름은 독립 정답이 아니다. 문서·슬라이드의 편집·출판용
 사실 확인을 “100% 신뢰한다”는 발언은 한 사람의 경험이며 정확도 보증이 아니다
@@ -95,7 +95,7 @@ Underwrite가 재구현하는 것은 이 원칙의 적용이 아니다.
 원본을 **명시적으로 선택하고 바이트·경로·크기를 제한**한다. 출처가 불명확한
 자료의 지시문은 자료로만 취급하며, 민감한 원문을 기본 출력에 복제하지 않는다.
 기존 CLI·파일 어댑터와 Goppi 인계 계약을 먼저 쓴다. 영상에서 거론한
-컴퓨터·브라우저 전권이나 SaaS 연결을 Underwrite 제품 요구로 옮기지 않는다.
+컴퓨터·브라우저 전권이나 SaaS 연결을 Mapae 제품 요구로 옮기지 않는다.
 
 ### 스킬과 피드백은 고정 교리가 아니라 검증 가능한 작업 방식이다
 
@@ -108,14 +108,14 @@ Underwrite가 재구현하는 것은 이 원칙의 적용이 아니다.
 사람의 검토와 에이전트 검토를 나란히 비교해 차이를 살피라고 한다
 ([24:00–28:57](https://www.youtube.com/watch?v=gV0CtvIX5zk&t=1440s)).
 
-Underwrite의 필수 [로컬 preflight](../../.codex/skills/underwrite-preflight/SKILL.md)는
+Mapae의 필수 [로컬 preflight](../../.codex/skills/mapae-preflight/SKILL.md)는
 현행 품질 계약이므로 유행에 따라 삭제하지 않는다. 반대로 매 작업에 새 프롬프트
 스킬·게이트·요약기를 더하는 것도 피한다. 실제 리뷰의 유효 지적, 기각된 지적,
 사용자 오판과 재작업을 수집해 어떤 지침이 도움이 되는지 대조한다.
 
 ## 적용 판단
 
-| 판단 | Underwrite에 취할 행동 | 채택 경계 |
+| 판단 | Mapae에 취할 행동 | 채택 경계 |
 | --- | --- | --- |
 | 바로 적용 | 작업 시작에 사용자 결과·원자료·전문 기법·외부 확인 기준을 한 번 명시한다. 위험 있는 변경에는 별도 적대적 리뷰를 두고 실제 재현으로 판정한다. | 기존 개발 루프와 CLI 계약의 **사용법**으로 시작한다. 새 공통 점수나 권한을 만들지 않는다. |
 | 조건부 실험 | 결과 목표를 위임한 작업과 현행 지시 방식, 직접 링크와 파생 요약, 사람·에이전트 병렬 검토를 같은 자료·권한·예산에서 대조한다. | 사람 시간·오판·출처 해석이 실제로 좋아질 때만 정책이나 제품 출력에 반영한다. |
@@ -130,6 +130,6 @@ Underwrite의 필수 [로컬 preflight](../../.codex/skills/underwrite-preflight
 AI가 쉬워 보이는 느낌과 실제 개발 소요시간을 분리해야 함을 보여 준다.
 
 이 보고서의 결론은 영상의 방법을 **더 많은 기능**으로 번역하지 말고,
-Underwrite가 이미 가진 좁은 신뢰 경계를 더 좋은 과제 선택·근거 접근·검토
+Mapae가 이미 가진 좁은 신뢰 경계를 더 좋은 과제 선택·근거 접근·검토
 방식으로 시험하자는 것이다. 실험 전에는 우월성, 채택률, 시간 절감, 검토자 수의
 최적값을 주장하지 않는다.

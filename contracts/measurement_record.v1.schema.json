@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:measurement_record.v1",
+  "$id": "urn:mapae:contract:measurement_record.v1",
   "title": "measurement_record.v1",
   "description": "Native measurement and private capture outcomes. Stored-byte integrity does not authenticate producers or authorize approval. Null published_record means no identity was returned, not proven absence. Runtime owns cross-field identity equality and selected error precedence.",
   "type": "object",

@@ -6,9 +6,9 @@ from copy import deepcopy
 from typing import Any
 
 import pytest
-from underwrite_core.canonical import SAFE_INT_MAX
+from mapae_core.canonical import SAFE_INT_MAX
 
-from underwrite.instrument.evidence.langfuse_accounting import (
+from mapae.instrument.evidence.langfuse_accounting import (
     ASSOCIATION_RULES,
     KIND_RULES,
     MAX_ID_LENGTH,
@@ -307,7 +307,7 @@ def test_numeric_api_representation_matches_canonical_json_without_source_mutati
     import json
     import math
 
-    from underwrite_core.canonical import canonical_bytes
+    from mapae_core.canonical import canonical_bytes
 
     original = score(value=value)
     result = run([observation()], [original])

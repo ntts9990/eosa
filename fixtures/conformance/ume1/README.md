@@ -18,7 +18,7 @@ establish every check it claims. Schema validation alone is not verification.
 | `deepeval-4.2.8.evidence_result.v1.json` | Unchanged tool-generated synthetic `fixtures/golden/external/deepeval-4.2.8/ordinary.json`: one case, three metric occurrences; score 0 and evaluator error are different occurrences. The planned occurrence population is unknown. |
 | `promptfoo-0.124.1.evidence_result.v1.json` | Sanitized derivative of a tool-generated synthetic `fixtures/golden/external/promptfoo-0.124.1/results.json`: seven rows, with source scores and errors; planned rows beyond this export are unknown. Row 6 has score 0.3 and source `success=true`, not an independently verified pass. |
 | `goppi-synthetic-v2.evidence_result.v1.json` | The public synthetic five-file `fixtures/examples/baseline-event/exchange`: four planned cases and four source row records; those rows contain three observed binary outcomes and one missing outcome. Observed false is not missing. This is a baseline exchange v2 example, **not** the developing C55 operator-answer profile. |
-| `metric-definition-example.v1.json` | A synthetic latency declaration. Its semantic digest is `underwrite_core.canonical.content_digest(semantic)`; method and policy are separate and null in the example. The declaration does not implement a timer or authorize a gate. |
+| `metric-definition-example.v1.json` | A synthetic latency declaration. Its semantic digest is `mapae_core.canonical.content_digest(semantic)`; method and policy are separate and null in the example. The declaration does not implement a timer or authorize a gate. |
 
 The result's `population.unit` is source-profile-specific. `observed_count`
 counts parsed source records, including records with error or missing outcomes;

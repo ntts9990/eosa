@@ -21,13 +21,13 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal, cast
 
-from underwrite_core.canonical import CanonicalizationError, canonical_bytes, digest_bytes
+from mapae_core.canonical import CanonicalizationError, canonical_bytes, digest_bytes
 
+from mapae._json import DecodeError, decode_json
+from mapae._model_json_text import has_text_controls
 from scripts import evaluate_agent_surface_v2 as evaluation
 from scripts import verify_agent_surface_execution_v2 as execution
 from scripts._agent_surface_eval_fileio import read_relative
-from underwrite._json import DecodeError, decode_json
-from underwrite._model_json_text import has_text_controls
 
 ROOT = Path(__file__).resolve().parents[1]
 ANNOTATION_PROTOCOL = ROOT / "fixtures/agent-surface/annotation-protocol.v2.md"

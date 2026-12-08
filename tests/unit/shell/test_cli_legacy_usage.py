@@ -23,7 +23,7 @@ ERROR_SCHEMA = Draft202012Validator(
 
 def _run(*arguments: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, "-m", "underwrite.cli.main", *arguments],
+        [sys.executable, "-m", "mapae.cli.main", *arguments],
         cwd=ROOT,
         capture_output=True,
         text=True,
@@ -125,4 +125,4 @@ def test_legacy_help_remains_on_stdout(arguments: list[str]) -> None:
     result = _run(*arguments)
     assert result.returncode == 0
     assert result.stderr == ""
-    assert result.stdout.startswith("usage: underwrite")
+    assert result.stdout.startswith("usage: mapae")

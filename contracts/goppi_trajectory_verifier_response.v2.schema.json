@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:goppi_trajectory_verifier_response.v2",
+  "$id": "urn:mapae:contract:goppi_trajectory_verifier_response.v2",
   "title": "Trusted consumed fields of the offline Goppi combined verifier response",
   "type": "object",
   "properties": {

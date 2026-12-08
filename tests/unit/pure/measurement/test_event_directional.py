@@ -4,7 +4,7 @@ from fractions import Fraction
 
 import pytest
 
-from underwrite.measurement.directional import run_directional
+from mapae.measurement.directional import run_directional
 
 
 def test_nth_crossing_wins_budget_and_diagnostics_keep_unused() -> None:

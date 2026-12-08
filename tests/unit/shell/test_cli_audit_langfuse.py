@@ -8,13 +8,13 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from underwrite_core.canonical import canonical_bytes, digest_bytes
+from mapae_core.canonical import canonical_bytes, digest_bytes
 
-from underwrite.cli import audit_langfuse, capabilities, main
-from underwrite.cli.evidence import ReportOutput, run_cli
-from underwrite.instrument.ingest import langfuse_accounting as adapter
-from underwrite.instrument.ingest import langfuse_compat as auto_adapter
-from underwrite.instrument.ingest import transport
+from mapae.cli import audit_langfuse, capabilities, main
+from mapae.cli.evidence import ReportOutput, run_cli
+from mapae.instrument.ingest import langfuse_accounting as adapter
+from mapae.instrument.ingest import langfuse_compat as auto_adapter
+from mapae.instrument.ingest import transport
 
 ROOT = Path(__file__).resolve().parents[3]
 GOLDEN = ROOT / "fixtures/golden/external/langfuse"
@@ -353,7 +353,7 @@ def test_empty_observation_export_does_not_reclassify_trace_scores(
 def test_broken_packaged_current_schema_remains_a_configuration_error(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from underwrite.instrument.ingest.schema import SchemaConfigurationError
+    from mapae.instrument.ingest.schema import SchemaConfigurationError
 
     paths, _ = inputs(tmp_path)
 

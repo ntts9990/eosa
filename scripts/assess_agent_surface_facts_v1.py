@@ -26,13 +26,14 @@ from typing import Any, Literal, cast
 
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
-from underwrite_core.canonical import CanonicalizationError, canonical_bytes, digest_bytes
+from mapae_core.canonical import CanonicalizationError, canonical_bytes, digest_bytes
 
+from mapae._contract_id import is_contract_urn
+from mapae._json import DecodeError, decode_json
+from mapae.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
 from scripts import assemble_agent_surface_trial_v2 as blind
 from scripts import evaluate_agent_surface_v2 as evaluation
 from scripts import verify_agent_surface_execution_v2 as execution
-from underwrite._json import DecodeError, decode_json
-from underwrite.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
 
 ROOT = Path(__file__).resolve().parents[1]
 ANNOTATION_PROTOCOL = ROOT / "fixtures/agent-surface/factual-annotation-protocol.v1.md"
@@ -65,7 +66,6 @@ MAX_ARGUMENT_CHARS = 1024
 ARGUMENT_NAME = re.compile(r"[a-z][a-z0-9_]{0,31}\Z")
 TOOL_NAME = re.compile(r"[a-z][a-z0-9_]{1,63}\Z")
 CONTRACT_NAME = re.compile(r"[a-z][a-z0-9_]{0,63}\.v[1-9][0-9]{0,3}\Z")
-CONTRACT_ID_PREFIX = "urn:underwrite:contract:"
 ARCHIVE_INPUT_PREFIX = "inputs/"
 SCHEMA_BRANCHES = ("allOf", "anyOf", "oneOf", "then", "else")
 PAIRED_REVIEWER_COUNT = 2
@@ -460,10 +460,8 @@ def _rubric(  # noqa: C901 - one closed rubric contract checked against the froz
         for target in targets:
             listed = [row for row in tools["current_22"] if row.get("name") == target.tool]
             snapshot = listed[0].get("outputSchema") if len(listed) == 1 else None
-            if (
-                not isinstance(snapshot, dict)
-                or cast(dict[str, object], snapshot).get("$id")
-                != CONTRACT_ID_PREFIX + target.result_schema
+            if not isinstance(snapshot, dict) or not is_contract_urn(
+                cast(dict[str, object], snapshot).get("$id"), target.result_schema
             ):
                 raise _HardIssue("RUBRIC_INVALID")
             # The rubric named the tool's own contract; a mismatch now is installation drift.
@@ -557,8 +555,7 @@ def _catalog_schema(
     snapshot = matches[0]["outputSchema"]
     try:
         validator = packaged_validator(target.result_schema)
-        deployed = validator.schema
-        if canonical_bytes(snapshot) != canonical_bytes(deployed):
+        if canonical_bytes(snapshot) != canonical_bytes(validator.schema):
             raise _HardIssue("OUTPUT_SCHEMA_MISMATCH")
         return validator
     except (SchemaConfigurationError, CanonicalizationError) as exc:

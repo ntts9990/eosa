@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:promptfoo_record.v2",
+  "$id": "urn:mapae:contract:promptfoo_record.v2",
   "title": "promptfoo_record.v2",
   "description": "Selected Promptfoo SummaryV3 accounting and private capture outcomes. Stored-byte verification is not producer authentication or approval. Null published_record means no returned identity, not proven absence.",
   "type": "object",

@@ -9,16 +9,16 @@ from typing import Any
 
 import pytest
 from jsonschema import Draft202012Validator, ValidationError
-from underwrite_core.canonical import canonical_bytes, digest_bytes
+from mapae_core.canonical import canonical_bytes, digest_bytes
 
-from underwrite.cli import review_artifacts as command
-from underwrite.cli.main import main
-from underwrite.instrument.ingest.application import DEFAULT_MAX_BYTES
-from underwrite.instrument.ingest.cross_artifact import (
+from mapae.cli import review_artifacts as command
+from mapae.cli.main import main
+from mapae.instrument.ingest.application import DEFAULT_MAX_BYTES
+from mapae.instrument.ingest.cross_artifact import (
     CrossArtifactResultError,
     review_artifact_files,
 )
-from underwrite.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
+from mapae.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
 
 ROOT = Path(__file__).resolve().parents[3]
 C55 = ROOT / "fixtures/conformance/goppi-c55-common"
@@ -131,7 +131,7 @@ def test_generated_review_validation_failure_is_not_input_failure(
     monkeypatch: pytest.MonkeyPatch,
     failure: str,
 ) -> None:
-    from underwrite.instrument.ingest import cross_artifact
+    from mapae.instrument.ingest import cross_artifact
 
     assessment, result, promptfoo, _, _ = _inputs(tmp_path)
     paths = (assessment, result, promptfoo)

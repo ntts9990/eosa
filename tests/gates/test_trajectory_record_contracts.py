@@ -14,8 +14,8 @@ from typing import Any, cast
 import pytest
 from jsonschema import ValidationError
 
-from underwrite.cli.local_json import Validator
-from underwrite.cli.record_trajectory import (
+from mapae.cli.local_json import Validator
+from mapae.cli.record_trajectory import (
     LAYOUT,
     LAYOUT_V2,
     LAYOUT_V4,
@@ -24,15 +24,15 @@ from underwrite.cli.record_trajectory import (
     SCHEMA_V3,
     SCHEMA_V4,
 )
-from underwrite.instrument.evidence.goppi_trajectory import MEMBERS
-from underwrite.instrument.ingest.goppi_trajectory import (
+from mapae.instrument.evidence.goppi_trajectory import MEMBERS
+from mapae.instrument.ingest.goppi_trajectory import (
     HISTORY_SCHEMA,
     HISTORY_SCHEMA_V2,
     SOURCE_FORMAT_UNKNOWN,
     SOURCE_FORMAT_V1,
     SOURCE_FORMAT_V2,
 )
-from underwrite.instrument.ingest.schema import packaged_validator
+from mapae.instrument.ingest.schema import packaged_validator
 
 ROOT = Path(__file__).parents[2]
 
@@ -57,7 +57,7 @@ def test_generated_trajectory_record_contracts_match_authored_owners(
     }
     for schema_name, schema in expected.items():
         authored = ROOT / "contracts" / (schema_name + ".schema.json")
-        packaged = ROOT / "src/underwrite/_contracts" / authored.name
+        packaged = ROOT / "src/mapae/_contracts" / authored.name
         assert json.loads(authored.read_bytes()) == schema
         assert packaged.resolve() == authored.resolve()
         assert packaged.read_bytes() == authored.read_bytes()
@@ -73,7 +73,7 @@ def test_generated_trajectory_record_contracts_match_authored_owners(
 def test_trajectory_record_read_summary_v1_contract_bytes_are_frozen() -> None:
     raw = (ROOT / "contracts/trajectory_record_read_summary.v1.schema.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "73ac7bccd1ee58a33dfff87313ba7dffb3b24b1a8d25156c2aa59a7b4e1d981c"
+        "41e244a0245223f15fffdfc08beb0ae3a6242e08c268a452ea89949ed2f24e35"
     )
     schema = json.loads(raw)
     assert schema["properties"]["record_layout"]["enum"] == [
@@ -95,7 +95,7 @@ def test_trajectory_record_read_summary_v1_contract_bytes_are_frozen() -> None:
 def test_history_contract_refuses_unadopted_states_and_authenticity(
     field: str, value: object
 ) -> None:
-    from underwrite.instrument.ingest.goppi_trajectory import capture_goppi_trajectory
+    from mapae.instrument.ingest.goppi_trajectory import capture_goppi_trajectory
 
     captured = capture_goppi_trajectory(ROOT / "fixtures/conformance/goppi-trajectory/exchange")
     history: dict[str, Any] = {
@@ -118,7 +118,7 @@ def test_history_contract_refuses_unadopted_states_and_authenticity(
 
 
 def _source_members() -> list[dict[str, object]]:
-    from underwrite.instrument.ingest.goppi_trajectory import capture_goppi_trajectory
+    from mapae.instrument.ingest.goppi_trajectory import capture_goppi_trajectory
 
     captured = capture_goppi_trajectory(ROOT / "fixtures/conformance/goppi-trajectory/exchange")
     return [
@@ -327,7 +327,7 @@ def test_record_v3_uses_report_history_and_preserves_exit_semantics() -> None:
 
 
 def _documents() -> tuple[Any, ...]:
-    from underwrite.instrument.evidence.goppi_trajectory import MEMBERS
+    from mapae.instrument.evidence.goppi_trajectory import MEMBERS
 
     fixture = ROOT / "fixtures/conformance/goppi-trajectory/exchange"
     return (
@@ -347,7 +347,7 @@ def _documents() -> tuple[Any, ...]:
 
 
 def _current_review() -> dict[str, Any]:
-    from underwrite.instrument.evidence.goppi_trajectory import review_goppi_trajectory
+    from mapae.instrument.evidence.goppi_trajectory import review_goppi_trajectory
 
     report = cast(dict[str, Any], review_goppi_trajectory(*_documents()))
     report["trust_scope"].update(ACCEPTED_TRUST)
@@ -355,7 +355,7 @@ def _current_review() -> dict[str, Any]:
 
 
 def _execution_v2_review() -> dict[str, Any]:
-    from underwrite.instrument.evidence.goppi_trajectory import analyze_goppi_trajectory
+    from mapae.instrument.evidence.goppi_trajectory import analyze_goppi_trajectory
 
     fixture = ROOT / "fixtures/conformance/goppi-execution-v2/paired-exchange-v2"
     execution = json.loads((fixture / "paired/execution.json").read_bytes())
@@ -483,7 +483,7 @@ ACCEPTED_TRUST = {
 
 def _prior_review() -> dict[str, Any]:
     """Shape of the retained v2 analysis; frozen real records are tested separately."""
-    from underwrite.instrument.evidence.goppi_trajectory import analyze_goppi_trajectory
+    from mapae.instrument.evidence.goppi_trajectory import analyze_goppi_trajectory
 
     report = cast(dict[str, Any], analyze_goppi_trajectory(*_documents()))
     report["schema"] = "goppi_trajectory_review.v2"
@@ -616,13 +616,13 @@ def test_read_v3_layout_v2_dispatches_retained_analysis_by_exact_schema(generati
 def test_retired_v2_envelope_contracts_are_not_packaged() -> None:
     for name in ("trajectory_record.v2", "trajectory_record_read.v2"):
         assert not os.path.lexists(ROOT / "contracts" / f"{name}.schema.json")
-        assert not os.path.lexists(ROOT / "src/underwrite/_contracts" / f"{name}.schema.json")
+        assert not os.path.lexists(ROOT / "src/mapae/_contracts" / f"{name}.schema.json")
 
 
 def test_historical_result_read_must_carry_its_analysis_limitation() -> None:
     validator = cast(Validator, packaged_validator(READ_SCHEMA_V3))
     envelope = _read_envelope(LAYOUT, "verified")
-    from underwrite.instrument.evidence.goppi_trajectory import analyze_goppi_trajectory
+    from mapae.instrument.evidence.goppi_trajectory import analyze_goppi_trajectory
 
     report = cast(dict[str, Any], analyze_goppi_trajectory(*_documents()))
     report["trust_scope"].update(

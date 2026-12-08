@@ -13,12 +13,12 @@ from _inspection_cases import case, update
 from _inspection_cases import inspection_contracts as inspection_contracts
 from _repo_paths import repo_root
 from jsonschema import Draft202012Validator
-from underwrite_core.canonical import content_digest, digest_bytes
+from mapae_core.canonical import content_digest, digest_bytes
 
-from underwrite.instrument.ingest import inspection
-from underwrite.instrument.ingest import schema as schemas
-from underwrite.instrument.ingest.application import packaged_ingestor
-from underwrite.instrument.ingest.project import Source
+from mapae.instrument.ingest import inspection
+from mapae.instrument.ingest import schema as schemas
+from mapae.instrument.ingest.application import packaged_ingestor
+from mapae.instrument.ingest.project import Source
 
 INVOCATION_EXIT = 2
 ROOT = repo_root(Path(__file__).resolve())
@@ -541,6 +541,7 @@ def test_unknown_source_never_opens_artifact_even_when_file_exists(
         ("missing", "INVALID_INSPECTION_SCHEMA"),
         ("malformed", "INVALID_INSPECTION_SCHEMA"),
         ("wrong-id", "WRONG_INSPECTION_CONTRACT"),
+        ("former-id", "WRONG_INSPECTION_CONTRACT"),
         ("metaschema", "INVALID_INSPECTION_SCHEMA"),
         ("remote", "NON_LOCAL_SCHEMA_REFERENCE"),
         ("nested", "NESTED_SCHEMA_RESOURCE"),
@@ -561,6 +562,7 @@ def test_case_schema_failure_never_uses_cwd_or_echoes_exception(
     document = json.loads((ROOT / "contracts/artifact_case.v1.schema.json").read_bytes())
     edits = {
         "wrong-id": {"$id": "urn:secret"},
+        "former-id": {"$id": "urn:underwrite:contract:artifact_case.v1"},
         "metaschema": {"type": "secret"},
         "remote": {"$ref": "https://secret.invalid"},
         "nested": {"$defs": {"secret": {"$id": "urn:secret"}}},
@@ -578,7 +580,7 @@ def test_case_schema_failure_never_uses_cwd_or_echoes_exception(
     monkeypatch.chdir(tmp_path)
 
     def package_root(name: str) -> Path:
-        assert name == "underwrite"
+        assert name == "mapae"
         return trusted
 
     monkeypatch.setattr(schemas, "files", package_root)

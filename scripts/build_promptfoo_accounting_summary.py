@@ -8,7 +8,7 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any, cast
 
-from underwrite.instrument.evidence.promptfoo_compat import ACTION_BY_FINDING
+from mapae.instrument.evidence.promptfoo_compat import ACTION_BY_FINDING
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "contracts/promptfoo_accounting_actions.v1.schema.json"
@@ -30,7 +30,7 @@ def build_schema() -> dict[str, Any]:
         raise ValueError("PROMPTFOO_FINDING_CODES_CHANGED")
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "urn:underwrite:contract:promptfoo_accounting_summary.v1",
+        "$id": "urn:mapae:contract:promptfoo_accounting_summary.v1",
         "title": "promptfoo_accounting_summary.v1",
         "description": (
             "Content-minimized Promptfoo row-count accounting with owner action codes. "

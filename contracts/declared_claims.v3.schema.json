@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:declared_claims.v3",
+  "$id": "urn:mapae:contract:declared_claims.v3",
   "title": "declared_claims.v3",
   "description": "Digest-bound claims required for each declared basis. Each claim binds an aggregate read subject and measurement-policy digest. Only the selected basis binds reads. Sealing does not prove when claims were written. The author supplies salt and confirmation fraction; selection cases assigned to confirmation are refused.",
   "type": "object",

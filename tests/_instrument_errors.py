@@ -1,17 +1,17 @@
 """Expected diagnostic examples shared across library and CLI boundary tests."""
 
-from underwrite.instrument.ingest.application import UsageError
-from underwrite.instrument.ingest.codecs.deepeval import DeepevalPayloadError
-from underwrite.instrument.ingest.codecs.evidence_bundle import EvidenceBundlePayloadError
-from underwrite.instrument.ingest.codecs.inspect import InspectPayloadError
-from underwrite.instrument.ingest.codecs.langfuse import LangfusePayloadError
-from underwrite.instrument.ingest.codecs.openinference import OpenInferencePayloadError
-from underwrite.instrument.ingest.codecs.otlp_json import OtlpJsonPayloadError
-from underwrite.instrument.ingest.codecs.promptfoo import PromptfooPayloadError
-from underwrite.instrument.ingest.formats import CodecConfigurationError
-from underwrite.instrument.ingest.project import ProjectionError, SourceError
-from underwrite.instrument.ingest.schema import ObservationValidationError, SchemaConfigurationError
-from underwrite.instrument.ingest.transport import DecodeError, TransportError, UnsupportedFormat
+from mapae.instrument.ingest.application import UsageError
+from mapae.instrument.ingest.codecs.deepeval import DeepevalPayloadError
+from mapae.instrument.ingest.codecs.evidence_bundle import EvidenceBundlePayloadError
+from mapae.instrument.ingest.codecs.inspect import InspectPayloadError
+from mapae.instrument.ingest.codecs.langfuse import LangfusePayloadError
+from mapae.instrument.ingest.codecs.openinference import OpenInferencePayloadError
+from mapae.instrument.ingest.codecs.otlp_json import OtlpJsonPayloadError
+from mapae.instrument.ingest.codecs.promptfoo import PromptfooPayloadError
+from mapae.instrument.ingest.formats import CodecConfigurationError
+from mapae.instrument.ingest.project import ProjectionError, SourceError
+from mapae.instrument.ingest.schema import ObservationValidationError, SchemaConfigurationError
+from mapae.instrument.ingest.transport import DecodeError, TransportError, UnsupportedFormat
 
 ERROR_CASES: list[tuple[Exception, str, str, int]] = [
     (UsageError("INVALID_ARGUMENTS_SEE_HELP"), "USAGE_ERROR", "INVALID_ARGUMENTS_SEE_HELP", 2),

@@ -8,7 +8,7 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any, cast
 
-from underwrite.cli.audit_deepeval import TRACE_SUMMARY_LINKABILITY
+from mapae.cli.audit_deepeval import TRACE_SUMMARY_LINKABILITY
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "contracts/deepeval_trace_index.v2.schema.json"
@@ -46,7 +46,7 @@ def build_schema() -> dict[str, Any]:
     required.extend(("view", "detail_state"))
     return {
         "$schema": full["$schema"],
-        "$id": "urn:underwrite:contract:deepeval_trace_summary.v1",
+        "$id": "urn:mapae:contract:deepeval_trace_summary.v1",
         "title": "deepeval_trace_summary.v1",
         "description": (
             "Content-minimized source-claimed DeepEval trace and span populations. "

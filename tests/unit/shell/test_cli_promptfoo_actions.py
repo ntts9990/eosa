@@ -11,11 +11,11 @@ from typing import Any, cast
 import pytest
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
-from underwrite_core.canonical import digest_bytes
+from mapae_core.canonical import digest_bytes
 
-from underwrite.cli import main
-from underwrite.instrument.evidence.promptfoo_compat import ACTIONS_SCHEMA
-from underwrite.instrument.ingest.accounting import (
+from mapae.cli import main
+from mapae.instrument.evidence.promptfoo_compat import ACTIONS_SCHEMA
+from mapae.instrument.ingest.accounting import (
     audit_promptfoo_actions_bytes,
     audit_promptfoo_actions_file,
     audit_promptfoo_file,
@@ -50,7 +50,7 @@ def test_actions_view_is_a_checked_projection_of_the_same_selected_bytes(
     assert report["next_actions"] == ["RECONCILE_SOURCE_DECLARED_COUNTS"]
     assert report["declared_relation"] == "inconsistent"
     assert report["source"]["claims_verified"] is False
-    resource = files("underwrite").joinpath("_contracts", ACTIONS_SCHEMA + ".schema.json")
+    resource = files("mapae").joinpath("_contracts", ACTIONS_SCHEMA + ".schema.json")
     schema = json.loads(resource.read_bytes())
     Draft202012Validator(schema).validate(report)  # pyright: ignore[reportUnknownMemberType]
     for actions in ([], ["INSPECT_SOURCE_FLAG_DISAGREEMENTS"], ["PRIVATE_ACTION"]):
@@ -104,7 +104,7 @@ def test_action_view_preserves_typed_refusal_and_default_contract(
 def test_actions_file_reads_once_and_unknown_view_refuses_before_read(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from underwrite.instrument.ingest import accounting as adapter
+    from mapae.instrument.ingest import accounting as adapter
 
     source = tmp_path / "source.json"
     source.write_bytes(MISMATCH.read_bytes())
@@ -127,7 +127,7 @@ def test_actions_file_reads_once_and_unknown_view_refuses_before_read(
 
 
 def test_actions_view_is_discoverable_in_capabilities() -> None:
-    from underwrite.cli.capabilities import report
+    from mapae.cli.capabilities import report
 
     commands = cast(list[dict[str, Any]], report(main.COMMAND_DESCRIPTORS)["commands"])
     command = next(item for item in commands if item["command"] == "audit-promptfoo")

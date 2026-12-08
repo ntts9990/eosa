@@ -9,12 +9,12 @@ from typing import cast
 import pytest
 from _external_formats import EXTERNAL_CAPTURES, ingestor
 from _repo_paths import repo_root
-from underwrite_core.canonical import digest_bytes
+from mapae_core.canonical import digest_bytes
 
-from underwrite.instrument.ingest import formats
-from underwrite.instrument.ingest.application import DEFAULT_MAX_BYTES
-from underwrite.instrument.ingest.project import Source
-from underwrite.instrument.ingest.transport import Ingestor, UnsupportedFormat
+from mapae.instrument.ingest import formats
+from mapae.instrument.ingest.application import DEFAULT_MAX_BYTES
+from mapae.instrument.ingest.project import Source
+from mapae.instrument.ingest.transport import Ingestor, UnsupportedFormat
 
 ROOT = repo_root(Path(__file__))
 MANIFEST = ROOT / "fixtures/golden/external/manifest.json"

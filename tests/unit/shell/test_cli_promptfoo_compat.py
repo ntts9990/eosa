@@ -8,22 +8,22 @@ from typing import Any, cast
 
 import pytest
 from _repo_paths import repo_root
-from underwrite_core.canonical import canonical_bytes, digest_bytes
+from mapae_core.canonical import canonical_bytes, digest_bytes
 
-from underwrite.cli import record_capture
-from underwrite.cli import record_promptfoo as record_command
-from underwrite.cli.evidence import run_cli
-from underwrite.cli.main import main
-from underwrite.instrument.evidence.promptfoo_compat import (
+from mapae.cli import record_capture
+from mapae.cli import record_promptfoo as record_command
+from mapae.cli.evidence import run_cli
+from mapae.cli.main import main
+from mapae.instrument.evidence.promptfoo_compat import (
     ACCOUNTING_SCHEMA,
     ROW_INDEX_SCHEMA,
     SUMMARY_VERSION,
 )
-from underwrite.instrument.ingest import accounting as adapter
-from underwrite.instrument.ingest.application import DEFAULT_MAX_DEPTH
-from underwrite.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
-from underwrite.service import records
-from underwrite.service.records import read_record, read_record_file, verify_record
+from mapae.instrument.ingest import accounting as adapter
+from mapae.instrument.ingest.application import DEFAULT_MAX_DEPTH
+from mapae.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
+from mapae.service import records
+from mapae.service.records import read_record, read_record_file, verify_record
 
 ROOT = repo_root(Path(__file__).resolve())
 FIXTURES = ROOT / "fixtures/golden/external"
@@ -220,7 +220,7 @@ def test_auto_decoder_depth_uses_shared_finite_diagnostic(
 def test_auto_direct_output_limit_is_atomic(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    from underwrite.cli import audit_promptfoo
+    from mapae.cli import audit_promptfoo
 
     code = run_cli(
         "audit-promptfoo",

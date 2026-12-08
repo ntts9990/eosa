@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:acceptance_decision.v3",
+  "$id": "urn:mapae:contract:acceptance_decision.v3",
   "title": "acceptance_decision.v3",
   "description": "One candidate's digest-bound acceptance classification and projected lifecycle. Human review is always required, merge_authorized and basis_verified stay false. Each required claim carries its supplied read summary or null when absent. Limitations disclose unchecked properties. Selection records the author-declared split. Thresholds belong to the measurement policy and reads, not this decision.",
   "type": "object",

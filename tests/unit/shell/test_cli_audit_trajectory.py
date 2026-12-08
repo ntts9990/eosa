@@ -11,13 +11,13 @@ import pytest
 from _repo_paths import repo_root
 from drivers.goppi_trajectory_verifier_stub import verifier_response
 
-from underwrite.cli import audit_trajectory
-from underwrite.cli import evidence as cli_evidence
-from underwrite.cli.main import main
-from underwrite.instrument.ingest import goppi_trajectory as ingest
-from underwrite.instrument.ingest.goppi_trajectory import audit_goppi_trajectory
-from underwrite.instrument.ingest.goppi_verifier import VerifierError
-from underwrite.instrument.ingest.schema import SchemaConfigurationError
+from mapae.cli import audit_trajectory
+from mapae.cli import evidence as cli_evidence
+from mapae.cli.main import main
+from mapae.instrument.ingest import goppi_trajectory as ingest
+from mapae.instrument.ingest.goppi_trajectory import audit_goppi_trajectory
+from mapae.instrument.ingest.goppi_verifier import VerifierError
+from mapae.instrument.ingest.schema import SchemaConfigurationError
 
 EXCHANGE = repo_root(Path(__file__).resolve()) / "fixtures/conformance/goppi-trajectory/exchange"
 V2_FIXTURE = (

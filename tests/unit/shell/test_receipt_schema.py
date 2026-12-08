@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
-from underwrite_core.receipt import Artifact, Ladder, Limitations, build_statement
+from mapae_core.receipt import Artifact, Ladder, Limitations, build_statement
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SCHEMA_PATH = REPO_ROOT / "contracts" / "receipt.v1.schema.json"

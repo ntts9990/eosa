@@ -7,7 +7,7 @@ import os
 import stat
 from pathlib import Path, PurePosixPath
 
-from underwrite._fileio import TransportError, read_descriptor
+from mapae._fileio import TransportError, read_descriptor
 
 MAX_RELATIVE_PATH_BYTES = 4096
 MAX_COMPONENT_BYTES = 255

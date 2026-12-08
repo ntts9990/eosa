@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:receipt.v1",
+  "$id": "urn:mapae:contract:receipt.v1",
   "title": "receipt.v1",
-  "description": "in-toto Statement v1 execution receipt. subject binds to sha256 content digests (bare hex, in-toto ResourceDescriptor shape); predicate.limitations is the mandatory honesty block (signature_verification, raw_included, ledger_anchored, evaluator ladder) that keeps a not-yet-verified property from reading as a silent pass. Produced by underwrite_core.receipt.build_statement.",
+  "description": "in-toto Statement v1 execution receipt. subject binds to sha256 content digests (bare hex, in-toto ResourceDescriptor shape); predicate.limitations is the mandatory honesty block (signature_verification, raw_included, ledger_anchored, evaluator ladder) that keeps a not-yet-verified property from reading as a silent pass. Produced by mapae_core.receipt.build_statement.",
   "type": "object",
   "required": [
     "_type",
@@ -26,7 +26,7 @@
       "type": "string",
       "format": "uri",
       "minLength": 1,
-      "description": "Org-namespaced predicate URI (underwrite_core.receipt.PREDICATE_TYPE); not pinned to a const here so the URI can change without a schema break."
+      "description": "Org-namespaced predicate URI (mapae_core.receipt.PREDICATE_TYPE); not pinned to a const here so the URI can change without a schema break."
     },
     "predicate": {
       "$ref": "#/$defs/predicate"
@@ -40,7 +40,7 @@
     },
     "sha256_digest": {
       "type": "string",
-      "description": "Full 'sha256:<hex>' digest (underwrite_core.canonical.content_digest output shape).",
+      "description": "Full 'sha256:<hex>' digest (mapae_core.canonical.content_digest output shape).",
       "pattern": "^sha256:[0-9a-f]{64}$"
     },
     "subject": {

@@ -14,14 +14,14 @@ import pytest
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
 
-from underwrite.cli.evidence import EvidenceError
-from underwrite.cli.record_capture import saved_record
-from underwrite.cli.record_deepeval import AUTO_TRACE_RECORD_SCHEMA as TRACE_RECORD_SCHEMA
-from underwrite.cli.record_deepeval import COMMAND
-from underwrite.cli.records import record_error_payload
-from underwrite.instrument.evidence.deepeval_compat import TRACE_SCHEMA
-from underwrite.instrument.ingest.deepeval_trace import audit_deepeval_trace_bytes
-from underwrite.service.records import RecordError
+from mapae.cli.evidence import EvidenceError
+from mapae.cli.record_capture import saved_record
+from mapae.cli.record_deepeval import AUTO_TRACE_RECORD_SCHEMA as TRACE_RECORD_SCHEMA
+from mapae.cli.record_deepeval import COMMAND
+from mapae.cli.records import record_error_payload
+from mapae.instrument.evidence.deepeval_compat import TRACE_SCHEMA
+from mapae.instrument.ingest.deepeval_trace import audit_deepeval_trace_bytes
+from mapae.service.records import RecordError
 
 ROOT = Path(__file__).resolve().parents[2]
 NAME = f"{TRACE_RECORD_SCHEMA}.schema.json"
@@ -69,7 +69,7 @@ def test_generated_contract_is_current_packaged_and_keeps_ordinary_bytes() -> No
     )
     assert check.returncode == 0, check.stdout + check.stderr
     authored = ROOT / "contracts" / NAME
-    packaged = ROOT / "src/underwrite/_contracts" / NAME
+    packaged = ROOT / "src/mapae/_contracts" / NAME
     assert packaged.is_symlink()
     assert packaged.readlink() == Path("../../../contracts") / NAME
     assert packaged.read_bytes() == authored.read_bytes()

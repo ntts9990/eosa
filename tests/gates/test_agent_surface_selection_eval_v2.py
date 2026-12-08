@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from underwrite_core.canonical import canonical_bytes, digest_bytes
+from mapae_core.canonical import canonical_bytes, digest_bytes
 
 from scripts import evaluate_agent_surface as historical
 from scripts import evaluate_agent_surface_v2 as evaluation

@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import pytest
 from jsonschema import Draft202012Validator
-from underwrite_core.canonical import CanonicalizationError, canonical_bytes
+from mapae_core.canonical import CanonicalizationError, canonical_bytes
 
-from underwrite.cli.evidence import EvidenceError
-from underwrite.cli.record_capture import analysis_record_file
+from mapae.cli.evidence import EvidenceError
+from mapae.cli.record_capture import analysis_record_file
 
 RESULT = Draft202012Validator({"properties": {"kind": {"const": "result"}}, "required": ["kind"]})
 ERROR = Draft202012Validator({"properties": {"kind": {"const": "error"}}, "required": ["kind"]})

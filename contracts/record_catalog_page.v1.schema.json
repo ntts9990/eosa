@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:record_catalog_page.v1",
+  "$id": "urn:mapae:contract:record_catalog_page.v1",
   "title": "record_catalog_page.v1",
   "description": "One bounded observation of a local record catalog. Continuations bind to the observed digest; this is neither a transactional snapshot nor file verification.",
   "type": "object",

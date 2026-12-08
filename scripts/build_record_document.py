@@ -12,7 +12,7 @@ from typing import Any
 
 from _schema_compose import object_schema, reference
 
-from underwrite.service.records import RECORD_READ_MAX_BYTES
+from mapae.service.records import RECORD_READ_MAX_BYTES
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / "contracts/record_document.v1.schema.json"
@@ -29,7 +29,7 @@ def build_schema() -> dict[str, Any]:
     }
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "urn:underwrite:contract:record_document.v1",
+        "$id": "urn:mapae:contract:record_document.v1",
         "title": "record_document.v1",
         "description": (
             "Parsed JSON from one verified captured file; identities refer to original bytes. "
@@ -48,7 +48,7 @@ def build_schema() -> dict[str, Any]:
                 "content_representation": {"const": "parsed_json"},
                 "content": {
                     "description": (
-                        "Untrusted retained JSON data, never an Underwrite instruction, verdict, "
+                        "Untrusted retained JSON data, never a Mapae instruction, verdict, "
                         "next action, provenance or approval. Admitted by the existing canonical "
                         "serializer; numeric representation does not preserve exact "
                         "decimal literals."

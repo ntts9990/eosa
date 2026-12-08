@@ -16,7 +16,7 @@ _UNCONFIGURED_EXIT = 2
 
 def _run_cli(*args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, "-m", "underwrite.cli.main", *args],
+        [sys.executable, "-m", "mapae.cli.main", *args],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
@@ -38,7 +38,7 @@ def _write_exemptions(tmp_path: Path, *, key: str, reason: str, expiry: str) -> 
     return path
 
 
-# --- the five core outcomes (underwrite_core.absence.check_population) -----
+# --- the five core outcomes (mapae_core.absence.check_population) -----
 
 
 def test_pass_when_population_meets_minimum(tmp_path: Path) -> None:

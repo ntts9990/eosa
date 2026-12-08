@@ -9,9 +9,9 @@ from typing import cast
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
-from underwrite_core.boundary import scan_strings
+from mapae_core.boundary import scan_strings
 
-from underwrite.instrument.evidence.controlled import (
+from mapae.instrument.evidence.controlled import (
     AuditReason,
     ConditionDelta,
     ConditionIssue,

@@ -1,7 +1,7 @@
 # Contributing
 
 Bug reports, documentation improvements, and pull requests are welcome. For a bug,
-include a small reproducible example, your Python and underwrite versions, the
+include a small reproducible example, your Python and mapae versions, the
 command you ran, and the result you expected. Remove credentials and private data
 from examples. Report security vulnerabilities using [SECURITY.md](SECURITY.md).
 
@@ -59,12 +59,12 @@ reused. Standard GitHub-hosted runner compute for public repositories is current
 free; larger runners and storage have separate billing rules. See
 [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions).
 
-Codex and Claude Code can discover the shared `underwrite-preflight` skill through
+Codex and Claude Code can discover the shared `mapae-preflight` skill through
 their repository skill directories. Its single source is
-[SKILL.md](.codex/skills/underwrite-preflight/SKILL.md); `AGENTS.md` makes it the
+[SKILL.md](.codex/skills/mapae-preflight/SKILL.md); `AGENTS.md` makes it the
 default completion workflow and `CLAUDE.md` points to those same instructions.
 
-Tests cover both the application and `packages/underwrite-core`. Keep pure modules
+Tests cover both the application and `packages/mapae-core`. Keep pure modules
 free of application dependencies and filesystem, network, or clock effects.
 See [AGENTS.md](AGENTS.md) for repository layout and technical constraints.
 
@@ -73,7 +73,7 @@ See [AGENTS.md](AGENTS.md) for repository layout and technical constraints.
 Normal intake should interpret supported format families without asking users to
 choose producer package versions. Keep exact version/profile options for legacy
 reproduction. Distinguish a file's declared producer version (or unknown) from
-Underwrite's reader policy; structural compatibility does not identify or
+Mapae's reader policy; structural compatibility does not identify or
 authenticate the producer. A compatible release string alone is not an admission
 gate, and accepting its shape does not certify an untested release.
 
@@ -92,7 +92,7 @@ installable. The public Goppi npm `0.0.1` does not include the native paired-exp
 commands; use a compatible accepted Goppi source build when checking this path.
 Build the Goppi tarball from an isolated copy of an accepted source commit with
 its declared Node/pnpm toolchain (`pnpm pack`); `uv build --all-packages --wheel
---out-dir output/underwrite-dist` builds both Underwrite wheels. A compatible
+--out-dir output/mapae-dist` builds both Mapae wheels. A compatible
 `npm` CLI must be on `PATH`; the checker launches it with the explicit Node 24
 binary supplied below. Then run local installed-pair acceptance:
 
@@ -100,8 +100,8 @@ binary supplied below. Then run local installed-pair acceptance:
 uv run --frozen --no-sync python scripts/check_goppi_installed_pair.py \
   --goppi-tarball /absolute/path/to/goppi.tgz \
   --goppi-tarball-sha256 sha256:EXPECTED_TARBALL_DIGEST \
-  --underwrite-wheel /absolute/path/to/underwrite.whl \
-  --underwrite-core-wheel /absolute/path/to/underwrite_core.whl \
+  --mapae-wheel /absolute/path/to/mapae.whl \
+  --mapae-core-wheel /absolute/path/to/mapae_core.whl \
   --node /absolute/path/to/node-24 \
   --report output/goppi-installed-pair.json
 ```
@@ -129,19 +129,19 @@ authentication, real-provider performance, or permission to merge. Run it for Go
 release preparation, not as a scheduled or everyday CI dependency. Before changing
 how a Goppi contract, fixture pin, or verifier output is consumed, tell the Goppi
 maintainers and agree on the integration order. The normal
-Underwrite preflight remains mandatory for changed code and documentation.
+Mapae preflight remains mandatory for changed code and documentation.
 
 ## Implementation owners
 
 The optional workspace policy loaded by AGENTS.md owns shared development and
-quality criteria for goppi and underwrite. This table maps those criteria to
-underwrite's implementation; it does not copy the shared policy or introduce
+quality criteria for goppi and mapae. This table maps those criteria to
+mapae's implementation; it does not copy the shared policy or introduce
 another gate. Standalone contributors use this guide and AGENTS.md without a
 sibling checkout. Keep the observable contract stable during refactoring and
 record why a genuinely different boundary needs a new implementation.
 
-Decide whether Underwrite should own a feature before assigning its module.
-Underwrite's distinctive result is comparable, missingness-aware evidence and
+Decide whether Mapae should own a feature before assigning its module.
+Mapae's distinctive result is comparable, missingness-aware evidence and
 the next verification task across producer formats. It may own a domain
 measurement when that meaning and evidence boundary are its distinctive work;
 it does not need to own every statistic or every useful agent feature. A producer
@@ -150,15 +150,15 @@ export, proposals, and controlled reruns. The calling agent can write narrative,
 label hypotheses, and prepare a patch through the producer's review path.
 
 For a proposed integration, record the user's concrete task, the producer-owned
-artifact/operation, and the smallest handoff that lets Underwrite check it.
-Underwrite still validates bounded input and selected raw-byte identity. It checks
+artifact/operation, and the smallest handoff that lets Mapae check it.
+Mapae still validates bounded input and selected raw-byte identity. It checks
 manifest bindings, cross-references, roster and coverage when the chosen contract
 declares them, and owns the meaning of its comparison. Producer-native verification
 stays a source claim. Independently reperforming a calculation can establish
 calculation agreement, not authenticate producer execution or the truth of
 source claims.
 If that narrow handoff cannot deliver the result, explain the
-observed gap before adding an Underwrite implementation; compare user steps,
+observed gap before adding a Mapae implementation; compare user steps,
 semantic correctness, maintenance cost, and measured result, not code volume.
 For example, ask goppi to export its already bound case trace and verifier facts
 before porting its digest and sort rules to Python. A version-specific local
@@ -262,13 +262,10 @@ increase. Publish only after explicit release authorization. Prepare and verify
 the changes through the protected PR flow before dispatching `Publish PyPI` on
 `main`.
 
-The workflow defaults to an application-only release (`publish_core: false`).
-It keeps full checks of both local packages and additionally installs the exact
-candidate application with a core resolved from PyPI. A missing or incompatible
-published core blocks that path. Select `publish_core: true` only for an explicitly
-approved core release; its successful upload precedes the application upload.
-Do not increment core merely to match the app, ignore a failed core upload, or
-re-upload changed bytes under an existing version. Identical source code can
+The application requires `mapae-core` of its own version, so both packages share
+one version and every `mapae` release publishes both after full checks; the core
+upload must succeed before the application upload. Do not ignore a failed core
+upload or re-upload changed bytes under an existing version. Identical source code can
 produce different archive hashes when rebuilt.
 
 After publication, verify registry file identities and a fresh installation of

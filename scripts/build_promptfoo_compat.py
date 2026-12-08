@@ -10,17 +10,17 @@ from typing import Any, cast
 
 from _record_schema import build_record_schema
 from _schema_compose import object_schema
-from underwrite_core.canonical import SAFE_INT_MAX
+from mapae_core.canonical import SAFE_INT_MAX
 
-from underwrite.cli.record_promptfoo import AUTO_RECORD_SCHEMA, COMMAND
-from underwrite.instrument.evidence.accounting import (
+from mapae.cli.record_promptfoo import AUTO_RECORD_SCHEMA, COMMAND
+from mapae.instrument.evidence.accounting import (
     CATEGORIES,
     REASON_ASSERT,
     REASON_ERROR,
     REASON_NONE,
     ROW_LIMIT,
 )
-from underwrite.instrument.evidence.promptfoo_compat import (
+from mapae.instrument.evidence.promptfoo_compat import (
     ACCOUNTING_SCHEMA,
     ACTION_BY_FINDING,
     ACTIONS_SCHEMA,
@@ -98,7 +98,7 @@ def _rows() -> dict[str, Any]:
         }
     )
     row["description"] = (
-        "Category is underwrite's source-flag accounting class, not a verified task outcome. "
+        "Category is mapae's source-flag accounting class, not a verified task outcome. "
         "Null grading_pass covers both absent and explicit-null gradingResult."
     )
     row["allOf"] = [
@@ -154,7 +154,7 @@ def _base(
 ) -> dict[str, Any]:
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "urn:underwrite:contract:" + name,
+        "$id": "urn:mapae:contract:" + name,
         "title": name,
         "description": description,
         **object_schema(properties),

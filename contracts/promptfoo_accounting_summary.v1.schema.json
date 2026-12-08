@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:promptfoo_accounting_summary.v1",
+  "$id": "urn:mapae:contract:promptfoo_accounting_summary.v1",
   "title": "promptfoo_accounting_summary.v1",
   "description": "Content-minimized Promptfoo row-count accounting with owner action codes. Finding coordinates and source text are omitted.",
   "type": "object",

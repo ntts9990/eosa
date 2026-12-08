@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:common_result_inspection.v3",
+  "$id": "urn:mapae:contract:common_result_inspection.v3",
   "title": "common_result_inspection.v3",
   "description": "Content-minimized structural screening of the exact selected common-result input; source claims and verification references remain unchecked.",
   "type": "object",

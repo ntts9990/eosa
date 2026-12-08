@@ -5,9 +5,9 @@ from __future__ import annotations
 import math
 
 import pytest
-from underwrite_core.canonical import SAFE_INT_MAX
+from mapae_core.canonical import SAFE_INT_MAX
 
-from underwrite.instrument.evidence.accounting import (
+from mapae.instrument.evidence.accounting import (
     ROW_LIMIT,
     AccountingError,
     audit_promptfoo,

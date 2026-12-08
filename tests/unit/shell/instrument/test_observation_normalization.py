@@ -9,11 +9,11 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from underwrite_core.canonical import SAFE_INT_MAX, canonical_bytes, content_digest, digest_bytes
+from mapae_core.canonical import SAFE_INT_MAX, canonical_bytes, content_digest, digest_bytes
 
-from underwrite.cli.main import main
-from underwrite.instrument.ingest.application import packaged_ingestor
-from underwrite.instrument.ingest.project import Projection, ProjectionError, Source, project
+from mapae.cli.main import main
+from mapae.instrument.ingest.application import packaged_ingestor
+from mapae.instrument.ingest.project import Projection, ProjectionError, Source, project
 
 ROOT = Path(__file__).resolve().parents[4]
 SOURCE = Source("deepeval.test-run", "4.1.1", None)

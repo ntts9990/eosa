@@ -12,12 +12,12 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError, ValidationError
-from underwrite_core.canonical import SAFE_INT_MAX, canonical_bytes, content_digest, digest_bytes
+from mapae_core.canonical import SAFE_INT_MAX, canonical_bytes, content_digest, digest_bytes
 
-from underwrite.instrument.ingest import project
-from underwrite.instrument.ingest.project import Projection, ProjectionError, Source, SourceError
-from underwrite.instrument.ingest.schema import ObservationValidationError, SchemaConfigurationError
-from underwrite.instrument.ingest.transport import (
+from mapae.instrument.ingest import project
+from mapae.instrument.ingest.project import Projection, ProjectionError, Source, SourceError
+from mapae.instrument.ingest.schema import ObservationValidationError, SchemaConfigurationError
+from mapae.instrument.ingest.transport import (
     DecodeError,
     Ingestor,
     TransportError,
@@ -509,6 +509,33 @@ def test_invalid_projected_kind_is_rejected_by_actual_schema() -> None:
     assert error.value.args == ("INVALID_OBSERVATION",)
     assert isinstance(error.value.__cause__, ValidationError)
     assert list(error.value.__cause__.path) == ["kind"]
+
+
+@pytest.mark.parametrize(
+    "identifier",
+    [
+        "urn:underwrite:contract:observation.v1",
+        "urn:mapae:contract:observation.v2",
+        7,
+        None,
+        True,
+        ["urn:mapae:contract:observation.v1"],
+        {"urn:mapae:contract:observation.v1": True},
+    ],
+)
+def test_schema_with_another_identifier_is_a_configuration_error(
+    tmp_path: Path, identifier: object
+) -> None:
+    """Only the exact current ID is accepted; other values, of any type, are refused."""
+    schema = json.loads(SCHEMA.read_bytes())
+    assert schema["$id"] == "urn:mapae:contract:observation.v1"
+    schema["$id"] = identifier
+    path = tmp_path / "schema.json"
+    path.write_text(json.dumps(schema), encoding="utf-8")
+    with pytest.raises(SchemaConfigurationError) as error:
+        Ingestor(path, {}, max_bytes=32, max_depth=8)
+    assert error.value.args == ("WRONG_OBSERVATION_CONTRACT",)
+    assert error.value.__cause__ is None
 
 
 @pytest.mark.parametrize(

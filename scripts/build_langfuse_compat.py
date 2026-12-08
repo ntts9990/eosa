@@ -20,13 +20,13 @@ else:
     from build_langfuse_record import build_auto_schema, build_row_schema
     from build_langfuse_record import build_score_source_schema as build_score_source_record_schema
 
-from underwrite.cli.record_langfuse import (
+from mapae.cli.record_langfuse import (
     AUTO_RECORD_SCHEMA,
     ROW_RECORD_SCHEMA,
     SCORE_SOURCE_RECORD_SCHEMA,
 )
-from underwrite.instrument.evidence.langfuse_accounting import MAX_SCORES
-from underwrite.instrument.evidence.langfuse_compat import (
+from mapae.instrument.evidence.langfuse_accounting import MAX_SCORES
+from mapae.instrument.evidence.langfuse_compat import (
     ACCOUNTING_SCHEMA,
     BLOB_READER,
     CLI_READER,
@@ -48,11 +48,11 @@ def _view(
 ) -> dict[str, Any]:
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "urn:underwrite:contract:" + name,
+        "$id": "urn:mapae:contract:" + name,
         "title": name,
         "description": (
             "Selected Langfuse array/blob or CLI-list rows; producer version and source windows "
-            "remain unknown. The reader family is an Underwrite policy, not origin proof."
+            "remain unknown. The reader family is a Mapae policy, not origin proof."
         ),
         "if": {
             "properties": {"reader_profile": {"const": BLOB_READER}},
@@ -102,7 +102,7 @@ def build_score_source_schema() -> dict[str, Any]:
     report.update(
         {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "$id": "urn:underwrite:contract:" + SCORE_SOURCE_SCHEMA,
+            "$id": "urn:mapae:contract:" + SCORE_SOURCE_SCHEMA,
             "title": SCORE_SOURCE_SCHEMA,
             "description": (
                 "Aggregate score source classes in independently selected Langfuse files. "

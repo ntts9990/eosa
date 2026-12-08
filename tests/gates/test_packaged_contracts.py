@@ -18,9 +18,9 @@ from _repo_paths import repo_root
 from readme_renderer.markdown import render
 
 ROOT = repo_root(Path(__file__).resolve())
-PACKAGED = Path("src/underwrite/_contracts")
+PACKAGED = Path("src/mapae/_contracts")
 OWNERS = Path("contracts")
-WHEEL_DIR = "underwrite/_contracts/"
+WHEEL_DIR = "mapae/_contracts/"
 
 
 def population(root: Path) -> list[str]:
@@ -201,8 +201,8 @@ def distributions(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 @pytest.fixture(scope="session")
 def built(distributions: Path) -> tuple[Path, Path]:
-    wheels = list(distributions.glob("underwrite-*.whl"))
-    sdists = list(distributions.glob("underwrite-*.tar.gz"))
+    wheels = list(distributions.glob("mapae-*.whl"))
+    sdists = list(distributions.glob("mapae-*.tar.gz"))
     assert len(wheels) == len(sdists) == 1
     return wheels[0], sdists[0]
 
@@ -211,7 +211,7 @@ def check_shipping_members(shipped: set[str], allowed: set[str]) -> None:
     assert shipped <= allowed, f"UNEXPECTED_DISTRIBUTION_FILES: {sorted(shipped - allowed)}"
 
 
-@pytest.mark.parametrize("project_root", [Path("."), Path("packages/underwrite-core")])
+@pytest.mark.parametrize("project_root", [Path("."), Path("packages/mapae-core")])
 def test_distributions_ship_only_runtime_build_and_legal_files(
     distributions: Path, project_root: Path
 ) -> None:
@@ -225,7 +225,7 @@ def test_distributions_ship_only_runtime_build_and_legal_files(
     typed = f"{module}/py.typed"
     if (source / typed).is_file():
         runtime.add(typed)
-    schemas = population(ROOT) if module == "underwrite" else []
+    schemas = population(ROOT) if module == "mapae" else []
     runtime.update(f"{module}/_contracts/{name}" for name in schemas)
     archive_name = f"{project['name'].replace('-', '_')}-{project['version']}"
     metadata = f"{archive_name}.dist-info"
@@ -285,7 +285,7 @@ def test_wheel_ships_no_contract_outside_the_population(built: tuple[Path, Path]
 def test_app_wheel_and_sdist_keep_authored_core_requirement(built: tuple[Path, Path]) -> None:
     app = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
     requirement = next(
-        dependency for dependency in app["dependencies"] if dependency.startswith("underwrite-core")
+        dependency for dependency in app["dependencies"] if dependency.startswith("mapae-core")
     )
     for artifact in built:
         metadata = BytesParser().parsebytes(read_metadata_bytes(artifact))
@@ -294,7 +294,7 @@ def test_app_wheel_and_sdist_keep_authored_core_requirement(built: tuple[Path, P
         assert requirement in dependencies
 
 
-@pytest.mark.parametrize("project_root", [Path("."), Path("packages/underwrite-core")])
+@pytest.mark.parametrize("project_root", [Path("."), Path("packages/mapae-core")])
 def test_built_readmes_are_authored_utf8_and_render_with_usable_links(
     distributions: Path, project_root: Path
 ) -> None:
@@ -311,9 +311,8 @@ def test_built_readmes_are_authored_utf8_and_render_with_usable_links(
         assert text.encode("utf-8") == authored, "README_METADATA_DIFFERS_FROM_SOURCE"
         _html, rendered = _rendered_readme(text)
         if project_root == Path("."):
-            assert any(
-                src.endswith("/assets/brand/underwrite-logo.png") for src in rendered.images
-            ), "README_LOGO_MISSING"
+            # The former name's logo is retired; no image may still carry that brand.
+            assert not any("underwrite" in src for src in rendered.images), "README_OLD_LOGO"
 
 
 def test_korean_readme_renders_unicode_and_links() -> None:
@@ -352,10 +351,10 @@ def test_rendered_readme_accepts_absolute_badge_and_unicode_fragment() -> None:
     html, rendered = _rendered_readme(
         "# 빠른 시작\n\n[이동](#빠른-시작)\n\n"
         "[![License](https://img.shields.io/badge/license-blue)]"
-        "(https://github.com/ntts9990/underwrite/blob/main/LICENSE)"
+        "(https://github.com/ntts9990/mapae/blob/main/LICENSE)"
     )
     assert "빠른 시작" in html
-    assert "https://github.com/ntts9990/underwrite/blob/main/LICENSE" in rendered.links
+    assert "https://github.com/ntts9990/mapae/blob/main/LICENSE" in rendered.links
 
 
 def _tree(tmp_path: Path, names: tuple[str, ...], includes: tuple[str, ...]) -> Path:
@@ -434,7 +433,7 @@ def test_archive_guards_reject_link_text_and_link_members(tmp_path: Path, fault:
     sdist = tmp_path / "negative.tar.gz"
     with tarfile.open(sdist, "w:gz") as archive:
         for path in (OWNERS / name, PACKAGED / name):
-            member = tarfile.TarInfo(f"underwrite-test/{path}")
+            member = tarfile.TarInfo(f"mapae-test/{path}")
             member.size = len(body)
             if fault == "symlink":
                 member.type = tarfile.SYMTYPE

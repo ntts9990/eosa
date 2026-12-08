@@ -8,11 +8,11 @@ from pathlib import Path
 
 import pytest
 
-from underwrite.instrument.ingest.goppi_p7_handoff import (
+from mapae.instrument.ingest.goppi_p7_handoff import (
     HandoffInputError,
     capture_goppi_p7_handoff,
 )
-from underwrite.instrument.ingest.local_capture import CapturePolicy
+from mapae.instrument.ingest.local_capture import CapturePolicy
 
 POLICY = CapturePolicy(58, 8 * 1024 * 1024, 128 * 1024 * 1024)
 
@@ -184,7 +184,7 @@ def test_full_synthetic_capture_is_read_once_and_detached(
 ) -> None:
     from drivers.goppi_p7_fixture import build_goppi_p7_fixture
 
-    from underwrite.instrument.ingest import local_capture
+    from mapae.instrument.ingest import local_capture
 
     fixture = build_goppi_p7_fixture()
     handoff = fixture.write(tmp_path)
@@ -215,7 +215,7 @@ def test_original_sensitive_pointer_rejected_before_open(
 ) -> None:
     from drivers.goppi_p7_fixture import build_goppi_p7_fixture
 
-    from underwrite.instrument.ingest import local_capture
+    from mapae.instrument.ingest import local_capture
 
     handoff = build_goppi_p7_fixture().write(tmp_path)
     path = tmp_path / "study/offline-verifier-regrade/private/source.json"
@@ -348,7 +348,7 @@ def test_completion_sensitive_pointer_rejected_before_open(
     monkeypatch: pytest.MonkeyPatch,
     pointer: str,
 ) -> None:
-    from underwrite.instrument.ingest import local_capture
+    from mapae.instrument.ingest import local_capture
 
     handoff = _write_mapping(tmp_path, completion=pointer)
     reads: list[str] = []
@@ -408,12 +408,12 @@ def test_caller_canceled_symlink_component_is_not_hidden_by_normalization(
 
 
 def test_capture_coherent_profile_maximum(tmp_path: Path) -> None:
-    from tests.drivers.goppi_p7_fixture import build_goppi_p7_fixture
-    from underwrite.instrument.evidence.goppi_p7_handoff import (
+    from mapae.instrument.evidence.goppi_p7_handoff import (
         MAX_CASES,
         MAX_SOURCE_FILES,
         verify_goppi_p7_mapping,
     )
+    from tests.drivers.goppi_p7_fixture import build_goppi_p7_fixture
 
     fixture = build_goppi_p7_fixture(((False, True),) * MAX_CASES, confirm_cases=MAX_CASES + 1)
     handoff = fixture.write(tmp_path)
@@ -427,8 +427,8 @@ def test_capture_coherent_profile_maximum(tmp_path: Path) -> None:
 
 
 def test_row_capacity_refuses_before_decoding_next_row(tmp_path: Path) -> None:
+    from mapae.instrument.evidence.goppi_p7_handoff import MAX_CASES, MAX_SOURCE_FILES
     from tests.drivers.goppi_p7_fixture import build_goppi_p7_fixture
-    from underwrite.instrument.evidence.goppi_p7_handoff import MAX_CASES, MAX_SOURCE_FILES
 
     fixture = build_goppi_p7_fixture(((False, True),) * MAX_CASES)
     handoff = fixture.write(tmp_path)
@@ -445,8 +445,8 @@ def test_row_capacity_refuses_before_decoding_next_row(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("axis", ["files", "count"])
 def test_receipt_capacity_rejected_before_entry_inspection(tmp_path: Path, axis: str) -> None:
+    from mapae.instrument.evidence.goppi_p7_handoff import MAX_RECEIPTS
     from tests.drivers.goppi_p7_fixture import build_goppi_p7_fixture
-    from underwrite.instrument.evidence.goppi_p7_handoff import MAX_RECEIPTS
 
     handoff = build_goppi_p7_fixture().write(tmp_path)
     path = tmp_path / "study/offline-verifier-regrade/private/protocol-receipts-manifest.json"

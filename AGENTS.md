@@ -1,6 +1,6 @@
 # Repository guidance
 
-underwrite is a local evidence CLI and Python library. Keep changes focused on
+mapae is a local evidence CLI and Python library. Keep changes focused on
 observable behavior and verify claims against tests and the implemented contracts.
 Build for coding agents working with local artifacts: a documented CLI and importable
 Python API, typed JSON results, and explicit next actions. Do not expand the product
@@ -28,7 +28,7 @@ defect or review finding to its failed invariant and owner before editing, fix
 every entry point sharing that cause at the owner, and keep refactoring continuous
 under the [structure program](docs/plan/STRUCTURE_PROGRAM.ko.md).
 
-Decide product ownership before implementation reuse. Underwrite's distinct work
+Decide product ownership before implementation reuse. Mapae's distinct work
 is cross-producer evidence meaning, comparability, missingness, and next
 verification tasks. Use producer owners for native execution, trace export,
 and proposals when they supply the needed boundary; see
@@ -58,18 +58,18 @@ Do not invent features or repeat checks merely to keep the loop busy; stop only
 on user direction, a genuine external blocker, or an evidence-backed finding that
 no meaningful authorized next task remains.
 
-- `packages/underwrite-core/src/underwrite_core`: dependency-free integrity primitives.
-- `src/underwrite/instrument/evidence`, `measurement`, `acceptance`, and `adjudication`:
-  pure logic using the standard library, `underwrite_core`, and the shared pure
+- `packages/mapae-core/src/mapae_core`: dependency-free integrity primitives.
+- `src/mapae/instrument/evidence`, `measurement`, `acceptance`, and `adjudication`:
+  pure logic using the standard library, `mapae_core`, and the shared pure
   measurement contracts; independent domain packages do not import each other.
-- `src/underwrite/measurement_contract`: shared pure semantic and read-binding
+- `src/mapae/measurement_contract`: shared pure semantic and read-binding
   contracts below the independent measurement and acceptance domains. It contains
   no statistical engine or I/O. See [ADR-020](docs/adr/ADR-020-shared-measurement-contract.md).
-- `src/underwrite/instrument/ingest`, `fleet`, `service`, and `cli`: effectful adapters.
-- `src/underwrite/_fileio.py`: shared effectful descriptor reading below the independent
+- `src/mapae/instrument/ingest`, `fleet`, `service`, and `cli`: effectful adapters.
+- `src/mapae/_fileio.py`: shared effectful descriptor reading below the independent
   shell adapters; pure code cannot import it. See [ADR-019](docs/adr/ADR-019-shared-descriptor-reader.md).
 - `contracts`: JSON Schema contracts; installed schemas must match these resources.
-- `tests` and `packages/underwrite-core/tests`: application and core tests.
+- `tests` and `packages/mapae-core/tests`: application and core tests.
 
 Preserve import boundaries in `.importlinter`, strict typing, and explicit unknown
 states. `not_measured`, `indeterminate`, and `abstained` have different meanings;
@@ -77,7 +77,7 @@ never turn missing evidence into a successful verdict. Treat source verdicts as
 source claims and content hashes as byte identity, not independent provenance.
 
 Before reporting a change complete, committing, or pushing, use the
-[underwrite-preflight skill](.codex/skills/underwrite-preflight/SKILL.md).
+[mapae-preflight skill](.codex/skills/mapae-preflight/SKILL.md).
 Run `uv run --frozen --no-sync python scripts/preflight.py` after the final edit;
 the runner owns local and CI check selection. Use `--mode full` for releases.
 Do not treat a plan, stale report, skipped check, or failed run as validation.

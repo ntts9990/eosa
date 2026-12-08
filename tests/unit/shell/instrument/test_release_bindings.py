@@ -4,8 +4,8 @@ from itertools import product
 
 import pytest
 
-from underwrite.instrument.ingest.project import Projection
-from underwrite.instrument.ingest.release_bindings import (
+from mapae.instrument.ingest.project import Projection
+from mapae.instrument.ingest.release_bindings import (
     FIELDS,
     PROFILES,
     binding_facts,

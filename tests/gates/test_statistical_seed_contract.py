@@ -9,7 +9,7 @@ from _random_policy import seed_violations
 from _repo_paths import repo_root
 
 ROOT = repo_root(Path(__file__).resolve())
-EVIDENCE = ROOT / "src/underwrite/instrument/evidence"
+EVIDENCE = ROOT / "src/mapae/instrument/evidence"
 
 
 def test_implemented_stochastic_evidence_has_explicit_local_rngs() -> None:

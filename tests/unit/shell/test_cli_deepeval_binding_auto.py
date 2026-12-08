@@ -8,15 +8,15 @@ from typing import Any, cast
 
 import pytest
 from _repo_paths import repo_root
-from underwrite_core.canonical import canonical_bytes, content_digest, digest_bytes
+from mapae_core.canonical import canonical_bytes, content_digest, digest_bytes
 
-from underwrite.cli import audit_deepeval, record_deepeval_bound
-from underwrite.cli.evidence import EvidenceError
-from underwrite.cli.main import main
-from underwrite.instrument.evidence.deepeval_compat import ACCOUNTING_SCHEMA
-from underwrite.instrument.ingest import deepeval_binding
-from underwrite.instrument.ingest.schema import SchemaConfigurationError
-from underwrite.service.records import read_record, read_record_file
+from mapae.cli import audit_deepeval, record_deepeval_bound
+from mapae.cli.evidence import EvidenceError
+from mapae.cli.main import main
+from mapae.instrument.evidence.deepeval_compat import ACCOUNTING_SCHEMA
+from mapae.instrument.ingest import deepeval_binding
+from mapae.instrument.ingest.schema import SchemaConfigurationError
+from mapae.service.records import read_record, read_record_file
 
 ROOT = repo_root(Path(__file__).resolve())
 SOURCE = ROOT / "fixtures/examples/deepeval-auto-4.3.1/ordinary.json"

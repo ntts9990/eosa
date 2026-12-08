@@ -12,8 +12,10 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from underwrite_core.canonical import canonical_bytes
+from mapae_core.canonical import canonical_bytes
 
+from mapae.cli.evidence import EvidenceError
+from mapae.service import records as record_service
 from scripts import evaluate_agent_surface_v2 as evaluation
 from scripts import verify_agent_surface_execution_v2 as binding
 from scripts._agent_surface_eval_fileio import read_relative
@@ -23,8 +25,6 @@ from tests.unit.shell.test_agent_surface_stdio import (
     INITIALIZED,
     _transcript,  # pyright: ignore[reportPrivateUsage]
 )
-from underwrite.cli.evidence import EvidenceError
-from underwrite.service import records as record_service
 
 
 def _sha(data: bytes) -> str:
@@ -410,7 +410,8 @@ def test_actual_local_record_document_response_binds_to_its_case(
             "jsonrpc": "2.0",
             "id": 3,
             "method": "tools/call",
-            "params": {"name": "underwrite_records_read_json", "arguments": arguments},
+            # The live server uses the renamed tool; the recorded wire keeps the frozen name.
+            "params": {"name": "mapae_records_read_json", "arguments": arguments},
         },
     )
     assert stderr == b""

@@ -13,8 +13,8 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from underwrite.measurement import calibration
-from underwrite.measurement.calibration import (
+from mapae.measurement import calibration
+from mapae.measurement.calibration import (
     MEASURED,
     NOT_MEASURED,
     REASON_BIN_BELOW_MIN_N,

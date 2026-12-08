@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:record_verification_summary.v1",
+  "$id": "urn:mapae:contract:record_verification_summary.v1",
   "title": "record_verification_summary.v1",
   "description": "Content-minimized stored-byte and direct-link integrity result. Finding coordinates are omitted; valid does not establish provenance or approval.",
   "type": "object",

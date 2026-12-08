@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:evidence_result.v2",
+  "$id": "urn:mapae:contract:evidence_result.v2",
   "title": "evidence_result.v2",
   "description": "Artifact-scoped descriptive evidence with separate producer-version claim, applied reader and owner-declaration byte identity; no decision authority.",
   "type": "object",

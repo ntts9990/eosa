@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:common_result_inspection_actions.v3",
+  "$id": "urn:mapae:contract:common_result_inspection_actions.v3",
   "title": "common_result_inspection_actions.v3",
   "description": "Content-minimized screening with source-declared action and semantic-binding histograms over the exact selected common-result input; no decision authority.",
   "type": "object",

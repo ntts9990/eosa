@@ -1,11 +1,29 @@
-# Development migration and released history
+# Migration
 
-## Unreleased checkout: one Promptfoo result family
+## From underwrite to mapae
 
-The current development checkout keeps package metadata at 0.2.0 but removes
-Promptfoo's legacy output selection. This change is **not in the published 0.2.0
-wheel**. Inspect `underwrite capabilities --json` from the actual installation;
-package version alone cannot distinguish a checkout from its published release.
+The project formerly published as `underwrite` is now **mapae** (maintainer
+decision (2026-12-08)). `underwrite` 0.2.0 stays on PyPI unchanged; new releases
+are published only as `mapae` and `mapae-core`.
+
+| underwrite 0.2.0 | mapae 0.0.2 |
+| --- | --- |
+| `uv tool install underwrite` | `uv tool install mapae` |
+| `underwrite`, `underwrite-mcp` | `mapae`, `mapae-mcp` |
+| `import underwrite`, `import underwrite_core` | `import mapae`, `import mapae_core` |
+| MCP tools `underwrite_*` | `mapae_*` |
+| `urn:underwrite:contract:<name>` | `urn:mapae:contract:<name>` |
+| `UNDERWRITE_SIBLINGS_ROOT` | `MAPAE_SIBLINGS_ROOT` |
+
+mapae 0.0.2 also includes the result-contract changes in the sections below. The
+input format name `underwrite.evidence-bundle` (v1) is kept on purpose: it is the
+wire identity of existing native evidence bundles, so it is not renamed.
+
+## mapae 0.0.2: one Promptfoo result family
+
+mapae 0.0.2 removes Promptfoo's legacy output selection. This change is **not in
+the published `underwrite` 0.2.0 wheel**. Inspect `mapae capabilities --json` from
+the actual installation.
 
 `audit-promptfoo`, `audit-counts`, and the Python bytes/file/row APIs now produce
 only accounting/row v2; `records audit-promptfoo` produces only record v2.
@@ -28,7 +46,7 @@ A new analysis is a new result/record; it never updates an existing stored repor
 See [the complete consolidation milestone](CONTRACT_MIGRATION.md) for the complete
 family inventory, decisions and validation requirements.
 
-## Unreleased checkout: one Langfuse flow per view
+## mapae 0.0.2: one Langfuse flow per view
 
 Langfuse audit and capture choose the supported blob-array or CLI-list family
 from both input files. Their distinct typed-score, association and collection
@@ -43,7 +61,7 @@ Replace the retired `instrument.ingest.langfuse_cli` APIs with
 `audit_langfuse_row_index_files` for file-based rows, or `audit_langfuse_bytes`
 with `view="row-index"` for rows from captured bytes. These APIs support the same
 compatible CLI shapes automatically. Low-level source codec selectors
-are unchanged. Published 0.2.0 still has the old selectors and row-record v1;
+are unchanged. Published `underwrite` 0.2.0 still has the old selectors and row-record v1;
 check the actual executable's advertised contracts.
 
 No stored record is converted. Read and verify old blob/CLI/row records as their
@@ -52,7 +70,7 @@ a new record ID; do not relabel an old result or widen its source assertions.
 Row analysis minimizes exposed content, while capture still retains both full
 private source files. Analysis and storage outcomes remain separate.
 
-## Unreleased checkout: current DeepEval views and meaning packs
+## mapae 0.0.2: current DeepEval views and meaning packs
 
 Remove DeepEval audit/capture `--version` and public Python `version=` keywords.
 Accounting/capture use v3; trace/trace capture and owner pack/bound result/bound
@@ -69,10 +87,10 @@ diagnostic. It checks both source and pack hashes on success. Reopening old
 records needs neither retired result schemas nor a producer.
 
 The current generic `evidence_result.v2` is an authored contract consumed by
-DeepEval pack/record composition. The inspection contract transition is described in the next section. Published 0.2.0 still retains the old
-DeepEval selectors and writers; the package metadata has not been bumped.
+DeepEval pack/record composition. The inspection contract transition is described in the next section. Published `underwrite` 0.2.0 still retains the old
+DeepEval selectors and writers.
 
-## Unreleased checkout: one common inspection output per view
+## mapae 0.0.2: one common inspection output per view
 
 `inspect-result` accepts genuine `evidence_result.v1` or v2 inputs by exact schema
 and emits summary/actions v3. Its `selected_result.format` and raw hash preserve
@@ -82,7 +100,7 @@ exit meanings and unchecked source-claim limits remain the same. Unknown future
 schemas refuse, and invalid installed output contracts fail before input reads.
 
 The additive `compare-results --baseline FILE --candidate FILE --json` command
-emits `common_result_marginal_comparison.v1` in the development checkout. It
+emits `common_result_marginal_comparison.v1` in mapae 0.0.2. It
 does not migrate or rewrite saved inspection reports. Existing summary/actions
 v3 CLI/API/MCP outputs and the default MCP catalog remain unchanged. Consumers
 of the new result must distinguish its computed arithmetic from
@@ -96,13 +114,12 @@ unknown, the applied reader is explicit, and `declaration_source` is null becaus
 no neutral metric-meaning pack was supplied. Native event projection/measurement
 and external Goppi/C55 source contracts are unchanged.
 
-Published 0.2.0 still emits the old baseline/inspection contracts. Retired output
-schemas are absent from the checkout package, but old records remain byte-readable
+Published `underwrite` 0.2.0 still emits the old baseline/inspection contracts. Retired output
+schemas are absent from the mapae 0.0.2 package, but old records remain byte-readable
 and verifiable without a producer or result reanalysis. `evidence_result.v1` remains
-an exact external-input validator, not an Underwrite result writer. No package
-version increase or publication is included in this development change.
+an exact external-input validator, not a Mapae result writer.
 
-## Unreleased checkout: one current native measurement and acceptance flow
+## mapae 0.0.2: one current native measurement and acceptance flow
 
 The old read-v1 composer and policy-v1/v2 schemas are removed. Current measurement
 still uses policy v3, read v2 and the same semantic/directional rules. Standalone
@@ -123,7 +140,7 @@ so published v2 validators and stored v2 artifacts are not silently redefined.
 
 Create a new v3 declaration using the owner's actual current subject, policy and
 semantic identities, then compute its seal with
-`underwrite.acceptance.claims.parse_claims(document).digest` and bind that digest
+`mapae.acceptance.claims.parse_claims(document).digest` and bind that digest
 in a new `change_candidate.v1` document. A schema-label edit alone leaves the old
 seal invalid. Old v1/v2 declarations receive `LEGACY_CLAIMS_REQUIRES_MIGRATION`;
 a stale candidate seal receives `CLAIMS_DIGEST_MISMATCH`. Policies and measured
@@ -135,10 +152,10 @@ Old records remain readable with `records read-json` and verifiable with
 `records verify`, preserving original bytes and hashes. Verification checks stored
 integrity, not continued support for their original evaluator. Replay accepts a
 compatible current measurement record; a generic legacy read is not one. No
-existing store is rewritten. Published 0.2.0 keeps its original APIs and v2
+existing store is rewritten. Published `underwrite` 0.2.0 keeps its original APIs and v2
 acceptance; check the running installation's capabilities, not metadata alone.
 
-## Unreleased checkout: trajectory cycle, stage-verdict and runner disclosure
+## mapae 0.0.2: trajectory cycle, stage-verdict and runner disclosure
 
 `audit-trajectory` now returns `goppi_trajectory_review.v3`, or
 `goppi_trajectory_outcome_actions.v3` with `--view outcome-actions`.
@@ -185,13 +202,17 @@ returns v3 after accepting a verifier report. The removed constants
 `record_trajectory.READ_SCHEMA_V2` are replaced by `OUTCOME_ACTIONS_SCHEMA_V3`,
 `SCHEMA_V3` and `READ_SCHEMA_V3`; an old import fails rather than aliasing v2.
 The Goppi export and verifier response contracts are unchanged: v3 reads only
-fields already present in the export. Published 0.2.0 still emits v1; check the
+fields already present in the export. Published `underwrite` 0.2.0 still emits v1; check the
 installation's capabilities.
 
 ## Released history: migration from 0.1.1 to 0.2.0
 
+This section is kept as written for the 0.2.0 release under the former name.
+Its commands and imports use `underwrite` and `underwrite_core`; with mapae, use
+`mapae` and `mapae_core` as described [above](#from-underwrite-to-mapae).
+
 The remainder describes the **published 0.2.0 release**, including historical
-selectors that the development checkout above has removed for Promptfoo, Langfuse and DeepEval.
+selectors that mapae 0.0.2 (above) has removed for Promptfoo, Langfuse and DeepEval.
 
 This guide targets **underwrite 0.2.0**. Upgrade the app; the unchanged core remains
 0.1.1 and the app keeps its compatible `underwrite-core>=0.1.0,<0.2` requirement.

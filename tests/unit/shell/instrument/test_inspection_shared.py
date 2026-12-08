@@ -11,10 +11,10 @@ import pytest
 from _inspection_cases import case, update
 from _inspection_cases import inspection_contracts as inspection_contracts
 from _repo_paths import repo_root
-from underwrite_core.canonical import content_digest, digest_bytes
+from mapae_core.canonical import content_digest, digest_bytes
 
-from underwrite.instrument.ingest import inspection, project, transport
-from underwrite.instrument.ingest.project import Projection, Source
+from mapae.instrument.ingest import inspection, project, transport
+from mapae.instrument.ingest.project import Projection, Source
 
 ROOT = repo_root(Path(__file__).resolve())
 pytestmark = pytest.mark.usefixtures("inspection_contracts")

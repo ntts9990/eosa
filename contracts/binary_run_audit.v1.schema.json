@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:binary_run_audit.v1",
+  "$id": "urn:mapae:contract:binary_run_audit.v1",
   "title": "binary_run_audit.v1",
   "type": "object",
   "additionalProperties": false,

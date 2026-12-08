@@ -1,7 +1,7 @@
 # Security
 
 When private reporting is enabled, report vulnerabilities through the repository's
-[Report a vulnerability](https://github.com/ntts9990/underwrite/security/advisories/new)
+[Report a vulnerability](https://github.com/ntts9990/mapae/security/advisories/new)
 page. Include affected versions, a minimal reproduction, the expected trust
 boundary, and the observed impact. Do not include live credentials or private
 customer data.

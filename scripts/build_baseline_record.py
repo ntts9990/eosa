@@ -12,14 +12,14 @@ else:
     from _record_schema import schema_main
     from _schema_compose import embed_contracts, nullable, object_schema, reference, tagged
 
-from underwrite.cli.record_baseline import SCHEMA
-from underwrite.instrument.evidence.goppi_baseline import (
+from mapae.cli.record_baseline import SCHEMA
+from mapae.instrument.evidence.goppi_baseline import (
     FILES,
     READER_PROFILE,
     RESULT_SCHEMA,
     SOURCE_FORMAT,
 )
-from underwrite.instrument.ingest.goppi_baseline import DOCUMENT_MAX_BYTES, ROWS_MAX_BYTES
+from mapae.instrument.ingest.goppi_baseline import DOCUMENT_MAX_BYTES, ROWS_MAX_BYTES
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / f"contracts/{SCHEMA}.schema.json"
@@ -125,7 +125,7 @@ def build_schema() -> dict[str, Any]:
     )
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "urn:underwrite:contract:" + SCHEMA,
+        "$id": "urn:mapae:contract:" + SCHEMA,
         "title": SCHEMA,
         "description": (
             "Complete five-file baseline capture, descriptive analysis, "

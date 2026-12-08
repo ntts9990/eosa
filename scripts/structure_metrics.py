@@ -20,14 +20,14 @@ from pathlib import Path
 from typing import TypedDict
 
 ROOT = Path(__file__).resolve().parents[1]
-APP = Path("src/underwrite")
-CORE = Path("packages/underwrite-core/src/underwrite_core")
+APP = Path("src/mapae")
+CORE = Path("packages/mapae-core/src/mapae_core")
 # `instrument` mixes the effectful ingest shell with pure evidence verifiers.
 SPLIT_UNITS = frozenset({"instrument"})
 CODE = re.compile(r"[A-Z][A-Z0-9_]{5,}")
 ERROR_CALLS = ("_fail", "_error", "_invalid", "_refuse", "_require", "require")
 HELPER_MODULE_MINIMUM = 3
-INTERNAL = frozenset({"underwrite", "underwrite_core"})
+INTERNAL = frozenset({"mapae", "mapae_core"})
 
 
 class Edge(TypedDict):
@@ -85,8 +85,8 @@ def _lines(path: Path) -> int:
 
 
 def _module(root: Path, path: Path) -> str:
-    package = "underwrite_core" if path.is_relative_to(root / CORE) else "underwrite"
-    base = root / (CORE if package == "underwrite_core" else APP)
+    package = "mapae_core" if path.is_relative_to(root / CORE) else "mapae"
+    base = root / (CORE if package == "mapae_core" else APP)
     parts = path.relative_to(base).with_suffix("").parts
     if parts[-1] == "__init__":
         parts = parts[:-1]
@@ -96,7 +96,7 @@ def _module(root: Path, path: Path) -> str:
 def unit(module: str) -> str:
     """Return the measured unit: a top-level subpackage, split where layers differ."""
     package, *rest = module.split(".")
-    if package == "underwrite_core" or not rest:
+    if package == "mapae_core" or not rest:
         return package
     if rest[0] in SPLIT_UNITS and rest[1:]:
         return ".".join(rest[:2])
@@ -157,7 +157,7 @@ def error_codes(tree: ast.Module) -> set[str]:
 def _registered_sites(
     literals: list[str], public_codes: set[str], relative: str, modules: set[str]
 ) -> int:
-    if relative == "src/underwrite/error_contract/registry.py":
+    if relative == "src/mapae/error_contract/registry.py":
         return 0
     count = sum(code in public_codes for code in literals)
     if count:
@@ -288,7 +288,7 @@ def measure(root: Path) -> Metrics:
     for paths in codes.values():
         modules_with_codes.update(paths)
     return {
-        "schema": "underwrite.structure_metrics.v1",
+        "schema": "mapae.structure_metrics.v1",
         "packages": dict(sorted(packages.items())),
         "largest_modules": [
             {"path": path, "lines": lines}
