@@ -1,6 +1,6 @@
 {
   "schema": "underwrite.goppi_operator_answer_fixture_pins.v1",
-  "source_commit": "d265ecf8a17e7f5af651f83ba9e236e953d837c6",
+  "source_commit": "3933c69e67c793b04c2e16718a7c6053fbc3a26c",
   "source_directory": "fixtures/conformance/operator-answer-exchange",
   "members": {
     "assessment.json": {
