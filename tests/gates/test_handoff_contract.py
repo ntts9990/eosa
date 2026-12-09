@@ -40,7 +40,6 @@ def test_promptfoo_current_source_identity_matches_composed_contract() -> None:
 @pytest.mark.parametrize(
     "name",
     [
-        "paired_handoff_review",
         "promptfoo_compat",
         "langfuse_record",
         "deepeval_compat",
@@ -60,7 +59,6 @@ def test_generated_handoff_contract_matches_owners(name: str) -> None:
 @pytest.mark.parametrize(
     "name,version",
     [
-        ("paired_handoff_review", "v1"),
         ("promptfoo_record", "v2"),
         ("langfuse_record", "v2"),
         ("deepeval_record", "v3"),

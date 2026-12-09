@@ -691,7 +691,9 @@ def _paired_review_tool(descriptor: CommandDescriptor) -> dict[str, object]:
 
 def _cross_artifact_review_tool(descriptor: CommandDescriptor) -> dict[str, object]:
     profiles = [
-        row for row in descriptor.profiles if row.name == "goppi-c55|promptfoo-summary-v3|summary"
+        row
+        for row in descriptor.profiles
+        if row.name == "goppi-operator-answer|promptfoo-summary-v3|summary"
     ]
     if len(profiles) != 1:
         raise ValueError("CROSS_ARTIFACT_REVIEW_TOOL_PROFILE_MISMATCH")
@@ -730,7 +732,7 @@ def _cross_artifact_readiness_tool(descriptor: CommandDescriptor) -> dict[str, o
     profiles = [
         row
         for row in descriptor.profiles
-        if row.name == "goppi-c55|promptfoo-summary-v3|readiness-summary"
+        if row.name == "goppi-operator-answer|promptfoo-summary-v3|readiness-summary"
     ]
     if len(profiles) != 1:
         raise ValueError("CROSS_ARTIFACT_READINESS_TOOL_PROFILE_MISMATCH")

@@ -31,7 +31,7 @@ def test_both_input_generations_share_one_current_output_per_view(
 ) -> None:
     path = tmp_path / "result.json"
     if generation == "v1":
-        path.write_bytes(Path("fixtures/examples/evidence/common-result-c55.json").read_bytes())
+        path.write_bytes(Path("fixtures/examples/evidence/common-result-operator-answer.json").read_bytes())
     else:
         path.write_text(json.dumps(_v2()), encoding="utf-8")
     report = inspect_result.inspect_result_file(path, view=cast(inspect_result.View, view))

@@ -2,6 +2,8 @@ name: CI
 
 on:
   pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -12,9 +14,16 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  checks:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+  platform:
+    name: checks on ${{ matrix.os }}
+    # Pinned images, not *-latest: the README states the platforms this suite runs on.
+    # No step needs Docker, so both platforms run the same full preflight.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-26.04, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -27,3 +36,16 @@ jobs:
       - run: uv python install 3.12
       - name: Run the shared local preflight
         run: uv run --frozen --no-sync python scripts/preflight.py --mode full
+
+  # The branch ruleset requires one status named "checks"; it passes only when every
+  # platform passed, so a failed, cancelled or skipped platform blocks the merge.
+  checks:
+    needs: platform
+    if: ${{ always() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every platform to pass
+        env:
+          RESULT: ${{ needs.platform.result }}
+        run: test "$RESULT" = success

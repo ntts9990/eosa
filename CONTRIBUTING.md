@@ -93,8 +93,8 @@ commands; use a compatible accepted Goppi source build when checking this path.
 Build the Goppi tarball from an isolated copy of an accepted source commit with
 its declared Node/pnpm toolchain (`pnpm pack`); `uv build --all-packages --wheel
 --out-dir output/eosa-dist` builds both eosa wheels. A compatible
-`npm` CLI must be on `PATH`; the checker launches it with the explicit Node 24
-binary supplied below. Then run local installed-pair acceptance:
+`npm` CLI must be on `PATH`; the checker launches it with the explicit Node 24 or
+26 binary supplied below (Goppi supports both; development uses 26). Then run local installed-pair acceptance:
 
 ```sh
 uv run --frozen --no-sync python scripts/check_goppi_installed_pair.py \
@@ -102,7 +102,7 @@ uv run --frozen --no-sync python scripts/check_goppi_installed_pair.py \
   --goppi-tarball-sha256 sha256:EXPECTED_TARBALL_DIGEST \
   --eosa-wheel /absolute/path/to/eosa.whl \
   --eosa-core-wheel /absolute/path/to/eosa_core.whl \
-  --node /absolute/path/to/node-24 \
+  --node /absolute/path/to/node-26 \
   --report output/goppi-installed-pair.json
 ```
 

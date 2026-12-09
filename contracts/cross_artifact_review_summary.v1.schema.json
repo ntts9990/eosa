@@ -147,7 +147,7 @@
           ],
           "properties": {
             "profile": {
-              "const": "goppi.c55-selected-fields.v1"
+              "const": "goppi.operator-answer-selected-fields.v1"
             },
             "assessment_schema": {
               "const": "goppi.operator_answer_exchange_assessment.v1"

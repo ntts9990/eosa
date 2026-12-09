@@ -1,16 +1,16 @@
-# Synthetic Goppi C55 common-result fixture
+# Synthetic Goppi operator-answer exchange fixture
 
-Source commit: `8fb1e41f7dfcb7ac76cc6d15c430f6923d306808`
+Source commit: `d265ecf8a17e7f5af651f83ba9e236e953d837c6`
 
 The five exchange members in this directory are byte-for-byte copies of Goppi
 commit
-[`8fb1e41f7dfcb7ac76cc6d15c430f6923d306808`](https://github.com/ntts9990/goppi/commit/8fb1e41f7dfcb7ac76cc6d15c430f6923d306808),
+[`d265ecf8a17e7f5af651f83ba9e236e953d837c6`](https://github.com/ntts9990/goppi/commit/d265ecf8a17e7f5af651f83ba9e236e953d837c6),
 directory `fixtures/conformance/operator-answer-exchange/`, recorded in
-`pins.json`. That commit is the Goppi 0.0.2 release candidate (maintainer
-decision, 2026-12-08); its public snapshot has tree digest
-`sha256:d5b3e1a87af8396ae3d530faebe942719789267e3406c5b69d93ce9f004eee25`. The
-members were rebuilt from that snapshot's `snapshot.input.json` with Goppi's
-exchange profile builder, and the rebuilt bytes equal the committed Goppi files.
+`pins.json`. That commit is the final Goppi 0.0.2 release candidate (maintainer
+decision, 2026-12-10); its public snapshot has tree digest
+`sha256:0f78a74ae1b723844de364cd1e7cd3150a1d61fc0b32a0753c070df61c368358`. The
+members are byte-identical to that commit's committed files and to the same
+paths in its public snapshot.
 The source repository is currently private, so anonymous readers cannot open these
 upstream links or independently rebuild this fixture; the pinned bytes are
 self-contained for consumer regression. `pins.json` records each member's
@@ -31,7 +31,7 @@ this repository's current contract file, and that the source commit above equals
 
 This repository's gate checks the selected common-result file against its installed
 schema and item invariants, the source assessment byte hash, and the seven ordered
-C55-to-common-result meanings in this fixture. The fixture's manifest is retained
+operator-answer-to-common-result meanings in this fixture. The fixture's manifest is retained
 as a pinned source member, but this gate does not verify its content digest,
 permissions, source authentication, task correctness, or deployment authority.
 Goppi's own portable verifier owns bundle closure checks. These source claims

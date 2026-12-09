@@ -24,7 +24,6 @@ from eosa.cli import (
     commands,
     compare_declarations,
     compare_results,
-    handoff_review,
     inspect_result,
     inspection,
     instrument,
@@ -244,25 +243,25 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
         review_artifacts.configure,
         (
             profile(
-                "goppi-c55|promptfoo-summary-v3",
+                "goppi-operator-answer|promptfoo-summary-v3",
                 ("goppi_assessment", "goppi_result", "promptfoo"),
                 ("evidence_result.v1",),
                 (review_artifacts.RESULT_SCHEMA,),
             ),
             profile(
-                "goppi-c55|promptfoo-summary-v3|readiness",
+                "goppi-operator-answer|promptfoo-summary-v3|readiness",
                 ("goppi_assessment", "goppi_result", "promptfoo", "view"),
                 ("evidence_result.v1",),
                 (review_artifacts.READINESS_SCHEMA,),
             ),
             profile(
-                "goppi-c55|promptfoo-summary-v3|summary",
+                "goppi-operator-answer|promptfoo-summary-v3|summary",
                 ("goppi_assessment", "goppi_result", "promptfoo", "view"),
                 ("evidence_result.v1",),
                 (review_artifacts.SUMMARY_SCHEMA,),
             ),
             profile(
-                "goppi-c55|promptfoo-summary-v3|readiness-summary",
+                "goppi-operator-answer|promptfoo-summary-v3|readiness-summary",
                 ("goppi_assessment", "goppi_result", "promptfoo", "view"),
                 ("evidence_result.v1",),
                 (review_artifacts.READINESS_SUMMARY_SCHEMA,),
@@ -627,26 +626,6 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
             ),
         ),
         _standalone(review_pair.main),
-    ),
-    CommandDescriptor(
-        "review-handoff",
-        "Review a local producer handoff and optionally save its evidence.",
-        handoff_review.configure,
-        (
-            profile(
-                handoff_review.PROFILE,
-                ("handoff",),
-                (),
-                (handoff_review.RESULT_SCHEMA,),
-            ),
-            profile(
-                f"{handoff_review.PROFILE}|record",
-                handoff_review.RECORD_CAPABILITY_REQUIRED_INPUTS,
-                (),
-                (handoff_review.RESULT_SCHEMA,),
-            ),
-        ),
-        _standalone(handoff_review.main),
     ),
     CommandDescriptor(
         "inspect",

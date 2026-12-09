@@ -26,11 +26,6 @@ Missing captured inputs are not replayed from remembered errors. Exit 2 uses
 typed stderr (`record_error.v1` or `evidence_error.v1`) and no comparison stdout.
 The record's original reproduction claim is never rewritten.
 
-For a supported completed goppi paired regrade handoff, prefer the `review-handoff` command's
-explicit `--record-root` and `--record-id` options. It captures the same bytes
-used for analysis and returns independent analysis/storage outcomes. Use the
-manual composition below only when no supported one-call path fits.
-
 For a supported completed goppi baseline exchange v2, when the caller requests
 private retention, use capabilities-listed `records audit-baseline --exchange DIR
 --root ROOT --id NEW_ID --json`. It captures all five exact source files once,
@@ -179,7 +174,7 @@ when the caller needs selective file omission instead.
 
 ### Owner-mapped cross-artifact retention
 
-When the evaluation owner supplies a source-bound C55/Promptfoo correspondence
+When the evaluation owner supplies a source-bound Goppi operator-answer/Promptfoo correspondence
 and the caller explicitly requests private retention, prefer the advertised
 `records review-artifacts` route over hand-authoring five file paths:
 

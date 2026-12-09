@@ -35,7 +35,7 @@
 
 | 모듈 | 줄 |
 | --- | --- |
-| `instrument/evidence/goppi_p7_handoff.py` | 1,865 |
+| `instrument/evidence/`의 Goppi paired regrade handoff 모듈(0.0.2에서 삭제) | 1,865 |
 | `service/records.py` | 894 |
 | `instrument/ingest/goppi_pilot.py` | 773 |
 | `instrument/evidence/goppi_baseline.py` | 752 |
@@ -128,7 +128,7 @@ uv run --frozen --no-sync python scripts/structure_metrics.py
 | **S1 죽은 것 정리(완료)** | `test_layers.py`·`test_cli_drift.py`의 쓰이지 않는 상수와 주석 삭제 | 장부의 쓰이지 않는 상수 0. 관문 시험 통과 |
 | **S2 helper 의미 검토** | `_text`·`_object`·`_identifier` 등을 의미로 분류. 같은 의미는 기존 owner(`_json`, `cli/record_capture.py` 등)로 옮기고, 다른 의미는 이름으로 구분 | 장부의 중복 helper 감소. 기존 CLI 출력 바이트 불변 |
 | **S3 오류 registry** | 에이전트 표면 A1과 한 조각으로 진행 | registry 밖 literal 감소, 관문 |
-| **S4 큰 모듈** | `goppi_p7_handoff.py`처럼 변경 이유가 둘 이상인 모듈만 의미 단위로 나눔 | 모듈마다 변경 이유 하나. 시험 통과, 출력 불변 |
+| **S4 큰 모듈** | 변경 이유가 둘 이상인 큰 모듈만 의미 단위로 나눔 | 모듈마다 변경 이유 하나. 시험 통과, 출력 불변 |
 
 S0과 S1은 작고 독립적이라 먼저 한다. S2와 S3은 같은 파일을 많이 열므로 갈래 영향표(병렬 조각마다 고칠 파일, 겹침, 통합 순서를 적는 표. CONTRIBUTING의 maintainer delivery loop 3단계)에서 통합 순서를 정한다.
 

@@ -295,7 +295,7 @@ def _check_mcp_paired_review(
 
 
 def _cross_artifact_review_mcp_inputs(work: Path) -> tuple[Path, Path, Path]:
-    source = wheel.ROOT / "fixtures/conformance/goppi-c55-common"
+    source = wheel.ROOT / "fixtures/conformance/goppi-operator-answer-exchange"
     assessment = source / "assessment.json"
     result = source / "evidence-result.json"
     case_ids = [case["case_id"] for case in json.loads(assessment.read_bytes())["cases"]]
@@ -366,7 +366,7 @@ def _check_mcp_cross_artifact_review(
 
 
 def _cross_artifact_readiness_mcp_inputs(work: Path) -> tuple[Path, Path, Path]:
-    source = wheel.ROOT / "fixtures/conformance/goppi-c55-common"
+    source = wheel.ROOT / "fixtures/conformance/goppi-operator-answer-exchange"
     promptfoo = work / "private-readiness-promptfoo.json"
     golden = wheel.ROOT / "fixtures/golden/external/promptfoo-0.124.1/results.json"
     document = json.loads(golden.read_bytes())
@@ -833,7 +833,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
     """The installed stdio tools must project their installed CLI results."""
     mcp = cli.with_name("eosa-mcp")
     wheel.require(mcp.is_file(), "installed read-only MCP entrypoint is missing")
-    first = wheel.ROOT / "fixtures/examples/evidence/common-result-c55.json"
+    first = wheel.ROOT / "fixtures/examples/evidence/common-result-operator-answer.json"
     second = work / "private-input-v2.json"
     second_report = _cli_json(
         cli,
@@ -2321,91 +2321,6 @@ def _record_pilots(cli: Path, fixtures: Path, work: Path) -> None:
     wheel.require(listing.get("record_count") == 1, "installed record catalog mismatch")
 
 
-def _handoff_pilot(cli: Path, work: Path) -> None:
-    source = work / "handoff-source"
-    wheel.success(
-        [
-            sys.executable,
-            "-c",
-            "import sys; from pathlib import Path; "
-            "from tests.drivers.goppi_p7_fixture import build_goppi_p7_fixture; "
-            "build_goppi_p7_fixture().write(Path(sys.argv[1])); "
-            "build_goppi_p7_fixture(((True, True),) * 22).write(Path(sys.argv[2]))",
-            str(source),
-            str(work / "larger-handoff-source"),
-        ],
-        wheel.ROOT,
-    )
-    store = work / "handoff-store"
-    report = _cli_json(
-        cli,
-        [
-            "review-handoff",
-            "--handoff",
-            str(source / "study/paired-analysis-input"),
-            "--source-root",
-            str(source),
-            "--record-root",
-            str(store),
-            "--record-id",
-            "synthetic.handoff",
-        ],
-        work / "handoff-result.json",
-        work,
-    )
-    analysis = cast(dict[str, object], report["analysis"])
-    summary = cast(dict[str, object], analysis["summary"])
-    wheel.require(summary["measurement_status"] == "not_measured", "handoff fabricated measurement")
-    wheel.require(summary["conditions_coverage"] == "unknown", "handoff fabricated conditions")
-    saved = cast(dict[str, object], report["storage"])
-    wheel.require(saved["state"] == "saved", "installed handoff capture failed")
-    verification = _cli_json(
-        cli,
-        ["records", "verify", "--root", str(store), "--id", "synthetic.handoff"],
-        work / "handoff-verified.json",
-        work,
-    )
-    wheel.require(verification["valid"] is True, "installed handoff record is damaged")
-
-    larger_source = work / "larger-handoff-source"
-    larger_args = [
-        "review-handoff",
-        "--handoff",
-        str(larger_source / "study/paired-analysis-input"),
-        "--source-root",
-        str(larger_source),
-    ]
-    larger = _cli_json(cli, larger_args, work / "larger-handoff.json", work)
-    wheel.require(
-        cast(dict[str, object], larger["analysis"])["state"] == "result",
-        "installed analysis inherited storage capacity",
-    )
-    refused_store = work / "refused-handoff-store"
-    refused = wheel.command(
-        [
-            str(cli),
-            *larger_args,
-            "--record-root",
-            str(refused_store),
-            "--record-id",
-            "too-large",
-            "--json",
-        ],
-        work,
-    )
-    wheel.require(
-        refused.returncode == STORAGE_ERROR_EXIT and refused.stderr == "",
-        "wrong storage refusal exit",
-    )
-    refusal = json.loads(refused.stdout)
-    wheel.require(refusal["analysis"] == larger["analysis"], "storage refusal lost analysis")
-    wheel.require(
-        refusal["storage"]["error"]["code"] == "INPUT_LIMIT_EXCEEDED",
-        "wrong storage refusal diagnostic",
-    )
-    wheel.require(not refused_store.exists(), "oversized capture mutated store")
-
-
 def _deepeval_record_pilot(
     cli: Path,
     work: Path,
@@ -3644,7 +3559,7 @@ def _common_result_inspection_pilot(cli: Path, fixtures: Path, work: Path) -> No
         ],
         work,
     )
-    selected = fixtures / "evidence/common-result-c55.json"
+    selected = fixtures / "evidence/common-result-operator-answer.json"
     inspection = _cli_json(
         cli,
         ["inspect-result", str(selected)],
@@ -3944,13 +3859,13 @@ def _cross_artifact_missing_metadata_pilot(
 def _cross_artifact_review_pilot(cli: Path, work: Path) -> None:
     directory = work / "cross-artifact-review"
     directory.mkdir()
-    c55 = wheel.ROOT / "fixtures/conformance/goppi-c55-common"
+    operator_answer = wheel.ROOT / "fixtures/conformance/goppi-operator-answer-exchange"
     assessment = directory / "assessment.json"
     result = directory / "result.json"
     promptfoo = directory / "promptfoo.json"
     correspondence = directory / "correspondence.json"
-    shutil.copyfile(c55 / "assessment.json", assessment)
-    shutil.copyfile(c55 / "evidence-result.json", result)
+    shutil.copyfile(operator_answer / "assessment.json", assessment)
+    shutil.copyfile(operator_answer / "evidence-result.json", result)
     case_ids = [case["case_id"] for case in json.loads(assessment.read_bytes())["cases"]]
     private = "PRIVATE_WHEEL_REVIEW_CANARY"
     rows: list[dict[str, Any]] = [
@@ -4987,7 +4902,6 @@ def _smoke(dist: Path) -> None:
         _pin_cli_pilot(cli, work)
         _evidence_pilots(cli, fixtures, work)
         _record_pilots(cli, fixtures, work)
-        _handoff_pilot(cli, work)
         _deepeval_pilot(cli, work)
         _deepeval_flaky_fields_pilot(cli, work)
         _deepeval_trace_pilot(cli, work)

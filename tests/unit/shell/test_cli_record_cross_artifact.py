@@ -15,7 +15,7 @@ from eosa.cli.main import main
 from eosa.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
 
 ROOT = Path(__file__).resolve().parents[3]
-C55 = ROOT / "fixtures/conformance/goppi-c55-common"
+GOPPI = ROOT / "fixtures/conformance/goppi-operator-answer-exchange"
 CANARY = "PRIVATE_CASE_AND_ANSWER_CANARY"
 ANALYSIS_EXIT = 2
 STORAGE_EXIT = 3
@@ -25,8 +25,8 @@ FILE_COUNT = 6
 def _inputs(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
     assessment = tmp_path / "private-assessment.json"
     result = tmp_path / "private-result.json"
-    assessment.write_bytes((C55 / "assessment.json").read_bytes())
-    result.write_bytes((C55 / "evidence-result.json").read_bytes())
+    assessment.write_bytes((GOPPI / "assessment.json").read_bytes())
+    result.write_bytes((GOPPI / "evidence-result.json").read_bytes())
     cases = json.loads(assessment.read_bytes())["cases"]
     rows = [
         {

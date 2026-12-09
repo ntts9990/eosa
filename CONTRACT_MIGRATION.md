@@ -114,7 +114,7 @@ not a second runtime source of truth.
    published contract, hence the actual next generation v3. Derive action/binding
    vocabulary from the selected input owner, not an independent enum copy.
 8. **Retain `evidence_result.v1` only at demonstrated external read boundaries.**
-   Goppi C55/UME fixtures/pins genuinely use it. Keep its frozen installed validator
+   Goppi operator-answer exchange/UME fixtures/pins genuinely use it. Keep its frozen installed validator
    for inspector admission and external conformance, and original source bytes.
    Remove own DeepEval and Goppi baseline v1 result writers. Baseline emits v2 with
    a truthful applied reader, unknown software producer version unless actually
@@ -225,7 +225,7 @@ Implement one new v3 inspector/actions output, keeping original input format and
 raw hash. V1 and v2 input processing must share pure invariants/histogram owners.
 Do not imply structure checks reperform verification or establish provenance.
 
-Evidence: actual C55 pinned v1 source remains byte-identical and inspectable with
+Evidence: actual Goppi operator-answer pinned v1 source remains byte-identical and inspectable with
 new v3 output; current DeepEval v2 result also yields that output; exact unknown/
 future schema refusal persists. Current baseline raw exchange→v2 result→record→
 inspection works offline. Replacing field labels in a pinned v1 result is not a
@@ -350,7 +350,7 @@ preserving old branches structurally. Rejected.
 the exact maintenance/selection problem the user asked to remove. Rejected.
 
 **Current-only input everywhere** would allow inspector v2 to remain unchanged,
-but drops real accepted Goppi C55 v1 input and historical interoperability. Rejected
+but drops real accepted Goppi operator-answer v1 input and historical interoperability. Rejected
 in favor of one next inspector contract over honest external-format identities.
 
 **Selected architecture** accepts documented development API breaks and two new
@@ -379,7 +379,7 @@ family and useful interoperable input without hidden downgrade engines.
 | DeepEval rule-profile v1/v2 and reader policy IDs | Preserve actual no-flaky/flaky interpretation identities used by current v3; retire only package-version/output selection. |
 | Langfuse blob/CLI rule-profile IDs, Promptfoo SummaryV3 and selected-reader IDs | Preserve semantic source-shape/reader identities, not fake producer release claims. |
 | External Promptfoo/DeepEval/Langfuse/Inspect/OpenInference/OTLP selectors | Preserve supported exact source wire profiles and fixture provenance; ordinary audits stop requiring them, low-level ingest stays explicit. |
-| Goppi paired-handoff/baseline/trajectory/C55 wire and verifier identifiers | Preserve accepted pinned source identities; Goppi read-only. Own projected current result changes separately. |
+| Goppi baseline/trajectory/operator-answer wire and verifier identifiers | Preserve accepted pinned source identities; Goppi read-only. Own projected current result changes separately. |
 | UME/conformance fixture identities and historical pins | Preserve evidence, distinguish from current runtime writers; no repinning to conceal behavior changes. |
 | `preflight_result.v1`, local inventory/continuity schema labels | Retain current tool diagnostics; not evaluation output generations and not new product contracts. |
 | Metric definition `version`, evaluator/policy identifiers | Caller-owned meaning identities; never globally change strings ending v1/v2. |
@@ -405,8 +405,8 @@ need their full schema/CLI/API/installed/migration acceptance.
 | `artifact_inspection.v1` | KEEP_CURRENT_LINKAGE | S2/S7 | Single bounded artifact/release linkage workflow; codec version and source identity not new accounting generation. |
 | `artifact_inspection_error.v1` | KEEP_CURRENT_LINKAGE | S2/S7 | Single bounded artifact/release linkage workflow; codec version and source identity not new accounting generation. |
 | `baseline_record.v1` | RETIRE | S5 | New baseline_record.v2 embeds evidence_result.v2; published old nested v1 contract is not mutated. |
-| `binary_run_audit.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; the paired handoff review binds exact input/policy v1 digests, no alternate engine to retire. |
-| `binary_run_inventory.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; the paired handoff review binds exact input/policy v1 digests, no alternate engine to retire. |
+| `binary_run_audit.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; the paired review binds exact input/policy v1 digests, no alternate engine to retire. |
+| `binary_run_inventory.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; the paired review binds exact input/policy v1 digests, no alternate engine to retire. |
 | `boundary_allowlist.v1` | KEEP_CONFIG | S7 | One current configuration format, no competing engine; preserve expiry/unknown rules. |
 | `bundle_index.v1` | KEEP_INTEGRITY | S7 | Single current integrity protocol; byte/digest and external receipt linkage unchanged. |
 | `capabilities.v1` | KEEP_CURRENT_ENVELOPE | S7 | Single current transport/error/catalog result, distinct semantics; no cosmetic rename. |
@@ -435,7 +435,7 @@ need their full schema/CLI/API/installed/migration acceptance.
 | `deepeval_trace_record.v1` | RETIRE | S4 | Remove old emitters/pack scope/selectors; current v3 or v2 preserves true meanings. |
 | `deepeval_trace_record.v2` | KEEP_CURRENT | S4 | Keep current identity; do not downgrade v3 or widen owner assertions silently. |
 | `evidence_error.v1` | KEEP_CURRENT_ENVELOPE | S7 | Single current transport/error/catalog result, distinct semantics; no cosmetic rename. |
-| `evidence_result.v1` | EXTERNAL_READ | S4/S5 | Frozen exact external C55/UME input validator only; remove all own legacy writers and generator-template use. |
+| `evidence_result.v1` | EXTERNAL_READ | S4/S5 | Frozen exact external Goppi operator-answer/UME input validator only; remove all own legacy writers and generator-template use. |
 | `evidence_result.v2` | KEEP_CURRENT | S4/S5 | Sole own common-result writer; source/reader/declaration identities remain separate. |
 | `exemptions.v1` | KEEP_CONFIG | S7 | One current configuration format, no competing engine; preserve expiry/unknown rules. |
 | `gate_rules.v1` | KEEP_CONFIG | S7 | One current configuration format, no competing engine; preserve expiry/unknown rules. |
@@ -461,12 +461,11 @@ need their full schema/CLI/API/installed/migration acceptance.
 | `measurement_semantics.v1` | KEEP_CURRENT_NATIVE | S1/S6/S7 | Current event/acceptance path; own generation and digest domain; no obsolete alternative writer. |
 | `metric_definition.v1` | KEEP_CURRENT_SEMANTIC | S2/S4 | Independent single current declaration/meaning owner, not producer accounting generation. |
 | `observation.v1` | KEEP_CURRENT_ENVELOPE | S7 | Single current transport/error/catalog result, distinct semantics; no cosmetic rename. |
-| `paired_binary_evidence.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; the paired handoff review binds exact input/policy v1 digests, no alternate engine to retire. |
-| `paired_binary_input.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; the paired handoff review binds exact input/policy v1 digests, no alternate engine to retire. |
-| `paired_binary_policy.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; the paired handoff review binds exact input/policy v1 digests, no alternate engine to retire. |
-| `paired_handoff_review.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; the paired handoff review binds exact input/policy v1 digests, no alternate engine to retire. |
-| `paired_review.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; the paired handoff review binds exact input/policy v1 digests, no alternate engine to retire. |
-| `paired_review_context.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; the paired handoff review binds exact input/policy v1 digests, no alternate engine to retire. |
+| `paired_binary_evidence.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; the paired review binds exact input/policy v1 digests, no alternate engine to retire. |
+| `paired_binary_input.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; the paired review binds exact input/policy v1 digests, no alternate engine to retire. |
+| `paired_binary_policy.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; the paired review binds exact input/policy v1 digests, no alternate engine to retire. |
+| `paired_review.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; the paired review binds exact input/policy v1 digests, no alternate engine to retire. |
+| `paired_review_context.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; the paired review binds exact input/policy v1 digests, no alternate engine to retire. |
 | `promptfoo_accounting.v1` | RETIRE | S1/S2 | Current v2 owns whole Promptfoo workflow; history remains original data. |
 | `promptfoo_accounting.v2` | KEEP_CURRENT | S1/S2 | Single current writer independent of retired schema generation; no fake producer version. |
 | `promptfoo_record.v1` | RETIRE | S1/S2 | Current v2 owns whole Promptfoo workflow; history remains original data. |

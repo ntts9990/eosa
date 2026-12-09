@@ -39,7 +39,7 @@
 | --- | --- | --- | --- |
 | 원생 평가·검증 | 생산자가 실행·trace·export·검증기를 소유한다. | 완료된 파일을 소비하며 평가나 검증기를 실행하지 않는다. | 원천 `pass`는 곧 독립 정답이 아니다. |
 | 같은 생산자의 쌍 비교 | 원생 비교의 입력·조건·검증기는 생산자가 확인한다. | 선언된 계획 모집단과 완전한 쌍에 한해 별도 paired binary 추론을 제공한다. 불완전한 주 코호트는 `not_measured`다. | 서술 비교는 인과 효과나 개선의 독립 증거가 아니다. |
-| 생산자 간 파일 검토 | 원생 출력의 의미는 생산자 주장이다. | Goppi C55·Promptfoo 선택 원본의 바이트 해시, 선언된 사례 대응, 결측과 다음 검증 과제를 낸다. | 결과 계약의 `semantic_equivalence=unestablished`, `condition_alignment=not_established`를 유지한다. 같은 ID·해시도 동일 과제·지표·진실을 증명하지 않는다. |
+| 생산자 간 파일 검토 | 원생 출력의 의미는 생산자 주장이다. | Goppi operator-answer exchange·Promptfoo 선택 원본의 바이트 해시, 선언된 사례 대응, 결측과 다음 검증 과제를 낸다. | 결과 계약의 `semantic_equivalence=unestablished`, `condition_alignment=not_established`를 유지한다. 같은 ID·해시도 동일 과제·지표·진실을 증명하지 않는다. |
 | 수락 분류와 사용자 효용 | 생산자 측 사용자 효용은 이 문서에서 확인하지 않는다. | 근거에 묶인 수락 분류와 `indeterminate`가 있으나 여러 생산자의 의미 동등성을 확립하지 않는다. 사람 시간·오판율도 미측정이다. | 계획을 완료 기능이나 실증 효과로 세지 않는다. |
 
 근거: [현재 개발 정본](../plan/PRODUCT_IMPROVEMENT_MILESTONES.ko.md),

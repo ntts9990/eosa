@@ -19,11 +19,21 @@
   arguments to `eosa-mcp` are usage errors (exit 2), and starting it with no
   arguments serves stdio as before.
 - The Goppi conformance fixtures are pinned to the goppi 0.0.2 release candidate
-  (maintainer decision (2026-12-08)): the C55 common-result members are Goppi's
+  (maintainer decision (2026-12-08)): the operator-answer exchange members are Goppi's
   own bytes again, including the `evidence_result.v1` schema it now exports, and
   the execution.v2 fixture names the `@ntts9990/goppi` 0.0.2 tarball digest. A
   fixture whose `SOURCE.md` names a different source commit than its `pins.json`
   now fails the fixture provenance gate.
+- The underwrite 0.2.0 `review-handoff` command, its capability profiles, the
+  `paired_handoff_review.v1` contract and its Python entry point are removed
+  (maintainer decision (2026-12-09)): no public tool produces the handoff bundle it
+  read. See the [migration guide](MIGRATION.md#from-underwrite-to-eosa).
+- The development-only Goppi operator-answer exchange review uses public names: the
+  reader profile `goppi.operator-answer-selected-fields.v1`, capability profiles
+  `goppi-operator-answer|promptfoo-summary-v3[...]`, refusal reasons
+  `OPERATOR_ANSWER_*`, and the module `eosa.instrument.evidence.operator_answer_selected`.
+  These names were not in underwrite 0.2.0. A tracked-file gate keeps internal work
+  labels out of public names and text.
 
 ## 0.2.0
 

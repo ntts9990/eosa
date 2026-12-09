@@ -53,7 +53,7 @@ def test_ineligibility_reason_tasks_and_schema_share_one_closed_owner() -> None:
 
 @pytest.mark.parametrize("mutation", ["task", "processing", "format", "unit"])
 def test_contract_refuses_computed_result_with_ineligible_declarations(mutation: str) -> None:
-    path = ROOT / "fixtures/examples/evidence/common-result-c55.json"
+    path = ROOT / "fixtures/examples/evidence/common-result-operator-answer.json"
     report = cast(dict[str, Any], deepcopy(compare_result_files(path, path)))
     if mutation == "task":
         report["next_verification_tasks"] = INELIGIBLE_TASKS["RESULT_NOT_ANALYZED"]

@@ -57,7 +57,8 @@ Goppi는 평가 실행·내보내기·원생 오프라인
 
 **Python 3.12 이상**과 [uv](https://docs.astral.sh/uv/)가 필요합니다. 아래의 선택형
 합성 예제 다운로드에는 `curl`을 사용합니다.
-파일 기반 CLI 작업은 Linux와 macOS의 CPython 3.12에서 테스트했습니다.
+파일 기반 CLI 작업은 Linux와 macOS의 CPython 3.12에서 테스트합니다. CI는 모든 PR과
+`main` push마다 Ubuntu 26.04(x64)와 macOS 26(arm64)에서 전체 검사를 돌립니다.
 일반 아티팩트 읽기를 포함해 Unix/POSIX 파일 API가 필요합니다.
 
 ### 설치한 패키지 · 0.0.2
@@ -213,7 +214,7 @@ uv run --frozen --no-sync eosa accept \
 `eosa_review_pair`는 결속된 입력·정책·review context 파일을 CLI의
 `review-pair --view summary --json`으로 읽어 선언된 조건 분포와 검토 한계만 돌려줍니다.
 입력에서 온 조건 문장은 요약에 싣지 않으며 변경 승인 권한을 부여하지 않습니다.
-`eosa_review_artifacts`는 로컬 Goppi C55·Promptfoo 파일을
+`eosa_review_artifacts`는 로컬 Goppi operator-answer exchange·Promptfoo 파일을
 `review-artifacts --view summary --json`으로 읽어 원본 해시, 모집단, 대응 상태,
 발견 개수와 다음 검증 작업의 종류·소유자별 개수를 돌려줍니다. 개별 짝의 값과 좌표는
 생략합니다. 소유자 사례 메타데이터가 없으면
@@ -298,7 +299,7 @@ Claude Code에서 재사용할 수 있는 지침을 제공합니다.
 
 | 입력 | 지원 프로필 | 시작 경로 |
 | --- | --- | --- |
-| **Goppi** | 완료된 baseline exchange manifest v2; paired regrade handoff(실험적); 채택된 paired trajectory | [`audit-baseline`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#audit-a-completed-goppi-baseline-as-common-evidence) · [`project-baseline`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#project-a-completed-goppi-baseline-into-event-observations) · [`review-handoff`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#review-a-completed-paired-handoff-in-one-call) · [`audit-trajectory`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#compare-a-goppi-paired-trajectory) |
+| **Goppi** | 완료된 baseline exchange manifest v2; 채택된 paired trajectory | [`audit-baseline`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#audit-a-completed-goppi-baseline-as-common-evidence) · [`project-baseline`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#project-a-completed-goppi-baseline-into-event-observations) · [`audit-trajectory`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#compare-a-goppi-paired-trajectory) |
 | **Langfuse** | 호환 blob 배열 또는 공식 CLI 목록 캡처; 파일 쌍 자동 선택 | [`audit-langfuse`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#account-for-langfuse-score-kinds-and-associations) |
 | **DeepEval** | 호환 TestRun 자동 집계; 선택형 trace 보기와 의미 바인딩 | [`audit-deepeval`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#account-for-deepeval-scores-and-evaluator-errors) |
 | **Promptfoo** | SummaryV3 eval output 자동 입력; 현재 v2 결과 | [`audit-promptfoo`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#audit-promptfoo-counts) |
@@ -469,7 +470,7 @@ PY
 | --- | --- |
 | 에이전트 실행, 입력 선택, JSON 해석 | [에이전트 사용](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md) |
 | 두 공통 결과의 주변분포 차이와 항목 대응 부재 확인 | [주변분포 비교](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#compare-two-common-result-marginals) |
-| 선언, 쌍대 근거, goppi handoff 비교 | [근거 작업 흐름](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#source-checkout-pilot-compare-declarations) |
+| 선언, 쌍대 근거, 생산자 handoff 비교 | [근거 작업 흐름](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#compare-declarations) |
 | 저장, 검증, 조회, 재계산 | [로컬 기록](https://github.com/ntts9990/eosa/blob/main/STORAGE.md) |
 | 생성 도구 fixture와 검증 범위 | [생성 도구 근거](https://github.com/ntts9990/eosa/blob/main/EVIDENCE_REVIEW.md) |
 | CLI와 순수 계산 코어 확장 | [기여 안내](https://github.com/ntts9990/eosa/blob/main/CONTRIBUTING.md) · [아키텍처 규칙](https://github.com/ntts9990/eosa/blob/main/AGENTS.md) |
