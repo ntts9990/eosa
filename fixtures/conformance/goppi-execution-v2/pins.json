@@ -1,6 +1,6 @@
 {
   "artifact_checksums_sha256": "5a6a411ca880cd2e5494a3beaae055e34d7c2b1a6647baa71aa887efd97e823a",
-  "goppi_tarball_sha256": "526083433d3eae50b6a1245e88b3e4f4658f408e836d160aa84d96f347c5a9d2",
+  "goppi_tarball_sha256": "4e18f85a72820de7278bcd067bd400c87dd84e0d99a8f1a5dfb89c48d21cbd52",
   "handoff_sha256": "e2a6213000b34ea75ab3b06ffa7786b9e2e9d8510730d56a7fe614741a7cba4e",
   "members": {
     "build-dir-hash/README.md": {
@@ -162,7 +162,6 @@
   },
   "producer": {
     "merge_commit": "c10de743abe62b70b352b09adb9fa372b943284c",
-    "pull_request": 342,
     "tree": "7b8f225ec1d4fc5a20f69e3f7a890efd78f4a8c5"
   },
   "schema": "underwrite.goppi_execution_v2_fixture_pins.v1"

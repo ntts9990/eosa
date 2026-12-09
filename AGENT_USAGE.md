@@ -1435,7 +1435,7 @@ include those checkout changes. Inspect the selected executable's
 `capabilities --json` before using the v3 interpretation or action view described
 below.
 
-The checkout also consumes the final Goppi PR #342 family only when
+The checkout also consumes the Goppi execution.v2 family only when
 `paired/execution.json` is execution.v2, `paired/rows.jsonl` contains row.v2, and
 `trajectory/trajectory.json` is document.v2. That family returns review and
 outcome-action v4 and is retained/read under trajectory record v4; the existing
