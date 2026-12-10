@@ -304,6 +304,9 @@ Claude Code에서 재사용할 수 있는 지침을 제공합니다.
 | **OpenInference** | `openinference.traces` / `0.1.38` | `ingest` |
 | **OTLP JSON** | `otlp-json.traces` / `0.160.0` | `ingest` |
 
+네이티브 입력 형식 이름 `underwrite.evidence-bundle`은 데이터 호환을 위해 유지하며
+다음 버전에서 정리합니다.
+
 링크된 궤적 안내에는 개발 체크아웃의 계약도 포함됩니다. eosa 0.0.2와 현재 개발
 체크아웃은 `goppi_trajectory_review.v3`을 반환하며,
 내보내기의 cycle 상태, 단계 판정 상태, 선언된 실행 모델도 생산자 주장으로

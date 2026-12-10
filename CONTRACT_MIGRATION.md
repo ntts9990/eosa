@@ -289,7 +289,7 @@ and stored bytes are not redefined. Old v1/v2 declarations receive the finite
 migration refusal before reads/computation. Policy/read/semantic/candidate schemas
 and mathematical outputs remain unchanged. Synthetic current fixtures are rebuilt
 through actual sealing/evaluation; genuine published v2 histories remain separate
-read/verify fixtures. See [migration instructions](MIGRATION.md).
+read/verify fixtures.
 
 The retained audit distinguishes authored contracts from installed schema admission.
 `bundle_index.v1`, `receipt.v1`, `term_registry.v1` and `instrument_error.v1` are

@@ -47,9 +47,11 @@ with the values in its row.
 
 A pending publisher does not reserve the project name. If someone else registers
 `eosa` or `eosa-core` before the first upload, the pending publisher becomes
-invalid. Right before the first release, confirm that both names are still free:
-`https://pypi.org/pypi/eosa/json` and `https://pypi.org/pypi/eosa-core/json` must
-both return 404.
+invalid. Right before the first release, check that both names are still
+unregistered: `https://pypi.org/pypi/eosa/json` and
+`https://pypi.org/pypi/eosa-core/json` should both return 404. A 404 only means no
+project exists under that name; it does not guarantee that PyPI accepts the name,
+which can still be refused as too similar to an existing project or as reserved.
 
 ## Publishing
 
@@ -83,6 +85,12 @@ archives, and identical source can produce different archive hashes; the core
 step's `--check-url` then rejects them because `eosa-core` already has different
 files under that version. Never upload different files under an existing
 version, and never ignore a failed core upload.
+
+After the 7-day artifact retention, a re-run can no longer download the
+archives, so only a new run remains. If its rebuilt archives are byte-identical,
+`--check-url` skips the files already on PyPI and the run succeeds. If they
+differ, the core step fails without uploading anything; then publish a new
+version instead.
 
 ## References
 

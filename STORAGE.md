@@ -83,7 +83,7 @@ The command never changes the original record or its `rerun_verification` claim.
 For a supported DeepEval TestRun, use
 `records audit-deepeval FILE --root ROOT --id NEW_ID --json` to analyze and retain
 the same complete bytes with their result or diagnostic and invocation metadata.
-In builds advertising automatic intake, omitted `--version` returns
+In builds that advertise it, automatic intake returns
 `deepeval_record.v3` with `deepeval_accounting.v3`. It selects an eosa reader
 from consumed fields but leaves the actual producer version unknown. Visible
 non-null case or metric `expectationsData` is a finite ordinary-analysis refusal;

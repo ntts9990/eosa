@@ -309,6 +309,9 @@ for exact input requirements.
 | **OpenInference** | `openinference.traces` / `0.1.38` | `ingest` |
 | **OTLP JSON** | `otlp-json.traces` / `0.160.0` | `ingest` |
 
+The native input format name `underwrite.evidence-bundle` is kept for data
+compatibility and will be tidied up in the next version.
+
 The linked trajectory guide also covers development-checkout contracts. eosa 0.0.2
 and the current checkout return `goppi_trajectory_review.v3`, which reports the
 export's cycle status, stage verdict states and declared runner as producer
