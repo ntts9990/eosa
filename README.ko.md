@@ -24,11 +24,12 @@
 
 </div>
 
-**한 가지 예:** Promptfoo 파일에는 결과 3개와 실패 1개가 보고됐지만 실제로
-제공된 행은 2개이고 실패 행은 없습니다. eosa는 불일치를 보고하되
-원인은 알 수 없는 상태로 남깁니다. 이 안내는 다음으로 원래 실행 기록과
-계획된 사례 목록을 대조하도록 제안합니다. 코딩 에이전트가 JSON의
-발견 사항과 한계를 이용해 조사할 수 있고,
+**한 가지 예:** DeepEval 실행 결과에 실패한 사례 하나와 지표 세 개가 있습니다.
+지표 하나는 `1`점, 하나는 `0`점이고, 나머지 하나는 평가기가 오류를 냈습니다.
+eosa는 오류에 점수를 지어내지 않고 별도 상태로 세며, 계획된 사례 목록은
+알 수 없는 상태로 남깁니다. 그다음 평가기 오류를 살피고 계획된 사례 목록을
+제공하라는 확인 과제를 알려줍니다. 코딩 에이전트가 JSON의
+집계와 한계를 이용해 조사할 수 있고,
 선택한 원본과 결과를 함께 보관해 나중에 다시 확인할 수도 있습니다.
 
 eosa는 평가 도구가 만든 지원 형식의 완료된 로컬 파일을 읽습니다.
@@ -39,7 +40,7 @@ Docker, 대시보드, 제공자 인증 정보는 필요하지 않습니다.
 eosa는 Goppi의 **선택형 퍼스트파티 근거 검토 동반 앱**으로 개발 중입니다.
 Goppi는 평가 실행·내보내기·원생 오프라인
 검증을, eosa는 완료된 내보내기의 비교·누락 근거·다음 확인 과제 해석을
-맡습니다. CLI 패키지는 서로 독립적이며 Promptfoo·DeepEval·Langfuse 등의
+맡습니다. CLI 패키지는 서로 독립적이며 DeepEval·Langfuse 등의
 지원도 유지합니다. 이 운영 관계가 생성 도구의 출처나 판정의 진실성을
 독립적으로 증명하지는 않습니다. 현재 Goppi 인계는 호환되는 로컬 소스 빌드가
 필요하며, 공개 npm `0.0.1`에는 필요한 명령이 없습니다.
@@ -67,50 +68,57 @@ Goppi는 평가 실행·내보내기·원생 오프라인
 uv tool install 'eosa==0.0.2'
 eosa capabilities --json
 example_dir=$(mktemp -d)
-curl -fsSLo "$example_dir/promptfoo.json" \
-  https://raw.githubusercontent.com/ntts9990/eosa/cb913d39bce628b93dcd3b06fcc4ce36f9dc66af/fixtures/examples/evidence/synthetic-promptfoo-count-mismatch.json
-eosa audit-promptfoo "$example_dir/promptfoo.json" --json
+curl -fsSLo "$example_dir/test_run.json" \
+  https://raw.githubusercontent.com/ntts9990/eosa/ad043e0a3da26b80bca134bb6ead56401b8d846b/fixtures/examples/deepeval-auto-4.3.1/ordinary.json
+eosa audit-deepeval "$example_dir/test_run.json" --json
 ```
 
 같은 `uv tool install` 명령으로 uv가 설치한 이전 `eosa` 도구도
 `--force` 없이 갱신됩니다. 셸에서 `eosa`를 찾지 못하면
 `uv tool update-shell`을 실행하고 새 셸을 여세요.
 
-**2. 발견 사항을 읽습니다.** 생성 도구의 요약은 **결과 3개**와 **실패 1개**를
-선언하지만, 파일에는 **행 2개**와 **실패 행 0개**가 있습니다. 명령은 어느 쪽이
-잘못됐는지 추측하지 않고 차이를 보고합니다. 다음은 실제 출력에서 고른 필드입니다.
+**2. 결과를 읽습니다.** 파일에는 **사례 1개**와 **지표 3개**가 있습니다. 두 지표는
+점수(`1`과 `0`)가 있고 **1개는 평가기 오류**입니다. 오류에는 점수를 지어내지 않고
+별도 상태를 유지하며, `0`점을 곧바로 작업 실패로 읽지 않습니다. DeepEval이 선언한
+통과·실패 사례 수는 제공된 사례와 일치합니다. 다음은 실제 출력에서 고른 필드입니다.
 
 ```json
 {
-  "schema": "promptfoo_accounting.v2",
-  "declared_relation": "inconsistent",
-  "producer_stats": {"errors": 1, "failures": 1, "successes": 1, "total": 3},
-  "row_tallies": {"errors": 1, "failures": 0, "successes": 1, "total": 2},
-  "deltas": {"errors": 0, "failures": -1, "successes": 0, "total": -1},
-  "findings": [
-    {"code": "CATEGORY_COUNT_MISMATCH", "location": "/results/stats/failures", "row_index": null}
-  ],
+  "schema": "deepeval_accounting.v3",
+  "counts": {
+    "cases": {"source_false": 1, "source_true": 0, "total": 1},
+    "metrics": {"error": 1, "observed_zero": 1, "scored": 2, "total": 3, "unscored": 0}
+  },
+  "declared_case_counts": {"comparison": {"failed": "matches", "passed": "matches"}},
+  "source": {"format": "deepeval.test-run", "producer_version_state": "unknown"},
+  "next_actions": ["INSPECT_EVALUATOR_ERRORS", "SUPPLY_PLANNED_INVENTORY_FOR_MISSINGNESS"],
   "limitations": [
-    "PLANNED_DENOMINATOR_UNKNOWN",
-    "CAUSE_UNKNOWN",
     "SOURCE_CLAIMS_UNVERIFIED",
-    "UNCONSUMED_FIELDS_AND_POPULATIONS_NOT_ANALYZED",
-    "SOURCE_HASH_AND_VERSION_LINKABLE",
-    "NO_APPROVAL_AUTHORITY"
+    "PLANNED_INVENTORY_UNKNOWN",
+    "METRIC_AGGREGATES_NOT_CHECKED",
+    "NO_CAUSAL_FAILURE_ATTRIBUTION",
+    "NO_STATISTICAL_OR_APPROVAL_AUTHORITY",
+    "FLAKY_DECLARATIONS_NOT_CI_OUTCOMES",
+    "SOURCE_VERSION_UNKNOWN",
+    "SERIALIZED_METRICS_ONLY",
+    "EXPECTATION_POPULATION_UNKNOWN",
+    "READER_PROFILE_NOT_PRODUCER_VERSION",
+    "DATASET_VERSION_NOT_ANALYZED"
   ]
 }
 ```
 
-**3. 다음을 확인합니다.** 실행 기록·계획된 사례 목록과 내보내기 파일을
-대조하세요. 그전에는 실행이 누락됐는지, 실패 행이 빠졌는지 단정할 수 없습니다.
-`CAUSE_UNKNOWN`과 `PLANNED_DENOMINATOR_UNKNOWN`이 이 한계를 드러냅니다.
-종료 코드 `0`은 보고서가 생성됐다는 뜻이지 집계가 일치하거나 원천 판정이
+**3. 다음을 확인합니다.** 그 지표로 결론을 내리기 전에 평가기 오류를 살피고,
+빠진 사례가 없다고 말하기 전에 계획된 사례 목록과 파일을 대조하세요.
+`INSPECT_EVALUATOR_ERRORS`, `PLANNED_INVENTORY_UNKNOWN`,
+`NO_CAUSAL_FAILURE_ATTRIBUTION`이 이 한계를 드러냅니다.
+종료 코드 `0`은 보고서가 생성됐다는 뜻이지 실행이 통과했거나 원천 판정이
 검증됐다는 뜻이 아닙니다. 입력과 분석을 함께 보관하려면
 [로컬 기록으로 저장하세요](#다시-찾아볼-수-있는-결과-보관).
 
-직접 만든 완료된 Promptfoo 내보내기 파일에는 로컬 경로와
-[지원되는 입력 형식](#지원-형식)을 사용하세요. 다운로드한 파일은 구성한
-합성 예제이며, 생성 도구의 원본 내보내기 파일은 아닙니다.
+직접 만든 완료된 DeepEval TestRun 파일에는 로컬 경로와
+[지원되는 입력 형식](#지원-형식)을 사용하세요. 다운로드한 파일은 고정 지표로
+합성 DeepEval 실행을 돌려 나온 출력을 그대로 둔 것이며, 모델은 호출하지 않았습니다.
 
 ### 개발본 · 현재 main 체크아웃
 
@@ -123,15 +131,14 @@ git clone https://github.com/ntts9990/eosa.git
 cd eosa
 uv sync --frozen --all-groups
 uv run --frozen --no-sync eosa capabilities --json
-uv run --frozen --no-sync eosa audit-promptfoo \
-  fixtures/examples/evidence/synthetic-promptfoo-count-mismatch.json --json
+uv run --frozen --no-sync eosa audit-deepeval \
+  fixtures/examples/deepeval-auto-4.3.1/ordinary.json --json
 ```
 
-위 배포판 예제와 같은 합성 집계인 선언 결과 3개와 행 2개를 대조합니다.
-자동 reader는 `promptfoo_accounting.v2`를 만들고, 이 fixture에 선언된 `0.123.0`을
-검증되지 않은 원천 주장으로 보존합니다. 버전 선언이 없는 입력에서는 버전을
-알 수 없는 상태로 유지합니다. 이 예제에는 버전 옵션, 생성 도구 설치, Goppi,
-제공자 호출이 필요하지 않습니다.
+위 배포판 예제와 같은 DeepEval 파일을 읽습니다. 자동 reader는
+`deepeval_accounting.v3`를 만들고, 파일에 DeepEval 버전 선언이 없으므로 생성 도구
+버전을 추측하지 않고 알 수 없는 상태로 둡니다. 이 예제에는 버전 옵션, 생성 도구
+설치, Goppi, 제공자 호출이 필요하지 않습니다.
 체크아웃 명령에는 항상 `uv run --frozen --no-sync eosa` 접두사를 사용하세요.
 다른 경로는 [포함된 작업 흐름](#포함된-작업-흐름)에 있습니다.
 
@@ -171,7 +178,7 @@ uv run --frozen --no-sync eosa accept \
 
 | 평가 후 궁금한 점 | eosa가 제공하는 것 |
 | --- | --- |
-| 요약과 제공된 기록이 일치하나요? | Promptfoo의 선언 집계와 행을 대조합니다. DeepEval의 점수·평가기 오류와 Langfuse 점수 연결 관계는 별도로 집계하며, 이들의 요약 집계까지 검증했다고 간주하지 않습니다. |
+| 요약과 제공된 기록이 일치하나요? | DeepEval의 점수·평가기 오류·선언된 사례 수, Langfuse의 점수 종류와 연결 관계를 집계합니다. 지표 요약 집계까지 검증했다고 간주하지 않습니다. |
 | 무엇이 아직 알려지지 않았나요? | 계획된 사례가 알려지지 않았거나 원천 주장을 검증하지 못했음을 드러냅니다. 알 수 없는 값을 0으로 세지 않습니다. |
 | 이 근거로 측정할 수 있나요? | 별도의 네이티브 이진 사건 경로에서 선언한 사건과 정책에 따라 측정합니다. 외부 점수를 범용 품질 판정으로 쓰지 않습니다. |
 | 나중에 결론을 다시 확인할 수 있나요? | 선택한 입력 바이트와 분석을 비공개 기록에 보관하고 나중에 검증·조회할 수 있습니다. |
@@ -211,13 +218,6 @@ uv run --frozen --no-sync eosa accept \
 `eosa_review_pair`는 결속된 입력·정책·review context 파일을 CLI의
 `review-pair --view summary --json`으로 읽어 선언된 조건 분포와 검토 한계만 돌려줍니다.
 입력에서 온 조건 문장은 요약에 싣지 않으며 변경 승인 권한을 부여하지 않습니다.
-`eosa_review_artifacts`는 로컬 Goppi operator-answer exchange·Promptfoo 파일을
-`review-artifacts --view summary --json`으로 읽어 원본 해시, 모집단, 대응 상태,
-발견 개수와 다음 검증 작업의 종류·소유자별 개수를 돌려줍니다. 개별 짝의 값과 좌표는
-생략합니다. 소유자 사례 메타데이터가 없으면
-`eosa_review_artifacts_readiness`가 같은 파일의 누락 항목을 blocker 코드별
-개수로 돌려줍니다. 행 좌표와 원본 문자열은 생략하며 사례 비교는 하지 않습니다.
-두 도구 모두 입력 동등성, 개선이나 승인을 확립하지 않습니다.
 `eosa_records_list`는 로컬 기록 저장소의 ID와 완료·미공개 상태를 한 페이지에
 최대 50개씩 돌려줍니다. 다음 페이지에는 같은 root와 응답의 offset·catalog digest를
 사용합니다. 목록이 바뀌면 첫 페이지부터 다시 읽어야 하며, label은 생략됩니다.
@@ -235,12 +235,6 @@ uv run --frozen --no-sync eosa accept \
 `eosa_inspect`는 `artifact_case.v1` manifest의 선택 파일 바이트와
 선택적 예상 해시를 검사해 관찰 투영 상태를 돌려줍니다. `not_created`는
 도구 오류나 배포 결정이 아닌 검사 결과입니다.
-`eosa_audit_promptfoo`는 Promptfoo SummaryV3의 선언 개수와 제공된
-행의 개수를 비교하고 finding 코드별 개수를 좌표 없이 돌려줍니다. 선언 개수는
-원본 주장이고 export 완전성과 원본 판정의 참 여부는 확인하지 않습니다.
-`eosa_audit_counts`는 같은 요약에 manifest 바이트 해시와 선택적
-예상 artifact 해시 검사 상태를 더합니다. manifest에 예상 해시가 없는 상태와
-manifest 자체가 없는 직접 파일 감사는 구분합니다.
 `eosa_audit_deepeval`은 제공된 사례·지표, 평가기 오류와 미채점
 개수를 이름과 오류 원문 없이 돌려줍니다. 계획된 사례와 기대 모집단은
 여전히 알 수 없습니다.
@@ -261,20 +255,23 @@ manifest 자체가 없는 직접 파일 감사는 구분합니다.
 원본 결과를 독립 검증하거나 변경을 승인하지 않습니다. MCP 클라이언트에서 이 명령을 시작하도록 설정할
 수 있지만, 패키지는 상주 프로세스나 클라이언트 설정을 설치하지 않습니다.
 다른 근거 검사와 기록 읽기는 문서화한 CLI 또는 Python API를 사용합니다.
+전체 도구 목록과 각 도구의 한계는
+[에이전트 사용 안내](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md)에 있습니다.
 
 Python에서는 선택한 환경의
-`eosa.instrument.ingest.accounting.audit_promptfoo_file(Path(...))`를
+`eosa.instrument.ingest.deepeval_accounting.audit_deepeval_file(Path(...))`를
 사용할 수 있습니다. 자동 입력은 입력 구조에서 지원되는 reader를 선택하므로
 생성 도구 버전을 추측할 필요가 없고, 현재 결과 계약을 반환합니다.
 
 터미널을 사용할 수 있는 에이전트에게 다음과 같이 요청할 수 있습니다.
 
 > 선택한 eosa 사용 경로로
-> `/absolute/path/to/completed-promptfoo-export.json`을 검토하세요.
+> `/absolute/path/to/completed-deepeval-test-run.json`을 검토하세요.
 > capabilities와 도움말을 확인하고 지원되는 집계 경로를 사용하세요.
 > 자동 입력이 지원되면 그 경로를 사용하고, 그렇지 않으면 버전을 추측하지 말고
 > 배포판이 지원하는 프로필임을 확인할 근거를 요구하세요.
-> 집계 차이, 입력 식별 정보, 부족한 근거, 해석 한계와 다음 확인 작업을 보고하세요.
+> 평가기 오류, 점수 없는 지표, 입력 식별 정보, 부족한 근거, 해석 한계와
+> 다음 확인 작업을 보고하세요.
 > 생성 도구를 다시 실행하거나 종료 코드 `0`을 일치 또는 승인으로 해석하지 마세요.
 
 선택 설치형 [eosa-review 스킬](https://github.com/ntts9990/eosa/blob/main/skills/eosa-review/SKILL.md)은 Codex와
@@ -297,12 +294,13 @@ Claude Code에서 재사용할 수 있는 지침을 제공합니다.
 | **Goppi** | 완료된 baseline exchange manifest v2; 채택된 paired trajectory | [`audit-baseline`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#audit-a-completed-goppi-baseline-as-common-evidence) · [`project-baseline`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#project-a-completed-goppi-baseline-into-event-observations) · [`audit-trajectory`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#compare-a-goppi-paired-trajectory) |
 | **Langfuse** | 호환 blob 배열 또는 공식 CLI 목록 캡처; 파일 쌍 자동 선택 | [`audit-langfuse`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#account-for-langfuse-score-kinds-and-associations) |
 | **DeepEval** | 호환 TestRun 자동 집계; 선택형 trace 보기와 의미 바인딩 | [`audit-deepeval`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#account-for-deepeval-scores-and-evaluator-errors) |
-| **Promptfoo** | SummaryV3 eval output 자동 입력; 현재 v2 결과 | [`audit-promptfoo`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#audit-promptfoo-counts) |
 | **외부 공통 결과** | `evidence_result.v1` 또는 `evidence_result.v2` | [`inspect-result`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#inspect-an-external-common-result) |
 | **네이티브 근거** | `underwrite.evidence-bundle` / `v1` | `ingest` → `measure` → `accept` |
 | **Inspect AI** | `inspect.eval-log` / `0.3.263` | `ingest` |
 | **OpenInference** | `openinference.traces` / `0.1.38` | `ingest` |
 | **OTLP JSON** | `otlp-json.traces` / `0.160.0` | `ingest` |
+
+Promptfoo 결과도 읽을 수 있습니다. [사용 안내](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#audit-promptfoo-counts)를 참고하세요.
 
 네이티브 입력 형식 이름 `underwrite.evidence-bundle`은 데이터 호환을 위해 유지하며
 다음 버전에서 정리합니다.
@@ -316,8 +314,7 @@ paired 내보내기와 오프라인 검증에 호환되는 Goppi 소스 빌드�
 
 ### 포함된 작업 흐름
 
-- **자동 입력:** 호환되는 Promptfoo SummaryV3, DeepEval TestRun, Langfuse blob
-  배열 또는 [공식 CLI 목록 캡처](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#read-official-langfuse-cli-captures-offline)를
+- **자동 입력:** 호환되는 DeepEval TestRun과 Langfuse blob 배열 또는 [공식 CLI 목록 캡처](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#read-official-langfuse-cli-captures-offline)를
   생성 도구 버전·프로필 선택 없이 읽습니다. 페이로드에서 실제 배포 버전을
   확인할 수 없으면 알 수 없는 상태로 두며, 이전 계약 재현용 선택자는 유지합니다.
 - **목적별 보기와 저장:** 선택된 DeepEval trace 구조, 생성 도구 버전에 독립적인
@@ -355,10 +352,10 @@ fixture 출처와 검사 범위는
 ## 다시 찾아볼 수 있는 결과 보관
 
 분석과 선택한 원본 바이트를 함께 보관하려면 `records`를 사용하세요.
-다음은 완료된 로컬 Promptfoo 내보내기 파일을 **배포판**으로 저장하는 예제입니다.
+다음은 완료된 로컬 DeepEval TestRun 파일을 **배포판**으로 저장하는 예제입니다.
 
 ```sh
-eosa records audit-promptfoo /path/to/promptfoo-output.json \
+eosa records audit-deepeval /path/to/test_run.json \
   --root ./review-store --id review-001 --json
 
 eosa records read-json \
@@ -416,10 +413,10 @@ uv venv --python 3.12 .venv
 uv pip install --python .venv/bin/python 'eosa==0.0.2'
 .venv/bin/python - <<'PY'
 from pathlib import Path
-from eosa.instrument.ingest.accounting import audit_promptfoo_file
+from eosa.instrument.ingest.deepeval_accounting import audit_deepeval_file
 
-result = audit_promptfoo_file(Path("/path/to/promptfoo-output.json"))
-print(result["declared_relation"])
+result = audit_deepeval_file(Path("/path/to/test_run.json"))
+print(result["next_actions"])
 PY
 ```
 
@@ -430,8 +427,7 @@ PY
 ## CLI
 
 각 옵션은 `eosa <command> --help`로 확인하세요. 위 작업 흐름 외에도
-`inspect`는 아티팩트 매니페스트를 검사하고, `audit-counts`는 기대 해시가 담긴
-매니페스트를 기준으로 Promptfoo 집계를 검사합니다. `check`는 릴리스 근거의 연결을,
+`inspect`는 아티팩트 매니페스트를 검사하고, `check`는 릴리스 근거의 연결을,
 `absence`는 모집단의 존재 여부를, `boundary scan`은 설정된 판정 어휘를 검사합니다.
 `drift check` / `pins refresh`는 제공된 핀 등록부를 다룹니다.
 각 명령 계열의 결과와 오류는 [JSON 계약](https://github.com/ntts9990/eosa/tree/main/contracts/)에 정의되어 있습니다.
