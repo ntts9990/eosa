@@ -5,7 +5,7 @@
 **goppi holds the reins. eosa audits the ride.**
 
 *eosa*(어사, "EO-sa"): 조선의 암행어사. 보고를 그대로 믿지 않고 직접 살피는 관리에서
-따왔습니다. 이전 이름은 `underwrite`입니다.
+따왔습니다.
 
 ### 평가는 끝났습니다. 그 결과로 어디까지 말할 수 있나요?
 
@@ -45,13 +45,10 @@ Goppi는 평가 실행·내보내기·원생 오프라인
 필요하며, 공개 npm `0.0.1`에는 필요한 명령이 없습니다.
 
 > [!NOTE]
-> **이 안내는 새 이름의 첫 판인 `eosa==0.0.2`를 대상으로 합니다.** 아래의 0.0.1부터
-> 0.2.0까지의 버전은 `underwrite`라는 이름으로 공개된 판입니다. [CLI를 설치하면](#설치한-패키지--002)
+> **이 안내는 `eosa==0.0.2`를 대상으로 합니다.** [CLI를 설치하면](#설치한-패키지--002)
 > 자동 입력 처리, 목적별 근거 보기와 실행 단계 검토·보관을 사용할 수 있습니다.
 > [소스 체크아웃](#개발본--현재-main-체크아웃)은 저장소 예제나 개발에 필요합니다.
-> `capabilities --json`으로 설치된 경로를 확인하세요. `underwrite` 0.2.0 이하에서 옮겨 온다면
-> [마이그레이션 안내](https://github.com/ntts9990/eosa/blob/main/MIGRATION.md)를 읽어보세요.
-> 이전 `0.0.1`의 핀 매니페스트 주의 사항은 [설치](#설치)에 있습니다.
+> `capabilities --json`으로 설치된 경로를 확인하세요.
 
 ## 빠른 시작
 
@@ -136,7 +133,7 @@ uv run --frozen --no-sync eosa audit-promptfoo \
 알 수 없는 상태로 유지합니다. 이 예제에는 버전 옵션, 생성 도구 설치, Goppi,
 제공자 호출이 필요하지 않습니다.
 체크아웃 명령에는 항상 `uv run --frozen --no-sync eosa` 접두사를 사용하세요.
-다른 경로는 [underwrite 0.2.0부터 포함된 작업 흐름](#underwrite-020부터-포함된-작업-흐름)에 있습니다.
+다른 경로는 [포함된 작업 흐름](#포함된-작업-흐름)에 있습니다.
 
 <details>
 <summary><strong>네이티브 측정 → 수락 분류 흐름 실행하기</strong></summary>
@@ -268,9 +265,7 @@ manifest 자체가 없는 직접 파일 감사는 구분합니다.
 Python에서는 선택한 환경의
 `eosa.instrument.ingest.accounting.audit_promptfoo_file(Path(...))`를
 사용할 수 있습니다. 자동 입력은 입력 구조에서 지원되는 reader를 선택하므로
-생성 도구 버전을 추측할 필요가 없습니다. `underwrite` 0.2.0에는 이전 선택자가 남아 있지만,
-eosa 0.0.2는 이를 제거하고 현재 결과 계약을 사용합니다. 차이점과 기존 기록을
-변경 없이 재사용하는 방법은 마이그레이션 안내를 확인하세요.
+생성 도구 버전을 추측할 필요가 없고, 현재 결과 계약을 반환합니다.
 
 터미널을 사용할 수 있는 에이전트에게 다음과 같이 요청할 수 있습니다.
 
@@ -309,15 +304,14 @@ Claude Code에서 재사용할 수 있는 지침을 제공합니다.
 | **OpenInference** | `openinference.traces` / `0.1.38` | `ingest` |
 | **OTLP JSON** | `otlp-json.traces` / `0.160.0` | `ingest` |
 
-링크된 궤적 안내에는 개발 체크아웃의 계약도 포함됩니다. 이전 이름의
-`underwrite==0.2.0`은 `goppi_trajectory_review.v1`을 반환하고
-`trajectory_record.v1`로 보관합니다. eosa 0.0.2와 현재 개발 체크아웃은 v3를 반환하며,
+링크된 궤적 안내에는 개발 체크아웃의 계약도 포함됩니다. eosa 0.0.2와 현재 개발
+체크아웃은 `goppi_trajectory_review.v3`을 반환하며,
 내보내기의 cycle 상태, 단계 판정 상태, 선언된 실행 모델도 생산자 주장으로
 드러내고 `--view outcome-actions`도 제공합니다. 보기 선택과 검증기 상태 해석 전에는
-사용 중인 실행 파일의 `capabilities --json`을 확인하세요. 두 경로 모두
+사용 중인 실행 파일의 `capabilities --json`을 확인하세요. 설치본과 체크아웃 모두
 paired 내보내기와 오프라인 검증에 호환되는 Goppi 소스 빌드가 필요합니다.
 
-### underwrite 0.2.0부터 포함된 작업 흐름
+### 포함된 작업 흐름
 
 - **자동 입력:** 호환되는 Promptfoo SummaryV3, DeepEval TestRun, Langfuse blob
   배열 또는 [공식 CLI 목록 캡처](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#read-official-langfuse-cli-captures-offline)를
@@ -344,9 +338,6 @@ fixture 출처와 검사 범위는
 [아티팩트 요구사항](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#get-the-right-producer-artifact)과
 [생성 도구 검증](https://github.com/ntts9990/eosa/blob/main/EVIDENCE_REVIEW.md)에 있습니다.
 통제된 fixture는 실제 서버와의 상호 운용성이나 내보내기 완전성을 증명하지 않습니다.
-
-`underwrite` 0.2.0 이하에서 옮겨 온다면 [마이그레이션 안내](https://github.com/ntts9990/eosa/blob/main/MIGRATION.md)에서
-새 이름, 기본 JSON 계약 변경, 기존 선택자와 저장 기록의 유지 방법을 확인하세요.
 
 | Goppi | eosa | 참고 |
 | --- | --- | --- |
@@ -433,23 +424,6 @@ PY
 선택형 에이전트 스킬, 기여 도구는 GitHub 저장소에 있으며 해당 예제를 실행하려면
 체크아웃이 필요합니다.
 
-<details>
-<summary>이전 underwrite 0.0.1과 핀 매니페스트 주의 사항</summary>
-
-이전 공개판 [앱](https://pypi.org/project/underwrite/0.0.1/)과
-[코어](https://pypi.org/project/underwrite-core/0.0.1/)에는 `0.1.0`의 측정,
-집계 검사, 기록, handoff, `capabilities` 작업 흐름이 포함되어 있지 않습니다.
-설치된 명령은 `--help`로 확인하세요. `0.1.0` 앱 wheel과 `0.0.1` 코어를
-함께 사용하지 마세요.
-
-공개된 `0.0.1`의 `pins refresh`에는 신뢰할 수 없는 핀 매니페스트를 사용하지 마세요.
-통제된 로컬 감사에서 조작된 매니페스트로 핀 등록부 밖의 쓰기 가능한 파일이
-덮어써지는 것을 재현했습니다. `0.1.0` 코드는 변경 전에 해당 경로를
-거부하지만, 이전 `0.0.1` 배포물에는 이 수정이 없습니다. 재현된 사례에는 조작된
-매니페스트와 쓰기 가능한 대상 파일이 필요했습니다.
-
-</details>
-
 ## CLI
 
 각 옵션은 `eosa <command> --help`로 확인하세요. 위 작업 흐름 외에도
@@ -483,35 +457,8 @@ PY
 [CONTRIBUTING.md](https://github.com/ntts9990/eosa/blob/main/CONTRIBUTING.md), 비공개 취약점 신고는
 [SECURITY.md](https://github.com/ntts9990/eosa/blob/main/SECURITY.md)를 참고하세요.
 
-<details>
-<summary>유지관리자 안내: 향후 PyPI 릴리스</summary>
-
-OIDC 배포를 사용하기 전에 GitHub 환경 `pypi`와 `pypi-eosa`를 만들고 둘 다 `main`으로
-제한합니다. 각 PyPI 패키지에 GitHub Trusted Publisher를 설정합니다. 소유자는 `ntts9990`,
-저장소는 `eosa`, 워크플로는 `publish.yml`이고, 환경은 `eosa-core`가 `pypi`, `eosa`가
-`pypi-eosa`입니다. PyPI는 같은 워크플로와 환경의 pending publisher를 프로젝트 하나에만
-허용하므로 두 패키지가 환경을 함께 쓸 수 없습니다. `pypi`에는 필수 검토자를 두고,
-`pypi-eosa`에는 일부러 검토자를 두지 않습니다. 릴리스 승인은 코어 작업의 `pypi` 환경에서
-한 번만 받습니다.
-`eosa`와 `eosa-core`는 첫 배포 전에는 PyPI에 없으므로 같은 값으로
-[pending publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/)를
-등록합니다. 일찍 등록하면 이름도 미리 확보됩니다.
-설정 후 GitHub Actions에서 `main`의 **Publish PyPI**를 수동 실행합니다.
-
-앱은 같은 버전의 코어를 요구하므로 매번 두 패키지를 검증하고 함께 배포하며, 코어
-업로드가 성공해야 앱을 배포합니다. 워크플로는 `uv_build` 백엔드와 같은 uv 판을 고정합니다.
-PyPI의 `underwrite` 0.2.0은 그대로 남고, 새 판은 `eosa`로만 나옵니다. 두 배포 작업에만
-OIDC 권한이 부여되고 각 작업은 자기 패키지의 wheel과 sdist 하나씩만 올리며, 저장된
-PyPI 토큰은 필요하지 않습니다. 일부 업로드를 재시도할 때는 동일한
-아티팩트를 사용하세요. `eosa-core`는 올라갔는데 `eosa`만 실패했다면 아티팩트 보관 기간인
-7일 안에 같은 실행에서 **Re-run failed jobs**를 씁니다. 그러면 `publish-eosa`만 다시 돌고
-승인은 다시 필요하지 않습니다. 새로 dispatch하지 마세요. 배포 파일을 다시 빌드하므로 코어
-단계의 `--check-url`에서 실패할 수 있습니다. 기존 버전에 바이트가 달라진 재빌드 파일을 올리지 않습니다.
-
-공식 [uv 배포 가이드](https://docs.astral.sh/uv/guides/package/)와
-[PyPI Trusted Publisher 가이드](https://docs.pypi.org/trusted-publishers/using-a-publisher/)를 참고하세요.
-
-</details>
+유지관리자 배포 절차는
+[RELEASING.ko.md](https://github.com/ntts9990/eosa/blob/main/RELEASING.ko.md)를 따릅니다.
 
 ## 라이선스
 

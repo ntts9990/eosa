@@ -12,11 +12,6 @@ Install the versioned CLI with `uv tool install 'eosa==0.0.2'`, then run
 For an importable Python API, install the same app version into a Python 3.12
 environment; see [Install](README.md#install).
 
-eosa was published as `underwrite` up to 0.2.0; eosa 0.0.2 is the first release
-under the new name and is built from this checkout. Version numbers from 0.0.1 to
-0.2.0 in this guide refer to `underwrite` releases. The commands, imports, MCP
-tools and contract IDs changed names; see [migration](MIGRATION.md).
-
 Commands below that name `fixtures/`, `skills/`, or other repository files need
 a [GitHub checkout](https://github.com/ntts9990/eosa); those files are not
 in the runtime wheel. From a checkout, run `uv sync --frozen --all-groups` once
@@ -27,9 +22,8 @@ needs no checkout.
 Run `eosa --help` first. When listed, `eosa capabilities --json`
 returns command profiles, required inputs, input/output schema names, and exact
 registered ingest codecs from the executable in use. Check this output instead
-of inferring support from the package version alone. Published `0.1.0` has
-`capabilities`, producer audits, records, and handoff commands; older `0.0.1`
-does not. Use help-based discovery with any installed version. Capability
+of inferring support from the package version alone. Use help-based discovery
+with any installed version. Capability
 availability is not evidence that an arbitrary export satisfies a profile.
 
 The current checkout includes an optional client-started local stdio MCP command,
@@ -163,18 +157,16 @@ both input-mode clauses; `--http-body-file` additionally requires
 `--transport-locator`. A transport locator is refused with `--file`. The body
 file is an already captured local input; eosa does not fetch its URL.
 
-For released changes and current checkout differences, see [migration](MIGRATION.md).
-Published 0.2.0 retains historical selectors alongside automatic input. The
-eosa 0.0.2 removes producer-version/profile audit/capture selectors
-and uses each producer family’s current result contracts. Existing stored bytes retain their original meanings.
+eosa 0.0.2 has no producer-version/profile audit/capture selectors and uses
+each producer family’s current result contracts. Existing stored bytes retain their original meanings.
 
 Choose the input path first. An `underwrite.evidence-bundle` v1 observation can
 enter the native `ingest` → `measure` → `accept` workflow with an explicit policy
 and declared claims. A supported external export can be ingested as source claims
 and byte identity; it does not produce a measurable read under the current profile.
 External observations do not enter `measure`. The direct `audit-promptfoo FILE`
-command reads SummaryV3 without a version option. Only the published 0.2.0
-release retains Promptfoo's explicit `--version`; the checkout rejects it.
+command reads SummaryV3 without a version option and rejects an explicit
+`--version`.
 Neither creates a measurement read. The promptfoo example below calls `measure` to
 show that command's typed refusal.
 
@@ -236,9 +228,9 @@ is ready; obtain the completed producer artifact and its version context first.
 | Producer | Input boundary |
 | --- | --- |
 | goppi | `audit-baseline` and `project-baseline` accept the exact baseline exchange manifest v2 described below; the separate Goppi operator-answer exchange and older grounded-pilot exchanges have different contracts. For `audit-trajectory`, supply the complete outer export with `paired/` and `trajectory/` and an already installed compatible offline Goppi verifier; see [trajectory review](#compare-a-goppi-paired-trajectory). No generic ingest profile. A CLI summary is insufficient; do not manufacture rows from counts. |
-| Langfuse | Published `0.1.1` defaults to the `4.35.0` **server blob-export profile**: complete-field, uncompressed JSON arrays for `observations_v2` and `scores`. Underwrite 0.2.0 accepts either that array pair or local official-CLI Observations v2 / Scores v3 `--json` envelopes or `--output` bodies without `--profile`. Check capabilities; file shape selects an eosa reader, not a verified server/CLI release. Neither path accepts arbitrary REST/UI JSON, Parquet, or an SDK flush result. See [the pinned CLI example](fixtures/examples/langfuse-cli/SOURCE.md). |
-| DeepEval | Published `0.1.1` defaults to ordinary `4.1.1`; select `--version 4.2.8` for that strict profile. Underwrite 0.2.0 reads compatible old/current TestRuns without a version flag and keeps the actual producer release unknown. `--view trace-index` selects step structure. A version-neutral owner-authored v2 binding pack can attach declared metric meaning without a version flag when advertised; the explicit 4.2.8/v1 pack remains historical. |
-| Promptfoo | Supply a SummaryV3 eval output JSON. Underwrite 0.2.0 builds advertising `promptfoo.eval-output\|auto` read it without a version flag, recording any valid declared producer version separately from their reader policy. Published 0.1.1 predates auto input; its strict profiles require the supported version selection. An assertion-failure exit can accompany a valid export. A supplied `audit-counts` manifest retains its explicit source version and expected-hash check. |
+| Langfuse | Supply the `4.35.0` **server blob-export profile** (complete-field, uncompressed JSON arrays for `observations_v2` and `scores`) or local official-CLI Observations v2 / Scores v3 `--json` envelopes or `--output` bodies without `--profile`. Check capabilities; file shape selects an eosa reader, not a verified server/CLI release. Neither path accepts arbitrary REST/UI JSON, Parquet, or an SDK flush result. See [the pinned CLI example](fixtures/examples/langfuse-cli/SOURCE.md). |
+| DeepEval | eosa reads compatible old/current TestRuns without a version flag and keeps the actual producer release unknown. `--view trace-index` selects step structure. A version-neutral owner-authored v2 binding pack can attach declared metric meaning without a version flag when advertised; the explicit 4.2.8/v1 pack remains historical. |
+| Promptfoo | Supply a SummaryV3 eval output JSON. eosa reads it without a version flag, recording any valid declared producer version separately from its reader policy. An assertion-failure exit can accompany a valid export. A supplied `audit-counts` manifest retains its explicit source version and expected-hash check. |
 
 The [producer checks](EVIDENCE_REVIEW.md) distinguish fresh tool-generated
 synthetic evaluations, archived captures, and constructed examples. They test
@@ -372,10 +364,8 @@ approved a change. Acceptance always requires human review and sets
 
 eosa 0.0.2 uses `measurement_policy.v3`, profile
 `binary-event-directional.v1`, `read.v2`, `declared_claims.v3`, and
-`acceptance_decision.v3`. The measurement workflow was introduced in published `0.1.0`
-and remains available in `0.2.0`; older PyPI `0.0.1` lacks it. Published `0.2.0`
-still uses claims/decision v2. See [the migration guide](MIGRATION.md) for the
-checkout’s shared subject-ID rule and required new claim seal.
+`acceptance_decision.v3`. Declared claims use a shared subject-ID rule and
+require a claim seal.
 
 The native bundle declares `payload.measurement_semantics` (`measurement_semantics.v1`):
 the construct, binary event and positive meaning, desirable direction, unit,
@@ -497,11 +487,10 @@ unscored metrics or Langfuse observations without scores as unexecuted planned u
 
 ## Account for Langfuse score kinds and associations
 
-In 0.2.0, use the advertised automatic Langfuse intake with two local
+Use the advertised automatic Langfuse intake with two local
 files: either complete-field, uncompressed blob JSON arrays or official-CLI
 Observations v2 / Scores v3 list captures. The command selects the reader from
-both file shapes; it does not infer or verify a producer release. Published
-`0.1.1` accepts only the pinned 4.35.0 blob arrays at this route. Inspect
+both file shapes; it does not infer or verify a producer release. Inspect
 capabilities before using the selected route:
 
 ```sh
@@ -527,8 +516,8 @@ files are independently selected, not an atomic producer snapshot. Python caller
 can use `audit_langfuse_row_index_files(observations, scores)` from
 `eosa.instrument.ingest.langfuse_accounting`. Match both role raw hashes
 before relating a separate private record to a row-index result; a hash proves
-byte identity, not provenance. Only the published 0.2.0 release retains the old
-explicit profiles; the current checkout rejects them and produces current rows.
+byte identity, not provenance. Explicit profiles are rejected; the route
+produces current rows.
 
 The automatic `langfuse_accounting.v2` reports the selected reader family and
 `producer_version:null`/`unknown` separately. It preserves the applicable
@@ -542,8 +531,7 @@ No custom query or producer execution is required.
 
 When the question is how supplied scores were **source-labeled**, select the
 capabilities-listed `--view score-source` on `audit-langfuse` **from the current
-checkout**. Published `underwrite==0.2.0` does not offer this view; use its
-default accounting or row index for the questions those views support. The
+checkout**. The
 current checkout's `langfuse_score_source_summary.v1` counts producer-declared
 `API`, `ANNOTATION` and `EVAL` scores and reports missing, null or unfamiliar
 strings as unknown.
@@ -592,7 +580,7 @@ eosa records read-json --root /private/review-store --id langfuse.review-001 \
 
 Only the current checkout can retain an explicitly requested private
 `score-source` result: pass the same view to `records audit-langfuse` and read
-`analysis/score-source.json`. Published 0.2.0 does not offer this record view.
+`analysis/score-source.json`.
 The analysis is aggregate-only, but the private record still retains both entire
 originals, including any metadata and provenance identifiers they contain.
 
@@ -600,8 +588,7 @@ This retains the entire selected files, including source content omitted from th
 accounting report. Analysis and storage use the same captured bytes; the two exports
 are not an atomic producer snapshot. Current `langfuse_record.v2` embeds
 automatic full accounting and separates acquisition, analysis, and storage.
-eosa 0.0.2 removes `--profile` and Python `profile=`; published
-0.2.0 still has those historical selectors. See [migration](MIGRATION.md).
+eosa 0.0.2 has no `--profile` or Python `profile=` selector.
 Exit 0 means a result was saved, exit 2 means a diagnostic was
 saved, and exit 3 means storage failed; inspect analysis even on exit 3. Configuration
 and output-capacity refusals occur before storage and use `evidence_error.v1` stderr.
@@ -616,8 +603,8 @@ provenance or export completeness. Null `published_record` means no identity was
 returned, not proof that the ID is free. Use a new ID after inspecting failure.
 Analysis-only `audit-langfuse` remains available without creating a store.
 
-For a content-minimized row index and private retention in one call, 0.2.0
-builds advertising row-index recording accept:
+For a content-minimized row index and private retention in one call, builds
+advertising row-index recording accept:
 
 ```sh
 eosa records audit-langfuse --observations observations_v2.json --scores scores.json \
@@ -629,18 +616,18 @@ eosa records read-json --root /private/review-store --id langfuse.rows-001 \
 This saves the selected index with the exact two input buffers used to produce it,
 then verifies the saved record. No handwritten record specification is needed.
 The current checkout returns `langfuse_row_record.v2`, embedding only current
-`langfuse_row_index.v2`. Published 0.2.0 returns the older row-record v1 envelope;
-check the actual advertised output schema. Old saved records are not rewritten.
+`langfuse_row_index.v2`; check the actual advertised output schema. Old saved
+records are not rewritten.
 The index withholds score content; the private record still retains both whole
 source files and invocation paths. Read analysis and storage outcomes separately,
 using the same exit and diagnostic rules above. The saved result remains readable
 after the original files are removed; hashes establish byte identity, not producer
-authentication. Published `0.1.1` predates this recording view, so check capabilities.
+authentication. Check capabilities for this recording view.
 
 ### Read official Langfuse CLI captures offline
 
-This route is available in 0.2.0 when capabilities advertises
-automatic Langfuse intake; published `underwrite==0.1.1` predates CLI intake.
+This route is available when capabilities advertises automatic Langfuse
+intake.
 For a selected `@langfuse/cli` 1.2.4 / API-snapshot 4.35.0 pair, save the
 Observations v2 and Scores v3 list outputs as local files. Automatic intake
 accepts the CLI's `--json` response envelopes or `--output` bodies without a
@@ -698,14 +685,13 @@ applied reader only after successful analysis; diagnostics do not invent one.
 Verification proves stored-byte integrity, not Langfuse provenance, matching
 request windows, complete export or approval. Current checkout intake has no
 `--profile` selector; both supported shapes produce the same current contract
-family with distinct reader policies. The old explicit blob/CLI output selectors
-remain a published-0.2.0 behavior only, not a fallback after current refusal.
-The published `0.1.1` artifacts predate this route, introduced in 0.2.0.
+family with distinct reader policies. There is no explicit blob/CLI output
+selector to fall back to after a refusal.
 
 ## Inspect recorded DeepEval agent steps
 
-Use this 0.2.0 route when capabilities advertises automatic DeepEval
-`trace-index` intake; published `underwrite==0.1.1` predates it. Supply the
+Use this route when capabilities advertises automatic DeepEval
+`trace-index` intake. Supply the
 unchanged local TestRun JSON written by DeepEval's `results_folder`. The file
 does not declare the package release, so keep that context separately:
 
@@ -734,10 +720,9 @@ index cannot align runs by name, UUID or ordinal. Obtain explicit correspondence
 before a cross-run comparison. The source's declarations remain unverified.
 
 This view cannot be combined with `--bindings`. The current checkout rejects
-DeepEval `--version` and Python `version=`; published 0.2.0 still retains its
-historical selectors. See [migration](MIGRATION.md). Ordinary accounting
+DeepEval `--version` and Python `version=`. Ordinary accounting
 in eosa 0.0.2 can count ordinary `metricsData` while marking a
-nonempty trace unanalyzed; published 0.2.0 may still refuse it. See the [4.2.8 native examples](fixtures/golden/external/deepeval-4.2.8/traces/SOURCE.md)
+nonempty trace unanalyzed. See the [4.2.8 native examples](fixtures/golden/external/deepeval-4.2.8/traces/SOURCE.md)
 and [4.3.1 native examples](fixtures/examples/deepeval-auto-4.3.1/SOURCE.md)
 for producer capture provenance and the limits of a successful case containing
 an errored step. Neither source establishes expectation coverage.
@@ -767,23 +752,21 @@ still work from the store. To read original `source/deepeval.bin` bytes through
 `eosa.service.records.read_record_file`, explicitly allow the 4 MiB source
 budget when needed; selected reads default to 1 MiB. Stored-byte verification does
 not establish producer execution, source truth or complete instrumentation.
-Published 0.1.1 predates this composed trace route too.
-Only published 0.2.0 retains the old trace selector. Existing stored records keep
+Existing stored records keep
 their original bytes and remain readable without the retired schema resources.
 
 ## Account for DeepEval scores and evaluator errors
 
-In 0.2.0, use the advertised automatic DeepEval intake with the completed
-local TestRun without a producer-version flag. Published `0.1.1` instead defaults
-to the strict 4.1.1 profile; inspect capabilities before relying on automatic
-behavior:
+Use the advertised automatic DeepEval intake with the completed
+local TestRun without a producer-version flag; inspect capabilities before relying
+on automatic behavior:
 
 ```sh
 eosa audit-deepeval /path/to/test_run.json --json
 ```
 
 Trace-present default accounting described below is available in eosa 0.0.2
-and the current checkout. Published 0.2.0 may still refuse a nonempty case trace.
+and the current checkout.
 
 The automatic `deepeval_accounting.v3` report applies a selected eosa
 reader rule, not a detected DeepEval release. All case/metric `flaky` fields
@@ -863,13 +846,12 @@ Use analysis-only `audit-deepeval` when storage is not requested.
 
 The current checkout has no DeepEval `--version` or Python `version=` selector.
 Ordinary accounting and capture always use v3; trace results/capture use v2.
-Published 0.2.0 still retains old selectors, as documented in [migration](MIGRATION.md).
 Old records remain immutable and readable. Low-level source admission still uses
 `ingest --format deepeval.test-run --version 4.2.8`; this does not choose an old
 accounting output or authenticate the producer. Current intake does not widen
 that codec or the separate release-linkage boundary.
 
-In 0.2.0, use the advertised neutral DeepEval binding with one
+Use the advertised neutral DeepEval binding with one
 owner-authored `deepeval_metric_bindings.v2` pack with the local TestRun. Omit
 `--version`; eosa applies the selected ordinary reader and returns
 `evidence_result.v2` with the producer release null/unknown, the actual reader
@@ -989,9 +971,8 @@ conversational/trace populations rather than deleting fields to force acceptance
 
 ## Audit Promptfoo counts
 
-Underwrite 0.2.0 builds advertising `promptfoo.eval-output|auto` accept
-SummaryV3 files without a version/profile option. Published `0.1.1` predates this
-default; inspect capabilities on an installed tool. Fixture paths below require
+Builds advertising `promptfoo.eval-output|auto` accept SummaryV3 files without
+a version/profile option; inspect capabilities on an installed tool. Fixture paths below require
 a checkout. For a local export, use its path directly without creating a manifest:
 
 ```sh
@@ -1078,8 +1059,7 @@ take no producer-version selector; they use the current selected-field reader.
 
 In eosa 0.0.2, Promptfoo audit/capture commands no
 longer accept `--version`, and their Python APIs no longer accept `version=`.
-Published 0.2.0 retains those historical selectors; use capabilities and
-[the migration guide](MIGRATION.md) to distinguish installed behavior. Do not
+Use capabilities to confirm installed behavior. Do not
 retry a retired selector after a semantic refusal. Generic `ingest`/`project`
 still accept `--format promptfoo.eval-output --version 0.124.1`: those describe
 source codec admission, not a choice of output generation. `audit-counts` retains
@@ -1135,7 +1115,7 @@ The two audit reports and declarations below are synthetic local examples. The
 manifest binds each supplied report by its canonical JSON digest. It declares
 conditions and metric meaning; it does not discover them from the artifact.
 The current checkout accepts `promptfoo_accounting.v2` from the default direct
-or manifest audit. Published 0.2.0 still requires v1 here; see [migration](MIGRATION.md).
+or manifest audit.
 Regenerate old reports from their original source and bind the new report digests;
 changing a schema label or retaining an old digest is not a conversion.
 
@@ -1288,8 +1268,8 @@ observed annotations retain the previous report shape.
 The [observed-and-missing fixture](fixtures/examples/evidence/synthetic-observed-and-missing.json)
 has one observed zero with an endpoint reason and a separate missing
 infrastructure slot. It remains `not_measured` because a primary pair is missing.
-The source annotation does not repair that gap. Older PyPI `0.0.1` strict
-validators may reject reason-bearing outputs; use the matching installed source or wheel contracts.
+The source annotation does not repair that gap. Use the contracts of the matching
+installed source or wheel.
 
 A nonsignificant p-value does not establish equivalence. None of these three
 descriptive reports is a `read.v2`, an acceptance decision, or merge authorization; do
@@ -1318,9 +1298,8 @@ The current checkout accepts exact `evidence_result.v1` and `evidence_result.v2`
 inputs and always returns `common_result_inspection.v3` for the summary view.
 `selected_result.format` remains the original input schema and `raw_hash` hashes
 its exact selected file bytes; neither input is relabeled. The closed token chooses
-a code-known installed validator, never a source-supplied schema path. Published
-0.2.0 instead returns summary v1/v2 according to input; published 0.1.1 accepts
-only v1. See [migration](MIGRATION.md) and the actual executable's capabilities.
+a code-known installed validator, never a source-supplied schema path. Check
+the actual executable's capabilities.
 
 The report retains source-declared processing and population, computed availability
 counts for analyzed items, and explicit unchecked claims. The selected file is read
@@ -1337,8 +1316,7 @@ eosa inspect-result /path/to/evidence-result.json --view actions --json
 
 The Python equivalent is `inspect_result_file(path, view="actions")`. It returns
 `common_result_inspection_actions.v3` for either accepted input in the current
-checkout. Published 0.2.0 still returns its older per-input output contracts.
-Its two additional histograms
+checkout. Its two additional histograms
 count items by `next_action` and by the producer's declared metric
 `semantic_binding`. All contract categories appear with zero counts for an
 analyzed empty result; both histograms are null for `insufficient` or
@@ -1400,7 +1378,7 @@ bounded but are not an atomic file-pair snapshot.
 
 This command is a CLI/Python result in the current checkout. The default
 `eosa-mcp` catalog still has its existing 22 tools; no comparison MCP tool
-is registered. Published `underwrite` packages may not include this command.
+is registered.
 
 ## Compare a Goppi paired trajectory
 
@@ -1424,14 +1402,9 @@ goppi run export-paired --run YOUR_RUN --output /absolute/path/to/export --json
 eosa audit-trajectory --exchange /absolute/path/to/export --json
 ```
 
-Published `underwrite==0.2.0` and the current checkout can both review an existing
-Goppi paired+trajectory export; published `0.1.1` predates this command. Their
-**result contracts differ**: the published 0.2.0 `audit-trajectory` returns
-`goppi_trajectory_review.v1`, and its record/read commands return
-`trajectory_record.v1` / `trajectory_record_read.v1`. The current checkout returns
-review and outcome-action v3 with record/read v3, accepts the Goppi Pi 1.5 native
-capture profile, and offers `--view outcome-actions`; the published 0.2.0 does not
-include those checkout changes. Inspect the selected executable's
+The current checkout reviews an existing Goppi paired+trajectory export and
+returns review and outcome-action v3 with record/read v3, accepts the Goppi Pi 1.5
+native capture profile, and offers `--view outcome-actions`. Inspect the selected executable's
 `capabilities --json` before using the v3 interpretation or action view described
 below.
 
@@ -1623,7 +1596,7 @@ For the exact completed baseline exchange v2 directory, get a descriptive
 eosa audit-baseline --exchange /path/to/agent-exchange --json
 ```
 
-Published 0.2.0 emits baseline result v1. The current v2 result identifies its
+The current v2 baseline result identifies its
 applied eosa reader, keeps the Goppi software version unknown and sets
 `declaration_source:null`: the original scope file is not a separate neutral
 metric-meaning pack. The exchange wire version v2 is not a software version.
@@ -1665,8 +1638,7 @@ It returns the same validated result object. Invalid source input raises a
 finite `CaptureError` or `BaselineProjectionError`; the CLI projects those
 into one `evidence_error.v1` on stderr with exit 2 and no partial stdout.
 Use `eosa capabilities --json` to confirm that the installed executable
-offers this route. The older PyPI `0.0.1` lacks it; use the installed `0.1.0`
-CLI or a current installed version and confirm the profile.
+offers this route and confirm the profile.
 
 When you explicitly want to retain the same source bytes and result in a
 private immutable record, use the one-call capture path:

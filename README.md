@@ -5,7 +5,7 @@
 **goppi holds the reins. eosa audits the ride.**
 
 *eosa* (어사, "EO-sa"): a Joseon secret royal inspector (암행어사), the official who did not
-take reports on trust but looked into them in person. Formerly published as `underwrite`.
+take reports on trust but looked into them in person.
 
 ### The eval finished. What can you actually claim?
 
@@ -46,14 +46,10 @@ source verdict into independent truth. The Goppi handoff currently requires a
 compatible local source build; the public Goppi npm `0.0.1` lacks the commands.
 
 > [!NOTE]
-> **This guide targets `eosa==0.0.2`**, the first release under the new name. Version
-> numbers from 0.0.1 to 0.2.0 below refer to releases published as `underwrite`.
-> [Install the CLI](#installed-package--002)
+> **This guide targets `eosa==0.0.2`**. [Install the CLI](#installed-package--002)
 > for automatic input handling, focused evidence views and retained trajectory review.
 > A [source checkout](#development-checkout--current-main) is optional for repository
 > examples and development. Use `capabilities --json` to confirm the installed routes.
-> Moving from `underwrite` 0.2.0 or earlier? Read the [migration guide](https://github.com/ntts9990/eosa/blob/main/MIGRATION.md).
-> The older `0.0.1` has a separate pin-manifest caution; see [Install](#install).
 
 ## Quickstart
 
@@ -140,7 +136,7 @@ fixture's declared `0.123.0` version as an unverified source claim. Inputs witho
 a version declaration retain an unknown release. No version flag, producer
 installation, Goppi, or provider call is needed for this example.
 Use this `uv run --frozen --no-sync eosa` prefix for all checkout commands.
-See [included workflows](#included-since-underwrite-020) for the other routes.
+See [included workflows](#included-workflows) for the other routes.
 
 <details>
 <summary><strong>Try the native measurement → acceptance workflow</strong></summary>
@@ -274,9 +270,8 @@ Python API.
 Python callers can use
 `eosa.instrument.ingest.accounting.audit_promptfoo_file(Path(...))` in
 the chosen environment. Automatic intake selects a supported reader from the
-input shape without guessing a producer release. `underwrite` 0.2.0 retains
-historical selectors; eosa 0.0.2 removes them and uses current result
-contracts. See the migration guide for that distinction and immutable record reuse.
+input shape without guessing a producer release and returns current result
+contracts.
 
 Example task for an agent with terminal access:
 
@@ -314,15 +309,14 @@ for exact input requirements.
 | **OpenInference** | `openinference.traces` / `0.1.38` | `ingest` |
 | **OTLP JSON** | `otlp-json.traces` / `0.160.0` | `ingest` |
 
-The linked trajectory guide also covers development-checkout contracts. The former
-`underwrite==0.2.0` returns `goppi_trajectory_review.v1` and retains
-`trajectory_record.v1`; eosa 0.0.2 and the current checkout return v3, which also reports the
+The linked trajectory guide also covers development-checkout contracts. eosa 0.0.2
+and the current checkout return `goppi_trajectory_review.v3`, which reports the
 export's cycle status, stage verdict states and declared runner as producer
 claims, and adds `--view outcome-actions`. Check `capabilities --json` on the executable you use
-before selecting a view or interpreting a verifier label. Both paths still need
+before selecting a view or interpreting a verifier label. Both the package and the checkout still need
 a compatible Goppi source build for the paired export and offline verifier.
 
-### Included since underwrite 0.2.0
+### Included workflows
 
 - **Automatic intake:** compatible Promptfoo SummaryV3, DeepEval TestRun, and
   Langfuse blob arrays or [official-CLI list captures](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#read-official-langfuse-cli-captures-offline)
@@ -348,9 +342,6 @@ See [artifact requirements](https://github.com/ntts9990/eosa/blob/main/AGENT_USA
 [producer checks](https://github.com/ntts9990/eosa/blob/main/EVIDENCE_REVIEW.md)
 for fixture origins and tested scope. A controlled fixture does not prove
 live-server interoperability or export completeness.
-
-Moving from `underwrite` 0.2.0 or earlier? See the [migration guide](https://github.com/ntts9990/eosa/blob/main/MIGRATION.md)
-for the new names, changed default JSON contracts, historical selectors, and existing records.
 
 | Goppi | eosa | Notes |
 | --- | --- | --- |
@@ -441,24 +432,6 @@ The installed distributions contain runtime code and schemas. The guide,
 synthetic fixtures, optional agent skill, and contributor tools live in the
 GitHub repository and require a checkout if you want to run those examples.
 
-<details>
-<summary>Historical underwrite 0.0.1 and its pin-manifest caution</summary>
-
-The older published [app](https://pypi.org/project/underwrite/0.0.1/) and
-[core](https://pypi.org/project/underwrite-core/0.0.1/) do not include the
-`0.1.0` measurement, accounting, records, handoff, or `capabilities` workflows.
-Discover installed commands with `--help`. Do not pair a `0.1.0` app wheel with
-the `0.0.1` core.
-
-The published `0.0.1` `pins refresh` should not process an untrusted pin
-manifest. A controlled local audit reproduced overwrite of a writable file
-outside the pin registry using a crafted manifest. The `0.1.0` code
-refuses that path before mutation; the older `0.0.1` artifacts do not include
-the correction. The reproduced case required the crafted manifest and a
-writable target file.
-
-</details>
-
 ## CLI
 
 Use `eosa <command> --help` for options and `eosa --version` for the installed
@@ -497,38 +470,8 @@ version and expected result; share only sanitized examples. See
 [CONTRIBUTING.md](https://github.com/ntts9990/eosa/blob/main/CONTRIBUTING.md) for local preflight and PR checks, and
 [SECURITY.md](https://github.com/ntts9990/eosa/blob/main/SECURITY.md) for private vulnerability reports.
 
-<details>
-<summary>Maintainers: future PyPI releases</summary>
-
-Before using OIDC publishing, create the GitHub environments `pypi` and `pypi-eosa`,
-restrict both to `main`, and configure a PyPI GitHub Trusted Publisher on each
-package with owner `ntts9990`, repository `eosa`, and workflow `publish.yml`:
-environment `pypi` for `eosa-core` and `pypi-eosa` for `eosa`. PyPI accepts one
-pending publisher per workflow and environment, so the packages cannot share one.
-Give `pypi` required reviewers and deliberately leave `pypi-eosa` without any:
-release approval happens once, on the core job's `pypi` environment.
-`eosa` and `eosa-core` do not exist on PyPI before their first release, so register
-each with these values as a [pending publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/);
-registering early also reserves the names.
-Once configured, run **Publish PyPI** manually from `main` in GitHub Actions.
-`underwrite` 0.2.0 stays on PyPI unchanged; new releases are published only as `eosa`.
-
-The app requires the core of its own version, so every run validates and publishes
-both packages: core upload must succeed before app upload. The workflow pins the uv
-release that matches the `uv_build` backend.
-Only the two publish jobs receive OIDC permission, and each uploads exactly one wheel
-and one sdist of its own package; no stored PyPI token is required.
-Retry partial uploads with identical artifacts. If `eosa-core` uploaded but `eosa`
-failed, use **Re-run failed jobs** on the same run within the artifact's 7-day
-retention: only `publish-eosa` runs again, with no new approval. Do not dispatch a
-new run instead; it rebuilds the archives and the core step's `--check-url` can
-reject them. Existing registry files must match
-exactly; never re-upload a rebuilt, different archive under an existing version.
-
-See the official [uv publishing guide](https://docs.astral.sh/uv/guides/package/)
-and [PyPI Trusted Publisher guide](https://docs.pypi.org/trusted-publishers/using-a-publisher/).
-
-</details>
+Maintainers publish releases by following
+[RELEASING.md](https://github.com/ntts9990/eosa/blob/main/RELEASING.md).
 
 ## License
 

@@ -2,10 +2,8 @@
 
 `records` stores explicitly selected files in a private, immutable local bundle.
 It does not discover inputs, execute an evaluation, or certify provenance.
-These commands were introduced in published `underwrite` 0.1.0 (the former name)
-and remain in its 0.2.0 release and in eosa. Use `eosa records --help` and
-`eosa capabilities --json` to confirm installed profiles; older packages
-can differ. A GitHub checkout is needed only for repository fixtures.
+Use `eosa records --help` and `eosa capabilities --json` to confirm installed
+profiles; older packages can differ. A GitHub checkout is needed only for repository fixtures.
 
 For native measurement, retain the exact observation and policy used by the
 calculation together with its read or diagnostic:
@@ -85,7 +83,7 @@ The command never changes the original record or its `rerun_verification` claim.
 For a supported DeepEval TestRun, use
 `records audit-deepeval FILE --root ROOT --id NEW_ID --json` to analyze and retain
 the same complete bytes with their result or diagnostic and invocation metadata.
-In 0.2.0 builds advertising automatic intake, omitted `--version` returns
+In builds advertising automatic intake, omitted `--version` returns
 `deepeval_record.v3` with `deepeval_accounting.v3`. It selects an eosa reader
 from consumed fields but leaves the actual producer version unknown. Visible
 non-null case or metric `expectationsData` is a finite ordinary-analysis refusal;
@@ -97,14 +95,13 @@ Use `records read-json` with `analysis/accounting.json` or `analysis/error.json`
 for later reuse. Raw TestRun content is not redacted. See
 [the DeepEval workflow](AGENT_USAGE.md#account-for-deepeval-scores-and-evaluator-errors).
 
-Published 0.1.1 and explicit published-0.2.0 selectors can produce old v1/v2
-records. The current checkout removes `--version` and Python `version=` and
-writes only current v3 accounting records. Old manifests/invocations preserve
+Older records can use v1/v2 contracts. The current checkout has no `--version`
+or Python `version=` selector and writes only current v3 accounting records. Old manifests/invocations preserve
 their original selection as data and remain readable without retired schemas.
 Current metadata names automatic selection and an applied reader only on success.
 Missing verdicts and flaky declarations remain distinct; never relabel a record.
 
-For a selected trace review, a 0.2.0 installation advertising automatic
+For a selected trace review, an installation advertising automatic
 trace intake supports `records audit-deepeval FILE --view trace-index --root ROOT
 --id NEW_ID --json`. The `deepeval_trace_record.v2` envelope retains the one
 captured source buffer and its actual `deepeval_trace_index.v2` result as
@@ -113,8 +110,8 @@ invocation and manifest identify automatic selection and the trace view. It
 cannot be combined with `--bindings`; wrong selections and schema faults stop
 before storage. Visible expectation data does not block selected step review,
 but metric/expectation evaluation and the meaning of source case success remain
-unexamined. Only published 0.2.0 retains the old explicit trace selector; the
-current checkout writes trace v2 only and reads old stored bytes unchanged.
+unexamined. The current checkout writes trace v2 only and reads old stored bytes
+unchanged.
 
 The index omits source contents, but **the stored TestRun and invocation remain
 private and unredacted**. Exits 0/2/3 and consumed diagnostic IDs keep their existing
@@ -123,10 +120,10 @@ Use `records verify` and `records read-json --name analysis/trace-index.json` af
 the original path is gone. For original `source/deepeval.bin` via `read_record_file`,
 allow the explicit 4 MiB source budget when the default 1 MiB selected-read limit
 is insufficient. This verifies stored bytes, not execution, complete trace coverage
-or the truth of source statuses. Published 0.1.1 predates this route; see the
+or the truth of source statuses. See the
 [step-review workflow](AGENT_USAGE.md#inspect-recorded-deepeval-agent-steps).
 
-In a 0.2.0 installation advertising neutral DeepEval binding, use
+In an installation advertising neutral DeepEval binding, use
 `records audit-deepeval FILE --bindings PACK.v2.json --root ROOT --id NEW_ID --json`
 with an owner-authored `deepeval_metric_bindings.v2` pack and no version flag.
 The `deepeval_bound_record.v2` result embeds `evidence_result.v2`: its source
@@ -150,11 +147,10 @@ publication identity does not prove that the new ID is free.
 
 The current checkout refuses v1 packs and accepts no DeepEval version selector.
 A new v2 pack requires the owner's explicit review and reassertion; changing the
-old schema label or deleting its version assertion is not a migration. Published
-0.2.0 still supports the old route; see [migration](MIGRATION.md). Existing bound
+old schema label or deleting its version assertion is not a migration. Existing bound
 records retain their exact old payloads, pack bytes, source bytes and hashes.
 
-In a 0.2.0 installation advertising automatic Langfuse intake, use
+In an installation advertising automatic Langfuse intake, use
 `records audit-langfuse --observations FILE --scores FILE --root ROOT --id NEW_ID --json`.
 It accepts a supported pair of blob arrays or official-CLI list envelopes/bodies
 without a profile flag and returns `langfuse_record.v2`. The selected reader
@@ -174,13 +170,12 @@ Generated analysis is admitted within the selected-read limit before storage.
 Large original files can be retained without being readable through that JSON route.
 See [the Langfuse workflow](AGENT_USAGE.md#account-for-langfuse-score-kinds-and-associations).
 
-eosa 0.0.2 removes Langfuse `--profile` and Python `profile=`;
-published 0.2.0 still retains those historical selectors. Old saved records keep
+eosa 0.0.2 has no Langfuse `--profile` or Python `profile=` selector. Old saved records keep
 their original result, invocation and manifest bytes and remain readable.
 The automatic v2 route embeds full `langfuse_accounting.v2` or a finite diagnostic;
 use `--view row-index` for current `langfuse_row_record.v2` containing only
 current row-index v2. It stores `analysis/row-index.json` while retaining both
-whole source files. Published 0.2.0 uses the old row-record v1 envelope. Neither
+whole source files. Neither
 view authenticates the producer, request windows, or completeness. Its private invocation and manifest record `selection_mode:auto`
 even for a saved analysis error, but name an applied reader only on success. Recover
 `analysis/accounting.json` or `analysis/error.json` by exact logical name after
@@ -189,14 +184,11 @@ Saved source files may contain HTTP headers, scores, identifiers and observation
 I/O. `read-json` has its unchanged 1 MiB selected-input cap; larger retained
 source members need the bounded Python `read_record_file(..., max_bytes=...)`
 path, while a selected-file read does not replace whole-record verification.
-Published `0.1.1` still defaults to the blob `langfuse_record.v1` contract;
-0.2.0 intentionally migrates omitted `--profile` to v2.
 
 ## Retain a Goppi paired trajectory
 
-eosa, and `underwrite` 0.2.0 builds advertising these commands, can keep a complete paired+trajectory
-export and its analysis in one immutable private record. Published 0.1.1 predates
-this route. The initial audit requires an already installed compatible Goppi
+eosa can keep a complete paired+trajectory
+export and its analysis in one immutable private record. The initial audit requires an already installed compatible Goppi
 offline verifier; reopening does not.
 
 ```sh
@@ -275,7 +267,7 @@ its contents. Keep recovered source data private.
 
 For the exact five-file baseline exchange v2 profile, retain the already
 captured source bytes and descriptive `evidence_result.v2` together in the current
-checkout (published 0.2.0 emits v1):
+checkout:
 
 ```sh
 eosa records audit-baseline --exchange /path/to/exchange \
@@ -296,7 +288,7 @@ supported input diagnostic was saved; exit 3 means storage or verification
 failed. `verification.files_checked` is seven for a saved record. These are
 stored-byte claims, not producer authentication, label truth or approval.
 
-Published 0.2.0 uses the old baseline-record v1 envelope. Current baseline results
+Current baseline results
 keep the software producer version unknown, identify the applied reader and have
 no separate declaration pack. Existing records, source bytes and manifest hashes
 are not rewritten; read/verify them without retired output schema resources.
@@ -350,8 +342,7 @@ a selected reader or a requirement to match package releases. Unconsumed fields
 are retained without interpretation. Unsupported summaries and malformed consumed
 fields produce finite diagnostics.
 
-eosa 0.0.2 removes Promptfoo `--version` and Python `version=`.
-Published 0.2.0 still supports the old selectors; see [migration](MIGRATION.md).
+eosa 0.0.2 has no Promptfoo `--version` or Python `version=` selector.
 Existing v1 records remain readable without their old schema resources. For an
 old explicit-profile diagnostic, its original metadata/invocation may identify
 the selected source profile; the saved error alone does not. Current records
@@ -408,7 +399,7 @@ producer identity, shared task/metric meaning, improvement or approval. It
 stores private source contents despite the content-minimized response. An
 owner-supplied correspondence file is required for this capture route; the
 no-map and readiness views remain analysis-only. Check actual installed
-capabilities because published 0.2.0 may lack this development route.
+capabilities because a published release may lack this development route.
 
 For manual selection of arbitrary supported evidence, use an explicit spec:
 
