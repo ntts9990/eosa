@@ -59,7 +59,7 @@ def test_release_publishes_core_then_app_after_full_checks() -> None:
 
 def test_release_jobs_run_only_for_a_tag_in_order() -> None:
     jobs = _workflow("publish.yml")["jobs"]
-    assert set(jobs) == {"build", "publish", "publish-eosa", "release"}
+    assert set(jobs) == {"build", "publish", "publish-eosa", "release", "report"}
     # PyPI binds one trusted publisher (repository + workflow + environment) to one project.
     core, app, release = jobs["publish"], jobs["publish-eosa"], jobs["release"]
     assert core["needs"] == "build"
@@ -102,6 +102,26 @@ def test_release_jobs_run_only_for_a_tag_in_order() -> None:
     assert "if" not in publication
     assert "release-assets --dist dist" in publication["run"]
     assert "--verify-tag --latest" in publication["run"]
+    # Each job hands its result to the closing report, which runs after any outcome.
+    assert core["outputs"] == app["outputs"] == {"upload": "${{ steps.plan.outputs.upload }}"}
+    assert release["outputs"] == {"url": "${{ steps.release.outputs.url }}"}
+    report = jobs["report"]
+    assert report["needs"] == ["build", "publish", "publish-eosa", "release"]
+    assert report["if"] == "always()"
+    assert "permissions" not in report and "environment" not in report
+    (summary,) = [step for step in report["steps"] if "run" in step]
+    assert summary["run"] == f'{SCRIPT} outcome >> "$GITHUB_STEP_SUMMARY"'
+    for job in report["needs"]:
+        variable = "RESULT_" + job.upper().replace("-", "_")
+        assert summary["env"][variable] == f"${{{{ needs.{job}.result }}}}"
+
+
+def test_build_summary_starts_with_the_handoff() -> None:
+    steps = cast(list[dict[str, Any]], _workflow("publish.yml")["jobs"]["build"]["steps"])
+    summaries = [step for step in steps if "GITHUB_STEP_SUMMARY" in step.get("run", "")]
+    assert summaries[0]["run"] == f'{SCRIPT} handoff --dist dist >> "$GITHUB_STEP_SUMMARY"'
+    build = next(step for step in steps if step.get("run", "").startswith("uv build"))
+    assert steps.index(summaries[0]) == steps.index(build) + 1
 
 
 def test_release_jobs_select_only_their_own_package(tmp_path: Path) -> None:

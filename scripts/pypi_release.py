@@ -236,6 +236,102 @@ def release_notes(root: Path, packages: Iterable[Package]) -> str:
     return "\n".join(lines) + "\n"
 
 
+@dataclass(frozen=True)
+class RunFacts:
+    """Where a run came from, and each release job's result as GitHub reports it."""
+
+    repository: str
+    tag: str
+    commit: str
+    run_url: str
+    run_id: str
+    release: bool
+    results: dict[str, str]
+    uploads: dict[str, str]
+    release_url: str = ""
+
+
+RELEASE_JOBS = ("build", "publish", "publish-eosa", "release")
+JOB_PROJECT = {"publish": "eosa-core", "publish-eosa": "eosa"}
+
+
+def handoff(packages: Iterable[Package], facts: RunFacts) -> str:
+    """The block a maintainer passes on after pushing a tag: where, what, expected bytes."""
+    title = f"eosa release {facts.tag}" if facts.release else "eosa dry run"
+    lines = [
+        f"## {title}",
+        "",
+        f"- Repository: `{facts.repository}`",
+        f"- Tag: `{facts.tag}`" if facts.release else f"- Ref: `{facts.tag}`",
+        f"- Commit: `{facts.commit}`",
+        f"- Run: {facts.run_url}",
+        "",
+        "| File | Expected SHA-256 |",
+        "| --- | --- |",
+    ]
+    for package in packages:
+        lines += [f"| `{archive.name}` | `{archive.sha256}` |" for archive in package.archives]
+    return "\n".join(lines) + "\n"
+
+
+def _publish_result(job: str, facts: RunFacts) -> str:
+    result = facts.results.get(job, "")
+    if result != "success":
+        return {"skipped": "not run", "": "not run"}.get(result, result)
+    if facts.uploads.get(job) == "false":
+        return "skipped: already on PyPI with the same bytes; PyPI SHA-256 matches the build"
+    return "published; PyPI SHA-256 matches the build"
+
+
+def outcome(facts: RunFacts) -> str:
+    """Each job's result, the Release link, and where a failed run stopped."""
+    lines = ["## Result", ""]
+    if not facts.release:
+        lines.append("Dry run: no approval, upload or Release.")
+        lines.append(f"- build: {facts.results.get('build', '') or 'not run'}")
+    else:
+        lines += ["| Step | Result |", "| --- | --- |"]
+        lines.append(f"| build | {facts.results.get('build', '') or 'not run'} |")
+        for job, project in JOB_PROJECT.items():
+            lines.append(f"| {project} | {_publish_result(job, facts)} |")
+        if facts.results.get("release") == "success" and facts.release_url:
+            lines.append(f"| GitHub Release | {facts.release_url} |")
+        else:
+            lines.append("| GitHub Release | not created |")
+    stopped = next(
+        (job for job in RELEASE_JOBS if facts.results.get(job) in ("failure", "cancelled")), None
+    )
+    if stopped is not None:
+        lines += [
+            "",
+            f"Stopped at `{stopped}` ({facts.results[stopped]}). Re-run only the failed jobs "
+            f"within the 7-day artifact retention: `gh run rerun {facts.run_id} --failed`",
+        ]
+    return "\n".join(lines) + "\n"
+
+
+def run_facts(environ: dict[str, str]) -> RunFacts:
+    """Read the run's identity and job results from the variables the workflow sets."""
+    server = environ.get("GITHUB_SERVER_URL", "https://github.com")
+    repository = environ.get("GITHUB_REPOSITORY", "")
+    run_id = environ.get("GITHUB_RUN_ID", "")
+    return RunFacts(
+        repository=repository,
+        tag=environ.get("GITHUB_REF_NAME", ""),
+        commit=environ.get("GITHUB_SHA", ""),
+        run_url=f"{server}/{repository}/actions/runs/{run_id}",
+        run_id=run_id,
+        release=environ.get("GITHUB_EVENT_NAME") == "push",
+        results={
+            job: environ.get(f"RESULT_{job.upper().replace('-', '_')}", "") for job in RELEASE_JOBS
+        },
+        uploads={
+            job: environ.get(f"UPLOAD_{job.upper().replace('-', '_')}", "") for job in JOB_PROJECT
+        },
+        release_url=environ.get("RELEASE_URL", ""),
+    )
+
+
 def _packages(dist: Path, projects: Iterable[str]) -> tuple[Package, ...]:
     packages = tuple(select_package(dist, project) for project in projects)
     if len({package.version for package in packages}) != 1:
@@ -250,28 +346,41 @@ def _write_output(name: str, value: str) -> None:
             stream.write(f"{name}={value}\n")
 
 
+def _plan(packages: tuple[Package, ...], preview: bool) -> None:
+    for package in packages:
+        try:
+            action = plan(package, fetch_url)
+        except ReleaseError as error:
+            if not preview:
+                raise
+            action = f"stop ({error})"
+        print(f"{package.project} {package.version}: {action}")
+        if len(packages) == 1:
+            _write_output("upload", str(action == "upload").lower())
+
+
+def _verify(packages: tuple[Package, ...]) -> None:
+    for package in packages:
+        verify(package, fetch_url)
+        print(f"{package.project} {package.version}: registry files match the build")
+
+
 def _run(args: argparse.Namespace) -> None:
     if args.command == "check-tag":
         print(check_tag(ROOT, args.tag))
         return
+    if args.command == "outcome":
+        sys.stdout.write(outcome(run_facts(dict(os.environ))))
+        return
     packages = _packages(args.dist, args.project or PROJECTS)
     if args.command == "plan":
-        for package in packages:
-            try:
-                action = plan(package, fetch_url)
-            except ReleaseError as error:
-                if not args.preview:
-                    raise
-                action = f"stop ({error})"
-            print(f"{package.project} {package.version}: {action}")
-            if len(packages) == 1:
-                _write_output("upload", str(action == "upload").lower())
+        _plan(packages, args.preview)
     elif args.command == "verify":
-        for package in packages:
-            verify(package, fetch_url)
-            print(f"{package.project} {package.version}: registry files match the build")
+        _verify(packages)
     elif args.command == "release-assets":
         print("\n".join(missing_release_assets(packages, args.release.read_bytes())))
+    elif args.command == "handoff":
+        sys.stdout.write(handoff(packages, run_facts(dict(os.environ))))
     else:
         sys.stdout.write(release_notes(ROOT, packages))
 
@@ -281,11 +390,13 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     tag = commands.add_parser("check-tag", help="require the tag to name this version")
     tag.add_argument("--tag", required=True)
+    commands.add_parser("outcome", help="print each release job's result from the environment")
     for name, text in (
         ("plan", "print upload or skip for each package; fail on differing registry files"),
         ("verify", "require PyPI to serve exactly the built files"),
         ("release-assets", "print built files missing from a GitHub release JSON"),
         ("notes", "print GitHub release notes for the built files"),
+        ("handoff", "print the run's tag, commit and expected SHA-256 of each file"),
     ):
         command = commands.add_parser(name, help=text)
         command.add_argument("--dist", type=Path, required=True)

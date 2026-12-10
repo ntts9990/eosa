@@ -192,3 +192,59 @@ def test_cli_plan_writes_the_step_output_and_previews_a_stop(
     assert f"eosa-core {VERSION}: upload\n" in out
     assert f"eosa {VERSION}: stop (" in out
     assert output.read_text() == "upload=true\n"  # Only a single-package plan sets it.
+
+
+def _facts(**results: str) -> release.RunFacts:
+    environ = {
+        "GITHUB_REPOSITORY": "owner/eosa",
+        "GITHUB_REF_NAME": f"v{VERSION}",
+        "GITHUB_SHA": "abc123",
+        "GITHUB_RUN_ID": "42",
+        "GITHUB_EVENT_NAME": "push",
+        "RELEASE_URL": "https://github.com/owner/eosa/releases/tag/v1.2.3",
+        **results,
+    }
+    return release.run_facts(environ)
+
+
+def test_handoff_names_the_tag_commit_run_and_expected_bytes(tmp_path: Path) -> None:
+    dist = _dist(tmp_path)
+    packages = [release.select_package(dist, project) for project in release.PROJECTS]
+    text = release.handoff(packages, _facts())
+    assert text.startswith(f"## eosa release v{VERSION}\n")
+    assert "- Repository: `owner/eosa`" in text and "- Commit: `abc123`" in text
+    assert "- Run: https://github.com/owner/eosa/actions/runs/42" in text
+    for name, data in {**_built(dist, "eosa-core"), **_built(dist, "eosa")}.items():
+        assert f"| `{name}` | `{_sha(data)}` |" in text
+
+
+def test_outcome_reports_uploads_skips_the_release_and_where_it_stopped() -> None:
+    done = release.outcome(
+        _facts(
+            RESULT_BUILD="success",
+            RESULT_PUBLISH="success",
+            RESULT_PUBLISH_EOSA="success",
+            RESULT_RELEASE="success",
+            UPLOAD_PUBLISH="false",
+            UPLOAD_PUBLISH_EOSA="true",
+        )
+    )
+    assert "| eosa-core | skipped: already on PyPI with the same bytes;" in done
+    assert "| eosa | published; PyPI SHA-256 matches the build |" in done
+    assert "| GitHub Release | https://github.com/owner/eosa/releases/tag/v1.2.3 |" in done
+    assert "Stopped" not in done
+
+    stopped = release.outcome(
+        _facts(RESULT_BUILD="success", RESULT_PUBLISH="success", RESULT_PUBLISH_EOSA="failure")
+    )
+    assert "| eosa | failure |" in stopped
+    assert "| GitHub Release | not created |" in stopped
+    assert stopped.rstrip().endswith(
+        "Stopped at `publish-eosa` (failure). Re-run only the failed jobs within the 7-day "
+        "artifact retention: `gh run rerun 42 --failed`"
+    )
+
+    dry = release.outcome(
+        release.run_facts({"GITHUB_EVENT_NAME": "workflow_dispatch", "RESULT_BUILD": "success"})
+    )
+    assert dry == "## Result\n\nDry run: no approval, upload or Release.\n- build: success\n"

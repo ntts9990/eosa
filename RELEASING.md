@@ -10,8 +10,8 @@ through the protected PR flow in [CONTRIBUTING.md](CONTRIBUTING.md) first.
 ## At a glance
 
 Pushing a `v*` tag runs the **Publish PyPI** workflow
-(`.github/workflows/publish.yml`). The one manual step is approving the `pypi`
-environment.
+(`.github/workflows/publish.yml`). The one manual step after the tag is a
+maintainer approving the `pypi` environment.
 
 ```text
 build ──▶ publish: eosa-core ──▶ publish-eosa: eosa ──▶ release: GitHub Release
@@ -32,6 +32,15 @@ build ──▶ publish: eosa-core ──▶ publish-eosa: eosa ──▶ releas
   Release for the tag, marked latest, with the changelog section, a SHA-256 table,
   and the four archives attached. If any hash differs, no Release is created.
 
+### Run summary
+
+The run's summary page starts with the block the maintainer who pushed the tag
+passes on: repository, tag, commit, run link, and the expected SHA-256 of each
+of the four files. It ends with a result block: for each package, whether it was
+published or skipped because PyPI already held the same bytes, and that PyPI's
+SHA-256 matches the build; the GitHub Release link; and, if the run failed, the
+job where it stopped and the command that re-runs only the failed jobs.
+
 `eosa` requires `eosa-core` of its own version, so the two packages share one
 version and every release publishes both. Checking that the published version
 installs and runs is outside this workflow.
@@ -49,8 +58,8 @@ These settings live outside the repository. Keep the environment names and the
 workflow file name: PyPI trusts exactly one (repository, workflow, environment)
 per project, so renaming either requires registering the publisher again.
 
-1. **PyPI trusted publishers**, one per project (GitHub, owner `ntts9990`,
-   repository `eosa`, workflow `publish.yml`):
+1. **PyPI trusted publishers**, one per project (GitHub, this repository's owner
+   and name, workflow `publish.yml`):
 
    | PyPI project | Environment |
    | --- | --- |
@@ -58,25 +67,28 @@ per project, so renaming either requires registering the publisher again.
    | `eosa` | `pypi-eosa` |
 
 2. **GitHub environments** under Settings → Environments:
-   - `pypi`: required reviewer `ntts9990`. This is the one approval per release.
+   - `pypi`: the maintainers who approve releases as required reviewers. This is
+     the one approval per release.
    - `pypi-eosa`: no reviewers, on purpose, so the app follows the core.
    - In both, set deployment branches and tags to **Selected branches and tags**
      with the tag rule `v*`. A tag-triggered run deploys from the tag, so a
      `main`-only branch rule makes the publish jobs fail.
 3. **Tag protection**: a tag ruleset targeting `v*` that restricts creation,
-   update and deletion to the maintainer, so only the maintainer can start a
-   release and a published tag cannot move.
+   update and deletion to maintainers, so only a maintainer can start a release
+   and a published tag cannot move.
 
 Only the two publish jobs receive OIDC permission, and only `release` can write
 to the repository; no stored PyPI token is used.
 
 ## Publishing
 
-1. Merge the release PR (version bump and changelog section) into `main` and wait
-   for its checks.
-2. Tag that commit and push the tag:
+1. A maintainer merges the release PR (version bump and changelog section) into
+   `main`, waits for its checks, then tags that commit and pushes the tag:
    `git tag v0.0.3 <commit> && git push origin v0.0.3`.
-3. When `build` passes, approve the `pypi` deployment. The rest runs on its own.
+2. That maintainer passes on the top block of the run summary.
+3. When `build` passes, a maintainer approves the `pypi` deployment. The rest
+   runs on its own; the result block at the end of the summary shows what was
+   published and links the Release.
 
 ## If publishing fails
 

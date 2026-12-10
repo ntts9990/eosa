@@ -52,6 +52,8 @@ jobs:
         run: echo "SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)" >> "$GITHUB_ENV"
       - name: Build registry distributions without workspace sources
         run: uv build --all-packages --no-sources
+      - name: Start the run summary with what a maintainer passes on
+        run: uv run --no-project --python 3.12 python scripts/pypi_release.py handoff --dist dist >> "$GITHUB_STEP_SUMMARY"
       - name: Validate the exact distributions to publish
         run: |
           uv run --frozen --no-sync python - <<'PY'
@@ -129,6 +131,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: pypi
+    outputs:
+      upload: ${{ steps.plan.outputs.upload }}
     permissions:
       contents: read
       id-token: write
@@ -168,6 +172,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: pypi-eosa
+    outputs:
+      upload: ${{ steps.plan.outputs.upload }}
     permissions:
       contents: read
       id-token: write
@@ -209,6 +215,8 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: write
+    outputs:
+      url: ${{ steps.release.outputs.url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -223,6 +231,7 @@ jobs:
       - name: Require PyPI to serve every built file
         run: uv run --no-project --python 3.12 python scripts/pypi_release.py verify --dist dist
       - name: Publish the GitHub Release with the built files
+        id: release
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
@@ -242,3 +251,29 @@ jobs:
             gh release create "$RELEASE_TAG" dist/*.whl dist/*.tar.gz --repo "$GITHUB_REPOSITORY" \
               --verify-tag --latest --title "eosa ${RELEASE_TAG#v}" --notes-file "$RUNNER_TEMP/notes.md"
           fi
+          echo "url=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json url --jq .url)" >> "$GITHUB_OUTPUT"
+
+  # Every run ends with one result block: what each job did, the Release link, and,
+  # after a failure, where the run stopped and how to re-run only the failed jobs.
+  report:
+    needs: [build, publish, publish-eosa, release]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version: "0.12.5"
+      - name: Summarize the result
+        env:
+          RESULT_BUILD: ${{ needs.build.result }}
+          RESULT_PUBLISH: ${{ needs.publish.result }}
+          RESULT_PUBLISH_EOSA: ${{ needs.publish-eosa.result }}
+          RESULT_RELEASE: ${{ needs.release.result }}
+          UPLOAD_PUBLISH: ${{ needs.publish.outputs.upload }}
+          UPLOAD_PUBLISH_EOSA: ${{ needs.publish-eosa.outputs.upload }}
+          RELEASE_URL: ${{ needs.release.outputs.url }}
+        run: uv run --no-project --python 3.12 python scripts/pypi_release.py outcome >> "$GITHUB_STEP_SUMMARY"
