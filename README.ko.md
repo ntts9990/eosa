@@ -490,8 +490,9 @@ OIDC 배포를 사용하기 전에 GitHub 환경 `pypi`와 `pypi-eosa`를 만들
 제한합니다. 각 PyPI 패키지에 GitHub Trusted Publisher를 설정합니다. 소유자는 `ntts9990`,
 저장소는 `eosa`, 워크플로는 `publish.yml`이고, 환경은 `eosa-core`가 `pypi`, `eosa`가
 `pypi-eosa`입니다. PyPI는 같은 워크플로와 환경의 pending publisher를 프로젝트 하나에만
-허용하므로 두 패키지가 환경을 함께 쓸 수 없습니다. 릴리스 승인은 코어의 `pypi` 환경에서
-한 번 합니다.
+허용하므로 두 패키지가 환경을 함께 쓸 수 없습니다. `pypi`에는 필수 검토자를 두고,
+`pypi-eosa`에는 일부러 검토자를 두지 않습니다. 릴리스 승인은 코어 작업의 `pypi` 환경에서
+한 번만 받습니다.
 `eosa`와 `eosa-core`는 첫 배포 전에는 PyPI에 없으므로 같은 값으로
 [pending publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/)를
 등록합니다. 일찍 등록하면 이름도 미리 확보됩니다.
@@ -502,7 +503,10 @@ OIDC 배포를 사용하기 전에 GitHub 환경 `pypi`와 `pypi-eosa`를 만들
 PyPI의 `underwrite` 0.2.0은 그대로 남고, 새 판은 `eosa`로만 나옵니다. 두 배포 작업에만
 OIDC 권한이 부여되고 각 작업은 자기 패키지의 wheel과 sdist 하나씩만 올리며, 저장된
 PyPI 토큰은 필요하지 않습니다. 일부 업로드를 재시도할 때는 동일한
-아티팩트를 사용하세요. 기존 버전에 바이트가 달라진 재빌드 파일을 올리지 않습니다.
+아티팩트를 사용하세요. `eosa-core`는 올라갔는데 `eosa`만 실패했다면 아티팩트 보관 기간인
+7일 안에 같은 실행에서 **Re-run failed jobs**를 씁니다. 그러면 `publish-eosa`만 다시 돌고
+승인은 다시 필요하지 않습니다. 새로 dispatch하지 마세요. 배포 파일을 다시 빌드하므로 코어
+단계의 `--check-url`에서 실패할 수 있습니다. 기존 버전에 바이트가 달라진 재빌드 파일을 올리지 않습니다.
 
 공식 [uv 배포 가이드](https://docs.astral.sh/uv/guides/package/)와
 [PyPI Trusted Publisher 가이드](https://docs.pypi.org/trusted-publishers/using-a-publisher/)를 참고하세요.

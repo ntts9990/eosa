@@ -505,7 +505,8 @@ restrict both to `main`, and configure a PyPI GitHub Trusted Publisher on each
 package with owner `ntts9990`, repository `eosa`, and workflow `publish.yml`:
 environment `pypi` for `eosa-core` and `pypi-eosa` for `eosa`. PyPI accepts one
 pending publisher per workflow and environment, so the packages cannot share one.
-Release approval happens once, on the core's `pypi` environment.
+Give `pypi` required reviewers and deliberately leave `pypi-eosa` without any:
+release approval happens once, on the core job's `pypi` environment.
 `eosa` and `eosa-core` do not exist on PyPI before their first release, so register
 each with these values as a [pending publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/);
 registering early also reserves the names.
@@ -517,7 +518,11 @@ both packages: core upload must succeed before app upload. The workflow pins the
 release that matches the `uv_build` backend.
 Only the two publish jobs receive OIDC permission, and each uploads exactly one wheel
 and one sdist of its own package; no stored PyPI token is required.
-Retry partial uploads with identical artifacts. Existing registry files must match
+Retry partial uploads with identical artifacts. If `eosa-core` uploaded but `eosa`
+failed, use **Re-run failed jobs** on the same run within the artifact's 7-day
+retention: only `publish-eosa` runs again, with no new approval. Do not dispatch a
+new run instead; it rebuilds the archives and the core step's `--check-url` can
+reject them. Existing registry files must match
 exactly; never re-upload a rebuilt, different archive under an existing version.
 
 See the official [uv publishing guide](https://docs.astral.sh/uv/guides/package/)

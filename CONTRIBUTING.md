@@ -267,7 +267,11 @@ one version and every `eosa` release publishes both after full checks; the core
 upload (environment `pypi`) must succeed before the application upload
 (environment `pypi-eosa`), which runs as a separate job. Do not ignore a failed core
 upload or re-upload changed bytes under an existing version. Identical source code can
-produce different archive hashes when rebuilt.
+produce different archive hashes when rebuilt. If `eosa-core` uploaded but `eosa`
+failed, use **Re-run failed jobs** on the same run within the artifact's 7-day
+retention: only `publish-eosa` runs again, with no new approval. Do not dispatch a
+new run instead; it rebuilds the archives and the core step's `--check-url` can
+reject them.
 
 After publication, verify registry file identities and a fresh installation of
 the actual released version. A development wheel carrying the previous version

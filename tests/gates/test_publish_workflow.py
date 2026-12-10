@@ -97,6 +97,9 @@ def test_release_jobs_select_only_their_own_package(tmp_path: Path) -> None:
     (dist / "eosa-1.2.4.tar.gz").touch()
     assert selected("publish").returncode == 0
     assert selected("publish-eosa").returncode != 0  # Two app sdists: upload nothing.
+    (dist / "eosa-1.2.3.tar.gz").unlink()
+    assert selected("publish").returncode == 0
+    assert selected("publish-eosa").returncode != 0  # Wheel 1.2.3 with sdist 1.2.4 fails.
     for path in dist.iterdir():
         path.unlink()
     assert selected("publish").returncode != 0  # Nothing to upload fails.
