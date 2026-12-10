@@ -24,11 +24,12 @@ Know what supported eval files establish, what is missing, and what to check nex
 
 </div>
 
-**A concrete example:** a Promptfoo export reports three results, including one
-failure, but supplies only two rows and no failure row. eosa reports the
-mismatch and keeps its cause unknown. This guide then asks you to check the
-original run record and planned case inventory. Your coding agent can use the
-JSON finding and limits to investigate;
+**A concrete example:** a DeepEval test run reports one failed case with three
+metrics: one scored `1`, one scored `0`, and one whose evaluator raised an error.
+eosa counts the error as its own state instead of inventing a score, and keeps
+the planned case inventory unknown. It then names the next checks: inspect the
+evaluator error and supply the planned inventory. Your coding agent can use the
+JSON counts and limits to investigate;
 selected inputs and the result can also be kept together for later review.
 
 eosa reads supported completed local files from evaluation tools. It does
@@ -40,8 +41,8 @@ We are developing eosa as an **optional first-party evidence-review
 companion to Goppi**. Goppi owns evaluation execution, export, and native
 offline verification; eosa reads completed exports to describe supported
 comparisons, missing evidence, and next checks. They remain separate CLI
-packages, and eosa also reads Promptfoo, DeepEval, Langfuse, and other
-supported files. This relationship does not authenticate a producer or turn a
+packages, and eosa also reads DeepEval, Langfuse, and other supported
+files. This relationship does not authenticate a producer or turn a
 source verdict into independent truth. The Goppi handoff currently requires a
 compatible local source build; the public Goppi npm `0.0.1` lacks the commands.
 
@@ -69,51 +70,58 @@ checkout or API key is needed:
 uv tool install 'eosa==0.0.2'
 eosa capabilities --json
 example_dir=$(mktemp -d)
-curl -fsSLo "$example_dir/promptfoo.json" \
-  https://raw.githubusercontent.com/ntts9990/eosa/cb913d39bce628b93dcd3b06fcc4ce36f9dc66af/fixtures/examples/evidence/synthetic-promptfoo-count-mismatch.json
-eosa audit-promptfoo "$example_dir/promptfoo.json" --json
+curl -fsSLo "$example_dir/test_run.json" \
+  https://raw.githubusercontent.com/ntts9990/eosa/ad043e0a3da26b80bca134bb6ead56401b8d846b/fixtures/examples/deepeval-auto-4.3.1/ordinary.json
+eosa audit-deepeval "$example_dir/test_run.json" --json
 ```
 
 The same `uv tool install` command updates an older uv-managed `eosa`
 tool without `--force`. If your shell cannot find `eosa`, run
 `uv tool update-shell` and open a new shell.
 
-**2. Read the finding.** The producer summary declares **3 results**, including
-**1 failure**; the file contains **2 rows**, with **0 failure rows**. The command
-reports the difference without guessing which side is wrong. Selected fields
+**2. Read the result.** The file holds **1 case** with **3 metrics**: two scored
+(`1` and `0`) and **1 evaluator error**. The error keeps its own state with no
+invented score, and a zero score is not read as a task failure. The passed and
+failed case counts DeepEval declared match the supplied case. Selected fields
 from its actual output:
 
 ```json
 {
-  "schema": "promptfoo_accounting.v2",
-  "declared_relation": "inconsistent",
-  "producer_stats": {"errors": 1, "failures": 1, "successes": 1, "total": 3},
-  "row_tallies": {"errors": 1, "failures": 0, "successes": 1, "total": 2},
-  "deltas": {"errors": 0, "failures": -1, "successes": 0, "total": -1},
-  "findings": [
-    {"code": "CATEGORY_COUNT_MISMATCH", "location": "/results/stats/failures", "row_index": null}
-  ],
+  "schema": "deepeval_accounting.v3",
+  "counts": {
+    "cases": {"source_false": 1, "source_true": 0, "total": 1},
+    "metrics": {"error": 1, "observed_zero": 1, "scored": 2, "total": 3, "unscored": 0}
+  },
+  "declared_case_counts": {"comparison": {"failed": "matches", "passed": "matches"}},
+  "source": {"format": "deepeval.test-run", "producer_version_state": "unknown"},
+  "next_actions": ["INSPECT_EVALUATOR_ERRORS", "SUPPLY_PLANNED_INVENTORY_FOR_MISSINGNESS"],
   "limitations": [
-    "PLANNED_DENOMINATOR_UNKNOWN",
-    "CAUSE_UNKNOWN",
     "SOURCE_CLAIMS_UNVERIFIED",
-    "UNCONSUMED_FIELDS_AND_POPULATIONS_NOT_ANALYZED",
-    "SOURCE_HASH_AND_VERSION_LINKABLE",
-    "NO_APPROVAL_AUTHORITY"
+    "PLANNED_INVENTORY_UNKNOWN",
+    "METRIC_AGGREGATES_NOT_CHECKED",
+    "NO_CAUSAL_FAILURE_ATTRIBUTION",
+    "NO_STATISTICAL_OR_APPROVAL_AUTHORITY",
+    "FLAKY_DECLARATIONS_NOT_CI_OUTCOMES",
+    "SOURCE_VERSION_UNKNOWN",
+    "SERIALIZED_METRICS_ONLY",
+    "EXPECTATION_POPULATION_UNKNOWN",
+    "READER_PROFILE_NOT_PRODUCER_VERSION",
+    "DATASET_VERSION_NOT_ANALYZED"
   ]
 }
 ```
 
-**3. Next check.** Compare the export with the producer's run record and planned
-case inventory before claiming that a run was skipped or a failure row is
-missing. `CAUSE_UNKNOWN` and `PLANNED_DENOMINATOR_UNKNOWN` make that limit
-explicit. Exit `0` means the report was produced, not that the counts agree or
-the source's verdict was verified. To keep the input and analysis together,
+**3. Next check.** Inspect the evaluator error before drawing conclusions from
+that metric, and compare the file with the planned case inventory before claiming
+that nothing is missing. `INSPECT_EVALUATOR_ERRORS`, `PLANNED_INVENTORY_UNKNOWN`
+and `NO_CAUSAL_FAILURE_ATTRIBUTION` make those limits explicit. Exit `0` means
+the report was produced, not that the run passed or the source's verdict was
+verified. To keep the input and analysis together,
 [save them in a local record](#keep-results-you-can-return-to).
 
-For your own completed Promptfoo export, replace the path and use a
-[supported input shape](#supported-formats). The downloaded file is a
-constructed example, not an unchanged producer export.
+For your own completed DeepEval TestRun, replace the path and use a
+[supported input shape](#supported-formats). The downloaded file is unchanged
+output from a synthetic DeepEval run with fixed metrics; no model was called.
 
 ### Development checkout · current main
 
@@ -126,14 +134,13 @@ git clone https://github.com/ntts9990/eosa.git
 cd eosa
 uv sync --frozen --all-groups
 uv run --frozen --no-sync eosa capabilities --json
-uv run --frozen --no-sync eosa audit-promptfoo \
-  fixtures/examples/evidence/synthetic-promptfoo-count-mismatch.json --json
+uv run --frozen --no-sync eosa audit-deepeval \
+  fixtures/examples/deepeval-auto-4.3.1/ordinary.json --json
 ```
 
-This uses the same synthetic counts as above: 3 declared results versus 2 rows.
-The automatic reader produces `promptfoo_accounting.v2` and preserves this
-fixture's declared `0.123.0` version as an unverified source claim. Inputs without
-a version declaration retain an unknown release. No version flag, producer
+This reads the same DeepEval file as above. The automatic reader produces
+`deepeval_accounting.v3`; the file declares no DeepEval version, so the producer
+release stays unknown rather than guessed. No version flag, producer
 installation, Goppi, or provider call is needed for this example.
 Use this `uv run --frozen --no-sync eosa` prefix for all checkout commands.
 See [included workflows](#included-workflows) for the other routes.
@@ -174,7 +181,7 @@ See [measurement meaning](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE
 
 | Question after an evaluation | What eosa gives you |
 | --- | --- |
-| Does the summary match the supplied records? | Compare Promptfoo declared counts with rows. Separately account for DeepEval scored rows and evaluator errors, or Langfuse score associations; their aggregate summaries are not assumed checked. |
+| Does the summary match the supplied records? | Account for DeepEval scores, evaluator errors and declared case counts, or Langfuse score kinds and associations. Metric aggregate summaries are not assumed checked. |
 | What is still unknown? | See when planned cases are unknown or source claims are unverified; unknown is not counted as zero. |
 | Can this evidence support a measurement? | Use the separate native binary-event path with a declared event and policy; external scores are not a universal quality verdict. |
 | Can I revisit the conclusion? | Save selected input bytes and the analysis in a private record, then verify and retrieve them later. |
@@ -214,12 +221,6 @@ record without rerunning Goppi. Legacy record layouts retain the original
 exact source format and analysis limitations. `eosa_review_pair` projects `review-pair
 --view summary --json` for a bound local input, policy, and review context. It
 returns declared condition counts and review limits without declaration text.
-`eosa_review_artifacts` projects the strict `review-artifacts --view
-summary --json` profile for local Goppi operator-answer exchange and Promptfoo files. It preserves
-source identities, populations and next verification task counts while omitting
-pair details and source strings. `eosa_review_artifacts_readiness`
-reports missing owner metadata as bounded blocker counts without row
-coordinates. Neither tool establishes equivalence, improvement or approval.
 `eosa_records_list` exposes at most 50 record IDs and states per page,
 with a catalog digest for detecting changes between calls. Labels are omitted;
 listing does not verify stored file bytes or establish provenance.
@@ -236,12 +237,6 @@ its complete CLI result fits 16 KiB. Larger documents require the full CLI
 `eosa_inspect` reads an `artifact_case.v1` manifest and reports the
 selected file's byte identity and observation projection state. A
 `not_created` projection is result data, not a tool failure or deployment decision.
-`eosa_audit_promptfoo` returns a bounded SummaryV3 count comparison and
-finding code totals without row coordinates. Its declared counts are source
-claims; export completeness and producer truth remain unknown.
-`eosa_audit_counts` adds manifest byte identity and an optional expected
-artifact hash check to the same bounded Promptfoo summary. A missing expected
-hash stays distinct from the direct-file route's absent manifest.
 `eosa_audit_deepeval` returns supplied case and metric counts, including
 evaluator errors and unscored metrics, without case names or error text.
 Planned and expectation populations remain unknown.
@@ -265,22 +260,23 @@ Baseline evidence is a source claim, not an independently verified producer resu
 Configure your MCP client to start
 the command when needed; the package does not start a daemon or install client
 configuration. Other evidence checks and records use the documented CLI or
-Python API.
+Python API. [Agent usage](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md)
+lists every tool with its limits.
 
 Python callers can use
-`eosa.instrument.ingest.accounting.audit_promptfoo_file(Path(...))` in
+`eosa.instrument.ingest.deepeval_accounting.audit_deepeval_file(Path(...))` in
 the chosen environment. Automatic intake selects a supported reader from the
 input shape without guessing a producer release and returns current result
 contracts.
 
 Example task for an agent with terminal access:
 
-> Review `/absolute/path/to/completed-promptfoo-export.json` using our selected
+> Review `/absolute/path/to/completed-deepeval-test-run.json` using our selected
 > eosa entry path. Inspect its capabilities and help, then use the
 > supported accounting route. Use automatic intake when advertised; otherwise
 > require evidence of a supported published profile rather than guessing a version.
-> Report count differences, input identity, missing evidence, interpretation
-> limits, and the next useful check. Do not rerun the producer or treat exit `0`
+> Report evaluator errors, unscored metrics, input identity, missing evidence,
+> interpretation limits, and the next useful check. Do not rerun the producer or treat exit `0`
 > as agreement or approval.
 
 The optional [eosa-review skill](https://github.com/ntts9990/eosa/blob/main/skills/eosa-review/SKILL.md) provides
@@ -302,12 +298,13 @@ for exact input requirements.
 | **Goppi** | Completed baseline exchange manifest v2; adopted paired trajectory | [`audit-baseline`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#audit-a-completed-goppi-baseline-as-common-evidence) · [`project-baseline`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#project-a-completed-goppi-baseline-into-event-observations) · [`audit-trajectory`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#compare-a-goppi-paired-trajectory) |
 | **Langfuse** | Compatible blob arrays or official-CLI list captures; automatic pair selection | [`audit-langfuse`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#account-for-langfuse-score-kinds-and-associations) |
 | **DeepEval** | Compatible TestRun; automatic accounting, optional trace view and meaning bindings | [`audit-deepeval`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#account-for-deepeval-scores-and-evaluator-errors) |
-| **Promptfoo** | SummaryV3 eval output; automatic intake and current v2 results | [`audit-promptfoo`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#audit-promptfoo-counts) |
 | **External common result** | `evidence_result.v1` or `evidence_result.v2` | [`inspect-result`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#inspect-an-external-common-result) |
 | **Native evidence** | `underwrite.evidence-bundle` / `v1` | `ingest` → `measure` → `accept` |
 | **Inspect AI** | `inspect.eval-log` / `0.3.263` | `ingest` |
 | **OpenInference** | `openinference.traces` / `0.1.38` | `ingest` |
 | **OTLP JSON** | `otlp-json.traces` / `0.160.0` | `ingest` |
+
+eosa can also read Promptfoo results; see [its guide](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#audit-promptfoo-counts).
 
 The native input format name `underwrite.evidence-bundle` is kept for data
 compatibility and will be tidied up in the next version.
@@ -321,8 +318,7 @@ a compatible Goppi source build for the paired export and offline verifier.
 
 ### Included workflows
 
-- **Automatic intake:** compatible Promptfoo SummaryV3, DeepEval TestRun, and
-  Langfuse blob arrays or [official-CLI list captures](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#read-official-langfuse-cli-captures-offline)
+- **Automatic intake:** compatible DeepEval TestRun and Langfuse blob arrays or [official-CLI list captures](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#read-official-langfuse-cli-captures-offline)
   without selecting a producer version/profile. Actual producer release stays
   unknown when the payload does not establish it; explicit selectors remain for
   reproducing older contracts.
@@ -361,10 +357,10 @@ or acceptance. Its action view counts recorded next checks, not executed tools.
 
 Use `records` when you want the analysis and its selected source bytes retained
 together. This example uses the **published package** with a completed local
-Promptfoo export:
+DeepEval TestRun:
 
 ```sh
-eosa records audit-promptfoo /path/to/promptfoo-output.json \
+eosa records audit-deepeval /path/to/test_run.json \
   --root ./review-store --id review-001 --json
 
 eosa records read-json \
@@ -424,10 +420,10 @@ uv venv --python 3.12 .venv
 uv pip install --python .venv/bin/python 'eosa==0.0.2'
 .venv/bin/python - <<'PY'
 from pathlib import Path
-from eosa.instrument.ingest.accounting import audit_promptfoo_file
+from eosa.instrument.ingest.deepeval_accounting import audit_deepeval_file
 
-result = audit_promptfoo_file(Path("/path/to/promptfoo-output.json"))
-print(result["declared_relation"])
+result = audit_deepeval_file(Path("/path/to/test_run.json"))
+print(result["next_actions"])
 PY
 ```
 
@@ -439,8 +435,7 @@ GitHub repository and require a checkout if you want to run those examples.
 
 Use `eosa <command> --help` for options and `eosa --version` for the installed
 version. Alongside the workflows above,
-`inspect` checks artifact manifests, `audit-counts` checks Promptfoo counts through
-a manifest with an expected hash, `check` examines release evidence linkage,
+`inspect` checks artifact manifests, `check` examines release evidence linkage,
 `absence` checks population presence, `boundary scan` checks configured verdict
 vocabulary, and `drift check` / `pins refresh` work with supplied pin registries.
 [JSON contracts](https://github.com/ntts9990/eosa/tree/main/contracts/) define each command family's results and errors.
@@ -458,7 +453,6 @@ package includes the schemas needed for its CLI and Python APIs.
 | Explore | Guide |
 | --- | --- |
 | Run from an agent, choose inputs, interpret JSON | [Agent usage](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md) |
-| Review selected Goppi operator-answer exchange and Promptfoo artifacts in the development checkout | [Cross-artifact review](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#review-selected-goppi-and-promptfoo-artifacts) |
 | Compare two common-result marginal counts without claiming item transitions | [Marginal comparison](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#compare-two-common-result-marginals) |
 | Compare declarations, paired evidence, and producer handoffs | [Evidence workflows](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#compare-declarations) |
 | Save, verify, retrieve, and recalculate | [Local records](https://github.com/ntts9990/eosa/blob/main/STORAGE.md) |
