@@ -486,9 +486,12 @@ PY
 <details>
 <summary>유지관리자 안내: 향후 PyPI 릴리스</summary>
 
-OIDC 배포를 사용하기 전에 GitHub 환경 `pypi`를 만들고 `main`으로 제한합니다.
-**각** PyPI 패키지에 GitHub Trusted Publisher를 설정합니다. 소유자는 `ntts9990`,
-저장소는 `eosa`, 워크플로는 `publish.yml`, 환경은 `pypi`입니다.
+OIDC 배포를 사용하기 전에 GitHub 환경 `pypi`와 `pypi-eosa`를 만들고 둘 다 `main`으로
+제한합니다. 각 PyPI 패키지에 GitHub Trusted Publisher를 설정합니다. 소유자는 `ntts9990`,
+저장소는 `eosa`, 워크플로는 `publish.yml`이고, 환경은 `eosa-core`가 `pypi`, `eosa`가
+`pypi-eosa`입니다. PyPI는 같은 워크플로와 환경의 pending publisher를 프로젝트 하나에만
+허용하므로 두 패키지가 환경을 함께 쓸 수 없습니다. 릴리스 승인은 코어의 `pypi` 환경에서
+한 번 합니다.
 `eosa`와 `eosa-core`는 첫 배포 전에는 PyPI에 없으므로 같은 값으로
 [pending publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/)를
 등록합니다. 일찍 등록하면 이름도 미리 확보됩니다.
@@ -496,8 +499,9 @@ OIDC 배포를 사용하기 전에 GitHub 환경 `pypi`를 만들고 `main`으�
 
 앱은 같은 버전의 코어를 요구하므로 매번 두 패키지를 검증하고 함께 배포하며, 코어
 업로드가 성공해야 앱을 배포합니다. 워크플로는 `uv_build` 백엔드와 같은 uv 판을 고정합니다.
-PyPI의 `underwrite` 0.2.0은 그대로 남고, 새 판은 `eosa`로만 나옵니다. 배포 작업에만 OIDC 권한이
-부여되며 저장된 PyPI 토큰은 필요하지 않습니다. 일부 업로드를 재시도할 때는 동일한
+PyPI의 `underwrite` 0.2.0은 그대로 남고, 새 판은 `eosa`로만 나옵니다. 두 배포 작업에만
+OIDC 권한이 부여되고 각 작업은 자기 패키지의 wheel과 sdist 하나씩만 올리며, 저장된
+PyPI 토큰은 필요하지 않습니다. 일부 업로드를 재시도할 때는 동일한
 아티팩트를 사용하세요. 기존 버전에 바이트가 달라진 재빌드 파일을 올리지 않습니다.
 
 공식 [uv 배포 가이드](https://docs.astral.sh/uv/guides/package/)와

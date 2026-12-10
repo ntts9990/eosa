@@ -500,9 +500,12 @@ version and expected result; share only sanitized examples. See
 <details>
 <summary>Maintainers: future PyPI releases</summary>
 
-Before using OIDC publishing, create the GitHub environment `pypi`, restrict it to
-`main`, and configure a PyPI GitHub Trusted Publisher on **each** package with owner
-`ntts9990`, repository `eosa`, workflow `publish.yml`, and environment `pypi`.
+Before using OIDC publishing, create the GitHub environments `pypi` and `pypi-eosa`,
+restrict both to `main`, and configure a PyPI GitHub Trusted Publisher on each
+package with owner `ntts9990`, repository `eosa`, and workflow `publish.yml`:
+environment `pypi` for `eosa-core` and `pypi-eosa` for `eosa`. PyPI accepts one
+pending publisher per workflow and environment, so the packages cannot share one.
+Release approval happens once, on the core's `pypi` environment.
 `eosa` and `eosa-core` do not exist on PyPI before their first release, so register
 each with these values as a [pending publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/);
 registering early also reserves the names.
@@ -512,7 +515,8 @@ Once configured, run **Publish PyPI** manually from `main` in GitHub Actions.
 The app requires the core of its own version, so every run validates and publishes
 both packages: core upload must succeed before app upload. The workflow pins the uv
 release that matches the `uv_build` backend.
-Only the publish job receives OIDC permission; no stored PyPI token is required.
+Only the two publish jobs receive OIDC permission, and each uploads exactly one wheel
+and one sdist of its own package; no stored PyPI token is required.
 Retry partial uploads with identical artifacts. Existing registry files must match
 exactly; never re-upload a rebuilt, different archive under an existing version.
 

@@ -264,7 +264,8 @@ the changes through the protected PR flow before dispatching `Publish PyPI` on
 
 The application requires `eosa-core` of its own version, so both packages share
 one version and every `eosa` release publishes both after full checks; the core
-upload must succeed before the application upload. Do not ignore a failed core
+upload (environment `pypi`) must succeed before the application upload
+(environment `pypi-eosa`), which runs as a separate job. Do not ignore a failed core
 upload or re-upload changed bytes under an existing version. Identical source code can
 produce different archive hashes when rebuilt.
 
