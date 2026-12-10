@@ -10,7 +10,7 @@ and report what each output establishes. It does not need a network service or c
 Install the versioned CLI with `uv tool install 'eosa==0.0.2'`, then run
 `eosa` directly. The app resolves the `eosa-core` of its own version.
 For an importable Python API, install the same app version into a Python 3.12
-environment; see [Install](README.md#install).
+environment; see [Python API](docs/GUIDE.md#python-api).
 
 Commands below that name `fixtures/`, `skills/`, or other repository files need
 a [GitHub checkout](https://github.com/ntts9990/eosa); those files are not
@@ -350,11 +350,11 @@ private store; byte integrity is not producer authentication or approval.
 
 ## Complete native workflow
 
-The [README quickstart](README.md#quickstart) first audits a synthetic Promptfoo
-export. Expand its native measurement example to run `ingest` → `measure` → `accept`
-with the included synthetic evidence bundle, an explicit event policy, and declared
-candidate claims. Keep each JSON result as an artifact. `measure` produces a
-`read.v2`; supply a `--read` for each required claim you intend to evaluate.
+The [native measurement example](docs/GUIDE.md#native-measurement-workflow) runs
+`ingest` → `measure` → `accept` with the included synthetic evidence bundle, an
+explicit event policy, and declared candidate claims. Keep each JSON result as an
+artifact. `measure` produces a `read.v2`; supply a `--read` for each required claim
+you intend to evaluate.
 Missing required claims remain explicit in the acceptance decision. A command
 exiting `0` means it produced an output, not that it
 approved a change. Acceptance always requires human review and sets

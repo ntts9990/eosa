@@ -1,0 +1,279 @@
+# eosa user guide
+
+**English** · [한국어](GUIDE.ko.md)
+
+This guide holds the details behind the [README](../README.md): install options,
+the full quickstart result, supported profiles, local records and what each result
+means. It targets `eosa==0.0.2`. Run `eosa capabilities --json` on the executable you
+use to confirm its routes; the package version alone does not identify them.
+
+## Install
+
+eosa needs **Python 3.12+**. File-based CLI workflows are tested with CPython 3.12 on
+Linux and macOS: CI runs the full checks on Ubuntu 26.04 (x64) and macOS 26 (arm64)
+for every pull request and every push to `main`. They require Unix/POSIX file APIs,
+including for ordinary artifact reads.
+
+### CLI
+
+```sh
+uv tool install 'eosa==0.0.2'
+eosa --help
+eosa capabilities --json
+```
+
+The app-only install resolves a compatible `eosa-core` automatically. The same
+`uv tool install` command updates an older uv-managed `eosa` tool without `--force`.
+If your shell cannot find `eosa`, run `uv tool update-shell` and open a new shell.
+To run a single command without installing, use `uvx eosa@0.0.2 <command>`.
+
+### Python API
+
+Install the same app version into a Python 3.12 environment:
+
+```sh
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python 'eosa==0.0.2'
+.venv/bin/python - <<'PY'
+from pathlib import Path
+from eosa.instrument.ingest.deepeval_accounting import audit_deepeval_file
+
+result = audit_deepeval_file(Path("/path/to/test_run.json"))
+print(result["next_actions"])
+PY
+```
+
+Automatic intake selects a supported reader from the input shape without guessing a
+producer release and returns the current result contracts.
+
+The installed distributions contain runtime code and schemas. This guide, the
+synthetic fixtures, the optional agent skill and contributor tools live in the GitHub
+repository and need a checkout to run.
+
+### Development checkout
+
+Use a checkout to work on the source or run repository examples. Run its commands
+through `uv run` inside that directory, keeping the installed tool separate:
+
+```sh
+git clone https://github.com/ntts9990/eosa.git
+cd eosa
+uv sync --frozen --all-groups
+uv run --frozen --no-sync eosa capabilities --json
+uv run --frozen --no-sync eosa audit-deepeval \
+  fixtures/examples/deepeval-auto-4.3.1/ordinary.json --json
+```
+
+This reads the same DeepEval file as the README quickstart. The automatic reader
+produces `deepeval_accounting.v3`; the file declares no DeepEval version, so the
+producer release stays unknown rather than guessed. No version flag, producer
+installation, Goppi or provider call is needed. Use the
+`uv run --frozen --no-sync eosa` prefix for every checkout command.
+
+## Read the quickstart result
+
+The README quickstart audits a synthetic DeepEval TestRun: unchanged output from a
+DeepEval run with fixed metrics, where no model was called. Besides the fields shown
+there, the result lists its interpretation limits:
+
+```json
+{
+  "limitations": [
+    "SOURCE_CLAIMS_UNVERIFIED",
+    "PLANNED_INVENTORY_UNKNOWN",
+    "METRIC_AGGREGATES_NOT_CHECKED",
+    "NO_CAUSAL_FAILURE_ATTRIBUTION",
+    "NO_STATISTICAL_OR_APPROVAL_AUTHORITY",
+    "FLAKY_DECLARATIONS_NOT_CI_OUTCOMES",
+    "SOURCE_VERSION_UNKNOWN",
+    "SERIALIZED_METRICS_ONLY",
+    "EXPECTATION_POPULATION_UNKNOWN",
+    "READER_PROFILE_NOT_PRODUCER_VERSION",
+    "DATASET_VERSION_NOT_ANALYZED"
+  ]
+}
+```
+
+A zero score is not read as a task failure. Inspect the evaluator error before
+drawing conclusions from that metric, and compare the file with the planned case
+inventory before claiming that nothing is missing. `INSPECT_EVALUATOR_ERRORS`,
+`PLANNED_INVENTORY_UNKNOWN` and `NO_CAUSAL_FAILURE_ATTRIBUTION` make those limits
+explicit. Exit `0` means the report was produced, not that the run passed or the
+source's verdict was verified.
+
+For your own completed DeepEval TestRun, replace the path and use a
+[supported input shape](#supported-profiles). To keep the input and analysis
+together, [save them in a local record](#keep-results-you-can-return-to).
+
+## Supported profiles
+
+Support covers selected local payloads, not every producer API, export or version.
+
+| Your input | Supported profile | Start here |
+| --- | --- | --- |
+| **Goppi** | Completed baseline exchange manifest v2; adopted paired trajectory | [`audit-baseline`](../AGENT_USAGE.md#audit-a-completed-goppi-baseline-as-common-evidence) · [`project-baseline`](../AGENT_USAGE.md#project-a-completed-goppi-baseline-into-event-observations) · [`audit-trajectory`](../AGENT_USAGE.md#compare-a-goppi-paired-trajectory) |
+| **Langfuse** | Compatible blob arrays or official-CLI list captures; automatic pair selection | [`audit-langfuse`](../AGENT_USAGE.md#account-for-langfuse-score-kinds-and-associations) |
+| **DeepEval** | Compatible TestRun; automatic accounting, optional trace view and meaning bindings | [`audit-deepeval`](../AGENT_USAGE.md#account-for-deepeval-scores-and-evaluator-errors) |
+| **External common result** | `evidence_result.v1` or `evidence_result.v2` | [`inspect-result`](../AGENT_USAGE.md#inspect-an-external-common-result) |
+| **Native evidence** | `underwrite.evidence-bundle` / `v1` | [`ingest` → `measure` → `accept`](#native-measurement-workflow) |
+| **Inspect AI** | `inspect.eval-log` / `0.3.263` | `ingest` |
+| **OpenInference** | `openinference.traces` / `0.1.38` | `ingest` |
+| **OTLP JSON** | `otlp-json.traces` / `0.160.0` | `ingest` |
+
+The native input format name `underwrite.evidence-bundle` is kept for data
+compatibility and will be tidied up in the next version.
+
+### Included workflows
+
+- **Automatic intake:** compatible DeepEval TestRun and Langfuse blob arrays or
+  [official-CLI list captures](../AGENT_USAGE.md#read-official-langfuse-cli-captures-offline)
+  without selecting a producer version or profile. The actual producer release stays
+  unknown when the payload does not establish it; explicit selectors remain for
+  reproducing older contracts.
+- **Focused views and storage:** selected DeepEval trace structure, version-neutral
+  `deepeval_metric_bindings.v2` packs, and Langfuse row-index recording. Follow the
+  linked producer workflows above for their separate contracts and limits.
+- **Common results:** `inspect-result` also accepts `evidence_result.v2`.
+- **Goppi steps:** [`audit-trajectory`](../AGENT_USAGE.md#compare-a-goppi-paired-trajectory)
+  compares recorded tool states and evaluation results from a paired+trajectory
+  export, including runs that stopped early. This optional route requires installed
+  Goppi with `run verify-paired` for an offline verifier report; eosa does not
+  authenticate the configured executable or its closure work. Public Goppi npm
+  `0.0.1` does not supply it; the current handoff is a local source-build path. eosa
+  does not run providers, establish causality or measure retry effects.
+  [`records audit-trajectory`](../STORAGE.md#retain-a-goppi-paired-trajectory) retains
+  the same inputs and result; `records read-trajectory` reopens them without Goppi or
+  the original export.
+
+eosa 0.0.2 and the current checkout return `goppi_trajectory_review.v3`, which reports
+the export's cycle status, stage verdict states and declared runner as producer
+claims, and adds `--view outcome-actions`. Check `capabilities --json` on the
+executable you use before selecting a view or interpreting a verifier label.
+
+| Goppi | eosa | Notes |
+| --- | --- | --- |
+| 0.0.2 | 0.0.2 | Paired release numbers; eosa-core 0.0.2 ships with each eosa release. |
+
+Generic `ingest` / `project` normalizes supported exports; external observations do
+not enter the current `measure` path. Goppi `audit-baseline` produces descriptive
+common evidence, while `project-baseline` can produce native event observations.
+`inspect-result` screens the installed common-result contract and counts items
+without verifying source truth or admitting them to measurement or acceptance. Its
+action view counts recorded next checks, not executed tools.
+
+See [artifact requirements](../AGENT_USAGE.md#get-the-right-producer-artifact) and
+[producer checks](../EVIDENCE_REVIEW.md) for fixture origins and tested scope. A
+controlled fixture does not prove live-server interoperability or export
+completeness.
+
+## Native measurement workflow
+
+From the root of a [development checkout](#development-checkout); the policies and
+fixtures live in the repository, outside the installed package:
+
+```sh
+mkdir -p output
+uv run --frozen --no-sync eosa ingest \
+  --format underwrite.evidence-bundle --version v1 \
+  --file fixtures/examples/event-measurement/bundle.json --json \
+  > output/observation.json
+
+uv run --frozen --no-sync eosa measure \
+  --observation output/observation.json \
+  --policy fixtures/examples/event-acceptance/policy.json --json \
+  > output/read-event.json
+
+uv run --frozen --no-sync eosa accept \
+  --candidate fixtures/examples/event-acceptance/candidate-single.json \
+  --claims fixtures/examples/event-acceptance/claims.json \
+  --read output/read-event.json --json
+```
+
+This measures a synthetic binary-event proportion, not general quality or latency.
+The `read.v2` uses an explicit `measurement_policy.v3`; calibration diagnostics do not
+vote on its verdict. The final classification is `screened`, requires human review,
+and keeps `merge_authorized` false. Repeat `--read` for each required claim. See
+[measurement meaning](../AGENT_USAGE.md#measurement-meaning-and-migration).
+
+## Keep results you can return to
+
+Use `records` when you want the analysis and its selected source bytes retained
+together. With the installed CLI and a completed local DeepEval TestRun:
+
+```sh
+eosa records audit-deepeval /path/to/test_run.json \
+  --root ./review-store --id review-001 --json
+
+eosa records read-json \
+  --root ./review-store --id review-001 \
+  --name analysis/accounting.json --json
+```
+
+Automatic intake needs no producer version flag. In a checkout, prefix both commands
+with `uv run --frozen --no-sync`. Use a fresh ID for each capture; existing records are
+never overwritten. `records verify` checks stored integrity. `records measure`
+captures a native measurement, and `records replay-measure` recalculates it from
+verified saved inputs using the current engine, without executing the original
+producer. For an exact completed Goppi baseline v2 directory, `records audit-baseline`
+captures its five files and the descriptive result together in one call; see
+[the Goppi record workflow](../STORAGE.md#retain-a-completed-goppi-baseline).
+
+Records retain raw inputs, which may contain private content. Choose a private local
+POSIX filesystem and a backup strategy; `./review-store` is only an example location,
+not a backup. See [storage contracts and recovery](../STORAGE.md).
+
+## What the result means
+
+eosa keeps different kinds of evidence distinct:
+
+| Result | What it establishes |
+| --- | --- |
+| Source accounting | Relationships among the supplied rows, scores, and declared summaries |
+| Byte hashes and record verification | Identity and integrity of selected bytes, not independent provenance |
+| Native measurement | A result under the supplied event definition, population, and statistical assumptions |
+| Acceptance classification | A policy result from declared claims and reads; no merge or deployment authority |
+
+`not_measured`, `indeterminate`, and `abstained` remain different states. Missing
+information is explicit. A source score is not automatically a calibrated
+probability, and a successful command is not approval to ship.
+
+## Agents and MCP
+
+Give your coding agent a completed local export and your chosen entry path. Have it
+inspect `capabilities --json` and the command's `--help` using that same executable:
+`eosa` for the published tool, or `uv run --frozen --no-sync eosa` from the checkout.
+
+`eosa-mcp` is an optional client-started local stdio MCP server. Its read-only tools
+project the CLI's JSON results unchanged. They cover, among others, capabilities,
+DeepEval and Langfuse accounting, common-result inspection, Goppi baseline audit, paired review, artifact
+manifest inspection, and bounded reads of local records. Inspection and
+retained-record summaries do not measure outcomes, and no tool grants approval. The
+package does not start a daemon or install client configuration. [Agent
+usage](../AGENT_USAGE.md) lists every tool with its limits.
+
+A fuller task for an agent with terminal access:
+
+> Review `/absolute/path/to/completed-deepeval-test-run.json` using our selected
+> eosa entry path. Inspect its capabilities and help, then use the
+> supported accounting route. Use automatic intake when advertised; otherwise
+> require evidence of a supported published profile rather than guessing a version.
+> Report evaluator errors, unscored metrics, input identity, missing evidence,
+> interpretation limits, and the next useful check. Do not rerun the producer or
+> treat exit `0` as agreement or approval.
+
+The optional [eosa-review skill](../skills/eosa-review/SKILL.md) provides reusable
+guidance for Codex and Claude Code. [Setup and
+usage](../AGENT_USAGE.md#optional-artifact-review-skill) are explicit: the skill lives
+in the repository, not the PyPI package, and does not install the CLI or add a
+background service.
+
+## CLI
+
+Use `eosa <command> --help` for options and `eosa --version` for the installed
+version. Alongside the workflows above, `inspect` checks artifact manifests, `check`
+examines release evidence linkage, `absence` checks population presence,
+`boundary scan` checks configured verdict vocabulary, and `drift check` /
+`pins refresh` work with supplied pin registries. [JSON contracts](../contracts/)
+define each command family's results and errors. For scan and pin resource limits
+and filesystem-selection caveats, see
+[scan and pin limits](../AGENT_USAGE.md#scan-and-pin-limits).
