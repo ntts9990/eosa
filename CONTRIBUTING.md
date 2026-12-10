@@ -260,17 +260,8 @@ gate, or CI job.
 Keep versions unchanged until the maintainer explicitly requests a version
 increase. Publish only after explicit release authorization. Prepare and verify
 the changes through the protected PR flow before dispatching `Publish PyPI` on
-`main`.
-
-The application requires `eosa-core` of its own version, so both packages share
-one version and every `eosa` release publishes both after full checks; the core
-upload must succeed before the application upload. Do not ignore a failed core
-upload or re-upload changed bytes under an existing version. Identical source code can
-produce different archive hashes when rebuilt.
-
-After publication, verify registry file identities and a fresh installation of
-the actual released version. A development wheel carrying the previous version
-does not establish a successful version upgrade.
+`main`. [RELEASING.md](RELEASING.md) covers the one-time PyPI setup, the
+publishing steps, post-release verification, and recovery from a failed upload.
 
 By intentionally submitting a contribution for inclusion, you agree that it is
 provided under Apache-2.0, unless explicitly stated otherwise, as described in

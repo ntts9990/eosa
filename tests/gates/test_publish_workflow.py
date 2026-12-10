@@ -1,5 +1,7 @@
 """Every release publishes the lockstep core before the app on the acceptance branch."""
 
+import os
+import subprocess
 import tomllib
 from pathlib import Path
 from typing import Any, cast
@@ -35,18 +37,73 @@ def test_release_publishes_core_then_app_after_full_checks() -> None:
     assert all(
         "continue-on-error" not in step and "always()" not in step.get("if", "") for step in steps
     )
-    publish = workflow["jobs"]["publish"]
-    assert publish["needs"] == "build"
-    assert publish["if"] == "github.ref == 'refs/heads/main'"
-    assert publish["environment"] == "pypi"
-    assert publish["permissions"]["id-token"] == "write"
-    publications = [step for step in publish["steps"] if "uv publish" in step.get("run", "")]
-    core, app = publications
-    assert "if" not in core and "if" not in app  # A core failure blocks the app.
-    assert "dist/eosa_core-*.whl" in core["run"]
-    assert "dist/eosa-*.whl" in app["run"]
-    assert all("--check-url https://pypi.org/simple/" in step["run"] for step in publications)
-    assert all("continue-on-error" not in step for step in publications)
+    jobs = workflow["jobs"]
+    assert set(jobs) == {"build", "publish", "publish-eosa"}
+    # PyPI binds one trusted publisher (workflow + environment) to one project.
+    core, app = jobs["publish"], jobs["publish-eosa"]
+    assert core["needs"] == "build"
+    assert app["needs"] == "publish"  # A core failure blocks the app.
+    assert core["environment"] == "pypi"
+    assert app["environment"] == "pypi-eosa"
+    assert core["permissions"] == {"contents": "read", "id-token": "write"}
+    assert app["permissions"] == {"id-token": "write"}
+    for job, dist_name in ((core, "eosa_core"), (app, "eosa")):
+        assert job["if"] == "github.ref == 'refs/heads/main'"
+        assert "continue-on-error" not in job
+        download = next(
+            step
+            for step in job["steps"]
+            if step.get("uses", "").startswith("actions/download-artifact@")
+        )
+        assert download["with"]["name"] == "pypi-distributions"
+        (publication,) = [step for step in job["steps"] if "uv publish" in step.get("run", "")]
+        assert "if" not in publication and "continue-on-error" not in publication
+        assert publication["env"] == {"DIST_NAME": dist_name}
+        run = publication["run"]
+        assert "shopt -s nullglob" in run
+        assert 'test "${#wheels[@]}" -eq 1' in run and 'test "${#sdists[@]}" -eq 1' in run
+        assert "--trusted-publishing always" in run
+        assert "--check-url https://pypi.org/simple/" in run
+        assert run.rstrip().endswith('"${wheels[0]}" "${sdists[0]}"')
+
+
+def test_release_jobs_select_only_their_own_package(tmp_path: Path) -> None:
+    jobs = _workflow("publish.yml")["jobs"]
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    for name in ("eosa_core", "eosa"):
+        (dist / f"{name}-1.2.3-py3-none-any.whl").touch()
+        (dist / f"{name}-1.2.3.tar.gz").touch()
+
+    def selected(job: str) -> subprocess.CompletedProcess[str]:
+        (step,) = [step for step in jobs[job]["steps"] if "uv publish" in step.get("run", "")]
+        script = step["run"].replace("uv publish", "echo")
+        return subprocess.run(
+            ["bash", "-e", "-c", script],
+            cwd=tmp_path,
+            env={"PATH": os.environ["PATH"], **step["env"]},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    for job, name in (("publish", "eosa_core"), ("publish-eosa", "eosa")):
+        result = selected(job)
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.split()[-2:] == [
+            f"dist/{name}-1.2.3-py3-none-any.whl",
+            f"dist/{name}-1.2.3.tar.gz",
+        ]
+    (dist / "eosa-1.2.4.tar.gz").touch()
+    assert selected("publish").returncode == 0
+    assert selected("publish-eosa").returncode != 0  # Two app sdists: upload nothing.
+    (dist / "eosa-1.2.3.tar.gz").unlink()
+    assert selected("publish").returncode == 0
+    assert selected("publish-eosa").returncode != 0  # Wheel 1.2.3 with sdist 1.2.4 fails.
+    for path in dist.iterdir():
+        path.unlink()
+    assert selected("publish").returncode != 0  # Nothing to upload fails.
+    assert selected("publish-eosa").returncode != 0
 
 
 def test_workflows_pin_the_uv_release_that_matches_the_build_backend() -> None:

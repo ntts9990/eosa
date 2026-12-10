@@ -32,8 +32,8 @@ private retention, use capabilities-listed `records audit-baseline --exchange DI
 then saves the descriptive result as `analysis/evidence_result.json`; recover it
 with `records read-json` and check the whole record with `records verify`. The
 source files can contain private answers and usage data, so choose an explicit
-private store. Current checkout returns `baseline_record.v2` with evidence-result v2;
-published 0.2.0 returns the old v1 contracts. Existing stored bytes remain unchanged.
+private store. Current checkout returns `baseline_record.v2` with evidence-result v2.
+Existing stored bytes remain unchanged.
 For stdout, exit 0 means result saved, 2
 means a captured input diagnostic saved, and 3 means storage failed; inspect
 its separate analysis/storage states. A pre-capture `evidence_error.v1` on
@@ -46,11 +46,10 @@ Stored-byte integrity does not authenticate the producer or authorize a change.
 
 For a selected DeepEval step review, when capabilities advertises automatic
 trace recording, use `records audit-deepeval FILE --view trace-index --root ROOT
---id NEW_ID --json` without a version flag. This 0.2.0 route returns
+--id NEW_ID --json` without a version flag. This route returns
 `deepeval_trace_record.v2` and retains the exact source buffer used for the
-minimized index; the actual producer release stays unknown. Published 0.1.1
-predates this route. Current development removes DeepEval `--version`; only
-published 0.2.0 retains that old trace selector. Visible expectation data does not block step indexing but its metric
+minimized index; the actual producer release stays unknown. Current development
+has no DeepEval `--version` selector. Visible expectation data does not block step indexing but its metric
 meaning and source case-success flag remain unexamined. It cannot
 be combined with `--bindings`; use a fresh ID in an explicit private store.
 Inspect analysis and storage separately: 0 result saved, 2 diagnostic saved,
@@ -89,11 +88,10 @@ whole-record `records verify` check.
 
 For a supported DeepEval TestRun, prefer the capabilities-listed
 `records audit-deepeval FILE --root ROOT --id NEW_ID --json` when the caller requests
-whole-file retention in an explicit private store. Automatic intake in 0.2.0
+whole-file retention in an explicit private store. Automatic intake
 returns `deepeval_record.v3` with actual v3 accounting or a finite diagnostic,
-without claiming a producer release. Published 0.1.1 instead defaults to strict
-4.1.1/v1. Current development removes DeepEval `--version` and Python `version=`;
-published 0.2.0 still retains old selectors. Follow actual capabilities.
+without claiming a producer release. Current development has no DeepEval
+`--version` or Python `version=` selector. Follow actual capabilities.
 Keep absent metric verdicts and producer flaky declarations distinct. Inspect analysis
 and storage separately on exits 0/2/3. Complete malformed input is retained; acquisition failure
 stores only the actual diagnostic and invocation, and consumes the ID. Recover
@@ -116,15 +114,14 @@ for the whole record, then `records read-json --name analysis/evidence_result.js
 for the bound result; `inspect-result` can structurally screen that recovered
 JSON but does not reopen the original source or pack. Current development refuses
 v1 packs. Obtain a fresh owner-reviewed v2 declaration; never silently widen an
-old version assertion or relabel its stored results. Published 0.2.0 still has
-the old explicit route, as recorded in the migration guide.
+old version assertion or relabel its stored results.
 
 For a supported Langfuse pair, if capabilities lists the automatic records
 audit-langfuse profile and the caller selected a private store and new ID, prefer
 `records audit-langfuse --observations FILE --scores FILE --root ROOT --id NEW_ID --json`.
-In 0.2.0 this chooses the blob-array or CLI-list reader from both
+This chooses the blob-array or CLI-list reader from both
 captured shapes and returns `langfuse_record.v2`; the actual producer release stays
-unknown. Published 0.1.1 instead defaults to the pinned blob v1 route. The record
+unknown. The record
 retains both entire selected files using the same buffers as analysis. It attempts
 both inputs independently, keeps acquisition errors per input, and stores no partial
 source buffer. Inspect analysis and storage separately on exits 0/2/3; saving an
@@ -143,10 +140,9 @@ Only the analysis is content-minimized: both whole private inputs and invocation
 paths remain in the record. Apply the same separate analysis/storage and diagnostic
 handling above. Do not describe the record as redacted or anonymous.
 
-Current development removes Langfuse `--profile` and Python `profile=`;
-published 0.2.0 retains the old selectors. Follow actual capabilities and never
-retry a retired profile after refusal. Current row capture returns
-`langfuse_row_record.v2`; published 0.2.0 returns v1. Preserve old record bytes.
+Current development has no Langfuse `--profile` or Python `profile=` selector.
+Follow actual capabilities and never retry a retired profile after refusal. Current
+row capture returns `langfuse_row_record.v2`. Preserve old record bytes.
 Pre-storage usage/configuration exit 2 may instead be typed stderr with no saved
 record. Read `analysis/accounting.json` or `analysis/error.json` by exact logical
 name and verify the whole record, even after original files are gone. Whole CLI
@@ -158,11 +154,10 @@ claim, or approval.
 For a supported Promptfoo export, when the caller explicitly selects a private
 store and new ID and capabilities includes the records audit-promptfoo profile,
 use `records audit-promptfoo FILE --root ROOT --id NEW_ID --json`. The default
-in 0.2.0 builds advertising `promptfoo_record.v2` is automatic SummaryV3
+in builds advertising `promptfoo_record.v2` is automatic SummaryV3
 accounting: omit `--version`. The source's producer version is a declaration or
 unknown, separate from the reader policy; do not guess it from file shape.
-eosa 0.0.2 removes Promptfoo audit/capture `--version` and Python `version=`. Published 0.2.0 still retains those selectors; follow actual capabilities. Read old records as immutable data instead of relabeling or re-emitting v1.
-Published 0.1.1 predates auto input; follow the installed capability contract.
+eosa 0.0.2 has no Promptfoo audit/capture `--version` or Python `version=` selector; follow actual capabilities. Read old records as immutable data instead of relabeling or re-emitting v1.
 Saved diagnostics identify the requested selection in
 record metadata and the new-profile invocation, not in `analysis/error.json`
 alone. Recover those only when storage succeeded. This stores the

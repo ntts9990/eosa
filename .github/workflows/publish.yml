@@ -89,6 +89,9 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # PyPI binds one pending trusted publisher (workflow + environment) to one project,
+  # so each package publishes from its own job and environment. Approving the core's
+  # `pypi` environment releases both; `pypi-eosa` has no reviewers of its own.
   publish:
     needs: build
     if: github.ref == 'refs/heads/main'
@@ -106,7 +109,44 @@ jobs:
       - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
         with:
           version: "0.12.5"
-      - name: Publish core first
-        run: uv publish --no-config --trusted-publishing always --check-url https://pypi.org/simple/ dist/eosa_core-*.whl dist/eosa_core-*.tar.gz
-      - name: Publish application after the core succeeds
-        run: uv publish --no-config --trusted-publishing always --check-url https://pypi.org/simple/ dist/eosa-*.whl dist/eosa-*.tar.gz
+      - name: Publish eosa-core
+        env:
+          DIST_NAME: eosa_core
+        run: |
+          shopt -s nullglob
+          wheels=(dist/"$DIST_NAME"-*-py3-none-any.whl)
+          sdists=(dist/"$DIST_NAME"-*.tar.gz)
+          # Exactly one wheel and one sdist of the same version, or nothing is uploaded.
+          test "${#wheels[@]}" -eq 1
+          test "${#sdists[@]}" -eq 1
+          test "${wheels[0]%-py3-none-any.whl}" = "${sdists[0]%.tar.gz}"
+          uv publish --no-config --trusted-publishing always --check-url https://pypi.org/simple/ "${wheels[0]}" "${sdists[0]}"
+
+  publish-eosa:
+    needs: publish
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: pypi-eosa
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: pypi-distributions
+          path: dist
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version: "0.12.5"
+      - name: Publish eosa after the core succeeds
+        env:
+          DIST_NAME: eosa
+        run: |
+          shopt -s nullglob
+          wheels=(dist/"$DIST_NAME"-*-py3-none-any.whl)
+          sdists=(dist/"$DIST_NAME"-*.tar.gz)
+          # Exactly one wheel and one sdist of the same version, or nothing is uploaded.
+          test "${#wheels[@]}" -eq 1
+          test "${#sdists[@]}" -eq 1
+          test "${wheels[0]%-py3-none-any.whl}" = "${sdists[0]%.tar.gz}"
+          uv publish --no-config --trusted-publishing always --check-url https://pypi.org/simple/ "${wheels[0]}" "${sdists[0]}"

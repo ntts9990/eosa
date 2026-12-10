@@ -50,9 +50,6 @@ This Policy covers our word trademarks and service marks (the "Word Marks"):
 The Project has no logo and no distinctive trade dress at this time. If it adopts one, this
 Policy will be updated before the logo is published.
 
-The Project's software was published as `underwrite` up to version 0.2.0 and is now named
-eosa. This Policy covers the current name.
-
 This Policy encompasses all trademarks and service marks, which are collectively referred to as
 the "Marks." Some Marks may not be registered, but registration does not equal ownership of
 trademarks. This Policy covers our Marks whether they are registered or not.
