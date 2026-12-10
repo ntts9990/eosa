@@ -9,91 +9,104 @@ through the protected PR flow in [CONTRIBUTING.md](CONTRIBUTING.md) first.
 
 ## At a glance
 
-The **Publish PyPI** workflow (`.github/workflows/publish.yml`) runs three jobs
-from `main`:
+Pushing a `v*` tag runs the **Publish PyPI** workflow
+(`.github/workflows/publish.yml`). The one manual step is approving the `pypi`
+environment.
 
 ```text
-build ──▶ publish: eosa-core ──────────▶ publish-eosa: eosa
-          environment pypi                environment pypi-eosa
-          (one approval)                  (runs only after the core succeeds)
+build ──▶ publish: eosa-core ──▶ publish-eosa: eosa ──▶ release: GitHub Release
+          environment pypi        environment pypi-eosa   public, latest,
+          (one approval)          (no second approval)    with all four files
 ```
 
-`build` runs the full preflight, builds both packages once, and validates and
-smoke-tests the exact archives. Both publish jobs upload from that one artifact.
+- `build` requires the tag to be on `main`, to name the version in both
+  `pyproject.toml` files (`v0.0.3` for `0.0.3`), and to have a `## 0.0.3` section
+  in `CHANGELOG.md`. It runs the full preflight, builds both packages once,
+  validates and smoke-tests the exact archives, and checks PyPI: if that version
+  already has files with other bytes, the run stops here, before any approval.
+- `publish` and `publish-eosa` each upload their own wheel and sdist from that one
+  build artifact, then download the files back from PyPI and require their SHA-256
+  to equal the built archives. If PyPI already serves exactly those bytes, the job
+  skips the upload and only checks them; if PyPI holds other bytes, it fails.
+- `release` checks all four files on PyPI again, then creates the public GitHub
+  Release for the tag, marked latest, with the changelog section, a SHA-256 table,
+  and the four archives attached. If any hash differs, no Release is created.
+
 `eosa` requires `eosa-core` of its own version, so the two packages share one
-version and every release publishes both.
+version and every release publishes both. Checking that the published version
+installs and runs is outside this workflow.
+
+### Dry run
+
+Running **Publish PyPI** manually (`gh workflow run publish.yml --ref <branch>`)
+is a dry run from any branch. It needs no tag, runs only `build`, and reports in
+the job summary whether each package would upload, skip, or stop, plus the
+release notes. It never asks for an approval, uploads, or creates a Release.
 
 ## One-time setup
 
-Create both GitHub environments, restrict their deployment branches to `main`,
-and register a PyPI GitHub Trusted Publisher for each package:
+These settings live outside the repository. Keep the environment names and the
+workflow file name: PyPI trusts exactly one (repository, workflow, environment)
+per project, so renaming either requires registering the publisher again.
 
-| Package | PyPI project | Owner | Repository | Workflow | Environment | Required reviewers |
-| --- | --- | --- | --- | --- | --- | --- |
-| core | `eosa-core` | `ntts9990` | `eosa` | `publish.yml` | `pypi` | yes |
-| app | `eosa` | `ntts9990` | `eosa` | `publish.yml` | `pypi-eosa` | none, on purpose |
+1. **PyPI trusted publishers**, one per project (GitHub, owner `ntts9990`,
+   repository `eosa`, workflow `publish.yml`):
 
-PyPI binds a pending publisher with one repository, workflow, and environment to
-a single project, so the packages need separate environments. Only `pypi` has
-reviewers: a release is approved once, on the core job, and the app job follows
-it without a second approval. Only the two publish jobs receive OIDC permission;
-no stored PyPI token is used.
+   | PyPI project | Environment |
+   | --- | --- |
+   | `eosa-core` | `pypi` |
+   | `eosa` | `pypi-eosa` |
 
-Before a project's first release, register its publisher as a
-[pending publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/)
-with the values in its row.
+2. **GitHub environments** under Settings → Environments:
+   - `pypi`: required reviewer `ntts9990`. This is the one approval per release.
+   - `pypi-eosa`: no reviewers, on purpose, so the app follows the core.
+   - In both, set deployment branches and tags to **Selected branches and tags**
+     with the tag rule `v*`. A tag-triggered run deploys from the tag, so a
+     `main`-only branch rule makes the publish jobs fail.
+3. **Tag protection**: a tag ruleset targeting `v*` that restricts creation,
+   update and deletion to the maintainer, so only the maintainer can start a
+   release and a published tag cannot move.
 
-## Before the first release
-
-A pending publisher does not reserve the project name. If someone else registers
-`eosa` or `eosa-core` before the first upload, the pending publisher becomes
-invalid. Right before the first release, check that both names are still
-unregistered: `https://pypi.org/pypi/eosa/json` and
-`https://pypi.org/pypi/eosa-core/json` should both return 404. A 404 only means no
-project exists under that name; it does not guarantee that PyPI accepts the name,
-which can still be refused as too similar to an existing project or as reserved.
+Only the two publish jobs receive OIDC permission, and only `release` can write
+to the repository; no stored PyPI token is used.
 
 ## Publishing
 
-1. Confirm that the release commit is on `main` and its checks passed.
-2. In GitHub Actions, run **Publish PyPI** manually on `main`.
-3. Wait for `build` to pass, then approve the `pypi` deployment.
-   `publish` uploads `eosa-core`; `publish-eosa` then uploads `eosa`.
-4. Confirm that PyPI shows the new version for both
-   [`eosa-core`](https://pypi.org/project/eosa-core/) and
-   [`eosa`](https://pypi.org/project/eosa/), that the registry files match the
-   workflow artifact, and that a fresh installation of `eosa` at that version works.
-   A development wheel carrying the previous version does not show a successful
-   upgrade.
-
-Each publish job uploads exactly one wheel and one sdist of its own package and
-fails before uploading if it finds none, more, or mismatched versions.
+1. Merge the release PR (version bump and changelog section) into `main` and wait
+   for its checks.
+2. Tag that commit and push the tag:
+   `git tag v0.0.3 <commit> && git push origin v0.0.3`.
+3. When `build` passes, approve the `pypi` deployment. The rest runs on its own.
 
 ## If publishing fails
 
-- **`build` failed.** Nothing was uploaded. Fix the cause through a PR and run
-  the workflow again.
-- **`eosa-core` uploaded but `eosa` failed.** Open the same run and use
-  **Re-run failed jobs** within the artifact's 7-day retention. Only
-  `publish-eosa` runs again, from the same archives, and needs no new approval.
-- **A publish job failed partway.** Re-run failed jobs on the same run as well;
-  files already on PyPI with identical bytes are skipped. Rerunning the core job
-  asks for the `pypi` approval again.
+Re-run only the failed jobs of the same run, within the artifact's 7-day
+retention, so the same archives are used:
 
-Do not dispatch a new run to recover a partial release. A new run rebuilds the
-archives, and identical source can produce different archive hashes; the core
-step's `--check-url` then rejects them because `eosa-core` already has different
-files under that version. Never upload different files under an existing
-version, and never ignore a failed core upload.
+```sh
+gh run rerun <run-id> --failed
+```
 
-After the 7-day artifact retention, a re-run can no longer download the
-archives, so only a new run remains. If its rebuilt archives are byte-identical,
-`--check-url` skips the files already on PyPI and the run succeeds. If they
-differ, the core step fails without uploading anything; then publish a new
-version instead.
+- **`build` failed.** Nothing was uploaded. If the tag is wrong, fix it through a
+  PR and tag a new version; a published tag is not moved.
+- **A publish job failed.** The re-run uploads only what PyPI lacks and skips files
+  already there with the same bytes. Re-running `publish` asks for the `pypi`
+  approval again; `publish-eosa` does not.
+- **`release` failed.** The re-run checks PyPI again and creates the Release, or
+  attaches only the missing assets to a Release that already exists. An existing
+  asset with different bytes fails the job.
+- **A hash differs.** PyPI or the Release holds bytes other than the build. Do not
+  delete or overwrite them; investigate, then publish a new version.
+
+After the 7-day retention, the failed jobs can no longer download the archives.
+`gh run rerun <run-id>` (all jobs) then rebuilds from the tag. Builds are
+reproducible from the commit timestamp, so identical bytes are skipped and the
+run completes; if they differ, `build` stops before anything is uploaded and a new
+version is needed.
 
 ## References
 
 - [uv: building and publishing a package](https://docs.astral.sh/uv/guides/package/)
 - [PyPI: publishing with a Trusted Publisher](https://docs.pypi.org/trusted-publishers/using-a-publisher/)
-- [PyPI: creating a project through OIDC (pending publishers)](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/)
+- [GitHub: deployment environments](https://docs.github.com/en/actions/deployment/targeting-different-environments/using-environments-for-deployment)
+- [GitHub: rulesets for tags](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)

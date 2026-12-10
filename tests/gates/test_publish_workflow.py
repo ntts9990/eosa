@@ -1,4 +1,4 @@
-"""Every release publishes the lockstep core before the app on the acceptance branch."""
+"""Every tagged release publishes the lockstep core, then the app, then the GitHub Release."""
 
 import os
 import subprocess
@@ -19,10 +19,14 @@ def _workflow(name: str) -> dict[str, Any]:
     )
 
 
+RELEASE_ONLY = "github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')"
+SCRIPT = "uv run --no-project --python 3.12 python scripts/pypi_release.py"
+
+
 def test_release_publishes_core_then_app_after_full_checks() -> None:
     workflow = _workflow("publish.yml")
-    # No input can skip the core: every run publishes both lockstep packages.
-    assert workflow["on"]["workflow_dispatch"] in ("", None, {})
+    # A pushed v* tag releases; a manual run has no inputs and is only a dry run.
+    assert workflow["on"] == {"push": {"tags": ["v*"]}, "workflow_dispatch": ""}
     build = workflow["jobs"]["build"]
     steps = cast(list[dict[str, Any]], build["steps"])
     assert not any("--registry-core" in step.get("run", "") for step in steps)
@@ -32,23 +36,43 @@ def test_release_publishes_core_then_app_after_full_checks() -> None:
         step for step in steps if step.get("uses", "").startswith("actions/upload-artifact@")
     )
     assert steps.index(smoke) < steps.index(upload)
-    assert all("if" not in step for step in steps)
-    assert any("scripts/preflight.py --mode full" in step.get("run", "") for step in steps)
+    # Only the tag checks are conditional, and they run only for a release.
+    conditional = [step["name"] for step in steps if "if" in step]
+    assert conditional == [
+        "Require a tag on main",
+        "Require the tag to name the package version and its changelog",
+    ]
+    assert all(step["if"] == "github.event_name == 'push'" for step in steps if "if" in step)
+    preflight = next(
+        i for i, s in enumerate(steps) if "preflight.py --mode full" in s.get("run", "")
+    )
+    assert all(steps.index(step) < preflight for step in steps if "if" in step)
+    # The registry check runs before any approval and only previews on a dry run.
+    (registry,) = [step for step in steps if f"{SCRIPT} plan --dist dist" in step.get("run", "")]
+    assert registry["env"] == {"DRY_RUN": "${{ github.event_name != 'push' }}"}
+    assert steps.index(smoke) < steps.index(registry) < steps.index(upload)
     assert all(
         "continue-on-error" not in step and "always()" not in step.get("if", "") for step in steps
     )
-    jobs = workflow["jobs"]
-    assert set(jobs) == {"build", "publish", "publish-eosa"}
-    # PyPI binds one trusted publisher (workflow + environment) to one project.
-    core, app = jobs["publish"], jobs["publish-eosa"]
+    assert "permissions" not in build  # The build never receives OIDC or write access.
+
+
+def test_release_jobs_run_only_for_a_tag_in_order() -> None:
+    jobs = _workflow("publish.yml")["jobs"]
+    assert set(jobs) == {"build", "publish", "publish-eosa", "release"}
+    # PyPI binds one trusted publisher (repository + workflow + environment) to one project.
+    core, app, release = jobs["publish"], jobs["publish-eosa"], jobs["release"]
     assert core["needs"] == "build"
     assert app["needs"] == "publish"  # A core failure blocks the app.
+    assert release["needs"] == "publish-eosa"  # The Release waits for both packages.
     assert core["environment"] == "pypi"
     assert app["environment"] == "pypi-eosa"
+    assert "environment" not in release
     assert core["permissions"] == {"contents": "read", "id-token": "write"}
-    assert app["permissions"] == {"id-token": "write"}
-    for job, dist_name in ((core, "eosa_core"), (app, "eosa")):
-        assert job["if"] == "github.ref == 'refs/heads/main'"
+    assert app["permissions"] == {"contents": "read", "id-token": "write"}
+    assert release["permissions"] == {"contents": "write"}
+    for job in (core, app, release):
+        assert job["if"] == RELEASE_ONLY
         assert "continue-on-error" not in job
         download = next(
             step
@@ -56,8 +80,13 @@ def test_release_publishes_core_then_app_after_full_checks() -> None:
             if step.get("uses", "").startswith("actions/download-artifact@")
         )
         assert download["with"]["name"] == "pypi-distributions"
-        (publication,) = [step for step in job["steps"] if "uv publish" in step.get("run", "")]
-        assert "if" not in publication and "continue-on-error" not in publication
+    for job, project, dist_name in ((core, "eosa-core", "eosa_core"), (app, "eosa", "eosa")):
+        job_steps = cast(list[dict[str, Any]], job["steps"])
+        plan, publication, verify = job_steps[-3:]
+        assert plan["id"] == "plan"
+        assert plan["run"] == f"{SCRIPT} plan --dist dist --project {project}"
+        assert publication["if"] == "steps.plan.outputs.upload == 'true'"
+        assert "continue-on-error" not in publication
         assert publication["env"] == {"DIST_NAME": dist_name}
         run = publication["run"]
         assert "shopt -s nullglob" in run
@@ -65,6 +94,14 @@ def test_release_publishes_core_then_app_after_full_checks() -> None:
         assert "--trusted-publishing always" in run
         assert "--check-url https://pypi.org/simple/" in run
         assert run.rstrip().endswith('"${wheels[0]}" "${sdists[0]}"')
+        # Skipped or uploaded, the job passes only when PyPI serves the built bytes.
+        assert "if" not in verify
+        assert verify["run"] == f"{SCRIPT} verify --dist dist --project {project}"
+    verify_all, publication = cast(list[dict[str, Any]], release["steps"])[-2:]
+    assert verify_all["run"] == f"{SCRIPT} verify --dist dist"
+    assert "if" not in publication
+    assert "release-assets --dist dist" in publication["run"]
+    assert "--verify-tag --latest" in publication["run"]
 
 
 def test_release_jobs_select_only_their_own_package(tmp_path: Path) -> None:
