@@ -25,6 +25,8 @@ DOC_PATHS = frozenset(
         "README.md",
         "SECURITY.md",
         "TRADEMARKS.md",
+        "docs/GUIDE.ko.md",
+        "docs/GUIDE.md",
         "packages/eosa-core/README.md",
     }
 )

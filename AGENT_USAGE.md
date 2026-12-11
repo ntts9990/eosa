@@ -10,7 +10,7 @@ and report what each output establishes. It does not need a network service or c
 Install the versioned CLI with `uv tool install 'eosa==0.0.2'`, then run
 `eosa` directly. The app resolves the `eosa-core` of its own version.
 For an importable Python API, install the same app version into a Python 3.12
-environment; see [Install](README.md#install).
+environment; see [Python API](docs/GUIDE.md#python-api).
 
 Commands below that name `fixtures/`, `skills/`, or other repository files need
 a [GitHub checkout](https://github.com/ntts9990/eosa); those files are not
@@ -350,11 +350,11 @@ private store; byte integrity is not producer authentication or approval.
 
 ## Complete native workflow
 
-The [README quickstart](README.md#quickstart) first audits a synthetic Promptfoo
-export. Expand its native measurement example to run `ingest` → `measure` → `accept`
-with the included synthetic evidence bundle, an explicit event policy, and declared
-candidate claims. Keep each JSON result as an artifact. `measure` produces a
-`read.v2`; supply a `--read` for each required claim you intend to evaluate.
+The [native measurement example](docs/GUIDE.md#native-measurement-workflow) runs
+`ingest` → `measure` → `accept` with the included synthetic evidence bundle, an
+explicit event policy, and declared candidate claims. Keep each JSON result as an
+artifact. `measure` produces a `read.v2`; supply a `--read` for each required claim
+you intend to evaluate.
 Missing required claims remain explicit in the acceptance decision. A command
 exiting `0` means it produced an output, not that it
 approved a change. Acceptance always requires human review and sets
@@ -1382,10 +1382,10 @@ is registered.
 
 ## Compare a Goppi paired trajectory
 
-This is the first-party companion path for an export from a compatible
-**Goppi source build**. The public Goppi npm `0.0.1` does not contain the
-required exporter or portable verifier; the accepted Goppi source build used
-for local integration has not been publicly released as an installable package.
+This is the first-party companion path for an export from **Goppi 0.0.2**,
+published on npm as `@ntts9990/goppi` (`npm install -g @ntts9990/goppi@0.0.2`,
+Node.js 24 or 26). That release includes the exporter (`run export-paired`) and
+the portable verifier (`run verify-paired`); the earlier npm `0.0.1` does not.
 Goppi owns the run and native verifier; eosa owns consumer interpretation.
 They remain separate CLI packages, and the same eosa installation can
 inspect other supported producers. For an eligible terminal native paired run

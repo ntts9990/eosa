@@ -88,11 +88,11 @@ contracts. Document any default output-schema migration; do not alter old stored
 contracts to pretend they are new results.
 
 For the optional Goppi first-party companion path, keep the products independently
-installable. The public Goppi npm `0.0.1` does not include the native paired-export
-commands; use a compatible accepted Goppi source build when checking this path.
-Build the Goppi tarball from an isolated copy of an accepted source commit with
-its declared Node/pnpm toolchain (`pnpm pack`); `uv build --all-packages --wheel
---out-dir output/eosa-dist` builds both eosa wheels. A compatible
+installable. Goppi 0.0.2 on npm (`@ntts9990/goppi`) includes the native
+paired-export and verifier commands; the earlier npm `0.0.1` does not. Fetch its
+tarball with `npm pack @ntts9990/goppi@0.0.2`, or build one from an isolated copy
+of an accepted source commit with its declared Node/pnpm toolchain (`pnpm pack`).
+`uv build --all-packages --wheel --out-dir output/eosa-dist` builds both eosa wheels. A compatible
 `npm` CLI must be on `PATH`; the checker launches it with the explicit Node 24 or
 26 binary supplied below (Goppi supports both; development uses 26). Then run local installed-pair acceptance:
 
@@ -106,8 +106,9 @@ uv run --frozen --no-sync python scripts/check_goppi_installed_pair.py \
   --report output/goppi-installed-pair.json
 ```
 
-Pass the tarball digest stated for the accepted source commit, or the digest of
-your own reproducible build of it; any other tarball is refused before
+Pass the tarball digest stated for the accepted source commit (for the npm 0.0.2
+tarball, `goppi_tarball_sha256` in `fixtures/conformance/goppi-execution-v2/pins.json`),
+or the digest of your own reproducible build of it; any other tarball is refused before
 installation. The checker takes the package name and CLI entry from the
 tarball's own `package/package.json`, not from a fixed install layout. It refuses
 a missing, ambiguous or escaping entry, and members outside that single package
