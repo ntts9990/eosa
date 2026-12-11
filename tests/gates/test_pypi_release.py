@@ -7,6 +7,7 @@ import json
 import urllib.error
 from email.message import Message
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -116,17 +117,32 @@ def test_verify_waits_for_the_upload_then_compares_downloaded_bytes(tmp_path: Pa
     assert sleeps == [release.VERIFY_DELAY_SECONDS] * 2  # No wait after the last attempt.
 
 
-def _release(tag: str, assets: dict[str, str | None], **fields: object) -> dict[str, object]:
-    entries = [
-        {"id": 100 + i, "name": name, "digest": digest, "state": "uploaded" if digest else "open"}
-        for i, (name, digest) in enumerate(assets.items())
-    ]
+CORE_WHEEL = f"eosa_core-{VERSION}-py3-none-any.whl"
+CORE_SDIST = f"eosa_core-{VERSION}.tar.gz"
+APP_FILES = (f"eosa-{VERSION}-py3-none-any.whl", f"eosa-{VERSION}.tar.gz")
+
+
+def _asset(
+    asset_id: int,
+    name: str,
+    served: bytes | None,
+    *,
+    state: str = "uploaded",
+    digest: str | None = "served",
+) -> dict[str, object]:
+    """A release asset; `served` is what downloading it returns, None when that fails."""
+    if digest == "served":
+        digest = None if served is None else f"sha256:{_sha(served)}"
+    return {"id": asset_id, "name": name, "state": state, "digest": digest, "served": served}
+
+
+def _release(tag: str, assets: list[dict[str, object]], **fields: object) -> dict[str, object]:
     return {
         "id": 7,
         "tag_name": tag,
         "draft": False,
         "prerelease": False,
-        "assets": entries,
+        "assets": assets,
         **fields,
     }
 
@@ -134,41 +150,100 @@ def _release(tag: str, assets: dict[str, str | None], **fields: object) -> dict[
 def _plan_release(tmp_path: Path, *releases: dict[str, object]) -> release.ReleasePlan:
     dist = tmp_path / "dist" if (tmp_path / "dist").exists() else _dist(tmp_path)
     packages = [release.select_package(dist, project) for project in release.PROJECTS]
+    downloads = tmp_path / "downloads"
+    downloads.mkdir(exist_ok=True)
+    for path in downloads.iterdir():
+        path.unlink()
+    listed: list[dict[str, object]] = []
+    for entry in releases:
+        assets = cast(list[dict[str, object]], entry["assets"])
+        for asset in assets:
+            if isinstance(served := asset["served"], bytes):
+                (downloads / str(asset["id"])).write_bytes(served)
+        stripped = [{k: v for k, v in asset.items() if k != "served"} for asset in assets]
+        listed.append({**entry, "assets": stripped})
     # `gh api --paginate --slurp` wraps each page in a list.
-    pages = json.dumps([list(releases[:1]), list(releases[1:])]).encode()
-    return release.release_plan(packages, pages, f"v{VERSION}")
+    pages = json.dumps([listed[:1], listed[1:]]).encode()
+    tag = f"v{VERSION}"
+    ids = [
+        cast(int, a["id"])
+        for e in listed
+        if e["tag_name"] == tag
+        for a in cast(list[dict[str, object]], e["assets"])
+    ]
+    finished = release.release_downloads(pages, tag)
+    assert set(finished) <= set(ids)
+    return release.release_plan(packages, pages, tag, downloads)
+
+
+def _stops_without_deleting(tmp_path: Path, entry: dict[str, object], reason: str) -> None:
+    with pytest.raises(release.ReleaseError, match=reason) as caught:
+        _plan_release(tmp_path, entry)
+    assert caught.value.check_by_hand and not caught.value.new_version
+    assert "nothing was deleted" in str(caught.value)
 
 
 def test_release_plan_creates_resumes_or_rejects_the_tag_release(tmp_path: Path) -> None:
     tag = f"v{VERSION}"
-    core_wheel = f"eosa_core-{VERSION}-py3-none-any.whl"
-    digest = f"sha256:{_sha(b'eosa_core wheel')}"
-    others = [f"eosa-{VERSION}-py3-none-any.whl", f"eosa-{VERSION}.tar.gz"]
-    fresh = _plan_release(tmp_path)
-    assert fresh == release.ReleasePlan(
-        None, (), tuple(sorted([core_wheel, *others, f"eosa_core-{VERSION}.tar.gz"])), True
+    built = sorted([CORE_WHEEL, CORE_SDIST, *APP_FILES])
+    assert _plan_release(tmp_path) == release.ReleasePlan(None, (), tuple(built), True)
+    # A draft with an unfinished upload: delete that asset and upload it again.
+    draft = _release(
+        tag,
+        [
+            _asset(100, CORE_WHEEL, b"eosa_core wheel"),
+            _asset(101, CORE_SDIST, None, state="open", digest=None),
+        ],
+        draft=True,
     )
-    # An interrupted create left a draft: resume it, and re-upload the asset with no digest.
-    draft = _release(tag, {core_wheel: digest, f"eosa_core-{VERSION}.tar.gz": None}, draft=True)
     resumed = _plan_release(tmp_path, draft)
     assert resumed.release_id == draft["id"]
     assert resumed.delete == (101,)
-    assert resumed.upload == tuple(sorted([f"eosa_core-{VERSION}.tar.gz", *others]))
-    with pytest.raises(release.ReleaseError, match="on the release with sha256 0"):
-        _plan_release(tmp_path, _release(tag, {core_wheel: "sha256:0"}))
-    with pytest.raises(release.ReleaseError, match="notes.txt is on the release but was not"):
-        _plan_release(tmp_path, _release(tag, {"notes.txt": "sha256:0"}))
+    assert resumed.upload == tuple(sorted([CORE_SDIST, *APP_FILES]))
+    other = _release(tag, [_asset(100, CORE_WHEEL, b"other")], draft=True)
+    _stops_without_deleting(tmp_path, other, f"{CORE_WHEEL} is on the release with sha256")
+    extra = _release(tag, [_asset(100, "notes.txt", b"x")], draft=True)
+    _stops_without_deleting(tmp_path, extra, "notes.txt is on the release but was not built")
     with pytest.raises(release.ReleaseError, match="2 releases use tag"):
-        _plan_release(tmp_path, draft, _release(tag, {}, draft=True))
+        _plan_release(tmp_path, draft, _release(tag, [], draft=True))
+
+
+def test_finished_assets_are_judged_by_their_downloaded_bytes(tmp_path: Path) -> None:
+    tag = f"v{VERSION}"
+    # Finished, no digest reported, same bytes: kept, nothing deleted or uploaded again.
+    kept = _plan_release(
+        tmp_path,
+        _release(tag, [_asset(100, CORE_WHEEL, b"eosa_core wheel", digest=None)], draft=True),
+    )
+    assert kept.delete == ()
+    assert CORE_WHEEL not in kept.upload
+    # Finished, no digest reported, other bytes: stop and leave it for a maintainer.
+    no_digest = _asset(100, CORE_WHEEL, b"other", digest=None)
+    _stops_without_deleting(
+        tmp_path, _release(tag, [no_digest], draft=True), f"{CORE_WHEEL} is on the release"
+    )
+    # Finished, but it cannot be downloaded: stop rather than delete what may be fine.
+    unreadable = _asset(100, CORE_WHEEL, None, digest=f"sha256:{_sha(b'eosa_core wheel')}")
+    _stops_without_deleting(
+        tmp_path, _release(tag, [unreadable], draft=True), "could not be downloaded"
+    )
+    # A digest that disagrees with the downloaded bytes, even when those match the build.
+    lying = _asset(100, CORE_WHEEL, b"eosa_core wheel", digest="sha256:0")
+    _stops_without_deleting(tmp_path, _release(tag, [lying], draft=True), "GitHub reports sha256:0")
+    # An unfinished upload on a published Release is never deleted automatically.
+    unfinished = _asset(100, CORE_SDIST, None, state="open", digest=None)
+    _stops_without_deleting(
+        tmp_path, _release(tag, [unfinished]), "upload never finished on the published Release"
+    )
 
 
 def test_release_plan_never_demotes_a_newer_published_release(tmp_path: Path) -> None:
-    newer = _release("v1.10.0", {})
+    newer = _release("v1.10.0", [])
     assert not _plan_release(tmp_path, newer).latest
     # Drafts, prereleases and older versions of the series do not count.
     assert _plan_release(tmp_path, {**newer, "draft": True}).latest
     assert _plan_release(tmp_path, {**newer, "prerelease": True}).latest
-    assert _plan_release(tmp_path, _release("v1.2.2", {}), _release("nightly", {})).latest
+    assert _plan_release(tmp_path, _release("v1.2.2", []), _release("nightly", [])).latest
 
 
 def test_tagged_commit_must_already_be_on_main() -> None:
@@ -362,3 +437,51 @@ def test_cli_marks_a_registry_mismatch_as_needing_a_new_version(
     monkeypatch.setattr(release, "fetch_url", other.get)
     assert release.main(["plan", "--dist", str(dist), "--project", "eosa"]) == 1
     assert output.read_text() == "new_version=true\n"
+
+
+def test_only_finished_assets_of_the_tag_release_are_downloaded() -> None:
+    tag = f"v{VERSION}"
+    assets = [
+        {"id": 100, "name": CORE_WHEEL, "state": "uploaded", "digest": None},
+        {"id": 101, "name": CORE_SDIST, "state": "open", "digest": None},
+    ]
+    other = {"id": 8, "tag_name": "v1.2.2", "assets": [{"id": 200, "state": "uploaded"}]}
+    pages = json.dumps([[{"id": 7, "tag_name": tag, "assets": assets}, other]]).encode()
+    assert release.release_downloads(pages, tag) == [100]
+    assert release.release_downloads(json.dumps([[]]).encode(), tag) == []
+
+
+def test_cli_lists_what_a_maintainer_must_check_in_the_summary(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dist = _dist(tmp_path)
+    output, summary = tmp_path / "github-output", tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    unfinished: list[dict[str, object]] = [
+        {"id": 101, "name": CORE_SDIST, "state": "open", "digest": None}
+    ]
+    releases = tmp_path / "releases.json"
+    releases.write_text(json.dumps([[_release(f"v{VERSION}", unfinished)]]))
+    argv = ["release-plan", "--dist", str(dist), "--tag", f"v{VERSION}"]
+    argv += ["--releases", str(releases), "--assets-dir", str(tmp_path)]
+    assert release.main(argv) == 1
+    assert output.read_text() == "check=true\n"
+    assert summary.read_text() == (
+        f"### What to check\n\nRelease v{VERSION} needs a maintainer's check; nothing was "
+        f"deleted:\n- {CORE_SDIST}: upload never finished on the published Release\n"
+    )
+    stopped = release.outcome(
+        _facts(
+            RESULT_BUILD="success",
+            RESULT_PUBLISH="success",
+            RESULT_PUBLISH_EOSA="success",
+            RESULT_RELEASE="failure",
+            CHECK_RELEASE="true",
+        )
+    )
+    assert stopped.rstrip().endswith(
+        "Stopped at `release` (failure). Nothing was deleted: a maintainer must check the "
+        "Release assets listed in that job's summary, then re-run only the failed jobs: "
+        "`gh run rerun 42 --failed`"
+    )

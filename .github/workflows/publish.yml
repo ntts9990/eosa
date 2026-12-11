@@ -232,6 +232,7 @@ jobs:
     outputs:
       url: ${{ steps.release.outputs.url }}
       new_version: ${{ steps.verify.outputs.new_version }}
+      check: ${{ steps.release.outputs.check }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -255,10 +256,22 @@ jobs:
           release=(uv run --no-project --python 3.12 python scripts/pypi_release.py)
           releases="$RUNNER_TEMP/releases.json"
           plan="$RUNNER_TEMP/release-plan.json"
+          assets="$RUNNER_TEMP/release-assets"
           refresh_plan() {
             # Drafts are listed too, so an interrupted create is finished, not duplicated.
             gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$releases"
-            "${release[@]}" release-plan --dist dist --tag "$RELEASE_TAG" --releases "$releases" > "$plan"
+            # Every finished asset is downloaded and compared by its bytes, digest or not.
+            # A failed download leaves no file, and the plan then stops without deleting.
+            rm -rf "$assets"
+            mkdir -p "$assets"
+            "${release[@]}" release-downloads --tag "$RELEASE_TAG" --releases "$releases" |
+              while IFS= read -r asset; do
+                gh api -H "Accept: application/octet-stream" \
+                  "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > "$assets/$asset" ||
+                  rm -f "$assets/$asset"
+              done
+            "${release[@]}" release-plan --dist dist --tag "$RELEASE_TAG" --releases "$releases" \
+              --assets-dir "$assets" > "$plan"
           }
           refresh_plan
           if test "$(jq -r .release_id "$plan")" = null; then
@@ -268,14 +281,14 @@ jobs:
             refresh_plan
           fi
           id="$(jq -r .release_id "$plan")"
-          # Assets without a digest are interrupted uploads: delete them and upload again.
+          # Only unfinished uploads on a draft are deleted, then uploaded again.
           jq -r '.delete[]' "$plan" | while IFS= read -r asset; do
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$asset"
           done
           jq -r '.upload[]' "$plan" | while IFS= read -r name; do
             gh release upload "$RELEASE_TAG" "dist/$name" --repo "$GITHUB_REPOSITORY"
           done
-          # Publish only when every built file is attached with its digest.
+          # Publish only when every built file is attached with the built bytes.
           refresh_plan
           test "$(jq '.delete + .upload | length' "$plan")" -eq 0
           # Stay below a published Release of a higher version when re-running an old tag.
@@ -310,4 +323,5 @@ jobs:
           NEW_VERSION_PUBLISH: ${{ needs.publish.outputs.new_version }}
           NEW_VERSION_PUBLISH_EOSA: ${{ needs.publish-eosa.outputs.new_version }}
           NEW_VERSION_RELEASE: ${{ needs.release.outputs.new_version }}
+          CHECK_RELEASE: ${{ needs.release.outputs.check }}
         run: uv run --no-project --python 3.12 python scripts/pypi_release.py outcome >> "$GITHUB_STEP_SUMMARY"

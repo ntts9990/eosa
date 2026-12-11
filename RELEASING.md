@@ -30,7 +30,8 @@ build ──▶ publish: eosa-core ──▶ publish-eosa: eosa ──▶ releas
   skips the upload and only checks them; if PyPI holds other bytes, it fails.
 - `release` checks all four files on PyPI again, then creates the GitHub Release
   for the tag as a draft with the changelog section and a SHA-256 table, attaches
-  the four archives, and makes it public once every attached file has its digest.
+  the four archives, and makes it public once every attached file, downloaded
+  back, has the built bytes.
   It is marked latest unless a Release of a higher version is already public. If
   any hash differs, no Release is published.
 
@@ -116,10 +117,14 @@ gh run rerun <run-id> --failed
   already there with the same bytes. Re-running `publish` asks for the `pypi`
   approval again; `publish-eosa` does not.
 - **`release` failed.** The re-run checks PyPI again and continues the tag's
-  Release, draft or public, instead of creating a second one: it deletes assets
-  whose upload did not finish, attaches what is missing, and then publishes it.
-  A complete asset with different bytes fails the job; remove that asset from
-  the Release and re-run.
+  Release, draft or public, instead of creating a second one. It downloads every
+  finished asset and keeps it when the downloaded bytes equal the build and match
+  GitHub's digest, if GitHub reports one. It deletes
+  an asset only when the Release is still a draft and that asset's upload never
+  finished, uploads what is missing, and then publishes the Release. A finished
+  asset with other bytes, one that cannot be downloaded, or an unfinished upload
+  on a public Release stops the job without deleting anything; the release
+  job's summary lists what to check. Fix it by hand on the Release, then re-run.
 - **PyPI holds other bytes, the tag names another version, or the tagged commit
   is not on `main`.** A re-run fails the same way, and the result block says so.
   Do not delete or overwrite files on PyPI; fix the cause through a PR and

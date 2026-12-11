@@ -43,9 +43,13 @@ class ReleaseError(Exception):
     another version or registry files with other bytes: only a new version fixes it.
     """
 
-    def __init__(self, message: str, *, new_version: bool = False) -> None:
+    def __init__(
+        self, message: str, *, new_version: bool = False, check_by_hand: bool = False
+    ) -> None:
         super().__init__(message)
         self.new_version = new_version
+        # Something already on GitHub needs a maintainer's look; nothing was deleted.
+        self.check_by_hand = check_by_hand
 
 
 @dataclass(frozen=True)
@@ -217,12 +221,49 @@ def _release_entries(document: object) -> list[dict[str, object]]:
     return cast(list[dict[str, object]], pages)
 
 
-def release_plan(packages: Iterable[Package], releases: bytes, tag: str) -> ReleasePlan:
+def _tag_release(entries: list[dict[str, object]], tag: str) -> dict[str, object] | None:
+    matching = [entry for entry in entries if entry["tag_name"] == tag]
+    if len(matching) > 1:
+        raise ReleaseError(f"{len(matching)} releases use tag {tag}; delete the extra drafts")
+    return matching[0] if matching else None
+
+
+def _assets(release: dict[str, object]) -> list[dict[str, object]]:
+    return cast(list[dict[str, object]], release["assets"])
+
+
+def release_downloads(releases: bytes, tag: str) -> list[int]:
+    """The ids of the tag Release's finished assets, whose bytes the plan must compare."""
+    release = _tag_release(_release_entries(json.loads(releases)), tag)
+    if release is None:
+        return []
+    return [cast(int, a["id"]) for a in _assets(release) if a.get("state") == "uploaded"]
+
+
+def _asset_problem(asset: dict[str, object], assets_dir: Path) -> str | None:
+    """Why a finished asset cannot be trusted, or None when its downloaded bytes are known."""
+    name = cast(str, asset["name"])
+    path = assets_dir / str(asset["id"])
+    if not path.is_file():
+        return f"{name}: could not be downloaded to compare its bytes"
+    digest = asset.get("digest")
+    actual = sha256_file(path)
+    if isinstance(digest, str) and digest.removeprefix("sha256:") != actual:
+        return f"{name}: GitHub reports {digest}, but the downloaded bytes have sha256 {actual}"
+    return None
+
+
+def release_plan(
+    packages: Iterable[Package], releases: bytes, tag: str, assets_dir: Path
+) -> ReleasePlan:
     """Plan the Release for `tag` from the repository's releases, drafts included.
 
-    An asset without a sha256 digest is an interrupted upload: delete it and upload again.
-    A complete asset with other bytes fails. The Release becomes latest unless a published
-    Release of a higher version exists, so re-running an old tag does not demote the newest.
+    `assets_dir` holds the downloaded bytes of each finished asset, named by asset id. A
+    finished asset is kept only when those bytes (and GitHub's digest, if it reports one)
+    equal the build. Only an unfinished upload on a draft is deleted and uploaded again;
+    anything else that disagrees stops the plan without deleting anything. The Release
+    becomes latest unless a published Release of a higher version exists, so re-running
+    an old tag does not demote the newest.
     """
     local = {name: digest for package in packages for name, digest in package.digests().items()}
     entries = _release_entries(json.loads(releases))
@@ -234,24 +275,33 @@ def release_plan(packages: Iterable[Package], releases: bytes, tag: str) -> Rele
     ]
     key = _version_key(tag)
     latest = key is not None and all(version <= key for version in published)
-    matching = [entry for entry in entries if entry["tag_name"] == tag]
-    if len(matching) > 1:
-        raise ReleaseError(f"{len(matching)} releases use tag {tag}; delete the extra drafts")
-    if not matching:
+    release = _tag_release(entries, tag)
+    if release is None:
         return ReleasePlan(None, (), tuple(sorted(local)), latest)
+    draft = bool(release.get("draft"))
     attached: dict[str, str] = {}
     delete: list[int] = []
-    for asset in cast(list[dict[str, object]], matching[0]["assets"]):
-        digest = asset.get("digest")
-        if asset.get("state") != "uploaded" or not isinstance(digest, str):
-            delete.append(cast(int, asset["id"]))
+    problems: list[str] = []
+    for asset in _assets(release):
+        name = cast(str, asset["name"])
+        if asset.get("state") != "uploaded":
+            if draft:
+                delete.append(cast(int, asset["id"]))
+            else:
+                problems.append(f"{name}: upload never finished on the published Release")
+        elif (problem := _asset_problem(asset, assets_dir)) is not None:
+            problems.append(problem)
         else:
-            attached[cast(str, asset["name"])] = digest.removeprefix("sha256:")
-    problems = compare(local, attached, "the release")
+            attached[name] = sha256_file(assets_dir / str(asset["id"]))
+    problems += compare(local, attached, "the release")
     if problems:
-        raise ReleaseError("; ".join(problems) + "; remove those assets from the Release")
+        raise ReleaseError(
+            f"Release {tag} needs a maintainer's check; nothing was deleted:\n"
+            + "\n".join(f"- {problem}" for problem in problems),
+            check_by_hand=True,
+        )
     upload = tuple(sorted(set(local) - set(attached)))
-    return ReleasePlan(cast(int, matching[0]["id"]), tuple(delete), upload, latest)
+    return ReleasePlan(cast(int, release["id"]), tuple(delete), upload, latest)
 
 
 def project_versions(root: Path) -> dict[str, str]:
@@ -327,6 +377,7 @@ class RunFacts:
     uploads: dict[str, str]
     release_url: str = ""
     new_version: frozenset[str] = frozenset()
+    check: frozenset[str] = frozenset()
 
 
 RELEASE_JOBS = ("build", "publish", "publish-eosa", "release")
@@ -382,7 +433,14 @@ def outcome(facts: RunFacts) -> str:
     stopped = next(
         (job for job in RELEASE_JOBS if facts.results.get(job) in ("failure", "cancelled")), None
     )
-    if stopped in facts.new_version:
+    if stopped in facts.check:
+        lines += [
+            "",
+            f"Stopped at `{stopped}` ({facts.results[stopped]}). Nothing was deleted: a "
+            "maintainer must check the Release assets listed in that job's summary, then "
+            f"re-run only the failed jobs: `gh run rerun {facts.run_id} --failed`",
+        ]
+    elif stopped in facts.new_version:
         lines += [
             "",
             f"Stopped at `{stopped}` ({facts.results[stopped]}). A re-run would fail the same "
@@ -421,6 +479,11 @@ def run_facts(environ: dict[str, str]) -> RunFacts:
             for job in RELEASE_JOBS
             if environ.get(f"NEW_VERSION_{job.upper().replace('-', '_')}") == "true"
         ),
+        check=frozenset(
+            job
+            for job in RELEASE_JOBS
+            if environ.get(f"CHECK_{job.upper().replace('-', '_')}") == "true"
+        ),
     )
 
 
@@ -429,6 +492,13 @@ def _packages(dist: Path, projects: Iterable[str]) -> tuple[Package, ...]:
     if len({package.version for package in packages}) != 1:
         raise ReleaseError("the built packages name different versions")
     return packages
+
+
+def _write_summary(text: str) -> None:
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as stream:
+            stream.write(text)
 
 
 def _write_output(name: str, value: str) -> None:
@@ -464,6 +534,10 @@ def _run(args: argparse.Namespace) -> None:
     if args.command == "on-main":
         require_on_main(args.status, args.commit)
         return
+    if args.command == "release-downloads":
+        for asset in release_downloads(args.releases.read_bytes(), args.tag):
+            print(asset)
+        return
     if args.command in ("identity", "outcome"):
         facts = run_facts(dict(os.environ))
         sys.stdout.write(identity(facts) if args.command == "identity" else outcome(facts))
@@ -474,7 +548,8 @@ def _run(args: argparse.Namespace) -> None:
     elif args.command == "verify":
         _verify(packages)
     elif args.command == "release-plan":
-        print(release_plan(packages, args.releases.read_bytes(), args.tag).to_json())
+        plan = release_plan(packages, args.releases.read_bytes(), args.tag, args.assets_dir)
+        print(plan.to_json())
     elif args.command == "hashes":
         sys.stdout.write(expected_hashes(packages))
     else:
@@ -490,6 +565,11 @@ def _parser() -> argparse.ArgumentParser:
     on_main.add_argument("--status", required=True, help="GitHub compare status of main...commit")
     on_main.add_argument("--commit", required=True)
     commands.add_parser("identity", help="print the run's repository, tag, commit and link")
+    downloads = commands.add_parser(
+        "release-downloads", help="print the ids of the tag Release's finished assets"
+    )
+    downloads.add_argument("--releases", type=Path, required=True)
+    downloads.add_argument("--tag", required=True)
     commands.add_parser("outcome", help="print each release job's result from the environment")
     for name, text in (
         ("plan", "print upload or skip for each package; fail on differing registry files"),
@@ -508,6 +588,9 @@ def _parser() -> argparse.ArgumentParser:
         if name == "release-plan":
             command.add_argument("--releases", type=Path, required=True)
             command.add_argument("--tag", required=True)
+            command.add_argument(
+                "--assets-dir", type=Path, required=True, help="downloaded assets, by id"
+            )
     return parser
 
 
@@ -518,6 +601,9 @@ def main(argv: list[str] | None = None) -> int:
     except ReleaseError as error:
         if error.new_version:
             _write_output("new_version", "true")
+        if error.check_by_hand:
+            _write_output("check", "true")
+            _write_summary(f"### What to check\n\n{error}\n")
         print(f"pypi_release: {error}", file=sys.stderr)
         return 1
     except urllib.error.URLError as error:
