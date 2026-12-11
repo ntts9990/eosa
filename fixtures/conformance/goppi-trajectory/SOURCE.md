@@ -7,9 +7,11 @@ main. `pins.json` records the exact source commit, source directory and member
 SHA-256/byte lengths. The parent adoption audit checked the Git blobs against the
 retained handoff and exercised Goppi’s installed offline portable verifier.
 
-Upstream: https://github.com/ntts9990/goppi (Apache-2.0). That source repository
-is currently private, so anonymous readers cannot open this link or
-independently rebuild this fixture; the pinned bytes are self-contained for
+Upstream: Goppi (Apache-2.0). The source commit is in Goppi's development
+repository, which is private, so anonymous readers cannot open it or
+independently rebuild this fixture. The public repository
+[ntts9990/goppi](https://github.com/ntts9990/goppi) starts from history-free
+release snapshots and does not contain this commit; the pinned bytes are self-contained for
 consumer regression. These public synthetic fixtures retain source claims;
 hashes establish byte identity, not independent provenance or real-provider
 effectiveness. No private prompts, answers, provider credentials or raw tool

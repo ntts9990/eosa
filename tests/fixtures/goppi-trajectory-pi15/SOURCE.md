@@ -4,8 +4,10 @@ Source commit: `f88cf07c84ec6f1bcbc36fe8f5474d64acf8906c`
 
 The seven files in `exchange.tar.gz` are the exact portable export from accepted
 Goppi source commit `f88cf07c84ec6f1bcbc36fe8f5474d64acf8906c` (Apache-2.0).
-That source repository is currently private, so anonymous readers cannot
-independently rebuild this fixture from the generator. The archive and member
+The commit is in Goppi's development repository, which is private, so anonymous
+readers cannot independently rebuild this fixture from the generator. The public
+repository [ntts9990/goppi](https://github.com/ntts9990/goppi) starts from
+history-free release snapshots and does not contain this commit. The archive and member
 hashes are self-contained for consumer regression; producer regeneration needs
 an authorized Goppi checkout. Goppi's
 `tests/application/live-execution/paired-trajectory-fixture.ts` ran a controlled
