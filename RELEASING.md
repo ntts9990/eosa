@@ -30,7 +30,8 @@ build ──▶ publish: eosa-core ──▶ publish-eosa: eosa ──▶ releas
   skips the upload and only checks them; if PyPI holds other bytes, it fails.
 - `release` checks all four files on PyPI again, then creates the GitHub Release
   for the tag as a draft with the changelog section and a SHA-256 table, attaches
-  the four archives, and makes it public once every attached file has its digest.
+  the four archives, and makes it public once every attached file, downloaded
+  back, has the built bytes.
   It is marked latest unless a Release of a higher version is already public. If
   any hash differs, no Release is published.
 
@@ -116,10 +117,18 @@ gh run rerun <run-id> --failed
   already there with the same bytes. Re-running `publish` asks for the `pypi`
   approval again; `publish-eosa` does not.
 - **`release` failed.** The re-run checks PyPI again and continues the tag's
-  Release, draft or public, instead of creating a second one: it deletes assets
-  whose upload did not finish, attaches what is missing, and then publishes it.
-  A complete asset with different bytes fails the job; remove that asset from
-  the Release and re-run.
+  Release, draft or public, instead of creating a second one. It downloads every
+  finished asset (`state` `uploaded`), trying each download a few times, and
+  keeps it when the downloaded bytes equal the build and match GitHub's digest,
+  if GitHub reports one. It deletes an asset only when the Release's `draft` is
+  `true`, read again just before the deletion, and the asset is in a documented
+  unfinished state (`open` or `starter`); it then uploads what is missing and
+  publishes the Release. A finished asset with other bytes, one that cannot be
+  downloaded, an unknown or missing state, or an unfinished upload on a public
+  Release stops the job without deleting it. The release job's summary lists
+  what to check and any unfinished draft uploads this run had already deleted,
+  by name and id. Fix it by hand on the Release, then re-run the failed jobs
+  within the 7-day artifact retention.
 - **PyPI holds other bytes, the tag names another version, or the tagged commit
   is not on `main`.** A re-run fails the same way, and the result block says so.
   Do not delete or overwrite files on PyPI; fix the cause through a PR and
