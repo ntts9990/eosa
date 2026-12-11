@@ -1,0 +1,364 @@
+"""A release uploads, skips or stops by comparing PyPI's bytes with the built archives."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import urllib.error
+from email.message import Message
+from pathlib import Path
+
+import pytest
+
+from scripts import pypi_release as release
+
+VERSION = "1.2.3"
+
+
+def _sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _dist(tmp_path: Path) -> Path:
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    for name in ("eosa_core", "eosa"):
+        (dist / f"{name}-{VERSION}-py3-none-any.whl").write_bytes(f"{name} wheel".encode())
+        (dist / f"{name}-{VERSION}.tar.gz").write_bytes(f"{name} sdist".encode())
+    return dist
+
+
+def _registry(files: dict[str, bytes]) -> dict[str, bytes | None]:
+    """Serve a PyPI version document for `files` and each file's bytes, as PyPI would."""
+    urls = [
+        {
+            "filename": name,
+            "digests": {"sha256": _sha(data)},
+            "url": f"https://files.example/{name}",
+        }
+        for name, data in files.items()
+    ]
+    served: dict[str, bytes | None] = {f"https://files.example/{n}": d for n, d in files.items()}
+    for project in ("eosa-core", "eosa"):
+        prefix = project.replace("-", "_") + "-"
+        mine = [entry for entry in urls if str(entry["filename"]).startswith(prefix)]
+        document = json.dumps({"urls": mine}).encode() if mine else None
+        served[f"{release.PYPI_JSON}/{project}/{VERSION}/json"] = document
+    return served
+
+
+def _built(dist: Path, project: str) -> dict[str, bytes]:
+    prefix = project.replace("-", "_") + "-"
+    return {path.name: path.read_bytes() for path in dist.glob(f"{prefix}*")}
+
+
+def test_selects_exactly_one_wheel_and_sdist_of_one_version(tmp_path: Path) -> None:
+    dist = _dist(tmp_path)
+    app = release.select_package(dist, "eosa")
+    assert app.version == VERSION
+    assert [archive.name for archive in app.archives] == [
+        f"eosa-{VERSION}-py3-none-any.whl",
+        f"eosa-{VERSION}.tar.gz",
+    ]
+    assert app.archives[1].sha256 == _sha(b"eosa sdist")
+    (dist / f"eosa-{VERSION}.tar.gz").rename(dist / "eosa-1.2.4.tar.gz")
+    with pytest.raises(release.ReleaseError, match="different versions"):
+        release.select_package(dist, "eosa")
+    (dist / f"eosa-{VERSION}.tar.gz").write_bytes(b"second")
+    with pytest.raises(release.ReleaseError, match="found 1 and 2"):
+        release.select_package(dist, "eosa")
+    assert release.select_package(dist, "eosa-core").version == VERSION
+
+
+def test_decides_upload_skip_or_stop() -> None:
+    built = {"a.whl": "1", "a.tar.gz": "2"}
+    assert release.decide(built, None) == "upload"  # No such version yet.
+    assert release.decide(built, {"a.whl": "1", "a.tar.gz": "2"}) == "skip"
+    # A partial release: upload, and uv's --check-url skips the identical file.
+    assert release.decide(built, {"a.whl": "1"}) == "upload"
+    with pytest.raises(release.ReleaseError, match="a.tar.gz is on the registry with sha256 9"):
+        release.decide(built, {"a.whl": "1", "a.tar.gz": "9"})
+    with pytest.raises(release.ReleaseError, match="b.whl is on the registry but was not built"):
+        release.decide(built, {"a.whl": "1", "a.tar.gz": "2", "b.whl": "3"})
+
+
+def test_plan_reads_the_version_document(tmp_path: Path) -> None:
+    dist = _dist(tmp_path)
+    core = release.select_package(dist, "eosa-core")
+    assert release.plan(core, _registry({}).get) == "upload"
+    assert release.plan(core, _registry(_built(dist, "eosa-core")).get) == "skip"
+    other = {name: b"rebuilt" for name in _built(dist, "eosa-core")}
+    with pytest.raises(release.ReleaseError, match="with sha256"):
+        release.plan(core, _registry(other).get)
+
+
+def test_verify_waits_for_the_upload_then_compares_downloaded_bytes(tmp_path: Path) -> None:
+    dist = _dist(tmp_path)
+    app = release.select_package(dist, "eosa")
+    published = _registry(_built(dist, "eosa"))
+    answers = [None, published[f"{release.PYPI_JSON}/eosa/{VERSION}/json"]]
+    sleeps: list[float] = []
+
+    def fetch(url: str) -> bytes | None:
+        return answers.pop(0) if url.endswith("/json") else published[url]
+
+    release.verify(app, fetch, sleep=sleeps.append)
+    assert sleeps == [release.VERIFY_DELAY_SECONDS]
+
+    # The index lists the built digest but the file served has other bytes.
+    published[f"https://files.example/eosa-{VERSION}.tar.gz"] = b"tampered"
+    with pytest.raises(release.ReleaseError, match=f"eosa-{VERSION}.tar.gz downloaded"):
+        release.verify(app, published.get, sleep=sleeps.append)
+
+    sleeps.clear()
+    with pytest.raises(release.ReleaseError, match="is not on the registry"):
+        release.verify(app, _registry({}).get, attempts=3, sleep=sleeps.append)
+    assert sleeps == [release.VERIFY_DELAY_SECONDS] * 2  # No wait after the last attempt.
+
+
+def _release(tag: str, assets: dict[str, str | None], **fields: object) -> dict[str, object]:
+    entries = [
+        {"id": 100 + i, "name": name, "digest": digest, "state": "uploaded" if digest else "open"}
+        for i, (name, digest) in enumerate(assets.items())
+    ]
+    return {
+        "id": 7,
+        "tag_name": tag,
+        "draft": False,
+        "prerelease": False,
+        "assets": entries,
+        **fields,
+    }
+
+
+def _plan_release(tmp_path: Path, *releases: dict[str, object]) -> release.ReleasePlan:
+    dist = tmp_path / "dist" if (tmp_path / "dist").exists() else _dist(tmp_path)
+    packages = [release.select_package(dist, project) for project in release.PROJECTS]
+    # `gh api --paginate --slurp` wraps each page in a list.
+    pages = json.dumps([list(releases[:1]), list(releases[1:])]).encode()
+    return release.release_plan(packages, pages, f"v{VERSION}")
+
+
+def test_release_plan_creates_resumes_or_rejects_the_tag_release(tmp_path: Path) -> None:
+    tag = f"v{VERSION}"
+    core_wheel = f"eosa_core-{VERSION}-py3-none-any.whl"
+    digest = f"sha256:{_sha(b'eosa_core wheel')}"
+    others = [f"eosa-{VERSION}-py3-none-any.whl", f"eosa-{VERSION}.tar.gz"]
+    fresh = _plan_release(tmp_path)
+    assert fresh == release.ReleasePlan(
+        None, (), tuple(sorted([core_wheel, *others, f"eosa_core-{VERSION}.tar.gz"])), True
+    )
+    # An interrupted create left a draft: resume it, and re-upload the asset with no digest.
+    draft = _release(tag, {core_wheel: digest, f"eosa_core-{VERSION}.tar.gz": None}, draft=True)
+    resumed = _plan_release(tmp_path, draft)
+    assert resumed.release_id == draft["id"]
+    assert resumed.delete == (101,)
+    assert resumed.upload == tuple(sorted([f"eosa_core-{VERSION}.tar.gz", *others]))
+    with pytest.raises(release.ReleaseError, match="on the release with sha256 0"):
+        _plan_release(tmp_path, _release(tag, {core_wheel: "sha256:0"}))
+    with pytest.raises(release.ReleaseError, match="notes.txt is on the release but was not"):
+        _plan_release(tmp_path, _release(tag, {"notes.txt": "sha256:0"}))
+    with pytest.raises(release.ReleaseError, match="2 releases use tag"):
+        _plan_release(tmp_path, draft, _release(tag, {}, draft=True))
+
+
+def test_release_plan_never_demotes_a_newer_published_release(tmp_path: Path) -> None:
+    newer = _release("v1.10.0", {})
+    assert not _plan_release(tmp_path, newer).latest
+    # Drafts, prereleases and older versions of the series do not count.
+    assert _plan_release(tmp_path, {**newer, "draft": True}).latest
+    assert _plan_release(tmp_path, {**newer, "prerelease": True}).latest
+    assert _plan_release(tmp_path, _release("v1.2.2", {}), _release("nightly", {})).latest
+
+
+def test_tagged_commit_must_already_be_on_main() -> None:
+    for status in ("behind", "identical"):
+        release.require_on_main(status, "abc")
+    for status in ("ahead", "diverged", ""):
+        with pytest.raises(release.ReleaseError, match="not on main") as caught:
+            release.require_on_main(status, "abc")
+        assert caught.value.new_version
+
+
+def _checkout(tmp_path: Path, core: str = VERSION, changelog: str = "") -> Path:
+    root = tmp_path / "checkout"
+    (root / "packages/eosa-core").mkdir(parents=True)
+    (root / "pyproject.toml").write_text(f'[project]\nversion = "{VERSION}"\n')
+    (root / "packages/eosa-core/pyproject.toml").write_text(f'[project]\nversion = "{core}"\n')
+    (root / "CHANGELOG.md").write_text(
+        changelog or f"# Changelog\n\n## {VERSION}\n\n- New.\n\n## 1.2.2\n\n- Old.\n"
+    )
+    return root
+
+
+def test_tag_must_name_the_lockstep_version_with_a_changelog(tmp_path: Path) -> None:
+    assert release.check_tag(_checkout(tmp_path), f"v{VERSION}") == VERSION
+    with pytest.raises(release.ReleaseError, match="does not name the package version"):
+        release.check_tag(_checkout(tmp_path / "wrong"), "v1.2.4")
+    with pytest.raises(release.ReleaseError, match="package versions differ"):
+        release.check_tag(_checkout(tmp_path / "split", core="1.2.4"), f"v{VERSION}")
+    stale = _checkout(tmp_path / "stale", changelog="# Changelog\n\n## 1.2.2\n\n- Old.\n")
+    with pytest.raises(release.ReleaseError, match=f"no section for {VERSION}"):
+        release.check_tag(stale, f"v{VERSION}")
+
+
+def test_notes_carry_the_changelog_section_and_every_digest(tmp_path: Path) -> None:
+    dist = _dist(tmp_path)
+    packages = [release.select_package(dist, project) for project in release.PROJECTS]
+    notes = release.release_notes(_checkout(tmp_path), packages)
+    assert notes.startswith("- New.\n\n## Files\n")
+    assert "Old." not in notes
+    for name, data in {**_built(dist, "eosa-core"), **_built(dist, "eosa")}.items():
+        assert f"| `{name}` | `{_sha(data)}` |" in notes
+    assert f"https://pypi.org/project/eosa-core/{VERSION}/" in notes
+
+
+def test_cli_plan_writes_the_step_output_and_previews_a_stop(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    dist = _dist(tmp_path)
+    output = tmp_path / "github-output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    registry = _registry({name: b"other" for name in _built(dist, "eosa")})
+    monkeypatch.setattr(release, "fetch_url", registry.get)
+
+    argv = ["plan", "--dist", str(dist), "--project", "eosa-core"]
+    assert release.main(argv) == 0
+    assert output.read_text() == "upload=true\n"
+    assert release.main(["plan", "--dist", str(dist), "--project", "eosa"]) == 1
+    assert "pypi_release: eosa-" in capsys.readouterr().err
+    assert release.main(["plan", "--dist", str(dist), "--preview"]) == 0
+    out = capsys.readouterr().out
+    assert f"eosa-core {VERSION}: upload\n" in out
+    assert f"eosa {VERSION}: stop (" in out
+    # The strict eosa plan asked for a new version; the preview added nothing.
+    assert output.read_text() == "upload=true\nnew_version=true\n"
+
+
+def _facts(**results: str) -> release.RunFacts:
+    environ = {
+        "GITHUB_REPOSITORY": "owner/eosa",
+        "GITHUB_REF_NAME": f"v{VERSION}",
+        "GITHUB_SHA": "abc123",
+        "GITHUB_RUN_ID": "42",
+        "GITHUB_EVENT_NAME": "push",
+        "RELEASE_URL": "https://github.com/owner/eosa/releases/tag/v1.2.3",
+        **results,
+    }
+    return release.run_facts(environ)
+
+
+def test_summary_names_the_tag_commit_run_and_expected_bytes(tmp_path: Path) -> None:
+    text = release.identity(_facts())
+    assert text.startswith(f"## eosa release v{VERSION}\n")
+    assert "- Repository: `owner/eosa`" in text and "- Commit: `abc123`" in text
+    assert "- Run: https://github.com/owner/eosa/actions/runs/42" in text
+    dist = _dist(tmp_path)
+    hashes = release.expected_hashes(
+        release.select_package(dist, project) for project in release.PROJECTS
+    )
+    for name, data in {**_built(dist, "eosa-core"), **_built(dist, "eosa")}.items():
+        assert f"| `{name}` | `{_sha(data)}` |" in hashes
+
+
+def test_outcome_reports_uploads_skips_the_release_and_where_it_stopped() -> None:
+    done = release.outcome(
+        _facts(
+            RESULT_BUILD="success",
+            RESULT_PUBLISH="success",
+            RESULT_PUBLISH_EOSA="success",
+            RESULT_RELEASE="success",
+            UPLOAD_PUBLISH="false",
+            UPLOAD_PUBLISH_EOSA="true",
+        )
+    )
+    assert "| eosa-core | skipped: already on PyPI with the same bytes;" in done
+    assert "| eosa | published; PyPI SHA-256 matches the build |" in done
+    assert "| GitHub Release | https://github.com/owner/eosa/releases/tag/v1.2.3 |" in done
+    assert "Stopped" not in done
+
+    stopped = release.outcome(
+        _facts(RESULT_BUILD="success", RESULT_PUBLISH="success", RESULT_PUBLISH_EOSA="failure")
+    )
+    assert "| eosa | failure |" in stopped
+    assert "| GitHub Release | not created |" in stopped
+    assert stopped.rstrip().endswith(
+        "Stopped at `publish-eosa` (failure). Re-run only the failed jobs within the 7-day "
+        "artifact retention: `gh run rerun 42 --failed`"
+    )
+
+    dry = release.outcome(
+        release.run_facts({"GITHUB_EVENT_NAME": "workflow_dispatch", "RESULT_BUILD": "success"})
+    )
+    assert dry == "## Result\n\nDry run: no approval, upload or Release.\n- build: success\n"
+
+
+def test_outcome_after_an_early_build_failure_points_to_a_rerun_or_a_new_version() -> None:
+    early = release.outcome(
+        _facts(
+            RESULT_BUILD="failure",
+            RESULT_PUBLISH="skipped",
+            RESULT_PUBLISH_EOSA="skipped",
+            RESULT_RELEASE="skipped",
+        )
+    )
+    assert "| build | failure |" in early
+    assert "| eosa-core | not run |" in early and "| eosa | not run |" in early
+    assert "| GitHub Release | not created |" in early
+    assert early.rstrip().endswith("`gh run rerun 42 --failed`")
+    # A wrong tag, a commit off main or other bytes on PyPI fail the same way every time.
+    final = release.outcome(_facts(RESULT_BUILD="failure", NEW_VERSION_BUILD="true"))
+    assert "gh run rerun" not in final
+    assert final.rstrip().endswith(
+        "Stopped at `build` (failure). A re-run would fail the same way: fix the cause "
+        "through a PR and release a new version with a new tag."
+    )
+
+
+def test_verify_rejects_a_file_only_the_registry_has(tmp_path: Path) -> None:
+    dist = _dist(tmp_path)
+    core = release.select_package(dist, "eosa-core")
+    extra = {**_built(dist, "eosa-core"), f"eosa_core-{VERSION}-py3-none-manylinux.whl": b"x"}
+    with pytest.raises(
+        release.ReleaseError, match="manylinux.whl is on the registry but"
+    ) as caught:
+        release.verify(core, _registry(extra).get)
+    assert caught.value.new_version
+    # Only missing after every attempt: possibly late, so a re-run may still pass.
+    with pytest.raises(release.ReleaseError) as late:
+        release.verify(core, _registry({}).get, attempts=1)
+    assert not late.value.new_version
+
+
+def test_cli_reports_registry_outages_without_a_traceback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    dist = _dist(tmp_path)
+    output = tmp_path / "github-output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    failures: list[Exception] = [
+        urllib.error.HTTPError("https://pypi.example/json", 503, "unavailable", Message(), None),
+        urllib.error.URLError("no route to host"),
+    ]
+
+    def urlopen(*args: object, **kwargs: object) -> object:
+        raise failures.pop(0)
+
+    monkeypatch.setattr(release.urllib.request, "urlopen", urlopen)
+    for expected in ("HTTP Error 503", "no route to host"):
+        assert release.main(["verify", "--dist", str(dist), "--project", "eosa"]) == 1
+        assert expected in capsys.readouterr().err
+    # An outage is worth a re-run, so it never asks for a new version.
+    assert not output.exists()
+
+
+def test_cli_marks_a_registry_mismatch_as_needing_a_new_version(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dist = _dist(tmp_path)
+    output = tmp_path / "github-output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    other = _registry({name: b"other" for name in _built(dist, "eosa")})
+    monkeypatch.setattr(release, "fetch_url", other.get)
+    assert release.main(["plan", "--dist", str(dist), "--project", "eosa"]) == 1
+    assert output.read_text() == "new_version=true\n"

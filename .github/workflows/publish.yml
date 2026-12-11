@@ -1,39 +1,68 @@
 name: Publish PyPI
 
-# The app pins eosa-core to its own version, so every release publishes both.
+# A pushed `v*` tag releases: build, one approval in the `pypi` environment, eosa-core,
+# then eosa, then a public GitHub Release once PyPI serves exactly the built bytes. The app
+# pins eosa-core to its own version, so every release publishes both. A manual run is a
+# dry run from any branch: it builds and checks, and publishes or approves nothing.
 on:
+  push:
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# One group per tag (or dry-run ref): a run waiting for approval is never cancelled or
+# held back by another tag's run.
 concurrency:
-  group: pypi-publish
+  group: pypi-${{ github.event_name == 'push' && 'release' || 'dry-run' }}-${{ github.ref }}
   cancel-in-progress: false
+
+# `shell: bash` runs with -eo pipefail, so a failing command before `| tee` fails its step.
+defaults:
+  run:
+    shell: bash
 
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      new_version: ${{ steps.on-main.outputs.new_version || steps.tag.outputs.new_version || steps.registry.outputs.new_version }}
     steps:
-      - name: Require the main branch
-        env:
-          RELEASE_REF: ${{ github.ref }}
-        run: test "$RELEASE_REF" = refs/heads/main
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - name: Start the run summary with where the run came from
+        run: python3 scripts/pypi_release.py identity >> "$GITHUB_STEP_SUMMARY"
+      - name: Require a tag on main
+        id: on-main
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ github.sha }}
+        run: |
+          status="$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$RELEASE_SHA" --jq .status)"
+          python3 scripts/pypi_release.py on-main --status "$status" --commit "$RELEASE_SHA"
       - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
         with:
           # Matches the pinned uv_build backend so release archives use one build engine.
           version: "0.12.5"
       - run: uv python install 3.12
+      - name: Require the tag to name the package version and its changelog
+        id: tag
+        if: github.event_name == 'push'
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: uv run --no-project --python 3.12 python scripts/pypi_release.py check-tag --tag "$RELEASE_TAG"
       - name: Run the full shared preflight before release builds
         run: uv run --frozen --no-sync python scripts/preflight.py --mode full
       - name: Use the source commit timestamp for reproducible archives
         run: echo "SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)" >> "$GITHUB_ENV"
       - name: Build registry distributions without workspace sources
         run: uv build --all-packages --no-sources
+      - name: Add the expected SHA-256 of each file to the run summary
+        run: uv run --no-project --python 3.12 python scripts/pypi_release.py hashes --dist dist >> "$GITHUB_STEP_SUMMARY"
       - name: Validate the exact distributions to publish
         run: |
           uv run --frozen --no-sync python - <<'PY'
@@ -82,6 +111,18 @@ jobs:
           PY
       - name: Smoke the exact distributions to publish outside the checkout
         run: uv run --frozen --no-sync python scripts/smoke_wheels.py --dist dist
+      - name: Check PyPI for files of this version
+        id: registry
+        env:
+          DRY_RUN: ${{ github.event_name != 'push' }}
+        run: |
+          # A release stops here, before any approval, if PyPI already holds other bytes.
+          # A dry run only reports what a release of this version would do.
+          preview=()
+          if test "$DRY_RUN" = true; then preview=(--preview); fi
+          uv run --no-project --python 3.12 python scripts/pypi_release.py plan --dist dist "${preview[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Write the release notes
+        run: uv run --no-project --python 3.12 python scripts/pypi_release.py notes --dist dist | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: pypi-distributions
@@ -89,19 +130,27 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # PyPI binds one pending trusted publisher (workflow + environment) to one project,
+  # PyPI binds one trusted publisher (repository + workflow + environment) to one project,
   # so each package publishes from its own job and environment. Approving the core's
   # `pypi` environment releases both; `pypi-eosa` has no reviewers of its own.
+  # Each publish job skips the upload when PyPI already serves the same bytes, so a
+  # re-run after a partial release finishes it, and fails when PyPI holds other bytes.
   publish:
     needs: build
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     environment: pypi
+    outputs:
+      upload: ${{ steps.plan.outputs.upload }}
+      new_version: ${{ steps.plan.outputs.new_version || steps.verify.outputs.new_version }}
     permissions:
       contents: read
       id-token: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: pypi-distributions
@@ -109,7 +158,11 @@ jobs:
       - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
         with:
           version: "0.12.5"
+      - name: Decide whether eosa-core needs an upload
+        id: plan
+        run: uv run --no-project --python 3.12 python scripts/pypi_release.py plan --dist dist --project eosa-core
       - name: Publish eosa-core
+        if: steps.plan.outputs.upload == 'true'
         env:
           DIST_NAME: eosa_core
         run: |
@@ -121,16 +174,26 @@ jobs:
           test "${#sdists[@]}" -eq 1
           test "${wheels[0]%-py3-none-any.whl}" = "${sdists[0]%.tar.gz}"
           uv publish --no-config --trusted-publishing always --check-url https://pypi.org/simple/ "${wheels[0]}" "${sdists[0]}"
+      - name: Require PyPI to serve the built eosa-core files
+        id: verify
+        run: uv run --no-project --python 3.12 python scripts/pypi_release.py verify --dist dist --project eosa-core
 
   publish-eosa:
     needs: publish
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     environment: pypi-eosa
+    outputs:
+      upload: ${{ steps.plan.outputs.upload }}
+      new_version: ${{ steps.plan.outputs.new_version || steps.verify.outputs.new_version }}
     permissions:
+      contents: read
       id-token: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: pypi-distributions
@@ -138,7 +201,11 @@ jobs:
       - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
         with:
           version: "0.12.5"
+      - name: Decide whether eosa needs an upload
+        id: plan
+        run: uv run --no-project --python 3.12 python scripts/pypi_release.py plan --dist dist --project eosa
       - name: Publish eosa after the core succeeds
+        if: steps.plan.outputs.upload == 'true'
         env:
           DIST_NAME: eosa
         run: |
@@ -150,3 +217,97 @@ jobs:
           test "${#sdists[@]}" -eq 1
           test "${wheels[0]%-py3-none-any.whl}" = "${sdists[0]%.tar.gz}"
           uv publish --no-config --trusted-publishing always --check-url https://pypi.org/simple/ "${wheels[0]}" "${sdists[0]}"
+      - name: Require PyPI to serve the built eosa files
+        id: verify
+        run: uv run --no-project --python 3.12 python scripts/pypi_release.py verify --dist dist --project eosa
+
+  # The Release appears only after both packages are on PyPI with the built bytes.
+  release:
+    needs: publish-eosa
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    outputs:
+      url: ${{ steps.release.outputs.url }}
+      new_version: ${{ steps.verify.outputs.new_version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: pypi-distributions
+          path: dist
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version: "0.12.5"
+      - name: Require PyPI to serve every built file
+        id: verify
+        run: uv run --no-project --python 3.12 python scripts/pypi_release.py verify --dist dist
+      - name: Publish the GitHub Release with the built files
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          release=(uv run --no-project --python 3.12 python scripts/pypi_release.py)
+          releases="$RUNNER_TEMP/releases.json"
+          plan="$RUNNER_TEMP/release-plan.json"
+          refresh_plan() {
+            # Drafts are listed too, so an interrupted create is finished, not duplicated.
+            gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$releases"
+            "${release[@]}" release-plan --dist dist --tag "$RELEASE_TAG" --releases "$releases" > "$plan"
+          }
+          refresh_plan
+          if test "$(jq -r .release_id "$plan")" = null; then
+            "${release[@]}" notes --dist dist > "$RUNNER_TEMP/notes.md"
+            gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+              --title "eosa ${RELEASE_TAG#v}" --notes-file "$RUNNER_TEMP/notes.md"
+            refresh_plan
+          fi
+          id="$(jq -r .release_id "$plan")"
+          # Assets without a digest are interrupted uploads: delete them and upload again.
+          jq -r '.delete[]' "$plan" | while IFS= read -r asset; do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$asset"
+          done
+          jq -r '.upload[]' "$plan" | while IFS= read -r name; do
+            gh release upload "$RELEASE_TAG" "dist/$name" --repo "$GITHUB_REPOSITORY"
+          done
+          # Publish only when every built file is attached with its digest.
+          refresh_plan
+          test "$(jq '.delete + .upload | length' "$plan")" -eq 0
+          # Stay below a published Release of a higher version when re-running an old tag.
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -F draft=false -F prerelease=false \
+            -f make_latest="$(jq -r .latest "$plan")" --jq .html_url > "$RUNNER_TEMP/url"
+          echo "url=$(cat "$RUNNER_TEMP/url")" >> "$GITHUB_OUTPUT"
+
+  # Every run ends with one result block: what each job did, the Release link, and,
+  # after a failure, where the run stopped and how to re-run only the failed jobs.
+  report:
+    needs: [build, publish, publish-eosa, release]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version: "0.12.5"
+      - name: Summarize the result
+        env:
+          RESULT_BUILD: ${{ needs.build.result }}
+          RESULT_PUBLISH: ${{ needs.publish.result }}
+          RESULT_PUBLISH_EOSA: ${{ needs.publish-eosa.result }}
+          RESULT_RELEASE: ${{ needs.release.result }}
+          UPLOAD_PUBLISH: ${{ needs.publish.outputs.upload }}
+          UPLOAD_PUBLISH_EOSA: ${{ needs.publish-eosa.outputs.upload }}
+          RELEASE_URL: ${{ needs.release.outputs.url }}
+          NEW_VERSION_BUILD: ${{ needs.build.outputs.new_version }}
+          NEW_VERSION_PUBLISH: ${{ needs.publish.outputs.new_version }}
+          NEW_VERSION_PUBLISH_EOSA: ${{ needs.publish-eosa.outputs.new_version }}
+          NEW_VERSION_RELEASE: ${{ needs.release.outputs.new_version }}
+        run: uv run --no-project --python 3.12 python scripts/pypi_release.py outcome >> "$GITHUB_STEP_SUMMARY"
