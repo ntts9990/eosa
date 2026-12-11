@@ -107,7 +107,8 @@ use, and see the [user guide](https://github.com/ntts9990/eosa/blob/main/docs/GU
 
 `eosa-mcp` is a read-only local stdio MCP server that ships with the package. Your
 MCP client starts it; there is no daemon, listener or automatic client registration.
-Its 22 tools return the same JSON contracts as the CLI. A typical client entry:
+Each of its 22 tools returns the JSON contract of a matching CLI command, usually
+its summary or bounded view. A typical client entry:
 
 ```json
 {
@@ -137,6 +138,7 @@ lists every MCP tool and CLI route with its limits.
 | [Local records](https://github.com/ntts9990/eosa/blob/main/STORAGE.md) | Save, verify, retrieve and recalculate evidence |
 | [Producer evidence](https://github.com/ntts9990/eosa/blob/main/EVIDENCE_REVIEW.md) | Fixture origins and tested boundaries for each producer |
 | [JSON contracts](https://github.com/ntts9990/eosa/tree/main/contracts/) | Result and error schemas for each command family |
+| [Contributing](https://github.com/ntts9990/eosa/blob/main/CONTRIBUTING.md) · [Architecture rules](https://github.com/ntts9990/eosa/blob/main/AGENTS.md) | Extend the CLI and the pure calculation core |
 | [Changelog](https://github.com/ntts9990/eosa/blob/main/CHANGELOG.md) | Release history |
 
 ## FAQ
@@ -148,9 +150,9 @@ them in person.
 **How does eosa relate to Goppi?** *goppi holds the reins. eosa audits the ride.*
 Goppi runs and exports evaluations; eosa reads completed exports and describes what
 they support. They are separate CLI packages with paired release numbers (Goppi 0.0.2 with
-eosa 0.0.2), and eosa reads other producers just as well. The Goppi handoff currently
-needs a compatible local Goppi source build; the public Goppi npm `0.0.1` lacks the
-commands.
+eosa 0.0.2), and eosa reads other producers just as well. For the Goppi handoff,
+install Goppi 0.0.2 from npm (`npm install -g @ntts9990/goppi@0.0.2`, Node.js 24 or 26);
+it includes the paired export and verifier commands.
 
 **Does eosa rerun evaluations or verify the producer's verdict?** No. It reads finished
 files. Source verdicts stay source claims, and content hashes identify bytes, not

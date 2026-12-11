@@ -137,8 +137,8 @@ README 빠른 시작은 합성 DeepEval TestRun을 검사합니다. 이 파일�
   조기 중단된 실행을 포함해 paired+trajectory 내보내기의 도구 상태와 평가 결과를
   비교합니다. 이 선택형 경로는 `run verify-paired`를 지원하는 Goppi 설치본이 필요합니다.
   eosa는 설정된 실행 파일의 신원이나 실제 결속 검사를 독립적으로 인증하지 않습니다.
-  공개 Goppi npm `0.0.1`에는 이 명령이 없어 현재는 로컬 소스 빌드 경로입니다. 제공자를
-  실행하거나 인과관계를 확립하거나 재시도 효과를 측정하지 않습니다.
+  npm의 Goppi 0.0.2에 이 명령이 들어 있습니다: `npm install -g @ntts9990/goppi@0.0.2`
+  (Node.js 24 또는 26). 제공자를 실행하거나 인과관계를 확립하거나 재시도 효과를 측정하지 않습니다.
   [`records audit-trajectory`](../STORAGE.md#retain-a-goppi-paired-trajectory)로 같은
   입력과 결과를 보관하고, `records read-trajectory`로 원본 내보내기와 Goppi 없이 다시
   확인할 수 있습니다.
@@ -246,6 +246,11 @@ eosa는 서로 다른 종류의 근거를 구분합니다.
 읽기 등을 다룹니다. 검사·저장 기록 요약은 결과를 측정하지 않으며, 어떤 도구도 승인 권한을
 주지 않습니다. 패키지는 상주 프로세스나 클라이언트 설정을 설치하지 않습니다. 전체 도구와
 각 도구의 한계는 [에이전트 사용 안내](../AGENT_USAGE.md)에 있습니다.
+
+에이전트 사용 안내는 단일 파일 집계 밖의 작업 흐름도 다룹니다. 항목 대응을 주장하지 않고
+[두 공통 결과의 주변분포를 비교](../AGENT_USAGE.md#compare-two-common-result-marginals)하는
+방법과 [선언·짝지은 근거·생성 도구 인계를 비교](../AGENT_USAGE.md#compare-declarations)하는
+방법을 참고하세요.
 
 터미널을 쓸 수 있는 에이전트에게 맡길 수 있는 좀 더 자세한 요청입니다.
 

@@ -107,8 +107,8 @@ Promptfoo 결과도 읽을 수 있습니다. [사용 안내](https://github.com/
 
 `eosa-mcp`는 패키지에 함께 들어 있는 읽기 전용 로컬 stdio MCP 서버입니다. MCP
 클라이언트가 필요할 때 시작하며, 상주 프로세스·네트워크 리스너·클라이언트 자동 등록은
-없습니다. 22개 도구가 CLI와 같은 JSON 계약을 돌려줍니다. 일반적인 클라이언트 설정은
-다음과 같습니다.
+없습니다. 22개 도구는 각각 대응하는 CLI 명령의 JSON 계약을 돌려주며, 대개 그 명령의
+요약·제한 보기입니다. 일반적인 클라이언트 설정은 다음과 같습니다.
 
 ```json
 {
@@ -138,6 +138,7 @@ Promptfoo 결과도 읽을 수 있습니다. [사용 안내](https://github.com/
 | [로컬 기록](https://github.com/ntts9990/eosa/blob/main/STORAGE.md) | 근거 저장, 검증, 조회, 재계산 |
 | [생성 도구 근거](https://github.com/ntts9990/eosa/blob/main/EVIDENCE_REVIEW.md) | 생성 도구별 fixture 출처와 검증 범위 |
 | [JSON 계약](https://github.com/ntts9990/eosa/tree/main/contracts/) | 명령 계열별 결과·오류 스키마 |
+| [기여 안내](https://github.com/ntts9990/eosa/blob/main/CONTRIBUTING.md) · [아키텍처 규칙](https://github.com/ntts9990/eosa/blob/main/AGENTS.md) | CLI와 순수 계산 코어 확장 |
 | [변경 기록](https://github.com/ntts9990/eosa/blob/main/CHANGELOG.md) | 배포 이력 |
 
 ## 자주 묻는 질문
@@ -148,9 +149,9 @@ Promptfoo 결과도 읽을 수 있습니다. [사용 안내](https://github.com/
 **Goppi와는 어떤 관계인가요?** *goppi holds the reins. eosa audits the ride.*
 Goppi는 평가를 실행하고 내보내며, eosa는 완료된 내보내기를 읽어 그것이 무엇을
 뒷받침하는지 설명합니다. 두 CLI 패키지는 서로 독립적이고 배포 번호를 짝지어
-맞추며(Goppi 0.0.2와 eosa 0.0.2), eosa는 다른 생성 도구도 똑같이 읽습니다. 현재
-Goppi 인계에는 호환되는 로컬 Goppi 소스 빌드가 필요하며, 공개 Goppi npm `0.0.1`에는
-필요한 명령이 없습니다.
+맞추며(Goppi 0.0.2와 eosa 0.0.2), eosa는 다른 생성 도구도 똑같이 읽습니다. Goppi
+인계에는 npm의 Goppi 0.0.2를 설치하세요(`npm install -g @ntts9990/goppi@0.0.2`, Node.js
+24 또는 26). paired 내보내기와 검증 명령이 들어 있습니다.
 
 **eosa가 평가를 다시 실행하거나 생성 도구의 판정을 검증하나요?** 아니요. 완료된
 파일을 읽을 뿐입니다. 원천 판정은 원천의 주장으로 남고, 콘텐츠 해시는 출처가 아니라

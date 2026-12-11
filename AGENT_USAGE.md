@@ -1382,10 +1382,10 @@ is registered.
 
 ## Compare a Goppi paired trajectory
 
-This is the first-party companion path for an export from a compatible
-**Goppi source build**. The public Goppi npm `0.0.1` does not contain the
-required exporter or portable verifier; the accepted Goppi source build used
-for local integration has not been publicly released as an installable package.
+This is the first-party companion path for an export from **Goppi 0.0.2**,
+published on npm as `@ntts9990/goppi` (`npm install -g @ntts9990/goppi@0.0.2`,
+Node.js 24 or 26). That release includes the exporter (`run export-paired`) and
+the portable verifier (`run verify-paired`); the earlier npm `0.0.1` does not.
 Goppi owns the run and native verifier; eosa owns consumer interpretation.
 They remain separate CLI packages, and the same eosa installation can
 inspect other supported producers. For an eligible terminal native paired run

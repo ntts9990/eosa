@@ -138,9 +138,9 @@ compatibility and will be tidied up in the next version.
   compares recorded tool states and evaluation results from a paired+trajectory
   export, including runs that stopped early. This optional route requires installed
   Goppi with `run verify-paired` for an offline verifier report; eosa does not
-  authenticate the configured executable or its closure work. Public Goppi npm
-  `0.0.1` does not supply it; the current handoff is a local source-build path. eosa
-  does not run providers, establish causality or measure retry effects.
+  authenticate the configured executable or its closure work. Goppi 0.0.2 on npm
+  supplies it: `npm install -g @ntts9990/goppi@0.0.2` (Node.js 24 or 26). eosa does
+  not run providers, establish causality or measure retry effects.
   [`records audit-trajectory`](../STORAGE.md#retain-a-goppi-paired-trajectory) retains
   the same inputs and result; `records read-trajectory` reopens them without Goppi or
   the original export.
@@ -250,6 +250,11 @@ manifest inspection, and bounded reads of local records. Inspection and
 retained-record summaries do not measure outcomes, and no tool grants approval. The
 package does not start a daemon or install client configuration. [Agent
 usage](../AGENT_USAGE.md) lists every tool with its limits.
+
+Agent usage also covers workflows beyond single-file accounting:
+[comparing two common-result marginals](../AGENT_USAGE.md#compare-two-common-result-marginals)
+without claiming item transitions, and
+[comparing declarations, paired evidence and producer handoffs](../AGENT_USAGE.md#compare-declarations).
 
 A fuller task for an agent with terminal access:
 
