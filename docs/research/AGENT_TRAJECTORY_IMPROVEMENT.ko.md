@@ -355,6 +355,8 @@ trace의 호출/오류 수 0도 “없음”의 증명이 아니다.
 
 ## 근거 링크
 
+G 항목은 Goppi 개발 저장소의 커밋을 가리킨다. 그 저장소는 비공개라서 익명 독자는 열 수 없고, 공개 저장소 [ntts9990/goppi](https://github.com/ntts9990/goppi)는 이력 없는 릴리스 스냅샷에서 시작해 이 커밋들을 담지 않는다. 그래서 위치를 링크 대신 커밋·경로·줄 번호로 적는다.
+
 - [U1] eosa 현재 사건 진단과 네이티브 입력
 - [U2] eosa all-k 수식과 비-pass@k 한계
 - [U3] eosa 방향별 e-value, [beta-mixture 엔진](../../src/eosa/measurement/eprocess.py#L1-L7)
@@ -366,24 +368,24 @@ trace의 호출/오류 수 0도 “없음”의 증명이 아니다.
 - [U9] eosa OTLP span/events/links, [OpenInference 보존](../../src/eosa/instrument/ingest/codecs/openinference.py#L375-L382), [Inspect EvalLog 보존](../../src/eosa/instrument/ingest/codecs/inspect.py#L187-L210)
 - [U10] eosa metric 정의의 값과 표본 단위
 - [U11] eosa CLI의 현재 event_read 연결, [이전 jury 기반 read](../../src/eosa/measurement/read.py#L10-L24)
-- [G1] Goppi main Pi tool lifecycle
-- [G2] Goppi main Pi trace output
-- [G3] Goppi main 엄격한 span 계약
-- [G4] Goppi 개발 분기 Claude preview 범위, [집계 usage](https://github.com/ntts9990/goppi/blob/69b46e79168893fdf167fb4af3fef30e4755285d/src/runner/claude-agent-runner.ts#L475-L549)
-- [G5] Goppi main verifier bundle digest와 사례 결과
-- [G6] Goppi 개발 분기 paired export의 bundle digest 반복
-- [G7] Goppi main 제안 생성·권한·귀속 검사
-- [G8] Goppi main 작성된 가설을 받는 proposal-import
-- [G9] Goppi 개발 분기 7상태 비교와 효과 비측정
-- [G10] Goppi 개발 분기 attempt 집계, [`include_attempts` 출력](https://github.com/ntts9990/goppi/blob/69b46e79168893fdf167fb4af3fef30e4755285d/src/application/run-query.ts#L651-L661)
-- [G11] Goppi main 이진 전이 셀과 primary repeat 결합, [fixed-horizon 계산](https://github.com/ntts9990/goppi/blob/9814f533c0d629f8b87ce43388d820f3ac3be213/src/measurement/fixed-horizon.ts#L15-L70)
-- [G12] Goppi main 측정 프로필의 결측·반복·신뢰도 경계
-- [G13] Goppi main [resource의 사례·실행 속성](https://github.com/ntts9990/goppi/blob/9814f533c0d629f8b87ce43388d820f3ac3be213/src/adapters/trace-output.ts#L27-L36)과 trace 계약의 사례별 span 묶음
-- [G14] Goppi main [trace identity와 outcome 대조](https://github.com/ntts9990/goppi/blob/9814f533c0d629f8b87ce43388d820f3ac3be213/src/binding/identity.ts#L17-L72), [verifier binding](https://github.com/ntts9990/goppi/blob/9814f533c0d629f8b87ce43388d820f3ac3be213/src/binding/bind.ts#L60-L83)
-- [G15] Goppi main live-execution attestation의 verifier bundle 기록과 digest 인계
-- [G16] Goppi main [trace 정규화·digest](https://github.com/ntts9990/goppi/blob/9814f533c0d629f8b87ce43388d820f3ac3be213/src/binding/trace-digest.ts#L11-L49), [verifier evidence digest](https://github.com/ntts9990/goppi/blob/9814f533c0d629f8b87ce43388d820f3ac3be213/src/binding/verifier-evidence-digest.ts#L13-L24)
-- [G17] Goppi **미병합 구성 증명**의 [paired exchange v1 네 파일 closure](https://github.com/ntts9990/goppi/blob/38b99893659be9b1f202075c75be85086f0356cb/src/application/paired-run-exchange.ts#L13-L23)와 [행의 결과 identity](https://github.com/ntts9990/goppi/blob/38b99893659be9b1f202075c75be85086f0356cb/src/application/paired-run-export.ts#L253-L278)
-- [G18] Goppi main의 [사례 trace 집계와 digest 계산](https://github.com/ntts9990/goppi/blob/9814f533c0d629f8b87ce43388d820f3ac3be213/src/application/live-execution/paired-execution.ts#L457-L473)
+- [G1] Goppi main Pi tool lifecycle — 개발 커밋 `9814f53`의 `src/adapters/lifecycle.ts` L181–L225
+- [G2] Goppi main Pi trace output — 개발 커밋 `9814f53`의 `src/adapters/trace-output.ts` L39–L85
+- [G3] Goppi main 엄격한 span 계약 — 개발 커밋 `9814f53`의 `src/contracts/trace.ts` L50–L65
+- [G4] Goppi 개발 분기 Claude preview 범위, 집계 usage(개발 커밋 `69b46e7`의 `src/runner/claude-agent-runner.ts` L475–L549) — 개발 커밋 `69b46e7`의 `src/application/live-execution/native-claude-preview.ts` L23–L29
+- [G5] Goppi main verifier bundle digest와 사례 결과 — 개발 커밋 `9814f53`의 `src/binding/types.ts` L80–L145
+- [G6] Goppi 개발 분기 paired export의 bundle digest 반복 — 개발 커밋 `69b46e7`의 `src/application/paired-run-export.ts` L233–L278
+- [G7] Goppi main 제안 생성·권한·귀속 검사 — 개발 커밋 `9814f53`의 `src/proposals/service.ts` L24–L125
+- [G8] Goppi main 작성된 가설을 받는 proposal-import — 개발 커밋 `9814f53`의 `src/application/live-execution/proposal-import.ts` L34–L48
+- [G9] Goppi 개발 분기 7상태 비교와 효과 비측정 — 개발 커밋 `69b46e7`의 `src/application/offline-assessment/comparison.ts` L171–L245
+- [G10] Goppi 개발 분기 attempt 집계, `include_attempts` 출력(개발 커밋 `69b46e7`의 `src/application/run-query.ts` L651–L661) — 개발 커밋 `69b46e7`의 `src/application/live-execution/attempt-diagnostics.ts` L105–L144
+- [G11] Goppi main 이진 전이 셀과 primary repeat 결합, fixed-horizon 계산(개발 커밋 `9814f53`의 `src/measurement/fixed-horizon.ts` L15–L70) — 개발 커밋 `9814f53`의 `src/measurement/paired.ts` L16–L131
+- [G12] Goppi main 측정 프로필의 결측·반복·신뢰도 경계 — 개발 커밋 `9814f53`의 `docs/MEASUREMENT_PROFILES.md` L55–L70
+- [G13] Goppi main resource의 사례·실행 속성(개발 커밋 `9814f53`의 `src/adapters/trace-output.ts` L27–L36)과 trace 계약의 사례별 span 묶음 — 개발 커밋 `9814f53`의 `src/contracts/trace.ts` L74–L100
+- [G14] Goppi main trace identity와 outcome 대조(개발 커밋 `9814f53`의 `src/binding/identity.ts` L17–L72), verifier binding(개발 커밋 `9814f53`의 `src/binding/bind.ts` L60–L83)
+- [G15] Goppi main live-execution attestation의 verifier bundle 기록과 digest 인계 — 개발 커밋 `9814f53`의 `src/application/live-execution/cycle.ts` L434–L470
+- [G16] Goppi main trace 정규화·digest(개발 커밋 `9814f53`의 `src/binding/trace-digest.ts` L11–L49), verifier evidence digest(개발 커밋 `9814f53`의 `src/binding/verifier-evidence-digest.ts` L13–L24)
+- [G17] Goppi **미병합 구성 증명**의 paired exchange v1 네 파일 closure(개발 커밋 `38b9989`의 `src/application/paired-run-exchange.ts` L13–L23)와 행의 결과 identity(개발 커밋 `38b9989`의 `src/application/paired-run-export.ts` L253–L278)
+- [G18] Goppi main의 사례 trace 집계와 digest 계산(개발 커밋 `9814f53`의 `src/application/live-execution/paired-execution.ts` L457–L473)
 
 [U1]: ../../src/eosa/measurement/event_read.py#L106-L173
 [U2]: ../../src/eosa/measurement/calibration.py#L147-L164
@@ -396,21 +398,3 @@ trace의 호출/오류 수 0도 “없음”의 증명이 아니다.
 [U9]: ../../src/eosa/instrument/ingest/codecs/otlp_json.py#L34-L56
 [U10]: ../../contracts/metric_definition.v1.schema.json#L30-L55
 [U11]: ../../src/eosa/cli/measurement_flow.py#L66-L87
-[G1]: https://github.com/ntts9990/goppi/blob/9814f533c0d629f8b87ce43388d820f3ac3be213/src/adapters/lifecycle.ts#L181-L225
-[G2]: https://github.com/ntts9990/goppi/blob/9814f533c0d629f8b87ce43388d820f3ac3be213/src/adapters/trace-output.ts#L39-L85
-[G3]: https://github.com/ntts9990/goppi/blob/9814f533c0d629f8b87ce43388d820f3ac3be213/src/contracts/trace.ts#L50-L65
-[G4]: https://github.com/ntts9990/goppi/blob/69b46e79168893fdf167fb4af3fef30e4755285d/src/application/live-execution/native-claude-preview.ts#L23-L29
-[G5]: https://github.com/ntts9990/goppi/blob/9814f533c0d629f8b87ce43388d820f3ac3be213/src/binding/types.ts#L80-L145
-[G6]: https://github.com/ntts9990/goppi/blob/69b46e79168893fdf167fb4af3fef30e4755285d/src/application/paired-run-export.ts#L233-L278
-[G7]: https://github.com/ntts9990/goppi/blob/9814f533c0d629f8b87ce43388d820f3ac3be213/src/proposals/service.ts#L24-L125
-[G8]: https://github.com/ntts9990/goppi/blob/9814f533c0d629f8b87ce43388d820f3ac3be213/src/application/live-execution/proposal-import.ts#L34-L48
-[G9]: https://github.com/ntts9990/goppi/blob/69b46e79168893fdf167fb4af3fef30e4755285d/src/application/offline-assessment/comparison.ts#L171-L245
-[G10]: https://github.com/ntts9990/goppi/blob/69b46e79168893fdf167fb4af3fef30e4755285d/src/application/live-execution/attempt-diagnostics.ts#L105-L144
-[G11]: https://github.com/ntts9990/goppi/blob/9814f533c0d629f8b87ce43388d820f3ac3be213/src/measurement/paired.ts#L16-L131
-[G12]: https://github.com/ntts9990/goppi/blob/9814f533c0d629f8b87ce43388d820f3ac3be213/docs/MEASUREMENT_PROFILES.md#L55-L70
-[G13]: https://github.com/ntts9990/goppi/blob/9814f533c0d629f8b87ce43388d820f3ac3be213/src/contracts/trace.ts#L74-L100
-[G14]: https://github.com/ntts9990/goppi/blob/9814f533c0d629f8b87ce43388d820f3ac3be213/src/binding/bind.ts#L60-L83
-[G15]: https://github.com/ntts9990/goppi/blob/9814f533c0d629f8b87ce43388d820f3ac3be213/src/application/live-execution/cycle.ts#L434-L470
-[G16]: https://github.com/ntts9990/goppi/blob/9814f533c0d629f8b87ce43388d820f3ac3be213/src/binding/trace-digest.ts#L11-L49
-[G17]: https://github.com/ntts9990/goppi/blob/38b99893659be9b1f202075c75be85086f0356cb/src/application/paired-run-exchange.ts#L13-L23
-[G18]: https://github.com/ntts9990/goppi/blob/9814f533c0d629f8b87ce43388d820f3ac3be213/src/application/live-execution/paired-execution.ts#L457-L473

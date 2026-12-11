@@ -137,7 +137,7 @@ namespace와 지표 ID, 구성개념/추정 대상, 사건 또는 라벨 정의,
 | [eosa observation.v1](../../contracts/observation.v1.schema.json) | 등록된 형식·버전의 payload를 원천 주장으로 수용하고 바이트 해시를 기록 | 임의 payload를 공통 숫자 지표로 의미 변환하지 않는다. 미등록 형식은 명시적으로 거부한다. |
 | [measurement_semantics.v1](../../contracts/measurement_semantics.v1.schema.json) + [policy.v3](../../contracts/measurement_policy.v3.schema.json) | 이진 사건 비율·사례 단위·라벨/루브릭·예상 case ID와 semantic digest를 닫힌 계약으로 결합 | 이 계약에 scalar/임의 확장 필드를 끼워 넣지 않는다. 기존 해시·read 의미는 유지한다. |
 | [eosa read.v2](../../contracts/read.v2.schema.json) | 정해진 이진 사건 프로필에서만 측정·결손·진단·판독을 제공 | 사용자 정의 지표의 source claim이 자동으로 read나 수락 근거가 되지 않는다. |
-| [goppi 측정 프로필](https://github.com/ntts9990/goppi/blob/0335d892fb517183c5350a5c9b634fe555fdc1e5/docs/MEASUREMENT_PROFILES.md) | 두 구성의 쌍대 이진 결과를 stable로 측정하며 endpoint 실패와 infrastructure missing을 구분. scalar/e-value 실험 근거는 advisory | goppi의 stable 7 claim과 판정 효과를 eosa의 전역 기본지표로 복사하지 않는다. scalar를 이진 성공이나 stable pass로 승격하지 않는다. |
+| goppi 측정 프로필(Goppi 개발 커밋 `0335d89`의 `docs/MEASUREMENT_PROFILES.md`, 비공개 개발 저장소) | 두 구성의 쌍대 이진 결과를 stable로 측정하며 endpoint 실패와 infrastructure missing을 구분. scalar/e-value 실험 근거는 advisory | goppi의 stable 7 claim과 판정 효과를 eosa의 전역 기본지표로 복사하지 않는다. scalar를 이진 성공이나 stable pass로 승격하지 않는다. |
 | [기존 goppi baseline 투영](../../src/eosa/instrument/evidence/goppi_baseline.py) | 버전이 지정된 완료된 교환 파일에서 native event observation으로 투영 | 새로운 공통 런타임 대신 이 실제 교환 파일로 호환·결손 사례를 먼저 검증한다. |
 
 두 저장소의 구현 언어는 Python과 TypeScript다. 공유할 것은 실행 코드가 아니라
