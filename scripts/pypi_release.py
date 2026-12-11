@@ -193,7 +193,7 @@ class ReleasePlan:
     """How to bring the tag's GitHub Release, draft or public, to exactly the built files."""
 
     release_id: int | None
-    delete: tuple[int, ...]
+    delete: tuple[tuple[int, str], ...]
     upload: tuple[str, ...]
     latest: bool
 
@@ -201,7 +201,7 @@ class ReleasePlan:
         return json.dumps(
             {
                 "release_id": self.release_id,
-                "delete": list(self.delete),
+                "delete": [{"id": asset, "name": name} for asset, name in self.delete],
                 "upload": list(self.upload),
                 "latest": self.latest,
             }
@@ -253,15 +253,36 @@ def _asset_problem(asset: dict[str, object], assets_dir: Path) -> str | None:
     return None
 
 
+# Asset states GitHub documents for an upload that has not finished.
+UNFINISHED_STATES = frozenset({"open", "starter"})
+
+
+def _check_message(tag: str, problems: list[str], deleted: list[tuple[int, str]]) -> str:
+    if deleted:
+        removed = ", ".join(f"{name} (id {asset})" for asset, name in deleted)
+        done = f"this run deleted only unfinished uploads from the draft ({removed})"
+    else:
+        done = "nothing was deleted"
+    return f"Release {tag} needs a maintainer's check; {done}:\n" + "\n".join(
+        f"- {problem}" for problem in problems
+    )
+
+
 def release_plan(
-    packages: Iterable[Package], releases: bytes, tag: str, assets_dir: Path
+    packages: Iterable[Package],
+    releases: bytes,
+    tag: str,
+    assets_dir: Path,
+    deleted: tuple[tuple[int, str], ...] = (),
 ) -> ReleasePlan:
     """Plan the Release for `tag` from the repository's releases, drafts included.
 
     `assets_dir` holds the downloaded bytes of each finished asset, named by asset id. A
     finished asset is kept only when those bytes (and GitHub's digest, if it reports one)
-    equal the build. Only an unfinished upload on a draft is deleted and uploaded again;
-    anything else that disagrees stops the plan without deleting anything. The Release
+    equal the build. Only an asset in a documented unfinished state on a Release whose
+    `draft` is `true` is deleted and uploaded again; anything else that disagrees, an
+    unknown or missing state included, stops the plan and deletes nothing. `deleted` lists
+    the (id, name) of assets this run already deleted, for the message. The Release
     becomes latest unless a published Release of a higher version exists, so re-running
     an old tag does not demote the newest.
     """
@@ -278,28 +299,27 @@ def release_plan(
     release = _tag_release(entries, tag)
     if release is None:
         return ReleasePlan(None, (), tuple(sorted(local)), latest)
-    draft = bool(release.get("draft"))
+    draft = release.get("draft") is True
     attached: dict[str, str] = {}
-    delete: list[int] = []
+    delete: list[tuple[int, str]] = []
     problems: list[str] = []
     for asset in _assets(release):
         name = cast(str, asset["name"])
-        if asset.get("state") != "uploaded":
-            if draft:
-                delete.append(cast(int, asset["id"]))
+        state = asset.get("state")
+        if state == "uploaded":
+            if (problem := _asset_problem(asset, assets_dir)) is not None:
+                problems.append(problem)
             else:
-                problems.append(f"{name}: upload never finished on the published Release")
-        elif (problem := _asset_problem(asset, assets_dir)) is not None:
-            problems.append(problem)
+                attached[name] = sha256_file(assets_dir / str(asset["id"]))
+        elif state not in UNFINISHED_STATES:
+            problems.append(f"{name}: GitHub reports the unknown asset state {state!r}")
+        elif draft:
+            delete.append((cast(int, asset["id"]), name))
         else:
-            attached[name] = sha256_file(assets_dir / str(asset["id"]))
+            problems.append(f"{name}: upload never finished on the published Release")
     problems += compare(local, attached, "the release")
     if problems:
-        raise ReleaseError(
-            f"Release {tag} needs a maintainer's check; nothing was deleted:\n"
-            + "\n".join(f"- {problem}" for problem in problems),
-            check_by_hand=True,
-        )
+        raise ReleaseError(_check_message(tag, problems, list(deleted)), check_by_hand=True)
     upload = tuple(sorted(set(local) - set(attached)))
     return ReleasePlan(cast(int, release["id"]), tuple(delete), upload, latest)
 
@@ -378,6 +398,7 @@ class RunFacts:
     release_url: str = ""
     new_version: frozenset[str] = frozenset()
     check: frozenset[str] = frozenset()
+    release_deleted: int = 0
 
 
 RELEASE_JOBS = ("build", "publish", "publish-eosa", "release")
@@ -434,11 +455,18 @@ def outcome(facts: RunFacts) -> str:
         (job for job in RELEASE_JOBS if facts.results.get(job) in ("failure", "cancelled")), None
     )
     if stopped in facts.check:
+        done = (
+            f"This run deleted {facts.release_deleted} unfinished draft upload(s), named in "
+            "that job's summary, and nothing else"
+            if stopped == "release" and facts.release_deleted
+            else "Nothing was deleted"
+        )
         lines += [
             "",
-            f"Stopped at `{stopped}` ({facts.results[stopped]}). Nothing was deleted: a "
-            "maintainer must check the Release assets listed in that job's summary, then "
-            f"re-run only the failed jobs: `gh run rerun {facts.run_id} --failed`",
+            f"Stopped at `{stopped}` ({facts.results[stopped]}). {done}: a maintainer must "
+            "check the Release assets listed in that job's summary, then re-run only the "
+            "failed jobs within the 7-day artifact retention: "
+            f"`gh run rerun {facts.run_id} --failed`",
         ]
     elif stopped in facts.new_version:
         lines += [
@@ -484,6 +512,7 @@ def run_facts(environ: dict[str, str]) -> RunFacts:
             for job in RELEASE_JOBS
             if environ.get(f"CHECK_{job.upper().replace('-', '_')}") == "true"
         ),
+        release_deleted=int(environ.get("DELETED_RELEASE") or 0),
     )
 
 
@@ -492,6 +521,13 @@ def _packages(dist: Path, projects: Iterable[str]) -> tuple[Package, ...]:
     if len({package.version for package in packages}) != 1:
         raise ReleaseError("the built packages name different versions")
     return packages
+
+
+def _deleted(path: Path | None) -> tuple[tuple[int, str], ...]:
+    if path is None or not path.is_file():
+        return ()
+    rows = (line.split("\t", 1) for line in path.read_text(encoding="utf-8").splitlines() if line)
+    return tuple((int(asset), name) for asset, name in rows)
 
 
 def _write_summary(text: str) -> None:
@@ -548,7 +584,9 @@ def _run(args: argparse.Namespace) -> None:
     elif args.command == "verify":
         _verify(packages)
     elif args.command == "release-plan":
-        plan = release_plan(packages, args.releases.read_bytes(), args.tag, args.assets_dir)
+        plan = release_plan(
+            packages, args.releases.read_bytes(), args.tag, args.assets_dir, _deleted(args.deleted)
+        )
         print(plan.to_json())
     elif args.command == "hashes":
         sys.stdout.write(expected_hashes(packages))
@@ -590,6 +628,9 @@ def _parser() -> argparse.ArgumentParser:
             command.add_argument("--tag", required=True)
             command.add_argument(
                 "--assets-dir", type=Path, required=True, help="downloaded assets, by id"
+            )
+            command.add_argument(
+                "--deleted", type=Path, help="lines of `id<TAB>name` this run deleted"
             )
     return parser
 

@@ -118,13 +118,17 @@ gh run rerun <run-id> --failed
   approval again; `publish-eosa` does not.
 - **`release` failed.** The re-run checks PyPI again and continues the tag's
   Release, draft or public, instead of creating a second one. It downloads every
-  finished asset and keeps it when the downloaded bytes equal the build and match
-  GitHub's digest, if GitHub reports one. It deletes
-  an asset only when the Release is still a draft and that asset's upload never
-  finished, uploads what is missing, and then publishes the Release. A finished
-  asset with other bytes, one that cannot be downloaded, or an unfinished upload
-  on a public Release stops the job without deleting anything; the release
-  job's summary lists what to check. Fix it by hand on the Release, then re-run.
+  finished asset (`state` `uploaded`), trying each download a few times, and
+  keeps it when the downloaded bytes equal the build and match GitHub's digest,
+  if GitHub reports one. It deletes an asset only when the Release's `draft` is
+  `true`, read again just before the deletion, and the asset is in a documented
+  unfinished state (`open` or `starter`); it then uploads what is missing and
+  publishes the Release. A finished asset with other bytes, one that cannot be
+  downloaded, an unknown or missing state, or an unfinished upload on a public
+  Release stops the job without deleting it. The release job's summary lists
+  what to check and any unfinished draft uploads this run had already deleted,
+  by name and id. Fix it by hand on the Release, then re-run the failed jobs
+  within the 7-day artifact retention.
 - **PyPI holds other bytes, the tag names another version, or the tagged commit
   is not on `main`.** A re-run fails the same way, and the result block says so.
   Do not delete or overwrite files on PyPI; fix the cause through a PR and

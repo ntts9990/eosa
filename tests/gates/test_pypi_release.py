@@ -198,7 +198,7 @@ def test_release_plan_creates_resumes_or_rejects_the_tag_release(tmp_path: Path)
     )
     resumed = _plan_release(tmp_path, draft)
     assert resumed.release_id == draft["id"]
-    assert resumed.delete == (101,)
+    assert resumed.delete == ((101, CORE_SDIST),)
     assert resumed.upload == tuple(sorted([CORE_SDIST, *APP_FILES]))
     other = _release(tag, [_asset(100, CORE_WHEEL, b"other")], draft=True)
     _stops_without_deleting(tmp_path, other, f"{CORE_WHEEL} is on the release with sha256")
@@ -482,6 +482,63 @@ def test_cli_lists_what_a_maintainer_must_check_in_the_summary(
     )
     assert stopped.rstrip().endswith(
         "Stopped at `release` (failure). Nothing was deleted: a maintainer must check the "
-        "Release assets listed in that job's summary, then re-run only the failed jobs: "
-        "`gh run rerun 42 --failed`"
+        "Release assets listed in that job's summary, then re-run only the failed jobs "
+        "within the 7-day artifact retention: `gh run rerun 42 --failed`"
     )
+    after_deleting = release.outcome(
+        _facts(RESULT_RELEASE="failure", CHECK_RELEASE="true", DELETED_RELEASE="2")
+    )
+    assert (
+        "This run deleted 2 unfinished draft upload(s), named in that job's summary, and "
+        "nothing else: a maintainer must check" in after_deleting
+    )
+
+
+def test_unknown_or_missing_asset_states_stop_without_deleting(tmp_path: Path) -> None:
+    tag = f"v{VERSION}"
+    for state in (None, "Uploaded", "deleted"):
+        odd = _asset(101, CORE_SDIST, None, state="open", digest=None)
+        odd["state"] = state
+        _stops_without_deleting(
+            tmp_path, _release(tag, [odd], draft=True), f"unknown asset state {state!r}"
+        )
+    missing = _asset(101, CORE_SDIST, None, state="open", digest=None)
+    del missing["state"]
+    _stops_without_deleting(
+        tmp_path, _release(tag, [missing], draft=True), "unknown asset state None"
+    )
+    # Both documented unfinished states are deleted on a draft.
+    for state in ("open", "starter"):
+        unfinished = _asset(101, CORE_SDIST, None, state=state, digest=None)
+        plan = _plan_release(tmp_path, _release(tag, [unfinished], draft=True))
+        assert plan.delete == ((101, CORE_SDIST),)
+    # Only a boolean `true` marks a draft; anything else is treated as published.
+    unfinished = _asset(101, CORE_SDIST, None, state="open", digest=None)
+    _stops_without_deleting(
+        tmp_path, _release(tag, [unfinished], draft="true"), "upload never finished"
+    )
+
+
+def test_published_release_keeps_matching_bytes_and_stops_on_others(tmp_path: Path) -> None:
+    tag = f"v{VERSION}"
+    same = _plan_release(tmp_path, _release(tag, [_asset(100, CORE_WHEEL, b"eosa_core wheel")]))
+    assert same.delete == () and CORE_WHEEL not in same.upload
+    other = _release(tag, [_asset(100, CORE_WHEEL, b"other", digest=None)])
+    _stops_without_deleting(tmp_path, other, f"{CORE_WHEEL} is on the release with sha256")
+
+
+def test_a_stop_after_deleting_names_what_this_run_deleted(tmp_path: Path) -> None:
+    dist = tmp_path / "dist" if (tmp_path / "dist").exists() else _dist(tmp_path)
+    packages = [release.select_package(dist, project) for project in release.PROJECTS]
+    entry = {**_release(f"v{VERSION}", []), "draft": True}
+    entry["assets"] = [{"id": 102, "name": CORE_SDIST, "state": "uploaded", "digest": None}]
+    pages = json.dumps([[entry]]).encode()
+    (tmp_path / "102").write_bytes(b"other")
+    with pytest.raises(release.ReleaseError) as caught:
+        release.release_plan(packages, pages, f"v{VERSION}", tmp_path, ((101, CORE_SDIST),))
+    assert caught.value.check_by_hand
+    assert str(caught.value).startswith(
+        f"Release v{VERSION} needs a maintainer's check; this run deleted only unfinished "
+        f"uploads from the draft ({CORE_SDIST} (id 101)):\n- {CORE_SDIST} is on the release"
+    )
+    assert "nothing was deleted" not in str(caught.value)

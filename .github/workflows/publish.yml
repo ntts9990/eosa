@@ -233,6 +233,7 @@ jobs:
       url: ${{ steps.release.outputs.url }}
       new_version: ${{ steps.verify.outputs.new_version }}
       check: ${{ steps.release.outputs.check }}
+      deleted: ${{ steps.release.outputs.deleted }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -252,11 +253,26 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
+          DOWNLOAD_RETRY_SECONDS: "10"
         run: |
           release=(uv run --no-project --python 3.12 python scripts/pypi_release.py)
           releases="$RUNNER_TEMP/releases.json"
           plan="$RUNNER_TEMP/release-plan.json"
           assets="$RUNNER_TEMP/release-assets"
+          # `id<TAB>name` of each asset this run deletes, for the summary if it later stops.
+          deleted="$RUNNER_TEMP/deleted-assets.tsv"
+          : > "$deleted"
+          download() {
+            # A just-uploaded asset can fail to download for a moment, so try a few times.
+            for attempt in 1 2 3; do
+              if gh api -H "Accept: application/octet-stream" \
+                "repos/$GITHUB_REPOSITORY/releases/assets/$1" > "$assets/$1"; then
+                return 0
+              fi
+              rm -f "$assets/$1"
+              if test "$attempt" -lt 3; then sleep "$DOWNLOAD_RETRY_SECONDS"; fi
+            done
+          }
           refresh_plan() {
             # Drafts are listed too, so an interrupted create is finished, not duplicated.
             gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$releases"
@@ -265,13 +281,9 @@ jobs:
             rm -rf "$assets"
             mkdir -p "$assets"
             "${release[@]}" release-downloads --tag "$RELEASE_TAG" --releases "$releases" |
-              while IFS= read -r asset; do
-                gh api -H "Accept: application/octet-stream" \
-                  "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > "$assets/$asset" ||
-                  rm -f "$assets/$asset"
-              done
+              while IFS= read -r asset; do download "$asset" || true; done
             "${release[@]}" release-plan --dist dist --tag "$RELEASE_TAG" --releases "$releases" \
-              --assets-dir "$assets" > "$plan"
+              --assets-dir "$assets" --deleted "$deleted" > "$plan"
           }
           refresh_plan
           if test "$(jq -r .release_id "$plan")" = null; then
@@ -281,10 +293,20 @@ jobs:
             refresh_plan
           fi
           id="$(jq -r .release_id "$plan")"
-          # Only unfinished uploads on a draft are deleted, then uploaded again.
-          jq -r '.delete[]' "$plan" | while IFS= read -r asset; do
-            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$asset"
-          done
+          # Only unfinished uploads on a draft are deleted, then uploaded again. The Release is
+          # read again first, and nothing is deleted unless it is still a draft.
+          jq -r '.delete[] | "\(.id)\t\(.name)"' "$plan" |
+            while IFS=$'\t' read -r asset name; do
+              if test "$(gh api "repos/$GITHUB_REPOSITORY/releases/$id" --jq .draft)" != true; then
+                echo "Release $RELEASE_TAG is no longer a draft; $name (id $asset) was not deleted." |
+                  tee -a "$GITHUB_STEP_SUMMARY" >&2
+                exit 1
+              fi
+              gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$asset"
+              printf '%s\t%s\n' "$asset" "$name" >> "$deleted"
+              # Written after every deletion, so a later stop still reports what was deleted.
+              echo "deleted=$(wc -l < "$deleted" | tr -d ' ')" >> "$GITHUB_OUTPUT"
+            done
           jq -r '.upload[]' "$plan" | while IFS= read -r name; do
             gh release upload "$RELEASE_TAG" "dist/$name" --repo "$GITHUB_REPOSITORY"
           done
@@ -324,4 +346,5 @@ jobs:
           NEW_VERSION_PUBLISH_EOSA: ${{ needs.publish-eosa.outputs.new_version }}
           NEW_VERSION_RELEASE: ${{ needs.release.outputs.new_version }}
           CHECK_RELEASE: ${{ needs.release.outputs.check }}
+          DELETED_RELEASE: ${{ needs.release.outputs.deleted }}
         run: uv run --no-project --python 3.12 python scripts/pypi_release.py outcome >> "$GITHUB_STEP_SUMMARY"
