@@ -12,36 +12,45 @@ on:
 permissions:
   contents: read
 
+# One group per tag (or dry-run ref): a run waiting for approval is never cancelled or
+# held back by another tag's run.
 concurrency:
-  group: ${{ github.event_name == 'push' && 'pypi-publish' || format('pypi-dry-run-{0}', github.ref) }}
+  group: pypi-${{ github.event_name == 'push' && 'release' || 'dry-run' }}-${{ github.ref }}
   cancel-in-progress: false
+
+# `shell: bash` runs with -eo pipefail, so a failing command before `| tee` fails its step.
+defaults:
+  run:
+    shell: bash
 
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      new_version: ${{ steps.on-main.outputs.new_version || steps.tag.outputs.new_version || steps.registry.outputs.new_version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - name: Start the run summary with where the run came from
+        run: python3 scripts/pypi_release.py identity >> "$GITHUB_STEP_SUMMARY"
       - name: Require a tag on main
+        id: on-main
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_SHA: ${{ github.sha }}
         run: |
-          # "behind" or "identical": the tagged commit is already part of main.
           status="$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$RELEASE_SHA" --jq .status)"
-          case "$status" in
-            behind | identical) ;;
-            *) echo "tagged commit $RELEASE_SHA is not on main ($status)" >&2; exit 1 ;;
-          esac
+          python3 scripts/pypi_release.py on-main --status "$status" --commit "$RELEASE_SHA"
       - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
         with:
           # Matches the pinned uv_build backend so release archives use one build engine.
           version: "0.12.5"
       - run: uv python install 3.12
       - name: Require the tag to name the package version and its changelog
+        id: tag
         if: github.event_name == 'push'
         env:
           RELEASE_TAG: ${{ github.ref_name }}
@@ -52,8 +61,8 @@ jobs:
         run: echo "SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)" >> "$GITHUB_ENV"
       - name: Build registry distributions without workspace sources
         run: uv build --all-packages --no-sources
-      - name: Start the run summary with what a maintainer passes on
-        run: uv run --no-project --python 3.12 python scripts/pypi_release.py handoff --dist dist >> "$GITHUB_STEP_SUMMARY"
+      - name: Add the expected SHA-256 of each file to the run summary
+        run: uv run --no-project --python 3.12 python scripts/pypi_release.py hashes --dist dist >> "$GITHUB_STEP_SUMMARY"
       - name: Validate the exact distributions to publish
         run: |
           uv run --frozen --no-sync python - <<'PY'
@@ -103,6 +112,7 @@ jobs:
       - name: Smoke the exact distributions to publish outside the checkout
         run: uv run --frozen --no-sync python scripts/smoke_wheels.py --dist dist
       - name: Check PyPI for files of this version
+        id: registry
         env:
           DRY_RUN: ${{ github.event_name != 'push' }}
         run: |
@@ -133,6 +143,7 @@ jobs:
     environment: pypi
     outputs:
       upload: ${{ steps.plan.outputs.upload }}
+      new_version: ${{ steps.plan.outputs.new_version || steps.verify.outputs.new_version }}
     permissions:
       contents: read
       id-token: write
@@ -164,6 +175,7 @@ jobs:
           test "${wheels[0]%-py3-none-any.whl}" = "${sdists[0]%.tar.gz}"
           uv publish --no-config --trusted-publishing always --check-url https://pypi.org/simple/ "${wheels[0]}" "${sdists[0]}"
       - name: Require PyPI to serve the built eosa-core files
+        id: verify
         run: uv run --no-project --python 3.12 python scripts/pypi_release.py verify --dist dist --project eosa-core
 
   publish-eosa:
@@ -174,6 +186,7 @@ jobs:
     environment: pypi-eosa
     outputs:
       upload: ${{ steps.plan.outputs.upload }}
+      new_version: ${{ steps.plan.outputs.new_version || steps.verify.outputs.new_version }}
     permissions:
       contents: read
       id-token: write
@@ -205,6 +218,7 @@ jobs:
           test "${wheels[0]%-py3-none-any.whl}" = "${sdists[0]%.tar.gz}"
           uv publish --no-config --trusted-publishing always --check-url https://pypi.org/simple/ "${wheels[0]}" "${sdists[0]}"
       - name: Require PyPI to serve the built eosa files
+        id: verify
         run: uv run --no-project --python 3.12 python scripts/pypi_release.py verify --dist dist --project eosa
 
   # The Release appears only after both packages are on PyPI with the built bytes.
@@ -217,6 +231,7 @@ jobs:
       contents: write
     outputs:
       url: ${{ steps.release.outputs.url }}
+      new_version: ${{ steps.verify.outputs.new_version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -229,6 +244,7 @@ jobs:
         with:
           version: "0.12.5"
       - name: Require PyPI to serve every built file
+        id: verify
         run: uv run --no-project --python 3.12 python scripts/pypi_release.py verify --dist dist
       - name: Publish the GitHub Release with the built files
         id: release
@@ -237,21 +253,35 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           release=(uv run --no-project --python 3.12 python scripts/pypi_release.py)
-          "${release[@]}" notes --dist dist > "$RUNNER_TEMP/notes.md"
-          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" > "$RUNNER_TEMP/release.json"; then
-            # A re-run: attach only what is missing; differing assets fail the step.
-            missing="$("${release[@]}" release-assets --dist dist --release "$RUNNER_TEMP/release.json")"
-            while IFS= read -r name; do
-              if test -n "$name"; then
-                gh release upload "$RELEASE_TAG" "dist/$name" --repo "$GITHUB_REPOSITORY"
-              fi
-            done <<< "$missing"
-            gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease=false --latest
-          else
-            gh release create "$RELEASE_TAG" dist/*.whl dist/*.tar.gz --repo "$GITHUB_REPOSITORY" \
-              --verify-tag --latest --title "eosa ${RELEASE_TAG#v}" --notes-file "$RUNNER_TEMP/notes.md"
+          releases="$RUNNER_TEMP/releases.json"
+          plan="$RUNNER_TEMP/release-plan.json"
+          refresh_plan() {
+            # Drafts are listed too, so an interrupted create is finished, not duplicated.
+            gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$releases"
+            "${release[@]}" release-plan --dist dist --tag "$RELEASE_TAG" --releases "$releases" > "$plan"
+          }
+          refresh_plan
+          if test "$(jq -r .release_id "$plan")" = null; then
+            "${release[@]}" notes --dist dist > "$RUNNER_TEMP/notes.md"
+            gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+              --title "eosa ${RELEASE_TAG#v}" --notes-file "$RUNNER_TEMP/notes.md"
+            refresh_plan
           fi
-          echo "url=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json url --jq .url)" >> "$GITHUB_OUTPUT"
+          id="$(jq -r .release_id "$plan")"
+          # Assets without a digest are interrupted uploads: delete them and upload again.
+          jq -r '.delete[]' "$plan" | while IFS= read -r asset; do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$asset"
+          done
+          jq -r '.upload[]' "$plan" | while IFS= read -r name; do
+            gh release upload "$RELEASE_TAG" "dist/$name" --repo "$GITHUB_REPOSITORY"
+          done
+          # Publish only when every built file is attached with its digest.
+          refresh_plan
+          test "$(jq '.delete + .upload | length' "$plan")" -eq 0
+          # Stay below a published Release of a higher version when re-running an old tag.
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -F draft=false -F prerelease=false \
+            -f make_latest="$(jq -r .latest "$plan")" --jq .html_url > "$RUNNER_TEMP/url"
+          echo "url=$(cat "$RUNNER_TEMP/url")" >> "$GITHUB_OUTPUT"
 
   # Every run ends with one result block: what each job did, the Release link, and,
   # after a failure, where the run stopped and how to re-run only the failed jobs.
@@ -276,4 +306,8 @@ jobs:
           UPLOAD_PUBLISH: ${{ needs.publish.outputs.upload }}
           UPLOAD_PUBLISH_EOSA: ${{ needs.publish-eosa.outputs.upload }}
           RELEASE_URL: ${{ needs.release.outputs.url }}
+          NEW_VERSION_BUILD: ${{ needs.build.outputs.new_version }}
+          NEW_VERSION_PUBLISH: ${{ needs.publish.outputs.new_version }}
+          NEW_VERSION_PUBLISH_EOSA: ${{ needs.publish-eosa.outputs.new_version }}
+          NEW_VERSION_RELEASE: ${{ needs.release.outputs.new_version }}
         run: uv run --no-project --python 3.12 python scripts/pypi_release.py outcome >> "$GITHUB_STEP_SUMMARY"

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import urllib.error
+from email.message import Message
 from pathlib import Path
 
 import pytest
@@ -114,30 +116,68 @@ def test_verify_waits_for_the_upload_then_compares_downloaded_bytes(tmp_path: Pa
     assert sleeps == [release.VERIFY_DELAY_SECONDS] * 2  # No wait after the last attempt.
 
 
-def test_release_assets_lists_missing_files_and_rejects_others(tmp_path: Path) -> None:
-    dist = _dist(tmp_path)
+def _release(tag: str, assets: dict[str, str | None], **fields: object) -> dict[str, object]:
+    entries = [
+        {"id": 100 + i, "name": name, "digest": digest, "state": "uploaded" if digest else "open"}
+        for i, (name, digest) in enumerate(assets.items())
+    ]
+    return {
+        "id": 7,
+        "tag_name": tag,
+        "draft": False,
+        "prerelease": False,
+        "assets": entries,
+        **fields,
+    }
+
+
+def _plan_release(tmp_path: Path, *releases: dict[str, object]) -> release.ReleasePlan:
+    dist = tmp_path / "dist" if (tmp_path / "dist").exists() else _dist(tmp_path)
     packages = [release.select_package(dist, project) for project in release.PROJECTS]
+    # `gh api --paginate --slurp` wraps each page in a list.
+    pages = json.dumps([list(releases[:1]), list(releases[1:])]).encode()
+    return release.release_plan(packages, pages, f"v{VERSION}")
 
-    def document(assets: dict[str, str | None]) -> bytes:
-        entries = [{"name": name, "digest": digest} for name, digest in assets.items()]
-        return json.dumps({"assets": entries}).encode()
 
+def test_release_plan_creates_resumes_or_rejects_the_tag_release(tmp_path: Path) -> None:
+    tag = f"v{VERSION}"
     core_wheel = f"eosa_core-{VERSION}-py3-none-any.whl"
     digest = f"sha256:{_sha(b'eosa_core wheel')}"
-    missing = release.missing_release_assets(packages, document({core_wheel: digest}))
-    assert missing == sorted(
-        [
-            f"eosa_core-{VERSION}.tar.gz",
-            f"eosa-{VERSION}-py3-none-any.whl",
-            f"eosa-{VERSION}.tar.gz",
-        ]
+    others = [f"eosa-{VERSION}-py3-none-any.whl", f"eosa-{VERSION}.tar.gz"]
+    fresh = _plan_release(tmp_path)
+    assert fresh == release.ReleasePlan(
+        None, (), tuple(sorted([core_wheel, *others, f"eosa_core-{VERSION}.tar.gz"])), True
     )
+    # An interrupted create left a draft: resume it, and re-upload the asset with no digest.
+    draft = _release(tag, {core_wheel: digest, f"eosa_core-{VERSION}.tar.gz": None}, draft=True)
+    resumed = _plan_release(tmp_path, draft)
+    assert resumed.release_id == draft["id"]
+    assert resumed.delete == (101,)
+    assert resumed.upload == tuple(sorted([f"eosa_core-{VERSION}.tar.gz", *others]))
     with pytest.raises(release.ReleaseError, match="on the release with sha256 0"):
-        release.missing_release_assets(packages, document({core_wheel: "sha256:0"}))
+        _plan_release(tmp_path, _release(tag, {core_wheel: "sha256:0"}))
     with pytest.raises(release.ReleaseError, match="notes.txt is on the release but was not"):
-        release.missing_release_assets(packages, document({"notes.txt": "sha256:0"}))
-    with pytest.raises(release.ReleaseError, match="no sha256 digest"):
-        release.missing_release_assets(packages, document({core_wheel: None}))
+        _plan_release(tmp_path, _release(tag, {"notes.txt": "sha256:0"}))
+    with pytest.raises(release.ReleaseError, match="2 releases use tag"):
+        _plan_release(tmp_path, draft, _release(tag, {}, draft=True))
+
+
+def test_release_plan_never_demotes_a_newer_published_release(tmp_path: Path) -> None:
+    newer = _release("v1.10.0", {})
+    assert not _plan_release(tmp_path, newer).latest
+    # Drafts, prereleases and older versions of the series do not count.
+    assert _plan_release(tmp_path, {**newer, "draft": True}).latest
+    assert _plan_release(tmp_path, {**newer, "prerelease": True}).latest
+    assert _plan_release(tmp_path, _release("v1.2.2", {}), _release("nightly", {})).latest
+
+
+def test_tagged_commit_must_already_be_on_main() -> None:
+    for status in ("behind", "identical"):
+        release.require_on_main(status, "abc")
+    for status in ("ahead", "diverged", ""):
+        with pytest.raises(release.ReleaseError, match="not on main") as caught:
+            release.require_on_main(status, "abc")
+        assert caught.value.new_version
 
 
 def _checkout(tmp_path: Path, core: str = VERSION, changelog: str = "") -> Path:
@@ -191,7 +231,8 @@ def test_cli_plan_writes_the_step_output_and_previews_a_stop(
     out = capsys.readouterr().out
     assert f"eosa-core {VERSION}: upload\n" in out
     assert f"eosa {VERSION}: stop (" in out
-    assert output.read_text() == "upload=true\n"  # Only a single-package plan sets it.
+    # The strict eosa plan asked for a new version; the preview added nothing.
+    assert output.read_text() == "upload=true\nnew_version=true\n"
 
 
 def _facts(**results: str) -> release.RunFacts:
@@ -207,15 +248,17 @@ def _facts(**results: str) -> release.RunFacts:
     return release.run_facts(environ)
 
 
-def test_handoff_names_the_tag_commit_run_and_expected_bytes(tmp_path: Path) -> None:
-    dist = _dist(tmp_path)
-    packages = [release.select_package(dist, project) for project in release.PROJECTS]
-    text = release.handoff(packages, _facts())
+def test_summary_names_the_tag_commit_run_and_expected_bytes(tmp_path: Path) -> None:
+    text = release.identity(_facts())
     assert text.startswith(f"## eosa release v{VERSION}\n")
     assert "- Repository: `owner/eosa`" in text and "- Commit: `abc123`" in text
     assert "- Run: https://github.com/owner/eosa/actions/runs/42" in text
+    dist = _dist(tmp_path)
+    hashes = release.expected_hashes(
+        release.select_package(dist, project) for project in release.PROJECTS
+    )
     for name, data in {**_built(dist, "eosa-core"), **_built(dist, "eosa")}.items():
-        assert f"| `{name}` | `{_sha(data)}` |" in text
+        assert f"| `{name}` | `{_sha(data)}` |" in hashes
 
 
 def test_outcome_reports_uploads_skips_the_release_and_where_it_stopped() -> None:
@@ -248,3 +291,74 @@ def test_outcome_reports_uploads_skips_the_release_and_where_it_stopped() -> Non
         release.run_facts({"GITHUB_EVENT_NAME": "workflow_dispatch", "RESULT_BUILD": "success"})
     )
     assert dry == "## Result\n\nDry run: no approval, upload or Release.\n- build: success\n"
+
+
+def test_outcome_after_an_early_build_failure_points_to_a_rerun_or_a_new_version() -> None:
+    early = release.outcome(
+        _facts(
+            RESULT_BUILD="failure",
+            RESULT_PUBLISH="skipped",
+            RESULT_PUBLISH_EOSA="skipped",
+            RESULT_RELEASE="skipped",
+        )
+    )
+    assert "| build | failure |" in early
+    assert "| eosa-core | not run |" in early and "| eosa | not run |" in early
+    assert "| GitHub Release | not created |" in early
+    assert early.rstrip().endswith("`gh run rerun 42 --failed`")
+    # A wrong tag, a commit off main or other bytes on PyPI fail the same way every time.
+    final = release.outcome(_facts(RESULT_BUILD="failure", NEW_VERSION_BUILD="true"))
+    assert "gh run rerun" not in final
+    assert final.rstrip().endswith(
+        "Stopped at `build` (failure). A re-run would fail the same way: fix the cause "
+        "through a PR and release a new version with a new tag."
+    )
+
+
+def test_verify_rejects_a_file_only_the_registry_has(tmp_path: Path) -> None:
+    dist = _dist(tmp_path)
+    core = release.select_package(dist, "eosa-core")
+    extra = {**_built(dist, "eosa-core"), f"eosa_core-{VERSION}-py3-none-manylinux.whl": b"x"}
+    with pytest.raises(
+        release.ReleaseError, match="manylinux.whl is on the registry but"
+    ) as caught:
+        release.verify(core, _registry(extra).get)
+    assert caught.value.new_version
+    # Only missing after every attempt: possibly late, so a re-run may still pass.
+    with pytest.raises(release.ReleaseError) as late:
+        release.verify(core, _registry({}).get, attempts=1)
+    assert not late.value.new_version
+
+
+def test_cli_reports_registry_outages_without_a_traceback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    dist = _dist(tmp_path)
+    output = tmp_path / "github-output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    failures: list[Exception] = [
+        urllib.error.HTTPError("https://pypi.example/json", 503, "unavailable", Message(), None),
+        urllib.error.URLError("no route to host"),
+    ]
+
+    def urlopen(*args: object, **kwargs: object) -> object:
+        raise failures.pop(0)
+
+    monkeypatch.setattr(release.urllib.request, "urlopen", urlopen)
+    for expected in ("HTTP Error 503", "no route to host"):
+        assert release.main(["verify", "--dist", str(dist), "--project", "eosa"]) == 1
+        assert expected in capsys.readouterr().err
+    # An outage is worth a re-run, so it never asks for a new version.
+    assert not output.exists()
+
+
+def test_cli_marks_a_registry_mismatch_as_needing_a_new_version(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dist = _dist(tmp_path)
+    output = tmp_path / "github-output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    other = _registry({name: b"other" for name in _built(dist, "eosa")})
+    monkeypatch.setattr(release, "fetch_url", other.get)
+    assert release.main(["plan", "--dist", str(dist), "--project", "eosa"]) == 1
+    assert output.read_text() == "new_version=true\n"

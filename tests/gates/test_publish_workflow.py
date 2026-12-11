@@ -1,7 +1,9 @@
 """Every tagged release publishes the lockstep core, then the app, then the GitHub Release."""
 
+import json
 import os
 import subprocess
+import sys
 import tomllib
 from pathlib import Path
 from typing import Any, cast
@@ -100,11 +102,23 @@ def test_release_jobs_run_only_for_a_tag_in_order() -> None:
     verify_all, publication = cast(list[dict[str, Any]], release["steps"])[-2:]
     assert verify_all["run"] == f"{SCRIPT} verify --dist dist"
     assert "if" not in publication
-    assert "release-assets --dist dist" in publication["run"]
-    assert "--verify-tag --latest" in publication["run"]
+    assert "release-plan --dist dist" in publication["run"]
+    assert "--draft --verify-tag" in publication["run"]
     # Each job hands its result to the closing report, which runs after any outcome.
-    assert core["outputs"] == app["outputs"] == {"upload": "${{ steps.plan.outputs.upload }}"}
-    assert release["outputs"] == {"url": "${{ steps.release.outputs.url }}"}
+    assert (
+        core["outputs"]
+        == app["outputs"]
+        == {
+            "upload": "${{ steps.plan.outputs.upload }}",
+            "new_version": (
+                "${{ steps.plan.outputs.new_version || steps.verify.outputs.new_version }}"
+            ),
+        }
+    )
+    assert release["outputs"] == {
+        "url": "${{ steps.release.outputs.url }}",
+        "new_version": "${{ steps.verify.outputs.new_version }}",
+    }
     report = jobs["report"]
     assert report["needs"] == ["build", "publish", "publish-eosa", "release"]
     assert report["if"] == "always()"
@@ -112,16 +126,45 @@ def test_release_jobs_run_only_for_a_tag_in_order() -> None:
     (summary,) = [step for step in report["steps"] if "run" in step]
     assert summary["run"] == f'{SCRIPT} outcome >> "$GITHUB_STEP_SUMMARY"'
     for job in report["needs"]:
-        variable = "RESULT_" + job.upper().replace("-", "_")
-        assert summary["env"][variable] == f"${{{{ needs.{job}.result }}}}"
+        suffix = job.upper().replace("-", "_")
+        assert summary["env"][f"RESULT_{suffix}"] == f"${{{{ needs.{job}.result }}}}"
+        # A failure a re-run would repeat reaches the report as the job's new_version output.
+        assert (
+            summary["env"][f"NEW_VERSION_{suffix}"] == f"${{{{ needs.{job}.outputs.new_version }}}}"
+        )
+        assert "new_version" in jobs[job]["outputs"]
 
 
-def test_build_summary_starts_with_the_handoff() -> None:
+def test_build_summary_starts_with_where_the_run_came_from() -> None:
     steps = cast(list[dict[str, Any]], _workflow("publish.yml")["jobs"]["build"]["steps"])
     summaries = [step for step in steps if "GITHUB_STEP_SUMMARY" in step.get("run", "")]
-    assert summaries[0]["run"] == f'{SCRIPT} handoff --dist dist >> "$GITHUB_STEP_SUMMARY"'
+    # Written right after checkout, before anything that can fail, without the hashes.
+    assert steps.index(summaries[0]) == 1
+    assert summaries[0]["run"] == (
+        'python3 scripts/pypi_release.py identity >> "$GITHUB_STEP_SUMMARY"'
+    )
     build = next(step for step in steps if step.get("run", "").startswith("uv build"))
-    assert steps.index(summaries[0]) == steps.index(build) + 1
+    hashes = steps[steps.index(build) + 1]
+    assert hashes["run"] == f'{SCRIPT} hashes --dist dist >> "$GITHUB_STEP_SUMMARY"'
+
+
+def test_every_run_step_fails_on_any_failing_command_in_a_pipe() -> None:
+    workflow = _workflow("publish.yml")
+    # GitHub's implicit shell is `bash -e {0}`; an explicit `bash` adds `-o pipefail`.
+    assert workflow["defaults"] == {"run": {"shell": "bash"}}
+    piped = 0
+    for job in workflow["jobs"].values():
+        assert "defaults" not in job
+        for step in cast(list[dict[str, Any]], job["steps"]):
+            assert step.get("shell", "bash") == "bash"
+            piped += " | " in step.get("run", "")
+    assert piped  # The registry check and release notes pipe into `tee`.
+
+
+def test_runs_wait_per_tag_instead_of_cancelling_each_other() -> None:
+    concurrency = _workflow("publish.yml")["concurrency"]
+    assert concurrency["cancel-in-progress"] == "false"
+    assert concurrency["group"].endswith("-${{ github.ref }}")
 
 
 def test_release_jobs_select_only_their_own_package(tmp_path: Path) -> None:
@@ -180,3 +223,140 @@ def test_app_requires_the_core_of_its_own_version() -> None:
     assert core["version"] == app["version"]
     major, minor, patch = (int(part) for part in app["version"].split("."))
     assert f"eosa-core>={app['version']},<{major}.{minor}.{patch + 1}" in app["dependencies"]
+
+
+# Stands in for `gh` in the release step: a repository's releases kept in a JSON file.
+FAKE_GH = """
+import hashlib, json, os, sys
+from pathlib import Path
+
+state_path = Path(os.environ["FAKE_GH_STATE"])
+state = json.loads(state_path.read_text())
+args = sys.argv[1:]
+releases = state["releases"]
+
+
+def by_tag(tag):
+    (found,) = [entry for entry in releases if entry["tag_name"] == tag]
+    return found
+
+
+def new_id():
+    state["next_id"] += 1
+    return state["next_id"]
+
+
+code = 0
+if args[:3] == ["api", "--paginate", "--slurp"]:
+    print(json.dumps([releases]))
+elif args[:2] == ["release", "create"] and "--draft" in args:
+    releases.append(
+        {"id": new_id(), "tag_name": args[2], "draft": True, "prerelease": False, "assets": []}
+    )
+elif args[:3] == ["api", "-X", "DELETE"]:
+    asset = int(args[3].rsplit("/", 1)[1])
+    for entry in releases:
+        entry["assets"] = [item for item in entry["assets"] if item["id"] != asset]
+elif args[:2] == ["release", "upload"]:
+    path = Path(args[3])
+    asset = {"id": new_id(), "name": path.name, "state": "uploaded"}
+    if state["fail_uploads"]:
+        state["fail_uploads"] -= 1
+        asset.update(state="open", digest=None)
+        code = 1
+    else:
+        asset["digest"] = "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
+    by_tag(args[2])["assets"].append(asset)
+elif args[:3] == ["api", "-X", "PATCH"]:
+    release_id = int(args[3].rsplit("/", 1)[1])
+    (entry,) = [entry for entry in releases if entry["id"] == release_id]
+    assert args[4:10] == ["-F", "draft=false", "-F", "prerelease=false", "-f", args[9]]
+    entry["draft"] = False
+    state["make_latest"] = args[9].split("=", 1)[1]
+    print(f"https://github.example/releases/{entry['tag_name']}")
+else:
+    code = 2
+state_path.write_text(json.dumps(state))
+sys.exit(code)
+"""
+# Stands in for `uv run --no-project --python 3.12 python ...`.
+FAKE_UV = """
+import os, sys
+args = sys.argv[1:]
+os.execv(sys.executable, [sys.executable, *args[args.index("python") + 1:]])
+"""
+
+
+def test_release_step_creates_resumes_and_keeps_the_newest_release_latest(
+    tmp_path: Path,
+) -> None:
+    jobs = _workflow("publish.yml")["jobs"]
+    (step,) = [step for step in jobs["release"]["steps"] if step.get("id") == "release"]
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
+    tag = f"v{version}"
+    work = tmp_path / "work"
+    (work / "dist").mkdir(parents=True)
+    (work / "scripts").symlink_to(ROOT / "scripts")
+    for name in ("eosa_core", "eosa"):
+        (work / "dist" / f"{name}-{version}-py3-none-any.whl").write_bytes(f"{name} w".encode())
+        (work / "dist" / f"{name}-{version}.tar.gz").write_bytes(f"{name} s".encode())
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for name, body in (("gh", FAKE_GH), ("uv", FAKE_UV)):
+        (bin_dir / name).write_text(f"#!{sys.executable}\n{body}")
+        (bin_dir / name).chmod(0o755)
+    state_path = tmp_path / "state.json"
+    temp = tmp_path / "runner-temp"
+    temp.mkdir()
+
+    def run(releases: list[Any] | None = None, fail_uploads: int = 0) -> int:
+        saved: dict[str, Any] = json.loads(state_path.read_text()) if state_path.exists() else {}
+        saved.update(fail_uploads=fail_uploads, next_id=saved.get("next_id", 0))
+        saved["releases"] = releases if releases is not None else saved.get("releases", [])
+        state_path.write_text(json.dumps(saved))
+        env = {
+            "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+            "FAKE_GH_STATE": str(state_path),
+            "RELEASE_TAG": tag,
+            "GITHUB_REPOSITORY": "owner/eosa",
+            "RUNNER_TEMP": str(temp),
+            "GITHUB_OUTPUT": str(tmp_path / "output"),
+        }
+        result = subprocess.run(
+            ["bash", "-eo", "pipefail", "-c", step["run"]],
+            cwd=work,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        return result.returncode
+
+    def state() -> dict[str, Any]:
+        return cast(dict[str, Any], json.loads(state_path.read_text()))
+
+    built = {path.name for path in (work / "dist").iterdir()}
+    # An upload fails partway: the run fails and leaves a draft with an unfinished asset.
+    assert run(releases=[], fail_uploads=1) != 0
+    (draft,) = state()["releases"]
+    assert draft["draft"] and [asset["digest"] for asset in draft["assets"]] == [None]
+    # The re-run finishes that draft instead of creating a second one, then publishes it.
+    assert run() == 0
+    (published,) = state()["releases"]
+    assert not published["draft"] and state()["make_latest"] == "true"
+    assert {asset["name"] for asset in published["assets"]} == built
+    assert all(asset["digest"] for asset in published["assets"])
+    assert (
+        (tmp_path / "output").read_text().endswith(f"url=https://github.example/releases/{tag}\n")
+    )
+    # Re-running an old tag after a higher version was published keeps the newer one latest.
+    newer: dict[str, Any] = {
+        "id": 99,
+        "tag_name": "v999.0.0",
+        "draft": False,
+        "prerelease": False,
+        "assets": [],
+    }
+    assert run(releases=[published, newer]) == 0
+    assert state()["make_latest"] == "false"
+    assert [entry["tag_name"] for entry in state()["releases"]] == [tag, "v999.0.0"]

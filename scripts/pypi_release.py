@@ -2,7 +2,8 @@
 
 The publish workflow calls this script between its jobs. It reads public PyPI and the
 GitHub release JSON it is given, never uploads anything itself, and exits non-zero
-whenever the registry holds bytes other than the ones the build produced.
+whenever the registry holds bytes other than the ones the build produced. A failure that
+a re-run would only repeat sets the step output `new_version=true`.
 """
 
 from __future__ import annotations
@@ -36,7 +37,15 @@ Fetch = Callable[[str], bytes | None]
 
 
 class ReleaseError(Exception):
-    """The registry, release or checkout disagrees with the built archives."""
+    """The registry, release or checkout disagrees with the built archives.
+
+    `new_version` marks a failure that re-running cannot change, such as a tag that names
+    another version or registry files with other bytes: only a new version fixes it.
+    """
+
+    def __init__(self, message: str, *, new_version: bool = False) -> None:
+        super().__init__(message)
+        self.new_version = new_version
 
 
 @dataclass(frozen=True)
@@ -116,7 +125,7 @@ def decide(local: dict[str, str], registry: dict[str, str] | None) -> Action:
         return "upload"
     problems = compare(local, registry)
     if problems:
-        raise ReleaseError("; ".join(problems))
+        raise ReleaseError("; ".join(problems), new_version=True)
     return "skip" if set(local) <= set(registry) else "upload"
 
 
@@ -160,32 +169,89 @@ def verify(
         if attempt + 1 < attempts:
             # A new upload can take a moment to appear in the JSON API.
             sleep(VERIFY_DELAY_SECONDS)
-    problems = compare(local, {name: digest for name, (digest, _) in files.items()})
-    problems.extend(f"{name} is not on the registry" for name in sorted(set(local) - set(files)))
+    differing = compare(local, {name: digest for name, (digest, _) in files.items()})
     for name in sorted(set(local) & set(files)):
         body = fetch(files[name][1])
         actual = None if body is None else hashlib.sha256(body).hexdigest()
         if actual != local[name]:
-            problems.append(f"{name} downloaded with sha256 {actual}, built {local[name]}")
-    if problems:
-        raise ReleaseError(f"{package.project} {package.version}: " + "; ".join(problems))
+            differing.append(f"{name} downloaded with sha256 {actual}, built {local[name]}")
+    # A file that has not appeared yet may still appear; other bytes stay other bytes.
+    missing = [f"{name} is not on the registry" for name in sorted(set(local) - set(files))]
+    if differing or missing:
+        raise ReleaseError(
+            f"{package.project} {package.version}: " + "; ".join(differing + missing),
+            new_version=bool(differing),
+        )
 
 
-def missing_release_assets(packages: Iterable[Package], release: bytes) -> list[str]:
-    """Return built files the GitHub release lacks; fail if it holds anything else."""
+@dataclass(frozen=True)
+class ReleasePlan:
+    """How to bring the tag's GitHub Release, draft or public, to exactly the built files."""
+
+    release_id: int | None
+    delete: tuple[int, ...]
+    upload: tuple[str, ...]
+    latest: bool
+
+    def to_json(self) -> str:
+        return json.dumps(
+            {
+                "release_id": self.release_id,
+                "delete": list(self.delete),
+                "upload": list(self.upload),
+                "latest": self.latest,
+            }
+        )
+
+
+def _version_key(tag: str) -> tuple[int, ...] | None:
+    match = re.fullmatch(r"v(\d+(?:\.\d+)*)", tag)
+    return None if match is None else tuple(int(part) for part in match.group(1).split("."))
+
+
+def _release_entries(document: object) -> list[dict[str, object]]:
+    # `gh api --paginate --slurp` returns one list per page.
+    pages = cast(list[object], document)
+    if pages and all(isinstance(page, list) for page in pages):
+        return [entry for page in cast(list[list[dict[str, object]]], pages) for entry in page]
+    return cast(list[dict[str, object]], pages)
+
+
+def release_plan(packages: Iterable[Package], releases: bytes, tag: str) -> ReleasePlan:
+    """Plan the Release for `tag` from the repository's releases, drafts included.
+
+    An asset without a sha256 digest is an interrupted upload: delete it and upload again.
+    A complete asset with other bytes fails. The Release becomes latest unless a published
+    Release of a higher version exists, so re-running an old tag does not demote the newest.
+    """
     local = {name: digest for package in packages for name, digest in package.digests().items()}
-    assets = cast(list[dict[str, object]], cast(dict[str, object], json.loads(release))["assets"])
+    entries = _release_entries(json.loads(releases))
+    published = [
+        version
+        for entry in entries
+        if not entry.get("draft") and not entry.get("prerelease")
+        if (version := _version_key(cast(str, entry["tag_name"]))) is not None
+    ]
+    key = _version_key(tag)
+    latest = key is not None and all(version <= key for version in published)
+    matching = [entry for entry in entries if entry["tag_name"] == tag]
+    if len(matching) > 1:
+        raise ReleaseError(f"{len(matching)} releases use tag {tag}; delete the extra drafts")
+    if not matching:
+        return ReleasePlan(None, (), tuple(sorted(local)), latest)
     attached: dict[str, str] = {}
-    for asset in assets:
+    delete: list[int] = []
+    for asset in cast(list[dict[str, object]], matching[0]["assets"]):
         digest = asset.get("digest")
-        name = cast(str, asset["name"])
-        if not isinstance(digest, str) or not digest.startswith("sha256:"):
-            raise ReleaseError(f"release asset {name} has no sha256 digest to compare")
-        attached[name] = digest.removeprefix("sha256:")
+        if asset.get("state") != "uploaded" or not isinstance(digest, str):
+            delete.append(cast(int, asset["id"]))
+        else:
+            attached[cast(str, asset["name"])] = digest.removeprefix("sha256:")
     problems = compare(local, attached, "the release")
     if problems:
-        raise ReleaseError("; ".join(problems))
-    return sorted(set(local) - set(attached))
+        raise ReleaseError("; ".join(problems) + "; remove those assets from the Release")
+    upload = tuple(sorted(set(local) - set(attached)))
+    return ReleasePlan(cast(int, matching[0]["id"]), tuple(delete), upload, latest)
 
 
 def project_versions(root: Path) -> dict[str, str]:
@@ -212,12 +278,23 @@ def check_tag(root: Path, tag: str) -> str:
     """Require `tag` to name the lockstep version and the changelog to describe it."""
     versions = project_versions(root)
     if len(set(versions.values())) != 1:
-        raise ReleaseError(f"package versions differ: {versions}")
+        raise ReleaseError(f"package versions differ: {versions}", new_version=True)
     version = versions["eosa"]
     if tag != f"v{version}":
-        raise ReleaseError(f"tag {tag} does not name the package version {version}")
-    changelog_section((root / "CHANGELOG.md").read_text(encoding="utf-8"), version)
+        raise ReleaseError(
+            f"tag {tag} does not name the package version {version}", new_version=True
+        )
+    try:
+        changelog_section((root / "CHANGELOG.md").read_text(encoding="utf-8"), version)
+    except ReleaseError as error:
+        raise ReleaseError(str(error), new_version=True) from error
     return version
+
+
+def require_on_main(status: str, commit: str) -> None:
+    """Accept the GitHub compare status of main...commit only when main contains the commit."""
+    if status not in ("behind", "identical"):
+        raise ReleaseError(f"tagged commit {commit} is not on main ({status})", new_version=True)
 
 
 def release_notes(root: Path, packages: Iterable[Package]) -> str:
@@ -249,14 +326,15 @@ class RunFacts:
     results: dict[str, str]
     uploads: dict[str, str]
     release_url: str = ""
+    new_version: frozenset[str] = frozenset()
 
 
 RELEASE_JOBS = ("build", "publish", "publish-eosa", "release")
 JOB_PROJECT = {"publish": "eosa-core", "publish-eosa": "eosa"}
 
 
-def handoff(packages: Iterable[Package], facts: RunFacts) -> str:
-    """The block a maintainer passes on after pushing a tag: where, what, expected bytes."""
+def identity(facts: RunFacts) -> str:
+    """Where the run came from, written first so it stays even if the build fails."""
     title = f"eosa release {facts.tag}" if facts.release else "eosa dry run"
     lines = [
         f"## {title}",
@@ -265,10 +343,13 @@ def handoff(packages: Iterable[Package], facts: RunFacts) -> str:
         f"- Tag: `{facts.tag}`" if facts.release else f"- Ref: `{facts.tag}`",
         f"- Commit: `{facts.commit}`",
         f"- Run: {facts.run_url}",
-        "",
-        "| File | Expected SHA-256 |",
-        "| --- | --- |",
     ]
+    return "\n".join(lines) + "\n"
+
+
+def expected_hashes(packages: Iterable[Package]) -> str:
+    """The SHA-256 of every built file, for a maintainer to compare with PyPI and the Release."""
+    lines = ["", "| File | Expected SHA-256 |", "| --- | --- |"]
     for package in packages:
         lines += [f"| `{archive.name}` | `{archive.sha256}` |" for archive in package.archives]
     return "\n".join(lines) + "\n"
@@ -301,7 +382,13 @@ def outcome(facts: RunFacts) -> str:
     stopped = next(
         (job for job in RELEASE_JOBS if facts.results.get(job) in ("failure", "cancelled")), None
     )
-    if stopped is not None:
+    if stopped in facts.new_version:
+        lines += [
+            "",
+            f"Stopped at `{stopped}` ({facts.results[stopped]}). A re-run would fail the same "
+            "way: fix the cause through a PR and release a new version with a new tag.",
+        ]
+    elif stopped is not None:
         lines += [
             "",
             f"Stopped at `{stopped}` ({facts.results[stopped]}). Re-run only the failed jobs "
@@ -329,6 +416,11 @@ def run_facts(environ: dict[str, str]) -> RunFacts:
             job: environ.get(f"UPLOAD_{job.upper().replace('-', '_')}", "") for job in JOB_PROJECT
         },
         release_url=environ.get("RELEASE_URL", ""),
+        new_version=frozenset(
+            job
+            for job in RELEASE_JOBS
+            if environ.get(f"NEW_VERSION_{job.upper().replace('-', '_')}") == "true"
+        ),
     )
 
 
@@ -369,34 +461,42 @@ def _run(args: argparse.Namespace) -> None:
     if args.command == "check-tag":
         print(check_tag(ROOT, args.tag))
         return
-    if args.command == "outcome":
-        sys.stdout.write(outcome(run_facts(dict(os.environ))))
+    if args.command == "on-main":
+        require_on_main(args.status, args.commit)
+        return
+    if args.command in ("identity", "outcome"):
+        facts = run_facts(dict(os.environ))
+        sys.stdout.write(identity(facts) if args.command == "identity" else outcome(facts))
         return
     packages = _packages(args.dist, args.project or PROJECTS)
     if args.command == "plan":
         _plan(packages, args.preview)
     elif args.command == "verify":
         _verify(packages)
-    elif args.command == "release-assets":
-        print("\n".join(missing_release_assets(packages, args.release.read_bytes())))
-    elif args.command == "handoff":
-        sys.stdout.write(handoff(packages, run_facts(dict(os.environ))))
+    elif args.command == "release-plan":
+        print(release_plan(packages, args.releases.read_bytes(), args.tag).to_json())
+    elif args.command == "hashes":
+        sys.stdout.write(expected_hashes(packages))
     else:
         sys.stdout.write(release_notes(ROOT, packages))
 
 
-def main(argv: list[str] | None = None) -> int:
+def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     tag = commands.add_parser("check-tag", help="require the tag to name this version")
     tag.add_argument("--tag", required=True)
+    on_main = commands.add_parser("on-main", help="require main to contain the tagged commit")
+    on_main.add_argument("--status", required=True, help="GitHub compare status of main...commit")
+    on_main.add_argument("--commit", required=True)
+    commands.add_parser("identity", help="print the run's repository, tag, commit and link")
     commands.add_parser("outcome", help="print each release job's result from the environment")
     for name, text in (
         ("plan", "print upload or skip for each package; fail on differing registry files"),
         ("verify", "require PyPI to serve exactly the built files"),
-        ("release-assets", "print built files missing from a GitHub release JSON"),
+        ("release-plan", "print how to bring the tag's GitHub Release to the built files"),
         ("notes", "print GitHub release notes for the built files"),
-        ("handoff", "print the run's tag, commit and expected SHA-256 of each file"),
+        ("hashes", "print the expected SHA-256 of each built file"),
     ):
         command = commands.add_parser(name, help=text)
         command.add_argument("--dist", type=Path, required=True)
@@ -405,12 +505,26 @@ def main(argv: list[str] | None = None) -> int:
             command.add_argument(
                 "--preview", action="store_true", help="report a stop instead of failing"
             )
-        if name == "release-assets":
-            command.add_argument("--release", type=Path, required=True)
+        if name == "release-plan":
+            command.add_argument("--releases", type=Path, required=True)
+            command.add_argument("--tag", required=True)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
     try:
-        _run(parser.parse_args(argv))
+        _run(args)
     except ReleaseError as error:
+        if error.new_version:
+            _write_output("new_version", "true")
         print(f"pypi_release: {error}", file=sys.stderr)
+        return 1
+    except urllib.error.URLError as error:
+        # An HTTP error other than 404, or no answer: worth a re-run.
+        print(
+            f"pypi_release: cannot read {getattr(error, 'url', 'PyPI')}: {error}", file=sys.stderr
+        )
         return 1
     return 0
 

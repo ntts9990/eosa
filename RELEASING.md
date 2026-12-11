@@ -28,18 +28,26 @@ build ──▶ publish: eosa-core ──▶ publish-eosa: eosa ──▶ releas
   build artifact, then download the files back from PyPI and require their SHA-256
   to equal the built archives. If PyPI already serves exactly those bytes, the job
   skips the upload and only checks them; if PyPI holds other bytes, it fails.
-- `release` checks all four files on PyPI again, then creates the public GitHub
-  Release for the tag, marked latest, with the changelog section, a SHA-256 table,
-  and the four archives attached. If any hash differs, no Release is created.
+- `release` checks all four files on PyPI again, then creates the GitHub Release
+  for the tag as a draft with the changelog section and a SHA-256 table, attaches
+  the four archives, and makes it public once every attached file has its digest.
+  It is marked latest unless a Release of a higher version is already public. If
+  any hash differs, no Release is published.
+
+Every step runs under `bash -eo pipefail`, so a check that pipes its output into
+the run summary still fails its step. Each tag runs in its own concurrency group:
+a run waiting for approval is not cancelled by another tag's run.
 
 ### Run summary
 
 The run's summary page starts with the block the maintainer who pushed the tag
-passes on: repository, tag, commit, run link, and the expected SHA-256 of each
-of the four files. It ends with a result block: for each package, whether it was
-published or skipped because PyPI already held the same bytes, and that PyPI's
-SHA-256 matches the build; the GitHub Release link; and, if the run failed, the
-job where it stopped and the command that re-runs only the failed jobs.
+passes on: repository, tag, commit and run link, written before anything else can
+fail, then the expected SHA-256 of each of the four files once they are built. It
+ends with a result block: for each package, whether it was published or skipped
+because PyPI already held the same bytes, and that PyPI's SHA-256 matches the
+build; the GitHub Release link; and, if the run failed, the job where it stopped
+with either the command that re-runs only the failed jobs or, when a re-run would
+fail the same way, the note that a new version is needed.
 
 `eosa` requires `eosa-core` of its own version, so the two packages share one
 version and every release publishes both. Checking that the published version
@@ -48,9 +56,9 @@ installs and runs is outside this workflow.
 ### Dry run
 
 Running **Publish PyPI** manually (`gh workflow run publish.yml --ref <branch>`)
-is a dry run from any branch. It needs no tag, runs only `build`, and reports in
-the job summary whether each package would upload, skip, or stop, plus the
-release notes. It never asks for an approval, uploads, or creates a Release.
+is a dry run from any branch. It needs no tag, runs only `build` and the closing
+report, and shows in the summary whether each package would upload, skip, or
+stop, plus the release notes. It never asks for an approval, uploads, or creates a Release.
 
 ## One-time setup
 
@@ -71,11 +79,14 @@ per project, so renaming either requires registering the publisher again.
      the one approval per release.
    - `pypi-eosa`: no reviewers, on purpose, so the app follows the core.
    - In both, set deployment branches and tags to **Selected branches and tags**
-     with the tag rule `v*`. A tag-triggered run deploys from the tag, so a
-     `main`-only branch rule makes the publish jobs fail.
-3. **Tag protection**: a tag ruleset targeting `v*` that restricts creation,
-   update and deletion to maintainers, so only a maintainer can start a release
-   and a published tag cannot move.
+     with only the tag rule `v*`, and remove any branch rule such as `main`. The
+     workflow runs its publish jobs only for tags, and a tag-triggered run
+     deploys from the tag.
+3. **Tag protection (required)**: a tag ruleset targeting `v*` that restricts
+   creation, update and deletion to maintainers. `pypi-eosa` has no reviewer, so
+   without this rule anyone who can push a tag could tag a commit with a changed
+   workflow and publish `eosa` without the `pypi` approval. The rule also keeps a
+   published tag from moving.
 
 Only the two publish jobs receive OIDC permission, and only `release` can write
 to the repository; no stored PyPI token is used.
@@ -104,17 +115,21 @@ gh run rerun <run-id> --failed
 - **A publish job failed.** The re-run uploads only what PyPI lacks and skips files
   already there with the same bytes. Re-running `publish` asks for the `pypi`
   approval again; `publish-eosa` does not.
-- **`release` failed.** The re-run checks PyPI again and creates the Release, or
-  attaches only the missing assets to a Release that already exists. An existing
-  asset with different bytes fails the job.
-- **A hash differs.** PyPI or the Release holds bytes other than the build. Do not
-  delete or overwrite them; investigate, then publish a new version.
+- **`release` failed.** The re-run checks PyPI again and continues the tag's
+  Release, draft or public, instead of creating a second one: it deletes assets
+  whose upload did not finish, attaches what is missing, and then publishes it.
+  A complete asset with different bytes fails the job; remove that asset from
+  the Release and re-run.
+- **PyPI holds other bytes, the tag names another version, or the tagged commit
+  is not on `main`.** A re-run fails the same way, and the result block says so.
+  Do not delete or overwrite files on PyPI; fix the cause through a PR and
+  release a new version with a new tag.
 
 After the 7-day retention, the failed jobs can no longer download the archives.
-`gh run rerun <run-id>` (all jobs) then rebuilds from the tag. Builds are
-reproducible from the commit timestamp, so identical bytes are skipped and the
-run completes; if they differ, `build` stops before anything is uploaded and a new
-version is needed.
+`gh run rerun <run-id>` (all jobs) then rebuilds from the tag; GitHub allows
+re-runs only within 30 days of the original run. Builds are reproducible from the
+commit timestamp, so identical bytes are skipped and the run completes; if they
+differ, `build` stops before anything is uploaded and a new version is needed.
 
 ## References
 
