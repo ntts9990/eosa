@@ -118,6 +118,8 @@ def test_release_jobs_run_only_for_a_tag_in_order() -> None:
     assert release["outputs"] == {
         "url": "${{ steps.release.outputs.url }}",
         "new_version": "${{ steps.verify.outputs.new_version }}",
+        "check": "${{ steps.release.outputs.check }}",
+        "deleted": "${{ steps.release.outputs.deleted }}",
     }
     report = jobs["report"]
     assert report["needs"] == ["build", "publish", "publish-eosa", "release"]
@@ -133,6 +135,9 @@ def test_release_jobs_run_only_for_a_tag_in_order() -> None:
             summary["env"][f"NEW_VERSION_{suffix}"] == f"${{{{ needs.{job}.outputs.new_version }}}}"
         )
         assert "new_version" in jobs[job]["outputs"]
+    # Release assets a maintainer must check reach the report as the release job's output.
+    assert summary["env"]["CHECK_RELEASE"] == "${{ needs.release.outputs.check }}"
+    assert summary["env"]["DELETED_RELEASE"] == "${{ needs.release.outputs.deleted }}"
 
 
 def test_build_summary_starts_with_where_the_run_came_from() -> None:
@@ -246,30 +251,51 @@ def new_id():
     return state["next_id"]
 
 
+def asset_id():
+    return int(args[3].rsplit("/", 1)[1])
+
+
 code = 0
 if args[:3] == ["api", "--paginate", "--slurp"]:
     print(json.dumps([releases]))
+elif args[:3] == ["api", "-H", "Accept: application/octet-stream"]:
+    found = [a for entry in releases for a in entry["assets"] if a["id"] == asset_id()]
+    flaky = state["flaky"].get(str(asset_id()), 0)
+    if flaky:
+        state["flaky"][str(asset_id())] = flaky - 1
+        code = 1
+    elif asset_id() in state["unreadable"] or not found:
+        code = 1
+    else:
+        sys.stdout.buffer.write(bytes.fromhex(found[0]["data"]))
+elif len(args) == 4 and args[0] == "api" and args[2:] == ["--jq", ".draft"]:
+    release_id = int(args[1].rsplit("/", 1)[1])
+    (entry,) = [entry for entry in releases if entry["id"] == release_id]
+    # A maintainer may publish the draft between the listing and a deletion.
+    print(json.dumps(entry["draft"] and not state["published_on_read"]))
 elif args[:2] == ["release", "create"] and "--draft" in args:
     releases.append(
         {"id": new_id(), "tag_name": args[2], "draft": True, "prerelease": False, "assets": []}
     )
 elif args[:3] == ["api", "-X", "DELETE"]:
-    asset = int(args[3].rsplit("/", 1)[1])
+    state["deleted"].append(asset_id())
     for entry in releases:
-        entry["assets"] = [item for item in entry["assets"] if item["id"] != asset]
+        entry["assets"] = [item for item in entry["assets"] if item["id"] != asset_id()]
 elif args[:2] == ["release", "upload"]:
     path = Path(args[3])
-    asset = {"id": new_id(), "name": path.name, "state": "uploaded"}
-    if state["fail_uploads"]:
+    data = b"corrupt" if state["corrupt_uploads"] else path.read_bytes()
+    asset = {"id": new_id(), "name": path.name, "state": "uploaded", "data": data.hex()}
+    if state["corrupt_uploads"]:
+        asset["digest"] = None
+    elif state["fail_uploads"]:
         state["fail_uploads"] -= 1
         asset.update(state="open", digest=None)
         code = 1
     else:
-        asset["digest"] = "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
+        asset["digest"] = "sha256:" + hashlib.sha256(data).hexdigest()
     by_tag(args[2])["assets"].append(asset)
 elif args[:3] == ["api", "-X", "PATCH"]:
-    release_id = int(args[3].rsplit("/", 1)[1])
-    (entry,) = [entry for entry in releases if entry["id"] == release_id]
+    (entry,) = [entry for entry in releases if entry["id"] == asset_id()]
     assert args[4:10] == ["-F", "draft=false", "-F", "prerelease=false", "-f", args[9]]
     entry["draft"] = False
     state["make_latest"] = args[9].split("=", 1)[1]
@@ -287,44 +313,79 @@ os.execv(sys.executable, [sys.executable, *args[args.index("python") + 1:]])
 """
 
 
-def test_release_step_creates_resumes_and_keeps_the_newest_release_latest(
-    tmp_path: Path,
-) -> None:
-    jobs = _workflow("publish.yml")["jobs"]
-    (step,) = [step for step in jobs["release"]["steps"] if step.get("id") == "release"]
-    version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
-    tag = f"v{version}"
-    work = tmp_path / "work"
-    (work / "dist").mkdir(parents=True)
-    (work / "scripts").symlink_to(ROOT / "scripts")
-    for name in ("eosa_core", "eosa"):
-        (work / "dist" / f"{name}-{version}-py3-none-any.whl").write_bytes(f"{name} w".encode())
-        (work / "dist" / f"{name}-{version}.tar.gz").write_bytes(f"{name} s".encode())
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir()
-    for name, body in (("gh", FAKE_GH), ("uv", FAKE_UV)):
-        (bin_dir / name).write_text(f"#!{sys.executable}\n{body}")
-        (bin_dir / name).chmod(0o755)
-    state_path = tmp_path / "state.json"
-    temp = tmp_path / "runner-temp"
-    temp.mkdir()
+class _ReleaseStep:
+    """Runs the workflow's Release step against the fake `gh`, one run per call."""
 
-    def run(releases: list[Any] | None = None, fail_uploads: int = 0) -> int:
-        saved: dict[str, Any] = json.loads(state_path.read_text()) if state_path.exists() else {}
-        saved.update(fail_uploads=fail_uploads, next_id=saved.get("next_id", 0))
+    def __init__(self, tmp_path: Path) -> None:
+        jobs = _workflow("publish.yml")["jobs"]
+        (step,) = [step for step in jobs["release"]["steps"] if step.get("id") == "release"]
+        self.script = cast(str, step["run"])
+        version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
+        self.tag = f"v{version}"
+        self.root = tmp_path
+        self.work = tmp_path / "work"
+        (self.work / "dist").mkdir(parents=True)
+        (self.work / "scripts").symlink_to(ROOT / "scripts")
+        self.built: dict[str, bytes] = {}
+        for name in ("eosa_core", "eosa"):
+            for suffix, label in (("-py3-none-any.whl", "w"), (".tar.gz", "s")):
+                data = f"{name} {label}".encode()
+                (self.work / "dist" / f"{name}-{version}{suffix}").write_bytes(data)
+                self.built[f"{name}-{version}{suffix}"] = data
+        self.bin = tmp_path / "bin"
+        self.bin.mkdir()
+        for name, body in (("gh", FAKE_GH), ("uv", FAKE_UV)):
+            (self.bin / name).write_text(f"#!{sys.executable}\n{body}")
+            (self.bin / name).chmod(0o755)
+        self.state_path = tmp_path / "state.json"
+        (tmp_path / "runner-temp").mkdir()
+
+    def asset(
+        self, asset_id: int, name: str, data: bytes, *, state: str = "uploaded"
+    ) -> dict[str, Any]:
+        """A finished asset that GitHub lists without a digest, holding `data`."""
+        return {"id": asset_id, "name": name, "state": state, "digest": None, "data": data.hex()}
+
+    def release(self, assets: list[dict[str, Any]], *, draft: bool) -> dict[str, Any]:
+        return {
+            "id": 7,
+            "tag_name": self.tag,
+            "draft": draft,
+            "prerelease": False,
+            "assets": assets,
+        }
+
+    def run(
+        self,
+        releases: list[Any] | None = None,
+        fail_uploads: int = 0,
+        unreadable: tuple[int, ...] = (),
+        **faults: Any,
+    ) -> int:
+        saved: dict[str, Any] = (
+            json.loads(self.state_path.read_text()) if self.state_path.exists() else {}
+        )
+        saved.update(fail_uploads=fail_uploads, unreadable=list(unreadable), deleted=[])
+        saved.update(flaky={}, corrupt_uploads=False, published_on_read=False)
+        saved.update(faults)
+        saved.setdefault("next_id", 100)  # Above the ids the tests give their own assets.
         saved["releases"] = releases if releases is not None else saved.get("releases", [])
-        state_path.write_text(json.dumps(saved))
+        self.state_path.write_text(json.dumps(saved))
+        for name in ("output", "summary"):
+            (self.root / name).unlink(missing_ok=True)
         env = {
-            "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
-            "FAKE_GH_STATE": str(state_path),
-            "RELEASE_TAG": tag,
+            "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}",
+            "FAKE_GH_STATE": str(self.state_path),
+            "RELEASE_TAG": self.tag,
             "GITHUB_REPOSITORY": "owner/eosa",
-            "RUNNER_TEMP": str(temp),
-            "GITHUB_OUTPUT": str(tmp_path / "output"),
+            "RUNNER_TEMP": str(self.root / "runner-temp"),
+            "GITHUB_OUTPUT": str(self.root / "output"),
+            "GITHUB_STEP_SUMMARY": str(self.root / "summary"),
+            "DOWNLOAD_RETRY_SECONDS": "0",
         }
         result = subprocess.run(
-            ["bash", "-eo", "pipefail", "-c", step["run"]],
-            cwd=work,
+            ["bash", "-eo", "pipefail", "-c", self.script],
+            cwd=self.work,
             env=env,
             capture_output=True,
             text=True,
@@ -332,23 +393,32 @@ def test_release_step_creates_resumes_and_keeps_the_newest_release_latest(
         )
         return result.returncode
 
-    def state() -> dict[str, Any]:
-        return cast(dict[str, Any], json.loads(state_path.read_text()))
+    def state(self) -> dict[str, Any]:
+        return cast(dict[str, Any], json.loads(self.state_path.read_text()))
 
-    built = {path.name for path in (work / "dist").iterdir()}
+    def text(self, name: str) -> str:
+        path = self.root / name
+        return path.read_text() if path.exists() else ""
+
+
+def test_release_step_creates_resumes_and_keeps_the_newest_release_latest(
+    tmp_path: Path,
+) -> None:
+    step = _ReleaseStep(tmp_path)
     # An upload fails partway: the run fails and leaves a draft with an unfinished asset.
-    assert run(releases=[], fail_uploads=1) != 0
-    (draft,) = state()["releases"]
-    assert draft["draft"] and [asset["digest"] for asset in draft["assets"]] == [None]
-    # The re-run finishes that draft instead of creating a second one, then publishes it.
-    assert run() == 0
-    (published,) = state()["releases"]
-    assert not published["draft"] and state()["make_latest"] == "true"
-    assert {asset["name"] for asset in published["assets"]} == built
+    assert step.run(releases=[], fail_uploads=1) != 0
+    (draft,) = step.state()["releases"]
+    assert draft["draft"] and [asset["state"] for asset in draft["assets"]] == ["open"]
+    unfinished = draft["assets"][0]["id"]
+    # The re-run deletes only that unfinished upload on the draft, uploads it again, and
+    # publishes the same Release instead of creating a second one.
+    assert step.run() == 0
+    assert step.state()["deleted"] == [unfinished]
+    (published,) = step.state()["releases"]
+    assert not published["draft"] and step.state()["make_latest"] == "true"
+    assert {asset["name"] for asset in published["assets"]} == set(step.built)
     assert all(asset["digest"] for asset in published["assets"])
-    assert (
-        (tmp_path / "output").read_text().endswith(f"url=https://github.example/releases/{tag}\n")
-    )
+    assert step.text("output").endswith(f"url=https://github.example/releases/{step.tag}\n")
     # Re-running an old tag after a higher version was published keeps the newer one latest.
     newer: dict[str, Any] = {
         "id": 99,
@@ -357,6 +427,88 @@ def test_release_step_creates_resumes_and_keeps_the_newest_release_latest(
         "prerelease": False,
         "assets": [],
     }
-    assert run(releases=[published, newer]) == 0
-    assert state()["make_latest"] == "false"
-    assert [entry["tag_name"] for entry in state()["releases"]] == [tag, "v999.0.0"]
+    assert step.run(releases=[published, newer]) == 0
+    assert step.state()["make_latest"] == "false" and step.state()["deleted"] == []
+    assert [entry["tag_name"] for entry in step.state()["releases"]] == [step.tag, "v999.0.0"]
+
+
+def test_release_step_keeps_finished_assets_by_their_bytes_and_never_deletes_them(
+    tmp_path: Path,
+) -> None:
+    step = _ReleaseStep(tmp_path)
+    first, data = next(iter(step.built.items()))
+    # Finished without a digest, but the downloaded bytes match: kept and published.
+    assert step.run(releases=[step.release([step.asset(1, first, data)], draft=True)]) == 0
+    assert step.state()["deleted"] == []
+    (published,) = step.state()["releases"]
+    assert [asset["id"] for asset in published["assets"]].count(1) == 1
+    assert not published["draft"]
+
+    def stops(releases: list[Any], reason: str, unreadable: tuple[int, ...] = ()) -> None:
+        assert step.run(releases=releases, unreadable=unreadable) != 0
+        assert step.state()["deleted"] == []
+        assert all(entry["draft"] == releases[0]["draft"] for entry in step.state()["releases"])
+        assert step.text("output") == "check=true\n"
+        summary = step.text("summary")
+        assert summary.startswith("### What to check\n") and reason in summary
+
+    # Finished without a digest and with other bytes: stop, delete nothing.
+    other = [step.release([step.asset(1, first, b"other")], draft=True)]
+    stops(other, f"{first} is on the release with sha256")
+    # Finished but not downloadable: stop, delete nothing.
+    stops([step.release([step.asset(1, first, data)], draft=True)], "could not be downloaded", (1,))
+    # An unfinished upload on a published Release: stop, delete nothing.
+    unfinished = step.asset(1, first, b"", state="open")
+    stops([step.release([unfinished], draft=False)], "upload never finished on the published")
+
+
+def test_release_step_retries_downloads_and_handles_published_releases(tmp_path: Path) -> None:
+    step = _ReleaseStep(tmp_path)
+    first, data = next(iter(step.built.items()))
+    # A just-uploaded asset that fails to download twice is still read and kept.
+    flaky = [step.release([step.asset(1, first, data)], draft=True)]
+    assert step.run(releases=flaky, flaky={"1": 2}) == 0
+    assert step.state()["deleted"] == []
+    # A published Release whose finished assets hold the built bytes is kept as it is.
+    complete = [step.asset(i, name, body) for i, (name, body) in enumerate(step.built.items())]
+    assert step.run(releases=[step.release(complete, draft=False)]) == 0
+    assert step.state()["deleted"] == []
+    (entry,) = step.state()["releases"]
+    assert [asset["id"] for asset in entry["assets"]] == [0, 1, 2, 3]
+    # A published Release with a finished asset of other bytes stops, deleting nothing.
+    changed = [step.asset(1, first, b"other")]
+    assert step.run(releases=[step.release(changed, draft=False)]) != 0
+    assert step.state()["deleted"] == [] and step.text("output") == "check=true\n"
+
+
+def test_release_step_reports_what_it_deleted_when_it_stops_later(tmp_path: Path) -> None:
+    step = _ReleaseStep(tmp_path)
+    first = next(iter(step.built))
+    unfinished = [step.asset(1, first, b"", state="open")]
+    # The unfinished draft upload is deleted, but every new upload comes back with other
+    # bytes: the run stops and names the asset it deleted.
+    assert step.run(releases=[step.release(unfinished, draft=True)], corrupt_uploads=True) != 0
+    assert step.state()["deleted"] == [1]
+    assert step.text("output") == "deleted=1\ncheck=true\n"
+    assert f"this run deleted only unfinished uploads from the draft ({first} (id 1))" in step.text(
+        "summary"
+    )
+
+
+def test_release_step_deletes_nothing_once_the_draft_is_published(tmp_path: Path) -> None:
+    step = _ReleaseStep(tmp_path)
+    first = next(iter(step.built))
+    unfinished = [step.asset(1, first, b"", state="open")]
+    # Listed as a draft, but published by the time it is read again before the deletion.
+    assert step.run(releases=[step.release(unfinished, draft=True)], published_on_read=True) != 0
+    assert step.state()["deleted"] == []
+    assert f"{first} (id 1) was not deleted" in step.text("summary")
+
+
+def test_release_step_stops_on_an_unknown_asset_state(tmp_path: Path) -> None:
+    step = _ReleaseStep(tmp_path)
+    first = next(iter(step.built))
+    odd = [step.asset(1, first, b"", state="Uploaded")]
+    assert step.run(releases=[step.release(odd, draft=True)]) != 0
+    assert step.state()["deleted"] == []
+    assert "unknown asset state 'Uploaded'" in step.text("summary")
