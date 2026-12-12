@@ -38,6 +38,7 @@
             "PLANNED_SLOT_INVENTORY_MISSING",
             "PRIMARY_COHORT_INCOMPLETE",
             "INSUFFICIENT_PRIMARY_CASES",
+            "ASSUMPTIONS_DECLARED_FALSE",
             "ASSUMPTIONS_NOT_DECLARED"
           ]
         }
@@ -165,6 +166,19 @@
               "type": "boolean"
             }
           }
+        },
+        "declared_false": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "type": "string",
+            "enum": [
+              "fixed_sample",
+              "independent_units",
+              "sign_flip_invariance"
+            ]
+          },
+          "uniqueItems": true
         },
         "verified": {
           "const": false
@@ -919,6 +933,55 @@
               },
               "bootstrap_method": {
                 "type": "null"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "const": "ASSUMPTIONS_DECLARED_FALSE"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "assumptions": {
+            "required": [
+              "declared_false"
+            ],
+            "properties": {
+              "declared_false": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "const": "measured"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "assumptions": {
+            "properties": {
+              "declared_false": {
+                "maxItems": 0
               }
             }
           }

@@ -1148,7 +1148,12 @@ uv run --frozen --no-sync eosa pair-binary \
 
 `paired_binary_evidence.v1` reports the primary repeat-zero paired estimate,
 interval and sign-flip p-value only when the primary cohort is complete, at least
-two cases exist, and the required assumptions are explicitly declared. Those
+two cases exist, and the required assumptions are explicitly declared to hold.
+The policy must declare all three assumptions; leaving one out is `INVALID_INPUT`.
+Declaring one `false` yields `not_measured` with `ASSUMPTIONS_DECLARED_FALSE`,
+and `assumptions.declared_false` names each such assumption (empty when all hold).
+Reports from 0.0.2 and earlier used `ASSUMPTIONS_NOT_DECLARED` for that case and
+lack `declared_false`; both remain valid in the schema. Those
 assumptions and source identities are not independently verified. Additional
 repeats have separate accounting and do not increase the primary sample size.
 An observed zero remains an outcome; infrastructure or verifier absence remains

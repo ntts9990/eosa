@@ -110,6 +110,44 @@ def test_complete_cohort_reports_descriptive_evidence_with_no_approval(
     validator.validate(report)  # Historical reports remain accepted.
 
 
+def _evidence_validator() -> Validator:
+    return cast(
+        "Validator",
+        Draft202012Validator(
+            json.loads((ROOT / "contracts/paired_binary_evidence.v1.schema.json").read_text())
+        ),
+    )
+
+
+def test_assumption_declared_false_differs_from_assumption_left_out(
+    tmp_path: Path, capsys: Any
+) -> None:
+    declared_false = policy_doc()
+    declared_false["assumptions"]["independent_units"] = False
+    status, report, other = invoke(tmp_path, capsys, policy=declared_false)
+    assert status == 0 and other == ""
+    assert report["status"] == "not_measured"
+    assert report["reason"] == "ASSUMPTIONS_DECLARED_FALSE"
+    assert report["assumptions"]["declared_false"] == ["independent_units"]
+    assert report["assumptions"]["declared"]["independent_units"] is False
+    validator = _evidence_validator()
+    validator.validate(report)
+    inconsistent = json.loads(json.dumps(report))
+    inconsistent["assumptions"]["declared_false"] = []
+    assert not validator.is_valid(inconsistent)
+    historical = json.loads(json.dumps(report))
+    del historical["assumptions"]["declared_false"]
+    historical["reason"] = "ASSUMPTIONS_NOT_DECLARED"
+    validator.validate(historical)  # Reports from 0.0.2 and earlier remain accepted.
+
+    left_out = policy_doc()
+    del left_out["assumptions"]["independent_units"]
+    status, error, other = invoke(tmp_path, capsys, policy=left_out)
+    assert status == ERROR_EXIT and other == ""
+    assert error["schema"] == "evidence_error.v1" and error["code"] == "INVALID_INPUT"
+    assert error["location"] == "/policy"
+
+
 def test_equal_declared_contexts_do_not_upgrade_a_numeric_difference(
     tmp_path: Path, capsys: Any
 ) -> None:

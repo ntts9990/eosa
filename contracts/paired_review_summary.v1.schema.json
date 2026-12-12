@@ -67,6 +67,7 @@
                 "PLANNED_SLOT_INVENTORY_MISSING",
                 "PRIMARY_COHORT_INCOMPLETE",
                 "INSUFFICIENT_PRIMARY_CASES",
+                "ASSUMPTIONS_DECLARED_FALSE",
                 "ASSUMPTIONS_NOT_DECLARED"
               ]
             }

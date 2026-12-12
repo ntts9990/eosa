@@ -108,7 +108,7 @@ def test_default_full_json_bytes_remain_unchanged(capsys: Any) -> None:
     streams = capsys.readouterr()
     assert streams.err == ""
     assert hashlib.sha256(streams.out.encode()).hexdigest() == (
-        "17cee556470af94a3e173f9c3e043e9f635239abee15506de1709e6e16e83041"
+        "3b5691d4a0e7c6f93c2f65b7e70b58a1e00362caf7fc1388a2200bda9077fca0"
     )
 
 
@@ -178,6 +178,30 @@ def test_summary_keeps_not_measured_and_refuses_output_overflow(
     code, error, other = invoke(tmp_path, capsys, view="summary")
     assert code == ERROR_EXIT and other == ""
     assert error["code"] == "OUTPUT_LIMIT_EXCEEDED"
+
+
+@pytest.mark.parametrize("view", [None, "summary"])
+def test_assumption_declared_false_reason_is_copied_unchanged(
+    tmp_path: Path, capsys: Any, view: str | None
+) -> None:
+    data, policy, context = documents()
+    policy["assumptions"]["sign_flip_invariance"] = False
+    context["binding"]["policy_digest"] = content_digest(policy)
+    args = ["review-pair", "--json"]
+    for flag, document in (("input", data), ("policy", policy), ("context", context)):
+        path = tmp_path / f"{flag}.json"
+        path.write_text(json.dumps(document))
+        args.extend([f"--{flag}", str(path)])
+    if view is not None:
+        args.extend(["--view", view])
+    code = main(args)
+    streams = capsys.readouterr()
+    assert code == 0 and streams.err == ""
+    report = json.loads(streams.out)
+    assert report["paired_evidence_ref"]["status"] == "not_measured"
+    assert report["paired_evidence_ref"]["reason"] == "ASSUMPTIONS_DECLARED_FALSE"
+    schema = "paired_review.v1" if view is None else "paired_review_summary.v1"
+    cast(Validator, packaged_validator(schema)).validate(report)
 
 
 @pytest.mark.parametrize("field", ["input_digest", "policy_digest"])
