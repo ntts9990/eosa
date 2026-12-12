@@ -183,6 +183,22 @@ def test_catalog_snapshot_rejects_metadata_drift(
         evaluation.load_catalogs()
 
 
+@pytest.mark.parametrize("arm", evaluation.ARMS)
+def test_catalog_rejects_duplicate_key_even_with_matching_digest(
+    arm: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source, digest = evaluation.CATALOGS[arm]
+    original = source.read_text(encoding="utf-8")
+    duplicate = original.replace('"name":', '"name":"discarded","name":', 1)
+    assert duplicate != original
+    assert json.loads(duplicate) == json.loads(original)
+    path = tmp_path / "catalog.json"
+    path.write_text(duplicate, encoding="utf-8")
+    monkeypatch.setitem(evaluation.CATALOGS, arm, (path, digest))
+    with pytest.raises(ValueError, match="^CATALOG_INVALID$"):
+        evaluation.load_catalogs()
+
+
 def test_prompt_exports_are_label_free_and_shared_cases_match_across_arms(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

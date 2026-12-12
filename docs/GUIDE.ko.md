@@ -115,13 +115,14 @@ README 빠른 시작은 합성 DeepEval TestRun을 검사합니다. 이 파일�
 | **Langfuse** | 호환 blob 배열 또는 공식 CLI 목록 캡처; 파일 쌍 자동 선택 | [`audit-langfuse`](../AGENT_USAGE.md#account-for-langfuse-score-kinds-and-associations) |
 | **DeepEval** | 호환 TestRun 자동 집계; 선택형 trace 보기와 의미 바인딩 | [`audit-deepeval`](../AGENT_USAGE.md#account-for-deepeval-scores-and-evaluator-errors) |
 | **외부 공통 결과** | `evidence_result.v1` 또는 `evidence_result.v2` | [`inspect-result`](../AGENT_USAGE.md#inspect-an-external-common-result) |
-| **네이티브 근거** | `eosa.evidence-bundle` / `v1` | [`ingest` → `measure` → `accept`](#네이티브-측정-흐름) |
+| **네이티브 근거** | 배포된 0.0.2는 `underwrite.evidence-bundle` / `v1`을 사용합니다. 0.0.3 개발 체크아웃은 `eosa.evidence-bundle` / `v1`을 사용합니다. | [`ingest` → `measure` → `accept`](#네이티브-측정-흐름) |
 | **Inspect AI** | `inspect.eval-log` / `0.3.263` | `ingest` |
 | **OpenInference** | `openinference.traces` / `0.1.38` | `ingest` |
 | **OTLP JSON** | `otlp-json.traces` / `0.160.0` | `ingest` |
 
-0.0.3부터 네이티브 입력을 `eosa.evidence-bundle.v1`로 내보내세요. 0.0.2 형식은
-거부됩니다. 새 도구로 관측, 해시, 봉인, 영수증, 사례 ID를 다시 생성하세요.
+배포된 0.0.2 CLI는 페이로드 스키마 `underwrite.evidence-bundle.v1`을 요구합니다.
+0.0.3 개발 체크아웃을 사용하려면 `eosa.evidence-bundle.v1` 스키마로 네이티브 입력을
+내보낸 뒤 관측, 해시, 봉인, 영수증, 사례 ID를 다시 생성하세요.
 [계약 마이그레이션](../CONTRACT_MIGRATION.md#003-native-identity-break)을 참고하세요.
 
 ### 포함된 작업 흐름
@@ -166,8 +167,8 @@ fixture 출처와 검사 범위는
 
 ## 네이티브 측정 흐름
 
-[개발 체크아웃](#개발-체크아웃)의 루트에서 실행하세요. 이 예제의 정책과 fixture는
-저장소에 있으며 설치된 패키지에는 포함되지 않습니다.
+[0.0.3 개발 체크아웃](#개발-체크아웃)의 루트에서 실행하세요. 이 예제는 해당 체크아웃의
+네이티브 입력 선택자, 정책, fixture를 사용합니다.
 
 ```sh
 mkdir -p output

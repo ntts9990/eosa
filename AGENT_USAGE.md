@@ -160,9 +160,13 @@ file is an already captured local input; eosa does not fetch its URL.
 eosa 0.0.2 has no producer-version/profile audit/capture selectors and uses
 each producer family’s current result contracts. Existing stored bytes retain their original meanings.
 
-Choose the input path first. An `eosa.evidence-bundle` v1 observation can
-enter the native `ingest` → `measure` → `accept` workflow with an explicit policy
-and declared claims. A supported external export can be ingested as source claims
+Choose the input path first. The published 0.0.2 CLI uses
+`--format underwrite.evidence-bundle --version v1` with payload schema
+`underwrite.evidence-bundle.v1`. The development checkout for 0.0.3 uses
+`--format eosa.evidence-bundle --version v1` with payload schema
+`eosa.evidence-bundle.v1`. Use the format that matches your executable to enter
+the native `ingest` → `measure` → `accept` workflow with an explicit policy and
+declared claims. A supported external export can be ingested as source claims
 and byte identity; it does not produce a measurable read under the current profile.
 External observations do not enter `measure`. The direct `audit-promptfoo FILE`
 command reads SummaryV3 without a version option and rejects an explicit
@@ -464,8 +468,8 @@ no read to stdout, and writes this typed error to stderr:
 {"schema":"measurement_error.v1","code":"UNSUPPORTED_PROFILE","reason":"UNSUPPORTED_OBSERVATION_PROFILE","location":"/observation","next_action":"USE_SUPPORTED_PROFILE","retryable":false,"exit_code":2}
 ```
 
-This is the intended stop point for that external observation. The current
-measurement profile accepts `eosa.evidence-bundle` v1 observations. A
+This is the intended stop point for that external observation. The 0.0.3
+development measurement profile accepts `eosa.evidence-bundle` v1 observations. A
 promptfoo grading score is not a calibrated probability; do not copy it into a
 native bundle's prediction field or report a measured pass. Ask for a suitable
 native evidence bundle and an explicit policy when measurement is needed.

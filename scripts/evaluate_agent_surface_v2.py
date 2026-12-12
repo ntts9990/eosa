@@ -155,10 +155,13 @@ def _calls(value: object, allowed: set[str]) -> tuple[str, ...]:
 
 
 def load_catalogs() -> dict[str, list[dict[str, object]]]:
-    """Load exact public snapshots, keeping historical v1 metadata separate."""
+    """Load the pinned public v2 regression snapshots."""
     result: dict[str, list[dict[str, object]]] = {}
     for arm, (path, expected_digest) in CATALOGS.items():
-        document = _object(json.loads(path.read_text(encoding="utf-8")), "CATALOG_INVALID")
+        try:
+            document = _object(decode_json(path.read_bytes(), 32), "CATALOG_INVALID")
+        except DecodeError as error:
+            raise ValueError("CATALOG_INVALID") from error
         if set(document) != {"schema", "tools"} or document["schema"] != CATALOG_SCHEMA:
             raise ValueError("CATALOG_INVALID")
         raw_tools = document["tools"]

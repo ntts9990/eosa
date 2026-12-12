@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -187,6 +188,19 @@ def test_conflicting_cases_under_one_id_are_refused() -> None:
     with pytest.raises(IncidentInputError) as caught:
         extend_eval_set([case], [forged])
     assert (caught.value.code, caught.value.detail) == ("CONFLICTING_CASE", case.case_id)
+
+
+@pytest.mark.parametrize("legacy_in_existing", [True, False])
+def test_extend_eval_set_refuses_mixed_case_id_domains(legacy_in_existing: bool) -> None:
+    current = regression_case(_observation())
+    legacy_id = tagged_digest(
+        "underwrite.regression_case.v1", current.lineage.observation_digest.encode("ascii")
+    )
+    legacy = replace(current, case_id=legacy_id)
+    existing, added = (legacy, current) if legacy_in_existing else (current, legacy)
+    with pytest.raises(IncidentInputError) as caught:
+        extend_eval_set([existing], [added])
+    assert (caught.value.code, caught.value.detail) == ("INVALID_CASE_ID", legacy_id)
 
 
 def test_new_cases_leave_prior_split_assignments_alone() -> None:

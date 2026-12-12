@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from eosa_core.canonical import canonical_bytes, digest_bytes
 
 from eosa.agent_surface.tools import catalog as live_catalog
 from scripts import evaluate_agent_surface as evaluation
@@ -48,6 +49,37 @@ def test_historical_catalog_snapshot_rejects_description_drift(
     path.write_text(json.dumps(changed), encoding="utf-8")
     monkeypatch.setattr(evaluation, "CATALOG_SNAPSHOT", path)
     with pytest.raises(ValueError, match="CATALOG_SNAPSHOT_DRIFT"):
+        evaluation.catalog()
+
+
+def test_catalog_rejects_duplicate_key_even_with_matching_digest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original = evaluation.CATALOG_SNAPSHOT.read_text(encoding="utf-8")
+    duplicate = original.replace('"name":', '"name":"discarded","name":', 1)
+    assert duplicate != original
+    assert json.loads(duplicate) == json.loads(original)
+    path = tmp_path / "catalog.json"
+    path.write_text(duplicate, encoding="utf-8")
+    monkeypatch.setattr(evaluation, "CATALOG_SNAPSHOT", path)
+    with pytest.raises(ValueError, match="^CATALOG_SNAPSHOT_INVALID$"):
+        evaluation.catalog()
+
+
+@pytest.mark.parametrize("name", ["", 42, "eosa_capabilities"])
+def test_catalog_rejects_invalid_tool_names_even_with_matching_digest(
+    name: object, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    document = json.loads(evaluation.CATALOG_SNAPSHOT.read_text(encoding="utf-8"))
+    assert document["tools"][0]["name"] == "eosa_capabilities"
+    document["tools"][1]["name"] = name
+    path = tmp_path / "catalog.json"
+    path.write_text(json.dumps(document), encoding="utf-8")
+    monkeypatch.setattr(evaluation, "CATALOG_SNAPSHOT", path)
+    monkeypatch.setattr(
+        evaluation, "CATALOG_DIGEST", digest_bytes(canonical_bytes({"tools": document["tools"]}))
+    )
+    with pytest.raises(ValueError, match="^CATALOG_SNAPSHOT_INVALID$"):
         evaluation.catalog()
 
 

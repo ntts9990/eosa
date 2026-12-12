@@ -2,9 +2,9 @@
 
 ## Unreleased (0.0.3)
 
-- Native inputs use `eosa.evidence-bundle` `v1` with payload schema
-  `eosa.evidence-bundle.v1`. Ingest, project, and measurement refuse the former
-  0.0.2 identifiers.
+- eosa 0.0.3 cannot read 0.0.2 native evidence inputs. It also cannot read or
+  verify existing 0.0.2 native acceptance seals. Native inputs use
+  `eosa.evidence-bundle` `v1` with payload schema `eosa.evidence-bundle.v1`.
 - Canonical JSON is identified as `eosa-canonical-json/v1`. The receipt predicate
   is `urn:eosa:contract:receipt.v1`. Measurement semantics, ordered case
   inventory, declared claims, and regression case digests use eosa domains.
