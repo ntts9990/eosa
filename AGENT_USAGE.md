@@ -1152,6 +1152,9 @@ two cases exist, and the required assumptions are explicitly declared to hold.
 The policy must declare all three assumptions; leaving one out is `INVALID_INPUT`.
 Declaring one `false` yields `not_measured` with `ASSUMPTIONS_DECLARED_FALSE`,
 and `assumptions.declared_false` names each such assumption (empty when all hold).
+When a report carries `declared_false`, the schema requires it to name exactly the
+assumptions declared `false` and rejects the old `ASSUMPTIONS_NOT_DECLARED` reason.
+Any `measured` report must declare all three assumptions `true`.
 Reports from 0.0.2 and earlier used `ASSUMPTIONS_NOT_DECLARED` for that case and
 lack `declared_false`; both remain valid in the schema. Those
 assumptions and source identities are not independently verified. Additional

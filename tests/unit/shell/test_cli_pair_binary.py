@@ -148,6 +148,91 @@ def test_assumption_declared_false_differs_from_assumption_left_out(
     assert error["location"] == "/policy"
 
 
+def _one_case_input() -> dict[str, Any]:
+    value = input_doc()
+    value["primary_case_ids"] = ["a"]
+    value["planned_slots"] = [s for s in value["planned_slots"] if s["case_id"] == "a"]
+    value["slot_records"] = [s for s in value["slot_records"] if s["case_id"] == "a"]
+    return value
+
+
+def _declared_false_report(
+    tmp_path: Path, capsys: Any, *false_names: str, value: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    settings = policy_doc()
+    for name in false_names:
+        settings["assumptions"][name] = False
+    status, report, other = invoke(tmp_path, capsys, value=value, policy=settings)
+    assert status == 0 and other == ""
+    return report
+
+
+@pytest.mark.parametrize(
+    ("false_names", "claimed"),
+    [
+        (("fixed_sample",), ["independent_units"]),
+        (("fixed_sample",), ["fixed_sample", "independent_units"]),
+        (("fixed_sample", "sign_flip_invariance"), ["fixed_sample"]),
+    ],
+)
+def test_declared_false_must_name_exactly_the_assumptions_declared_false(
+    tmp_path: Path, capsys: Any, false_names: tuple[str, ...], claimed: list[str]
+) -> None:
+    report = _declared_false_report(tmp_path, capsys, *false_names)
+    assert report["reason"] == "ASSUMPTIONS_DECLARED_FALSE"
+    validator = _evidence_validator()
+    validator.validate(report)
+    assert report["assumptions"]["declared_false"] == sorted(false_names)
+    forged = json.loads(json.dumps(report))
+    forged["assumptions"]["declared_false"] = claimed
+    assert not validator.is_valid(forged)
+
+
+def test_declared_false_is_checked_when_an_earlier_reason_applies(
+    tmp_path: Path, capsys: Any
+) -> None:
+    report = _declared_false_report(tmp_path, capsys, "fixed_sample", value=_one_case_input())
+    assert report["reason"] == "INSUFFICIENT_PRIMARY_CASES"
+    assert report["assumptions"]["declared_false"] == ["fixed_sample"]
+    validator = _evidence_validator()
+    validator.validate(report)
+    forged = json.loads(json.dumps(report))
+    forged["assumptions"]["declared_false"] = []
+    assert not validator.is_valid(forged)
+
+
+def test_a_report_without_declared_false_cannot_contradict_its_assumptions(
+    tmp_path: Path, capsys: Any
+) -> None:
+    validator = _evidence_validator()
+    measured = _declared_false_report(tmp_path, capsys)
+    assert measured["status"] == "measured"
+    del measured["assumptions"]["declared_false"]
+    validator.validate(measured)
+    measured["assumptions"]["declared"]["fixed_sample"] = False
+    assert not validator.is_valid(measured)  # Measured requires every assumption to hold.
+    undeclared = _declared_false_report(tmp_path, capsys, "fixed_sample")
+    del undeclared["assumptions"]["declared_false"]
+    undeclared["reason"] = "ASSUMPTIONS_NOT_DECLARED"
+    validator.validate(undeclared)
+    undeclared["assumptions"]["declared"]["fixed_sample"] = True
+    assert not validator.is_valid(undeclared)  # The old reason needs a false assumption.
+
+
+def test_declared_false_consistency_applies_only_to_reports_that_carry_it(
+    tmp_path: Path, capsys: Any
+) -> None:
+    report = _declared_false_report(tmp_path, capsys, "fixed_sample")
+    validator = _evidence_validator()
+    historical = json.loads(json.dumps(report))
+    del historical["assumptions"]["declared_false"]
+    historical["reason"] = "ASSUMPTIONS_NOT_DECLARED"
+    validator.validate(historical)  # 0.0.2 reports never carried declared_false.
+    mixed = json.loads(json.dumps(report))
+    mixed["reason"] = "ASSUMPTIONS_NOT_DECLARED"
+    assert not validator.is_valid(mixed)  # A report with the new field uses the new reason.
+
+
 def test_equal_declared_contexts_do_not_upgrade_a_numeric_difference(
     tmp_path: Path, capsys: Any
 ) -> None:
