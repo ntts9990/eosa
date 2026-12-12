@@ -25,6 +25,7 @@ from eosa.instrument.ingest.application import (
 from eosa.instrument.ingest.goppi_baseline import capture_baseline_documents
 from eosa.instrument.ingest.local_capture import CaptureError
 from eosa.instrument.ingest.project import Source
+from eosa.measurement_contract import EVIDENCE_BUNDLE_FORMAT, EVIDENCE_BUNDLE_VERSION
 
 
 def configure(parser: argparse.ArgumentParser) -> None:
@@ -49,7 +50,7 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
         result, _ = ingestor.buffered_projection(
             raw,
             "generated baseline native bundle buffer",
-            Source("underwrite.evidence-bundle", "v1", None),
+            Source(EVIDENCE_BUNDLE_FORMAT, EVIDENCE_BUNDLE_VERSION, None),
         )
         return result.observation
     except (CaptureError, BaselineProjectionError) as exc:

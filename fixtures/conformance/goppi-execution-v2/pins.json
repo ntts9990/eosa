@@ -164,5 +164,5 @@
     "merge_commit": "c10de743abe62b70b352b09adb9fa372b943284c",
     "tree": "7b8f225ec1d4fc5a20f69e3f7a890efd78f4a8c5"
   },
-  "schema": "underwrite.goppi_execution_v2_fixture_pins.v1"
+  "schema": "eosa.goppi_execution_v2_fixture_pins.v1"
 }

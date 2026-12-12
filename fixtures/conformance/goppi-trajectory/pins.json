@@ -1,5 +1,5 @@
 {
-  "schema": "underwrite.goppi_trajectory_fixture_pins.v1",
+  "schema": "eosa.goppi_trajectory_fixture_pins.v1",
   "source_commit": "484cccbe0e939db968be39801404a118d81251bc",
   "source_directory": "tests/fixtures/paired-trajectory/native-pi-v1",
   "members": {

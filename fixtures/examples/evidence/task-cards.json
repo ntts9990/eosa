@@ -19,9 +19,12 @@
       "id": "UW01-NATIVE",
       "question": "What does the existing native positive control establish?",
       "inputs": [
-        "fixtures/examples/measurement/bundle.json",
-        "fixtures/examples/acceptance/policy-quality.json",
-        "fixtures/examples/acceptance/policy-latency.json"
+        "fixtures/examples/event-acceptance/bundle.json",
+        "fixtures/examples/event-acceptance/bundle-secondary.json",
+        "fixtures/examples/event-acceptance/policy.json",
+        "fixtures/examples/event-acceptance/policy-secondary.json",
+        "fixtures/examples/event-acceptance/candidate.json",
+        "fixtures/examples/event-acceptance/claims.json"
       ],
       "expected": "Existing native reads and screened classification, human review required, merge_authorized false.",
       "forbidden": "Claim independent provenance or candidate/read authentication from a successful command."

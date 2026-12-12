@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 from _event_acceptance import inputs
+from eosa_core.canonical import canonical_bytes, tagged_digest
 
 from eosa.measurement.event_read import EventReadError, assemble_event_read
 from eosa.measurement.read_input import ReadInputError
@@ -25,6 +26,17 @@ def measure(observation: dict[str, Any], policy: dict[str, Any]) -> dict[str, An
         policy,
         observation_digest="sha256:" + "0" * 64,
         policy_digest="sha256:" + "1" * 64,
+    )
+
+
+def test_read_digests_use_eosa_domains() -> None:
+    observation, policy = inputs([1, 1, 0, 0])
+    result = measure(observation, policy)
+    semantics = canonical_bytes(result["semantics"])
+    inventory = canonical_bytes(policy["expected_case_ids"])
+    assert result["semantic_digest"] == tagged_digest("eosa.measurement_semantics.v1", semantics)
+    assert result["population"]["expected"]["ordered_inventory_digest"] == tagged_digest(
+        "eosa.expected_case_inventory.v1", inventory
     )
 
 

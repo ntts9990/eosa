@@ -23,10 +23,8 @@
       }
     },
     "predicateType": {
-      "type": "string",
-      "format": "uri",
-      "minLength": 1,
-      "description": "Org-namespaced predicate URI (eosa_core.receipt.PREDICATE_TYPE); not pinned to a const here so the URI can change without a schema break."
+      "const": "urn:eosa:contract:receipt.v1",
+      "description": "Predicate URI used by eosa_core.receipt.PREDICATE_TYPE."
     },
     "predicate": {
       "$ref": "#/$defs/predicate"

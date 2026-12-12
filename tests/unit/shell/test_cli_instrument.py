@@ -35,7 +35,7 @@ def _arguments(command: str = "ingest", path: Path = GOLDEN) -> list[str]:
     return [
         command,
         "--format",
-        "underwrite.evidence-bundle",
+        "eosa.evidence-bundle",
         "--version",
         "v1",
         "--file",
@@ -140,16 +140,20 @@ def test_relocation_and_hostile_cwd_cannot_change_identity(tmp_path: Path) -> No
     ("format_name", "version"),
     [
         ("unknown", "v1"),
-        ("Underwrite.evidence-bundle", "v1"),
-        ("underwrite.evidence-bundle", "V1"),
-        ("underwrite.evidence-bundle", "v999"),
+        ("underwrite.evidence-bundle", "v1"),
+        ("Eosa.evidence-bundle", "v1"),
+        ("eosa.evidence-bundle", "V1"),
+        ("eosa.evidence-bundle", "v999"),
         ("sample.metrics-table", "v1"),
     ],
 )
-def test_unsupported_selector_wins_before_missing_file(format_name: str, version: str) -> None:
+@pytest.mark.parametrize("command", ["ingest", "project"])
+def test_unsupported_selector_wins_before_missing_file(
+    format_name: str, version: str, command: str
+) -> None:
     for mode in ("--file", "--http-body-file"):
         arguments = [
-            "project",
+            command,
             "--format",
             format_name,
             "--version",
@@ -167,9 +171,9 @@ def test_unsupported_selector_wins_before_missing_file(format_name: str, version
     "arguments",
     [
         [],
-        ["--format", "underwrite.evidence-bundle"],
+        ["--format", "eosa.evidence-bundle"],
         ["--version", "v1"],
-        ["--format", "underwrite.evidence-bundle", "--version", "v1"],
+        ["--format", "eosa.evidence-bundle", "--version", "v1"],
         ["--file", "one", "--http-body-file", "two"],
         ["--unknown", "secret-payload"],
         ["--max-bytes", "0"],
@@ -183,7 +187,7 @@ def test_instrument_usage_has_machine_contract(arguments: list[str]) -> None:
 
 
 def test_body_mode_requires_label_and_file_mode_rejects_it() -> None:
-    base = ["ingest", "--format", "underwrite.evidence-bundle", "--version", "v1"]
+    base = ["ingest", "--format", "eosa.evidence-bundle", "--version", "v1"]
     for label in ([], ["--transport-locator", "  "]):
         _error(
             _run(*base, "--http-body-file", str(GOLDEN), *label, "--json"),
@@ -228,7 +232,7 @@ def test_invalid_source_is_not_normalized(option: str, value: str, reason: str) 
         (b"[]", "INVALID_INPUT", "MALFORMED_EVIDENCE_BUNDLE_PAYLOAD"),
         (b"{}", "UNSUPPORTED_FORMAT", "UNSUPPORTED_FORMAT"),
         (
-            b'{"schema_version":"underwrite.evidence-bundle.v1"}',
+            b'{"schema_version":"eosa.evidence-bundle.v1"}',
             "INVALID_INPUT",
             "MALFORMED_EVIDENCE_BUNDLE_PAYLOAD",
         ),
@@ -360,7 +364,7 @@ def test_source_claims_and_payload_urls_are_opaque() -> None:
     result = _run(
         "ingest",
         "--format",
-        "underwrite.evidence-bundle",
+        "eosa.evidence-bundle",
         "--version",
         "v1",
         "--file",
@@ -415,12 +419,16 @@ def test_native_bundle_refuses_blank_run_id(tmp_path: Path) -> None:
     )
 
 
-def test_native_bundle_refuses_unsupported_payload_profile(tmp_path: Path) -> None:
+@pytest.mark.parametrize("profile", ["underwrite.evidence-bundle.v1", "eosa.evidence-bundle.v2"])
+def test_native_bundle_refuses_unsupported_payload_profile(tmp_path: Path, profile: str) -> None:
     payload = json.loads(GOLDEN.read_bytes())
-    payload["schema_version"] = "underwrite.evidence-bundle.v2"
+    payload["schema_version"] = profile
     path = tmp_path / "bundle.json"
     path.write_text(json.dumps(payload))
-    _error(_run(*_arguments(path=path), "--json"), "UNSUPPORTED_FORMAT", "UNSUPPORTED_FORMAT")
+    for command in ("ingest", "project"):
+        _error(
+            _run(*_arguments(command, path), "--json"), "UNSUPPORTED_FORMAT", "UNSUPPORTED_FORMAT"
+        )
 
 
 def test_native_bundle_preserves_opaque_source_claims(tmp_path: Path) -> None:

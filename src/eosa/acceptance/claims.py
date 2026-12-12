@@ -41,7 +41,7 @@ MAX_SELECTION_CASES: Final = MAX_CLAIMS_PER_BASIS * MAX_CASES
 # Candidate/claim identifiers retain their established ASCII vocabulary.
 ID_PATTERN: Final = r"^[A-Za-z0-9_.:-]+$"
 DIGEST_PATTERN: Final = r"^sha256:[0-9a-f]{64}$"
-DIGEST_TAG: Final = "underwrite.declared_claims.v3"
+DIGEST_TAG: Final = "eosa.declared_claims.v3"
 LIMITATIONS: Final = ("claims_sealing_is_digest_binding", "split_parameters_author_chosen")
 _ID_RE = re.compile(ID_PATTERN)
 _DIGEST_RE = re.compile(DIGEST_PATTERN)

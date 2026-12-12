@@ -58,10 +58,10 @@ def inputs(labels: list[int], *, prediction: bool = True) -> tuple[dict[str, Any
         for instrument, metric in (("label", "event"), ("forecast", "probability"))
     ]
     observation = {
-        "source": {"format": "underwrite.evidence-bundle", "format_version": "v1"},
+        "source": {"format": "eosa.evidence-bundle", "format_version": "v1"},
         "kind": "eval_run",
         "payload": {
-            "schema_version": "underwrite.evidence-bundle.v1",
+            "schema_version": "eosa.evidence-bundle.v1",
             "measurement_semantics": sem,
             "readings": readings,
             "availability": [],

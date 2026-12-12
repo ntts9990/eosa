@@ -16,7 +16,7 @@ def inspection_contracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
 def case(
     tmp_path: Path,
     body: bytes = (
-        b'{"schema_version":"underwrite.evidence-bundle.v1",'
+        b'{"schema_version":"eosa.evidence-bundle.v1",'
         b'"manifest":{"run_id":"local"},'
         b'"sources":[],"readings":[],"availability":[]}'
     ),
@@ -28,7 +28,7 @@ def case(
             {
                 "schema": "artifact_case.v1",
                 "artifact": {"path": "artifact.json"},
-                "source": {"format": "underwrite.evidence-bundle", "format_version": "v1"},
+                "source": {"format": "eosa.evidence-bundle", "format_version": "v1"},
             }
         )
     )

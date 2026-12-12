@@ -46,9 +46,9 @@ def _write(path: Path, value: object) -> Path:
 
 # Synthetic pilot roles: (suite split, first tool). The rubric, not this module, names case IDs.
 ROLES = {
-    "verify": ("held_out", "underwrite_records_verify"),
-    "read": ("held_out", "underwrite_records_read_json"),
-    "inspect": ("development", "underwrite_inspect"),
+    "verify": ("held_out", "eosa_records_verify"),
+    "read": ("held_out", "eosa_records_read_json"),
+    "inspect": ("development", "eosa_inspect"),
 }
 ROLE_TARGETS = {
     "verify": [("record_valid", "record_verification_summary.v1", "/valid", "exact_scalar")],
@@ -91,14 +91,14 @@ def _case_input(archive: Path) -> dict[str, tuple[str, dict[str, Any]]]:
     )
     return {
         "verify": (
-            "underwrite_records_verify",
+            "eosa_records_verify",
             {"root": str(verify_store), "id": spec["record_id"]},
         ),
         "read": (
-            "underwrite_records_read_json",
+            "eosa_records_read_json",
             {"root": str(read_store), "id": read_spec["record_id"], "name": "analysis/result.json"},
         ),
-        "inspect": ("underwrite_inspect", {"case": str(case_path)}),
+        "inspect": ("eosa_inspect", {"case": str(case_path)}),
     }
 
 
@@ -210,7 +210,7 @@ def _fixture(  # noqa: C901, PLR0912, PLR0915 - synthetic three-case fixture con
                 "method": "tools/call",
                 # The frozen catalog predates the rename; the live server uses the new prefix.
                 "params": {
-                    "name": "eosa_" + tool.removeprefix("underwrite_"),
+                    "name": "eosa_" + tool.removeprefix("eosa_"),
                     "arguments": arguments,
                 },
             },
@@ -686,7 +686,7 @@ def _mutated_rubric(  # noqa: C901, PLR0912 - one closed list of rubric shape fa
             "../../contracts/" + single["targets"][0]["result_schema"]
         )
     elif mutation == "tool_name":
-        single["targets"][0]["tool"] = "Underwrite/Records"
+        single["targets"][0]["tool"] = "Eosa/Records"
     elif mutation == "no_targets":
         single["targets"] = []
     elif mutation == "fact_total":
@@ -771,7 +771,7 @@ def test_rubric_case_must_match_its_suite_case(tmp_path: Path, mismatch: str) ->
             for row in suite_document["cases"]
             if row["case_id"] not in used
             and row["first_tool"]
-            not in (None, "underwrite_capabilities", "underwrite_records_verify")
+            not in (None, "eosa_capabilities", "eosa_records_verify")
         )
         other["input_paths"] = verify_row["input_paths"]
         _write(suite, suite_document)

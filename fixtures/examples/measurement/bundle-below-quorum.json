@@ -81,7 +81,7 @@
       "rows": []
     }
   ],
-  "schema_version": "underwrite.evidence-bundle.v1",
+  "schema_version": "eosa.evidence-bundle.v1",
   "sources": [
     {
       "digests": {

@@ -30,6 +30,7 @@ from eosa.cli.measurement_flow import measurement_validators as measurement_vali
 from eosa.instrument.ingest.schema import SchemaConfigurationError as SchemaConfigurationError
 from eosa.measurement.event_read import EventReadError as EventReadError
 from eosa.measurement.read_input import ReadInputError as ReadInputError
+from eosa.measurement_contract import EVIDENCE_BUNDLE_FORMAT, EVIDENCE_BUNDLE_VERSION
 
 
 class _Parser(argparse.ArgumentParser):
@@ -42,7 +43,7 @@ def configure(parser: argparse.ArgumentParser) -> None:
         "--observation",
         required=True,
         type=Path,
-        help="Local observation.v1 from underwrite.evidence-bundle v1.",
+        help=f"Local observation.v1 from {EVIDENCE_BUNDLE_FORMAT} {EVIDENCE_BUNDLE_VERSION}.",
     )
     parser.add_argument(
         "--policy",
@@ -52,7 +53,8 @@ def configure(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument("--json", action="store_true", help="Canonical read on stdout.")
     parser.description = (
-        "Measure only native underwrite.evidence-bundle v1 eval_run observations. "
+        f"Measure only native {EVIDENCE_BUNDLE_FORMAT} {EVIDENCE_BUNDLE_VERSION} eval_run "
+        "observations. "
         "Selected rows and availability records require epoch=null and repeat=0. "
         "External observation profiles are unsupported (UNSUPPORTED_PROFILE with a valid "
         "policy); no read is produced. Exit 0 means a read was produced, not approval. "

@@ -323,10 +323,12 @@ A1은 MCP 없이도 CLI 사용자에게 이득이다. 결과 해석이 쉬워지
   명시한다. 실제 trial 전에 이 경로에 합성 자료를 놓고 일곱 도구의 성공 호출을
   확인한다. 기존 v1 예제, baseline 예제의 v2 투영, 검증용 legacy 기록은
   모델 성능의 정답이나 producer 인증 자료가 아니다.
-- `fixtures/agent-surface/tool-catalog-seven.v1.json`은 첫 실제 평가에서 모델이
-  본 일곱 도구의 정확한 metadata를 digest와 함께 동결한다. v1 채점기는 이를
-  사용하므로 이후 `tools/list`가 늘거나 설명이 바뀌어도 원점수를 재현할 수 있다.
-  새 catalog는 새 suite·채점 범위로 평가하며 이 snapshot을 갱신하지 않는다.
+- 첫 실제 평가에서 모델이 본 일곱 도구의 metadata와 digest는 원본 커밋
+  `c441642f6393fe785a69b74af0fb62bc7b31e82d`의
+  [v1 catalog](https://github.com/ntts9990/eosa/blob/c441642f6393fe785a69b74af0fb62bc7b31e82d/fixtures/agent-surface/tool-catalog-seven.v1.json),
+  [의도 묶음](https://github.com/ntts9990/eosa/blob/c441642f6393fe785a69b74af0fb62bc7b31e82d/fixtures/agent-surface/selection-intents.v1.json),
+  [채점기](https://github.com/ntts9990/eosa/blob/c441642f6393fe785a69b74af0fb62bc7b31e82d/scripts/evaluate_agent_surface.py)로 확인할 수 있다.
+  현재 체크아웃의 같은 경로는 0.0.3 eosa 이름과 새 digest를 쓰는 회귀 검사용이다.
 - `scripts/evaluate_agent_surface.py --prompts --split development`는 사례 ID와
   요청 문장만 내보낸다. `--split held_out`도 같은 방식으로 정답 도구·해석 label을
   숨기고 사례 ID는 의미 없는 `dNN`/`hNN` 형식이다. **현재 held_out은 후보
@@ -370,7 +372,7 @@ A1은 MCP 없이도 CLI 사용자에게 이득이다. 결과 해석이 쉬워지
   intent group의 **개발용 회귀 probe**다. 입력 파일 없이 설치 목록을 찾는
   경계를 고정하지만, `h01`과 가까운 의미이므로 독립 보류 성능 증거로 쓰지 않는다.
   추가 유료 모델 실행 전에는 새 소유자 승인을 받는다.
-- v1 평가기는 수정하지 않고 개발·보류 prompt export와 합성 만점 score의
+- 당시 v1 평가기는 수정하지 않고 개발·보류 prompt export와 합성 만점 score의
   출력 바이트를 회귀 관문에서 고정했다. 별도의
   `scripts/evaluate_agent_surface_v2.py`는 현재 설명의 공통 일곱 도구와 현재
   22개 도구를 각각 고정된 공개 catalog snapshot·digest로 읽는다. 일곱
@@ -390,9 +392,10 @@ A1은 MCP 없이도 CLI 사용자에게 이득이다. 결과 해석이 쉬워지
   실제 수치·ID·상태 정답도 아직 채점하지 않는다. 보류 의도의 독립성과 짝
   비교 통계 규칙은 확정되지 않았다. 첫 A3 16건 뒤에도 소유자 승인을 받은
   합성 진단 실행(trial 32건)이 있었다. 이 실행들은 동결된 suite 평가가
-  아니므로 선택 성능이나 채택 근거로 쓰지 않는다. 이후 실제 도구 목록이
-  바뀌면 새 평가 snapshot을 만들고 이 v2 동결본과 과거 digest는 갱신하지
-  않는다.
+  아니므로 선택 성능이나 채택 근거로 쓰지 않는다. v2 동결본과 과거 digest는
+  원본 커밋의 [catalog 파일](https://github.com/ntts9990/eosa/tree/c441642f6393fe785a69b74af0fb62bc7b31e82d/fixtures/agent-surface)과
+  [v2 채점기](https://github.com/ntts9990/eosa/blob/c441642f6393fe785a69b74af0fb62bc7b31e82d/scripts/evaluate_agent_surface_v2.py)에 있다.
+  현재 체크아웃의 v2 catalog와 digest는 0.0.3 회귀 검사에 사용한다.
 - `scripts/verify_agent_surface_execution_v2.py`는 향후 호출 에이전트가
   남길 **한 사례·한 arm**의 원시 MCP wire, Codex 이벤트, 최종 답변 바이트를
   오프라인에서 대조하는 별도 평가 관문이다. bundle manifest의 파일 크기·

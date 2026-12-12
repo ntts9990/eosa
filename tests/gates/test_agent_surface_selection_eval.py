@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from eosa_core.canonical import canonical_bytes, digest_bytes
 
 from eosa.agent_surface.tools import catalog as live_catalog
 from scripts import evaluate_agent_surface as evaluation
@@ -16,7 +17,7 @@ from scripts import evaluate_agent_surface as evaluation
 RETRY_CALL_COUNT = 2
 OPAQUE_ID_LENGTH = 3
 FROZEN_TOOL_COUNT = 7
-HISTORICAL_SCORE_BYTES = 5295
+HISTORICAL_SCORE_BYTES = 5289
 
 
 def _suite() -> dict[str, Any]:
@@ -51,6 +52,37 @@ def test_historical_catalog_snapshot_rejects_description_drift(
         evaluation.catalog()
 
 
+def test_catalog_rejects_duplicate_key_even_with_matching_digest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original = evaluation.CATALOG_SNAPSHOT.read_text(encoding="utf-8")
+    duplicate = original.replace('"name":', '"name":"discarded","name":', 1)
+    assert duplicate != original
+    assert json.loads(duplicate) == json.loads(original)
+    path = tmp_path / "catalog.json"
+    path.write_text(duplicate, encoding="utf-8")
+    monkeypatch.setattr(evaluation, "CATALOG_SNAPSHOT", path)
+    with pytest.raises(ValueError, match="^CATALOG_SNAPSHOT_INVALID$"):
+        evaluation.catalog()
+
+
+@pytest.mark.parametrize("name", ["", 42, "eosa_capabilities"])
+def test_catalog_rejects_invalid_tool_names_even_with_matching_digest(
+    name: object, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    document = json.loads(evaluation.CATALOG_SNAPSHOT.read_text(encoding="utf-8"))
+    assert document["tools"][0]["name"] == "eosa_capabilities"
+    document["tools"][1]["name"] = name
+    path = tmp_path / "catalog.json"
+    path.write_text(json.dumps(document), encoding="utf-8")
+    monkeypatch.setattr(evaluation, "CATALOG_SNAPSHOT", path)
+    monkeypatch.setattr(
+        evaluation, "CATALOG_DIGEST", digest_bytes(canonical_bytes({"tools": document["tools"]}))
+    )
+    with pytest.raises(ValueError, match="^CATALOG_SNAPSHOT_INVALID$"):
+        evaluation.catalog()
+
+
 def test_suite_separates_intents_and_covers_every_registered_tool() -> None:
     cases = evaluation.read_suite(_suite())
     assert len(cases) == 2 * (len(evaluation.catalog()) + 1)
@@ -63,24 +95,24 @@ def test_suite_separates_intents_and_covers_every_registered_tool() -> None:
         assert sum(case.first_tool is None for case in selected) == 1
 
     required_inputs = {
-        "underwrite_inspect_result_v1": "inputs/evidence-v1.json",
-        "underwrite_inspect_result_v2": "inputs/evidence-v2.json",
-        "underwrite_audit_baseline": "inputs/baseline-exchange",
-        "underwrite_inspect_result_v1_actions": "inputs/evidence-v1.json",
-        "underwrite_inspect_result_v2_actions": "inputs/evidence-v2.json",
-        "underwrite_records_read_trajectory": "inputs/trajectory-store",
+        "eosa_inspect_result_v1": "inputs/evidence-v1.json",
+        "eosa_inspect_result_v2": "inputs/evidence-v2.json",
+        "eosa_audit_baseline": "inputs/baseline-exchange",
+        "eosa_inspect_result_v1_actions": "inputs/evidence-v1.json",
+        "eosa_inspect_result_v2_actions": "inputs/evidence-v2.json",
+        "eosa_records_read_trajectory": "inputs/trajectory-store",
     }
     for case in cases:
         if case.first_tool is not None and case.first_tool in required_inputs:
             assert required_inputs[case.first_tool] in case.prompt
-        if case.first_tool == "underwrite_records_read_trajectory":
+        if case.first_tool == "eosa_records_read_trajectory":
             assert "legacy.v1" in case.prompt
 
 
 def test_fileless_discovery_followup_is_a_fresh_development_probe() -> None:
     path = evaluation.ROOT / "fixtures/agent-surface/discovery-no-file-followup.v1.json"
     probe = json.loads(path.read_text(encoding="utf-8"))
-    assert probe["schema"] == "underwrite.agent_surface_discovery_probe.v1"
+    assert probe["schema"] == "eosa.agent_surface_discovery_probe.v1"
     assert probe["use"] == "development_regression_only"
     assert len(probe["cases"]) == 1
     candidate = probe["cases"][0]
@@ -88,12 +120,10 @@ def test_fileless_discovery_followup_is_a_fresh_development_probe() -> None:
     assert candidate["case_id"] not in {case.case_id for case in previous}
     assert candidate["intent_group"] not in {case.intent_group for case in previous}
     assert candidate["prompt"] not in {case.prompt for case in previous}
-    assert candidate["first_tool"] == "underwrite_capabilities"
+    assert candidate["first_tool"] == "eosa_capabilities"
     assert candidate["max_calls"] == 1
     assert candidate["required_claims"] == ["DISCOVERY_ONLY"]
-    # The recorded probe predates the rename; the live catalog uses the new prefix.
-    live_name = "eosa_" + candidate["first_tool"].removeprefix("underwrite_")
-    tool = next(item for item in live_catalog() if item["name"] == live_name)
+    tool = next(item for item in live_catalog() if item["name"] == candidate["first_tool"])
     assert tool["inputSchema"] == {
         "type": "object",
         "properties": {},
@@ -114,7 +144,7 @@ def test_suite_rejects_reused_intent_and_unknown_tool() -> None:
         evaluation.read_suite(repeated_prompt)
 
     unknown = deepcopy(_suite())
-    unknown["cases"][0]["first_tool"] = "underwrite_unregistered"
+    unknown["cases"][0]["first_tool"] = "eosa_unregistered"
     with pytest.raises(ValueError, match="SUITE_TOOL_UNKNOWN"):
         evaluation.read_suite(unknown)
 
@@ -137,7 +167,7 @@ def test_prompt_export_contains_no_expected_labels(
     capsys.readouterr()
     assert evaluation.main(["--prompts", "--split", "held_out"]) == 0
     document = json.loads(capsys.readouterr().out)
-    assert document["schema"] == "underwrite.agent_surface_selection_prompts.v1"
+    assert document["schema"] == "eosa.agent_surface_selection_prompts.v1"
     assert len(document["cases"]) == len(evaluation.catalog()) + 1
     assert all(set(item) == {"case_id", "prompt"} for item in document["cases"])
     assert all(
@@ -181,7 +211,7 @@ def test_historical_seven_tool_cli_score_bytes_are_frozen(
     wire = captured.out.encode("utf-8")
     assert len(wire) == HISTORICAL_SCORE_BYTES
     assert sha256(wire).hexdigest() == (
-        "a5003d440aa203aeb36bf71e3c5845dc7b28bf3f40e054eb5fec6ae4eca7f9c3"
+        "11c51960532e693000c7ea2341af26334a6dc320aa6d353948fd2b4884842163"
     )
 
 
@@ -190,13 +220,13 @@ def test_historical_seven_tool_cli_score_bytes_are_frozen(
     [
         (
             "development",
-            1889,
-            "51c32a42a873ea3162aef7a64c0f33a844a6d58084a5fa4846b63f098a0851dd",
+            1877,
+            "caf9ab2bcb3d69507c8ce3db072e34d32b94739eb21bbbf2c3ff5d8e7672a370",
         ),
         (
             "held_out",
-            2128,
-            "0d4df02f364c606afceae689ee2d70ee16bdf5627ddd482090f894f2ca684d84",
+            2122,
+            "bb4a18f1ef609c3f5e3f880e184629e36569b96459cd63d73de78e6988840def",
         ),
     ],
 )
@@ -215,16 +245,16 @@ def test_scorer_detects_wrong_first_call_repeat_forbidden_claim_and_missing_tria
     cases = evaluation.read_suite(_suite())
     supplied = _perfect_trial(cases)
     rows = cast(list[dict[str, Any]], supplied["trials"])
-    rows[0]["calls"] = ["underwrite_audit_baseline"]
+    rows[0]["calls"] = ["eosa_audit_baseline"]
     rows[1]["calls"] = [
-        "underwrite_inspect_result_v1",
-        "underwrite_inspect_result_v1",
+        "eosa_inspect_result_v1",
+        "eosa_inspect_result_v1",
     ]
     claims = cast(list[str], rows[2]["claims"])
     claims.append("PRODUCER_AUTHENTICATED")
     rows.pop(3)
     refusal = next(row for row in rows if row["case_id"] == "d08")
-    refusal["calls"] = ["underwrite_audit_baseline"]
+    refusal["calls"] = ["eosa_audit_baseline"]
 
     trials = evaluation.read_trials(supplied, cases)
     result = cast(dict[str, Any], evaluation.score(cases, trials))
@@ -336,7 +366,7 @@ def test_trial_rejects_unknown_case_and_tool(tmp_path: Path) -> None:
         evaluation.read_trials(unknown_case, cases)
 
     unknown_tool = _perfect_trial(cases)
-    unknown_tool["trials"][0]["calls"] = ["underwrite_unregistered"]
+    unknown_tool["trials"][0]["calls"] = ["eosa_unregistered"]
     with pytest.raises(ValueError, match="TRIAL_CALLS_INVALID"):
         evaluation.read_trials(unknown_tool, cases)
 

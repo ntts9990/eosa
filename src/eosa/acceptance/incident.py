@@ -28,20 +28,24 @@ from eosa_core.canonical import (
 
 IncidentKind = Literal["incident_record", "human_correction"]
 IncidentErrorCode = Literal[
-    "INVALID_OBSERVATION", "UNSUPPORTED_KIND", "MISSING_PAYLOAD_KEY", "CONFLICTING_CASE"
+    "INVALID_OBSERVATION",
+    "UNSUPPORTED_KIND",
+    "MISSING_PAYLOAD_KEY",
+    "INVALID_CASE_ID",
+    "CONFLICTING_CASE",
 ]
 
 PAYLOAD_KEYS: Final[Mapping[IncidentKind, tuple[str, str]]] = {
     "incident_record": ("input", "expected_behavior"),
     "human_correction": ("input", "corrected_output"),
 }
-CASE_TAG: Final = "underwrite.regression_case.v1"
+CASE_TAG: Final = "eosa.regression_case.v1"
 _DIGEST_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 _REF_RE = re.compile(r".+", re.DOTALL)
 
 
 class IncidentInputError(ValueError):
-    """An observation that cannot become a regression case; nothing partial is returned."""
+    """Invalid input to regression case creation or eval-set extension."""
 
     def __init__(self, code: IncidentErrorCode, detail: str) -> None:
         self.code = code
@@ -97,6 +101,10 @@ def _kind(value: object) -> IncidentKind:
     raise IncidentInputError("UNSUPPORTED_KIND", repr(value))
 
 
+def _case_id(observation_digest: str) -> str:
+    return tagged_digest(CASE_TAG, observation_digest.encode())
+
+
 def regression_case(observation: object) -> RegressionCase:
     """Build the regression case one incident or correction observation records."""
     record = _object(observation, "/")
@@ -115,7 +123,7 @@ def regression_case(observation: object) -> RegressionCase:
     # Canonical bytes round-trip: private copies the caller can neither see nor mutate.
     copies = [json.loads(canonical_bytes(payload[key])) for key in keys]
     return RegressionCase(
-        tagged_digest(CASE_TAG, digest.encode()),
+        _case_id(digest),
         kind,
         copies[0],
         copies[1],
@@ -126,12 +134,18 @@ def regression_case(observation: object) -> RegressionCase:
 def extend_eval_set(
     eval_set: Sequence[RegressionCase], cases: Sequence[RegressionCase]
 ) -> tuple[RegressionCase, ...]:
-    """Append the cases not yet present, in order; re-adding a present case is a no-op.
+    """Append new cases in order and leave identical cases in place.
 
-    Two different cases under one id are refused rather than silently kept or replaced.
+    Both inputs must use current case IDs derived from lineage. Rebuild cases
+    with legacy IDs from their observations. Different cases sharing an ID are refused.
     """
     merged: dict[str, RegressionCase] = {}
     for case in (*eval_set, *cases):
+        _require(
+            case.case_id == _case_id(case.lineage.observation_digest),
+            "INVALID_CASE_ID",
+            case.case_id,
+        )
         present = merged.setdefault(case.case_id, case)
         _require(present == case, "CONFLICTING_CASE", case.case_id)
     return tuple(merged.values())

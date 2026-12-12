@@ -1,7 +1,7 @@
 {
   "schema": "measurement_policy.v3",
   "profile": "binary-event-directional.v1",
-  "semantic_digest": "sha256:48cbd55d6a9119d40aa0bfef5f249eca3c05d557ff2283965de3e0dc3cdbb24c",
+  "semantic_digest": "sha256:f697aeee5ab06c5a86abcb7bf3ac8eb636268fd3eada1f6239bdb0b5970b35c0",
   "subject": {
     "subject_id": "synthetic.baseline.primary-status",
     "conditions": {}

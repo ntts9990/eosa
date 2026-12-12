@@ -77,7 +77,7 @@ def _call() -> int:
         "project",
         [
             "--format",
-            "underwrite.evidence-bundle",
+            "eosa.evidence-bundle",
             "--version",
             "v1",
             "--file",

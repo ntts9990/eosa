@@ -1,7 +1,7 @@
 {
   "schema": "measurement_policy.v3",
   "profile": "binary-event-directional.v1",
-  "semantic_digest": "sha256:38aa1561c1fe293c27505baa3a05521be0c1cba96134d65c0c73572250447f0b",
+  "semantic_digest": "sha256:606a7585e7bc87b1aa5f444128e781e27c9c47d61a98745d4c5c4598c4d05f95",
   "subject": {
     "subject_id": "synthetic.event-rate",
     "conditions": {}

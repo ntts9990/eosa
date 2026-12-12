@@ -56,6 +56,13 @@ def test_good_statement_validates() -> None:
     _validate(_good_statement())
 
 
+def test_former_predicate_type_is_rejected() -> None:
+    statement = _good_statement()
+    statement["predicateType"] = "https://underwrite.dev/receipt/v1"
+    with pytest.raises(ValidationError):
+        _validate(statement)
+
+
 def test_statement_missing_a_limitation_field_is_rejected() -> None:
     statement = _good_statement()
     del statement["predicate"]["limitations"]["ledger_anchored"]

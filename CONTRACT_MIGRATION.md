@@ -1,5 +1,38 @@
 # Current contract consolidation milestone
 
+## 0.0.3 native identity break
+
+0.0.3 uses new native evidence and integrity identities. Inputs from 0.0.2
+using `underwrite.evidence-bundle` with version `v1` or payload schema
+`underwrite.evidence-bundle.v1` fail format selection or admission. Export the
+source evidence under `eosa.evidence-bundle.v1` and ingest it with
+`--format eosa.evidence-bundle --version v1` to make a new observation.
+
+| 0.0.2 identity | 0.0.3 identity |
+|---|---|
+| `underwrite-canonical-json/v1` | `eosa-canonical-json/v1` |
+| `https://underwrite.dev/receipt/v1` | `urn:eosa:contract:receipt.v1` |
+| `underwrite.measurement_semantics.v1` | `eosa.measurement_semantics.v1` |
+| `underwrite.expected_case_inventory.v1` | `eosa.expected_case_inventory.v1` |
+| `underwrite.declared_claims.v3` | `eosa.declared_claims.v3` |
+| `underwrite.regression_case.v1` | `eosa.regression_case.v1` |
+
+Prepare fresh policies from the new observations, run measurement again, and
+seal the current claims with the new bindings before running acceptance.
+Issue new receipts where required. The receipt builder and schema require the
+current predicate URI even if a caller supplies it explicitly. Regenerate
+regression case IDs from the source observations and recompute any split
+assignments that use them. Keep prior files, receipts, seals, and case IDs with
+their original version.
+
+The canonical JSON encoding and SHA-256 algorithms retain their byte-level
+behavior. Untagged hashes over identical bytes or values still match. A changed
+input identity, receipt predicate, or digest domain changes the hashes and
+seals that cover it. The in-toto Statement URI and Goppi producer wire formats
+retain their identities.
+
+## Consolidation history
+
 Post-milestone trajectory update (2026-10-31): the trajectory v1 rows in the
 inventory below describe the original consolidation decision. Development then
 emitted `goppi_trajectory_review.v2`,
@@ -361,7 +394,11 @@ remain unchanged. Cost: migration guidance and exact cold/history boundaries mus
 remain explicit. Benefit: one maintained computation/producer path per owned
 family and useful interoperable input without hidden downgrade engines.
 
-## Non-schema protocol ledger
+## Original non-schema protocol ledger
+
+This table records the earlier consolidation decisions. The 0.0.3 native
+identity break above supersedes its native format, canonical label, predicate,
+digest-domain, and dependent seal and case-ID retention decisions.
 
 | Identity / group | Decision and evidence requirement |
 |---|---|

@@ -14,7 +14,7 @@ def test_native_example_file_and_body_match() -> None:
     root = repo_root(Path(__file__))
     path = root / "fixtures/examples/measurement/bundle.json"
     raw = path.read_bytes()
-    source = Source("underwrite.evidence-bundle", "v1", None)
+    source = Source("eosa.evidence-bundle", "v1", None)
     ingestor = Ingestor(
         root / "contracts/observation.v1.schema.json",
         native_codecs(),
