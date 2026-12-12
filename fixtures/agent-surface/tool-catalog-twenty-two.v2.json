@@ -1,5 +1,5 @@
 {
-  "schema": "underwrite.agent_surface_catalog_snapshot.v1",
+  "schema": "eosa.agent_surface_catalog_snapshot.v1",
   "tools": [
     {
       "annotations": {
@@ -14,7 +14,7 @@
         "properties": {},
         "type": "object"
       },
-      "name": "underwrite_capabilities",
+      "name": "eosa_capabilities",
       "outputSchema": {
         "$defs": {
           "codec": {
@@ -186,7 +186,7 @@
         ],
         "type": "object"
       },
-      "name": "underwrite_inspect_result_v1",
+      "name": "eosa_inspect_result_v1",
       "outputSchema": {
         "$id": "urn:eosa:contract:common_result_inspection.v3",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -549,7 +549,7 @@
         ],
         "type": "object"
       },
-      "name": "underwrite_inspect_result_v2",
+      "name": "eosa_inspect_result_v2",
       "outputSchema": {
         "$id": "urn:eosa:contract:common_result_inspection.v3",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -912,7 +912,7 @@
         ],
         "type": "object"
       },
-      "name": "underwrite_audit_baseline",
+      "name": "eosa_audit_baseline",
       "outputSchema": {
         "$defs": {
           "coordinate": {
@@ -1998,7 +1998,7 @@
         ],
         "type": "object"
       },
-      "name": "underwrite_inspect",
+      "name": "eosa_inspect",
       "outputSchema": {
         "$defs": {
           "diagnostic": {
@@ -2268,7 +2268,7 @@
         ],
         "type": "object"
       },
-      "name": "underwrite_audit_promptfoo",
+      "name": "eosa_audit_promptfoo",
       "outputSchema": {
         "$defs": {
           "counts": {
@@ -2719,7 +2719,7 @@
         ],
         "type": "object"
       },
-      "name": "underwrite_audit_counts",
+      "name": "eosa_audit_counts",
       "outputSchema": {
         "$defs": {
           "counts": {
@@ -3170,7 +3170,7 @@
         ],
         "type": "object"
       },
-      "name": "underwrite_audit_deepeval",
+      "name": "eosa_audit_deepeval",
       "outputSchema": {
         "$id": "urn:eosa:contract:deepeval_accounting_summary.v1",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3893,7 +3893,7 @@
         ],
         "type": "object"
       },
-      "name": "underwrite_audit_deepeval_trace",
+      "name": "eosa_audit_deepeval_trace",
       "outputSchema": {
         "$id": "urn:eosa:contract:deepeval_trace_summary.v1",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -4299,7 +4299,7 @@
         ],
         "type": "object"
       },
-      "name": "underwrite_audit_deepeval_bound",
+      "name": "eosa_audit_deepeval_bound",
       "outputSchema": {
         "$defs": {
           "hash": {
@@ -4888,7 +4888,7 @@
         ],
         "type": "object"
       },
-      "name": "underwrite_audit_langfuse",
+      "name": "eosa_audit_langfuse",
       "outputSchema": {
         "$id": "urn:eosa:contract:langfuse_accounting_summary.v1",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -5953,7 +5953,7 @@
         ],
         "type": "object"
       },
-      "name": "underwrite_audit_langfuse_score_source",
+      "name": "eosa_audit_langfuse_score_source",
       "outputSchema": {
         "$id": "urn:eosa:contract:langfuse_score_source_summary.v1",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -6482,7 +6482,7 @@
         ],
         "type": "object"
       },
-      "name": "underwrite_inspect_result_v1_actions",
+      "name": "eosa_inspect_result_v1_actions",
       "outputSchema": {
         "$id": "urn:eosa:contract:common_result_inspection_actions.v3",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -6934,7 +6934,7 @@
         ],
         "type": "object"
       },
-      "name": "underwrite_inspect_result_v2_actions",
+      "name": "eosa_inspect_result_v2_actions",
       "outputSchema": {
         "$id": "urn:eosa:contract:common_result_inspection_actions.v3",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -7391,7 +7391,7 @@
         ],
         "type": "object"
       },
-      "name": "underwrite_records_read_trajectory",
+      "name": "eosa_records_read_trajectory",
       "outputSchema": {
         "$defs": {
           "available_populations": {
@@ -7856,7 +7856,7 @@
         ],
         "type": "object"
       },
-      "name": "underwrite_review_pair",
+      "name": "eosa_review_pair",
       "outputSchema": {
         "$defs": {
           "digest": {
@@ -8423,7 +8423,7 @@
         ],
         "type": "object"
       },
-      "name": "underwrite_review_artifacts",
+      "name": "eosa_review_artifacts",
       "outputSchema": {
         "$defs": {
           "hash": {
@@ -9229,7 +9229,7 @@
         ],
         "type": "object"
       },
-      "name": "underwrite_review_artifacts_readiness",
+      "name": "eosa_review_artifacts_readiness",
       "outputSchema": {
         "$defs": {
           "hash": {
@@ -10287,7 +10287,7 @@
         ],
         "type": "object"
       },
-      "name": "underwrite_records_list",
+      "name": "eosa_records_list",
       "outputSchema": {
         "$defs": {
           "complete": {
@@ -11227,7 +11227,7 @@
         ],
         "type": "object"
       },
-      "name": "underwrite_records_show",
+      "name": "eosa_records_show",
       "outputSchema": {
         "$defs": {
           "digest": {
@@ -11836,7 +11836,7 @@
         ],
         "type": "object"
       },
-      "name": "underwrite_records_verify",
+      "name": "eosa_records_verify",
       "outputSchema": {
         "$defs": {
           "digest": {
@@ -12042,7 +12042,7 @@
         ],
         "type": "object"
       },
-      "name": "underwrite_records_read_json",
+      "name": "eosa_records_read_json",
       "outputSchema": {
         "$defs": {
           "digest": {

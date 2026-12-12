@@ -12,6 +12,11 @@ from eosa_core.canonical import canonical_bytes, tagged_digest
 from eosa.measurement import calibration, eprocess, read_input
 from eosa.measurement.directional import run_directional
 from eosa.measurement.event_policy import EventPolicyError, validate_event_policy
+from eosa.measurement_contract import (
+    EVIDENCE_BUNDLE_FORMAT,
+    EVIDENCE_BUNDLE_SCHEMA,
+    EVIDENCE_BUNDLE_VERSION,
+)
 from eosa.measurement_contract import semantics as contract
 from eosa.measurement_contract.read import crossing_status, validate_event_read
 
@@ -165,7 +170,7 @@ def _prepare_sources(
 ) -> tuple[dict[str, Any], str, dict[str, Any], dict[str, Any], dict[str, Any], dict[str, Any]]:
     if (
         observation.get("source")
-        != {"format": "underwrite.evidence-bundle", "format_version": "v1"}
+        != {"format": EVIDENCE_BUNDLE_FORMAT, "format_version": EVIDENCE_BUNDLE_VERSION}
         or observation.get("kind") != "eval_run"
     ):
         raise read_input.ReadInputError(
@@ -174,7 +179,7 @@ def _prepare_sources(
     try:
         payload = observation["payload"]
         read_input.require(
-            payload["schema_version"] == "underwrite.evidence-bundle.v1", "INVALID_BUNDLE_VERSION"
+            payload["schema_version"] == EVIDENCE_BUNDLE_SCHEMA, "INVALID_BUNDLE_VERSION"
         )
         read_input.require(
             isinstance(payload["readings"], list) and isinstance(payload["availability"], list),
@@ -305,7 +310,7 @@ def assemble_event_read(
             "expected": {
                 "count": len(ids),
                 "ordered_inventory_digest": tagged_digest(
-                    "underwrite.expected_case_inventory.v1", canonical_bytes(ids)
+                    "eosa.expected_case_inventory.v1", canonical_bytes(ids)
                 ),
             },
             "outcomes": outcome_population,

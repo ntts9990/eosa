@@ -115,13 +115,14 @@ Support covers selected local payloads, not every producer API, export or versio
 | **Langfuse** | Compatible blob arrays or official-CLI list captures; automatic pair selection | [`audit-langfuse`](../AGENT_USAGE.md#account-for-langfuse-score-kinds-and-associations) |
 | **DeepEval** | Compatible TestRun; automatic accounting, optional trace view and meaning bindings | [`audit-deepeval`](../AGENT_USAGE.md#account-for-deepeval-scores-and-evaluator-errors) |
 | **External common result** | `evidence_result.v1` or `evidence_result.v2` | [`inspect-result`](../AGENT_USAGE.md#inspect-an-external-common-result) |
-| **Native evidence** | `underwrite.evidence-bundle` / `v1` | [`ingest` → `measure` → `accept`](#native-measurement-workflow) |
+| **Native evidence** | `eosa.evidence-bundle` / `v1` | [`ingest` → `measure` → `accept`](#native-measurement-workflow) |
 | **Inspect AI** | `inspect.eval-log` / `0.3.263` | `ingest` |
 | **OpenInference** | `openinference.traces` / `0.1.38` | `ingest` |
 | **OTLP JSON** | `otlp-json.traces` / `0.160.0` | `ingest` |
 
-The native input format name `underwrite.evidence-bundle` is kept for data
-compatibility and will be tidied up in the next version.
+From 0.0.3, export native inputs as `eosa.evidence-bundle.v1`. The 0.0.2
+format is refused. Regenerate derived observations, hashes, seals, receipts,
+and case IDs using the current tools. See [contract migration](../CONTRACT_MIGRATION.md#003-native-identity-break).
 
 ### Included workflows
 
@@ -174,7 +175,7 @@ fixtures live in the repository, outside the installed package:
 ```sh
 mkdir -p output
 uv run --frozen --no-sync eosa ingest \
-  --format underwrite.evidence-bundle --version v1 \
+  --format eosa.evidence-bundle --version v1 \
   --file fixtures/examples/event-measurement/bundle.json --json \
   > output/observation.json
 

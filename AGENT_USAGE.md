@@ -160,7 +160,7 @@ file is an already captured local input; eosa does not fetch its URL.
 eosa 0.0.2 has no producer-version/profile audit/capture selectors and uses
 each producer family’s current result contracts. Existing stored bytes retain their original meanings.
 
-Choose the input path first. An `underwrite.evidence-bundle` v1 observation can
+Choose the input path first. An `eosa.evidence-bundle` v1 observation can
 enter the native `ingest` → `measure` → `accept` workflow with an explicit policy
 and declared claims. A supported external export can be ingested as source claims
 and byte identity; it does not produce a measurable read under the current profile.
@@ -465,10 +465,15 @@ no read to stdout, and writes this typed error to stderr:
 ```
 
 This is the intended stop point for that external observation. The current
-measurement profile accepts `underwrite.evidence-bundle` v1 observations. A
+measurement profile accepts `eosa.evidence-bundle` v1 observations. A
 promptfoo grading score is not a calibrated probability; do not copy it into a
 native bundle's prediction field or report a measured pass. Ask for a suitable
 native evidence bundle and an explicit policy when measurement is needed.
+
+For native evidence from 0.0.2, export a current bundle and ingest it again.
+Rebuild dependent policies, reads, claims seals, receipt digests, and
+regression case IDs from the current evidence. See
+[contract migration](CONTRACT_MIGRATION.md#003-native-identity-break).
 
 ## Planned inventory next action
 

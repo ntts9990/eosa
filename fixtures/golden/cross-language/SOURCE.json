@@ -1,5 +1,5 @@
 {
-  "procedure": "Each *.json fixture was canonicalized by the npm `canonicalize` package's own CLI (bin/canonicalize.js, RFC 8785 JCS reference implementation co-authored by RFC 8785 author Anders Rundgren): `node canonicalize/bin/canonicalize.js < <fixture>.json > <fixture>.canonical.bytes`, installed with `npm i --no-save canonicalize` into a scratch directory outside this repository (never committed). The resulting bytes are compared byte-for-byte against underwrite_core.canonical.canonical_bytes(json.load(fixture)) in packages/underwrite-core/tests/test_canonical.py.",
+  "procedure": "Each *.json fixture was canonicalized by the npm `canonicalize` package's own CLI (bin/canonicalize.js, RFC 8785 JCS reference implementation co-authored by RFC 8785 author Anders Rundgren): `node canonicalize/bin/canonicalize.js < <fixture>.json > <fixture>.canonical.bytes`, installed with `npm i --no-save canonicalize` into a scratch directory outside this repository (never committed). The canonical byte fixtures are compared byte-for-byte with eosa_core.canonical.canonical_bytes in packages/eosa-core/tests/test_canonical.py.",
   "npm_package": "canonicalize",
   "npm_package_version": "4.0.0",
   "npm_package_homepage": "https://github.com/erdtman/canonicalize",
@@ -16,6 +16,16 @@
     "nested.json": {
       "canonical_bytes_file": "nested.canonical.bytes",
       "sha256": "6106ee15d7c7717c0cd8052059b48c6f3fff9424c1993eb921bfe5e8326cfb3a"
+    }
+  },
+  "tagged_digests": {
+    "procedure": "Node v26.14.0 node:crypto SHA-256 over an 8-byte big-endian tag length, the UTF-8 tag, and the canonical bytes from nested.canonical.bytes.",
+    "canonical_bytes_file": "nested.canonical.bytes",
+    "sha256": {
+      "eosa.measurement_semantics.v1": "sha256:2c846c3344046c5bb9f4a1b3ddedad9003eb4dbe7baf61da43279b3151a2b643",
+      "eosa.expected_case_inventory.v1": "sha256:63493d03d4747fa1da3c12af10ccd418f91f94fd58906a6b7e6a492413845525",
+      "eosa.declared_claims.v3": "sha256:d0c203342ddee71161cac8bbef625ed819fb834e50744534980546390f0a6967",
+      "eosa.regression_case.v1": "sha256:c06962e379474c15a4448f0e2f801f0755a0b5e6f62ef1bca781b37ef0dacd49"
     }
   }
 }

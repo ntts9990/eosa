@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased (0.0.3)
+
+- Native inputs use `eosa.evidence-bundle` `v1` with payload schema
+  `eosa.evidence-bundle.v1`. Ingest, project, and measurement refuse the former
+  0.0.2 identifiers.
+- Canonical JSON is identified as `eosa-canonical-json/v1`. The receipt predicate
+  is `urn:eosa:contract:receipt.v1`. Measurement semantics, ordered case
+  inventory, declared claims, and regression case digests use eosa domains.
+  Re-export native inputs and regenerate their dependent hashes, policies,
+  claims seals, receipts, and regression case IDs. Keep 0.0.2 artifacts with the
+  tooling that produced them. Unchanged raw bytes and untagged canonical values
+  retain their SHA-256 digests. See [contract migration](CONTRACT_MIGRATION.md#003-native-identity-break).
+- Development evaluation formats and current conformance pin schema labels use
+  the eosa namespace.
+
 ## 0.0.2
 
 - First release of **eosa**. Its release number matches goppi (goppi 0.0.2 ↔ eosa 0.0.2).

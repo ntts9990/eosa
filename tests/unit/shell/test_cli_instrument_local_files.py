@@ -14,7 +14,7 @@ from _repo_paths import repo_root
 ROOT = repo_root(Path(__file__).resolve())
 CLI = ROOT / ".venv/bin/eosa"
 RAW = (
-    b'{"schema_version":"underwrite.evidence-bundle.v1",'
+    b'{"schema_version":"eosa.evidence-bundle.v1",'
     b'"manifest":{"run_id":"local"},'
     b'"sources":[],"readings":[],"availability":[]}'
 )
@@ -25,7 +25,7 @@ def _arguments(command: str, route: str, path: Path) -> list[str]:
     args = [
         command,
         "--format",
-        "underwrite.evidence-bundle",
+        "eosa.evidence-bundle",
         "--version",
         "v1",
         route,

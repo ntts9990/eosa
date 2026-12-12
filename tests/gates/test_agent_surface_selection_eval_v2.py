@@ -53,7 +53,7 @@ def _archive(tmp_path: Path) -> tuple[Path, Path, dict[str, Any]]:
                         "prompt": f"Synthetic request {number:03d} for a separate local selector.",
                         "input_paths": (
                             ["inputs/synthetic.json"]
-                            if name not in (None, "underwrite_capabilities")
+                            if name not in (None, "eosa_capabilities")
                             else []
                         ),
                         "first_tool": name,
@@ -107,7 +107,7 @@ def test_catalog_snapshots_are_exact_and_current_seven_is_an_ordered_subset() ->
     assert [row for row in candidate if row["name"] in names] == control
     old_by_name = {row["name"]: row for row in historical.catalog()}
     changed = {row["name"] for row in control if row != old_by_name[row["name"]]}
-    assert changed == {"underwrite_capabilities"}
+    assert changed == {"eosa_capabilities"}
     for arm in evaluation.ARMS:
         assert digest_bytes(canonical_bytes({"tools": tools[arm]})) == evaluation.CATALOGS[arm][1]
 

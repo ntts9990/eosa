@@ -114,7 +114,7 @@ def test_each_subject_mismatch_survives(tmp_path: Path, field: str) -> None:
     "selector,expected",
     [
         (("unknown", "v1"), "UNSUPPORTED_FORMAT"),
-        (("underwrite.evidence-bundle", "v1"), "UNSUPPORTED_LINKAGE_PROFILE"),
+        (("eosa.evidence-bundle", "v1"), "UNSUPPORTED_LINKAGE_PROFILE"),
     ],
 )
 def test_unsupported_never_opens_and_retains_selector_mismatch(

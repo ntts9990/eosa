@@ -32,12 +32,12 @@ from scripts._agent_surface_eval_fileio import read_relative
 ROOT = Path(__file__).resolve().parents[1]
 ANNOTATION_PROTOCOL = ROOT / "fixtures/agent-surface/annotation-protocol.v2.md"
 
-ROSTER_SCHEMA = "underwrite.agent_surface_bundle_roster.v1"
-MAPPING_SCHEMA = "underwrite.agent_surface_blind_mapping.v1"
-PACKET_SCHEMA = "underwrite.agent_surface_blind_packet.v1"
-ANNOTATIONS_SCHEMA = "underwrite.agent_surface_blind_annotations.v1"
-ADJUDICATION_SCHEMA = "underwrite.agent_surface_blind_adjudication.v1"
-REPORT_SCHEMA = "underwrite.agent_surface_blind_assembly_report.v1"
+ROSTER_SCHEMA = "eosa.agent_surface_bundle_roster.v1"
+MAPPING_SCHEMA = "eosa.agent_surface_blind_mapping.v1"
+PACKET_SCHEMA = "eosa.agent_surface_blind_packet.v1"
+ANNOTATIONS_SCHEMA = "eosa.agent_surface_blind_annotations.v1"
+ADJUDICATION_SCHEMA = "eosa.agent_surface_blind_adjudication.v1"
+REPORT_SCHEMA = "eosa.agent_surface_blind_assembly_report.v1"
 
 MAX_ROSTER_BYTES = 128 * 1024
 MAX_MAPPING_BYTES = 128 * 1024

@@ -1,3 +1,6 @@
 # Agent-surface evaluation fixtures
 
-`tool-catalog-twenty-two.v2.json` is a frozen record that keeps the tool, profile and description names exactly as they were when the catalog was evaluated (SHA-256 pinned in `scripts/evaluate_agent_surface_v2.py`); it does not describe the current `eosa-mcp` catalog and is not renamed.
+The catalog snapshots and suites are inputs to offline regression checks. The
+0.0.3 snapshots use eosa names and have new SHA-256 pins. For the metadata and
+names shown in the original evaluation, use the fixtures at the evaluation's
+recorded Git commit. Consult the live `eosa-mcp` catalog for installed tools.

@@ -61,14 +61,14 @@ from enum import Enum
 from typing import Any, Final, TypeGuard, cast
 
 SOURCE_DIGESTS: Final[dict[str, str]] = {
-    "canonical.py": "sha256:93205ae1aec4e8efba552ba8541158a992d2b3da9f28ca409926e11ed4ffb38e",
+    "canonical.py": "sha256:6caae63aef919cb4ad4e70f322da70d4bae77a1a708e579e06438554040cccf5",
     "chain.py": "sha256:b66a26378a956af851f51d3dad139a6faa40c5dd423e069737b7f1f27e02e6c0",
     "bundle.py": "sha256:87d4839b736c9c0497220c79727510f0300d8348718463c961a253f319de9553",
 }
 
 
 # --- canonical.py ----------------------------------------------------------------
-CANONICAL_SCHEMA: Final[str] = "underwrite-canonical-json/v1"
+CANONICAL_SCHEMA: Final[str] = "eosa-canonical-json/v1"
 SAFE_INT_MAX: Final[int] = 2**53
 # ASCII lowercase letters/digits/./_/- only (tagged_digest's domain-separation tag).
 _TAG_RE: Final[re.Pattern[str]] = re.compile(r"^[a-z0-9._-]+$")
@@ -114,7 +114,7 @@ def safe_integer_value(value: object) -> int:
 
 
 def canonical_bytes(value: object) -> bytes:
-    """Serialize ``value`` as underwrite-canonical-json/v1 UTF-8 bytes.
+    """Serialize ``value`` as eosa-canonical-json/v1 UTF-8 bytes.
 
     A string holding a lone surrogate is no sequence of Unicode scalar values, so it has
     no UTF-8 (or UTF-16 sort key) and is not I-JSON (RFC 7493 §2.1, which RFC 8785

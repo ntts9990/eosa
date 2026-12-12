@@ -47,7 +47,8 @@ def test_each_incident_kind_becomes_a_case_with_lineage(kind: str, expectation: 
     observation = _observation(kind)
     case = regression_case(observation)
     digest = content_digest(observation)
-    assert case.case_id == tagged_digest(inc.CASE_TAG, digest.encode("ascii"))
+    assert case.case_id == tagged_digest("eosa.regression_case.v1", digest.encode("ascii"))
+    assert case.case_id != tagged_digest("underwrite.regression_case.v1", digest.encode("ascii"))
     assert case.kind == kind
     assert case.input == observation["payload"]["input"]
     assert case.expected == observation["payload"][expectation]

@@ -35,7 +35,7 @@ PAYLOAD_KEYS: Final[Mapping[IncidentKind, tuple[str, str]]] = {
     "incident_record": ("input", "expected_behavior"),
     "human_correction": ("input", "corrected_output"),
 }
-CASE_TAG: Final = "underwrite.regression_case.v1"
+CASE_TAG: Final = "eosa.regression_case.v1"
 _DIGEST_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 _REF_RE = re.compile(r".+", re.DOTALL)
 

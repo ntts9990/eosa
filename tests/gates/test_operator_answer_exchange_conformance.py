@@ -114,7 +114,7 @@ def _assert_operator_answer_correspondence(
 
 def test_pinned_public_members_have_exact_bytes() -> None:
     pins = _document("pins.json")
-    assert pins["schema"] == "underwrite.goppi_operator_answer_fixture_pins.v1"
+    assert pins["schema"] == "eosa.goppi_operator_answer_fixture_pins.v1"
     assert type(pins["source_commit"]) is str
     assert re.fullmatch(r"[0-9a-f]{40}", pins["source_commit"]) is not None
     assert pins["source_directory"] == "fixtures/conformance/operator-answer-exchange"

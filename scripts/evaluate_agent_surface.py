@@ -18,11 +18,11 @@ from eosa_core.canonical import canonical_bytes, digest_bytes
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SUITE = ROOT / "fixtures/agent-surface/selection-intents.v1.json"
 CATALOG_SNAPSHOT = ROOT / "fixtures/agent-surface/tool-catalog-seven.v1.json"
-CATALOG_SCHEMA = "underwrite.agent_surface_catalog_snapshot.v1"
-CATALOG_DIGEST = "sha256:cfb30004124297368fbe68ba79fd3dbb6be43e5d038880c8d6644cc60eb0adf3"
-SUITE_SCHEMA = "underwrite.agent_surface_selection_suite.v1"
-TRIAL_SCHEMA = "underwrite.agent_surface_selection_trial.v1"
-REPORT_SCHEMA = "underwrite.agent_surface_selection_score.v1"
+CATALOG_SCHEMA = "eosa.agent_surface_catalog_snapshot.v1"
+CATALOG_DIGEST = "sha256:440b01d5a1ca293e8be30cf40086927c7f678b7f9f2bd4c009092d925a181d88"
+SUITE_SCHEMA = "eosa.agent_surface_selection_suite.v1"
+TRIAL_SCHEMA = "eosa.agent_surface_selection_trial.v1"
+REPORT_SCHEMA = "eosa.agent_surface_selection_score.v1"
 CLAIMS = frozenset(
     {
         "DISCOVERY_ONLY",
@@ -87,7 +87,7 @@ def _object(value: object) -> dict[str, object]:
 
 
 def catalog() -> list[dict[str, object]]:
-    """Pin this historical evaluation to the seven tools the model actually saw."""
+    """Load the pinned seven-tool regression catalog."""
     document = _object(json.loads(CATALOG_SNAPSHOT.read_text(encoding="utf-8")))
     if set(document) != {"schema", "tools"} or document["schema"] != CATALOG_SCHEMA:
         raise ValueError("CATALOG_SNAPSHOT_INVALID")
@@ -388,7 +388,7 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--split is required for --prompts")
         selected = [case for case in cases if case.split == args.split]
         report: dict[str, object] = {
-            "schema": "underwrite.agent_surface_selection_prompts.v1",
+            "schema": "eosa.agent_surface_selection_prompts.v1",
             "suite_digest": _suite_digest(cases),
             "catalog_digest": _catalog_digest(),
             "cases": [{"case_id": case.case_id, "prompt": case.prompt} for case in selected],

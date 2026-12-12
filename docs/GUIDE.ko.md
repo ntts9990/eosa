@@ -115,13 +115,14 @@ README 빠른 시작은 합성 DeepEval TestRun을 검사합니다. 이 파일�
 | **Langfuse** | 호환 blob 배열 또는 공식 CLI 목록 캡처; 파일 쌍 자동 선택 | [`audit-langfuse`](../AGENT_USAGE.md#account-for-langfuse-score-kinds-and-associations) |
 | **DeepEval** | 호환 TestRun 자동 집계; 선택형 trace 보기와 의미 바인딩 | [`audit-deepeval`](../AGENT_USAGE.md#account-for-deepeval-scores-and-evaluator-errors) |
 | **외부 공통 결과** | `evidence_result.v1` 또는 `evidence_result.v2` | [`inspect-result`](../AGENT_USAGE.md#inspect-an-external-common-result) |
-| **네이티브 근거** | `underwrite.evidence-bundle` / `v1` | [`ingest` → `measure` → `accept`](#네이티브-측정-흐름) |
+| **네이티브 근거** | `eosa.evidence-bundle` / `v1` | [`ingest` → `measure` → `accept`](#네이티브-측정-흐름) |
 | **Inspect AI** | `inspect.eval-log` / `0.3.263` | `ingest` |
 | **OpenInference** | `openinference.traces` / `0.1.38` | `ingest` |
 | **OTLP JSON** | `otlp-json.traces` / `0.160.0` | `ingest` |
 
-네이티브 입력 형식 이름 `underwrite.evidence-bundle`은 데이터 호환을 위해 유지하며
-다음 버전에서 정리합니다.
+0.0.3부터 네이티브 입력을 `eosa.evidence-bundle.v1`로 내보내세요. 0.0.2 형식은
+거부됩니다. 새 도구로 관측, 해시, 봉인, 영수증, 사례 ID를 다시 생성하세요.
+[계약 마이그레이션](../CONTRACT_MIGRATION.md#003-native-identity-break)을 참고하세요.
 
 ### 포함된 작업 흐름
 
@@ -171,7 +172,7 @@ fixture 출처와 검사 범위는
 ```sh
 mkdir -p output
 uv run --frozen --no-sync eosa ingest \
-  --format underwrite.evidence-bundle --version v1 \
+  --format eosa.evidence-bundle --version v1 \
   --file fixtures/examples/event-measurement/bundle.json --json \
   > output/observation.json
 

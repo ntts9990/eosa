@@ -13,7 +13,7 @@ from typing import Any, Protocol, cast, get_args
 
 import pytest
 from _repo_paths import repo_root
-from eosa_core.canonical import canonical_bytes, content_digest
+from eosa_core.canonical import canonical_bytes, content_digest, tagged_digest
 from jsonschema import Draft202012Validator
 
 from eosa.acceptance import decision as dc
@@ -649,6 +649,18 @@ def test_claims_digest_refusal_shows_the_computed_seal(
     assert main(_claims_digest(tmp_path, monkeypatch)) == ERROR_EXIT
     payload = error(capsys, "CLAIMS_DIGEST_MISMATCH")
     assert payload["claims_digest"] == load("candidate.json")["claims_digest"]
+
+
+def test_accept_refuses_claims_sealed_under_the_former_domain(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    claims = load("claims.json")  # The golden's claim and case ID lists are already sorted.
+    old_seal = tagged_digest("underwrite.declared_claims.v3", canonical_bytes(claims))
+    candidate = write(
+        tmp_path, "candidate.json", {**load("candidate.json"), "claims_digest": old_seal}
+    )
+    assert main(args(candidate)) == ERROR_EXIT
+    assert error(capsys, "CLAIMS_DIGEST_MISMATCH")["claims_digest"] == parse_claims(claims).digest
 
 
 def test_terminal_state_refusal_shows_the_attempted_classification(

@@ -3274,7 +3274,7 @@ def _native_measurement_pilot(cli: Path, fixtures: Path, work: Path) -> None:
             [
                 "ingest",
                 "--format",
-                "underwrite.evidence-bundle",
+                "eosa.evidence-bundle",
                 "--version",
                 "v1",
                 "--file",
@@ -3287,7 +3287,7 @@ def _native_measurement_pilot(cli: Path, fixtures: Path, work: Path) -> None:
         wheel.require(
             observed.get("source")
             == {
-                "format": "underwrite.evidence-bundle",
+                "format": "eosa.evidence-bundle",
                 "format_version": "v1",
             },
             "ingest source mismatch",
@@ -4921,7 +4921,7 @@ def _smoke(dist: Path) -> None:
 
         malformed = work / "malformed-bundle.json"
         malformed.write_text(
-            '{"schema_version":"underwrite.evidence-bundle.v1","run_id":"",'
+            '{"schema_version":"eosa.evidence-bundle.v1","run_id":"",'
             '"sources":[],"readings":[],"availability":[]}\n',
             encoding="utf-8",
         )
@@ -4930,7 +4930,7 @@ def _smoke(dist: Path) -> None:
                 str(cli),
                 "ingest",
                 "--format",
-                "underwrite.evidence-bundle",
+                "eosa.evidence-bundle",
                 "--version",
                 "v1",
                 "--file",
