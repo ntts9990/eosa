@@ -4,7 +4,7 @@
 
 이 안내서는 [README](../README.ko.md)의 세부 내용을 담습니다. 설치 방법, 빠른 시작
 결과 전체, 지원 프로필, 로컬 기록, 결과가 의미하는 것을 다룹니다. 대상은
-`eosa==0.0.2`입니다. 사용하는 실행 파일의 `eosa capabilities --json`으로 경로를
+`eosa==0.0.3`입니다. 사용하는 실행 파일의 `eosa capabilities --json`으로 경로를
 확인하세요. 패키지 버전만으로는 지원 경로를 판단할 수 없습니다.
 
 ## 설치
@@ -17,7 +17,7 @@ macOS 26(arm64)에서 전체 검사를 돌립니다. 일반 아티팩트 읽기�
 ### CLI
 
 ```sh
-uv tool install 'eosa==0.0.2'
+uv tool install 'eosa==0.0.3'
 eosa --help
 eosa capabilities --json
 ```
@@ -25,7 +25,7 @@ eosa capabilities --json
 앱만 설치해도 호환되는 `eosa-core`가 함께 설치됩니다. 같은 `uv tool install` 명령으로
 uv가 설치한 이전 `eosa` 도구도 `--force` 없이 갱신됩니다. 셸에서 `eosa`를 찾지 못하면
 `uv tool update-shell`을 실행하고 새 셸을 여세요. 설치 없이 명령 하나만 실행하려면
-`uvx eosa@0.0.2 <command>`를 사용하세요.
+`uvx eosa@0.0.3 <command>`를 사용하세요.
 
 ### Python API
 
@@ -33,7 +33,7 @@ uv가 설치한 이전 `eosa` 도구도 `--force` 없이 갱신됩니다. 셸에
 
 ```sh
 uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python 'eosa==0.0.2'
+uv pip install --python .venv/bin/python 'eosa==0.0.3'
 .venv/bin/python - <<'PY'
 from pathlib import Path
 from eosa.instrument.ingest.deepeval_accounting import audit_deepeval_file
@@ -115,14 +115,15 @@ README 빠른 시작은 합성 DeepEval TestRun을 검사합니다. 이 파일�
 | **Langfuse** | 호환 blob 배열 또는 공식 CLI 목록 캡처; 파일 쌍 자동 선택 | [`audit-langfuse`](../AGENT_USAGE.md#account-for-langfuse-score-kinds-and-associations) |
 | **DeepEval** | 호환 TestRun 자동 집계; 선택형 trace 보기와 의미 바인딩 | [`audit-deepeval`](../AGENT_USAGE.md#account-for-deepeval-scores-and-evaluator-errors) |
 | **외부 공통 결과** | `evidence_result.v1` 또는 `evidence_result.v2` | [`inspect-result`](../AGENT_USAGE.md#inspect-an-external-common-result) |
-| **네이티브 근거** | 배포된 0.0.2는 `underwrite.evidence-bundle` / `v1`을 사용합니다. 0.0.3 개발 체크아웃은 `eosa.evidence-bundle` / `v1`을 사용합니다. | [`ingest` → `measure` → `accept`](#네이티브-측정-흐름) |
+| **네이티브 근거** | `eosa.evidence-bundle` / `v1` (0.0.2는 `underwrite.evidence-bundle` / `v1`) | [`ingest` → `measure` → `accept`](#네이티브-측정-흐름) |
 | **Inspect AI** | `inspect.eval-log` / `0.3.263` | `ingest` |
 | **OpenInference** | `openinference.traces` / `0.1.38` | `ingest` |
 | **OTLP JSON** | `otlp-json.traces` / `0.160.0` | `ingest` |
 
-배포된 0.0.2 CLI는 페이로드 스키마 `underwrite.evidence-bundle.v1`을 요구합니다.
-0.0.3 개발 체크아웃을 사용하려면 `eosa.evidence-bundle.v1` 스키마로 네이티브 입력을
-내보낸 뒤 관측, 해시, 봉인, 영수증, 사례 ID를 다시 생성하세요.
+eosa 0.0.3은 페이로드 스키마 `eosa.evidence-bundle.v1`을 요구하며, 0.0.2 네이티브 입력
+(`underwrite.evidence-bundle.v1`)을 읽거나 0.0.2 네이티브 수락 봉인을 검증할 수 없습니다.
+`eosa.evidence-bundle.v1` 스키마로 네이티브 입력을 내보낸 뒤 관측, 해시, 봉인, 영수증,
+사례 ID를 다시 생성하세요.
 [계약 마이그레이션](../CONTRACT_MIGRATION.md#003-native-identity-break)을 참고하세요.
 
 ### 포함된 작업 흐름
@@ -145,13 +146,14 @@ README 빠른 시작은 합성 DeepEval TestRun을 검사합니다. 이 파일�
   입력과 결과를 보관하고, `records read-trajectory`로 원본 내보내기와 Goppi 없이 다시
   확인할 수 있습니다.
 
-eosa 0.0.2와 현재 개발 체크아웃은 `goppi_trajectory_review.v3`을 반환하며, 내보내기의
+eosa 0.0.3(0.0.2와 동일)은 `goppi_trajectory_review.v3`을 반환하며, 내보내기의
 cycle 상태, 단계 판정 상태, 선언된 실행 모델을 생산자 주장으로 드러내고
 `--view outcome-actions`도 제공합니다. 보기 선택과 검증기 상태 해석 전에는 사용 중인
 실행 파일의 `capabilities --json`을 확인하세요.
 
 | Goppi | eosa | 참고 |
 | --- | --- | --- |
+| 0.0.2 | 0.0.3 | Goppi 유선 계약은 변경되지 않았습니다. eosa-core 0.0.3이 함께 배포되며, 적합성 fixture는 동반 Goppi 0.0.3 출시 후보가 확정될 때까지 Goppi 0.0.2에 고정됩니다. |
 | 0.0.2 | 0.0.2 | 짝 도구와 번호를 맞춥니다. eosa-core 0.0.2는 eosa와 함께 배포됩니다. |
 
 범용 `ingest` / `project`는 지원되는 내보내기를 정규화하며, 외부 관측은 현재 `measure`
@@ -167,7 +169,7 @@ fixture 출처와 검사 범위는
 
 ## 네이티브 측정 흐름
 
-[0.0.3 개발 체크아웃](#개발-체크아웃)의 루트에서 실행하세요. 이 예제는 해당 체크아웃의
+[개발 체크아웃](#개발-체크아웃)의 루트에서 실행하세요. 이 예제는 0.0.3
 네이티브 입력 선택자, 정책, fixture를 사용합니다.
 
 ```sh

@@ -7,7 +7,7 @@ what was checked and what remains to verify; it does not approve a change.
 
 eosa reads local artifacts. An agent can run its CLI, keep the JSON outputs,
 and report what each output establishes. It does not need a network service or credentials.
-Install the versioned CLI with `uv tool install 'eosa==0.0.2'`, then run
+Install the versioned CLI with `uv tool install 'eosa==0.0.3'`, then run
 `eosa` directly. The app resolves the `eosa-core` of its own version.
 For an importable Python API, install the same app version into a Python 3.12
 environment; see [Python API](docs/GUIDE.md#python-api).
@@ -157,14 +157,13 @@ both input-mode clauses; `--http-body-file` additionally requires
 `--transport-locator`. A transport locator is refused with `--file`. The body
 file is an already captured local input; eosa does not fetch its URL.
 
-eosa 0.0.2 has no producer-version/profile audit/capture selectors and uses
+eosa 0.0.3 (since 0.0.2) has no producer-version/profile audit/capture selectors and uses
 each producer family’s current result contracts. Existing stored bytes retain their original meanings.
 
-Choose the input path first. The published 0.0.2 CLI uses
-`--format underwrite.evidence-bundle --version v1` with payload schema
-`underwrite.evidence-bundle.v1`. The development checkout for 0.0.3 uses
+Choose the input path first. eosa 0.0.3 uses
 `--format eosa.evidence-bundle --version v1` with payload schema
-`eosa.evidence-bundle.v1`. Use the format that matches your executable to enter
+`eosa.evidence-bundle.v1` (eosa 0.0.2 used `--format underwrite.evidence-bundle --version v1`
+and `underwrite.evidence-bundle.v1`, which 0.0.3 rejects). Use the format that matches your executable to enter
 the native `ingest` → `measure` → `accept` workflow with an explicit policy and
 declared claims. A supported external export can be ingested as source claims
 and byte identity; it does not produce a measurable read under the current profile.
@@ -469,7 +468,7 @@ no read to stdout, and writes this typed error to stderr:
 ```
 
 This is the intended stop point for that external observation. The 0.0.3
-development measurement profile accepts `eosa.evidence-bundle` v1 observations. A
+measurement profile accepts `eosa.evidence-bundle` v1 observations. A
 promptfoo grading score is not a calibrated probability; do not copy it into a
 native bundle's prediction field or report a measured pass. Ask for a suitable
 native evidence bundle and an explicit policy when measurement is needed.
