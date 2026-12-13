@@ -443,9 +443,18 @@ def _not_measured_reason(parsed: _Parsed, incomplete_cases: list[str]) -> str | 
         return "PRIMARY_COHORT_INCOMPLETE"
     if len(parsed.primary) < MIN_MEASURED_CASES:
         return "INSUFFICIENT_PRIMARY_CASES"
-    if not all(parsed.assumptions.values()):
-        return "ASSUMPTIONS_NOT_DECLARED"
+    if _declared_false(parsed.assumptions):
+        return "ASSUMPTIONS_DECLARED_FALSE"
     return None
+
+
+def _declared_false(assumptions: dict[str, bool]) -> list[str]:
+    """Names of assumptions the policy explicitly declares as not holding.
+
+    The policy contract requires every assumption, so an omitted one is rejected as
+    invalid input before evaluation and never reaches this point.
+    """
+    return sorted(name for name, holds in assumptions.items() if not holds)
 
 
 def _empty_estimate() -> dict[str, object]:
@@ -566,7 +575,11 @@ def _evaluate_parsed(parsed: _Parsed) -> dict[str, object]:
             "metadata": parsed.metadata,
             "verified": False,
         },
-        "assumptions": {"declared": parsed.assumptions, "verified": False},
+        "assumptions": {
+            "declared": parsed.assumptions,
+            "declared_false": _declared_false(parsed.assumptions),
+            "verified": False,
+        },
         "settings": parsed.settings,
         "accounting": accounting,
         "estimate": estimate,

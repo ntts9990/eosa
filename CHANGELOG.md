@@ -14,6 +14,23 @@
   retain their SHA-256 digests. See [contract migration](CONTRACT_MIGRATION.md#003-native-identity-break).
 - Development evaluation formats and current conformance pin schema labels use
   the eosa namespace.
+- `pair-binary` now lists all assumptions declared `false` in
+  `assumptions.declared_false`, even when a missing inventory, an incomplete
+  primary cohort, or too few primary cases determines the `not_measured` reason.
+  Once those checks pass, a false assumption yields `ASSUMPTIONS_DECLARED_FALSE`.
+  An assumption left out of the policy is still rejected as `INVALID_INPUT`
+  (exit 2). `paired_binary_evidence.v1`, `paired_review.v1` and
+  `paired_review_summary.v1` add the new reason value; `declared_false` is
+  optional in the schema, and `ASSUMPTIONS_NOT_DECLARED` stays valid, so reports
+  from 0.0.2 still validate. Both review schemas require a null reason for
+  `measured` and a listed reason for `not_measured`. When present,
+  `declared_false` must list exactly the assumptions declared `false`. Reports
+  using `ASSUMPTIONS_NOT_DECLARED` must omit that field. In every report,
+  `measured` requires all three assumptions declared `true`, and
+  `ASSUMPTIONS_NOT_DECLARED` requires at least one declared `false`, as eosa has
+  always produced. Because the paired report gains a field, its digest and the
+  `paired_evidence_ref.digest` that `review-pair` binds change for the same
+  input and policy.
 
 ## 0.0.2
 

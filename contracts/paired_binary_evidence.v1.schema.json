@@ -38,6 +38,7 @@
             "PLANNED_SLOT_INVENTORY_MISSING",
             "PRIMARY_COHORT_INCOMPLETE",
             "INSUFFICIENT_PRIMARY_CASES",
+            "ASSUMPTIONS_DECLARED_FALSE",
             "ASSUMPTIONS_NOT_DECLARED"
           ]
         }
@@ -166,10 +167,135 @@
             }
           }
         },
+        "declared_false": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "type": "string",
+            "enum": [
+              "fixed_sample",
+              "independent_units",
+              "sign_flip_invariance"
+            ]
+          },
+          "uniqueItems": true
+        },
         "verified": {
           "const": false
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "declared_false"
+            ]
+          },
+          "then": {
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "declared": {
+                      "properties": {
+                        "fixed_sample": {
+                          "const": false
+                        }
+                      }
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "declared_false": {
+                      "contains": {
+                        "const": "fixed_sample"
+                      }
+                    }
+                  }
+                },
+                "else": {
+                  "properties": {
+                    "declared_false": {
+                      "not": {
+                        "contains": {
+                          "const": "fixed_sample"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "declared": {
+                      "properties": {
+                        "independent_units": {
+                          "const": false
+                        }
+                      }
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "declared_false": {
+                      "contains": {
+                        "const": "independent_units"
+                      }
+                    }
+                  }
+                },
+                "else": {
+                  "properties": {
+                    "declared_false": {
+                      "not": {
+                        "contains": {
+                          "const": "independent_units"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "declared": {
+                      "properties": {
+                        "sign_flip_invariance": {
+                          "const": false
+                        }
+                      }
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "declared_false": {
+                      "contains": {
+                        "const": "sign_flip_invariance"
+                      }
+                    }
+                  }
+                },
+                "else": {
+                  "properties": {
+                    "declared_false": {
+                      "not": {
+                        "contains": {
+                          "const": "sign_flip_invariance"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
     },
     "settings": {
       "type": "object",
@@ -919,6 +1045,146 @@
               },
               "bootstrap_method": {
                 "type": "null"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "const": "ASSUMPTIONS_DECLARED_FALSE"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "assumptions": {
+            "required": [
+              "declared_false"
+            ],
+            "properties": {
+              "declared_false": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "const": "measured"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "assumptions": {
+            "properties": {
+              "declared_false": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "assumptions"
+        ],
+        "properties": {
+          "assumptions": {
+            "required": [
+              "declared_false"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "reason": {
+            "not": {
+              "const": "ASSUMPTIONS_NOT_DECLARED"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "const": "measured"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "assumptions": {
+            "properties": {
+              "declared": {
+                "properties": {
+                  "fixed_sample": {
+                    "const": true
+                  },
+                  "independent_units": {
+                    "const": true
+                  },
+                  "sign_flip_invariance": {
+                    "const": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "const": "ASSUMPTIONS_NOT_DECLARED"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "assumptions": {
+            "properties": {
+              "declared": {
+                "not": {
+                  "properties": {
+                    "fixed_sample": {
+                      "const": true
+                    },
+                    "independent_units": {
+                      "const": true
+                    },
+                    "sign_flip_invariance": {
+                      "const": true
+                    }
+                  }
+                }
               }
             }
           }

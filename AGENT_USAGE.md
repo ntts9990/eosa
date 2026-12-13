@@ -1157,7 +1157,19 @@ uv run --frozen --no-sync eosa pair-binary \
 
 `paired_binary_evidence.v1` reports the primary repeat-zero paired estimate,
 interval and sign-flip p-value only when the primary cohort is complete, at least
-two cases exist, and the required assumptions are explicitly declared. Those
+two cases exist, and the required assumptions are explicitly declared to hold.
+The policy must declare all three assumptions; leaving one out is `INVALID_INPUT`.
+Missing primary-case or planned-slot inventories, an incomplete primary cohort,
+and fewer than two primary cases take precedence when selecting the
+`not_measured` reason. Once those checks pass, a false assumption yields
+`not_measured` with `ASSUMPTIONS_DECLARED_FALSE`. Every new report includes
+`assumptions.declared_false`, which lists all assumptions declared `false`
+(empty when all hold), including when an earlier reason applies.
+When a report carries `declared_false`, the schema requires it to name exactly the
+assumptions declared `false` and rejects the old `ASSUMPTIONS_NOT_DECLARED` reason.
+Any `measured` report must declare all three assumptions `true`.
+Reports from 0.0.2 and earlier used `ASSUMPTIONS_NOT_DECLARED` for that case and
+lack `declared_false`; both remain valid in the schema. Those
 assumptions and source identities are not independently verified. Additional
 repeats have separate accounting and do not increase the primary sample size.
 An observed zero remains an outcome; infrastructure or verifier absence remains
@@ -1404,7 +1416,7 @@ directory; the command below consumes it. Baseline-only, Docker, active, paused,
 and unsupported restored/imported sources do not qualify. First-party
 maintenance does not independently authenticate the producer.
 
-With that compatible local Goppi build and an eligible run, the two CLI steps are:
+With Goppi 0.0.2 installed from npm and an eligible run, the two CLI steps are:
 
 ```sh
 goppi run export-paired --run YOUR_RUN --output /absolute/path/to/export --json

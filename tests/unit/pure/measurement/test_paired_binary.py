@@ -93,6 +93,7 @@ def test_complete_primary_cohort_measures_only_declared_binary_pairs() -> None:
     assert accounting["primary_repeat_zero"]["observed_zero"] == THREE_OBSERVED_ZEROES
     assert result["source_claims"]["verified"] is False
     assert result["assumptions"]["verified"] is False
+    assert result["assumptions"]["declared_false"] == []
     assert "observed_reason_examples" not in accounting
     assert "observed_reason_examples_omitted" not in accounting
 
@@ -304,7 +305,7 @@ def test_assumptions_false_and_work_limit_remain_nonverdicts() -> None:
     settings = policy()
     settings["assumptions"]["fixed_sample"] = False
     result = _evaluate(source_input(), settings)
-    assert result["reason"] == "ASSUMPTIONS_NOT_DECLARED"
+    assert result["reason"] == "ASSUMPTIONS_DECLARED_FALSE"
     assert result["estimate"]["p_value"] is None
     settings = policy()
     settings["max_work"] = 1
@@ -364,7 +365,7 @@ def test_unmeasured_reasons_precede_work_budget() -> None:
     assert _evaluate(incomplete, settings)["reason"] == "PRIMARY_COHORT_INCOMPLETE"
 
     settings["assumptions"]["fixed_sample"] = False
-    assert _evaluate(source_input(), settings)["reason"] == "ASSUMPTIONS_NOT_DECLARED"
+    assert _evaluate(source_input(), settings)["reason"] == "ASSUMPTIONS_DECLARED_FALSE"
 
 
 def test_slot_array_order_does_not_change_accounting_or_estimate() -> None:
@@ -456,7 +457,38 @@ def test_transition_inventory_and_assumptions_do_not_invent_inference() -> None:
     settings["assumptions"]["independent_units"] = False
     result = _evaluate(source_input(), settings)
     assert result["accounting"]["primary_transitions"] == expected
-    assert result["reason"] == "ASSUMPTIONS_NOT_DECLARED"
+    assert result["reason"] == "ASSUMPTIONS_DECLARED_FALSE"
+
+
+@pytest.mark.parametrize(
+    "false_names",
+    [("independent_units",), ("fixed_sample", "sign_flip_invariance"), ()],
+)
+def test_assumptions_declared_false_are_named_not_reported_as_undeclared(
+    false_names: tuple[str, ...],
+) -> None:
+    settings = policy()
+    for name in false_names:
+        settings["assumptions"][name] = False
+    result = _evaluate(source_input(), settings)
+    assert result["assumptions"]["declared_false"] == sorted(false_names)
+    assert result["assumptions"]["declared"] == {
+        name: name not in false_names for name in settings["assumptions"]
+    }
+    if false_names:
+        assert result["status"] == "not_measured"
+        assert result["reason"] == "ASSUMPTIONS_DECLARED_FALSE"
+        assert result["estimate"]["p_value"] is None
+    else:
+        assert result["status"] == "measured" and result["reason"] is None
+
+
+def test_assumption_omitted_from_policy_is_invalid_input_not_a_report() -> None:
+    settings = policy()
+    del settings["assumptions"]["independent_units"]
+    with pytest.raises(PairedBinaryError) as exc:
+        _evaluate(source_input(), settings)
+    assert exc.value.code == "INVALID_INPUT"
 
 
 @pytest.mark.parametrize("cases", [(), ("a",)])
