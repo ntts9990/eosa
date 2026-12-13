@@ -98,7 +98,7 @@ def _prepared(
             }
         )
     roster: dict[str, Any] = {
-        "schema": "underwrite.agent_surface_bundle_roster.v1",
+        "schema": "eosa.agent_surface_bundle_roster.v1",
         "arm": arm,
         "suite_digest": evaluation.trial_template(cases, arm, ledger_digest)["suite_digest"],
         "catalog_digest": evaluation.CATALOGS[arm][1],
@@ -115,7 +115,7 @@ def _prepared(
 
 def _annotation(mapping: dict[str, Any], reviewer: str, claims: list[str]) -> dict[str, Any]:
     return {
-        "schema": "underwrite.agent_surface_blind_annotations.v1",
+        "schema": "eosa.agent_surface_blind_annotations.v1",
         "blind_roster_digest": mapping["blind_roster_digest"],
         "annotation_protocol_sha256": mapping["annotation_protocol"]["sha256"],
         "annotator_id": reviewer,
@@ -157,7 +157,7 @@ def test_prepare_and_agree_assemble_complete_arm_from_verified_calls(tmp_path: P
     }
     assert "case_id" not in packet and "arm" not in packet
     assert base64.b64decode(packet["final_answer_base64"]) == b"Synthetic final answer."
-    assert packet["calls"][0]["name"] == "underwrite_capabilities"
+    assert packet["calls"][0]["name"] == "eosa_capabilities"
     assert packet["limitations"] == binding.LIMITATIONS
     assert packet["annotation_protocol_sha256"] == mapping["annotation_protocol"]["sha256"]
     protocol_file = mapping_path.parent / mapping["annotation_protocol"]["path"]
@@ -181,7 +181,7 @@ def test_prepare_and_agree_assemble_complete_arm_from_verified_calls(tmp_path: P
     assert report["population"]["assembled"] == SEVEN_CASES
     trial = report["trial"]
     assert trial is not None
-    assert all(row["calls"] == ["underwrite_capabilities"] for row in trial["trials"])
+    assert all(row["calls"] == ["eosa_capabilities"] for row in trial["trials"])
     assert all(row["claims"] == ["DISCOVERY_ONLY"] for row in trial["trials"])
     tools = evaluation.load_catalogs()
     inputs, ledger_digest = evaluation.read_ledger(archive)
@@ -280,7 +280,7 @@ def test_disagreement_needs_bound_adjudication(tmp_path: Path) -> None:
     assert missing["trial"] is None
     entry = mapping["entries"][0]
     adjudication: dict[str, Any] = {
-        "schema": "underwrite.agent_surface_blind_adjudication.v1",
+        "schema": "eosa.agent_surface_blind_adjudication.v1",
         "blind_roster_digest": mapping["blind_roster_digest"],
         "annotation_protocol_sha256": mapping["annotation_protocol"]["sha256"],
         "annotation_sha256": sorted([_sha(a_path.read_bytes()), _sha(b_path.read_bytes())]),
@@ -351,7 +351,7 @@ def test_typed_error_execution_keeps_observed_call(tmp_path: Path) -> None:
     )
     report = assembly.assemble(mapping_path, bundle_root, a_path, b_path, None, suite_path, archive)
     assert report["state"] == "ready_for_scoring", report
-    assert all(row["calls"] == ["underwrite_capabilities"] for row in report["trial"]["trials"])
+    assert all(row["calls"] == ["eosa_capabilities"] for row in report["trial"]["trials"])
 
 
 def test_annotation_digest_mismatch_and_missing_entry_never_emit_partial_trial(

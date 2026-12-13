@@ -34,7 +34,7 @@ def _root() -> Path:
 
 SCHEMA = _root() / "contracts/observation.v1.schema.json"
 GOLDEN = _root() / "fixtures/examples/transport.json"
-SOURCE = Source("underwrite.evidence-bundle", "v1", "urn:sample:run:candidate")
+SOURCE = Source("eosa.evidence-bundle", "v1", "urn:sample:run:candidate")
 
 
 def _is_dict(value: object) -> TypeGuard[dict[str, object]]:
@@ -58,7 +58,7 @@ def _sample_codec(value: object) -> Projection:
 def _ingestor(*, max_bytes: int = 8192, max_depth: int = 32) -> Ingestor:
     return Ingestor(
         SCHEMA,
-        {("underwrite.evidence-bundle", "v1"): _payload_codec},
+        {("eosa.evidence-bundle", "v1"): _payload_codec},
         max_bytes=max_bytes,
         max_depth=max_depth,
     )
@@ -70,7 +70,7 @@ def test_actual_golden_file_and_http_have_identical_entire_observation(tmp_path:
     path.write_bytes(body)
     ingest = Ingestor(
         SCHEMA,
-        {("underwrite.evidence-bundle", "v1"): _sample_codec},
+        {("eosa.evidence-bundle", "v1"): _sample_codec},
         max_bytes=len(body),
         max_depth=32,
     )
@@ -84,7 +84,7 @@ def test_actual_golden_file_and_http_have_identical_entire_observation(tmp_path:
     assert content_digest(local.observation) == content_digest(remote.observation)
     assert local.observation == {
         "schema": "observation.v1",
-        "source": {"format": "underwrite.evidence-bundle", "format_version": "v1"},
+        "source": {"format": "eosa.evidence-bundle", "format_version": "v1"},
         "kind": "eval_run",
         "payload": {"run_id": "candidate", "model": {"spec": "mock:golden"}},
         "raw": {"ref": source.ref, "hash": digest_bytes(body), "locator": source.locator},
@@ -162,7 +162,7 @@ def test_only_explicit_reference_and_locator_allow_none(field: str) -> None:
 
 def test_reference_positional_argument_remains_required() -> None:
     with pytest.raises(TypeError):
-        Source("underwrite.evidence-bundle", "v1")  # pyright: ignore[reportCallIssue]
+        Source("eosa.evidence-bundle", "v1")  # pyright: ignore[reportCallIssue]
 
 
 def test_body_capture_file_shares_limits_and_retains_supplied_label(tmp_path: Path) -> None:
@@ -186,7 +186,7 @@ def test_body_capture_file_shares_limits_and_retains_supplied_label(tmp_path: Pa
     "source",
     [
         Source("unknown", "v1", "ref"),
-        Source("underwrite.evidence-bundle", "v2", "ref"),
+        Source("eosa.evidence-bundle", "v2", "ref"),
     ],
 )
 def test_unsupported_pair_is_rejected_before_decode_or_projection(
@@ -237,7 +237,7 @@ def test_malformed_input_never_reaches_codec_or_projector(
 
     ingest = Ingestor(
         SCHEMA,
-        {("underwrite.evidence-bundle", "v1"): forbidden},
+        {("eosa.evidence-bundle", "v1"): forbidden},
         max_bytes=1024,
         max_depth=8,
     )
@@ -320,7 +320,7 @@ def test_smallest_positive_limits_accept_one_byte_json() -> None:
         return Projection("eval_run", {"value": value})
 
     ingest = Ingestor(
-        SCHEMA, {("underwrite.evidence-bundle", "v1"): codec}, max_bytes=1, max_depth=1
+        SCHEMA, {("eosa.evidence-bundle", "v1"): codec}, max_bytes=1, max_depth=1
     )
     assert ingest.http_body(b"0", "receipt", SOURCE).observation["payload"] == {"value": 0}
 
@@ -400,8 +400,8 @@ def test_nfc_key_collision_is_rejected() -> None:
 @pytest.mark.parametrize(
     "source",
     [
-        Source("underwrite.evidence-bundle", "v1", "file:///cafe\u0301"),
-        Source("underwrite.evidence-bundle", "v1", "ref", "file:///cafe\u0301"),
+        Source("eosa.evidence-bundle", "v1", "file:///cafe\u0301"),
+        Source("eosa.evidence-bundle", "v1", "ref", "file:///cafe\u0301"),
     ],
 )
 def test_source_references_are_rejected_instead_of_rewritten(source: Source) -> None:
@@ -461,7 +461,7 @@ def test_codec_cannot_inject_values_outside_canonical_json(
         return Projection("eval_run", _object(payload))
 
     ingest = Ingestor(
-        SCHEMA, {("underwrite.evidence-bundle", "v1"): codec}, max_bytes=32, max_depth=8
+        SCHEMA, {("eosa.evidence-bundle", "v1"): codec}, max_bytes=32, max_depth=8
     )
     with pytest.raises(ProjectionError) as error:
         ingest.http_body(b"{}", "receipt", SOURCE)
@@ -478,7 +478,7 @@ def test_schema_is_loaded_once_and_each_projection_is_validated_once(
     schema_path.write_bytes(SCHEMA.read_bytes())
     ingest = Ingestor(
         schema_path,
-        {("underwrite.evidence-bundle", "v1"): _payload_codec},
+        {("eosa.evidence-bundle", "v1"): _payload_codec},
         max_bytes=32,
         max_depth=8,
     )
@@ -502,7 +502,7 @@ def test_invalid_projected_kind_is_rejected_by_actual_schema() -> None:
         return Projection("unknown_kind", {})
 
     ingest = Ingestor(
-        SCHEMA, {("underwrite.evidence-bundle", "v1"): codec}, max_bytes=32, max_depth=8
+        SCHEMA, {("eosa.evidence-bundle", "v1"): codec}, max_bytes=32, max_depth=8
     )
     with pytest.raises(ObservationValidationError) as error:
         ingest.http_body(b"{}", "receipt", SOURCE)
@@ -598,7 +598,7 @@ def test_valid_internal_schema_reference_inside_a_list(tmp_path: Path) -> None:
     path = tmp_path / "schema.json"
     path.write_text(json.dumps(schema), encoding="utf-8")
     ingest = Ingestor(
-        path, {("underwrite.evidence-bundle", "v1"): _payload_codec}, max_bytes=32, max_depth=8
+        path, {("eosa.evidence-bundle", "v1"): _payload_codec}, max_bytes=32, max_depth=8
     )
     assert ingest.http_body(b"{}", "receipt", SOURCE).observation["payload"] == {}
 
@@ -609,7 +609,7 @@ def test_unresolved_internal_reference_is_a_typed_configuration_error(tmp_path: 
     path = tmp_path / "schema.json"
     path.write_text(json.dumps(schema), encoding="utf-8")
     ingest = Ingestor(
-        path, {("underwrite.evidence-bundle", "v1"): _payload_codec}, max_bytes=32, max_depth=8
+        path, {("eosa.evidence-bundle", "v1"): _payload_codec}, max_bytes=32, max_depth=8
     )
     with pytest.raises(SchemaConfigurationError) as error:
         ingest.http_body(b"{}", "receipt", SOURCE)
@@ -630,8 +630,8 @@ def test_codec_registry_is_snapshotted_and_dispatch_preserves_exact_version() ->
         return Projection("LLM", {"version_specific": value})
 
     codecs = {
-        ("underwrite.evidence-bundle", "v1"): _payload_codec,
-        ("underwrite.evidence-bundle", "v2"): alternate_codec,
+        ("eosa.evidence-bundle", "v1"): _payload_codec,
+        ("eosa.evidence-bundle", "v2"): alternate_codec,
     }
     ingest = Ingestor(SCHEMA, codecs, max_bytes=32, max_depth=8)
     codecs.clear()
@@ -642,4 +642,4 @@ def test_codec_registry_is_snapshotted_and_dispatch_preserves_exact_version() ->
     assert first["payload"] == {}
     assert second["kind"] == "LLM"
     assert second["payload"] == {"version_specific": {}}
-    assert second["source"] == {"format": "underwrite.evidence-bundle", "format_version": "v2"}
+    assert second["source"] == {"format": "eosa.evidence-bundle", "format_version": "v2"}

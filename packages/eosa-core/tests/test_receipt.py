@@ -58,7 +58,7 @@ def _valid_statement() -> dict[str, object]:
 
 def test_constants() -> None:
     assert STATEMENT_TYPE == "https://in-toto.io/Statement/v1"
-    assert PREDICATE_TYPE == "https://underwrite.dev/receipt/v1"
+    assert PREDICATE_TYPE == "urn:eosa:contract:receipt.v1"
     assert SIGNATURE_STATES == ("verified", "not_measured")
     assert RAW_STATES == ("yes", "no", "retention_expired")
     assert LEDGER_STATES == ("anchored", "not_measured")
@@ -104,6 +104,18 @@ def test_build_statement_shape() -> None:
 def test_build_statement_defaults_predicate_type() -> None:
     statement = _valid_statement()
     assert statement["predicateType"] == PREDICATE_TYPE
+
+
+def test_build_statement_rejects_former_predicate_type() -> None:
+    with pytest.raises(ReceiptError, match=r"^INVALID_PREDICATE_TYPE$"):
+        build_statement(
+            subjects=[_artifact()],
+            artifacts=[],
+            limitations=_valid_limitations(),
+            run_id="run-0001",
+            produced_at="2026-09-04T00:00:00Z",
+            predicate_type="https://underwrite.dev/receipt/v1",
+        )
 
 
 def test_build_statement_notes_are_preserved_in_order() -> None:

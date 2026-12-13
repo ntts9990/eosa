@@ -1,5 +1,5 @@
 {
-  "schema_version": "underwrite.evidence-bundle.v1",
+  "schema_version": "eosa.evidence-bundle.v1",
   "manifest": {
     "run_id": "synthetic-all-1"
   },

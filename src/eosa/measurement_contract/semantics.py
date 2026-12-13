@@ -181,4 +181,4 @@ def project_semantics(value: MeasurementSemantics) -> dict[str, Any]:
 
 
 def semantic_digest(value: MeasurementSemantics) -> str:
-    return tagged_digest("underwrite.measurement_semantics.v1", value.canonical)
+    return tagged_digest("eosa.measurement_semantics.v1", value.canonical)

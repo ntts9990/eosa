@@ -13,9 +13,7 @@ from typing import Final
 from eosa_core.canonical import content_digest
 
 STATEMENT_TYPE: Final[str] = "https://in-toto.io/Statement/v1"
-# Org-namespaced predicate URI kept as its own module constant so it can
-# change without touching every call site.
-PREDICATE_TYPE: Final[str] = "https://underwrite.dev/receipt/v1"
+PREDICATE_TYPE: Final[str] = "urn:eosa:contract:receipt.v1"
 SIGNATURE_STATES: Final[tuple[str, ...]] = ("verified", "not_measured")
 RAW_STATES: Final[tuple[str, ...]] = ("yes", "no", "retention_expired")
 LEDGER_STATES: Final[tuple[str, ...]] = ("anchored", "not_measured")
@@ -32,7 +30,7 @@ class ReceiptError(ValueError):
     """Raised when receipt.v1 statement inputs violate honesty contract.
 
     The message is prefixed with one of: EMPTY_SUBJECTS, MALFORMED_DIGEST,
-    INVALID_PRODUCED_AT, INVALID_LIMITATION.
+    INVALID_PRODUCED_AT, INVALID_LIMITATION, INVALID_PREDICATE_TYPE.
     """
 
 
@@ -150,11 +148,13 @@ def build_statement(
     verbatim -- this module never reads a wall clock.
 
     Raises `ReceiptError` when `subjects` is empty, any artifact digest is not
-    `sha256:<64hex>`, `produced_at` is not ISO-8601, or any `limitations`
-    state is outside its allowed set.
+    `sha256:<64hex>`, `produced_at` is not ISO-8601, `predicate_type` differs
+    from `PREDICATE_TYPE`, or any `limitations` state is outside its allowed set.
     """
     if not subjects:
         raise ReceiptError("EMPTY_SUBJECTS")
+    if predicate_type != PREDICATE_TYPE:
+        raise ReceiptError("INVALID_PREDICATE_TYPE")
     _validate_digests(subjects, artifacts)
     _validate_produced_at(produced_at)
     _validate_limitations(limitations)

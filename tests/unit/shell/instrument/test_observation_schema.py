@@ -219,13 +219,13 @@ def test_inf_payload_cannot_even_serialize_with_allow_nan_false() -> None:
 
 def test_registered_sample_run_surface_validates_without_gate_vocab() -> None:
     raw_bytes = GOLDEN_PATH.read_bytes()
-    source = Source("underwrite.evidence-bundle", "v1", f"file://{GOLDEN_PATH.as_posix()}")
+    source = Source("eosa.evidence-bundle", "v1", f"file://{GOLDEN_PATH.as_posix()}")
     ingestor = Ingestor(SCHEMA_PATH, native_codecs(), max_bytes=len(raw_bytes), max_depth=64)
     observation = ingestor.file(GOLDEN_PATH, source).observation
 
     _validate(observation)
 
-    assert observation["source"] == {"format": "underwrite.evidence-bundle", "format_version": "v1"}
+    assert observation["source"] == {"format": "eosa.evidence-bundle", "format_version": "v1"}
     assert observation["kind"] == "eval_run"
     assert observation["raw"] == {
         "ref": f"file://{GOLDEN_PATH.as_posix()}",

@@ -63,7 +63,7 @@ def _read(bundle: dict[str, Any], ids: list[str] | None = None) -> dict[str, Any
     }
     return assemble_event_read(
         {
-            "source": {"format": "underwrite.evidence-bundle", "format_version": "v1"},
+            "source": {"format": "eosa.evidence-bundle", "format_version": "v1"},
             "kind": "eval_run",
             "payload": bundle,
         },
@@ -629,7 +629,7 @@ def test_malformed_case_verifier_digest_refuses_even_with_rebound_scope() -> Non
 
 def _policy_observation() -> dict[str, Any]:
     return {
-        "source": {"format": "underwrite.evidence-bundle", "format_version": "v1"},
+        "source": {"format": "eosa.evidence-bundle", "format_version": "v1"},
         "kind": "eval_run",
         "payload": _bundle(),
     }
