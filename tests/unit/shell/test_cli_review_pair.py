@@ -281,6 +281,25 @@ def test_context_duplicate_json_keys_are_rejected_without_echo(tmp_path: Path, c
     assert json.loads(streams.err)["reason"] == "INVALID_JSON_INPUT"
 
 
+def test_context_schema_failure_points_to_declared_condition(tmp_path: Path, capsys: Any) -> None:
+    _, _, context = documents()
+    context["conditions"][0]["baseline"] = True
+    code, error, other = invoke(tmp_path, capsys, context=context)
+    assert code == ERROR_EXIT and other == ""
+    assert (error["code"], error["reason"], error["location"]) == (
+        "INVALID_INPUT", "SCHEMA_VALIDATION_FAILED", "/context"
+    )
+    assert error["schema_failure"] == {
+        "path": "/conditions/0/baseline",
+        "keyword": "oneOf",
+        "expected": [
+            {"type": "null"},
+            {"type": "string", "minLength": 1, "maxLength": 256, "pattern": "\\S"},
+        ],
+    }
+    packaged_validator("evidence_error.v1").validate(error)  # pyright: ignore[reportUnknownMemberType]
+
+
 def test_review_is_not_a_native_read(tmp_path: Path, capsys: Any) -> None:
     _, report, _ = invoke(tmp_path, capsys)
     path = tmp_path / "review.json"

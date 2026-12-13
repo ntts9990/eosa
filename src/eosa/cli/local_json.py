@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Protocol, cast
+from typing import Any, Protocol, cast, runtime_checkable
 
 from eosa_core.canonical import CanonicalizationError, content_digest
 from jsonschema.exceptions import ValidationError
@@ -36,6 +36,13 @@ class Validator(Protocol):
     """A compiled JSON Schema validator, as the CLI commands use one."""
 
     def validate(self, instance: object) -> None: ...
+
+
+@runtime_checkable
+class DescribesSchemaFailure(Protocol):
+    """A command error that can carry the contract-side description of a schema refusal."""
+
+    def with_schema_failure(self, failure: ValidationError) -> None: ...
 
 
 class LocalJsonError(ValueError):
@@ -117,10 +124,16 @@ def read_document(
 def validate(
     validator: Validator, value: object, error: CommandError, code: str, location: str = ""
 ) -> None:
-    """A schema refusal is ``error``; any other validator failure is a configuration fault."""
+    """A schema refusal is ``error``; any other validator failure is a configuration fault.
+
+    An error that accepts it also receives the refusal's contract-side description:
+    declared path, keyword and expected contract values, never input content."""
     try:
         validator.validate(value)
-    except ValidationError:
-        raise error(code, "SCHEMA_VALIDATION_FAILED", location) from None
+    except ValidationError as exc:
+        refusal = error(code, "SCHEMA_VALIDATION_FAILED", location)
+        if isinstance(refusal, DescribesSchemaFailure):
+            refusal.with_schema_failure(exc)
+        raise refusal from None
     except Exception as exc:
         raise SchemaConfigurationError("SCHEMA_EVALUATION_FAILED") from exc

@@ -18,8 +18,11 @@ MARGINAL_INELIGIBILITY_REASONS = (
 class ResultInvariantError(ValueError):
     """Finite diagnostic for an internally inconsistent common result."""
 
-    def __init__(self, reason: str, location: str) -> None:
+    def __init__(
+        self, reason: str, location: str, count_mismatch: dict[str, object] | None = None
+    ) -> None:
         self.reason, self.location = reason, location
+        self.count_mismatch = count_mismatch
         super().__init__(reason)
 
 
@@ -69,7 +72,15 @@ def check_result_invariants(result: Mapping[str, object]) -> None:
         raise ResultInvariantError("RESULT_STRUCTURE_INVALID", "/items")
     items = cast(list[object], items)
     if len(items) != count:
-        raise ResultInvariantError("RESULT_ITEM_COUNT_MISMATCH", "/items")
+        raise ResultInvariantError(
+            "RESULT_ITEM_COUNT_MISMATCH",
+            "/items",
+            {
+                "declared_at": "/population/observed_count",
+                "declared": count,
+                "counted": len(items),
+            },
+        )
     seen: set[tuple[str, int, int | None]] = set()
     for index, item in enumerate(items):
         location = f"/items/{index}/coordinate"
