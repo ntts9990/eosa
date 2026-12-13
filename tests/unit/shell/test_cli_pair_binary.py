@@ -321,6 +321,43 @@ def test_observed_and_missing_fields_are_exclusive(tmp_path: Path, capsys: Any) 
     assert error["code"] == "INVALID_INPUT"
 
 
+def test_abstained_slot_is_accepted_and_reported_apart_from_verifier(
+    tmp_path: Path, capsys: Any
+) -> None:
+    value = input_doc()
+    value["slot_records"][1] = {
+        "case_id": "a",
+        "arm": "candidate",
+        "repeat": 0,
+        "missing_reason": "abstained",
+        "source_reason": "SOURCE_ABSTAINED",
+    }
+    status, report, other = invoke(tmp_path, capsys, value=value)
+    assert status == 0 and other == ""
+    assert report["status"] == "not_measured"
+    assert report["reason"] == "PRIMARY_COHORT_INCOMPLETE"
+    reasons = report["accounting"]["primary_repeat_zero"]["missing_by_reason"]
+    assert reasons["abstained"] == 1 and reasons["verifier"] == 0
+    assert report["accounting"]["missing_examples"][0]["missing_reason"] == "abstained"
+    validator = cast(
+        "Validator",
+        Draft202012Validator(
+            json.loads((ROOT / "contracts/paired_binary_evidence.v1.schema.json").read_text())
+        ),
+    )
+    validator.validate(report)
+    historical = json.loads(json.dumps(report))
+    historical["accounting"]["missing_examples"][0]["missing_reason"] = "verifier"
+    for bucket in ("primary_repeat_zero", "additional_repeats", "unscoped_repeat_zero"):
+        del historical["accounting"][bucket]["missing_by_reason"]["abstained"]
+    validator.validate(historical)  # Reports from 0.0.2 and earlier remain accepted.
+
+    value["slot_records"][1]["missing_reason"] = "verifier_abstained"
+    status, error, other = invoke(tmp_path, capsys, value=value)
+    assert status == ERROR_EXIT and other == ""
+    assert error["code"] == "INVALID_INPUT"
+
+
 def test_incomplete_cohort_is_valid_not_measured_with_null_estimates(
     tmp_path: Path, capsys: Any
 ) -> None:

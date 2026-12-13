@@ -248,6 +248,54 @@ def test_infra_missing_is_distinct_from_observed_zero() -> None:
     assert result["accounting"]["missing_examples"][0]["source_claim_unverified"] is True
 
 
+def test_abstained_verdict_is_counted_apart_from_verifier_failure() -> None:
+    value = source_input()
+    value["slot_records"][1] = {
+        "case_id": "a",
+        "arm": "candidate",
+        "repeat": 0,
+        "missing_reason": "abstained",
+        "source_reason": "SOURCE_ABSTAINED",
+    }
+    value["slot_records"][2] = {
+        "case_id": "b",
+        "arm": "baseline",
+        "repeat": 0,
+        "missing_reason": "verifier",
+    }
+    result = _evaluate(value, policy())
+    assert result["status"] == "not_measured"
+    assert result["reason"] == "PRIMARY_COHORT_INCOMPLETE"
+    assert result["estimate"]["effect"] is None
+    primary = result["accounting"]["primary_repeat_zero"]
+    assert primary["missing_by_reason"] == {
+        "infra": 0,
+        "verifier": 1,
+        "not_started": 0,
+        "unknown": 0,
+        "abstained": 1,
+    }
+    assert primary["observed_zero"] == PAIRED_COUNT and primary["observed_one"] == 0
+    transitions = result["accounting"]["primary_transitions"]
+    assert transitions["complete_pair_count"] == 0
+    assert transitions["incomplete_pair_count"] == PAIRED_COUNT
+    examples = {
+        (example["case_id"], example["arm"]): example
+        for example in result["accounting"]["missing_examples"]
+    }
+    assert examples[("a", "candidate")]["missing_reason"] == "abstained"
+    assert examples[("a", "candidate")]["source_reason"] == "SOURCE_ABSTAINED"
+    assert examples[("b", "baseline")]["missing_reason"] == "verifier"
+
+
+def test_abstained_slot_cannot_also_carry_an_outcome() -> None:
+    value = source_input()
+    value["slot_records"][0]["missing_reason"] = "abstained"
+    with pytest.raises(PairedBinaryError) as exc:
+        _evaluate(value, policy())
+    assert exc.value.code == "INVALID_INPUT"
+
+
 def test_unreported_primary_slot_is_unknown_not_a_zero() -> None:
     value = source_input()
     value["slot_records"].pop()
