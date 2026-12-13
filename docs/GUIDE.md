@@ -155,7 +155,7 @@ executable you use before selecting a view or interpreting a verifier label.
 
 | Goppi | eosa | Notes |
 | --- | --- | --- |
-| 0.0.2 | 0.0.3 | Goppi wire contracts unchanged; eosa-core 0.0.3 ships with eosa 0.0.3. Conformance fixtures stay pinned to Goppi 0.0.2 until a companion Goppi 0.0.3 release candidate is finalized. |
+| 0.0.2 / 0.0.3 candidate | 0.0.3 | Goppi wire contracts unchanged; eosa-core 0.0.3 ships with eosa 0.0.3. `goppi-execution-v2` pins the verified 0.0.3 candidate tarball digest; public npm install guidance stays at `@ntts9990/goppi@0.0.2` until Goppi 0.0.3 is published. |
 | 0.0.2 | 0.0.2 | Paired release numbers; eosa-core 0.0.2 ships with each eosa release. |
 
 Generic `ingest` / `project` normalizes supported exports; external observations do

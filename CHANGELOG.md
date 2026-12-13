@@ -65,8 +65,14 @@
 - Companion Goppi wire contracts (`evidence_result.v1`, `evidence_result.v2`,
   `goppi_trajectory_review.v3`/`.v4`, `goppi_trajectory_outcome_actions.v3`/`.v4`,
   and `goppi_trajectory_verifier_response.v2`/`.v3`) are unchanged from 0.0.2.
-  Conformance fixtures remain pinned to Goppi 0.0.2 until a companion Goppi 0.0.3
-  release candidate is finalized and re-pinned.
+  `fixtures/conformance/goppi-execution-v2/pins.json` pins the verified
+  `@ntts9990/goppi` 0.0.3 release-candidate tarball digest
+  (`2aa41d404add90f9c3e869133e8727b3d8b8a370607eabcb11d37ae1d469a815`, snapshot
+  tree digest `sha256:e56265f4c3bb8e071f2f8d415be373af1b770facf9ea58dd0638dbd79f2c258f`).
+  `fixtures/conformance/goppi-operator-answer-exchange` retains the published
+  Goppi 0.0.2 source commit pin (all five members are byte-identical in the
+  0.0.3 candidate), and public npm install guidance remains
+  `@ntts9990/goppi@0.0.2` until Goppi 0.0.3 is merged and published.
 - Release automation and documentation updates since 0.0.2: `v*` tag releases
   now verify PyPI and GitHub Release asset SHA-256 digests (`RELEASING.md`),
   READMEs are restructured with `docs/GUIDE.md` and `docs/GUIDE.ko.md`, and
