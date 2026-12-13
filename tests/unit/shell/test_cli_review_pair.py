@@ -204,6 +204,35 @@ def test_assumption_declared_false_reason_is_copied_unchanged(
     cast(Validator, packaged_validator(schema)).validate(report)
 
 
+@pytest.mark.parametrize("view", [None, "summary"])
+@pytest.mark.parametrize(
+    "reason",
+    [
+        None,
+        "PRIMARY_CASE_INVENTORY_MISSING",
+        "PLANNED_SLOT_INVENTORY_MISSING",
+        "PRIMARY_COHORT_INCOMPLETE",
+        "INSUFFICIENT_PRIMARY_CASES",
+        "ASSUMPTIONS_DECLARED_FALSE",
+        "ASSUMPTIONS_NOT_DECLARED",
+    ],
+)
+def test_review_schema_requires_consistent_evidence_status_and_reason(
+    tmp_path: Path, capsys: Any, view: str | None, reason: str | None
+) -> None:
+    code, report, other = invoke(tmp_path, capsys, incomplete=reason is not None, view=view)
+    assert code == 0 and other == ""
+    reference = report["paired_evidence_ref"]
+    assert reference["status"] == ("measured" if reason is None else "not_measured")
+    reference["reason"] = reason
+    validator = cast(Validator, packaged_validator(report["schema"]))
+    validator.validate(report)
+
+    reference["status"] = "not_measured" if reason is None else "measured"
+    with pytest.raises(ValidationError):
+        validator.validate(report)
+
+
 @pytest.mark.parametrize("field", ["input_digest", "policy_digest"])
 def test_either_binding_mismatch_is_atomic(tmp_path: Path, capsys: Any, field: str) -> None:
     _, _, context = documents()

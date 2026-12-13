@@ -1150,8 +1150,12 @@ uv run --frozen --no-sync eosa pair-binary \
 interval and sign-flip p-value only when the primary cohort is complete, at least
 two cases exist, and the required assumptions are explicitly declared to hold.
 The policy must declare all three assumptions; leaving one out is `INVALID_INPUT`.
-Declaring one `false` yields `not_measured` with `ASSUMPTIONS_DECLARED_FALSE`,
-and `assumptions.declared_false` names each such assumption (empty when all hold).
+Missing primary-case or planned-slot inventories, an incomplete primary cohort,
+and fewer than two primary cases take precedence when selecting the
+`not_measured` reason. Once those checks pass, a false assumption yields
+`not_measured` with `ASSUMPTIONS_DECLARED_FALSE`. Every new report includes
+`assumptions.declared_false`, which lists all assumptions declared `false`
+(empty when all hold), including when an earlier reason applies.
 When a report carries `declared_false`, the schema requires it to name exactly the
 assumptions declared `false` and rejects the old `ASSUMPTIONS_NOT_DECLARED` reason.
 Any `measured` report must declare all three assumptions `true`.

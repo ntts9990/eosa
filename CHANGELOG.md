@@ -2,21 +2,23 @@
 
 ## Unreleased
 
-- `pair-binary` now reports a policy that declares an assumption false as
-  `reason: "ASSUMPTIONS_DECLARED_FALSE"` instead of `ASSUMPTIONS_NOT_DECLARED`,
-  and lists the false assumptions in the new `assumptions.declared_false` field.
+- `pair-binary` now lists all assumptions declared `false` in
+  `assumptions.declared_false`, even when a missing inventory, an incomplete
+  primary cohort, or too few primary cases determines the `not_measured` reason.
+  Once those checks pass, a false assumption yields `ASSUMPTIONS_DECLARED_FALSE`.
   An assumption left out of the policy is still rejected as `INVALID_INPUT`
   (exit 2). `paired_binary_evidence.v1`, `paired_review.v1` and
   `paired_review_summary.v1` add the new reason value; `declared_false` is
   optional in the schema, and `ASSUMPTIONS_NOT_DECLARED` stays valid, so reports
-  from 0.0.2 still validate. A report that carries `declared_false` must list
-  exactly the assumptions declared `false` and may not use
-  `ASSUMPTIONS_NOT_DECLARED`, so the schema rejects a received report whose two
-  fields disagree. In every report, `measured` now requires all three
-  assumptions declared `true`, and `ASSUMPTIONS_NOT_DECLARED` requires at least
-  one declared `false`, as eosa has always produced. Because the paired report
-  gains a field, its digest, and the `paired_evidence_ref.digest` that
-  `review-pair` binds, change for the same input and policy.
+  from 0.0.2 still validate. Both review schemas require a null reason for
+  `measured` and a listed reason for `not_measured`. When present,
+  `declared_false` must list exactly the assumptions declared `false`. Reports
+  using `ASSUMPTIONS_NOT_DECLARED` must omit that field. In every report,
+  `measured` requires all three assumptions declared `true`, and
+  `ASSUMPTIONS_NOT_DECLARED` requires at least one declared `false`, as eosa has
+  always produced. Because the paired report gains a field, its digest and the
+  `paired_evidence_ref.digest` that `review-pair` binds change for the same
+  input and policy.
 
 ## 0.0.2
 
