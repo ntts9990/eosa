@@ -1173,7 +1173,24 @@ lack `declared_false`; both remain valid in the schema. Those
 assumptions and source identities are not independently verified. Additional
 repeats have separate accounting and do not increase the primary sample size.
 An observed zero remains an outcome; infrastructure or verifier absence remains
-missing. The sibling `synthetic-paired-incomplete.json` yields `not_measured`
+missing. A slot whose verifier ran but deliberately withheld a verdict uses
+`missing_reason: "abstained"`; it is missing, never a zero, and is counted in
+`missing_by_reason.abstained` apart from `verifier`, which means the verifier
+failed to produce a verdict. Reports from 0.0.2 and earlier lack the `abstained`
+count; the schema still accepts them.
+
+When converting a per-case `evidence_result.v1` source result into slot records,
+map `availability` as follows and keep the source's own reason code in
+`source_reason`:
+
+| `evidence_result.v1` | `paired_binary_input.v1` slot record |
+| --- | --- |
+| `observed` with a binary value | `outcome: 0` or `outcome: 1` |
+| `abstained` (`SOURCE_ABSTAINED`) | `missing_reason: "abstained"` |
+| `error` (`SOURCE_ERROR`) | `missing_reason: "infra"` or `"verifier"`, whichever failed; `"unknown"` when the source does not say |
+| `missing` (`SOURCE_MISSING`) | `missing_reason: "not_started"` when the source says the slot never ran, otherwise `"unknown"` |
+
+Do not convert an observed non-binary value into an outcome. The sibling `synthetic-paired-incomplete.json` yields `not_measured`
 with null estimates. `synthetic-paired-extra-missing.json` keeps the same primary
 sample while exposing the missing additional repeat.
 

@@ -273,7 +273,8 @@
             "infra": {"type": "integer", "minimum": 0},
             "verifier": {"type": "integer", "minimum": 0},
             "not_started": {"type": "integer", "minimum": 0},
-            "unknown": {"type": "integer", "minimum": 0}
+            "unknown": {"type": "integer", "minimum": 0},
+            "abstained": {"type": "integer", "minimum": 0}
           }
         },
         "unreported_planned": {"oneOf": [{"type": "null"}, {"type": "integer", "minimum": 0}]}
