@@ -108,7 +108,7 @@ def test_default_full_json_bytes_remain_unchanged(capsys: Any) -> None:
     streams = capsys.readouterr()
     assert streams.err == ""
     assert hashlib.sha256(streams.out.encode()).hexdigest() == (
-        "3b5691d4a0e7c6f93c2f65b7e70b58a1e00362caf7fc1388a2200bda9077fca0"
+        "813f0df928f26ba8981793b701ca8ba56c43bcc53b7efd89c5c9e02e16c33c8f"
     )
 
 
@@ -459,3 +459,31 @@ def test_partition_incomplete_pairs_stay_not_measured(tmp_path: Path, capsys: An
     groups = review["case_partition"]["groups"]
     assert sum(group["transitions"]["incomplete_pair_count"] for group in groups) == 1
     assert sum(group["candidate"]["unreported_planned"] for group in groups) == 1
+
+
+def test_partition_counts_abstained_slots_apart_from_verifier_failures(
+    tmp_path: Path, capsys: Any
+) -> None:
+    data, policy, _ = documents()
+    context = json.loads((EXAMPLES / "synthetic-review-partition.json").read_text())
+    row = next(row for row in data["slot_records"] if row["repeat"] == 0)
+    row.pop("outcome", None)
+    row["missing_reason"] = "abstained"
+    context["binding"]["input_digest"] = content_digest(data)
+    args = ["review-pair", "--json"]
+    for flag, document in (("input", data), ("policy", policy), ("context", context)):
+        path = tmp_path / f"{flag}.json"
+        path.write_text(json.dumps(document))
+        args.extend([f"--{flag}", str(path)])
+    code = main(args)
+    streams = capsys.readouterr()
+    assert code == 0 and streams.err == ""
+    review = json.loads(streams.out)
+    assert review["paired_evidence_ref"]["status"] == "not_measured"
+    groups = review["case_partition"]["groups"]
+    counts = [
+        group[arm]["missing_by_reason"] for group in groups for arm in ("baseline", "candidate")
+    ]
+    assert sum(count["abstained"] for count in counts) == 1
+    assert sum(count["verifier"] for count in counts) == 0
+    cast(Validator, packaged_validator("paired_review.v1")).validate(review)

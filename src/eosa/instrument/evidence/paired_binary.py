@@ -39,10 +39,18 @@ SAFE_INTEGER = 2**53 - 1
 REQUIRED_CONTEXT_KEYS = frozenset({"baseline_context_id", "candidate_context_id", "evaluator_id"})
 
 Arm = Literal["baseline", "candidate"]
-MissingReason = Literal["infra", "verifier", "not_started", "unknown"]
+# ``abstained``: the verifier ran and deliberately withheld a verdict; distinct from
+# ``verifier``, where the verifier failed to produce one. Either way the slot is missing.
+MissingReason = Literal["infra", "verifier", "not_started", "unknown", "abstained"]
 SlotKey = tuple[str, Arm, int]
 ARMS: tuple[Arm, Arm] = ("baseline", "candidate")
-MISSING_REASONS: tuple[MissingReason, ...] = ("infra", "verifier", "not_started", "unknown")
+MISSING_REASONS: tuple[MissingReason, ...] = (
+    "infra",
+    "verifier",
+    "not_started",
+    "unknown",
+    "abstained",
+)
 LIMITATIONS = (
     "SOURCE_CLAIMS_UNVERIFIED",
     "OUTCOME_DEFINITION_UNVERIFIED",

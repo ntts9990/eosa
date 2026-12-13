@@ -437,6 +437,10 @@
                 "unknown": {
                   "type": "integer",
                   "minimum": 0
+                },
+                "abstained": {
+                  "type": "integer",
+                  "minimum": 0
                 }
               }
             },
@@ -564,6 +568,10 @@
                 "unknown": {
                   "type": "integer",
                   "minimum": 0
+                },
+                "abstained": {
+                  "type": "integer",
+                  "minimum": 0
                 }
               }
             },
@@ -640,6 +648,10 @@
                 "unknown": {
                   "type": "integer",
                   "minimum": 0
+                },
+                "abstained": {
+                  "type": "integer",
+                  "minimum": 0
                 }
               }
             },
@@ -704,7 +716,8 @@
                   "infra",
                   "verifier",
                   "not_started",
-                  "unknown"
+                  "unknown",
+                  "abstained"
                 ]
               },
               "source_reason": {

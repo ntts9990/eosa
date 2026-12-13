@@ -20,6 +20,17 @@
   `paired_evidence_ref.digest` that `review-pair` binds change for the same
   input and policy.
 
+- `paired_binary_input.v1` accepts `missing_reason: "abstained"` for a slot
+  whose verifier ran but deliberately withheld a verdict, so it is no longer
+  folded into `verifier` (the verifier failed to produce a verdict). The slot
+  stays missing, never a zero. `paired_binary_evidence.v1` and the partition
+  groups of `paired_review.v1` report it as `missing_by_reason.abstained`; the
+  count is optional in the schema, so reports from 0.0.2 still validate. Current
+  reports always include it, so the paired report digest, and the
+  `paired_evidence_ref.digest` that `review-pair` binds, change for the same
+  input and policy. AGENT_USAGE documents how `evidence_result.v1` availability
+  maps to `missing_reason`.
+
 ## 0.0.2
 
 - First release of **eosa**. Its release number matches goppi (goppi 0.0.2 ↔ eosa 0.0.2).
