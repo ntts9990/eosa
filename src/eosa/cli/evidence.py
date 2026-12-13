@@ -6,14 +6,16 @@ import argparse
 import json
 import re
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, NoReturn
+from typing import Any, NoReturn, cast
 
 from eosa_core.canonical import canonical_bytes
+from jsonschema.exceptions import ValidationError
 
 from eosa.cli.local_json import Validator, read_document, validate
+from eosa.cli.schema_failure import describe
 from eosa.error_contract.registry import EVIDENCE_ACTIONS, evidence_projection
 from eosa.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
 
@@ -59,9 +61,16 @@ def _safe_error_fields(reason: str, location: str) -> bool:
         or _REASON_TOKEN.fullmatch(reason) is None
     ):
         return False
+    if type(location) is str and location in _LEGACY_LOCATIONS:
+        return True
+    return _safe_pointer(location)
+
+
+def _safe_pointer(location: object) -> bool:
+    """An empty or structural JSON pointer of bounded length (no legacy root forms)."""
     if type(location) is not str or len(location) > MAX_ERROR_LOCATION_LENGTH:
         return False
-    if not location or location in _LEGACY_LOCATIONS:
+    if not location:
         return True
     if not location.startswith("/"):
         return False
@@ -72,14 +81,35 @@ def _safe_error_fields(reason: str, location: str) -> bool:
     )
 
 
+def _safe_count_mismatch(detail: Mapping[str, object]) -> bool:
+    return (
+        set(detail) == {"declared_at", "declared", "counted"}
+        and detail["declared_at"] == "/population/observed_count"
+        and all(
+            type(detail[field]) is int and cast(int, detail[field]) >= 0
+            for field in ("declared", "counted")
+        )
+    )
+
+
 class EvidenceError(ValueError):
-    """Only adapter-owned codes, reasons and structural locations reach stderr."""
+    """Only adapter-owned codes, reasons and structural locations reach stderr.
+
+    Optional diagnostics carry contract-side facts only: a schema refusal's declared
+    path, keyword and contract values, or the two numbers of a count invariant."""
 
     def __init__(
-        self, code: str, reason: str, location: str = "", context: str = "default"
+        self,
+        code: str,
+        reason: str,
+        location: str = "",
+        context: str = "default",
+        *,
+        count_mismatch: Mapping[str, object] | None = None,
     ) -> None:
         if not _safe_error_fields(reason, location):
             code, reason, location, context = "INTERNAL_ERROR", "INTERNAL_ERROR", "", "default"
+            count_mismatch = None
         projection = evidence_projection(code, context)
         self.exit_code = projection.exit_code
         self.payload: dict[str, object] = {
@@ -91,7 +121,24 @@ class EvidenceError(ValueError):
             "retryable": False,
             "exit_code": self.exit_code,
         }
+        if (
+            count_mismatch is not None
+            and code == "INVALID_INPUT"
+            and reason == "RESULT_ITEM_COUNT_MISMATCH"
+            and _safe_count_mismatch(count_mismatch)
+        ):
+            self.payload["count_mismatch"] = dict(count_mismatch)
         super().__init__(reason)
+
+    def with_schema_failure(self, error: ValidationError) -> None:
+        """Attach contract-side facts about an input schema refusal."""
+        if (
+            self.payload["code"] == "INVALID_INPUT"
+            and self.payload["reason"] == "SCHEMA_VALIDATION_FAILED"
+        ):
+            failure = describe(error)
+            if failure is not None:
+                self.payload["schema_failure"] = failure
 
 
 def usage_error() -> EvidenceError:

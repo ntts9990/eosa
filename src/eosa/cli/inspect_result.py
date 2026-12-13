@@ -112,7 +112,9 @@ def inspect_result_file(
     try:
         check_result_invariants(document)
     except ResultInvariantError as exc:
-        raise EvidenceError("INVALID_INPUT", exc.reason, exc.location) from None
+        raise EvidenceError(
+            "INVALID_INPUT", exc.reason, exc.location, count_mismatch=exc.count_mismatch
+        ) from None
 
     processing = cast(dict[str, Any], document["processing"])
     analyzed = processing["state"] == "analyzed"

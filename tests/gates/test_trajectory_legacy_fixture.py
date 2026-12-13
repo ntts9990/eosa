@@ -19,7 +19,7 @@ def _sha256(path: Path) -> str:
     return "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def test_prechange_trajectory_records_and_contracts_are_frozen(tmp_path: Path) -> None:
+def test_legacy_records_are_frozen_and_current_contracts_pinned(tmp_path: Path) -> None:
     ledger = json.loads((FIXTURE / "byte-ledger.json").read_text())
     archive_path = FIXTURE / ledger["archive"]["name"]
     assert _sha256(archive_path) == ledger["archive"]["sha256"]

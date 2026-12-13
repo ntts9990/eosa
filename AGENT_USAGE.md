@@ -1377,6 +1377,19 @@ producer, verify the asserted metric meaning, reperform embedded verification
 references, or grant measurement or acceptance authority. Missing, unknown or
 path-like schema tokens receive a finite input error without echoing source content.
 
+For `SCHEMA_VALIDATION_FAILED`, the optional `schema_failure.path` points inside
+the input document named by `location`. For example, `location: "/context"` and
+`path: "/conditions/0/baseline"` identify one review-context condition. The
+`keyword` names the refused JSON Schema rule; `expected`, when available, contains
+only bounded values from the installed contract. Paths stop before a member named
+by the input. Input values, input-chosen keys, and validator messages are omitted.
+The existing `code`, `reason`, `location`, action, and exit code keep their meanings.
+For `RESULT_ITEM_COUNT_MISMATCH`, `count_mismatch` gives the declaration pointer,
+declared `observed_count`, and actual `items` length. The
+[`evidence_result.v1` population contract](contracts/evidence_result.v1.schema.json)
+defines `observed_count` as parsed records in the declared unit, including missing
+and errored outcomes; it is not a successful-measurement count.
+
 The [public synthetic operator-answer example](fixtures/examples/evidence/common-result-operator-answer.json)
 was copied byte-for-byte from goppi commit
 `b53fa730056142e532f7fef1417f60d5927d8bec`, file

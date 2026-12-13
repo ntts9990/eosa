@@ -317,6 +317,33 @@ def test_invariant_refusal_is_finite_and_private(
     assert (error["code"], error["reason"], error["location"]) == (
         "INVALID_INPUT", reason, location
     )
+    if mutation == "count_mismatch":
+        assert error["count_mismatch"] == {
+            "declared_at": "/population/observed_count",
+            "declared": 8,
+            "counted": 7,
+        }
+    else:
+        assert "count_mismatch" not in error
+    packaged_validator("evidence_error.v1").validate(error)  # pyright: ignore[reportUnknownMemberType]
+
+
+def test_schema_failure_keeps_input_chosen_key_and_value_private(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    document = _document()
+    document["items"][0]["PRIVATE_INPUT_KEY"] = "PRIVATE_INPUT_VALUE"
+    path = _selected(tmp_path, document)
+    assert _cli(path) == ERROR_EXIT
+    streams = capsys.readouterr()
+    assert streams.out == ""
+    assert "PRIVATE_INPUT_KEY" not in streams.err
+    assert "PRIVATE_INPUT_VALUE" not in streams.err
+    error = json.loads(streams.err)
+    failure = error["schema_failure"]
+    assert (failure["path"], failure["keyword"]) == ("/items/0", "additionalProperties")
+    assert {"coordinate", "next_action"} <= set(failure["expected"])
+    packaged_validator("evidence_error.v1").validate(error)  # pyright: ignore[reportUnknownMemberType]
 
 
 def test_actions_view_rejects_duplicate_coordinates_before_aggregation(

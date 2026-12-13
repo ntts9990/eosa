@@ -14,6 +14,12 @@
   retain their SHA-256 digests. See [contract migration](CONTRACT_MIGRATION.md#003-native-identity-break).
 - Development evaluation formats and current conformance pin schema labels use
   the eosa namespace.
+- `evidence_error.v1` adds optional `schema_failure` and `count_mismatch` details
+  for input schema refusals and analyzed-result item-count mismatches. The former
+  identifies a contract-declared path, keyword, and bounded expected constraint;
+  the latter reports the declared count and actual item length. Input values and
+  input-chosen member names remain private. Existing error fields and errors
+  without these details retain their meanings and bytes.
 - `pair-binary` now lists all assumptions declared `false` in
   `assumptions.declared_false`, even when a missing inventory, an incomplete
   primary cohort, or too few primary cases determines the `not_measured` reason.
