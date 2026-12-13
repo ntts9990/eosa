@@ -53,7 +53,7 @@ def _archive(tmp_path: Path) -> tuple[Path, Path, dict[str, Any]]:
                         "prompt": f"Synthetic request {number:03d} for a separate local selector.",
                         "input_paths": (
                             ["inputs/synthetic.json"]
-                            if name not in (None, "underwrite_capabilities")
+                            if name not in (None, "eosa_capabilities")
                             else []
                         ),
                         "first_tool": name,
@@ -107,7 +107,7 @@ def test_catalog_snapshots_are_exact_and_current_seven_is_an_ordered_subset() ->
     assert [row for row in candidate if row["name"] in names] == control
     old_by_name = {row["name"]: row for row in historical.catalog()}
     changed = {row["name"] for row in control if row != old_by_name[row["name"]]}
-    assert changed == {"underwrite_capabilities"}
+    assert changed == {"eosa_capabilities"}
     for arm in evaluation.ARMS:
         assert digest_bytes(canonical_bytes({"tools": tools[arm]})) == evaluation.CATALOGS[arm][1]
 
@@ -180,6 +180,22 @@ def test_catalog_snapshot_rejects_metadata_drift(
     changed.write_text(json.dumps(document), encoding="utf-8")
     monkeypatch.setitem(evaluation.CATALOGS, "current_22", (changed, digest))
     with pytest.raises(ValueError, match="CATALOG_DIGEST_MISMATCH"):
+        evaluation.load_catalogs()
+
+
+@pytest.mark.parametrize("arm", evaluation.ARMS)
+def test_catalog_rejects_duplicate_key_even_with_matching_digest(
+    arm: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source, digest = evaluation.CATALOGS[arm]
+    original = source.read_text(encoding="utf-8")
+    duplicate = original.replace('"name":', '"name":"discarded","name":', 1)
+    assert duplicate != original
+    assert json.loads(duplicate) == json.loads(original)
+    path = tmp_path / "catalog.json"
+    path.write_text(duplicate, encoding="utf-8")
+    monkeypatch.setitem(evaluation.CATALOGS, arm, (path, digest))
+    with pytest.raises(ValueError, match="^CATALOG_INVALID$"):
         evaluation.load_catalogs()
 
 

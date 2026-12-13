@@ -118,7 +118,7 @@
       ]
     },
     "semantic_digest": {
-      "description": "Must equal eosa_core.canonical.content_digest(instance['semantic']): SHA-256 over underwrite-canonical-json/v1 canonical UTF-8 bytes of the semantic object only. Namespace, metric ID, version, method, and policy are excluded. JSON Schema checks syntax; a semantic owner must recompute equality.",
+      "description": "Must equal eosa_core.canonical.content_digest(instance['semantic']): SHA-256 over eosa-canonical-json/v1 canonical UTF-8 bytes of the semantic object only. Namespace, metric ID, version, method, and policy are excluded. JSON Schema checks syntax; a semantic owner must recompute equality.",
       "$ref": "#/$defs/hash"
     },
     "method": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/identity"}]},

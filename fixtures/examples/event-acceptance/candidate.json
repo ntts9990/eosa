@@ -1,1 +1,1 @@
-{"basis":"held_in","candidate_id":"synthetic-event-change","claims_digest":"sha256:e9d36259858659d44a4113a2d01687340af0c7d17259dcc545735922e921edf5","current_state":"proposed","hard_failures":[],"kind":"harness_patch","schema":"change_candidate.v1"}
+{"basis":"held_in","candidate_id":"synthetic-event-change","claims_digest":"sha256:aca74e3c97bdf691a628e37bf9fd343564fe7e93dbf3a65f05a200deeca99ab1","current_state":"proposed","hard_failures":[],"kind":"harness_patch","schema":"change_candidate.v1"}

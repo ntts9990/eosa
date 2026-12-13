@@ -89,7 +89,7 @@ def test_common_projection_normalizes_numbers_without_mutating_original() -> Non
         "minimum": -SAFE_INT_MAX,
     }
     before = deepcopy(payload)
-    source = Source("underwrite.evidence-bundle", "v1", None)
+    source = Source("eosa.evidence-bundle", "v1", None)
     raw = json.dumps(payload).encode()
     observation = project(Projection("eval_run", payload), source, raw)
     expected = {**payload, "café": [1, 1, "Å", False], "score": 1, "zero": 0}

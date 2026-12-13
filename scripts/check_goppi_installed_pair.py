@@ -44,8 +44,8 @@ ARTIFACT_ROLES = (
     "node_executable",
 )
 CONTRACTS = {
-    "fixture_pins": "underwrite.goppi_trajectory_fixture_pins.v1",
-    "fixture_v2_pins": "underwrite.goppi_execution_v2_fixture_pins.v1",
+    "fixture_pins": "eosa.goppi_trajectory_fixture_pins.v1",
+    "fixture_v2_pins": "eosa.goppi_execution_v2_fixture_pins.v1",
     "native_verification": "goppi.paired_run_verification_result.v2",
     "eosa_review": "goppi_trajectory_review.v3",
     "eosa_review_v2": "goppi_trajectory_review.v4",
@@ -952,7 +952,7 @@ def snapshot_fixture_v2(work: Path) -> tuple[Path, Path, dict[str, Any], str]:
     root = shutil.copytree(FIXTURE_V2, work / "fixture-v2")
     pins = json.loads((root / "pins.json").read_bytes())
     require(
-        pins.get("schema") == "underwrite.goppi_execution_v2_fixture_pins.v1",
+        pins.get("schema") == CONTRACTS["fixture_v2_pins"],
         "FIXTURE_V2_SCHEMA_DRIFT",
         "/fixture_v2",
     )

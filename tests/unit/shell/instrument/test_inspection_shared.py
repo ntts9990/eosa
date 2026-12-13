@@ -75,13 +75,13 @@ def test_buffered_projection_is_single_pass_and_preserves_original(
 
 @pytest.mark.parametrize("raw", [b'{"schema":"run.v1"}', b"not json"])
 def test_shared_summary_wraps_exact_c1_facts(raw: bytes) -> None:
-    source = Source("underwrite.evidence-bundle", "v1", None)
+    source = Source("eosa.evidence-bundle", "v1", None)
     summary, diagnostics, projection = inspection.inspect_bytes(raw, source, None)
     report = inspection._report(b"manifest bytes", raw, source, None)  # pyright: ignore[reportPrivateUsage]
     assert report == {
         "schema": "artifact_inspection.v1",
         "manifest_hash": digest_bytes(b"manifest bytes"),
-        "source": {"format": "underwrite.evidence-bundle", "format_version": "v1"},
+        "source": {"format": "eosa.evidence-bundle", "format_version": "v1"},
         **summary,
         "diagnostics": diagnostics,
         "limitations": list(inspection.LIMITATIONS),
@@ -98,7 +98,7 @@ def test_shared_mismatch_has_no_projection(monkeypatch: pytest.MonkeyPatch) -> N
     factory = Mock(side_effect=AssertionError("must not ingest mismatched bytes"))
     monkeypatch.setattr(inspection, "packaged_ingestor", factory)
     summary, diagnostics, projection = inspection.inspect_bytes(
-        b"{}", Source("underwrite.evidence-bundle", "v1", None), "sha256:" + "0" * 64
+        b"{}", Source("eosa.evidence-bundle", "v1", None), "sha256:" + "0" * 64
     )
     assert projection is None and summary["projection"] == "not_created"
     assert diagnostics[0]["reason"] == "EXPECTED_HASH_MISMATCH"
@@ -177,7 +177,7 @@ def test_failure_marker_separates_open_from_attempt_and_closes_descriptors(
         os.close(parent)
 
 
-NATIVE_SOURCE = ("underwrite.evidence-bundle", "v1")
+NATIVE_SOURCE = ("eosa.evidence-bundle", "v1")
 OTHER_SOURCE = ("promptfoo.eval-output", "0.123.0")
 
 

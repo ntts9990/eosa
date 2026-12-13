@@ -1,5 +1,5 @@
 {
-  "schema": "underwrite.agent_surface_catalog_snapshot.v1",
+  "schema": "eosa.agent_surface_catalog_snapshot.v1",
   "tools": [
     {
       "annotations": {
@@ -14,7 +14,7 @@
         "properties": {},
         "type": "object"
       },
-      "name": "underwrite_capabilities",
+      "name": "eosa_capabilities",
       "outputSchema": {
         "$defs": {
           "codec": {
@@ -186,7 +186,7 @@
         ],
         "type": "object"
       },
-      "name": "underwrite_inspect_result_v1",
+      "name": "eosa_inspect_result_v1",
       "outputSchema": {
         "$id": "urn:eosa:contract:common_result_inspection.v3",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -549,7 +549,7 @@
         ],
         "type": "object"
       },
-      "name": "underwrite_inspect_result_v2",
+      "name": "eosa_inspect_result_v2",
       "outputSchema": {
         "$id": "urn:eosa:contract:common_result_inspection.v3",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -912,7 +912,7 @@
         ],
         "type": "object"
       },
-      "name": "underwrite_audit_baseline",
+      "name": "eosa_audit_baseline",
       "outputSchema": {
         "$defs": {
           "coordinate": {
@@ -1998,7 +1998,7 @@
         ],
         "type": "object"
       },
-      "name": "underwrite_inspect_result_v1_actions",
+      "name": "eosa_inspect_result_v1_actions",
       "outputSchema": {
         "$id": "urn:eosa:contract:common_result_inspection_actions.v3",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2450,7 +2450,7 @@
         ],
         "type": "object"
       },
-      "name": "underwrite_inspect_result_v2_actions",
+      "name": "eosa_inspect_result_v2_actions",
       "outputSchema": {
         "$id": "urn:eosa:contract:common_result_inspection_actions.v3",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2907,7 +2907,7 @@
         ],
         "type": "object"
       },
-      "name": "underwrite_records_read_trajectory",
+      "name": "eosa_records_read_trajectory",
       "outputSchema": {
         "$defs": {
           "available_populations": {

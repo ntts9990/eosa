@@ -37,12 +37,12 @@ def test_human_outcome_and_action_precede_identity(
     path = case(
         tmp_path,
         (
-            b'{"schema_version":"underwrite.evidence-bundle.v1",'
+            b'{"schema_version":"eosa.evidence-bundle.v1",'
             b'"manifest":{"run_id":"example"},'
             b'"sources":[],"readings":[],"availability":[]}'
         ),
     )
-    update(path, "source", {"format": "underwrite.evidence-bundle", "format_version": "v1"})
+    update(path, "source", {"format": "eosa.evidence-bundle", "format_version": "v1"})
     if outcome == "mismatch":
         update(path, "artifact", {"expected_hash": "sha256:" + "0" * 64})
     elif outcome == "invalid":
@@ -95,12 +95,12 @@ def test_cli_stream_and_exit_match_library_result(
     path = case(
         tmp_path,
         (
-            b'{"schema_version":"underwrite.evidence-bundle.v1",'
+            b'{"schema_version":"eosa.evidence-bundle.v1",'
             b'"manifest":{"run_id":"example"},'
             b'"sources":[],"readings":[],"availability":[]}'
         ),
     )
-    update(path, "source", {"format": "underwrite.evidence-bundle", "format_version": "v1"})
+    update(path, "source", {"format": "eosa.evidence-bundle", "format_version": "v1"})
     if outcome == "malformed":
         (tmp_path / "artifact.json").write_bytes(b"{")
     elif outcome == "mismatch":

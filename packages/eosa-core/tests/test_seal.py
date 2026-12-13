@@ -18,7 +18,7 @@ _SEALED_AT = "2026-09-04T00:00:00+00:00"
 def _record(
     *,
     subject_digest: str = _SUBJECT_DIGEST,
-    role: str = "underwriter",
+    role: str = "reviewer",
     sealed_at: str = _SEALED_AT,
     prev_ref: str | None = None,
 ) -> SealRecord:
@@ -33,7 +33,7 @@ def test_seal_record_bytes_are_canonical_and_deterministic() -> None:
         {
             "schema": "seal_record.v1",
             "subject_digest": _SUBJECT_DIGEST,
-            "role": "underwriter",
+            "role": "reviewer",
             "sealed_at": _SEALED_AT,
             "prev_ref": None,
         }
@@ -55,7 +55,7 @@ def test_seal_digest_is_stable_and_matches_canonical_digest_bytes() -> None:
 
 def test_seal_digest_changes_when_any_field_changes() -> None:
     base = _record()
-    changed = _record(role="reviewer")
+    changed = _record(role="operator")
     assert seal_digest(base) != seal_digest(changed)
 
 

@@ -197,12 +197,12 @@ def test_broken_observation_resource_is_invocation_failure_after_valid_manifest(
     reason: str,
 ) -> None:
     raw = (
-        b'{"schema_version":"underwrite.evidence-bundle.v1",'
+        b'{"schema_version":"eosa.evidence-bundle.v1",'
         b'"manifest":{"run_id":"example"},'
         b'"sources":[],"readings":[],"availability":[]}'
     )
     path = case(tmp_path, raw)
-    update(path, "source", {"format": "underwrite.evidence-bundle", "format_version": "v1"})
+    update(path, "source", {"format": "eosa.evidence-bundle", "format_version": "v1"})
     resource = tmp_path / "trusted/_contracts/observation.v1.schema.json"
     document = json.loads(resource.read_bytes())
     if fault == "wrong-contract":

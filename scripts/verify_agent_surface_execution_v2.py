@@ -26,8 +26,8 @@ from eosa.cli.evidence import EvidenceError
 from scripts import evaluate_agent_surface_v2 as evaluation
 from scripts._agent_surface_eval_fileio import read_relative
 
-BUNDLE_SCHEMA = "underwrite.agent_surface_execution_bundle.v1"
-REPORT_SCHEMA = "underwrite.agent_surface_execution_binding.v1"
+BUNDLE_SCHEMA = "eosa.agent_surface_execution_bundle.v1"
+REPORT_SCHEMA = "eosa.agent_surface_execution_binding.v1"
 MODEL_EVENT_FORMAT = "codex.exec-json.v1"
 ARTIFACT_ROLES = ("wire", "model_events", "final_answer")
 ARTIFACT_LIMITS = {
@@ -169,7 +169,7 @@ def _record_content_allowance(
             event.get("type") != "item.completed"
             or not isinstance(item, dict)
             or cast(dict[str, object], item).get("type") != "mcp_tool_call"
-            or cast(dict[str, object], item).get("tool") != "underwrite_records_read_json"
+            or cast(dict[str, object], item).get("tool") != "eosa_records_read_json"
         ):
             return frozenset()
     parent: object = cast(object, value)
@@ -388,7 +388,7 @@ def _wire(  # noqa: C901, PLR0912, PLR0915 - one sequential MCP transcript
             and pending[0] == "tools/call"
             and isinstance(pending[2].get("params"), dict)
             and cast(dict[str, object], pending[2]["params"]).get("name")
-            == "underwrite_records_read_json"
+            == "eosa_records_read_json"
         )
         message = _json(
             message_raw,
@@ -476,7 +476,7 @@ def _wire(  # noqa: C901, PLR0912, PLR0915 - one sequential MCP transcript
                     cast(str, first_content["text"]).encode("utf-8"),
                     "WIRE_TOOL_RESULT_INVALID",
                     record_content_path=("content",)
-                    if name == "underwrite_records_read_json"
+                    if name == "eosa_records_read_json"
                     else None,
                 )
                 if is_error:

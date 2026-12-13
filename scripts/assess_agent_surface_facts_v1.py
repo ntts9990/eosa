@@ -38,13 +38,13 @@ from scripts import verify_agent_surface_execution_v2 as execution
 ROOT = Path(__file__).resolve().parents[1]
 ANNOTATION_PROTOCOL = ROOT / "fixtures/agent-surface/factual-annotation-protocol.v1.md"
 
-RUBRIC_SCHEMA = "underwrite.agent_surface_factual_rubric.v1"
-ROSTER_SCHEMA = "underwrite.agent_surface_factual_bundle_roster.v1"
-MAPPING_SCHEMA = "underwrite.agent_surface_factual_blind_mapping.v1"
-PACKET_SCHEMA = "underwrite.agent_surface_factual_blind_packet.v1"
-ANNOTATIONS_SCHEMA = "underwrite.agent_surface_factual_annotations.v1"
-ADJUDICATION_SCHEMA = "underwrite.agent_surface_factual_adjudication.v1"
-REPORT_SCHEMA = "underwrite.agent_surface_factual_pilot_report.v1"
+RUBRIC_SCHEMA = "eosa.agent_surface_factual_rubric.v1"
+ROSTER_SCHEMA = "eosa.agent_surface_factual_bundle_roster.v1"
+MAPPING_SCHEMA = "eosa.agent_surface_factual_blind_mapping.v1"
+PACKET_SCHEMA = "eosa.agent_surface_factual_blind_packet.v1"
+ANNOTATIONS_SCHEMA = "eosa.agent_surface_factual_annotations.v1"
+ADJUDICATION_SCHEMA = "eosa.agent_surface_factual_adjudication.v1"
+REPORT_SCHEMA = "eosa.agent_surface_factual_pilot_report.v1"
 
 MAX_RUBRIC_BYTES = 64 * 1024
 MAX_ROSTER_BYTES = 64 * 1024

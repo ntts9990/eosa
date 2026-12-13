@@ -12,7 +12,7 @@ import re
 import unicodedata
 from typing import Final, TypeGuard
 
-CANONICAL_SCHEMA: Final[str] = "underwrite-canonical-json/v1"
+CANONICAL_SCHEMA: Final[str] = "eosa-canonical-json/v1"
 SAFE_INT_MAX: Final[int] = 2**53
 # ASCII lowercase letters/digits/./_/- only (tagged_digest's domain-separation tag).
 _TAG_RE: Final[re.Pattern[str]] = re.compile(r"^[a-z0-9._-]+$")
@@ -58,7 +58,7 @@ def safe_integer_value(value: object) -> int:
 
 
 def canonical_bytes(value: object) -> bytes:
-    """Serialize ``value`` as underwrite-canonical-json/v1 UTF-8 bytes.
+    """Serialize ``value`` as eosa-canonical-json/v1 UTF-8 bytes.
 
     A string holding a lone surrogate is no sequence of Unicode scalar values, so it has
     no UTF-8 (or UTF-16 sort key) and is not I-JSON (RFC 7493 §2.1, which RFC 8785

@@ -20,6 +20,11 @@ from eosa.instrument.evidence.common_result import (
     check_result_invariants,
 )
 from eosa.instrument.evidence.goppi_identity import length_prefixed_digest
+from eosa.measurement_contract import (
+    EVIDENCE_BUNDLE_FORMAT,
+    EVIDENCE_BUNDLE_SCHEMA,
+    EVIDENCE_BUNDLE_VERSION,
+)
 from eosa.measurement_contract.semantics import (
     ContractError,
     MeasurementSemantics,
@@ -716,7 +721,7 @@ def project_baseline_bundle(documents: BaselineDocuments, *, direction: str) -> 
     ]
     semantics = _semantics(scope, verifier, direction)
     return {
-        "schema_version": "underwrite.evidence-bundle.v1",
+        "schema_version": EVIDENCE_BUNDLE_SCHEMA,
         "manifest": {"run_id": source["run_id"]},
         "measurement_semantics": semantics,
         "semantic_digest": semantic_digest(parse_semantics(semantics)),
@@ -760,14 +765,14 @@ def baseline_policy_inputs(observation: object) -> tuple[MeasurementSemantics, t
     obs = cast(dict[str, Any], observation)
     _literal(
         obs.get("source"),
-        {"format": "underwrite.evidence-bundle", "format_version": "v1"},
+        {"format": EVIDENCE_BUNDLE_FORMAT, "format_version": EVIDENCE_BUNDLE_VERSION},
         location,
     )
     _literal(obs.get("kind"), "eval_run", location)
     payload = obs.get("payload")
     _require(type(payload) is dict, "BASELINE_SHAPE_INVALID", location)
     payload = cast(dict[str, Any], payload)
-    _literal(payload.get("schema_version"), "underwrite.evidence-bundle.v1", location)
+    _literal(payload.get("schema_version"), EVIDENCE_BUNDLE_SCHEMA, location)
     sources = payload.get("sources")
     _require(type(sources) is list and len(sources) == 1, "BASELINE_SHAPE_INVALID", location)
     source = cast(list[object], sources)[0]

@@ -41,7 +41,7 @@ _HEBREW_PRESENTATION_FORM = chr(0xFB33)
 
 def test_constants() -> None:
     assert SAFE_INT_MAX == 2**53
-    assert CANONICAL_SCHEMA == "underwrite-canonical-json/v1"
+    assert CANONICAL_SCHEMA == "eosa-canonical-json/v1"
     assert issubclass(CanonicalizationError, ValueError)
 
 
@@ -431,6 +431,20 @@ def test_cross_language_golden_bytes_match_recorded_source_sha256() -> None:
         canonical_path = CROSS_LANGUAGE_DIR / info["canonical_bytes_file"]
         actual = hashlib.sha256(canonical_path.read_bytes()).hexdigest()
         assert actual == info["sha256"], name
+
+
+def test_tagged_digests_match_cross_language_vectors() -> None:
+    source = json.loads((CROSS_LANGUAGE_DIR / "SOURCE.json").read_text(encoding="utf-8"))
+    vectors = source["tagged_digests"]
+    data = (CROSS_LANGUAGE_DIR / vectors["canonical_bytes_file"]).read_bytes()
+    assert set(vectors["sha256"]) == {
+        "eosa.measurement_semantics.v1",
+        "eosa.expected_case_inventory.v1",
+        "eosa.declared_claims.v3",
+        "eosa.regression_case.v1",
+    }
+    for tag, expected in vectors["sha256"].items():
+        assert tagged_digest(tag, data) == expected
 
 
 @pytest.mark.parametrize(

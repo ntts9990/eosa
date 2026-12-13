@@ -33,7 +33,7 @@ def report() -> dict[str, Any]:
         "schema": "artifact_inspection.v1",
         "manifest_hash": HASH,
         "raw_hash": HASH,
-        "source": {"format": "underwrite.evidence-bundle", "format_version": "v1"},
+        "source": {"format": "eosa.evidence-bundle", "format_version": "v1"},
         "observation": {"kind": "eval_run", "digest": HASH},
         "projection": "created",
         "expected_hash_check": "not_supplied",
@@ -153,7 +153,7 @@ def manifest() -> dict[str, Any]:
     return {
         "schema": "artifact_case.v1",
         "artifact": {"path": "data/input.json"},
-        "source": {"format": "underwrite.evidence-bundle", "format_version": "v1"},
+        "source": {"format": "eosa.evidence-bundle", "format_version": "v1"},
     }
 
 
