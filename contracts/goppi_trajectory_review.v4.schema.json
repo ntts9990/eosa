@@ -131,7 +131,8 @@
             "deterministic_node_conformance",
             "pi_0_84_4",
             "pi_1_3_0",
-            "pi_1_5_0"
+            "pi_1_5_0",
+            "pi_1_8_0"
           ]
         },
         "models": {
@@ -2127,6 +2128,38 @@
             "properties": {
               "profile": {
                 "const": "pi_1_5_0"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "producer_declarations",
+          "runner"
+        ],
+        "properties": {
+          "producer_declarations": {
+            "properties": {
+              "runner": {
+                "properties": {
+                  "profile": {
+                    "const": "pi_1_8_0"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "runner": {
+            "properties": {
+              "profile": {
+                "const": "pi_1_8_0"
               }
             }
           }
@@ -4146,7 +4179,8 @@
                 "deterministic_node_conformance",
                 "pi_0_84_4",
                 "pi_1_3_0",
-                "pi_1_5_0"
+                "pi_1_5_0",
+                "pi_1_8_0"
               ]
             },
             "provider": {
@@ -4232,7 +4266,8 @@
                     "enum": [
                       "pi_0_84_4",
                       "pi_1_3_0",
-                      "pi_1_5_0"
+                      "pi_1_5_0",
+                      "pi_1_8_0"
                     ]
                   }
                 }

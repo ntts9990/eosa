@@ -47,13 +47,16 @@ OUTCOME_HARNESS_BINDINGS = (
 )
 PI_1_3_PROFILE = "native_pi_1_3_lifecycle.v1"
 PI_1_5_PROFILE = "native_pi_1_5_lifecycle.v1"
+PI_1_8_PROFILE = "native_pi_1_8_lifecycle.v1"
 CAPTURE_PROFILE_BY_RUNNER = {
     "deterministic_node_conformance": PI_1_3_PROFILE,
     "pi_0_84_4": PI_1_3_PROFILE,
     "pi_1_3_0": PI_1_3_PROFILE,
     "pi_1_5_0": PI_1_5_PROFILE,
+    "pi_1_8_0": PI_1_8_PROFILE,
 }
-SUPPORTED_CAPTURE_PROFILES = (PI_1_3_PROFILE, PI_1_5_PROFILE)
+RETAINED_CAPTURE_RUNNERS = frozenset({"pi_1_3_0", "pi_1_5_0", "pi_1_8_0"})
+SUPPORTED_CAPTURE_PROFILES = (PI_1_3_PROFILE, PI_1_5_PROFILE, PI_1_8_PROFILE)
 MAX_REPORT_BYTES = 8 * 1024 * 1024
 MAX_ROWS = 10_000
 MAX_UNITS = 600
@@ -906,7 +909,7 @@ def _parse_unit(index: int, raw: object, config: _JoinConfig, joined_count: int)
         _require(
             reason is None
             and raw_context is not None
-            and config.runner_profile in ("pi_1_3_0", "pi_1_5_0"),
+            and config.runner_profile in RETAINED_CAPTURE_RUNNERS,
             "TRAJECTORY_BINDING_MISMATCH",
         )
     else:

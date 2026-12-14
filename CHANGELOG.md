@@ -2,6 +2,11 @@
 
 ## 0.0.3
 
+- Compatibility baseline (maintainer decision, 2026-12-14): `0.0.3` is the first
+  specification for which forward compatibility is maintained for both `eosa`
+  and `goppi`. Compatibility with and migration from earlier specifications and
+  records (including `0.0.2` and Pi `1.5.0` records) are outside the
+  compatibility guarantee.
 - Distributions are `eosa` and `eosa-core`, released together at `0.0.3`; the app
   requires `eosa-core>=0.0.3,<0.0.4`.
 - eosa 0.0.3 cannot read 0.0.2 native evidence inputs. It also cannot read or
@@ -58,21 +63,22 @@
   0.0.3 `paired_binary_evidence.v1` and `paired_review.v1` report (which always
   emit `assumptions.declared_false` and `missing_by_reason.abstained`), reject
   `paired_review_summary.v1` when `reason` is `ASSUMPTIONS_DECLARED_FALSE`,
-  reject `paired_binary_input.v1` using `missing_reason: "abstained"`, and reject
+  reject `paired_binary_input.v1` using `missing_reason: "abstained"`, reject
   `evidence_error.v1` (and composed record/read schemas embedding it) when
-  `schema_failure` or `count_mismatch` is present. Update pinned schemas to 0.0.3
-  before validating 0.0.3 outputs.
-- Companion Goppi wire contracts (`evidence_result.v1`, `evidence_result.v2`,
-  `goppi_trajectory_review.v3`/`.v4`, `goppi_trajectory_outcome_actions.v3`/`.v4`,
-  and `goppi_trajectory_verifier_response.v2`/`.v3`) are unchanged from 0.0.2.
-  `fixtures/conformance/goppi-execution-v2/pins.json` pins the verified
-  `@ntts9990/goppi` 0.0.3 release-candidate tarball digest
-  (`2aa41d404add90f9c3e869133e8727b3d8b8a370607eabcb11d37ae1d469a815`, snapshot
-  tree digest `sha256:e56265f4c3bb8e071f2f8d415be373af1b770facf9ea58dd0638dbd79f2c258f`).
-  `fixtures/conformance/goppi-operator-answer-exchange` retains the published
-  Goppi 0.0.2 source commit pin (all five members are byte-identical in the
-  0.0.3 candidate), and public npm install guidance remains
-  `@ntts9990/goppi@0.0.2` until Goppi 0.0.3 is merged and published.
+  `schema_failure` or `count_mismatch` is present, and reject trajectory review,
+  outcome-actions, verifier-response, or record/read outputs carrying the new
+  `pi_1_8_0` / `native_pi_1_8_lifecycle.v1` profile pair. Update pinned schemas
+  to 0.0.3 before validating 0.0.3 outputs.
+- Companion Goppi Pi 1.8.0 trajectory support: `goppi_trajectory_review.v3`/`.v4`,
+  `goppi_trajectory_outcome_actions.v3`/`.v4`,
+  `goppi_trajectory_verifier_response.v2`/`.v3`, `trajectory_record.v3`/`.v4`,
+  and `trajectory_record_read.v3`/`.v4` add Goppi runner profile `pi_1_8_0`
+  mapped to capture profile `native_pi_1_8_lifecycle.v1` while leaving
+  `evidence_result.v1`/`.v2` and frozen historical v1/v2 trajectory contracts
+  unchanged. Companion conformance pins will be re-verified once the final
+  Goppi 0.0.3 Pi 1.8.0 candidate tarball and artifacts are confirmed; public
+  npm install guidance remains `@ntts9990/goppi@0.0.2` until Goppi 0.0.3 is
+  published.
 - Release automation and documentation updates since 0.0.2: `v*` tag releases
   now verify PyPI and GitHub Release asset SHA-256 digests (`RELEASING.md`),
   READMEs are restructured with `docs/GUIDE.md` and `docs/GUIDE.ko.md`, and

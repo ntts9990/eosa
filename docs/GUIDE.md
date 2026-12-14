@@ -155,8 +155,8 @@ executable you use before selecting a view or interpreting a verifier label.
 
 | Goppi | eosa | Notes |
 | --- | --- | --- |
-| 0.0.2 / 0.0.3 candidate | 0.0.3 | Goppi wire contracts unchanged; eosa-core 0.0.3 ships with eosa 0.0.3. `goppi-execution-v2` pins the verified 0.0.3 candidate tarball digest; public npm install guidance stays at `@ntts9990/goppi@0.0.2` until Goppi 0.0.3 is published. |
-| 0.0.2 | 0.0.2 | Paired release numbers; eosa-core 0.0.2 ships with each eosa release. |
+| 0.0.3 candidate | 0.0.3 | First forward-compatibility baseline (maintainer decision, 2026-12-14); compatibility with and migration from earlier specifications and records (including 0.0.2 and Pi 1.5.0) are outside the guarantee. Adds `pi_1_8_0` / `native_pi_1_8_lifecycle.v1` trajectory review and record validation; `eosa-core` 0.0.3 ships with `eosa` 0.0.3. Public npm install guidance stays at `@ntts9990/goppi@0.0.2` until Goppi 0.0.3 is published. |
+| 0.0.2 | 0.0.2 | Historical paired release; outside the 0.0.3 forward-compatibility guarantee. |
 
 Generic `ingest` / `project` normalizes supported exports; external observations do
 not enter the current `measure` path. Goppi `audit-baseline` produces descriptive

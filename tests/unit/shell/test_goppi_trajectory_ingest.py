@@ -261,6 +261,47 @@ def test_configured_verifier_report_accepts_pi15_capture_profile(exchange: Path)
     assert report["authority"]["execution_authorized"] is False
 
 
+def test_configured_verifier_report_accepts_pi18_v1_and_v2_capture_profile(
+    exchange: Path, v2_exchange: Path
+) -> None:
+    """Both v1 and v2 verifier-response schemas admit native_pi_1_8_lifecycle.v1."""
+    for target, expected_schema in (
+        (exchange, "goppi_trajectory_review.v3"),
+        (v2_exchange, "goppi_trajectory_review.v4"),
+    ):
+        execution_path = target / "paired/execution.json"
+        execution = json.loads(execution_path.read_bytes())
+        execution["source"]["runner"]["profile"] = "pi_1_8_0"
+        if "runner_declaration" in execution["source"]:
+            execution["source"]["runner_declaration"]["profile"] = "pi_1_8_0"
+        execution_path.write_text(json.dumps(execution))
+        trajectory_path = target / "trajectory/trajectory.json"
+        trajectory = json.loads(trajectory_path.read_bytes())
+        trajectory["profile"] = "native_pi_1_8_lifecycle.v1"
+        for unit in trajectory["units"]:
+            if unit["source_availability"] == "retained":
+                unit["capture_profile"] = trajectory["profile"]
+                unit["context"]["runner_profile"] = "pi_1_8_0"
+        trajectory_path.write_text(json.dumps(trajectory))
+
+        report = cast(dict[str, Any], app.audit_goppi_trajectory(target, verifier=StubVerifier()))
+        assert report["schema"] == expected_schema
+        assert report["state"] == "analyzed"
+        assert report["runner"]["profile"] == "pi_1_8_0"
+        if expected_schema == "goppi_trajectory_review.v4":
+            assert report["producer_declarations"]["runner"]["profile"] == "pi_1_8_0"
+        assert report["trust_scope"]["verifier_source"] == "caller_supplied_python_port"
+        assert report["authority"]["execution_authorized"] is False
+
+
+def test_v2_verifier_capture_profile_mismatch_is_rejected(v2_exchange: Path) -> None:
+    def mismatch(response: dict[str, Any]) -> None:
+        response["data"]["trajectory"]["capture_profile"] = "native_pi_1_8_lifecycle.v1"
+
+    with pytest.raises(app.TrajectoryInputError, match="GOPPI_VERIFIER_BINDING_MISMATCH"):
+        app.audit_goppi_trajectory(v2_exchange, verifier=StubVerifier(mismatch))
+
+
 def test_nonverifying_port_cannot_promote_stale_manifest_to_native_closure(
     exchange: Path,
 ) -> None:

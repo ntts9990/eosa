@@ -1453,10 +1453,13 @@ eosa audit-trajectory --exchange /absolute/path/to/export --json
 ```
 
 The current checkout reviews an existing Goppi paired+trajectory export and
-returns review and outcome-action v3 with record/read v3, accepts the Goppi Pi 1.5
-native capture profile, and offers `--view outcome-actions`. Inspect the selected executable's
+returns review and outcome-action v3 with record/read v3, accepts the Goppi Pi 1.8.0
+native capture profile (`pi_1_8_0` / `native_pi_1_8_lifecycle.v1`), and offers `--view outcome-actions`. Inspect the selected executable's
 `capabilities --json` before using the v3 interpretation or action view described
-below.
+below. `0.0.3` is the first forward-compatibility baseline (maintainer decision,
+2026-12-14); compatibility with and migration from earlier specifications and
+records (including `0.0.2` and Pi `1.5.0` records) are outside the compatibility
+guarantee.
 
 The checkout also consumes the Goppi execution.v2 family only when
 `paired/execution.json` is execution.v2, `paired/rows.jsonl` contains row.v2, and

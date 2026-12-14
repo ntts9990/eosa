@@ -1416,6 +1416,46 @@ def test_diagnostic_history_cannot_claim_wrong_analysis_stage(
         command.run_read_trajectory(root, "sample")
 
 
+def test_records_audit_and_read_trajectory_retains_pi18_v2_exchange(tmp_path: Path) -> None:
+    exchange = tmp_path / "exchange-v2-pi18"
+    exchange.mkdir()
+    for family in ("paired", "trajectory"):
+        shutil.copytree(V2_FIXTURE / family, exchange / family)
+    execution_path = exchange / "paired/execution.json"
+    execution = json.loads(execution_path.read_bytes())
+    execution["source"]["runner"]["profile"] = "pi_1_8_0"
+    execution["source"]["runner_declaration"]["profile"] = "pi_1_8_0"
+    execution_path.write_text(json.dumps(execution))
+    trajectory_path = exchange / "trajectory/trajectory.json"
+    trajectory = json.loads(trajectory_path.read_bytes())
+    trajectory["profile"] = "native_pi_1_8_lifecycle.v1"
+    for unit in trajectory["units"]:
+        if unit["source_availability"] == "retained":
+            unit["capture_profile"] = "native_pi_1_8_lifecycle.v1"
+            unit["context"]["runner_profile"] = "pi_1_8_0"
+    trajectory_path.write_text(json.dumps(trajectory))
+
+    root = tmp_path / "store"
+    saved = cast(
+        dict[str, Any],
+        command.run_record_trajectory(exchange, root, "pi18.v2", verifier=Stub()),
+    )
+    cast(Validator, packaged_validator(command.SCHEMA_V4)).validate(saved)
+    assert saved["exit_code"] == 0
+    assert saved["analysis"]["report"]["schema"] == "goppi_trajectory_review.v4"
+    assert saved["analysis"]["report"]["runner"]["profile"] == "pi_1_8_0"
+    assert saved["analysis"]["report"]["producer_declarations"]["runner"]["profile"] == "pi_1_8_0"
+
+    reopened = cast(dict[str, Any], command.run_read_trajectory(root, "pi18.v2"))
+    cast(Validator, packaged_validator(command.READ_SCHEMA_V4)).validate(reopened)
+    assert reopened["analysis"]["report"]["runner"]["profile"] == "pi_1_8_0"
+
+    summary = cast(dict[str, Any], command.run_read_trajectory_summary(root, "pi18.v2"))
+    cast(Validator, packaged_validator(command.SUMMARY_SCHEMA_V2)).validate(summary)
+    assert summary["schema"] == command.SUMMARY_SCHEMA_V2
+    assert summary["analysis_state"] == "result"
+
+
 def test_stored_report_budget_includes_exactly_one_newline(
     exchange: Path,
     tmp_path: Path,
