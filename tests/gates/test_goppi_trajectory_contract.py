@@ -51,7 +51,7 @@ def test_execution_v2_candidate_and_published_pins_remain_separate() -> None:
         "f23bd85899391bde8f7ed839d16059cf44f8b6ed383b9d6d60459f1f13227d9a"
     )
     assert current["producer"]["source_commit"] == (
-        "b02174beb9b1d09e2a9406c04477789f11d06d2b"
+        "019a1d66bfcdc172aa22c83cab70531299980769"
     )
     assert len(current["members"]) == EXPECTED_V2_MEMBER_COUNT
     for name, expected in current["members"].items():
