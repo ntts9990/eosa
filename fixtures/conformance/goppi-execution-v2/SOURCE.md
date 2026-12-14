@@ -1,6 +1,9 @@
 # Goppi 0.0.4 local conformance candidate
 
-Goppi source commit: `0a5cec3b20cca53a13df08ddbf734a106e22c940`.
+Goppi source commit: `3be372611506f950d0e5f3dea53bf36236d5f02b`.
+
+This commit changes one Pi installation test from `0a5cec3b20cca53a13df08ddbf734a106e22c940`.
+The tarball and all paired and authoring fixture bytes remain the same as the earlier check.
 
 The paired exchange Git tree is `df66d45c0c06c6f016a60f4c6c86930359cc6a11`.
 The refusal vectors Git tree is `57b19f653d98a7f7aefe5cb4485c6a21669eeb4d`.

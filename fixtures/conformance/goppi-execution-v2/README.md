@@ -1,6 +1,6 @@
 # Goppi execution.v2 conformance fixtures
 
-These exact bytes match Goppi 0.0.4 candidate commit `0a5cec3b20cca53a13df08ddbf734a106e22c940`. The fixture has 39 pinned members. `pins.json` identifies the candidate tarball and producer trees. [SOURCE.md](SOURCE.md) records the source check. `pins-v0.0.3.json` retains the published 0.0.3 pin.
+These exact bytes match Goppi 0.0.4 candidate commit `3be372611506f950d0e5f3dea53bf36236d5f02b`. The fixture has 39 pinned members. `pins.json` identifies the candidate tarball and producer trees. [SOURCE.md](SOURCE.md) records the source check. `pins-v0.0.3.json` retains the published 0.0.3 pin.
 
 The golden execution is synthetic. Its `4700...` build digest is a directory-hash vector. It is not the installed Goppi tarball digest. Its runner names `example-provider` and `example-model-1`. These names do not identify a real vendor or model. Build, split, and runner declarations remain producer claims.
 

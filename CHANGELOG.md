@@ -4,7 +4,7 @@
 
 - This section describes a local candidate. No release is published.
 - `audit-authoring` checks public Goppi evalset authoring exchanges and returns a typed result. Private draft contents remain outside the exchange.
-- The execution.v2 conformance fixture matches Goppi candidate commit `0a5cec3b20cca53a13df08ddbf734a106e22c940`. `pins.json` names the local 0.0.4 tarball.
+- The execution.v2 conformance fixture matches Goppi candidate commit `3be372611506f950d0e5f3dea53bf36236d5f02b`. `pins.json` names the local 0.0.4 tarball.
 - `fixtures/conformance/goppi-execution-v2/pins-v0.0.3.json` retains the published 0.0.3 pin. Frozen trajectory records and the earlier v1 pin remain unchanged.
 
 ## 0.0.3
