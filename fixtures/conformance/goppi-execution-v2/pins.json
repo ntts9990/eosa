@@ -159,7 +159,7 @@
     }
   },
   "producer": {
-    "snapshot_tree_digest": "sha256:65b2f34c250c9b7461ffaac43c97ea3c323d2120094e917c3afbe56731d4f936",
+    "snapshot_tree_digest": "sha256:8b428b438022a54cf38bfe82897935ec1c8acc0fc5e34ab7495c2ce5e9217dfe",
     "source_status": "local_release_candidate_pending_merge"
   },
   "schema": "eosa.goppi_execution_v2_fixture_pins.v1"

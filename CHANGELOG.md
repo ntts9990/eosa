@@ -79,7 +79,7 @@
   verified Goppi 0.0.3 Pi 1.8.0 release-candidate fixture bytes and tarball
   digest (`e5536001be3aa65167816e9bc94a770c0b1bb999b0a6da472e4070d664fcc6cd`,
   snapshot tree digest
-  `sha256:65b2f34c250c9b7461ffaac43c97ea3c323d2120094e917c3afbe56731d4f936`).
+  `sha256:8b428b438022a54cf38bfe82897935ec1c8acc0fc5e34ab7495c2ce5e9217dfe`).
   `fixtures/conformance/goppi-operator-answer-exchange` retains the published
   Goppi 0.0.2 source commit pin (all five members are byte-identical), and
   public npm install guidance remains `@ntts9990/goppi@0.0.2` until Goppi 0.0.3
