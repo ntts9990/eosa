@@ -4,7 +4,7 @@
 
 This guide holds the details behind the [README](../README.md): install options,
 the full quickstart result, supported profiles, local records and what each result
-means. It targets `eosa==0.0.2`. Run `eosa capabilities --json` on the executable you
+means. It targets `eosa==0.0.3`. Run `eosa capabilities --json` on the executable you
 use to confirm its routes; the package version alone does not identify them.
 
 ## Install
@@ -17,7 +17,7 @@ including for ordinary artifact reads.
 ### CLI
 
 ```sh
-uv tool install 'eosa==0.0.2'
+uv tool install 'eosa==0.0.3'
 eosa --help
 eosa capabilities --json
 ```
@@ -25,7 +25,7 @@ eosa capabilities --json
 The app-only install resolves a compatible `eosa-core` automatically. The same
 `uv tool install` command updates an older uv-managed `eosa` tool without `--force`.
 If your shell cannot find `eosa`, run `uv tool update-shell` and open a new shell.
-To run a single command without installing, use `uvx eosa@0.0.2 <command>`.
+To run a single command without installing, use `uvx eosa@0.0.3 <command>`.
 
 ### Python API
 
@@ -33,7 +33,7 @@ Install the same app version into a Python 3.12 environment:
 
 ```sh
 uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python 'eosa==0.0.2'
+uv pip install --python .venv/bin/python 'eosa==0.0.3'
 .venv/bin/python - <<'PY'
 from pathlib import Path
 from eosa.instrument.ingest.deepeval_accounting import audit_deepeval_file
@@ -115,15 +115,16 @@ Support covers selected local payloads, not every producer API, export or versio
 | **Langfuse** | Compatible blob arrays or official-CLI list captures; automatic pair selection | [`audit-langfuse`](../AGENT_USAGE.md#account-for-langfuse-score-kinds-and-associations) |
 | **DeepEval** | Compatible TestRun; automatic accounting, optional trace view and meaning bindings | [`audit-deepeval`](../AGENT_USAGE.md#account-for-deepeval-scores-and-evaluator-errors) |
 | **External common result** | `evidence_result.v1` or `evidence_result.v2` | [`inspect-result`](../AGENT_USAGE.md#inspect-an-external-common-result) |
-| **Native evidence** | Published 0.0.2 uses `underwrite.evidence-bundle` / `v1`. The 0.0.3 development checkout uses `eosa.evidence-bundle` / `v1`. | [`ingest` → `measure` → `accept`](#native-measurement-workflow) |
+| **Native evidence** | `eosa.evidence-bundle` / `v1` (0.0.2 used `underwrite.evidence-bundle` / `v1`) | [`ingest` → `measure` → `accept`](#native-measurement-workflow) |
 | **Inspect AI** | `inspect.eval-log` / `0.3.263` | `ingest` |
 | **OpenInference** | `openinference.traces` / `0.1.38` | `ingest` |
 | **OTLP JSON** | `otlp-json.traces` / `0.160.0` | `ingest` |
 
-The published 0.0.2 CLI expects the payload schema `underwrite.evidence-bundle.v1`.
-To use the 0.0.3 development checkout, export native inputs with the payload
-schema `eosa.evidence-bundle.v1` and regenerate derived observations, hashes,
-seals, receipts, and case IDs. See [contract migration](../CONTRACT_MIGRATION.md#003-native-identity-break).
+eosa 0.0.3 expects the payload schema `eosa.evidence-bundle.v1` and cannot read
+0.0.2 native inputs (`underwrite.evidence-bundle.v1`) or verify 0.0.2 native
+acceptance seals. Export native inputs with `eosa.evidence-bundle.v1` and
+regenerate derived observations, hashes, seals, receipts, and case IDs. See
+[contract migration](../CONTRACT_MIGRATION.md#003-native-identity-break).
 
 ### Included workflows
 
@@ -147,14 +148,15 @@ seals, receipts, and case IDs. See [contract migration](../CONTRACT_MIGRATION.md
   the same inputs and result; `records read-trajectory` reopens them without Goppi or
   the original export.
 
-eosa 0.0.2 and the current checkout return `goppi_trajectory_review.v3`, which reports
+eosa 0.0.3 (like 0.0.2) returns `goppi_trajectory_review.v3`, which reports
 the export's cycle status, stage verdict states and declared runner as producer
 claims, and adds `--view outcome-actions`. Check `capabilities --json` on the
 executable you use before selecting a view or interpreting a verifier label.
 
 | Goppi | eosa | Notes |
 | --- | --- | --- |
-| 0.0.2 | 0.0.2 | Paired release numbers; eosa-core 0.0.2 ships with each eosa release. |
+| 0.0.3 candidate | 0.0.3 | First forward-compatibility baseline (maintainer decision, 2026-12-14); compatibility with and migration from earlier specifications and records (including 0.0.2 and Pi 1.5.0) are outside the guarantee. Adds `pi_1_8_0` / `native_pi_1_8_lifecycle.v1` trajectory review and record validation; `eosa-core` 0.0.3 ships with `eosa` 0.0.3. Public npm install guidance stays at `@ntts9990/goppi@0.0.2` until Goppi 0.0.3 is published. |
+| 0.0.2 | 0.0.2 | Historical paired release; outside the 0.0.3 forward-compatibility guarantee. |
 
 Generic `ingest` / `project` normalizes supported exports; external observations do
 not enter the current `measure` path. Goppi `audit-baseline` produces descriptive
@@ -170,8 +172,8 @@ completeness.
 
 ## Native measurement workflow
 
-Run this example from the root of a [0.0.3 development checkout](#development-checkout).
-It uses that checkout's native selector, policies, and fixtures.
+Run this example from the root of a [development checkout](#development-checkout).
+It uses the 0.0.3 native selector, policies, and fixtures.
 
 ```sh
 mkdir -p output

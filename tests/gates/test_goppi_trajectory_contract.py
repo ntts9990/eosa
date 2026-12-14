@@ -760,3 +760,53 @@ def test_retained_v2_review_contract_bytes_remain_pinned() -> None:
     assert hashlib.sha256(raw).hexdigest() == (
         "b733ab3b0c3fb6e643d644a6070a5014d52203d925092ca0c53bf0611b1b80c0"
     )
+
+
+def test_verifier_response_v2_and_v3_capture_profiles_match_policy_owner() -> None:
+    from eosa.instrument.evidence.goppi_trajectory import SUPPORTED_CAPTURE_PROFILES
+
+    for name in (
+        "goppi_trajectory_verifier_response.v2",
+        "goppi_trajectory_verifier_response.v3",
+    ):
+        schema = json.loads((ROOT / "contracts" / f"{name}.schema.json").read_bytes())
+        capture_enum = schema["properties"]["data"]["properties"]["trajectory"]["properties"][
+            "capture_profile"
+        ]["enum"]
+        assert capture_enum == list(SUPPORTED_CAPTURE_PROFILES)
+        assert "native_pi_1_8_lifecycle.v1" in capture_enum
+
+
+@pytest.mark.parametrize("outcome_actions", [False, True])
+def test_v4_contract_validates_pi18_execution_v2_result(outcome_actions: bool) -> None:
+    execution = json.loads((FIXTURE_V2 / "paired/execution.json").read_bytes())
+    execution["source"]["runner"]["profile"] = "pi_1_8_0"
+    execution["source"]["runner_declaration"]["profile"] = "pi_1_8_0"
+    rows = tuple(
+        json.loads(line) for line in (FIXTURE_V2 / "paired/rows.jsonl").read_text().splitlines()
+    )
+    trajectory = json.loads((FIXTURE_V2 / "trajectory/trajectory.json").read_bytes())
+    trajectory["profile"] = "native_pi_1_8_lifecycle.v1"
+    for unit in trajectory["units"]:
+        if unit["source_availability"] == "retained":
+            unit["capture_profile"] = "native_pi_1_8_lifecycle.v1"
+            unit["context"]["runner_profile"] = "pi_1_8_0"
+    identities = {
+        path: (
+            "sha256:" + hashlib.sha256((FIXTURE_V2 / path).read_bytes()).hexdigest(),
+            (FIXTURE_V2 / path).stat().st_size,
+        )
+        for path in MEMBERS
+    }
+    report = cast(
+        dict[str, Any],
+        review_goppi_trajectory(
+            execution, rows, trajectory, identities, outcome_actions=outcome_actions
+        ),
+    )
+    schema = (
+        "goppi_trajectory_outcome_actions.v4" if outcome_actions else RESULT_SCHEMA_V4
+    )
+    cast(Validator, packaged_validator(schema)).validate(report)
+    assert report["runner"]["profile"] == "pi_1_8_0"
+    assert report["producer_declarations"]["runner"]["profile"] == "pi_1_8_0"

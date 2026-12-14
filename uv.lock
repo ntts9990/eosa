@@ -111,6 +111,62 @@ wheels = [
 ]
 
 [[package]]
+name = "eosa"
+version = "0.0.3"
+source = { editable = "." }
+dependencies = [
+    { name = "eosa-core" },
+    { name = "jsonschema" },
+    { name = "pyyaml" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "deptry" },
+    { name = "hypothesis" },
+    { name = "import-linter" },
+    { name = "pyright" },
+    { name = "pytest" },
+    { name = "pytest-xdist" },
+    { name = "readme-renderer", extra = ["md"] },
+    { name = "ruff" },
+]
+pure = [
+    { name = "eosa-core" },
+    { name = "hypothesis" },
+    { name = "pytest" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "eosa-core", editable = "packages/eosa-core" },
+    { name = "jsonschema", specifier = ">=4.26.0" },
+    { name = "pyyaml", specifier = ">=6.0.3" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "deptry" },
+    { name = "hypothesis" },
+    { name = "import-linter" },
+    { name = "pyright" },
+    { name = "pytest" },
+    { name = "pytest-xdist", specifier = "==3.8.0" },
+    { name = "readme-renderer", extras = ["md"], specifier = "==46.0" },
+    { name = "ruff" },
+]
+pure = [
+    { name = "eosa-core", editable = "packages/eosa-core" },
+    { name = "hypothesis" },
+    { name = "pytest" },
+]
+
+[[package]]
+name = "eosa-core"
+version = "0.0.3"
+source = { editable = "packages/eosa-core" }
+
+[[package]]
 name = "execnet"
 version = "2.1.2"
 source = { registry = "https://pypi.org/simple" }
@@ -321,62 +377,6 @@ sdist = { url = "https://files.pythonhosted.org/packages/19/74/a633ee74eb36c44aa
 wheels = [
     { url = "https://files.pythonhosted.org/packages/41/45/1a4ed80516f02155c51f51e8cedb3c1902296743db0bbc66608a0db2814f/jsonschema_specifications-2025.9.1-py3-none-any.whl", hash = "sha256:98802fee3a11ee76ecaca44429fda8a41bff98b00a0f2838151b113f210cc6fe", size = 18437, upload-time = "2025-09-08T01:34:57.871Z" },
 ]
-
-[[package]]
-name = "eosa"
-version = "0.0.2"
-source = { editable = "." }
-dependencies = [
-    { name = "jsonschema" },
-    { name = "eosa-core" },
-    { name = "pyyaml" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "deptry" },
-    { name = "hypothesis" },
-    { name = "import-linter" },
-    { name = "pyright" },
-    { name = "pytest" },
-    { name = "pytest-xdist" },
-    { name = "readme-renderer", extra = ["md"] },
-    { name = "ruff" },
-]
-pure = [
-    { name = "hypothesis" },
-    { name = "eosa-core" },
-    { name = "pytest" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "jsonschema", specifier = ">=4.26.0" },
-    { name = "eosa-core", editable = "packages/eosa-core" },
-    { name = "pyyaml", specifier = ">=6.0.3" },
-]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "deptry" },
-    { name = "hypothesis" },
-    { name = "import-linter" },
-    { name = "pyright" },
-    { name = "pytest" },
-    { name = "pytest-xdist", specifier = "==3.8.0" },
-    { name = "readme-renderer", extras = ["md"], specifier = "==46.0" },
-    { name = "ruff" },
-]
-pure = [
-    { name = "hypothesis" },
-    { name = "eosa-core", editable = "packages/eosa-core" },
-    { name = "pytest" },
-]
-
-[[package]]
-name = "eosa-core"
-version = "0.0.2"
-source = { editable = "packages/eosa-core" }
 
 [[package]]
 name = "markdown-it-py"

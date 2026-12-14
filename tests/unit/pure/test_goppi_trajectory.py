@@ -101,6 +101,19 @@ def pi15_documents(documents: Documents) -> Documents:
     return documents
 
 
+def pi18_documents(documents: Documents) -> Documents:
+    execution, _, trajectory, _ = documents
+    execution["source"]["runner"]["profile"] = "pi_1_8_0"
+    if "runner_declaration" in execution["source"]:
+        execution["source"]["runner_declaration"]["profile"] = "pi_1_8_0"
+    trajectory["profile"] = "native_pi_1_8_lifecycle.v1"
+    for unit in trajectory["units"]:
+        if unit["source_availability"] == "retained":
+            unit["capture_profile"] = trajectory["profile"]
+            unit["context"]["runner_profile"] = "pi_1_8_0"
+    return documents
+
+
 def v2_arm_context(documents: Documents, arm: str) -> dict[str, Any]:
     row = documents[1][0]
     return next(
@@ -984,6 +997,45 @@ def test_pi15_profile_binding_refuses_mismatch(documents: Documents, mismatch: s
         trajectory["units"][0]["context"]["runner_profile"] = "pi_1_3_0"
     with pytest.raises(TrajectoryError, match="TRAJECTORY_BINDING_MISMATCH"):
         analyze(documents)
+
+
+def test_pi18_trajectory_keeps_descriptive_and_authority_boundaries(documents: Documents) -> None:
+    report = analyze(pi18_documents(documents))
+    assert report["state"] == "analyzed"
+    assert report["populations"]["paired_rows"] == len(documents[1])
+    assert report["authority"]["execution_authorized"] is False
+    assert "call_relationships_not_captured" in report["interpretation_limits"]
+
+
+def test_pi18_execution_v2_binds_runner_and_capture_profile(v2_documents: Documents) -> None:
+    report = analyze(pi18_documents(v2_documents))
+    assert report["schema"] == RESULT_SCHEMA_V4
+    assert report["state"] == "analyzed"
+    assert report["runner"]["profile"] == "pi_1_8_0"
+    assert report["producer_declarations"]["runner"]["profile"] == "pi_1_8_0"
+    assert report["populations"]["paired_rows"] == V2_PAIRED_ROWS
+    assert report["authority"]["execution_authorized"] is False
+
+
+@pytest.mark.parametrize(
+    "mismatch", ["runner", "declaration", "capture", "context", "cross_pi15"]
+)
+def test_pi18_v2_profile_binding_refuses_mismatch(
+    v2_documents: Documents, mismatch: str
+) -> None:
+    execution, _, trajectory, _ = pi18_documents(v2_documents)
+    if mismatch == "runner":
+        execution["source"]["runner"]["profile"] = "pi_1_3_0"
+    elif mismatch == "declaration":
+        execution["source"]["runner_declaration"]["profile"] = "pi_1_5_0"
+    elif mismatch == "capture":
+        trajectory["units"][0]["capture_profile"] = "native_pi_1_3_lifecycle.v1"
+    elif mismatch == "context":
+        trajectory["units"][0]["context"]["runner_profile"] = "pi_1_3_0"
+    else:
+        trajectory["profile"] = "native_pi_1_5_lifecycle.v1"
+    with pytest.raises(TrajectoryError, match="TRAJECTORY_BINDING_MISMATCH"):
+        analyze(v2_documents)
 
 
 def test_unrecognized_new_runner_profile_is_unsupported(documents: Documents) -> None:
