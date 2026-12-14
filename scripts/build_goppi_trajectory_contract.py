@@ -44,6 +44,7 @@ from eosa.instrument.evidence.goppi_trajectory import (
     STAGE_VERDICT_STATES,
     STAGES,
     STOP_REASON_LIMIT,
+    SUPPORTED_CAPTURE_PROFILES,
     TASK_EVIDENCE,
     UNAVAILABLE_REASONS,
     V2_COMPARABILITY_INTERVENTION_FIELD,
@@ -945,6 +946,9 @@ def build_verifier_response_v3() -> JSON:
     properties = response["properties"]["data"]["properties"]
     properties["format"] = enum(("v1", "v2"))
     properties["trajectory"]["properties"]["format"] = enum(("v1", "v2"))
+    properties["trajectory"]["properties"]["capture_profile"]["enum"] = list(
+        SUPPORTED_CAPTURE_PROFILES
+    )
     return response
 
 
