@@ -1,9 +1,24 @@
-Source: Goppi 0.0.3 provider-neutral release-candidate conformance members (`fixtures/conformance/build-dir-hash/`, `paired-exchange-v2/`, and all 13 `paired-exchange-v2-rejections/` cases), matching snapshot tree digest `sha256:af0a618dc180fa16cd68e6a77ef6451efb6994f083e46ef9aad2f9124f807472` recorded under `producer` in `pins.json`. Each of the 39 member files is pinned by byte length and SHA-256 in `pins.json`.
+# Goppi 0.0.4 local conformance candidate
 
-Goppi's development repository is private, and the public repository [ntts9990/goppi](https://github.com/ntts9990/goppi) starts from history-free snapshots of reviewed development commits. To match public material to this fixture, compare a public snapshot with the tree digest below and the npm package with `goppi_tarball_sha256` in `pins.json`; the pinned member bytes are self-contained for consumer regression.
+Goppi source commit: `0a5cec3b20cca53a13df08ddbf734a106e22c940`.
 
-Producer tarball: `goppi_tarball_sha256` in `pins.json` names the `@ntts9990/goppi` 0.0.3 provider-neutral release-candidate tarball (`ntts9990-goppi-0.0.3.tgz`, 1,226,566 bytes, SHA-256 `64f942f0e71877000ed26801e7a0e8c73132f49cb8f36ba7b00ceb25016c47ce`, npm integrity `sha512-kVV8iOwqnkjka7JeSyALlD8xlssSPKdbvs8EowNZlpFKFyShhsrR487zalAwuElbNf/xfl0KTO0059fnVOvYvA==`) packed with `npm pack --ignore-scripts` (npm 11.21.3) from a snapshot of Goppi local commit `bd1b5669935ec70dc029eb215239cc9b9342f29d` with tree digest `sha256:af0a618dc180fa16cd68e6a77ef6451efb6994f083e46ef9aad2f9124f807472` under Node 26.14.0. The finalized merged Goppi 0.0.3 release commit, public `v0.0.3` tag, and published npm 0.0.3 package are pending release publication and will be recorded here once finalized. Every fixture member is byte-identical to the same path under that candidate's `fixtures/conformance/`.
+The paired exchange Git tree is `df66d45c0c06c6f016a60f4c6c86930359cc6a11`.
+The refusal vectors Git tree is `57b19f653d98a7f7aefe5cb4485c6a21669eeb4d`.
+The directory-hash vector Git tree is `4018f3781920d4de11689461be99791e7a7be858`.
 
-The golden runner declaration is the neutral synthetic pair `provider: "example-provider"` and `model: "example-model-1"` (profile `pi_1_8_0`, capture profile `native_pi_1_8_lifecycle.v1`). No real model, provider, or credential produced these bytes, and no specific LLM vendor is required or implied. The `runner-model-mismatch` refusal vector names `example-model-2` against the declared `example-model-1`; it is refused because the trajectory context and the runner declaration disagree, not because either name is special.
+All 39 pinned member files matched the corresponding files in that checkout.
+`pins.json` records their byte lengths and SHA-256 digests.
+The paired `manifest.json` SHA-256 is `21bfe4b1ac391bd801c224648f05c1c2de93ab680094ea8e407e042182228a48`.
 
-Companion verification (maintainer decision, 2026-12-14): the tree digest was reproduced from the Goppi checkout with `scripts/public-snapshot.mjs build` and `check` (1,760 files, 0 findings), the tarball SHA-256 was reproduced by re-packing that commit and matched the retained tarball, all 39 members were compared byte-for-byte against both the checkout and the snapshot (31 changed from the previous Pi 1.8.0 candidate, 8 unchanged), and an installed eosa/eosa-core/Goppi pair was exercised with `scripts/check_goppi_installed_pair.py` without keys or model calls. These checks establish byte identity only, not producer provenance.
+The local `@ntts9990/goppi` 0.0.4 tarball has 1,233,873 bytes.
+Its SHA-256 is `90f49facfe6712fec640975232a9023a7c5dd6c41c99fafc4325b50d7e8b3da8`.
+The tarball is a candidate. It is not a published release pin.
+
+`pins-v0.0.3.json` retains the pin from the published eosa `v0.0.3` tag.
+That pin names Goppi tarball SHA-256 `e5536001be3aa65167816e9bc94a770c0b1bb999b0a6da472e4070d664fcc6cd`.
+Its member digests refer to the fixture bytes at the eosa `v0.0.3` tag.
+The current directory contains the neutral 0.0.4 candidate bytes.
+
+The runner declaration uses the synthetic names `example-provider` and `example-model-1`.
+No provider call or credential produced these bytes.
+Hashes establish byte identity. They do not establish independent provenance.

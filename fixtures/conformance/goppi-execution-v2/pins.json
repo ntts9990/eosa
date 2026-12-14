@@ -1,5 +1,5 @@
 {
-  "goppi_tarball_sha256": "64f942f0e71877000ed26801e7a0e8c73132f49cb8f36ba7b00ceb25016c47ce",
+  "goppi_tarball_sha256": "90f49facfe6712fec640975232a9023a7c5dd6c41c99fafc4325b50d7e8b3da8",
   "members": {
     "build-dir-hash/README.md": {
       "bytes": 2779,
@@ -159,8 +159,11 @@
     }
   },
   "producer": {
-    "snapshot_tree_digest": "sha256:af0a618dc180fa16cd68e6a77ef6451efb6994f083e46ef9aad2f9124f807472",
-    "source_status": "local_release_candidate_pending_merge"
+    "source_commit": "0a5cec3b20cca53a13df08ddbf734a106e22c940",
+    "paired_exchange_tree": "df66d45c0c06c6f016a60f4c6c86930359cc6a11",
+    "rejection_tree": "57b19f653d98a7f7aefe5cb4485c6a21669eeb4d",
+    "build_dir_hash_tree": "4018f3781920d4de11689461be99791e7a7be858",
+    "source_status": "local_candidate"
   },
   "schema": "eosa.goppi_execution_v2_fixture_pins.v1"
 }

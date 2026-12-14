@@ -33,6 +33,32 @@ from eosa.instrument.ingest.schema import packaged_validator
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "fixtures/conformance/goppi-trajectory/exchange"
 FIXTURE_V2 = ROOT / "fixtures/conformance/goppi-execution-v2/paired-exchange-v2"
+EXPECTED_V2_MEMBER_COUNT = 39
+
+
+def test_execution_v2_candidate_and_published_pins_remain_separate() -> None:
+    root = FIXTURE_V2.parent
+    published = (root / "pins-v0.0.3.json").read_bytes()
+    assert hashlib.sha256(published).hexdigest() == (
+        "266bb8371316a798749af299b740e3b44ad3cc909e393ab6f4ff619cbd485163"
+    )
+    assert json.loads(published)["goppi_tarball_sha256"] == (
+        "e5536001be3aa65167816e9bc94a770c0b1bb999b0a6da472e4070d664fcc6cd"
+    )
+
+    current = json.loads((root / "pins.json").read_bytes())
+    assert current["goppi_tarball_sha256"] == (
+        "90f49facfe6712fec640975232a9023a7c5dd6c41c99fafc4325b50d7e8b3da8"
+    )
+    assert current["producer"]["source_commit"] == (
+        "0a5cec3b20cca53a13df08ddbf734a106e22c940"
+    )
+    assert len(current["members"]) == EXPECTED_V2_MEMBER_COUNT
+    for name, expected in current["members"].items():
+        member = root / name
+        raw = member.read_bytes()
+        assert len(raw) == expected["bytes"], name
+        assert "sha256:" + hashlib.sha256(raw).hexdigest() == expected["sha256"], name
 
 
 @pytest.fixture

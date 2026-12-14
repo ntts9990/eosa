@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.4
+
+- This section describes a local candidate. No release is published.
+- `audit-authoring` checks public Goppi evalset authoring exchanges and returns a typed result. Private draft contents remain outside the exchange.
+- The execution.v2 conformance fixture matches Goppi candidate commit `0a5cec3b20cca53a13df08ddbf734a106e22c940`. `pins.json` names the local 0.0.4 tarball.
+- `fixtures/conformance/goppi-execution-v2/pins-v0.0.3.json` retains the published 0.0.3 pin. Frozen trajectory records and the earlier v1 pin remain unchanged.
+
 ## 0.0.3
 
 - Compatibility baseline (maintainer decision, 2026-12-14): `0.0.3` is the first
@@ -76,14 +83,10 @@
   mapped to capture profile `native_pi_1_8_lifecycle.v1` while leaving
   `evidence_result.v1`/`.v2` and frozen historical v1/v2 trajectory contracts
   unchanged. `fixtures/conformance/goppi-execution-v2` is synchronized to the
-  verified Goppi 0.0.3 provider-neutral release-candidate fixture bytes and
-  tarball digest (`64f942f0e71877000ed26801e7a0e8c73132f49cb8f36ba7b00ceb25016c47ce`,
+  verified Goppi 0.0.3 Pi 1.8.0 release-candidate fixture bytes and tarball
+  digest (`e5536001be3aa65167816e9bc94a770c0b1bb999b0a6da472e4070d664fcc6cd`,
   snapshot tree digest
-  `sha256:af0a618dc180fa16cd68e6a77ef6451efb6994f083e46ef9aad2f9124f807472`). The
-  execution.v2 schema ID and field structure are unchanged; the golden runner
-  declaration now names the neutral synthetic `example-provider` /
-  `example-model-1` pair (the earlier Pi 1.8.0 candidate named a specific vendor
-  and model), and eosa requires no specific LLM vendor, model, or credential.
+  `sha256:8b428b438022a54cf38bfe82897935ec1c8acc0fc5e34ab7495c2ce5e9217dfe`).
   `fixtures/conformance/goppi-operator-answer-exchange` retains the published
   Goppi 0.0.2 source commit pin (all five members are byte-identical), and
   public npm install guidance remains `@ntts9990/goppi@0.0.2` until Goppi 0.0.3

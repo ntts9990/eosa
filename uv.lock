@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.14'",
@@ -112,7 +112,7 @@ wheels = [
 
 [[package]]
 name = "eosa"
-version = "0.0.3"
+version = "0.0.4"
 source = { editable = "." }
 dependencies = [
     { name = "eosa-core" },
@@ -163,7 +163,7 @@ pure = [
 
 [[package]]
 name = "eosa-core"
-version = "0.0.3"
+version = "0.0.4"
 source = { editable = "packages/eosa-core" }
 
 [[package]]
