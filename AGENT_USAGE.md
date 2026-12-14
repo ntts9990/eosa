@@ -1431,6 +1431,38 @@ This command is a CLI/Python result in the current checkout. The default
 `eosa-mcp` catalog still has its existing 22 tools; no comparison MCP tool
 is registered.
 
+## Audit a Goppi public evalset authoring exchange
+
+Use the complete directory from Goppi's `evalset export-authoring`. The
+`goppi-evalset-authoring-exchange-v1` profile requires `manifest.json`,
+`draft-binding.json`, and `authoring-view.json`. It accepts
+`evalset-approval.json` only for an approved evalset and `generation.json`
+only when a generation link exists. Raw `evalset-draft.json`, a split salt,
+extra files, missing members, changed bytes, and broken cross-references are
+refused. The public view contains explore cases only. Private confirmation
+instructions and verifier bodies stay with Goppi.
+
+```sh
+eosa audit-authoring --exchange /absolute/path/to/public-exchange \
+  --goppi-executable /absolute/path/to/goppi --json
+```
+
+The executable option is optional when `goppi` is on `PATH`. eosa checks the
+public files' raw hashes, canonical bytes, public binding digest, approval
+receipt, and declared links. It asks the already installed Goppi offline
+verifier to check a private same-byte copy. It makes no model or paid provider
+call and requires no model, provider, or key. `capabilities --json` reports
+the installed `goppi_authoring_review.v1` result contract.
+
+The result preserves `draft_pending_review` or `evalset_approved` and the
+source's declared generation tool and model. `evalset_approved` is limited to
+the existing evalset approval receipt. eosa cannot independently recompute
+the private draft or evalset digest, authenticate the reviewer or model, or
+seal profile criteria or task quality. Missing approval remains pending. The
+Python entry point is
+`eosa.instrument.ingest.goppi_authoring.audit_authoring_exchange` with a
+`Path` exchange and optional `goppi_executable=Path(...)`.
+
 ## Compare a Goppi paired trajectory
 
 This is the first-party companion path for an export from **Goppi 0.0.2**,

@@ -38,8 +38,12 @@ class GoppiCliVerifier:
     adapter is not a sandbox or a guarantee of network isolation.
     """
 
-    def __init__(self, executable: Path | None = None) -> None:
+    def __init__(
+        self, executable: Path | None = None,
+        *, command: tuple[str, str] = ("run", "verify-paired"),
+    ) -> None:
         self._executable = executable
+        self._command = command
 
     def verify(self, snapshot: Path) -> bytes:
         if os.name != "posix":
@@ -54,7 +58,7 @@ class GoppiCliVerifier:
         deadline = time.monotonic() + DEADLINE_SECONDS
         try:
             process = subprocess.Popen(
-                [executable, "run", "verify-paired", "--input", str(snapshot), "--json"],
+                [executable, *self._command, "--input", str(snapshot), "--json"],
                 shell=False,
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,

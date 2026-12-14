@@ -4425,6 +4425,60 @@ def _measurement_replay_pilot(cli: Path, work: Path) -> None:
     )
 
 
+def _authoring_pilot(cli: Path, work: Path) -> None:
+    """Installed public authoring admission with a non-verifying protocol stub."""
+    fixture = wheel.ROOT / "fixtures/conformance/goppi-authoring-public-v1"
+    verifier = work / "authoring-verifier-stub"
+    verifier.write_text(
+        f"#!{cli.parent / 'python'}\n"
+        + (wheel.ROOT / "tests/drivers/goppi_authoring_verifier_stub.py").read_text(
+            encoding="utf-8"
+        ),
+        encoding="utf-8",
+    )
+    verifier.chmod(0o700)
+    for case, state in (("approved", "evalset_approved"), ("pending", "draft_pending_review")):
+        exchange = work / f"authoring-{case}"
+        shutil.copytree(fixture / case, exchange)
+        report = _cli_json(
+            cli,
+            ["audit-authoring", "--exchange", str(exchange), "--goppi-executable", str(verifier)],
+            work / f"authoring-{case}-report.json",
+            work,
+        )
+        trust = cast(dict[str, object], report["trust_scope"])
+        wheel.require(
+            report["schema"] == "goppi_authoring_review.v1"
+            and report["state"] == state
+            and (report["approval"] is not None) == (state == "evalset_approved")
+            and trust["private_draft_digest_independently_recomputed"] is False
+            and trust["profile_criteria_sealed"] is False,
+            "installed authoring public state or trust scope changed",
+        )
+    for case in ("missing", "tampered", "cross-mismatch"):
+        exchange = work / f"authoring-{case}"
+        shutil.copytree(fixture / case, exchange)
+        refused = wheel.command(
+            [
+                str(cli),
+                "audit-authoring",
+                "--exchange",
+                str(exchange),
+                "--goppi-executable",
+                str(verifier),
+                "--json",
+            ],
+            work,
+        )
+        error = json.loads(refused.stderr)
+        wheel.require(
+            refused.returncode == EVIDENCE_ERROR_EXIT
+            and refused.stdout == ""
+            and error["schema"] == "evidence_error.v1",
+            f"installed authoring {case} was accepted",
+        )
+
+
 def _trajectory_pilot(cli: Path, work: Path) -> None:
     """Installed wiring with an explicit stub, not native Goppi validation evidence."""
     exchange = work / "trajectory-exchange"
@@ -4909,6 +4963,7 @@ def _smoke(dist: Path) -> None:
         _langfuse_pilot(cli, work)
         _langfuse_cli_pilot(cli, work)
         _langfuse_auto_pilot(cli, work)
+        _authoring_pilot(cli, work)
         _trajectory_pilot(cli, work)
 
         _native_measurement_pilot(cli, fixtures, work)

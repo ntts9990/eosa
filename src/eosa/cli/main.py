@@ -12,6 +12,7 @@ from eosa.acceptance import claims as acceptance_claims
 from eosa.acceptance import decision as acceptance_decision
 from eosa.cli import (
     accept,
+    audit_authoring,
     audit_baseline,
     audit_counts,
     audit_deepeval,
@@ -146,6 +147,20 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
         ),
         _instrument,
         ("project",),
+    ),
+    CommandDescriptor(
+        "audit-authoring",
+        "Check a public Goppi evalset authoring exchange with its offline verifier.",
+        audit_authoring.configure,
+        (
+            profile(
+                "goppi-evalset-authoring-exchange-v1",
+                ("exchange",),
+                (),
+                (audit_authoring.RESULT_SCHEMA,),
+            ),
+        ),
+        _standalone(audit_authoring.main),
     ),
     CommandDescriptor(
         "audit-baseline",
