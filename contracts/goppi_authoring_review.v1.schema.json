@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eosa:contract:goppi_authoring_review.v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "state", "source_format", "input_members", "public_draft", "public_case_count", "approval", "generation", "manifest_digest", "trust_scope", "next_actions"],
+  "properties": {
+    "schema": {"const": "goppi_authoring_review.v1"},
+    "state": {"enum": ["draft_pending_review", "evalset_approved"]},
+    "source_format": {"const": "goppi.evalset_authoring_exchange.v1"},
+    "input_members": {"type": "array", "minItems": 3, "maxItems": 5, "items": {"$ref": "#/$defs/member"}},
+    "public_draft": {"$ref": "#/$defs/public_draft"},
+    "public_case_count": {"type": "integer", "minimum": 1},
+    "approval": {"type": ["object", "null"], "if": {"type": "object"}, "then": {"$ref": "#/$defs/approval"}},
+    "generation": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/generation"}]},
+    "manifest_digest": {"$ref": "#/$defs/digest"},
+    "trust_scope": {
+      "type": "object", "additionalProperties": false,
+      "required": ["verifier_report_state", "verifier_source", "verifier_identity_verified", "integrity_scope", "authenticity", "private_draft_digest_independently_recomputed", "reviewer_identity_independently_verified", "generation_origin_independently_verified", "profile_criteria_sealed", "independent_provenance_established"],
+      "properties": {
+        "verifier_report_state": {"const": "report_accepted"},
+        "verifier_source": {"enum": ["operator_configured_executable", "caller_supplied_python_port"]},
+        "verifier_identity_verified": {"const": false},
+        "integrity_scope": {"const": "self_consistent_content_closure"},
+        "authenticity": {"const": "content_digest_only"},
+        "private_draft_digest_independently_recomputed": {"const": false},
+        "reviewer_identity_independently_verified": {"const": false},
+        "generation_origin_independently_verified": {"const": false},
+        "profile_criteria_sealed": {"const": false},
+        "independent_provenance_established": {"const": false}
+      }
+    },
+    "next_actions": {"type": "array", "minItems": 1, "maxItems": 1, "items": {"enum": ["obtain_human_evalset_review", "verify_task_quality_and_profile_criteria"]}}
+  },
+  "allOf": [
+    {"if": {"properties": {"state": {"const": "draft_pending_review"}}}, "then": {"properties": {"approval": {"type": "null"}, "next_actions": {"const": ["obtain_human_evalset_review"]}}}},
+    {"if": {"properties": {"state": {"const": "evalset_approved"}}}, "then": {"properties": {"approval": {"$ref": "#/$defs/approval"}, "next_actions": {"const": ["verify_task_quality_and_profile_criteria"]}}}}
+  ],
+  "$defs": {
+    "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "member": {"type": "object", "additionalProperties": false, "required": ["path", "sha256", "bytes"], "properties": {"path": {"enum": ["manifest.json", "draft-binding.json", "authoring-view.json", "evalset-approval.json", "generation.json"]}, "sha256": {"$ref": "#/$defs/digest"}, "bytes": {"type": "integer", "minimum": 0, "maximum": 8388608}}},
+    "public_draft": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema", "draft_digest", "evalset_digest", "evalset_id", "classification", "split_policy_digest", "assignment_digest", "split_salt_origin", "case_ids", "authoring_view_sha256", "content_digest"],
+      "properties": {
+        "schema": {"const": "goppi.evalset_authoring_public_draft.v1"},
+        "draft_digest": {"$ref": "#/$defs/digest"}, "evalset_digest": {"$ref": "#/$defs/digest"},
+        "evalset_id": {"type": "string", "minLength": 1}, "classification": {"enum": ["synthetic_fixture", "curated_development"]},
+        "split_policy_digest": {"$ref": "#/$defs/digest"}, "assignment_digest": {"$ref": "#/$defs/digest"},
+        "split_salt_origin": {"enum": ["csprng_generated", "unmarked"]},
+        "case_ids": {"type": "array", "minItems": 2, "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+        "authoring_view_sha256": {"$ref": "#/$defs/digest"}, "content_digest": {"$ref": "#/$defs/digest"}
+      }
+    },
+    "approval": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema", "draft_digest", "evalset_digest", "decision", "reviewer_id", "leakage_checklist", "case_ids", "decided_at", "assignment_digest", "content_digest"],
+      "properties": {
+        "schema": {"const": "goppi.evalset_approval_receipt.v1"}, "draft_digest": {"$ref": "#/$defs/digest"},
+        "evalset_digest": {"$ref": "#/$defs/digest"}, "decision": {"const": "approved"},
+        "reviewer_id": {"type": "string", "minLength": 1, "maxLength": 128},
+        "leakage_checklist": {"type": "object", "additionalProperties": false, "required": ["no_solution_diffs", "no_hidden_verifier_in_authoring", "split_fixed_before_candidate_results", "private_confirm_separated"], "properties": {"no_solution_diffs": {"const": true}, "no_hidden_verifier_in_authoring": {"const": true}, "split_fixed_before_candidate_results": {"const": true}, "private_confirm_separated": {"const": true}}},
+        "case_ids": {"type": "array", "minItems": 2, "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+        "decided_at": {"type": "string", "minLength": 1}, "assignment_digest": {"$ref": "#/$defs/digest"},
+        "split_salt_origin": {"const": "csprng_generated"}, "content_digest": {"$ref": "#/$defs/digest"}
+      }
+    },
+    "generation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema", "draft_digest", "generation_digest", "spec_digest", "response_sha256", "tool", "model", "content_digest"],
+      "properties": {"schema": {"const": "goppi.evalset_generation_export.v1"}, "draft_digest": {"$ref": "#/$defs/digest"}, "generation_digest": {"$ref": "#/$defs/digest"}, "spec_digest": {"$ref": "#/$defs/digest"}, "response_sha256": {"$ref": "#/$defs/digest"}, "tool": {"type": "string", "minLength": 1}, "model": {"type": "string", "minLength": 1}, "content_digest": {"$ref": "#/$defs/digest"}}
+    }
+  }
+}
