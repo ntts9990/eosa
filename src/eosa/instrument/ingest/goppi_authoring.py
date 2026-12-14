@@ -9,14 +9,13 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Protocol, cast
 
-from eosa_core.canonical import canonical_bytes
-
 from eosa.instrument.evidence.goppi_authoring import (
     MEMBERS,
     RESULT_SCHEMA,
     AuthoringInputError,
     review_authoring_exchange,
 )
+from eosa.instrument.evidence.goppi_identity import goppi_canonical_bytes
 from eosa.instrument.ingest.goppi_verifier import (
     STDOUT_MAX_BYTES,
     GoppiCliVerifier,
@@ -221,6 +220,6 @@ def audit_authoring_exchange(
         validator.validate(report)  # pyright: ignore[reportUnknownMemberType]
     except Exception as exc:
         raise SchemaConfigurationError("AUTHORING_RESULT_CONTRACT_FAILED") from exc
-    if len(canonical_bytes(report)) + 1 > FILE_MAX:
+    if len(goppi_canonical_bytes(report)) + 1 > FILE_MAX:
         raise AuthoringInputError("OUTPUT_LIMIT_EXCEEDED", "AUTHORING_REPORT_LIMIT", "/result")
     return report

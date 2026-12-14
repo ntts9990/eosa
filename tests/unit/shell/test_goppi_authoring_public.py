@@ -9,10 +9,10 @@ from typing import Any, cast
 
 import pytest
 from _repo_paths import repo_root
-from eosa_core.canonical import canonical_bytes, digest_bytes
+from eosa_core.canonical import digest_bytes
 
 from eosa.cli.main import main
-from eosa.instrument.evidence.goppi_identity import length_prefixed_digest
+from eosa.instrument.evidence.goppi_identity import goppi_canonical_bytes, length_prefixed_digest
 from eosa.instrument.ingest import goppi_authoring
 from eosa.instrument.ingest.goppi_authoring import AuthoringInputError, audit_authoring_exchange
 
@@ -68,17 +68,19 @@ def _stub_factory(executable: Path | None, *, command: tuple[str, str]) -> StubV
 
 def _tag(document: dict[str, Any], domain: str) -> None:
     payload = {key: value for key, value in document.items() if key != "content_digest"}
-    document["content_digest"] = length_prefixed_digest((domain, canonical_bytes(payload).decode()))
+    document["content_digest"] = length_prefixed_digest(
+        (domain, goppi_canonical_bytes(payload).decode())
+    )
 
 
 def _reseal_with_view(exchange: Path, view: dict[str, Any]) -> None:
-    view_raw = canonical_bytes(view) + b"\n"
+    view_raw = goppi_canonical_bytes(view) + b"\n"
     (exchange / "authoring-view.json").write_bytes(view_raw)
     draft_path = exchange / "draft-binding.json"
     draft = json.loads(draft_path.read_bytes())
     draft["authoring_view_sha256"] = digest_bytes(view_raw)
     _tag(draft, "goppi:evalset-authoring-public-draft:v1")
-    draft_path.write_bytes(canonical_bytes(draft) + b"\n")
+    draft_path.write_bytes(goppi_canonical_bytes(draft) + b"\n")
     _reseal_manifest(exchange)
 
 
@@ -91,7 +93,7 @@ def _reseal_manifest(exchange: Path) -> None:
         if path.name != "manifest.json"
     }
     _tag(manifest, "goppi:evalset-authoring-exchange:v1")
-    manifest_path.write_bytes(canonical_bytes(manifest) + b"\n")
+    manifest_path.write_bytes(goppi_canonical_bytes(manifest) + b"\n")
 
 
 @pytest.mark.parametrize(
@@ -156,10 +158,29 @@ def test_public_case_roster_above_ten_thousand_remains_valid(tmp_path: Path) -> 
     draft["case_ids"].extend(f"extra-{index}" for index in range(10_001))
     expected_count = len(draft["case_ids"])
     _tag(draft, "goppi:evalset-authoring-public-draft:v1")
-    path.write_bytes(canonical_bytes(draft) + b"\n")
+    path.write_bytes(goppi_canonical_bytes(draft) + b"\n")
     _reseal_manifest(exchange)
     report = cast(dict[str, Any], audit_authoring_exchange(exchange, verifier=StubVerifier()))
     assert len(report["public_draft"]["case_ids"]) == expected_count
+
+
+def test_non_nfc_public_text_matches_producer_and_survives_cli(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    exchange = shutil.copytree(FIXTURE / "pending", tmp_path / "exchange")
+    path = exchange / "draft-binding.json"
+    draft = json.loads(path.read_bytes())
+    draft["evalset_id"] = "Cafe\u0301"
+    _tag(draft, "goppi:evalset-authoring-public-draft:v1")
+    path.write_bytes(goppi_canonical_bytes(draft) + b"\n")
+    _reseal_manifest(exchange)
+    report = cast(dict[str, Any], audit_authoring_exchange(exchange, verifier=StubVerifier()))
+    assert report["public_draft"]["evalset_id"] == "Cafe\u0301"
+    monkeypatch.setattr(goppi_authoring, "GoppiCliVerifier", _stub_factory)
+    assert main(["audit-authoring", "--exchange", str(exchange), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["public_draft"]["evalset_id"] == "Cafe\u0301"
 
 
 def test_verifier_report_must_bind_manifest() -> None:

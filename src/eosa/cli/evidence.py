@@ -38,6 +38,7 @@ class ReportOutput:
     max_bytes: int = REPORT_MAX_BYTES
     exit_status: Callable[[dict[str, object]], int] | None = None
     human: Callable[[dict[str, object]], str] | None = None
+    json_encoder: Callable[[dict[str, object]], str] | None = None
 
 
 def output_line_size(encoded: str | bytes) -> int:
@@ -222,7 +223,11 @@ def run_cli(
             validator = packaged_validator(schema)
         validate(validator, report, EvidenceError, "INTERNAL_ERROR")
         output = (
-            canonical_bytes(report).decode("utf-8")
+            (
+                specification.json_encoder(report)
+                if specification.json_encoder is not None
+                else canonical_bytes(report).decode("utf-8")
+            )
             if args.json
             else specification.human(report)
             if specification.human is not None

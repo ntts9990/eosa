@@ -8,6 +8,7 @@ from typing import cast
 
 from eosa.cli.evidence import EvidenceError, ReportOutput, run_cli
 from eosa.instrument.evidence.goppi_authoring import RESULT_SCHEMA, AuthoringInputError
+from eosa.instrument.evidence.goppi_identity import goppi_canonical_bytes
 from eosa.instrument.ingest.goppi_authoring import audit_authoring_exchange
 from eosa.instrument.ingest.local_capture import CaptureError
 
@@ -40,5 +41,9 @@ def main(argv: list[str]) -> int:
         argv,
         configure,
         produce,
-        ReportOutput(RESULT_SCHEMA, 8 * 1024 * 1024),
+        ReportOutput(
+            RESULT_SCHEMA,
+            8 * 1024 * 1024,
+            json_encoder=lambda report: goppi_canonical_bytes(report).decode("utf-8"),
+        ),
     )

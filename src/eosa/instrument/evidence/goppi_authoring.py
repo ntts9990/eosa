@@ -8,9 +8,9 @@ import re
 from collections.abc import Mapping
 from typing import Any, NoReturn, cast
 
-from eosa_core.canonical import CanonicalizationError, canonical_bytes
+from eosa_core.canonical import CanonicalizationError
 
-from eosa.instrument.evidence.goppi_identity import length_prefixed_digest
+from eosa.instrument.evidence.goppi_identity import goppi_canonical_bytes, length_prefixed_digest
 
 RESULT_SCHEMA = "goppi_authoring_review.v1"
 SOURCE_SCHEMA = "goppi.evalset_authoring_exchange.v1"
@@ -68,7 +68,7 @@ def _text(value: object, location: str) -> str:
 def _tag(document: dict[str, Any], domain: str, location: str) -> None:
     payload = {key: value for key, value in document.items() if key != "content_digest"}
     try:
-        expected = length_prefixed_digest((domain, canonical_bytes(payload).decode("utf-8")))
+        expected = length_prefixed_digest((domain, goppi_canonical_bytes(payload).decode("utf-8")))
     except CanonicalizationError:
         _fail("AUTHORING_SHAPE_INVALID", location)
     if _digest(document["content_digest"], location) != expected:
@@ -77,7 +77,7 @@ def _tag(document: dict[str, Any], domain: str, location: str) -> None:
 
 def _canonical(name: str, document: dict[str, Any], raw: bytes) -> None:
     try:
-        expected = canonical_bytes(document) + b"\n"
+        expected = goppi_canonical_bytes(document) + b"\n"
     except CanonicalizationError:
         _fail("AUTHORING_SHAPE_INVALID", "/exchange/" + name)
     if raw != expected:
