@@ -76,10 +76,14 @@
   mapped to capture profile `native_pi_1_8_lifecycle.v1` while leaving
   `evidence_result.v1`/`.v2` and frozen historical v1/v2 trajectory contracts
   unchanged. `fixtures/conformance/goppi-execution-v2` is synchronized to the
-  verified Goppi 0.0.3 Pi 1.8.0 release-candidate fixture bytes and tarball
-  digest (`e5536001be3aa65167816e9bc94a770c0b1bb999b0a6da472e4070d664fcc6cd`,
+  verified Goppi 0.0.3 provider-neutral release-candidate fixture bytes and
+  tarball digest (`64f942f0e71877000ed26801e7a0e8c73132f49cb8f36ba7b00ceb25016c47ce`,
   snapshot tree digest
-  `sha256:8b428b438022a54cf38bfe82897935ec1c8acc0fc5e34ab7495c2ce5e9217dfe`).
+  `sha256:af0a618dc180fa16cd68e6a77ef6451efb6994f083e46ef9aad2f9124f807472`). The
+  execution.v2 schema ID and field structure are unchanged; the golden runner
+  declaration now names the neutral synthetic `example-provider` /
+  `example-model-1` pair (the earlier Pi 1.8.0 candidate named a specific vendor
+  and model), and eosa requires no specific LLM vendor, model, or credential.
   `fixtures/conformance/goppi-operator-answer-exchange` retains the published
   Goppi 0.0.2 source commit pin (all five members are byte-identical), and
   public npm install guidance remains `@ntts9990/goppi@0.0.2` until Goppi 0.0.3
