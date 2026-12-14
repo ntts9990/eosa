@@ -75,10 +75,15 @@
   and `trajectory_record_read.v3`/`.v4` add Goppi runner profile `pi_1_8_0`
   mapped to capture profile `native_pi_1_8_lifecycle.v1` while leaving
   `evidence_result.v1`/`.v2` and frozen historical v1/v2 trajectory contracts
-  unchanged. Companion conformance pins will be re-verified once the final
-  Goppi 0.0.3 Pi 1.8.0 candidate tarball and artifacts are confirmed; public
-  npm install guidance remains `@ntts9990/goppi@0.0.2` until Goppi 0.0.3 is
-  published.
+  unchanged. `fixtures/conformance/goppi-execution-v2` is synchronized to the
+  verified Goppi 0.0.3 Pi 1.8.0 release-candidate fixture bytes and tarball
+  digest (`e5536001be3aa65167816e9bc94a770c0b1bb999b0a6da472e4070d664fcc6cd`,
+  snapshot tree digest
+  `sha256:65b2f34c250c9b7461ffaac43c97ea3c323d2120094e917c3afbe56731d4f936`).
+  `fixtures/conformance/goppi-operator-answer-exchange` retains the published
+  Goppi 0.0.2 source commit pin (all five members are byte-identical), and
+  public npm install guidance remains `@ntts9990/goppi@0.0.2` until Goppi 0.0.3
+  is merged and published.
 - Release automation and documentation updates since 0.0.2: `v*` tag releases
   now verify PyPI and GitHub Release asset SHA-256 digests (`RELEASING.md`),
   READMEs are restructured with `docs/GUIDE.md` and `docs/GUIDE.ko.md`, and

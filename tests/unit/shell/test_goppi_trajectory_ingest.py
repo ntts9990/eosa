@@ -296,7 +296,7 @@ def test_configured_verifier_report_accepts_pi18_v1_and_v2_capture_profile(
 
 def test_v2_verifier_capture_profile_mismatch_is_rejected(v2_exchange: Path) -> None:
     def mismatch(response: dict[str, Any]) -> None:
-        response["data"]["trajectory"]["capture_profile"] = "native_pi_1_8_lifecycle.v1"
+        response["data"]["trajectory"]["capture_profile"] = "native_pi_1_3_lifecycle.v1"
 
     with pytest.raises(app.TrajectoryInputError, match="GOPPI_VERIFIER_BINDING_MISMATCH"):
         app.audit_goppi_trajectory(v2_exchange, verifier=StubVerifier(mismatch))
