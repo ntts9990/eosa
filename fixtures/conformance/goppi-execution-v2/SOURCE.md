@@ -1,8 +1,8 @@
 # Goppi 0.0.4 local conformance candidate
 
-Goppi source commit: `019a1d66bfcdc172aa22c83cab70531299980769`.
+Goppi source commit: `1be906855c97df911a14b9d2eedb18e7584e115b`.
 
-This commit adds synthetic v4 test fields after `b02174beb9b1d09e2a9406c04477789f11d06d2b`.
+This commit changes native Pi launch handling and tests after `019a1d66bfcdc172aa22c83cab70531299980769`.
 The paired and authoring fixture bytes remain the same as the earlier check.
 The tarball bytes also remain the same as the earlier check.
 

@@ -159,7 +159,7 @@
     }
   },
   "producer": {
-    "source_commit": "019a1d66bfcdc172aa22c83cab70531299980769",
+    "source_commit": "1be906855c97df911a14b9d2eedb18e7584e115b",
     "paired_exchange_tree": "df66d45c0c06c6f016a60f4c6c86930359cc6a11",
     "rejection_tree": "57b19f653d98a7f7aefe5cb4485c6a21669eeb4d",
     "build_dir_hash_tree": "4018f3781920d4de11689461be99791e7a7be858",
