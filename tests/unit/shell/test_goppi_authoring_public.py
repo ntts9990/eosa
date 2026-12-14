@@ -79,6 +79,10 @@ def _reseal_with_view(exchange: Path, view: dict[str, Any]) -> None:
     draft["authoring_view_sha256"] = digest_bytes(view_raw)
     _tag(draft, "goppi:evalset-authoring-public-draft:v1")
     draft_path.write_bytes(canonical_bytes(draft) + b"\n")
+    _reseal_manifest(exchange)
+
+
+def _reseal_manifest(exchange: Path) -> None:
     manifest_path = exchange / "manifest.json"
     manifest = json.loads(manifest_path.read_bytes())
     manifest["members"] = {
@@ -134,6 +138,28 @@ def test_public_view_with_split_salt_is_refused_before_verifier(tmp_path: Path) 
         audit_authoring_exchange(exchange, verifier=verifier)
     assert caught.value.reason == "AUTHORING_SHAPE_INVALID"
     assert verifier.calls == 0
+
+
+def test_public_timeout_above_ten_million_remains_valid(tmp_path: Path) -> None:
+    exchange = shutil.copytree(FIXTURE / "pending", tmp_path / "exchange")
+    view = json.loads((exchange / "authoring-view.json").read_bytes())
+    view["cases"][0]["budget"]["timeout_ms"] = 10_000_001
+    _reseal_with_view(exchange, view)
+    report = cast(dict[str, Any], audit_authoring_exchange(exchange, verifier=StubVerifier()))
+    assert report["state"] == "draft_pending_review"
+
+
+def test_public_case_roster_above_ten_thousand_remains_valid(tmp_path: Path) -> None:
+    exchange = shutil.copytree(FIXTURE / "pending", tmp_path / "exchange")
+    path = exchange / "draft-binding.json"
+    draft = json.loads(path.read_bytes())
+    draft["case_ids"].extend(f"extra-{index}" for index in range(10_001))
+    expected_count = len(draft["case_ids"])
+    _tag(draft, "goppi:evalset-authoring-public-draft:v1")
+    path.write_bytes(canonical_bytes(draft) + b"\n")
+    _reseal_manifest(exchange)
+    report = cast(dict[str, Any], audit_authoring_exchange(exchange, verifier=StubVerifier()))
+    assert len(report["public_draft"]["case_ids"]) == expected_count
 
 
 def test_verifier_report_must_bind_manifest() -> None:

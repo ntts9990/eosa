@@ -48,7 +48,7 @@
         "evalset_id": {"type": "string", "minLength": 1}, "classification": {"enum": ["synthetic_fixture", "curated_development"]},
         "split_policy_digest": {"$ref": "#/$defs/digest"}, "assignment_digest": {"$ref": "#/$defs/digest"},
         "split_salt_origin": {"enum": ["csprng_generated", "unmarked"]},
-        "case_ids": {"type": "array", "minItems": 2, "items": {"type": "string", "minLength": 1}, "maxItems": 10000, "uniqueItems": true},
+        "case_ids": {"type": "array", "minItems": 2, "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
         "authoring_view_sha256": {"$ref": "#/$defs/digest"}, "content_digest": {"$ref": "#/$defs/digest"}
       }
     },
@@ -60,7 +60,7 @@
         "evalset_digest": {"$ref": "#/$defs/digest"}, "decision": {"const": "approved"},
         "reviewer_id": {"type": "string", "minLength": 1, "maxLength": 128},
         "leakage_checklist": {"type": "object", "additionalProperties": false, "required": ["no_solution_diffs", "no_hidden_verifier_in_authoring", "split_fixed_before_candidate_results", "private_confirm_separated"], "properties": {"no_solution_diffs": {"const": true}, "no_hidden_verifier_in_authoring": {"const": true}, "split_fixed_before_candidate_results": {"const": true}, "private_confirm_separated": {"const": true}}},
-        "case_ids": {"type": "array", "minItems": 2, "items": {"type": "string", "minLength": 1}, "maxItems": 10000, "uniqueItems": true},
+        "case_ids": {"type": "array", "minItems": 2, "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
         "decided_at": {"type": "string", "minLength": 1}, "assignment_digest": {"$ref": "#/$defs/digest"},
         "split_salt_origin": {"const": "csprng_generated"}, "content_digest": {"$ref": "#/$defs/digest"}
       }

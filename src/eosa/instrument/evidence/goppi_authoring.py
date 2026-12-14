@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import math
 import re
 from collections.abc import Mapping
 from typing import Any, NoReturn, cast
@@ -25,9 +26,6 @@ _CHECKLIST_JSON = (
     '{"no_solution_diffs":true,"no_hidden_verifier_in_authoring":true,'
     '"split_fixed_before_candidate_results":true,"private_confirm_separated":true}'
 )
-MAX_TEXT = 1_000_000
-MAX_BUDGET = 10_000_000
-MAX_COST = 1e9
 MIN_CASES = 2
 
 
@@ -62,7 +60,7 @@ def _digest(value: object, location: str) -> str:
 
 
 def _text(value: object, location: str) -> str:
-    if type(value) is not str or not value or len(value) > MAX_TEXT:
+    if type(value) is not str or not value:
         _fail("AUTHORING_SHAPE_INVALID", location)
     return value
 
@@ -107,12 +105,17 @@ def _view_case(value: object, location: str) -> str:
         _fail("AUTHORING_SHAPE_INVALID", location)
     budget = _closed(case["budget"], "max_steps max_tokens max_cost_usd timeout_ms", location)
     for field in ("max_steps", "max_tokens", "timeout_ms"):
-        if type(budget[field]) is not int or not 0 < budget[field] <= MAX_BUDGET:
+        if type(budget[field]) is not int or budget[field] <= 0:
             _fail("AUTHORING_SHAPE_INVALID", location)
-    if (
-        type(budget["max_cost_usd"]) not in (int, float)
-        or not 0 <= budget["max_cost_usd"] < MAX_COST
-    ):
+    cost: object = budget["max_cost_usd"]
+    if type(cost) not in (int, float):
+        _fail("AUTHORING_SHAPE_INVALID", location)
+    number = cast(int | float, cost)
+    try:
+        valid_cost = math.isfinite(number) and number >= 0
+    except OverflowError:
+        valid_cost = False
+    if not valid_cost:
         _fail("AUTHORING_SHAPE_INVALID", location)
     source = _closed(case["source"], "kind reference content_digest", location)
     if source["kind"] not in ("git_pr", "manual", "synthetic"):
