@@ -118,7 +118,9 @@ Promptfoo 결과도 읽을 수 있습니다. [사용 안내](https://github.com/
 }
 ```
 
-터미널을 쓸 수 있는 에이전트는 CLI를 바로 사용할 수 있습니다. 다음과 같이 맡겨 보세요.
+터미널이나 MCP 클라이언트를 쓸 수 있는 에이전트(Claude Code, Codex, agy, Pi 등)는
+특정 LLM 의존성이나 공급자 인증 정보 없이 `eosa`와 `eosa-mcp`를 바로 사용할 수 있습니다.
+다음과 같이 맡겨 보세요.
 
 > eosa로 `/absolute/path/to/test_run.json`을 검토하세요. `eosa capabilities --json`과
 > 명령의 `--help`를 확인한 뒤 지원되는 집계 경로를 사용하세요. 평가기 오류, 점수 없는
@@ -126,8 +128,8 @@ Promptfoo 결과도 읽을 수 있습니다. [사용 안내](https://github.com/
 > 종료 코드 `0`을 승인으로 해석하지 마세요.
 
 선택형 [eosa-review 스킬](https://github.com/ntts9990/eosa/blob/main/skills/eosa-review/SKILL.md)은
-이 작업 흐름을 Codex와 Claude Code용으로 묶어 둔 것입니다. 모든 MCP 도구와 CLI 경로,
-각각의 한계는 [에이전트 사용 안내](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md)에 있습니다.
+이 작업 흐름을 스킬 지원 에이전트(예: Codex, Claude Code)용으로 묶어 둔 것입니다. 모든 MCP
+도구와 CLI 경로, 각각의 한계는 [에이전트 사용 안내](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md)에 있습니다.
 
 ## 문서
 
@@ -147,11 +149,13 @@ Promptfoo 결과도 읽을 수 있습니다. [사용 안내](https://github.com/
 보고를 그대로 믿지 않고 직접 살피는 관리입니다.
 
 **Goppi와는 어떤 관계인가요?** *goppi holds the reins. eosa audits the ride.*
-Goppi는 평가를 실행하고 내보내며, eosa는 완료된 내보내기를 읽어 그것이 무엇을
-뒷받침하는지 설명합니다. 두 CLI 패키지는 서로 독립적이고 배포 번호를 짝지어
-맞추며(예: Goppi 0.0.2와 eosa 0.0.2), eosa는 다른 생성 도구도 똑같이 읽습니다. Goppi
-인계에는 npm의 Goppi 0.0.2를 설치하세요(`npm install -g @ntts9990/goppi@0.0.2`, Node.js
-24 또는 26). paired 내보내기와 검증 명령이 들어 있습니다.
+Goppi는 평가 실행, 외부 패치의 로컬 수용, paired·trajectory 내보내기를 소유하고,
+eosa는 완료된 로컬 내보내기를 읽어 그것이 무엇을 뒷받침하는지 설명합니다. eosa는 자체
+작업 실행, 모델 호출, 선언된 모델·공급자 출처 인증, 병합 승인을 수행하지 않습니다. 두 CLI
+패키지는 서로 독립적이고 배포 번호를 짝지어 맞추며(예: Goppi 0.0.2와 eosa 0.0.2), eosa는
+다른 생성 도구도 똑같이 읽습니다. Goppi 인계에는 npm의 Goppi 0.0.2를 설치하세요
+(`npm install -g @ntts9990/goppi@0.0.2`, Node.js 24 또는 26). paired 내보내기와 검증
+명령이 들어 있습니다.
 
 **eosa가 평가를 다시 실행하거나 생성 도구의 판정을 검증하나요?** 아니요. 완료된
 파일을 읽을 뿐입니다. 원천 판정은 원천의 주장으로 남고, 콘텐츠 해시는 출처가 아니라

@@ -1,4 +1,4 @@
-"""CLI wiring uses a declared verifier stub; native acceptance is a separate task."""
+"""CLI wiring uses a declared verifier stub; native acceptance stays separate."""
 
 from __future__ import annotations
 
@@ -279,3 +279,50 @@ def test_incomplete_handoff_has_actionable_error_without_verification(
     assert error["next_action"] == "CORRECT_INPUT"
     assert str(tmp_path) not in streams.err
     assert stub.snapshots == []
+
+
+def test_execution_v2_cli_projects_neutral_provider_and_model_without_claiming_auth(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def factory(_: Path | None) -> StubVerifier:
+        return StubVerifier()
+
+    monkeypatch.setattr(ingest, "GoppiCliVerifier", factory)
+    exchange = _v2_exchange(tmp_path)
+    execution_path = exchange / "paired/execution.json"
+    execution = json.loads(execution_path.read_bytes())
+    execution["source"]["runner_declaration"].update(
+        provider="example-provider",
+        model="example-model-1",
+    )
+    execution_path.write_text(json.dumps(execution), encoding="utf-8")
+    trajectory_path = exchange / "trajectory/trajectory.json"
+    trajectory = json.loads(trajectory_path.read_bytes())
+    for unit in trajectory["units"]:
+        if unit["context"] is not None:
+            unit["context"]["runner_model"] = "example-model-1"
+    trajectory_path.write_text(json.dumps(trajectory), encoding="utf-8")
+
+    for extra_args, expected_schema in (
+        ([], "goppi_trajectory_review.v4"),
+        (["--view", "outcome-actions"], "goppi_trajectory_outcome_actions.v4"),
+    ):
+        assert (
+            main(["audit-trajectory", "--exchange", str(exchange), *extra_args, "--json"]) == 0
+        )
+        streams = capsys.readouterr()
+        assert streams.err == ""
+        result = json.loads(streams.out)
+        assert result["schema"] == expected_schema
+        assert result["runner"]["models"] == [
+            {"runner_model": "example-model-1", "paired_rows": 48}
+        ]
+        assert result["producer_declarations"]["runner"]["provider"] == "example-provider"
+        assert result["producer_declarations"]["runner"]["model"] == "example-model-1"
+        assert result["producer_declarations"]["runner"]["identity_assurance"] == "declared"
+        assert result["producer_declarations"]["runner"]["independently_verified"] is False
+        assert result["authority"]["execution_authorized"] is False
+        assert result["authority"]["merge_authorized"] is False
+        assert result["trust_scope"]["source_authentication_independently_verified"] is False

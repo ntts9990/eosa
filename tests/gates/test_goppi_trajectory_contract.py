@@ -810,3 +810,53 @@ def test_v4_contract_validates_pi18_execution_v2_result(outcome_actions: bool) -
     cast(Validator, packaged_validator(schema)).validate(report)
     assert report["runner"]["profile"] == "pi_1_8_0"
     assert report["producer_declarations"]["runner"]["profile"] == "pi_1_8_0"
+
+
+@pytest.mark.parametrize("outcome_actions", [False, True])
+def test_v4_contract_validates_neutral_runner_and_refuses_verified_claims(
+    outcome_actions: bool,
+) -> None:
+    execution = json.loads((FIXTURE_V2 / "paired/execution.json").read_bytes())
+    execution["source"]["runner_declaration"].update(
+        provider="example-provider",
+        model="example-model-1",
+        thinking_level="max",
+        thinking_level_source="runner_default",
+    )
+    rows = tuple(
+        json.loads(line) for line in (FIXTURE_V2 / "paired/rows.jsonl").read_text().splitlines()
+    )
+    trajectory = json.loads((FIXTURE_V2 / "trajectory/trajectory.json").read_bytes())
+    for unit in trajectory["units"]:
+        if unit["context"] is not None:
+            unit["context"]["runner_model"] = "example-model-1"
+    identities = {
+        path: (
+            "sha256:" + hashlib.sha256((FIXTURE_V2 / path).read_bytes()).hexdigest(),
+            (FIXTURE_V2 / path).stat().st_size,
+        )
+        for path in MEMBERS
+    }
+    report = cast(
+        dict[str, Any],
+        review_goppi_trajectory(
+            execution, rows, trajectory, identities, outcome_actions=outcome_actions
+        ),
+    )
+    schema = "goppi_trajectory_outcome_actions.v4" if outcome_actions else RESULT_SCHEMA_V4
+    validator = cast(Validator, packaged_validator(schema))
+    validator.validate(report)
+    assert report["producer_declarations"]["runner"]["provider"] == "example-provider"
+    assert report["producer_declarations"]["runner"]["model"] == "example-model-1"
+    assert report["producer_declarations"]["runner"]["independently_verified"] is False
+    assert report["authority"]["execution_authorized"] is False
+
+    elevated_runner = copy.deepcopy(report)
+    elevated_runner["producer_declarations"]["runner"]["independently_verified"] = True
+    with pytest.raises(ValidationError):
+        validator.validate(elevated_runner)
+
+    elevated_authority = copy.deepcopy(report)
+    elevated_authority["authority"]["execution_authorized"] = True
+    with pytest.raises(ValidationError):
+        validator.validate(elevated_authority)

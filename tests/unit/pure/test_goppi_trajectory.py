@@ -1509,3 +1509,133 @@ def test_non_nfc_identity_is_finite_refusal(
                 case["verifier_observation"]["case_id"] = "e\u0301"
     with pytest.raises(TrajectoryError, match="TRAJECTORY_VALUE_INVALID"):
         analyze((execution, rows, trajectory, identities))
+
+
+def _with_neutral_runner(
+    v2_documents: Documents,
+    *,
+    provider: str = "example-provider",
+    model: str = "example-model-1",
+    thinking_level: str = "max",
+    thinking_level_source: str = "runner_default",
+) -> Documents:
+    execution, rows, trajectory, identities = v2_documents
+    execution["source"]["runner_declaration"].update(
+        provider=provider,
+        model=model,
+        thinking_level=thinking_level,
+        thinking_level_source=thinking_level_source,
+    )
+    for unit in trajectory["units"]:
+        if unit["context"] is not None:
+            unit["context"]["runner_model"] = model
+    return execution, rows, trajectory, identities
+
+
+@pytest.mark.parametrize(
+    ("thinking_level", "thinking_level_source"),
+    [("max", "runner_default"), ("medium", "plan")],
+)
+def test_execution_v2_accepts_neutral_provider_and_model_declarations(
+    v2_documents: Documents,
+    thinking_level: str,
+    thinking_level_source: str,
+) -> None:
+    report = analyze(
+        _with_neutral_runner(
+            v2_documents,
+            thinking_level=thinking_level,
+            thinking_level_source=thinking_level_source,
+        )
+    )
+    assert report["schema"] == RESULT_SCHEMA_V4
+    assert report["runner"] == {
+        "profile": "pi_1_8_0",
+        "models": [{"runner_model": "example-model-1", "paired_rows": V2_PAIRED_ROWS}],
+        "model_unrecorded_rows": 0,
+    }
+    assert report["producer_declarations"]["runner"] == {
+        "identity_assurance": "declared",
+        "independently_verified": False,
+        "profile": "pi_1_8_0",
+        "provider": "example-provider",
+        "model": "example-model-1",
+        "thinking_level": thinking_level,
+        "thinking_level_source": thinking_level_source,
+    }
+    assert report["authority"] == {
+        "human_review": "required",
+        "execution_authorized": False,
+        "merge_authorized": False,
+        "revert_authorized": False,
+    }
+    assert report["trust_scope"]["source_authentication_independently_verified"] is False
+    assert report["trust_scope"]["producer_projection_independently_verified"] is False
+    assert "cycle_status_stage_verdicts_and_runner_are_producer_claims" in (
+        report["interpretation_limits"]
+    )
+
+
+@pytest.mark.parametrize("fault", ["model_mismatch", "runner_default_thinking_mismatch"])
+def test_execution_v2_refuses_neutral_runner_binding_mismatches(
+    v2_documents: Documents, fault: str
+) -> None:
+    execution, rows, trajectory, identities = _with_neutral_runner(v2_documents)
+    if fault == "model_mismatch":
+        trajectory["units"][0]["context"]["runner_model"] = "example-model-2"
+    else:
+        execution["source"]["runner_declaration"]["thinking_level"] = "low"
+    with pytest.raises(TrajectoryError, match="TRAJECTORY_BINDING_MISMATCH"):
+        analyze((execution, rows, trajectory, identities))
+
+
+def test_execution_v2_deterministic_runner_keeps_null_provider_and_model(
+    v2_documents: Documents,
+) -> None:
+    execution, rows, trajectory, identities = v2_documents
+    execution["source"]["runner"]["profile"] = "deterministic_node_conformance"
+    execution["source"]["runner_declaration"] = {
+        "identity_assurance": "declared",
+        "profile": "deterministic_node_conformance",
+        "provider": None,
+        "model": None,
+        "thinking_level": None,
+        "thinking_level_source": None,
+    }
+    trajectory["profile"] = "native_pi_1_3_lifecycle.v1"
+    trajectory["availability_counts"] = {
+        **dict.fromkeys(AVAILABILITIES, 0),
+        "unsupported": V2_PAIRED_ROWS,
+        "total": V2_PAIRED_ROWS,
+    }
+    for unit in trajectory["units"]:
+        unit.update(
+            source_availability="unsupported",
+            capture_completeness="incomplete",
+            unavailable_reason="profile_not_supported",
+            capture_profile=None,
+            context=None,
+        )
+        for case in unit["cases"]:
+            case["spans"] = []
+
+    report = analyze((execution, rows, trajectory, identities))
+    assert report["schema"] == RESULT_SCHEMA_V4
+    assert report["producer_declarations"]["runner"] == {
+        "identity_assurance": "declared",
+        "independently_verified": False,
+        "profile": "deterministic_node_conformance",
+        "provider": None,
+        "model": None,
+        "thinking_level": None,
+        "thinking_level_source": None,
+    }
+    assert report["runner"] == {
+        "profile": "deterministic_node_conformance",
+        "models": [],
+        "model_unrecorded_rows": V2_PAIRED_ROWS,
+    }
+
+    execution["source"]["runner_declaration"]["provider"] = "example-provider"
+    with pytest.raises(TrajectoryError, match="TRAJECTORY_VALUE_INVALID"):
+        analyze((execution, rows, trajectory, identities))
