@@ -48,10 +48,10 @@ def test_execution_v2_candidate_and_published_pins_remain_separate() -> None:
 
     current = json.loads((root / "pins.json").read_bytes())
     assert current["goppi_tarball_sha256"] == (
-        "90f49facfe6712fec640975232a9023a7c5dd6c41c99fafc4325b50d7e8b3da8"
+        "e4e254e61df76e13e7e2a5ab968d9d0eeb3aa5f54b1b1be1823711ad2b2573ba"
     )
     assert current["producer"]["source_commit"] == (
-        "3be372611506f950d0e5f3dea53bf36236d5f02b"
+        "5b8fd5e9a604e86a7054dc0f0ff08168da84502b"
     )
     assert len(current["members"]) == EXPECTED_V2_MEMBER_COUNT
     for name, expected in current["members"].items():

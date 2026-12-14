@@ -1,9 +1,10 @@
 # Goppi 0.0.4 local conformance candidate
 
-Goppi source commit: `3be372611506f950d0e5f3dea53bf36236d5f02b`.
+Goppi source commit: `5b8fd5e9a604e86a7054dc0f0ff08168da84502b`.
 
-This commit changes one Pi installation test from `0a5cec3b20cca53a13df08ddbf734a106e22c940`.
-The tarball and all paired and authoring fixture bytes remain the same as the earlier check.
+This commit changes task-world behavior from `3be372611506f950d0e5f3dea53bf36236d5f02b`.
+The paired and authoring fixture bytes remain the same as the earlier check.
+The tarball bytes changed with the product fix.
 
 The paired exchange Git tree is `df66d45c0c06c6f016a60f4c6c86930359cc6a11`.
 The refusal vectors Git tree is `57b19f653d98a7f7aefe5cb4485c6a21669eeb4d`.
@@ -13,8 +14,8 @@ All 39 pinned member files matched the corresponding files in that checkout.
 `pins.json` records their byte lengths and SHA-256 digests.
 The paired `manifest.json` SHA-256 is `21bfe4b1ac391bd801c224648f05c1c2de93ab680094ea8e407e042182228a48`.
 
-The local `@ntts9990/goppi` 0.0.4 tarball has 1,233,873 bytes.
-Its SHA-256 is `90f49facfe6712fec640975232a9023a7c5dd6c41c99fafc4325b50d7e8b3da8`.
+The local `@ntts9990/goppi` 0.0.4 tarball has 1,235,627 bytes.
+Its SHA-256 is `e4e254e61df76e13e7e2a5ab968d9d0eeb3aa5f54b1b1be1823711ad2b2573ba`.
 The tarball is a candidate. It is not a published release pin.
 
 `pins-v0.0.3.json` retains the pin from the published eosa `v0.0.3` tag.
