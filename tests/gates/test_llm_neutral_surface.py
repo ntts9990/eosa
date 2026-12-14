@@ -45,8 +45,13 @@ FORBIDDEN_PACKAGES = frozenset(
         "zhipuai",
     }
 )
-# Verbatim byte-pinned Goppi producer fixtures not packaged in eosa distributions.
-PINNED_PRODUCER_FIXTURE_PREFIXES = ("fixtures/conformance/goppi-execution-v2/",)
+# Verbatim historical Goppi/eosa evidence files not packaged in eosa distributions.
+# execution.v2 (fixtures/conformance/goppi-execution-v2/) and the neutralized v1 fixture
+# (fixtures/conformance/goppi-trajectory-neutral/) carry zero vendor/model strings and
+# receive no exemption. Only the published 0.0.3 pre-neutralization v1 exchange (pinned
+# by tests/fixtures/cq-provenance-v1.json.raw and goppi_cq_provenance.MEMBER_PINS) and
+# the three frozen historical record archives remain listed by exact path.
+PINNED_PRODUCER_FIXTURE_PREFIXES: tuple[str, ...] = ()
 PINNED_PRODUCER_FIXTURE_FILES = frozenset(
     {
         "fixtures/conformance/goppi-trajectory/exchange/trajectory/trajectory.json",
