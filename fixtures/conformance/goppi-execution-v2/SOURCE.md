@@ -1,8 +1,9 @@
 # Goppi 0.0.4 local conformance candidate
 
-Goppi source commit: `d1f47e2037a271fd2ef7bed9a223ecb39e0b7fe2`.
+Goppi source commit: `d1eaeaf5dc3ca5c92e249537bc70d146dcabc96f`.
 
-The source changed after `1be906855c97df911a14b9d2eedb18e7584e115b`.
+The source changed after `d1f47e2037a271fd2ef7bed9a223ecb39e0b7fe2`.
+The two later commits update dependency versions and the Docker Pi bootstrap.
 The 39 pinned fixture members remain the same.
 The three producer tree IDs remain the same.
 
@@ -14,8 +15,8 @@ All 39 pinned member files matched the corresponding files in that checkout.
 `pins.json` records their byte lengths and SHA-256 digests.
 The paired `manifest.json` SHA-256 is `21bfe4b1ac391bd801c224648f05c1c2de93ab680094ea8e407e042182228a48`.
 
-The local `@ntts9990/goppi` 0.0.4 tarball has 1,236,639 bytes.
-Its SHA-256 is `fe5fcbd099c89035bc20db3b35addc076f70cbf6ba86472fe7eb6afce9ee99d3`.
+The local `@ntts9990/goppi` 0.0.4 tarball has 1,236,689 bytes.
+Its SHA-256 is `b997b717893b83832f2a8f35ad05d28c7dd521e9759747edc1625f321dd2ddad`.
 The tarball is a candidate. It is not a published release pin.
 
 `pins-v0.0.3.json` retains the pin from the published eosa `v0.0.3` tag.

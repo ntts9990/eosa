@@ -1,5 +1,5 @@
 {
-  "goppi_tarball_sha256": "fe5fcbd099c89035bc20db3b35addc076f70cbf6ba86472fe7eb6afce9ee99d3",
+  "goppi_tarball_sha256": "b997b717893b83832f2a8f35ad05d28c7dd521e9759747edc1625f321dd2ddad",
   "members": {
     "build-dir-hash/README.md": {
       "bytes": 2779,
@@ -159,7 +159,7 @@
     }
   },
   "producer": {
-    "source_commit": "d1f47e2037a271fd2ef7bed9a223ecb39e0b7fe2",
+    "source_commit": "d1eaeaf5dc3ca5c92e249537bc70d146dcabc96f",
     "paired_exchange_tree": "df66d45c0c06c6f016a60f4c6c86930359cc6a11",
     "rejection_tree": "57b19f653d98a7f7aefe5cb4485c6a21669eeb4d",
     "build_dir_hash_tree": "4018f3781920d4de11689461be99791e7a7be858",
