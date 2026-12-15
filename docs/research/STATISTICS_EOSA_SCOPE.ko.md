@@ -81,7 +81,7 @@ SciPy 1.18.1은 R 기준 fixture의 `k=0, N=20`에서 `0.1391083406682652`를 �
 
 ### 설치본 교차 검증
 
-최종 Goppi 구현 소스 SHA는 `01920437f6da68747b63beea3864595ab30d62fb`이다. 설치 tarball SHA-256은 `cd9d20730bef61c4d843bb828bd0fdedba7c904683004e9a801987c9c2555a71`이다. 이 Eosa 작업 트리의 설치 wheel SHA-256은 `913ffce7d68a607d2d0fdb53fe817432f238ad7f4db468582b720ee6c095b4c2`이다. 패키지 버전은 올리지 않았다.
+최종 Goppi 구현 소스 SHA는 `01920437f6da68747b63beea3864595ab30d62fb`이다. 설치 tarball SHA-256은 `cd9d20730bef61c4d843bb828bd0fdedba7c904683004e9a801987c9c2555a71`이다. 이 Eosa 작업 트리의 설치 wheel SHA-256은 `801d4bd94c77a0958ca45b7614ed25fae92d26dee7acc78cabd231d8ca7f2776`이다. 패키지 버전은 올리지 않았다.
 
 두 설치 CLI는 같은 직접 입력 fixture 9개의 report JSON 값 전체를 정확히 일치시켰다. 13사례 Monte Carlo의 문턱 동등과 1 ULP 아래에서 판정도 정확히 같았다. 무효 입력 fixture 9개는 양쪽 모두 거부했다. Goppi 종료 코드는 3이고 Eosa 종료 코드는 2다. CI는 이 두 오류를 `invalid_input`으로 분류해야 한다.
 
