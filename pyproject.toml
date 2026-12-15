@@ -9,7 +9,7 @@ license-files = ["LICENSE", "NOTICE"]
 dependencies = [
     "eosa-core>=0.0.4,<0.0.5",
     "jsonschema>=4.26.0",
-    "pyyaml>=6.0.3",
+    "pyyaml>=6.0.5",
 ]
 
 [project.urls]

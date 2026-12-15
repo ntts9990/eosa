@@ -30,6 +30,8 @@ What it independently re-verifies (CONTENT INTEGRITY / tamper-evidence):
      dictionary can discard one member's contents.
   6. link and other non-file members are rejected (UNSAFE_MEMBER_TYPE), while
      ordinary directory entries may precede files.
+  7. at most 10,000 members, 64 MiB per file, and 256 MiB of file content are
+     read; larger archives fail with explicit limit reasons.
 
 What it deliberately does NOT assert: issuer
 AUTHENTICITY. Signature verification is a separate, optional step
@@ -661,6 +663,11 @@ def _parse_index(data: bytes) -> tuple[list[Descriptor], list[tuple[BundleReason
 
 
 # --- CLI -------------------------------------------------------------------------
+MAX_MEMBERS = 10_000
+MAX_MEMBER_BYTES = 64 * 1024 * 1024
+MAX_TOTAL_BYTES = 256 * 1024 * 1024
+
+
 class _ArchiveMemberError(Exception):
     """A tar member cannot be represented as one safe layout entry."""
 
@@ -682,11 +689,29 @@ def _is_unsafe_member_name(name: str) -> bool:
     return any(part in ("", ".", "..") for part in name.split("/"))
 
 
+def _read_regular_member(tar: tarfile.TarFile, member: tarfile.TarInfo, remaining: int) -> bytes:
+    if member.size < 0 or member.size > MAX_MEMBER_BYTES:
+        raise _ArchiveMemberError("MEMBER_SIZE_LIMIT_EXCEEDED", member.name)
+    if member.size > remaining:
+        raise _ArchiveMemberError("BUNDLE_SIZE_LIMIT_EXCEEDED", member.name)
+    extracted = tar.extractfile(member)
+    if extracted is None:
+        raise _ArchiveMemberError("UNSAFE_MEMBER_TYPE", member.name)
+    with extracted:
+        data = extracted.read(member.size + 1)
+    if len(data) != member.size:
+        raise _ArchiveMemberError("ARCHIVE_UNREADABLE", member.name)
+    return data
+
+
 def _read_bundle_tar(path: str) -> dict[str, bytes]:
     files: dict[str, bytes] = {}
     seen_identities: set[str] = set()
-    with tarfile.open(path, mode="r:") as tar:
-        for member in tar.getmembers():
+    total_bytes = 0
+    with tarfile.open(path, mode="r|") as tar:
+        for member in tar:
+            if len(seen_identities) >= MAX_MEMBERS:
+                raise _ArchiveMemberError("MEMBER_LIMIT_EXCEEDED", member.name)
             if _is_unsafe_member_name(member.name):
                 raise _ArchiveMemberError("UNSAFE_PATH", member.name)
             identity = member.name.casefold()
@@ -694,13 +719,14 @@ def _read_bundle_tar(path: str) -> dict[str, bytes]:
                 raise _ArchiveMemberError("DUPLICATE_MEMBER", member.name)
             seen_identities.add(identity)
             if member.isdir():
+                if member.size != 0:
+                    raise _ArchiveMemberError("UNSAFE_MEMBER_TYPE", member.name)
                 continue
             if not member.isfile():
                 raise _ArchiveMemberError("UNSAFE_MEMBER_TYPE", member.name)
-            extracted = tar.extractfile(member)
-            if extracted is None:
-                raise _ArchiveMemberError("UNSAFE_MEMBER_TYPE", member.name)
-            files[member.name] = extracted.read()
+            data = _read_regular_member(tar, member, MAX_TOTAL_BYTES - total_bytes)
+            files[member.name] = data
+            total_bytes += len(data)
     return files
 
 
@@ -854,6 +880,12 @@ def _build_report(
             raw_included="not_measured",
             ledger_anchored="not_measured",
         )
+    except (OSError, tarfile.TarError, EOFError):
+        return _finish(
+            reasons=[("ARCHIVE_UNREADABLE", "bundle")],
+            raw_included="not_measured",
+            ledger_anchored="not_measured",
+        )
 
     bundle_verdict = verify_layout(files, ExpectedSet(required_roles=expected_roles))
     reasons = [(reason.value, detail) for reason, detail in bundle_verdict.reasons]
@@ -878,9 +910,9 @@ def _print_human_summary(report: dict[str, object]) -> None:
     if reasons:
         print("reasons:")
         for code, detail in reasons:
-            print(f"  {code}: {detail}")
+            print(f"  {code}: {json.dumps(detail, ensure_ascii=True)}")
     print(f"signature_verification: {report['signature_verification']}")
-    print(f"raw_included: {report['raw_included']}")
+    print(f"raw_included: {json.dumps(report['raw_included'], ensure_ascii=True)}")
     print(f"ledger_anchored: {report['ledger_anchored']}")
     print(f"authenticity: {report['authenticity']}")
     print(str(report["honesty_note"]))

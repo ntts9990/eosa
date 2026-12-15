@@ -37,6 +37,31 @@ def test_fixed_argv_and_disabled_stdin(tmp_path: Path) -> None:
     }
 
 
+def test_child_receives_only_runtime_environment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PATH", os.environ.get("PATH", ""))
+    monkeypatch.setenv("LANG", "C")
+    monkeypatch.setenv("TMPDIR", str(tmp_path))
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "synthetic-value")
+    monkeypatch.setenv("NODE_OPTIONS", "synthetic-value")
+    monkeypatch.setenv("PYTHONPATH", "synthetic-value")
+    program = executable(
+        tmp_path,
+        "import json, os\nprint(json.dumps(dict(os.environ)))\n",
+    )
+    child_env = json.loads(process.GoppiCliVerifier(program).verify(tmp_path))
+    assert child_env["PATH"] == os.environ["PATH"]
+    assert child_env["LANG"] == "C"
+    assert child_env["TMPDIR"] == str(tmp_path)
+    assert "AWS_SECRET_ACCESS_KEY" not in child_env
+    assert "NODE_OPTIONS" not in child_env
+    assert "PYTHONPATH" not in child_env
+    # macOS injects this CoreFoundation setting when starting a process.
+    platform_keys = {"__CF_USER_TEXT_ENCODING"} if sys.platform == "darwin" else set()
+    assert set(child_env) <= set(process._CHILD_ENV_KEYS) | platform_keys  # pyright: ignore[reportPrivateUsage]
+
+
 def test_missing_executable(tmp_path: Path) -> None:
     with pytest.raises(process.VerifierError, match="GOPPI_VERIFIER_UNAVAILABLE"):
         process.GoppiCliVerifier(tmp_path / "absent").verify(tmp_path)
