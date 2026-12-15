@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any, cast
 
@@ -49,6 +51,19 @@ def test_shared_fixture_bytes_are_pinned(name: str, expected: str) -> None:
 def test_report_contract_embeds_the_authored_result_contract() -> None:
     path = ROOT / "contracts/goppi_eosa.paired_binary_common_report.v1.schema.json"
     assert json.loads(path.read_text()) == build()
+
+
+def test_documented_matrix_replay_runs_from_this_repository() -> None:
+    completed = subprocess.run(
+        [sys.executable, "scripts/verify-statistics-fixture-matrices.py"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert "common-13-v1.json: matrix verified" in completed.stdout
+    assert (ROOT / "scripts/statistics-r-reference.R").is_file()
 
 
 @pytest.mark.parametrize(

@@ -7,9 +7,10 @@ import hashlib
 from pathlib import Path
 from typing import cast
 
+from eosa._json import DecodeError, decode_json
 from eosa.cli.audit_trajectory import trajectory_cli_error
 from eosa.cli.evidence import EvidenceError, run_cli, usage_error
-from eosa.cli.local_json import decode_document, read_source, validate
+from eosa.cli.local_json import read_source, validate
 from eosa.instrument.evidence.common_paired import (
     INPUT_SCHEMA,
     POLICY_SCHEMA,
@@ -37,9 +38,9 @@ LIMITATIONS = [
 ]
 
 
-def common_input_error(reason: str, location: str) -> EvidenceError:
+def common_input_error(reason: str, location: str, *, code: str = "INVALID_INPUT") -> EvidenceError:
     """Use one bounded error projection for the new statistics commands."""
-    return EvidenceError("INVALID_INPUT", reason, location)
+    return EvidenceError(code, reason, location)
 
 
 def configure(parser: argparse.ArgumentParser) -> None:
@@ -70,11 +71,19 @@ def validated_file(
     path: Path, *, schema: str, location: str, maximum: int
 ) -> tuple[dict[str, object], str]:
     raw = read_source(path, maximum, location, "INVALID_INPUT", EvidenceError)
-    document, _ = decode_document(
-        raw, maximum, JSON_DECODER_MAX_DEPTH, location, "INVALID_INPUT", EvidenceError
-    )
+    try:
+        decoded = decode_json(raw, JSON_DECODER_MAX_DEPTH)
+    except DecodeError as exc:
+        if exc.args == ("DEPTH_LIMIT_EXCEEDED",):
+            raise common_input_error(
+                "DEPTH_LIMIT_EXCEEDED", location, code="INPUT_LIMIT_EXCEEDED"
+            ) from None
+        raise common_input_error("INVALID_JSON_INPUT", location) from None
+    if type(decoded) is not dict:
+        raise common_input_error("OBJECT_REQUIRED", location)
+    document = cast(dict[str, object], decoded)
     validate(packaged_validator(schema), document, EvidenceError, "INVALID_INPUT", location)
-    return cast(dict[str, object], document), _sha(raw)
+    return document, _sha(raw)
 
 
 def read_common_input(args: argparse.Namespace) -> tuple[dict[str, object], dict[str, object]]:

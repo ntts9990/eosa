@@ -1336,6 +1336,8 @@ eosa statistics-paired \
 The result keeps the planned case count, complete case count, missing reasons,
 effect, interval, and two-sided sign-flip test. The caller supplies the exact
 resampling indices. For more than 12 cases, the caller also supplies sign vectors.
+Direct input keeps NFC and NFD case IDs distinct. Its source identity hashes the
+exact input file bytes.
 The direction follows the integer `fail_pass - pass_fail` count.
 It does not claim that a positive change is desirable.
 The policy declares independence, a fixed sample, sign-flip invariance, and

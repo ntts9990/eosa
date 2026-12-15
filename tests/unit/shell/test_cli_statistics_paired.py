@@ -13,6 +13,7 @@ from _repo_paths import repo_root
 from drivers.goppi_trajectory_verifier_stub import verifier_response
 
 from eosa.cli.main import main
+from eosa.cli.statistics_paired import INPUT_MAX_BYTES
 from eosa.instrument.ingest import goppi_trajectory as ingest
 
 ROOT = repo_root(Path(__file__).resolve())
@@ -251,3 +252,48 @@ def test_structurally_invalid_common_input_or_policy_returns_only_error(
     error = json.loads(streams.err)
     assert error["schema"] == "evidence_error.v1"
     assert error["code"] == "INVALID_INPUT"
+
+
+@pytest.mark.parametrize(
+    "mutation,code,reason",
+    (
+        ("duplicate_json_key", "INVALID_INPUT", "INVALID_JSON_INPUT"),
+        ("too_deep", "INPUT_LIMIT_EXCEEDED", "DEPTH_LIMIT_EXCEEDED"),
+        ("wrong_schema", "INVALID_INPUT", "SCHEMA_VALIDATION_FAILED"),
+        ("too_large", "INPUT_LIMIT_EXCEEDED", "BYTE_LIMIT_EXCEEDED"),
+    ),
+)
+def test_direct_reader_keeps_strict_json_schema_and_byte_limits(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    mutation: str,
+    code: str,
+    reason: str,
+) -> None:
+    input_path, policy_path, _ = _files(tmp_path, "12")
+    if mutation == "duplicate_json_key":
+        input_path.write_bytes(b'{"a":1,"a":2}')
+    elif mutation == "too_deep":
+        input_path.write_bytes(b'{"x":' + b"[" * 17 + b"0" + b"]" * 17 + b"}")
+    elif mutation == "wrong_schema":
+        input_path.write_bytes(b"{}")
+    else:
+        input_path.write_bytes(b" " * (INPUT_MAX_BYTES + 1))
+    assert (
+        main(
+            [
+                "statistics-paired",
+                "--input",
+                str(input_path),
+                "--policy",
+                str(policy_path),
+                "--json",
+            ]
+        )
+        == ERROR_EXIT
+    )
+    streams = capsys.readouterr()
+    assert streams.out == ""
+    error = json.loads(streams.err)
+    assert error["code"] == code
+    assert error["reason"] == reason

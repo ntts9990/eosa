@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -16,6 +17,7 @@ FIXTURES = repo_root(Path(__file__).resolve()) / "fixtures/conformance/statistic
 ERROR_EXIT = 2
 R_ZERO_OF_TWENTY = 0.13910834066826516
 PLANNED_MISSING_CASES = 12
+UNICODE_CASES = 2
 
 
 def _report(capsys: pytest.CaptureFixture[str]) -> dict[str, Any]:
@@ -157,3 +159,66 @@ def test_unasserted_independence_and_missing_polarity_withhold_or_refuse(
         == ERROR_EXIT
     )
     assert json.loads(capsys.readouterr().err)["code"] == "INVALID_INPUT"
+
+
+def test_three_direct_commands_keep_nfc_and_nfd_case_ids_distinct(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fixture = json.loads((FIXTURES / "common-zeros-v1.json").read_text())
+    common_input = cast(dict[str, Any], fixture["input"])
+    common_input["cases"] = [
+        {
+            "case_id": "\u00e9",
+            "baseline": {"status": "observed", "value": 0},
+            "candidate": {"status": "observed", "value": 1},
+        },
+        {
+            "case_id": "e\u0301",
+            "baseline": {"status": "observed", "value": 1},
+            "candidate": {"status": "observed", "value": 0},
+        },
+    ]
+    input_path = tmp_path / "unicode-input.json"
+    raw = json.dumps(common_input, ensure_ascii=False).encode("utf-8")
+    assert b"\xc3\xa9" in raw and b"e\xcc\x81" in raw
+    input_path.write_bytes(raw)
+    identity = "sha256:" + hashlib.sha256(raw).hexdigest()
+    common_policy = tmp_path / "common-policy.json"
+    common_policy.write_text(json.dumps(fixture["policy"]))
+    rare_policy = _rare_policy(tmp_path)
+
+    assert (
+        main(
+            [
+                "statistics-paired",
+                "--input",
+                str(input_path),
+                "--policy",
+                str(common_policy),
+                "--json",
+            ]
+        )
+        == 0
+    )
+    paired = _report(capsys)
+    assert paired["source"]["identity"] == identity
+    assert paired["result"]["counts"]["planned_cases"] == UNICODE_CASES
+    assert paired["result"]["transitions"]["fail_pass"] == 1
+    assert paired["result"]["transitions"]["pass_fail"] == 1
+
+    assert main(["statistics-bounds", "--input", str(input_path), "--json"]) == 0
+    bounds = _report(capsys)
+    assert bounds["source"]["identity"] == identity
+    assert (bounds["counts"]["planned_cases"], bounds["counts"]["complete_cases"]) == (2, 2)
+    assert bounds["bounds"]["denominator"] == UNICODE_CASES
+
+    assert (
+        main(
+            ["statistics-rare", "--input", str(input_path), "--policy", str(rare_policy), "--json"]
+        )
+        == 0
+    )
+    rare = _report(capsys)
+    assert rare["source"]["identity"] == identity
+    assert rare["counts"]["planned_opportunities"] == UNICODE_CASES
+    assert rare["counts"]["observed_violations"] == 1
