@@ -1,0 +1,141 @@
+{
+  "additional_repeat_slots_excluded": 0,
+  "cases": [
+    {
+      "baseline": {
+        "status": "observed",
+        "value": 0
+      },
+      "candidate": {
+        "status": "observed",
+        "value": 0
+      },
+      "case_id": "case-01"
+    },
+    {
+      "baseline": {
+        "status": "observed",
+        "value": 0
+      },
+      "candidate": {
+        "status": "observed",
+        "value": 0
+      },
+      "case_id": "case-02"
+    },
+    {
+      "baseline": {
+        "status": "observed",
+        "value": 0
+      },
+      "candidate": {
+        "status": "observed",
+        "value": 0
+      },
+      "case_id": "case-03"
+    },
+    {
+      "baseline": {
+        "status": "observed",
+        "value": 0
+      },
+      "candidate": {
+        "status": "observed",
+        "value": 0
+      },
+      "case_id": "case-04"
+    },
+    {
+      "baseline": {
+        "status": "observed",
+        "value": 0
+      },
+      "candidate": {
+        "status": "observed",
+        "value": 1
+      },
+      "case_id": "case-05"
+    },
+    {
+      "baseline": {
+        "status": "observed",
+        "value": 0
+      },
+      "candidate": {
+        "status": "observed",
+        "value": 1
+      },
+      "case_id": "case-06"
+    },
+    {
+      "baseline": {
+        "status": "observed",
+        "value": 0
+      },
+      "candidate": {
+        "status": "observed",
+        "value": 1
+      },
+      "case_id": "case-07"
+    },
+    {
+      "baseline": {
+        "status": "observed",
+        "value": 1
+      },
+      "candidate": {
+        "status": "observed",
+        "value": 0
+      },
+      "case_id": "case-08"
+    },
+    {
+      "baseline": {
+        "status": "observed",
+        "value": 1
+      },
+      "candidate": {
+        "status": "observed",
+        "value": 1
+      },
+      "case_id": "case-09"
+    },
+    {
+      "baseline": {
+        "status": "observed",
+        "value": 1
+      },
+      "candidate": {
+        "status": "observed",
+        "value": 1
+      },
+      "case_id": "case-10"
+    },
+    {
+      "baseline": {
+        "status": "observed",
+        "value": 1
+      },
+      "candidate": {
+        "status": "observed",
+        "value": 1
+      },
+      "case_id": "case-11"
+    },
+    {
+      "baseline": {
+        "status": "observed",
+        "value": 1
+      },
+      "candidate": {
+        "status": "observed",
+        "value": 1
+      },
+      "case_id": "case-12"
+    }
+  ],
+  "primary_repeat_index": 0,
+  "schema": "goppi_eosa.paired_binary_common_input.v1",
+  "split": "explore",
+  "stage": "held_in"
+}

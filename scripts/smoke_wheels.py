@@ -27,6 +27,8 @@ STORAGE_ERROR_EXIT = 3
 BASELINE_RECORD_FILE_COUNT = 7
 TRAJECTORY_OUTCOME_ACTION_SCOPE_COUNT = 64
 LEGACY_USAGE_CANARY = "PRIVATE_AGENT_TOKEN"
+COMMON_MISSING_BOUND = (10, 12, 12)
+RARE_REFERENCE_TOLERANCE = 1e-10
 
 
 def _cli_json(cli: Path, args: list[str], output: Path, cwd: Path) -> dict[str, object]:
@@ -2026,6 +2028,113 @@ def _evidence_pilots(cli: Path, fixtures: Path, work: Path) -> None:
     )
     diagnostic = json.loads(error.stderr)
     wheel.require(diagnostic.get("schema") == "evidence_error.v1", "pilot error schema mismatch")
+
+
+def _statistics_common_pilot(cli: Path, work: Path) -> None:
+    """Check the installed optional method and distinct sensitivity results."""
+    fixtures = wheel.ROOT / "fixtures/conformance/statistics-common-v1"
+    names = (
+        "12",
+        "13",
+        "missing",
+        "endpoint",
+        "zeros",
+        "one-case",
+        "threshold-equal",
+        "threshold-below",
+        "negative",
+    )
+    for name in names:
+        fixture = cast(
+            dict[str, Any], json.loads((fixtures / f"common-{name}-v1.json").read_text())
+        )
+        input_path = work / f"common-{name}-input.json"
+        policy_path = work / f"common-{name}-policy.json"
+        input_path.write_text(json.dumps(fixture["input"]))
+        policy_path.write_text(json.dumps(fixture["policy"]))
+        report = _cli_json(
+            cli,
+            ["statistics-paired", "--input", str(input_path), "--policy", str(policy_path)],
+            work / f"common-{name}-report.json",
+            work,
+        )
+        wheel.require(
+            report["schema"] == "goppi_eosa.paired_binary_common_report.v1"
+            and report["result"] == fixture["expected"],
+            f"installed common statistic differs for {name}",
+        )
+        source = cast(dict[str, object], report["source"])
+        wheel.require(
+            source["kind"] == "operator_supplied"
+            and source["identity"]
+            == "sha256:" + hashlib.sha256(input_path.read_bytes()).hexdigest(),
+            "installed common input identity changed",
+        )
+        if name == "missing":
+            bounds = _cli_json(
+                cli,
+                ["statistics-bounds", "--input", str(input_path)],
+                work / "common-missing-bounds.json",
+                work,
+            )
+            values = cast(dict[str, object], bounds["bounds"])
+            wheel.require(
+                bounds["state"] == "bounded"
+                and (
+                    values["lower_numerator"],
+                    values["upper_numerator"],
+                    values["denominator"],
+                )
+                == COMMON_MISSING_BOUND,
+                "installed missingness bound lost observed pairs",
+            )
+            rare_policy = work / "rare-policy.json"
+            rare_policy.write_text(
+                json.dumps(
+                    {
+                        "schema": "rare_violation_policy.v1",
+                        "arm": "candidate",
+                        "violation_value": 0,
+                        "confidence": 0.95,
+                        "independent_units": True,
+                    }
+                )
+            )
+            rare = _cli_json(
+                cli,
+                ["statistics-rare", "--input", str(input_path), "--policy", str(rare_policy)],
+                work / "common-missing-rare.json",
+                work,
+            )
+            wheel.require(
+                rare["state"] == "not_measured"
+                and rare["exact_upper_complete"] is None
+                and abs(cast(float, rare["upper_missing_as_violation"]) - 0.3386806684340324)
+                < RARE_REFERENCE_TOLERANCE,
+                "installed rare-violation sensitivity differs",
+            )
+    threshold_cases = cast(
+        dict[str, Any], json.loads((fixtures / "common-mc-threshold-v1.json").read_text())
+    )["cases"]
+    input_path = work / "common-13-input.json"
+    policy_path = work / "common-13-policy.json"
+    for case in threshold_cases:
+        changed = cast(dict[str, Any], json.loads(policy_path.read_text()))
+        changed["alpha"] = case["alpha"]
+        policy_path.write_text(json.dumps(changed))
+        report = _cli_json(
+            cli,
+            ["statistics-paired", "--input", str(input_path), "--policy", str(policy_path)],
+            work / f"common-mc-{case['id']}.json",
+            work,
+        )
+        result = cast(dict[str, object], report["result"])
+        test = cast(dict[str, object], result["test"])
+        wheel.require(
+            test["p_value"] == case["expected_p"]
+            and test["test_decision"] == case["expected_decision"],
+            "installed common Monte Carlo threshold decision changed",
+        )
 
 
 def _bound_deepeval_record_pilot(
@@ -4955,6 +5064,7 @@ def _smoke(dist: Path) -> None:
         _mcp_surface_pilot(cli, work)
         _pin_cli_pilot(cli, work)
         _evidence_pilots(cli, fixtures, work)
+        _statistics_common_pilot(cli, work)
         _record_pilots(cli, fixtures, work)
         _deepeval_pilot(cli, work)
         _deepeval_flaky_fields_pilot(cli, work)

@@ -1,0 +1,74 @@
+"""Missingness identification bounds over one planned paired binary cohort."""
+
+from __future__ import annotations
+
+import argparse
+
+from eosa.cli.evidence import run_cli
+from eosa.cli.statistics_paired import common_input_error, configure_source, read_common_input
+from eosa.instrument.evidence.common_paired import CommonPairedError, parse_common_input
+from eosa.instrument.evidence.paired_sensitivity import (
+    PairedSensitivityError,
+    missingness_bounds,
+)
+
+RESULT_SCHEMA = "paired_missingness_bounds.v1"
+METHOD = "planned_paired_binary_identification_bounds.v1"
+
+
+def configure(parser: argparse.ArgumentParser) -> None:
+    parser.description = (
+        "Bound the planned paired binary difference while keeping observed arm values fixed. "
+        "This is not a confidence interval or an approval."
+    )
+    configure_source(parser)
+    parser.add_argument("--json", action="store_true")
+
+
+def produce(args: argparse.Namespace) -> dict[str, object]:
+    document, source = read_common_input(args)
+    try:
+        data = parse_common_input(document)
+        bounds = missingness_bounds(
+            tuple((case.baseline.value, case.candidate.value) for case in data.cases)
+        )
+    except (CommonPairedError, PairedSensitivityError) as exc:
+        raise common_input_error(str(exc), "/input") from exc
+    return {
+        "schema": RESULT_SCHEMA,
+        "method": METHOD,
+        "state": "bounded",
+        "source": source,
+        "selection": {
+            "stage": data.stage,
+            "split": data.split,
+            "primary_repeat_index": 0,
+        },
+        "counts": {
+            "planned_cases": bounds.planned_cases,
+            "complete_cases": bounds.complete_cases,
+            "incomplete_cases": bounds.incomplete_cases,
+            "unavailable_slots": bounds.unavailable_slots,
+            "additional_repeat_slots_excluded": data.additional_repeat_slots_excluded,
+        },
+        "bounds": {
+            "lower_numerator": bounds.lower_numerator,
+            "upper_numerator": bounds.upper_numerator,
+            "denominator": bounds.denominator,
+            "lower": bounds.lower,
+            "upper": bounds.upper,
+        },
+        "interpretation": "identification_bounds_not_confidence_interval",
+        "human_review": "required",
+        "merge_authorized": False,
+        "execution_authorized": False,
+        "limitations": [
+            "source_authentication_not_independently_verified",
+            "missing_values_can_be_zero_or_one",
+            "no_approval_authority",
+        ],
+    }
+
+
+def main(argv: list[str]) -> int:
+    return run_cli("statistics-bounds", argv, configure, produce, RESULT_SCHEMA)

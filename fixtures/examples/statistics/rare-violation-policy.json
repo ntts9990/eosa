@@ -1,0 +1,7 @@
+{
+  "arm": "candidate",
+  "confidence": 0.95,
+  "independent_units": true,
+  "schema": "rare_violation_policy.v1",
+  "violation_value": 0
+}
