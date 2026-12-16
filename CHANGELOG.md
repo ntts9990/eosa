@@ -2,9 +2,9 @@
 
 ## 0.0.4
 
-- This section describes a local candidate. No release is published.
+- eosa and eosa-core 0.0.4 ship together. eosa requires eosa-core>=0.0.4,<0.0.5.
 - `audit-authoring` checks public Goppi evalset authoring exchanges and returns a typed result. Private draft contents remain outside the exchange.
-- The execution.v2 conformance fixture matches Goppi candidate commit `d1eaeaf5dc3ca5c92e249537bc70d146dcabc96f`. `pins.json` names the local 0.0.4 tarball.
+- The execution.v2 conformance fixture matches Goppi source commit `87f2b17d51e3e616e92ea1c881d1268786e99f06`. `pins.json` records its 0.0.4 tarball SHA-256.
 - `fixtures/conformance/goppi-execution-v2/pins-v0.0.3.json` retains the published 0.0.3 pin. Frozen trajectory records and the earlier v1 pin remain unchanged.
 
 ## 0.0.3
