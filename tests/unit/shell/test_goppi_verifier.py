@@ -58,7 +58,7 @@ def test_child_receives_only_runtime_environment(
     assert "NODE_OPTIONS" not in child_env
     assert "PYTHONPATH" not in child_env
     # macOS injects this CoreFoundation setting when starting a process.
-    platform_keys = {"__CF_USER_TEXT_ENCODING"} if sys.platform == "darwin" else set()
+    platform_keys: set[str] = {"__CF_USER_TEXT_ENCODING"} if sys.platform == "darwin" else set()
     assert set(child_env) <= set(process._CHILD_ENV_KEYS) | platform_keys  # pyright: ignore[reportPrivateUsage]
 
 
