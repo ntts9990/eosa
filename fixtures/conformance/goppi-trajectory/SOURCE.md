@@ -21,3 +21,9 @@ The copied native schema files are inert fixture members. Goppi owns native
 closure verification. eosa owns bounded admission, descriptive comparison,
 missingness and next verification tasks. Pure tests deliberately mutate decoded
 copies to test consumer meanings; those copies are not native-verified bundles.
+
+This directory retains the pre-neutralization member bytes for compatibility
+with published eosa 0.0.3 evidence (`tests/fixtures/cq-provenance-v1.json.raw`,
+`src/eosa/instrument/evidence/goppi_cq_provenance.py` `MEMBER_PINS`, and the
+three frozen historical record archives). The neutralized v1 sibling fixture
+lives in `fixtures/conformance/goppi-trajectory-neutral` with its own pin set.

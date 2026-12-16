@@ -107,8 +107,8 @@ uv run --frozen --no-sync python scripts/check_goppi_installed_pair.py \
 ```
 
 Pass the tarball digest pinned in `goppi_tarball_sha256` of
-`fixtures/conformance/goppi-execution-v2/pins.json` (currently the verified Goppi
-0.0.3 release-candidate tarball digest), matching the accepted tarball you supply;
+`fixtures/conformance/goppi-execution-v2/pins.json` (currently the local Goppi
+0.0.4 candidate tarball digest), matching the accepted tarball you supply;
 any other tarball is refused before installation. The checker takes the package name and CLI entry from the
 tarball's own `package/package.json`, not from a fixed install layout. It refuses
 a missing, ambiguous or escaping entry, and members outside that single package

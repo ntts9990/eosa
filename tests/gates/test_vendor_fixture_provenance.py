@@ -28,6 +28,7 @@ PINNED_SOURCE_FIXTURES = frozenset(
     {
         "fixtures/conformance/goppi-operator-answer-exchange",
         "fixtures/conformance/goppi-trajectory",
+        "fixtures/conformance/goppi-trajectory-neutral",
         "fixtures/conformance/ume4",
         "tests/fixtures/goppi-trajectory-pi15",
     }
@@ -42,6 +43,7 @@ OTHER_NAMED_COMMITS = {
     # This repository's commit whose evidence_result.v1 schema Goppi exports.
     "goppi-operator-answer-exchange": frozenset({"36f6ace6d9cf2c2a278feb0cf56b26fb42c90b6a"}),
     "goppi-trajectory": frozenset[str](),
+    "goppi-trajectory-neutral": frozenset[str](),
     # The local consumer commit used for the recorded acceptance run.
     "goppi-trajectory-pi15": frozenset({"5323d21"}),
     # The consumer base commit used for the negative probes (pins.json underwrite_base_commit).

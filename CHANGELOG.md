@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.4
+
+- eosa and eosa-core 0.0.4 ship together. eosa requires eosa-core>=0.0.4,<0.0.5.
+- `audit-authoring` checks public Goppi evalset authoring exchanges and returns a typed result. Private draft contents remain outside the exchange.
+- The execution.v2 conformance fixture matches Goppi source commit `87f2b17d51e3e616e92ea1c881d1268786e99f06`. `pins.json` records its 0.0.4 tarball SHA-256.
+- `fixtures/conformance/goppi-execution-v2/pins-v0.0.3.json` retains the published 0.0.3 pin. Frozen trajectory records and the earlier v1 pin remain unchanged.
+
 ## 0.0.3
 
 - Compatibility baseline (maintainer decision, 2026-12-14): `0.0.3` is the first

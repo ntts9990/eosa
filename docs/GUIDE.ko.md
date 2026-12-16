@@ -138,18 +138,21 @@ eosa 0.0.3은 페이로드 스키마 `eosa.evidence-bundle.v1`을 요구하며, 
 - **공통 결과:** `inspect-result`가 `evidence_result.v2`도 받습니다.
 - **Goppi 단계:** [`audit-trajectory`](../AGENT_USAGE.md#compare-a-goppi-paired-trajectory)는
   조기 중단된 실행을 포함해 paired+trajectory 내보내기의 도구 상태와 평가 결과를
-  비교합니다. 이 선택형 경로는 `run verify-paired`를 지원하는 Goppi 설치본이 필요합니다.
-  eosa는 설정된 실행 파일의 신원이나 실제 결속 검사를 독립적으로 인증하지 않습니다.
-  npm의 Goppi 0.0.2에 이 명령이 들어 있습니다: `npm install -g @ntts9990/goppi@0.0.2`
-  (Node.js 24 또는 26). 제공자를 실행하거나 인과관계를 확립하거나 재시도 효과를 측정하지 않습니다.
+  비교합니다. 평가 실행과 외부 패치의 로컬 수용은 Goppi 소유이며, 이 선택형 경로는
+  `run verify-paired`를 지원하는 Goppi 설치본의 오프라인 검증 보고를 읽을 뿐
+  설정된 실행 파일의 신원, 실제 결속 검사, 선언된 모델·공급자 출처를 독립적으로
+  인증하지 않습니다. npm의 Goppi 0.0.2에 이 명령이 들어 있습니다:
+  `npm install -g @ntts9990/goppi@0.0.2` (Node.js 24 또는 26). eosa는 자체 작업이나
+  제공자를 실행하지 않고, 인과관계를 확립하거나 재시도 효과를 측정하지 않습니다.
   [`records audit-trajectory`](../STORAGE.md#retain-a-goppi-paired-trajectory)로 같은
   입력과 결과를 보관하고, `records read-trajectory`로 원본 내보내기와 Goppi 없이 다시
   확인할 수 있습니다.
 
-eosa 0.0.3(0.0.2와 동일)은 `goppi_trajectory_review.v3`을 반환하며, 내보내기의
-cycle 상태, 단계 판정 상태, 선언된 실행 모델을 생산자 주장으로 드러내고
-`--view outcome-actions`도 제공합니다. 보기 선택과 검증기 상태 해석 전에는 사용 중인
-실행 파일의 `capabilities --json`을 확인하세요.
+eosa 0.0.3은 v1 내보내기에는 `goppi_trajectory_review.v3`을, `execution.v2`
+내보내기에는 `goppi_trajectory_review.v4`를 반환하며, 내보내기의 cycle 상태, 단계
+판정 상태, 선언된 실행기·공급자·모델 필드를 고정 공급자·모델 요구 없이 미검증 생산자
+주장으로 드러내고 `--view outcome-actions`도 제공합니다. 보기 선택과 검증기 상태 해석
+전에는 사용 중인 실행 파일의 `capabilities --json`을 확인하세요.
 
 | Goppi | eosa | 참고 |
 | --- | --- | --- |
@@ -267,8 +270,10 @@ eosa는 서로 다른 종류의 근거를 구분합니다.
 > 다음 확인 작업을 보고하세요.
 > 생성 도구를 다시 실행하거나 종료 코드 `0`을 일치 또는 승인으로 해석하지 마세요.
 
-선택형 [eosa-review 스킬](../skills/eosa-review/SKILL.md)은 Codex와 Claude Code에서
-재사용할 수 있는 지침을 제공합니다. [설정과 사용
+선택형 [eosa-review 스킬](../skills/eosa-review/SKILL.md)은 스킬 지원 에이전트
+(예: Codex, Claude Code)에서 재사용할 수 있는 지침을 제공하며, 터미널이나 MCP
+클라이언트를 쓰는 모든 에이전트(Claude Code, Codex, agy, Pi 등)는 LLM 의존성이나
+인증 정보 없이 `eosa`와 `eosa-mcp`를 직접 호출할 수 있습니다. [설정과 사용
 안내](../AGENT_USAGE.md#optional-artifact-review-skill)에 따라 사용하며, 스킬은 PyPI
 패키지가 아니라 저장소에 있습니다. 스킬이 CLI를 설치하거나 백그라운드 서비스를 추가하지는
 않습니다.

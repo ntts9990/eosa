@@ -118,7 +118,9 @@ its summary or bounded view. A typical client entry:
 }
 ```
 
-Agents with a terminal can use the CLI directly. A task you can hand over:
+Agents with a terminal or MCP client (such as Claude Code, Codex, agy, or Pi) can use
+`eosa` and `eosa-mcp` directly with no LLM dependency or provider credentials. A task
+you can hand over:
 
 > Review `/absolute/path/to/test_run.json` with eosa. Check `eosa capabilities --json`
 > and the command's `--help`, then use the supported accounting route. Report evaluator
@@ -126,7 +128,8 @@ Agents with a terminal can use the CLI directly. A task you can hand over:
 > check. Do not rerun the producer or treat exit `0` as approval.
 
 The optional [eosa-review skill](https://github.com/ntts9990/eosa/blob/main/skills/eosa-review/SKILL.md)
-packages this workflow for Codex and Claude Code. [Agent usage](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md)
+packages this workflow for skill-aware agents (such as Codex and Claude Code).
+[Agent usage](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md)
 lists every MCP tool and CLI route with its limits.
 
 ## Documentation
@@ -148,11 +151,14 @@ inspector (암행어사), the official who did not take reports on trust but loo
 them in person.
 
 **How does eosa relate to Goppi?** *goppi holds the reins. eosa audits the ride.*
-Goppi runs and exports evaluations; eosa reads completed exports and describes what
-they support. They are separate CLI packages with paired release numbers (such as Goppi 0.0.2 with
-eosa 0.0.2), and eosa reads other producers just as well. For the Goppi handoff,
-install Goppi 0.0.2 from npm (`npm install -g @ntts9990/goppi@0.0.2`, Node.js 24 or 26);
-it includes the paired export and verifier commands.
+Goppi owns evaluation execution, local acceptance of external patches, and paired or
+trajectory exports; eosa reads completed local exports and describes what they support
+without executing tasks, calling a model, authenticating declared model/provider
+provenance, or authorizing merges. They are separate CLI packages with paired release
+numbers (such as Goppi 0.0.2 with eosa 0.0.2), and eosa reads other producers just as
+well. For the Goppi handoff, install Goppi 0.0.2 from npm
+(`npm install -g @ntts9990/goppi@0.0.2`, Node.js 24 or 26); it includes the paired
+export and verifier commands.
 
 **Does eosa rerun evaluations or verify the producer's verdict?** No. It reads finished
 files. Source verdicts stay source claims, and content hashes identify bytes, not

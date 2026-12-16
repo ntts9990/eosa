@@ -1,15 +1,15 @@
 [project]
 name = "eosa"
-version = "0.0.3"
+version = "0.0.4"
 description = "Review local agent eval files: findings, missing evidence, and next checks"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 dependencies = [
-    "eosa-core>=0.0.3,<0.0.4",
+    "eosa-core>=0.0.4,<0.0.5",
     "jsonschema>=4.26.0",
-    "pyyaml>=6.0.3",
+    "pyyaml>=6.0.5",
 ]
 
 [project.urls]

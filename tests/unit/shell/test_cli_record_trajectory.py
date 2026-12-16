@@ -1469,3 +1469,52 @@ def test_stored_report_budget_includes_exactly_one_newline(
     with pytest.raises(EvidenceError, match="OUTPUT_LIMIT_EXCEEDED"):
         _run(exchange, tmp_path / "overflow")
     assert not (tmp_path / "overflow").exists()
+
+
+def test_records_audit_and_read_trajectory_preserves_neutral_runner_declarations(
+    tmp_path: Path,
+) -> None:
+    exchange = tmp_path / "exchange-v2-neutral"
+    exchange.mkdir()
+    for family in ("paired", "trajectory"):
+        shutil.copytree(V2_FIXTURE / family, exchange / family)
+    execution_path = exchange / "paired/execution.json"
+    execution = json.loads(execution_path.read_bytes())
+    execution["source"]["runner_declaration"].update(
+        provider="example-provider",
+        model="example-model-1",
+    )
+    execution_path.write_text(json.dumps(execution), encoding="utf-8")
+    trajectory_path = exchange / "trajectory/trajectory.json"
+    trajectory = json.loads(trajectory_path.read_bytes())
+    for unit in trajectory["units"]:
+        if unit["context"] is not None:
+            unit["context"]["runner_model"] = "example-model-1"
+    trajectory_path.write_text(json.dumps(trajectory), encoding="utf-8")
+
+    root = tmp_path / "store"
+    saved = cast(
+        dict[str, Any],
+        command.run_record_trajectory(exchange, root, "neutral.v2", verifier=Stub()),
+    )
+    cast(Validator, packaged_validator(command.SCHEMA_V4)).validate(saved)
+    assert saved["exit_code"] == 0
+    saved_report = saved["analysis"]["report"]
+    assert saved_report["producer_declarations"]["runner"]["provider"] == "example-provider"
+    assert saved_report["producer_declarations"]["runner"]["model"] == "example-model-1"
+    assert saved_report["producer_declarations"]["runner"]["independently_verified"] is False
+    assert saved_report["authority"]["execution_authorized"] is False
+    assert saved_report["authority"]["merge_authorized"] is False
+
+    reopened = cast(dict[str, Any], command.run_read_trajectory(root, "neutral.v2"))
+    cast(Validator, packaged_validator(command.READ_SCHEMA_V4)).validate(reopened)
+    assert reopened["native_verification_performed_now"] is False
+    reopened_runner = reopened["analysis"]["report"]["producer_declarations"]["runner"]
+    assert reopened_runner["provider"] == "example-provider"
+    assert reopened_runner["model"] == "example-model-1"
+    assert reopened_runner["independently_verified"] is False
+
+    summary = cast(dict[str, Any], command.run_read_trajectory_summary(root, "neutral.v2"))
+    cast(Validator, packaged_validator(command.SUMMARY_SCHEMA_V2)).validate(summary)
+    assert summary["schema"] == command.SUMMARY_SCHEMA_V2
+    assert summary["analysis_state"] == "result"

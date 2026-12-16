@@ -1,0 +1,166 @@
+{
+  "goppi_tarball_sha256": "e5536001be3aa65167816e9bc94a770c0b1bb999b0a6da472e4070d664fcc6cd",
+  "members": {
+    "build-dir-hash/README.md": {
+      "bytes": 2779,
+      "sha256": "sha256:d367db3e0044399f37026ef1034bf8fcfee2e5ea1ae811eb6d9ab0f5187f9650"
+    },
+    "build-dir-hash/vector.json": {
+      "bytes": 4190,
+      "sha256": "sha256:5f0b61d7b36efd7ebf0841ac56ca0df866248b8ad7b0af06e0ba84af23c374be"
+    },
+    "paired-exchange-v2-rejections/README.md": {
+      "bytes": 3652,
+      "sha256": "sha256:41b0fdbc716a3087dd38bb326bf9a3bdb4b99f15ba8a86e36302bd1c339de23b"
+    },
+    "paired-exchange-v2-rejections/malformed-assignment-commitment/paired/execution.json": {
+      "bytes": 5236,
+      "sha256": "sha256:c4ae872cc7443009088de822e2864a351d24083088dff643103490e83c459b40"
+    },
+    "paired-exchange-v2-rejections/malformed-assignment-commitment/paired/manifest.json": {
+      "bytes": 796,
+      "sha256": "sha256:bb18d6c467424c46261b61a4864fead756cf7cdeb4dce8eb143a998fd4cfd061"
+    },
+    "paired-exchange-v2-rejections/malformed-export-build/paired/execution.json": {
+      "bytes": 5236,
+      "sha256": "sha256:dc63613154d5ab18e3590694250012e3c34d82262ffd17ef54a53130eec8831c"
+    },
+    "paired-exchange-v2-rejections/malformed-export-build/paired/manifest.json": {
+      "bytes": 796,
+      "sha256": "sha256:1a4d89e773d3efe808b4a63a176e2385cb8cba56fca3010ed2b7631e724babe3"
+    },
+    "paired-exchange-v2-rejections/missing-execution-binding/paired/execution.json": {
+      "bytes": 5157,
+      "sha256": "sha256:3a4d155a50bcf198f3587e4b238fc473274c0b6d57775c81333a1b16b9196c76"
+    },
+    "paired-exchange-v2-rejections/missing-execution-binding/paired/manifest.json": {
+      "bytes": 796,
+      "sha256": "sha256:bd86192aac6ffa7716bda0c416f1ef192322726d6484fbd4e6efd5175a109c34"
+    },
+    "paired-exchange-v2-rejections/missing-export-build/paired/execution.json": {
+      "bytes": 4974,
+      "sha256": "sha256:bf9517b7ec2446e949a693300fc67fae1f076e095cda0c259a431aec1e18823b"
+    },
+    "paired-exchange-v2-rejections/missing-export-build/paired/manifest.json": {
+      "bytes": 796,
+      "sha256": "sha256:ffc61676b4ba89f29dbaaff147e9c763523eb1b7991946a399a9413a30c0ed2e"
+    },
+    "paired-exchange-v2-rejections/missing-trajectory-binding/trajectory/manifest.json": {
+      "bytes": 621,
+      "sha256": "sha256:305acfa82e15ed8b78dc366c6bc84644aaa2731603658d038ec30b03368f549e"
+    },
+    "paired-exchange-v2-rejections/missing-trajectory-binding/trajectory/trajectory.json": {
+      "bytes": 79009,
+      "sha256": "sha256:8cee57c5d42e759cef54a99f618abe8727f84139a7608b8996e0dd8fbfbae75d"
+    },
+    "paired-exchange-v2-rejections/not-run-stage-build/paired/execution.json": {
+      "bytes": 5478,
+      "sha256": "sha256:ae66ca599f7a86cfe7ac69ce35b0ffb602c9bdaeed0d730e8f08e126db753dcf"
+    },
+    "paired-exchange-v2-rejections/not-run-stage-build/paired/manifest.json": {
+      "bytes": 796,
+      "sha256": "sha256:3244d8a69d15259e0e6209fd25b44beec0819ffbab1b73807ab7f8112a41bed2"
+    },
+    "paired-exchange-v2-rejections/not-run-stage-rows/paired/manifest.json": {
+      "bytes": 796,
+      "sha256": "sha256:361dd16e0c52dc957d4c3fb770d440b292298a4789db891f2132ef28e8f821d7"
+    },
+    "paired-exchange-v2-rejections/not-run-stage-rows/paired/rows.jsonl": {
+      "bytes": 63841,
+      "sha256": "sha256:74dffc263aa6a983a6677c1455ad306c830b61a0f297e9b1aac4aed17fcb61fd"
+    },
+    "paired-exchange-v2-rejections/runner-default-level-mismatch/paired/execution.json": {
+      "bytes": 5236,
+      "sha256": "sha256:db933a445c64a750aed86e59809debe2d84fd96a72813496169a720cbdb7d82e"
+    },
+    "paired-exchange-v2-rejections/runner-default-level-mismatch/paired/manifest.json": {
+      "bytes": 796,
+      "sha256": "sha256:e1cac09b1f677ef87cd7cec8c1ef90faa8780873a4aa6f77a64d0f61fa4c8d02"
+    },
+    "paired-exchange-v2-rejections/runner-model-mismatch/trajectory/manifest.json": {
+      "bytes": 621,
+      "sha256": "sha256:8d057b70864250dbd7a04cd286cc01cbb91734e62f2d489c7a6b37b836c1b24f"
+    },
+    "paired-exchange-v2-rejections/runner-model-mismatch/trajectory/trajectory.json": {
+      "bytes": 79064,
+      "sha256": "sha256:b42271293ebfbf6fd9c354d653b90be9a79b658efbacefdfd15a4750e8b1f9a5"
+    },
+    "paired-exchange-v2-rejections/split-salt-limit-mismatch/paired/execution.json": {
+      "bytes": 5229,
+      "sha256": "sha256:053fdb14e57e0ddefa676e137f5fee86f0b4c4beaf818203887ce7a0b960bfea"
+    },
+    "paired-exchange-v2-rejections/split-salt-limit-mismatch/paired/manifest.json": {
+      "bytes": 796,
+      "sha256": "sha256:affbfcd2438f0dfee96036475b8378cdfeb594d27d099112153316ee6cc0c34d"
+    },
+    "paired-exchange-v2-rejections/trajectory-assignment-mismatch/trajectory/manifest.json": {
+      "bytes": 621,
+      "sha256": "sha256:49c2419393866fb40894d2743ec8eb55740a5b1e0b29494d84120ee328ab9677"
+    },
+    "paired-exchange-v2-rejections/trajectory-assignment-mismatch/trajectory/trajectory.json": {
+      "bytes": 79088,
+      "sha256": "sha256:65903652ff090df0df5a4ba3ff7ff16dd21b5c9a878cdf7772f660d678db6a23"
+    },
+    "paired-exchange-v2-rejections/unknown-classification/paired/execution.json": {
+      "bytes": 5237,
+      "sha256": "sha256:4d7244d9b8354e3dda7beee9f90ed3d7aec049f1bc4ab38dfa931a9df2b06bea"
+    },
+    "paired-exchange-v2-rejections/unknown-classification/paired/manifest.json": {
+      "bytes": 796,
+      "sha256": "sha256:543964665d0aa26194f188899c45d37798c09ff616c081a5b17d6b039fa5919f"
+    },
+    "paired-exchange-v2-rejections/unknown-not-run-reason/paired/execution.json": {
+      "bytes": 5225,
+      "sha256": "sha256:1aa3833428d45070dfe8aee5ae0267e02cf099acc5a9dacf4d6245ec92555ace"
+    },
+    "paired-exchange-v2-rejections/unknown-not-run-reason/paired/manifest.json": {
+      "bytes": 796,
+      "sha256": "sha256:d072752ea564b9dc17e8d95dbb289a97df10f02b5a5413e3623a21858f275f6b"
+    },
+    "paired-exchange-v2/README.md": {
+      "bytes": 2593,
+      "sha256": "sha256:bfef1c46c5b69395885c45983059c8b610953d9d4be14adac8a30ebda73de73b"
+    },
+    "paired-exchange-v2/assignment-salt.json": {
+      "bytes": 210,
+      "sha256": "sha256:68717bdc75840638d2eb48a03637e0938717db28caf5b490edb6cc8c2d5cfe25"
+    },
+    "paired-exchange-v2/identities.json": {
+      "bytes": 1535,
+      "sha256": "sha256:d8883f2b71fd695f596f2b02aa69e695afcb2f17f1eae316f1e4799294506e9d"
+    },
+    "paired-exchange-v2/paired/execution.json": {
+      "bytes": 5236,
+      "sha256": "sha256:249e402c3c2aa4823a7628f6795defd5286ccaa94d6cb902755d64b86dbe7c59"
+    },
+    "paired-exchange-v2/paired/manifest.json": {
+      "bytes": 796,
+      "sha256": "sha256:a8e8e8481b30a19dc8f0d34c4f63aff73885cc73b96fb0c364f0ea62f128bff8"
+    },
+    "paired-exchange-v2/paired/rows.jsonl": {
+      "bytes": 62540,
+      "sha256": "sha256:e4c33a6b6c145776c4537b89bd7ce9076dabb10d2e7cd2421de6ea903eab4078"
+    },
+    "paired-exchange-v2/paired/schema.json": {
+      "bytes": 19318,
+      "sha256": "sha256:9c9a7fc5fef3b9e53ed0ad59cb19c906fd4e72c2ad19ed784263a48d4c591f0c"
+    },
+    "paired-exchange-v2/trajectory/manifest.json": {
+      "bytes": 621,
+      "sha256": "sha256:60d1e91ec0d4f49d4e3eaaaa687a6cd595d9297ff2d129d08b6bae9633314548"
+    },
+    "paired-exchange-v2/trajectory/schema.json": {
+      "bytes": 11601,
+      "sha256": "sha256:e322cf973985ce4ebc9b9d645f2ac3e73f0969d6b3f0be056a9294e0fb3e533d"
+    },
+    "paired-exchange-v2/trajectory/trajectory.json": {
+      "bytes": 79088,
+      "sha256": "sha256:9a1fadedd10720fac3b8b471a9dfb61cc405a53afe5ce96da55e4722f240db02"
+    }
+  },
+  "producer": {
+    "snapshot_tree_digest": "sha256:8b428b438022a54cf38bfe82897935ec1c8acc0fc5e34ab7495c2ce5e9217dfe",
+    "source_status": "local_release_candidate_pending_merge"
+  },
+  "schema": "eosa.goppi_execution_v2_fixture_pins.v1"
+}

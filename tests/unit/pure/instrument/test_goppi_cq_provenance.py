@@ -323,3 +323,74 @@ def test_coherent_answer_change_is_only_detected_by_external_fixture_pin() -> No
     assert _project_decoded(value) == EXPECTED
     with pytest.raises(cq.CqProvenanceError, match="fixture_pin_mismatch"):
         cq.project_pinned_cq_provenance(_bytes(value), _exchange())
+
+
+# The neutralized v1 fixture (fixtures/conformance/goppi-trajectory-neutral) is a
+# separate material: its trajectory.json and trajectory/manifest.json were resealed by
+# Goppi on 2026-12-14 with neutral model labels. MEMBER_PINS names the earlier bytes
+# that this pinned evidence was judged against, so the two must not be mixed.
+NEUTRAL_FIXTURE = ROOT / "fixtures/conformance/goppi-trajectory-neutral"
+
+
+def _neutral_exchange() -> dict[str, bytes]:
+    return {
+        name: (NEUTRAL_FIXTURE / "exchange" / name).read_bytes() for name in cq.MEMBERS
+    }
+
+
+def test_neutral_pins_match_bytes_and_differ_only_in_the_two_resealed_members() -> None:
+    pins = json.loads((NEUTRAL_FIXTURE / "pins.json").read_bytes())
+    assert pins["source_commit"] == "bd1b5669935ec70dc029eb215239cc9b9342f29d"
+    assert pins["source_claims"]["neutralized_from_original_fixture"] is True
+    assert pins["source_claims"]["producer_package_sha256"] is None
+    assert pins["source_claims"]["generator_sha256"] is None
+    neutral = _neutral_exchange()
+    original = _exchange()
+    assert set(pins["members"]) == set(cq.MEMBERS)
+    for name, pinned in pins["members"].items():
+        member = neutral[name]
+        assert len(member) == pinned["bytes"]
+        assert "sha256:" + hashlib.sha256(member).hexdigest() == pinned["sha256"]
+    changed = {name for name in cq.MEMBERS if neutral[name] != original[name]}
+    assert changed == {"trajectory/trajectory.json", "trajectory/manifest.json"}
+
+
+def test_each_material_is_valid_and_mixing_them_is_refused() -> None:
+    from eosa.instrument.evidence.goppi_trajectory import (
+        TrajectoryError,
+        review_goppi_trajectory,
+    )
+
+    raw = FIXTURE.read_bytes()
+    # The pinned earlier evidence judges only the earlier member bytes.
+    assert cq.project_pinned_cq_provenance(raw, _exchange()) == EXPECTED
+    # Substituting any neutralized member is a member pin mismatch, never a pass.
+    for name in ("trajectory/trajectory.json", "trajectory/manifest.json"):
+        mixed = _exchange()
+        mixed[name] = _neutral_exchange()[name]
+        with pytest.raises(cq.CqProvenanceError, match="member_pin_mismatch"):
+            cq.project_pinned_cq_provenance(raw, mixed)
+    # The neutralized material is itself a valid execution.v1 exchange for the
+    # descriptive consumer, and a tampered unit/digest is refused.
+    neutral = _neutral_exchange()
+    pins = json.loads((NEUTRAL_FIXTURE / "pins.json").read_bytes())["members"]
+    identities = {name: (item["sha256"], item["bytes"]) for name, item in pins.items()}
+    execution = json.loads(neutral["paired/execution.json"])
+    rows = tuple(json.loads(line) for line in neutral["paired/rows.jsonl"].splitlines())
+    trajectory = json.loads(neutral["trajectory/trajectory.json"])
+    report = cast(dict[str, Any], review_goppi_trajectory(execution, rows, trajectory, identities))
+    assert report["schema"] == "goppi_trajectory_review.v3"
+    assert report["state"] == "analyzed"
+    assert report["populations"]["paired_rows"] == len(rows)
+    assert report["runner"]["models"] == [
+        {"runner_model": "example-model-1", "paired_rows": len(rows)}
+    ]
+    bad_identities = dict(identities)
+    bad_identities["trajectory/trajectory.json"] = (
+        "sha256:" + "0" * 64,
+        pins["trajectory/trajectory.json"]["bytes"],
+    )
+    bad_trajectory = copy.deepcopy(trajectory)
+    bad_trajectory["units"][0]["cases"][0]["trace_digest"] = "sha256:" + "0" * 64
+    with pytest.raises(TrajectoryError, match="TRAJECTORY_BINDING_MISMATCH"):
+        review_goppi_trajectory(execution, rows, bad_trajectory, bad_identities)
