@@ -1,0 +1,260 @@
+"""The release pin binds one Goppi version to candidate or published bytes."""
+
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import tarfile
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from scripts import goppi_release_pin as pin
+
+COMMIT = "a" * 40
+OTHER_COMMIT = "b" * 40
+ERROR_EXIT = 2
+
+
+def _tarball(version: str = "0.0.5", *, payload: bytes = b"first") -> bytes:
+    target = io.BytesIO()
+    with tarfile.open(fileobj=target, mode="w:gz") as archive:
+        for name, data in (
+            (
+                "package/package.json",
+                json.dumps({"name": pin.PACKAGE, "version": version}).encode(),
+            ),
+            ("package/payload", payload),
+        ):
+            member = tarfile.TarInfo(name)
+            member.size = len(data)
+            archive.addfile(member, io.BytesIO(data))
+    return target.getvalue()
+
+
+def _pins(body: bytes) -> dict[str, Any]:
+    return {
+        "schema": pin.SCHEMA,
+        "members": {"fixture": {"bytes": 1, "sha256": "sha256:" + "0" * 64}},
+        "goppi_tarball_sha256": "fixture-hash-unchanged",
+        "release": {
+            "goppi_version": "0.0.5",
+            "source_commit": COMMIT,
+            "tarball_sha256": hashlib.sha256(body).hexdigest(),
+        },
+        "release_history": {},
+    }
+
+
+def test_candidate_matches_confirmed_version_source_and_bytes() -> None:
+    body = _tarball()
+    result = pin.inspect(
+        mode="candidate",
+        pins=_pins(body),
+        eosa="0.0.5",
+        candidate=body,
+        candidate_version="0.0.5",
+        source_commit=COMMIT,
+    )
+    assert result["status"] == "match"
+    assert result["expected_sha256"] == result["actual_sha256"]
+    assert result["major_minor"] == "0.0"
+
+
+@pytest.mark.parametrize(
+    ("version", "commit", "body_version", "payload", "eosa", "reason"),
+    [
+        ("0.0.4", COMMIT, "0.0.5", b"first", "0.0.5", "candidate and pinned"),
+        ("0.0.5", OTHER_COMMIT, "0.0.5", b"first", "0.0.5", "source commits"),
+        ("0.0.5", COMMIT, "0.0.4", b"first", "0.0.5", "tarball and pinned"),
+        ("0.0.5", COMMIT, "0.0.5", b"changed", "0.0.5", "SHA-256 differs"),
+        ("0.0.5", COMMIT, "0.0.5", b"first", "0.0.4", "eosa and pinned"),
+    ],
+)
+def test_candidate_mismatch_reports_actual_hash(
+    version: str,
+    commit: str,
+    body_version: str,
+    payload: bytes,
+    eosa: str,
+    reason: str,
+) -> None:
+    expected_body = _tarball()
+    actual_body = _tarball(body_version, payload=payload)
+    result = pin.inspect(
+        mode="candidate",
+        pins=_pins(expected_body),
+        eosa=eosa,
+        candidate=actual_body,
+        candidate_version=version,
+        source_commit=commit,
+    )
+    assert result["status"] == "mismatch"
+    assert reason in result["reason"]
+    assert result["actual_sha256"] == hashlib.sha256(actual_body).hexdigest()
+
+
+def test_published_compares_downloaded_bytes_and_exact_pinned_version() -> None:
+    expected = _tarball()
+    pins = _pins(expected)
+    urls: list[str] = []
+
+    def fetch(url: str) -> bytes:
+        urls.append(url)
+        return expected
+
+    result = pin.inspect(mode="published", pins=pins, eosa="0.0.5", fetch=fetch)
+    assert result["status"] == "match"
+    assert urls == ["https://registry.npmjs.org/@ntts9990/goppi/-/goppi-0.0.5.tgz"]
+    changed = pin.inspect(
+        mode="published",
+        pins=pins,
+        eosa="0.0.5",
+        fetch=lambda _: _tarball(payload=b"changed"),
+    )
+    assert changed["status"] == "mismatch"
+    assert changed["reason"] == "tarball SHA-256 differs from release pin"
+
+
+def test_committed_candidate_record_checks_version_commit_and_hash() -> None:
+    body = _tarball()
+    pins = _pins(body)
+    pins["producer"] = {"goppi_version": "0.0.5", "source_commit": COMMIT}
+    pins["goppi_tarball_sha256"] = pins["release"]["tarball_sha256"]
+    matched = pin.inspect(mode="candidate-record", pins=pins, eosa="0.0.5")
+    assert matched["status"] == "match"
+    assert matched["actual_sha256"] == matched["expected_sha256"]
+    assert matched["evidence"] == "committed_candidate_record"
+    pins["goppi_tarball_sha256"] = "0" * 64
+    assert pin.inspect(mode="candidate-record", pins=pins, eosa="0.0.5")["status"] == "mismatch"
+    pins["goppi_tarball_sha256"] = matched["expected_sha256"]
+    pins["producer"]["source_commit"] = OTHER_COMMIT
+    assert pin.inspect(mode="candidate-record", pins=pins, eosa="0.0.5")["status"] == "mismatch"
+    pins["producer"]["source_commit"] = COMMIT
+    pins["producer"]["goppi_version"] = "0.0.4"
+    assert pin.inspect(mode="candidate-record", pins=pins, eosa="0.0.5")["status"] == "mismatch"
+
+
+def test_refresh_preserves_older_version_and_fixture_pin() -> None:
+    old = _tarball("0.0.3")
+    pins = _pins(old)
+    pins["release"]["goppi_version"] = "0.0.3"
+    pins["release"]["source_commit"] = None
+    original = pins["release"].copy()
+    updated = pin.refresh(
+        pins=pins,
+        version="0.0.5",
+        body=_tarball(),
+        source_commit=COMMIT,
+        eosa="0.0.5",
+    )
+    assert updated["release_history"] == {"0.0.3": original}
+    assert updated["goppi_tarball_sha256"] == "fixture-hash-unchanged"
+    assert updated["members"]["fixture"]["bytes"] == 1
+    with pytest.raises(pin.PinError, match="historical release pin already exists"):
+        pin.refresh(pins=updated, version="0.0.3", body=old, source_commit=None, eosa="0.0.3")
+
+
+def test_refresh_same_version_is_idempotent_or_refused() -> None:
+    body = _tarball()
+    pins = _pins(body)
+    original = json.dumps(pins, sort_keys=True)
+    assert (
+        pin.refresh(pins=pins, version="0.0.5", body=body, source_commit=COMMIT, eosa="0.0.5")
+        == pins
+    )
+    assert json.dumps(pins, sort_keys=True) == original
+    with pytest.raises(pin.PinError, match="already exists with different content"):
+        pin.refresh(
+            pins=pins,
+            version="0.0.5",
+            body=_tarball(payload=b"other"),
+            source_commit=COMMIT,
+            eosa="0.0.5",
+        )
+    with pytest.raises(pin.PinError, match="already exists with different content"):
+        pin.refresh(
+            pins=pins,
+            version="0.0.5",
+            body=body,
+            source_commit=OTHER_COMMIT,
+            eosa="0.0.5",
+        )
+    assert json.dumps(pins, sort_keys=True) == original
+
+
+def test_command_json_and_failure_status(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    body = _tarball()
+    pins_path = tmp_path / "pins.json"
+    pins_path.write_text(json.dumps(_pins(body)))
+    project = tmp_path / "pyproject.toml"
+    project.write_text('[project]\nversion = "0.0.5"\n')
+    tarball = tmp_path / "candidate.tgz"
+    tarball.write_bytes(body)
+    args = [
+        "check",
+        "--mode",
+        "candidate",
+        "--pins",
+        str(pins_path),
+        "--project",
+        str(project),
+        "--tarball",
+        str(tarball),
+        "--version",
+        "0.0.5",
+        "--source-commit",
+        COMMIT,
+    ]
+    assert pin.main(args) == 0
+    assert json.loads(capsys.readouterr().out)["status"] == "match"
+    tarball.write_bytes(_tarball(payload=b"changed"))
+    assert pin.main(args) == 1
+    result = json.loads(capsys.readouterr().out)
+    assert result["status"] == "mismatch"
+    assert result["expected_sha256"] != result["actual_sha256"]
+    before = pins_path.read_bytes()
+    assert pin.main(["refresh", *args[1:]]) == ERROR_EXIT
+    assert pins_path.read_bytes() == before
+    assert "already exists with different content" in json.loads(capsys.readouterr().out)["reason"]
+    tarball.write_bytes(body)
+    assert pin.main(["refresh", *args[1:]]) == 0
+    assert json.loads(capsys.readouterr().out)["status"] == "match"
+
+
+def test_candidate_record_cli_and_error_identity(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    body = _tarball()
+    pins = _pins(body)
+    pins["producer"] = {"goppi_version": "0.0.5", "source_commit": COMMIT}
+    pins["goppi_tarball_sha256"] = pins["release"]["tarball_sha256"]
+    pins_path = tmp_path / "pins.json"
+    pins_path.write_text(json.dumps(pins))
+    project = tmp_path / "pyproject.toml"
+    project.write_text('[project]\nversion = "0.0.5"\n')
+    args = [
+        "check",
+        "--mode",
+        "candidate-record",
+        "--pins",
+        str(pins_path),
+        "--project",
+        str(project),
+    ]
+    assert pin.main(args) == 0
+    assert json.loads(capsys.readouterr().out)["status"] == "match"
+    pins["producer"]["source_commit"] = OTHER_COMMIT
+    pins_path.write_text(json.dumps(pins))
+    assert pin.main(args) == 1
+    mismatch = json.loads(capsys.readouterr().out)
+    assert mismatch["goppi_version"] == "0.0.5"
+    assert mismatch["expected_sha256"] == mismatch["actual_sha256"]
+    assert pin.main([*args, "--tarball", "unneeded.tgz"]) == ERROR_EXIT
+    error = json.loads(capsys.readouterr().out)
+    assert error["goppi_version"] == "0.0.5"
+    assert error["expected_sha256"] == pins["release"]["tarball_sha256"]

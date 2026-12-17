@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
-      new_version: ${{ steps.on-main.outputs.new_version || steps.tag.outputs.new_version || steps.registry.outputs.new_version }}
+      new_version: ${{ steps.on-main.outputs.new_version || steps.tag.outputs.new_version || steps.goppi-candidate.outputs.new_version || steps.registry.outputs.new_version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -111,6 +111,16 @@ jobs:
           PY
       - name: Smoke the exact distributions to publish outside the checkout
         run: uv run --frozen --no-sync python scripts/smoke_wheels.py --dist dist
+      - name: Require the committed Goppi candidate pin before approval
+        id: goppi-candidate
+        run: |
+          if result="$(uv run --no-project --python 3.12 python scripts/goppi_release_pin.py check --mode candidate-record)"; then
+            echo "$result" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "$result" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "new_version=true" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
       - name: Check PyPI for files of this version
         id: registry
         env:
@@ -231,7 +241,7 @@ jobs:
       contents: write
     outputs:
       url: ${{ steps.release.outputs.url }}
-      new_version: ${{ steps.verify.outputs.new_version }}
+      new_version: ${{ steps.verify.outputs.new_version || steps.goppi.outputs.new_version }}
       check: ${{ steps.release.outputs.check }}
       deleted: ${{ steps.release.outputs.deleted }}
     steps:
@@ -248,6 +258,17 @@ jobs:
       - name: Require PyPI to serve every built file
         id: verify
         run: uv run --no-project --python 3.12 python scripts/pypi_release.py verify --dist dist
+      - name: Require npm to serve the pinned Goppi tarball
+        id: goppi
+        run: |
+          if result="$(uv run --no-project --python 3.12 python scripts/goppi_release_pin.py check --mode published)"; then
+            echo "$result" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            status=$?
+            echo "$result" | tee -a "$GITHUB_STEP_SUMMARY"
+            if test "$status" -eq 1; then echo "new_version=true" >> "$GITHUB_OUTPUT"; fi
+            exit "$status"
+          fi
       - name: Publish the GitHub Release with the built files
         id: release
         env:

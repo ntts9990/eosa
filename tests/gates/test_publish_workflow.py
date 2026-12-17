@@ -53,6 +53,13 @@ def test_release_publishes_core_then_app_after_full_checks() -> None:
     (registry,) = [step for step in steps if f"{SCRIPT} plan --dist dist" in step.get("run", "")]
     assert registry["env"] == {"DRY_RUN": "${{ github.event_name != 'push' }}"}
     assert steps.index(smoke) < steps.index(registry) < steps.index(upload)
+    (candidate,) = [
+        step
+        for step in steps
+        if "goppi_release_pin.py check --mode candidate-record" in step.get("run", "")
+    ]
+    assert steps.index(smoke) < steps.index(candidate) < steps.index(registry)
+    assert "new_version=true" in candidate["run"]
     assert all(
         "continue-on-error" not in step and "always()" not in step.get("if", "") for step in steps
     )
@@ -99,7 +106,7 @@ def test_release_jobs_run_only_for_a_tag_in_order() -> None:
         # Skipped or uploaded, the job passes only when PyPI serves the built bytes.
         assert "if" not in verify
         assert verify["run"] == f"{SCRIPT} verify --dist dist --project {project}"
-    verify_all, publication = cast(list[dict[str, Any]], release["steps"])[-2:]
+    verify_all, _, publication = cast(list[dict[str, Any]], release["steps"])[-3:]
     assert verify_all["run"] == f"{SCRIPT} verify --dist dist"
     assert "if" not in publication
     assert "release-plan --dist dist" in publication["run"]
@@ -117,7 +124,7 @@ def test_release_jobs_run_only_for_a_tag_in_order() -> None:
     )
     assert release["outputs"] == {
         "url": "${{ steps.release.outputs.url }}",
-        "new_version": "${{ steps.verify.outputs.new_version }}",
+        "new_version": "${{ steps.verify.outputs.new_version || steps.goppi.outputs.new_version }}",
         "check": "${{ steps.release.outputs.check }}",
         "deleted": "${{ steps.release.outputs.deleted }}",
     }
@@ -138,6 +145,16 @@ def test_release_jobs_run_only_for_a_tag_in_order() -> None:
     # Release assets a maintainer must check reach the report as the release job's output.
     assert summary["env"]["CHECK_RELEASE"] == "${{ needs.release.outputs.check }}"
     assert summary["env"]["DELETED_RELEASE"] == "${{ needs.release.outputs.deleted }}"
+
+
+def test_goppi_pin_check_precedes_github_release() -> None:
+    release = _workflow("publish.yml")["jobs"]["release"]
+    verify_all, verify_goppi, publication = cast(list[dict[str, Any]], release["steps"])[-3:]
+    assert verify_all["run"] == f"{SCRIPT} verify --dist dist"
+    assert "scripts/goppi_release_pin.py check --mode published" in verify_goppi["run"]
+    assert 'if test "$status" -eq 1; then echo "new_version=true"' in verify_goppi["run"]
+    assert "if" not in verify_goppi
+    assert publication["id"] == "release"
 
 
 def test_build_summary_starts_with_where_the_run_came_from() -> None:
