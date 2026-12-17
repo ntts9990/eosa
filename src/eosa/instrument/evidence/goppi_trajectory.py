@@ -48,12 +48,14 @@ OUTCOME_HARNESS_BINDINGS = (
 PI_1_3_PROFILE = "native_pi_1_3_lifecycle.v1"
 PI_1_5_PROFILE = "native_pi_1_5_lifecycle.v1"
 PI_1_8_PROFILE = "native_pi_1_8_lifecycle.v1"
+CLAUDE_RUNNER_PROFILE = "claude_code_2_1_341_native"
 CAPTURE_PROFILE_BY_RUNNER = {
     "deterministic_node_conformance": PI_1_3_PROFILE,
     "pi_0_84_4": PI_1_3_PROFILE,
     "pi_1_3_0": PI_1_3_PROFILE,
     "pi_1_5_0": PI_1_5_PROFILE,
     "pi_1_8_0": PI_1_8_PROFILE,
+    CLAUDE_RUNNER_PROFILE: PI_1_3_PROFILE,
 }
 RETAINED_CAPTURE_RUNNERS = frozenset({"pi_1_3_0", "pi_1_5_0", "pi_1_8_0"})
 SUPPORTED_CAPTURE_PROFILES = (PI_1_3_PROFILE, PI_1_5_PROFILE, PI_1_8_PROFILE)
@@ -579,6 +581,20 @@ def _runner_declaration(value: object, runner_profile: str) -> dict[str, Any]:
             "profile": profile,
             "provider": None,
             "model": None,
+            "thinking_level": None,
+            "thinking_level_source": None,
+        }
+    if profile == CLAUDE_RUNNER_PROFILE:
+        _require(declaration.get("provider") == "claude_code", "TRAJECTORY_BINDING_MISMATCH")
+        model = _text(declaration.get("model"), 128)
+        for field in ("thinking_level", "thinking_level_source"):
+            _require(declaration.get(field) is None, "TRAJECTORY_VALUE_INVALID")
+        return {
+            "identity_assurance": "declared",
+            "independently_verified": False,
+            "profile": profile,
+            "provider": "claude_code",
+            "model": model,
             "thinking_level": None,
             "thinking_level_source": None,
         }
