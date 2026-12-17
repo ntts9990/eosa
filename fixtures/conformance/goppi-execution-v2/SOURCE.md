@@ -31,4 +31,5 @@ Hashes establish byte identity. They do not establish independent provenance.
 The published npm 0.0.4 tarball has the same SHA-256 as the checked candidate.
 The `release` object in `pins.json` records version 0.0.4, the confirmed candidate source commit, and the tarball hash.
 The `release_history` object retains the 0.0.3 release pin.
+The 0.0.3 source commit is unconfirmed in the archived fixture pin.
 These release pins do not change the fixture member hashes.

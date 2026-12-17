@@ -53,6 +53,13 @@ def test_release_publishes_core_then_app_after_full_checks() -> None:
     (registry,) = [step for step in steps if f"{SCRIPT} plan --dist dist" in step.get("run", "")]
     assert registry["env"] == {"DRY_RUN": "${{ github.event_name != 'push' }}"}
     assert steps.index(smoke) < steps.index(registry) < steps.index(upload)
+    (candidate,) = [
+        step
+        for step in steps
+        if "goppi_release_pin.py check --mode candidate-record" in step.get("run", "")
+    ]
+    assert steps.index(smoke) < steps.index(candidate) < steps.index(registry)
+    assert "new_version=true" in candidate["run"]
     assert all(
         "continue-on-error" not in step and "always()" not in step.get("if", "") for step in steps
     )
@@ -117,7 +124,7 @@ def test_release_jobs_run_only_for_a_tag_in_order() -> None:
     )
     assert release["outputs"] == {
         "url": "${{ steps.release.outputs.url }}",
-        "new_version": "${{ steps.verify.outputs.new_version }}",
+        "new_version": "${{ steps.verify.outputs.new_version || steps.goppi.outputs.new_version }}",
         "check": "${{ steps.release.outputs.check }}",
         "deleted": "${{ steps.release.outputs.deleted }}",
     }
@@ -144,10 +151,8 @@ def test_goppi_pin_check_precedes_github_release() -> None:
     release = _workflow("publish.yml")["jobs"]["release"]
     verify_all, verify_goppi, publication = cast(list[dict[str, Any]], release["steps"])[-3:]
     assert verify_all["run"] == f"{SCRIPT} verify --dist dist"
-    assert verify_goppi["run"] == (
-        "uv run --no-project --python 3.12 python "
-        "scripts/goppi_release_pin.py check --mode published"
-    )
+    assert "scripts/goppi_release_pin.py check --mode published" in verify_goppi["run"]
+    assert 'if test "$status" -eq 1; then echo "new_version=true"' in verify_goppi["run"]
     assert "if" not in verify_goppi
     assert publication["id"] == "release"
 

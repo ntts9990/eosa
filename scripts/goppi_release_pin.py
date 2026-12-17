@@ -41,9 +41,10 @@ def valid_version(value: str) -> str:
     return value
 
 
-def version_pair(value: str) -> tuple[int, int]:
-    major, minor, _ = valid_version(value).split(".")
-    return int(major), int(minor)
+def valid_commit(value: str) -> str:
+    if not COMMIT.fullmatch(value):
+        raise PinError("source commit must be a full lowercase Git SHA")
+    return value
 
 
 def eosa_version(path: Path = PROJECT) -> str:
@@ -112,6 +113,36 @@ def published_tarball(version: str, fetch: Fetch = fetch_url) -> bytes:
         raise
 
 
+def _inspect_candidate_record(
+    pins: dict[str, Any], eosa: str, pin: dict[str, Any], result: dict[str, Any]
+) -> dict[str, Any]:
+    producer = pins.get("producer")
+    if not isinstance(producer, dict):
+        raise PinError("candidate producer record is missing")
+    producer = cast(dict[str, Any], producer)
+    actual_version = producer.get("goppi_version")
+    actual_commit = producer.get("source_commit")
+    actual = pins.get("goppi_tarball_sha256")
+    if not isinstance(actual_version, str):
+        raise PinError("candidate producer version is missing")
+    valid_version(actual_version)
+    if not isinstance(actual_commit, str) or not COMMIT.fullmatch(actual_commit):
+        raise PinError("candidate producer source commit is invalid")
+    if not isinstance(actual, str) or not SHA256.fullmatch(actual):
+        raise PinError("candidate producer tarball SHA-256 is invalid")
+    result["actual_sha256"] = actual
+    result["evidence"] = "committed_candidate_record"
+    if pin["goppi_version"] != eosa or actual_version != pin["goppi_version"]:
+        result["reason"] = "eosa, producer, and pinned Goppi versions differ"
+    elif actual_commit != pin["source_commit"]:
+        result["reason"] = "producer and pinned source commits differ"
+    elif actual != pin["tarball_sha256"]:
+        result["reason"] = "producer and release tarball SHA-256 differ"
+    else:
+        result["status"] = "match"
+    return result
+
+
 def inspect(  # noqa: PLR0913
     *,
     mode: str,
@@ -137,11 +168,12 @@ def inspect(  # noqa: PLR0913
         "status": "mismatch",
         "reason": None,
     }
+    if mode == "candidate-record":
+        return _inspect_candidate_record(pins, eosa, pin, result)
     if mode == "candidate":
         if candidate is None or candidate_version is None or source_commit is None:
             raise PinError("candidate mode requires tarball, version, and confirmed source commit")
-        if not COMMIT.fullmatch(source_commit):
-            raise PinError("candidate source commit must be a full lowercase Git SHA")
+        valid_commit(source_commit)
         body = candidate
     elif mode == "published":
         body = published_tarball(pinned_version, fetch)
@@ -150,7 +182,7 @@ def inspect(  # noqa: PLR0913
     actual = hashlib.sha256(body).hexdigest()
     result["actual_sha256"] = actual
     actual_version = tarball_version(body)
-    if version_pair(pinned_version) != version_pair(eosa) or pinned_version != eosa:
+    if pinned_version != eosa:
         result["reason"] = "eosa and pinned Goppi versions differ"
     elif mode == "candidate" and candidate_version != pinned_version:
         result["reason"] = "candidate and pinned Goppi versions differ"
@@ -189,8 +221,15 @@ def refresh(
         if version in history:
             raise PinError(f"historical release pin already exists: {version}")
         history[old_version] = previous.copy()
-    elif previous["source_commit"] is not None and source_commit is None:
-        source_commit = cast(str, previous["source_commit"])
+    else:
+        if previous["source_commit"] is not None and source_commit is None:
+            source_commit = cast(str, previous["source_commit"])
+        if previous != {
+            "goppi_version": version,
+            "source_commit": source_commit,
+            "tarball_sha256": hashlib.sha256(body).hexdigest(),
+        }:
+            raise PinError(f"release pin for {version} already exists with different content")
     pins["release_history"] = history
     pins["release"] = {
         "goppi_version": version,
@@ -203,22 +242,33 @@ def refresh(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("check", "refresh"))
-    parser.add_argument("--mode", choices=("candidate", "published"), required=True)
+    parser.add_argument(
+        "--mode", choices=("candidate", "candidate-record", "published"), required=True
+    )
     parser.add_argument("--pins", type=Path, default=PINS)
     parser.add_argument("--project", type=Path, default=PROJECT)
     parser.add_argument("--tarball", type=Path, help="tarball made by the candidate release gate")
     parser.add_argument("--version", help="confirmed candidate Goppi version")
     parser.add_argument("--source-commit", help="confirmed full candidate source commit")
     args = parser.parse_args(argv)
+    error_context: dict[str, Any] = {
+        "goppi_version": None,
+        "expected_sha256": None,
+        "actual_sha256": None,
+    }
     try:
         pins = load_pins(args.pins)
+        pinned = release_pin(pins)
+        error_context["goppi_version"] = pinned["goppi_version"]
+        error_context["expected_sha256"] = pinned["tarball_sha256"]
         eosa = eosa_version(args.project)
         if args.mode == "candidate":
             if args.tarball is None or args.version is None or args.source_commit is None:
                 raise PinError("candidate mode requires --tarball, --version, and --source-commit")
             body = cast(Path, args.tarball).read_bytes()
+            error_context["actual_sha256"] = hashlib.sha256(body).hexdigest()
             version = valid_version(cast(str, args.version))
-        else:
+        elif args.mode == "published":
             if args.tarball is not None:
                 raise PinError("published mode reads the npm tarball, not --tarball")
             version = valid_version(
@@ -227,11 +277,19 @@ def main(argv: list[str] | None = None) -> int:
                 else cast(str, release_pin(pins)["goppi_version"])
             )
             body = published_tarball(version)
+            error_context["actual_sha256"] = hashlib.sha256(body).hexdigest()
+        else:
+            if args.action != "check" or any(
+                value is not None for value in (args.tarball, args.version, args.source_commit)
+            ):
+                raise PinError("candidate-record mode reads the committed pins only")
+            version = cast(str, release_pin(pins)["goppi_version"])
+            body = None
         if args.action == "refresh":
             updated = refresh(
                 pins=pins,
                 version=version,
-                body=body,
+                body=cast(bytes, body),
                 source_commit=args.source_commit,
                 eosa=eosa,
             )
@@ -245,7 +303,7 @@ def main(argv: list[str] | None = None) -> int:
                 candidate=body if args.mode == "candidate" else None,
                 candidate_version=version if args.mode == "candidate" else None,
                 source_commit=args.source_commit,
-                fetch=lambda _: body,
+                fetch=lambda _: cast(bytes, body),
             )
         else:
             if (
@@ -261,7 +319,7 @@ def main(argv: list[str] | None = None) -> int:
                 candidate=body if args.mode == "candidate" else None,
                 candidate_version=version if args.mode == "candidate" else None,
                 source_commit=args.source_commit,
-                fetch=lambda _: body,
+                fetch=lambda _: cast(bytes, body),
             )
         print(json.dumps(outcome, sort_keys=True))
         return 0 if outcome["status"] == "match" else 1
@@ -273,6 +331,7 @@ def main(argv: list[str] | None = None) -> int:
                     "mode": args.mode,
                     "status": "error",
                     "reason": str(error),
+                    **error_context,
                 },
                 sort_keys=True,
             )
