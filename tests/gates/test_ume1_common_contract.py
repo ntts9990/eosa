@@ -8,13 +8,13 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from eosa_core.canonical import content_digest, digest_bytes
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
-from underwrite_core.canonical import content_digest, digest_bytes
 
-from underwrite.cli.local_json import Validator
-from underwrite.instrument.evidence.goppi_baseline import project_baseline_bundle
-from underwrite.instrument.ingest.goppi_baseline import capture_baseline_documents
+from eosa.cli.local_json import Validator
+from eosa.instrument.evidence.goppi_baseline import project_baseline_bundle
+from eosa.instrument.ingest.goppi_baseline import capture_baseline_documents
 
 ROOT = Path(__file__).resolve().parents[2]
 VECTORS = ROOT / "fixtures/conformance/ume1"

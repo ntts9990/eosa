@@ -1,5 +1,5 @@
 {
-  "schema": "underwrite.agent_surface_catalog_snapshot.v1",
+  "schema": "eosa.agent_surface_catalog_snapshot.v1",
   "tools": [
     {
       "annotations": {
@@ -14,7 +14,7 @@
         "properties": {},
         "type": "object"
       },
-      "name": "underwrite_capabilities",
+      "name": "eosa_capabilities",
       "outputSchema": {
         "$defs": {
           "codec": {
@@ -131,7 +131,7 @@
             "uniqueItems": true
           }
         },
-        "$id": "urn:underwrite:contract:capabilities.v1",
+        "$id": "urn:eosa:contract:capabilities.v1",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "description": "Installed command and exact codec capabilities derived from runtime registrations.",
@@ -186,9 +186,9 @@
         ],
         "type": "object"
       },
-      "name": "underwrite_inspect_result_v1",
+      "name": "eosa_inspect_result_v1",
       "outputSchema": {
-        "$id": "urn:underwrite:contract:common_result_inspection.v3",
+        "$id": "urn:eosa:contract:common_result_inspection.v3",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "allOf": [
@@ -549,9 +549,9 @@
         ],
         "type": "object"
       },
-      "name": "underwrite_inspect_result_v2",
+      "name": "eosa_inspect_result_v2",
       "outputSchema": {
-        "$id": "urn:underwrite:contract:common_result_inspection.v3",
+        "$id": "urn:eosa:contract:common_result_inspection.v3",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "allOf": [
@@ -912,7 +912,7 @@
         ],
         "type": "object"
       },
-      "name": "underwrite_audit_baseline",
+      "name": "eosa_audit_baseline",
       "outputSchema": {
         "$defs": {
           "coordinate": {
@@ -1452,7 +1452,7 @@
             "type": "string"
           }
         },
-        "$id": "urn:underwrite:contract:evidence_result.v2",
+        "$id": "urn:eosa:contract:evidence_result.v2",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "allOf": [
@@ -1998,9 +1998,9 @@
         ],
         "type": "object"
       },
-      "name": "underwrite_inspect_result_v1_actions",
+      "name": "eosa_inspect_result_v1_actions",
       "outputSchema": {
-        "$id": "urn:underwrite:contract:common_result_inspection_actions.v3",
+        "$id": "urn:eosa:contract:common_result_inspection_actions.v3",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "allOf": [
@@ -2450,9 +2450,9 @@
         ],
         "type": "object"
       },
-      "name": "underwrite_inspect_result_v2_actions",
+      "name": "eosa_inspect_result_v2_actions",
       "outputSchema": {
-        "$id": "urn:underwrite:contract:common_result_inspection_actions.v3",
+        "$id": "urn:eosa:contract:common_result_inspection_actions.v3",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "allOf": [
@@ -2907,7 +2907,7 @@
         ],
         "type": "object"
       },
-      "name": "underwrite_records_read_trajectory",
+      "name": "eosa_records_read_trajectory",
       "outputSchema": {
         "$defs": {
           "available_populations": {
@@ -3004,7 +3004,7 @@
             "type": "string"
           }
         },
-        "$id": "urn:underwrite:contract:trajectory_record_read_summary.v1",
+        "$id": "urn:eosa:contract:trajectory_record_read_summary.v1",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "allOf": [

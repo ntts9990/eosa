@@ -1,0 +1,134 @@
+# eosa 릴리스 절차
+
+`eosa`와 `eosa-core`를 PyPI에 배포하는 유지보수자를 위한 안내입니다.
+[English](RELEASING.md)
+
+릴리스는 유지보수자가 명시적으로 승인한 뒤에만 배포하고, 버전은 유지보수자가 명시적으로
+요청할 때만 바꿉니다. 먼저 [CONTRIBUTING.md](CONTRIBUTING.md)의 보호된 PR 절차로 릴리스를
+준비합니다.
+
+## 한눈에 보기
+
+`v*` 태그를 push하면 **Publish PyPI** 워크플로(`.github/workflows/publish.yml`)가
+실행됩니다. 태그 뒤에 사람이 하는 일은 유지보수자가 `pypi` 환경을 한 번 승인하는 것뿐입니다.
+
+```text
+build ──▶ publish: eosa-core ──▶ publish-eosa: eosa ──▶ release: GitHub Release
+          환경 pypi               환경 pypi-eosa          공개, latest,
+          (승인 1번)              (두 번째 승인 없음)     파일 네 개 첨부
+```
+
+- `build`는 태그가 `main`에 있는 커밋을 가리키는지, 두 `pyproject.toml`의 버전을
+  가리키는지(`0.0.3`이면 `v0.0.3`), `CHANGELOG.md`에 `## 0.0.3` 절이 있는지 확인합니다.
+  그다음 전체 preflight를 실행하고, 두 패키지를 한 번 빌드해 바로 그 배포 파일을 검증·스모크
+  시험한 뒤 PyPI를 확인합니다. 그 버전에 다른 바이트의 파일이 이미 있으면 승인 요청 전에
+  여기서 멈춥니다.
+- `publish`와 `publish-eosa`는 같은 빌드 아티팩트에서 자기 패키지의 wheel과 sdist를 올리고,
+  PyPI에서 파일을 다시 받아 SHA-256이 빌드 산출물과 같은지 확인합니다. PyPI에 이미 같은
+  바이트가 있으면 업로드는 건너뛰고 확인만 하며, 다른 바이트가 있으면 실패합니다.
+- `release`는 PyPI의 파일 네 개를 다시 확인한 뒤 그 태그의 GitHub Release를 변경 기록 절과
+  SHA-256 표를 담은 draft로 만들고, 배포 파일 네 개를 붙인 뒤 붙은 파일을 모두 다시 내려받아
+  빌드와 바이트가 같을 때 공개합니다. 더 높은 버전의 Release가 이미 공개돼 있지 않으면 latest로 표시합니다. 해시가
+  하나라도 다르면 Release를 공개하지 않습니다.
+
+모든 step은 `bash -eo pipefail`로 돌므로, 출력을 실행 요약으로 파이프하는 검사도 실패하면 그
+step이 실패합니다. 태그마다 concurrency 그룹이 따로라서, 승인을 기다리는 실행이 다른 태그의
+실행 때문에 취소되지 않습니다.
+
+### 실행 요약
+
+실행 요약 페이지 맨 위에는 태그를 올린 유지보수자가 넘길 정보가 있습니다. 저장소, 태그,
+커밋, 실행 링크는 실패할 수 있는 단계보다 먼저 적고, 파일 네 개의 기대 SHA-256은 빌드 뒤에
+덧붙입니다. 맨 끝의 결과 블록에는 패키지마다 게시했는지 또는 PyPI에 같은 바이트가 있어
+건너뛰었는지와 PyPI의 SHA-256이 빌드와 같은지, GitHub Release 링크, 그리고 실패했다면 멈춘
+작업과 함께 실패한 작업만 다시 돌리는 명령이나, 다시 돌려도 같은 결과일 때는 새 버전이
+필요하다는 안내가 나옵니다.
+
+`eosa`는 같은 버전의 `eosa-core`를 요구하므로 두 패키지는 버전을 함께 쓰고, 릴리스마다
+둘 다 배포합니다. 배포된 버전의 설치·동작 확인은 이 워크플로가 하지 않습니다.
+
+### Dry run
+
+**Publish PyPI**를 수동으로 실행하면(`gh workflow run publish.yml --ref <브랜치>`) 어느
+브랜치에서든 dry run입니다. 태그가 필요 없고 `build`와 마지막 결과 요약만 돌며, 각 패키지를
+올릴지·건너뛸지·멈출지와 릴리스 노트를 요약에 보여 줍니다. 승인 요청, 업로드, Release 생성은 하지
+않습니다.
+
+## 처음 한 번 하는 설정
+
+아래 설정은 저장소 밖에 있습니다. 환경 이름과 워크플로 파일 이름은 바꾸지 않습니다.
+PyPI는 프로젝트마다 (저장소, 워크플로, 환경) 하나를 신뢰하므로, 이름을 바꾸면 신뢰
+게시자를 다시 등록해야 합니다.
+
+1. **PyPI 신뢰 게시자**를 프로젝트마다 하나씩 등록합니다(GitHub, 이 저장소의 소유자와
+   이름, 워크플로 `publish.yml`).
+
+   | PyPI 프로젝트 | 환경 |
+   | --- | --- |
+   | `eosa-core` | `pypi` |
+   | `eosa` | `pypi-eosa` |
+
+2. **GitHub 환경**(Settings → Environments)
+   - `pypi`: 릴리스를 승인하는 유지보수자를 필수 검토자로 둡니다. 릴리스마다 받는 승인
+     한 번입니다.
+   - `pypi-eosa`: 일부러 검토자를 두지 않아 앱이 코어 뒤에 바로 이어 돕니다.
+   - 두 환경 모두 배포 브랜치·태그를 **Selected branches and tags**로 두고 태그 규칙 `v*`만
+     남깁니다. `main` 같은 브랜치 규칙은 지웁니다. 워크플로는 태그일 때만 배포 작업을 돌리고,
+     태그로 시작한 실행은 태그에서 배포합니다.
+3. **태그 보호(필수)**: `v*`를 대상으로 하는 태그 ruleset을 만들어 생성·수정·삭제를
+   유지보수자로 제한합니다. `pypi-eosa`에는 검토자가 없으므로, 이 규칙이 없으면 태그를 push할
+   수 있는 사람이 워크플로를 고친 커밋에 태그를 달아 `pypi` 승인 없이 `eosa`를 게시할 수
+   있습니다. 이 규칙은 배포한 태그가 옮겨지지 않게도 합니다.
+
+OIDC 권한은 두 배포 작업에만, 저장소 쓰기 권한은 `release`에만 주어지며 저장된 PyPI
+토큰은 쓰지 않습니다.
+
+## 배포
+
+1. 유지보수자가 릴리스 PR(버전 올림과 변경 기록 절)을 `main`에 merge하고 체크가 끝나기를
+   기다린 뒤, 그 커밋에 태그를 달아 push합니다.
+   `git tag v0.0.3 <커밋> && git push origin v0.0.3`
+2. 태그를 올린 유지보수자는 실행 요약 맨 위 블록을 넘깁니다.
+3. `build`가 통과하면 유지보수자가 `pypi` 배포를 승인합니다. 나머지는 알아서 이어지고,
+   요약 끝의 결과 블록에서 게시 결과와 Release 링크를 봅니다.
+
+## 배포가 실패했을 때
+
+아티팩트 보관 기간인 7일 안에 같은 실행의 실패한 작업만 다시 돌립니다. 그러면 같은 배포
+파일을 씁니다.
+
+```sh
+gh run rerun <run-id> --failed
+```
+
+- **`build`가 실패한 경우.** 아무것도 올라가지 않았습니다. 태그가 잘못됐다면 PR로 고친 뒤
+  새 버전으로 태그를 답니다. 배포한 태그는 옮기지 않습니다.
+- **배포 작업이 실패한 경우.** 다시 돌리면 PyPI에 없는 파일만 올리고, 같은 바이트로 이미
+  있는 파일은 건너뜁니다. `publish`를 다시 돌리면 `pypi` 승인을 다시 요청하고,
+  `publish-eosa`는 요청하지 않습니다.
+- **`release`가 실패한 경우.** 다시 돌리면 PyPI를 다시 확인한 뒤, 두 번째 Release를 만들지
+  않고 그 태그의 Release(draft든 공개든)를 이어 씁니다. 업로드가 끝난 첨부(`state`가
+  `uploaded`)는 GitHub이 digest를 알려 주든 아니든 몇 번까지 다시 시도해 내려받고, 바이트
+  (digest가 있으면 digest도)가 빌드와 같으면 그대로 씁니다. 첨부를 지우는 것은 지우기 직전에
+  다시 읽은 Release의 `draft`가 `true`이고, 그 첨부가 문서에 나온 미완료 상태(`open`,
+  `starter`)인 경우뿐이며, 그 뒤 빠진 파일을 붙이고 공개합니다. 업로드가 끝났는데 바이트가
+  다르거나, 내려받을 수 없거나, 상태를 모르거나 없거나, 공개된 Release에 업로드가 끝나지 않은
+  첨부가 있으면 그 첨부를 지우지 않고 멈춥니다. release 작업 요약에는 확인할 것과, 이번 실행이
+  그 전에 지운 draft의 미완료 첨부가 있으면 그 이름과 id를 적습니다. Release에서 손으로 정리한
+  뒤 아티팩트 보관 기간 7일 안에 실패한 작업만 다시 돌립니다.
+- **PyPI에 다른 바이트가 있거나, 태그가 다른 버전을 가리키거나, 태그 커밋이 `main`에 없는
+  경우.** 다시 돌려도 같은 이유로 실패하고, 결과 블록에도 그렇게 나옵니다. PyPI의 파일은
+  지우거나 덮어쓰지 말고, PR로 원인을 고친 뒤 새 태그로 새 버전을 배포합니다.
+
+7일이 지나면 실패한 작업이 배포 파일을 받을 수 없습니다. 그때는 `gh run rerun <run-id>`
+(작업 전체)로 태그에서 다시 빌드합니다. GitHub은 처음 실행한 뒤 30일 안에만 다시 돌릴 수
+있습니다. 빌드는 커밋 시각으로 재현되므로 바이트가 같으면
+이미 올라간 파일을 건너뛰고 실행이 끝납니다. 다르면 `build`가 아무것도 올리기 전에 멈추고,
+새 버전이 필요합니다.
+
+## 참고
+
+- [uv: 패키지 빌드와 배포](https://docs.astral.sh/uv/guides/package/)
+- [PyPI: Trusted Publisher로 배포하기](https://docs.pypi.org/trusted-publishers/using-a-publisher/)
+- [GitHub: 배포 환경](https://docs.github.com/en/actions/deployment/targeting-different-environments/using-environments-for-deployment)
+- [GitHub: 태그 ruleset](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)

@@ -47,6 +47,9 @@ def test_auto_includes_committed_staged_worktree_and_untracked_docs(
     _git(root, "add", "CONTRIBUTING.md")
     (root / "README.md").write_text("worktree\n")
     (root / "AGENT_USAGE.md").write_text("untracked\n")
+    (root / "docs").mkdir()
+    (root / "docs/GUIDE.md").write_text("untracked\n")
+    (root / "docs/GUIDE.ko.md").write_text("untracked\n")
 
     selection = preflight.select(root, base)
     assert selection.mode == "docs"
@@ -56,6 +59,8 @@ def test_auto_includes_committed_staged_worktree_and_untracked_docs(
         "CONTRIBUTING.md",
         "README.md",
         "AGENT_USAGE.md",
+        "docs/GUIDE.md",
+        "docs/GUIDE.ko.md",
     }
 
 

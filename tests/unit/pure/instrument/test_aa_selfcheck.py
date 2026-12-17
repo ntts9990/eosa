@@ -12,12 +12,12 @@ from dataclasses import FrozenInstanceError, asdict, replace
 from typing import cast
 
 import pytest
-from underwrite_core.canonical import canonical_bytes
+from eosa_core.canonical import canonical_bytes
 
-from underwrite.instrument.evidence import aa, selfcheck
-from underwrite.instrument.evidence.aa import AACase, AAError, AAPolicy, measure_aa
-from underwrite.instrument.evidence.paired import PermutationEvidence
-from underwrite.instrument.evidence.selfcheck import (
+from eosa.instrument.evidence import aa, selfcheck
+from eosa.instrument.evidence.aa import AACase, AAError, AAPolicy, measure_aa
+from eosa.instrument.evidence.paired import PermutationEvidence
+from eosa.instrument.evidence.selfcheck import (
     CheckObservation,
     SelfCheckError,
     compare_selfcheck,

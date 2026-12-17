@@ -1,5 +1,7 @@
 # Pinned goppi baseline exchange v2
 
+Source commit: `77a0a72f2cb545212c0f79a7c696c6837ae4eb6a`
+
 This directory retains two completed, producer-generated, public synthetic
 baseline exchanges. Each five-file directory contains exact bytes exported by
 committed goppi. Each `neutral-result*.json` is the unedited stdout of that

@@ -10,12 +10,12 @@ from typing import Any
 
 import pytest
 from _repo_paths import repo_root
-from underwrite_core.canonical import canonical_bytes, tagged_digest
+from eosa_core.canonical import canonical_bytes, tagged_digest
 
-from underwrite.acceptance import claims as cl
-from underwrite.acceptance.claims import ClaimsInputError, parse_claims
-from underwrite.instrument.evidence.split import assign_split
-from underwrite.measurement_contract.semantics import MAX_CASES, MAX_IDENTITY
+from eosa.acceptance import claims as cl
+from eosa.acceptance.claims import ClaimsInputError, parse_claims
+from eosa.instrument.evidence.split import assign_split
+from eosa.measurement_contract.semantics import MAX_CASES, MAX_IDENTITY
 
 ROOT = repo_root(Path(__file__))
 POLICY_A = "sha256:" + "a" * 64
@@ -65,7 +65,7 @@ def test_digest_is_the_tagged_digest_of_the_normalized_body() -> None:
         claims: list[dict[str, Any]] = document["required_claims"][basis]
         claims.sort(key=lambda claim: claim["claim_id"])
     document["selection"]["case_ids"].sort()
-    expected = tagged_digest(cl.DIGEST_TAG, canonical_bytes(document))
+    expected = tagged_digest("eosa.declared_claims.v3", canonical_bytes(document))
     assert parse_claims(_document()).digest == expected
 
 

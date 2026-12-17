@@ -1,43 +1,43 @@
 [importlinter]
 root_packages=
-    underwrite
-    underwrite_core
+    eosa
+    eosa_core
 
 [importlinter:contract:core-imports-nothing-internal]
 name = Core imports nothing internal
 type = forbidden
 source_modules=
-    underwrite_core
+    eosa_core
 forbidden_modules=
-    underwrite
+    eosa
 
 [importlinter:contract:pure-layer-stdlib-and-core-only]
 name = Pure layer does not import the shell layer
 type = forbidden
 source_modules=
-    underwrite.instrument.evidence
-    underwrite.measurement
-    underwrite.acceptance
-    underwrite.adjudication
-    underwrite.measurement_contract
-    underwrite.error_contract
+    eosa.instrument.evidence
+    eosa.measurement
+    eosa.acceptance
+    eosa.adjudication
+    eosa.measurement_contract
+    eosa.error_contract
 forbidden_modules=
-    underwrite.agent_surface
-    underwrite.instrument.ingest
-    underwrite.fleet
-    underwrite.service
-    underwrite.cli
-    underwrite._fileio
-    underwrite._json
+    eosa.agent_surface
+    eosa.instrument.ingest
+    eosa.fleet
+    eosa.service
+    eosa.cli
+    eosa._fileio
+    eosa._json
 
 [importlinter:contract:layer-hierarchy]
 name = Layer hierarchy: shell above pure above core
 type = layers
 layers=
-    underwrite.agent_surface
-    underwrite.cli
-    underwrite.service | underwrite.fleet | underwrite.instrument.ingest
-    underwrite._fileio | underwrite._json
-    underwrite.instrument.evidence | underwrite.measurement | underwrite.acceptance | underwrite.adjudication
-    underwrite.measurement_contract | underwrite.error_contract
-    underwrite_core
+    eosa.agent_surface
+    eosa.cli
+    eosa.service | eosa.fleet | eosa.instrument.ingest
+    eosa._fileio | eosa._json
+    eosa.instrument.evidence | eosa.measurement | eosa.acceptance | eosa.adjudication
+    eosa.measurement_contract | eosa.error_contract
+    eosa_core

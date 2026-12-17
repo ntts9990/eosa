@@ -8,15 +8,15 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from eosa_core.canonical import content_digest
 from jsonschema.exceptions import ValidationError
-from underwrite_core.canonical import content_digest
 
-from underwrite.cli import review_pair as command
-from underwrite.cli.accept import main as accept_main
-from underwrite.cli.local_json import Validator
-from underwrite.cli.main import main
-from underwrite.instrument.evidence.paired_binary import evaluate_paired_binary
-from underwrite.instrument.ingest.schema import packaged_validator
+from eosa.cli import review_pair as command
+from eosa.cli.accept import main as accept_main
+from eosa.cli.local_json import Validator
+from eosa.cli.main import main
+from eosa.instrument.evidence.paired_binary import evaluate_paired_binary
+from eosa.instrument.ingest.schema import packaged_validator
 
 ROOT = Path(__file__).resolve().parents[3]
 EXAMPLES = ROOT / "fixtures/examples/evidence"
@@ -108,7 +108,7 @@ def test_default_full_json_bytes_remain_unchanged(capsys: Any) -> None:
     streams = capsys.readouterr()
     assert streams.err == ""
     assert hashlib.sha256(streams.out.encode()).hexdigest() == (
-        "17cee556470af94a3e173f9c3e043e9f635239abee15506de1709e6e16e83041"
+        "813f0df928f26ba8981793b701ca8ba56c43bcc53b7efd89c5c9e02e16c33c8f"
     )
 
 
@@ -180,6 +180,59 @@ def test_summary_keeps_not_measured_and_refuses_output_overflow(
     assert error["code"] == "OUTPUT_LIMIT_EXCEEDED"
 
 
+@pytest.mark.parametrize("view", [None, "summary"])
+def test_assumption_declared_false_reason_is_copied_unchanged(
+    tmp_path: Path, capsys: Any, view: str | None
+) -> None:
+    data, policy, context = documents()
+    policy["assumptions"]["sign_flip_invariance"] = False
+    context["binding"]["policy_digest"] = content_digest(policy)
+    args = ["review-pair", "--json"]
+    for flag, document in (("input", data), ("policy", policy), ("context", context)):
+        path = tmp_path / f"{flag}.json"
+        path.write_text(json.dumps(document))
+        args.extend([f"--{flag}", str(path)])
+    if view is not None:
+        args.extend(["--view", view])
+    code = main(args)
+    streams = capsys.readouterr()
+    assert code == 0 and streams.err == ""
+    report = json.loads(streams.out)
+    assert report["paired_evidence_ref"]["status"] == "not_measured"
+    assert report["paired_evidence_ref"]["reason"] == "ASSUMPTIONS_DECLARED_FALSE"
+    schema = "paired_review.v1" if view is None else "paired_review_summary.v1"
+    cast(Validator, packaged_validator(schema)).validate(report)
+
+
+@pytest.mark.parametrize("view", [None, "summary"])
+@pytest.mark.parametrize(
+    "reason",
+    [
+        None,
+        "PRIMARY_CASE_INVENTORY_MISSING",
+        "PLANNED_SLOT_INVENTORY_MISSING",
+        "PRIMARY_COHORT_INCOMPLETE",
+        "INSUFFICIENT_PRIMARY_CASES",
+        "ASSUMPTIONS_DECLARED_FALSE",
+        "ASSUMPTIONS_NOT_DECLARED",
+    ],
+)
+def test_review_schema_requires_consistent_evidence_status_and_reason(
+    tmp_path: Path, capsys: Any, view: str | None, reason: str | None
+) -> None:
+    code, report, other = invoke(tmp_path, capsys, incomplete=reason is not None, view=view)
+    assert code == 0 and other == ""
+    reference = report["paired_evidence_ref"]
+    assert reference["status"] == ("measured" if reason is None else "not_measured")
+    reference["reason"] = reason
+    validator = cast(Validator, packaged_validator(report["schema"]))
+    validator.validate(report)
+
+    reference["status"] = "not_measured" if reason is None else "measured"
+    with pytest.raises(ValidationError):
+        validator.validate(report)
+
+
 @pytest.mark.parametrize("field", ["input_digest", "policy_digest"])
 def test_either_binding_mismatch_is_atomic(tmp_path: Path, capsys: Any, field: str) -> None:
     _, _, context = documents()
@@ -226,6 +279,25 @@ def test_context_duplicate_json_keys_are_rejected_without_echo(tmp_path: Path, c
     assert code == ERROR_EXIT and streams.out == ""
     assert "SENTINEL" not in streams.err
     assert json.loads(streams.err)["reason"] == "INVALID_JSON_INPUT"
+
+
+def test_context_schema_failure_points_to_declared_condition(tmp_path: Path, capsys: Any) -> None:
+    _, _, context = documents()
+    context["conditions"][0]["baseline"] = True
+    code, error, other = invoke(tmp_path, capsys, context=context)
+    assert code == ERROR_EXIT and other == ""
+    assert (error["code"], error["reason"], error["location"]) == (
+        "INVALID_INPUT", "SCHEMA_VALIDATION_FAILED", "/context"
+    )
+    assert error["schema_failure"] == {
+        "path": "/conditions/0/baseline",
+        "keyword": "oneOf",
+        "expected": [
+            {"type": "null"},
+            {"type": "string", "minLength": 1, "maxLength": 256, "pattern": "\\S"},
+        ],
+    }
+    packaged_validator("evidence_error.v1").validate(error)  # pyright: ignore[reportUnknownMemberType]
 
 
 def test_review_is_not_a_native_read(tmp_path: Path, capsys: Any) -> None:
@@ -406,3 +478,31 @@ def test_partition_incomplete_pairs_stay_not_measured(tmp_path: Path, capsys: An
     groups = review["case_partition"]["groups"]
     assert sum(group["transitions"]["incomplete_pair_count"] for group in groups) == 1
     assert sum(group["candidate"]["unreported_planned"] for group in groups) == 1
+
+
+def test_partition_counts_abstained_slots_apart_from_verifier_failures(
+    tmp_path: Path, capsys: Any
+) -> None:
+    data, policy, _ = documents()
+    context = json.loads((EXAMPLES / "synthetic-review-partition.json").read_text())
+    row = next(row for row in data["slot_records"] if row["repeat"] == 0)
+    row.pop("outcome", None)
+    row["missing_reason"] = "abstained"
+    context["binding"]["input_digest"] = content_digest(data)
+    args = ["review-pair", "--json"]
+    for flag, document in (("input", data), ("policy", policy), ("context", context)):
+        path = tmp_path / f"{flag}.json"
+        path.write_text(json.dumps(document))
+        args.extend([f"--{flag}", str(path)])
+    code = main(args)
+    streams = capsys.readouterr()
+    assert code == 0 and streams.err == ""
+    review = json.loads(streams.out)
+    assert review["paired_evidence_ref"]["status"] == "not_measured"
+    groups = review["case_partition"]["groups"]
+    counts = [
+        group[arm]["missing_by_reason"] for group in groups for arm in ("baseline", "candidate")
+    ]
+    assert sum(count["abstained"] for count in counts) == 1
+    assert sum(count["verifier"] for count in counts) == 0
+    cast(Validator, packaged_validator("paired_review.v1")).validate(review)

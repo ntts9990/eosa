@@ -25,7 +25,9 @@ DOC_PATHS = frozenset(
         "README.md",
         "SECURITY.md",
         "TRADEMARKS.md",
-        "packages/underwrite-core/README.md",
+        "docs/GUIDE.ko.md",
+        "docs/GUIDE.md",
+        "packages/eosa-core/README.md",
     }
 )
 GIT_TIMEOUT = 10
@@ -207,7 +209,7 @@ def steps_for(mode: Literal["docs", "full"], dist: str) -> tuple[Step, ...]:
                 "-m",
                 "pytest",
                 "tests/unit/pure",
-                "packages/underwrite-core/tests",
+                "packages/eosa-core/tests",
             ),
             600,
             True,
@@ -336,7 +338,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(report, indent=2, sort_keys=True))
         return 0
     try:
-        with tempfile.TemporaryDirectory(prefix="underwrite-preflight-") as dist:
+        with tempfile.TemporaryDirectory(prefix="eosa-preflight-") as dist:
             steps = steps_for(selection.mode, dist)
             report = make_report(args.mode, args.base, selection, steps)
             result = run_steps(ROOT, REPORT, report, steps)

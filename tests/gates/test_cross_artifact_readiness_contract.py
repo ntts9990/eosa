@@ -12,8 +12,8 @@ from typing import Any, cast
 import pytest
 from jsonschema import Draft202012Validator, ValidationError
 
-from underwrite.cli.local_json import Validator
-from underwrite.instrument.ingest.schema import packaged_validator
+from eosa.cli.local_json import Validator
+from eosa.instrument.ingest.schema import packaged_validator
 
 ROOT = Path(__file__).resolve().parents[2]
 NAME = "cross_artifact_readiness.v1"
@@ -49,7 +49,7 @@ def _report(*, complete: bool) -> dict[str, Any]:
         },
         "readers": {
             "goppi": {
-                "profile": "goppi.c55-selected-fields.v1",
+                "profile": "goppi.operator-answer-selected-fields.v1",
                 "assessment_schema": "goppi.operator_answer_exchange_assessment.v1",
                 "result_schema": "evidence_result.v1",
             },
@@ -122,7 +122,7 @@ def test_generated_authored_and_packaged_bytes_agree() -> None:
     spec.loader.exec_module(module)
     generated = (json.dumps(module.build(), indent=2, ensure_ascii=False) + "\n").encode()
     owner = ROOT / "contracts" / FILE
-    packaged = ROOT / "src/underwrite/_contracts" / FILE
+    packaged = ROOT / "src/eosa/_contracts" / FILE
     assert owner.read_bytes() == generated
     assert packaged.is_symlink()
     assert packaged.readlink() == Path("../../../contracts") / FILE

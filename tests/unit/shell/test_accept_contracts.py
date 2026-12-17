@@ -13,11 +13,11 @@ from _event_acceptance import SEMANTIC_DIGEST, event_read
 from _repo_paths import repo_root
 from jsonschema import Draft202012Validator
 
-from underwrite.acceptance import claims as cl
-from underwrite.acceptance import classify as cf
-from underwrite.acceptance import decision as dc
-from underwrite.acceptance.lifecycle import STATES
-from underwrite.instrument.ingest.schema import packaged_validator
+from eosa.acceptance import claims as cl
+from eosa.acceptance import classify as cf
+from eosa.acceptance import decision as dc
+from eosa.acceptance.lifecycle import STATES
+from eosa.instrument.ingest.schema import packaged_validator
 
 ROOT = repo_root(Path(__file__).resolve())
 NAMES = (
@@ -181,7 +181,7 @@ def test_decision_contract_restates_its_owners() -> None:
     assert selection["confirm_fraction"] == declared["confirm_fraction"]
     assert selection["case_count"]["maximum"] == declared["case_ids"]["maxItems"]
     assert "selection" in decision["required"]
-    from underwrite.measurement_contract.semantics import DECISION_REASONS
+    from eosa.measurement_contract.semantics import DECISION_REASONS
 
     read_reasons = list(DECISION_REASONS)
     assert defs["read_reason_codes"]["items"]["enum"] == read_reasons

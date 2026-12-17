@@ -6,10 +6,10 @@ import argparse
 from pathlib import Path
 
 import pytest
-from underwrite_core.canonical import canonical_bytes
+from eosa_core.canonical import canonical_bytes
 
-from underwrite.cli import audit_deepeval, audit_promptfoo
-from underwrite.cli.evidence import EvidenceError, output_limit_error, run_cli
+from eosa.cli import audit_deepeval, audit_promptfoo
+from eosa.cli.evidence import EvidenceError, output_limit_error, run_cli
 
 
 def test_existing_finite_error_keeps_exact_payload_bytes() -> None:
@@ -37,6 +37,21 @@ def test_output_limit_owner_keeps_exact_evidence_error_bytes() -> None:
         b'"next_action":"REDUCE_INPUT_SIZE","reason":"OUTPUT_LIMIT_EXCEEDED",'
         b'"retryable":false,"schema":"evidence_error.v1"}'
     )
+
+
+def test_count_detail_rejects_an_input_chosen_pointer() -> None:
+    error = EvidenceError(
+        "INVALID_INPUT",
+        "RESULT_ITEM_COUNT_MISMATCH",
+        "/items",
+        count_mismatch={
+            "declared_at": "/PRIVATE_INPUT_KEY",
+            "declared": 6,
+            "counted": 7,
+        },
+    )
+    assert "count_mismatch" not in error.payload
+    assert "PRIVATE_INPUT_KEY" not in canonical_bytes(error.payload).decode()
 
 
 @pytest.mark.parametrize(

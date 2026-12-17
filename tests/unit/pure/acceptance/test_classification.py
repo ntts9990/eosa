@@ -7,8 +7,8 @@ from typing import Any
 
 import pytest
 
-from underwrite.acceptance import classify as cf
-from underwrite.acceptance.classify import ClassifyInputError, classify_evidence
+from eosa.acceptance import classify as cf
+from eosa.acceptance.classify import ClassifyInputError, classify_evidence
 
 REQUIREMENTS: list[tuple[str, cf.Effect]] = [
     ("disqualifying-claim", "disqualifying"),

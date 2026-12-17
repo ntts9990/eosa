@@ -6,11 +6,11 @@ from copy import deepcopy
 from typing import Any, cast
 
 import pytest
-from underwrite_core.canonical import content_digest
+from eosa_core.canonical import content_digest
 
-from underwrite.instrument.evidence import paired_review
-from underwrite.instrument.evidence.paired_binary import evaluate_paired_binary
-from underwrite.instrument.evidence.paired_review import (
+from eosa.instrument.evidence import paired_review
+from eosa.instrument.evidence.paired_binary import evaluate_paired_binary
+from eosa.instrument.evidence.paired_review import (
     PairedReviewError,
     evaluate_paired_review,
     review_paired_evidence,
@@ -301,10 +301,18 @@ def test_condition_count_and_text_bounds_are_enforced() -> None:
     assert (exc.value.code, exc.value.reason) == ("INVALID_INPUT", "INVALID_CONDITION")
 
 
-def test_reference_uses_exact_report_digest_status_reason_and_bindings() -> None:
+@pytest.mark.parametrize(
+    "reason",
+    [
+        "PRIMARY_COHORT_INCOMPLETE",
+        "ASSUMPTIONS_DECLARED_FALSE",
+        "ASSUMPTIONS_NOT_DECLARED",  # Emitted by 0.0.2 and earlier for a false declaration.
+    ],
+)
+def test_reference_uses_exact_report_digest_status_reason_and_bindings(reason: str) -> None:
     evidence = _evidence()
     evidence["status"] = "not_measured"
-    evidence["reason"] = "PRIMARY_COHORT_INCOMPLETE"
+    evidence["reason"] = reason
     result = _review(evidence, _context(evidence))
     assert result["paired_evidence_ref"] == {
         "schema": "paired_binary_evidence.v1",
@@ -312,7 +320,7 @@ def test_reference_uses_exact_report_digest_status_reason_and_bindings() -> None
         "input_digest": evidence["input_digest"],
         "policy_digest": evidence["policy_digest"],
         "status": "not_measured",
-        "reason": "PRIMARY_COHORT_INCOMPLETE",
+        "reason": reason,
     }
 
 
@@ -620,6 +628,7 @@ def test_empty_primary_partition_has_one_unknown_group() -> None:
                     "verifier": 0,
                     "not_started": 0,
                     "unknown": 0,
+                    "abstained": 0,
                 },
                 "unreported_planned": 0,
             },
@@ -633,6 +642,7 @@ def test_empty_primary_partition_has_one_unknown_group() -> None:
                     "verifier": 0,
                     "not_started": 0,
                     "unknown": 0,
+                    "abstained": 0,
                 },
                 "unreported_planned": 0,
             },

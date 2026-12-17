@@ -11,10 +11,10 @@ from pathlib import Path
 
 import pytest
 
-from underwrite.cli import commands
-from underwrite.fleet import pins
-from underwrite.fleet._pin_storage import PinError
-from underwrite.instrument.ingest.schema import packaged_validator
+from eosa.cli import commands
+from eosa.fleet import pins
+from eosa.fleet._pin_storage import PinError
+from eosa.instrument.ingest.schema import packaged_validator
 
 SMALL_BLOB_LIMIT = 10
 NONZERO_EXIT = 17

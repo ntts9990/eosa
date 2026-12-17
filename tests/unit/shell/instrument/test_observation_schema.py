@@ -8,14 +8,14 @@ from pathlib import Path
 from typing import Any, TypeGuard
 
 import pytest
+from eosa_core.boundary import GATE_VOCAB
+from eosa_core.canonical import digest_bytes
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
-from underwrite_core.boundary import GATE_VOCAB
-from underwrite_core.canonical import digest_bytes
 
-from underwrite.instrument.ingest.formats import native_codecs
-from underwrite.instrument.ingest.project import Source
-from underwrite.instrument.ingest.transport import Ingestor
+from eosa.instrument.ingest.formats import native_codecs
+from eosa.instrument.ingest.project import Source
+from eosa.instrument.ingest.transport import Ingestor
 
 _ROOT_MARKER = "pyproject.toml"
 
@@ -62,7 +62,7 @@ def _minimal_observation(kind: str) -> dict[str, Any]:
 
 def _is_object_dict(value: object) -> TypeGuard[dict[str, object]]:
     """`isinstance(value, dict)`, narrowed to `dict[str, object]` (mirrors
-    underwrite_core.canonical._is_object_dict) so callers type-check with no
+    eosa_core.canonical._is_object_dict) so callers type-check with no
     further `Any`."""
     return isinstance(value, dict)
 
@@ -101,7 +101,7 @@ def test_schema_itself_is_valid_draft_2020_12() -> None:
 def test_schema_has_exactly_one_id_matching_house_pattern() -> None:
     schema = _schema()
     assert _count_id_keys(schema) == 1
-    assert schema["$id"] == "urn:underwrite:contract:observation.v1"
+    assert schema["$id"] == "urn:eosa:contract:observation.v1"
 
 
 # ---------------------------------------------------------------------------
@@ -219,13 +219,13 @@ def test_inf_payload_cannot_even_serialize_with_allow_nan_false() -> None:
 
 def test_registered_sample_run_surface_validates_without_gate_vocab() -> None:
     raw_bytes = GOLDEN_PATH.read_bytes()
-    source = Source("underwrite.evidence-bundle", "v1", f"file://{GOLDEN_PATH.as_posix()}")
+    source = Source("eosa.evidence-bundle", "v1", f"file://{GOLDEN_PATH.as_posix()}")
     ingestor = Ingestor(SCHEMA_PATH, native_codecs(), max_bytes=len(raw_bytes), max_depth=64)
     observation = ingestor.file(GOLDEN_PATH, source).observation
 
     _validate(observation)
 
-    assert observation["source"] == {"format": "underwrite.evidence-bundle", "format_version": "v1"}
+    assert observation["source"] == {"format": "eosa.evidence-bundle", "format_version": "v1"}
     assert observation["kind"] == "eval_run"
     assert observation["raw"] == {
         "ref": f"file://{GOLDEN_PATH.as_posix()}",

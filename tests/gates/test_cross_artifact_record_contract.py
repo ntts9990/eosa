@@ -47,7 +47,7 @@ def _report() -> dict[str, Any]:
         },
         "readers": {
             "goppi": {
-                "profile": "goppi.c55-selected-fields.v1",
+                "profile": "goppi.operator-answer-selected-fields.v1",
                 "assessment_schema": "goppi.operator_answer_exchange_assessment.v1",
                 "result_schema": "evidence_result.v1",
             },
@@ -174,7 +174,7 @@ def test_generated_authored_and_packaged_contracts_match() -> None:
     )
     assert result.returncode == 0, result.stdout + result.stderr
     authored = ROOT / "contracts" / NAME
-    packaged = ROOT / "src/underwrite/_contracts" / NAME
+    packaged = ROOT / "src/eosa/_contracts" / NAME
     assert packaged.is_symlink()
     assert packaged.readlink() == Path("../../../contracts") / NAME
     assert packaged.read_bytes() == authored.read_bytes()

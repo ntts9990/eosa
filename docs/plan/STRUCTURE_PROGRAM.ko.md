@@ -27,15 +27,15 @@
 | `acceptance` | 순수 | 6 | 734 |
 | `measurement_contract` | 순수 공유 계약 | 3 | 446 |
 | `adjudication` | 순수(예약) | 1 | 0(빈 `__init__.py`) |
-| `underwrite_core` | 핵심 | 9 | 1,100 |
+| `eosa_core` | 핵심 | 9 | 1,100 |
 
-`src/underwrite` 합계는 135파일, 27,385줄이다.
+`src/eosa` 합계는 135파일, 27,385줄이다.
 
 ### 1.2 큰 모듈 (상위 8)
 
 | 모듈 | 줄 |
 | --- | --- |
-| `instrument/evidence/goppi_p7_handoff.py` | 1,865 |
+| `instrument/evidence/`의 Goppi paired regrade handoff 모듈(0.0.2에서 삭제) | 1,865 |
 | `service/records.py` | 894 |
 | `instrument/ingest/goppi_pilot.py` | 773 |
 | `instrument/evidence/goppi_baseline.py` | 752 |
@@ -53,9 +53,9 @@
   `instrument.ingest`와 `instrument.evidence`로 나눈다. 단위 간선 25종, import 지점 243개
   (`scripts/structure_metrics.py`). 같은 계층의 형제(`service | fleet | instrument.ingest` 등)는
   `.importlinter`의 layers 계약이 서로 import하지 못하게 하므로, 순환은 새 관문 없이 이미 막혀 있다.
-  다만 계약 밖에 있는 부모 패키지(`underwrite`, `underwrite.instrument`의 `__init__`)는 이 보장에서 빠진다.
+  다만 계약 밖에 있는 부모 패키지(`eosa`, `eosa.instrument`의 `__init__`)는 이 보장에서 빠진다.
   둘 다 지금은 비어 있다.
-- 순수 계층 AST 검사: `tests/gates/test_layers.py`와 `packages/underwrite-core/tests/test_purity.py`가
+- 순수 계층 AST 검사: `tests/gates/test_layers.py`와 `packages/eosa-core/tests/test_purity.py`가
   시계, 파일, 네트워크, 프로세스, 시드 없는 난수, 제3자 import를 막는다. 금지 집합이 두 시험에서 같은지도
   확인한다.
 
@@ -78,7 +78,7 @@ uv run --frozen --no-sync python scripts/structure_metrics.py
 ```
 
 `scripts/structure_metrics.py`는 패키지별 파일·줄 수, 큰 모듈, 단위 간선과 순환, 3모듈 이상에서 반복되는
-모듈 수준 사적 helper 이름, 단위 간선 목록, 오류 호출의 대문자 literal 후보 수를 `underwrite.structure_metrics.v1` JSON으로 낸다.
+모듈 수준 사적 helper 이름, 단위 간선 목록, 오류 호출의 대문자 literal 후보 수를 `eosa.structure_metrics.v1` JSON으로 낸다.
 측정만 하고 관문은 아니다. 이 문서의 숫자는 이 스크립트의 출력이다.
 
 ## 3. 목표 경계
@@ -101,7 +101,7 @@ uv run --frozen --no-sync python scripts/structure_metrics.py
 
 - `tests/gates/test_layers.py`: `lint-imports` 통과, `ignore_imports` 0, 순수 계층 AST 검사,
   금지 집합 일치
-- `packages/underwrite-core/tests/test_purity.py`: core 순수성
+- `packages/eosa-core/tests/test_purity.py`: core 순수성
 - `scripts/preflight.py`의 `lint-imports`와 `deptry` 단계
 
 관문을 약하게 바꾸는 변경(계약 삭제, `ignore_imports` 추가, 금지 집합 축소)은 ADR 없이 하지 않는다.
@@ -128,7 +128,7 @@ uv run --frozen --no-sync python scripts/structure_metrics.py
 | **S1 죽은 것 정리(완료)** | `test_layers.py`·`test_cli_drift.py`의 쓰이지 않는 상수와 주석 삭제 | 장부의 쓰이지 않는 상수 0. 관문 시험 통과 |
 | **S2 helper 의미 검토** | `_text`·`_object`·`_identifier` 등을 의미로 분류. 같은 의미는 기존 owner(`_json`, `cli/record_capture.py` 등)로 옮기고, 다른 의미는 이름으로 구분 | 장부의 중복 helper 감소. 기존 CLI 출력 바이트 불변 |
 | **S3 오류 registry** | 에이전트 표면 A1과 한 조각으로 진행 | registry 밖 literal 감소, 관문 |
-| **S4 큰 모듈** | `goppi_p7_handoff.py`처럼 변경 이유가 둘 이상인 모듈만 의미 단위로 나눔 | 모듈마다 변경 이유 하나. 시험 통과, 출력 불변 |
+| **S4 큰 모듈** | 변경 이유가 둘 이상인 큰 모듈만 의미 단위로 나눔 | 모듈마다 변경 이유 하나. 시험 통과, 출력 불변 |
 
 S0과 S1은 작고 독립적이라 먼저 한다. S2와 S3은 같은 파일을 많이 열므로 갈래 영향표(병렬 조각마다 고칠 파일, 겹침, 통합 순서를 적는 표. CONTRIBUTING의 maintainer delivery loop 3단계)에서 통합 순서를 정한다.
 

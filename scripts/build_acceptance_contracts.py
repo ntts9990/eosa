@@ -14,8 +14,8 @@ if __package__:
 else:
     from _schema_compose import bounded_nonblank_string, object_schema, reference
 
-from underwrite.acceptance import claims, decision
-from underwrite.acceptance.classify import (
+from eosa.acceptance import claims, decision
+from eosa.acceptance.classify import (
     BASES,
     CLASSIFICATIONS,
     EFFECTS,
@@ -23,8 +23,8 @@ from underwrite.acceptance.classify import (
     REASON_CODES,
     VERDICTS,
 )
-from underwrite.acceptance.lifecycle import STATES
-from underwrite.measurement_contract.semantics import DECISION_REASONS, MAX_IDENTITY, PROFILE
+from eosa.acceptance.lifecycle import STATES
+from eosa.measurement_contract.semantics import DECISION_REASONS, MAX_IDENTITY, PROFILE
 
 ROOT = Path(__file__).resolve().parents[1]
 JSON = dict[str, Any]
@@ -61,7 +61,7 @@ def _fraction() -> JSON:
 def _document(name: str, description: str, properties: JSON, definitions: JSON) -> JSON:
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": f"urn:underwrite:contract:{name}",
+        "$id": f"urn:eosa:contract:{name}",
         "title": name,
         "description": description,
         **_object(properties),

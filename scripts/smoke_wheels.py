@@ -84,7 +84,7 @@ def _pin_cli_pilot(cli: Path, work: Path) -> None:
         )
         return observed.returncode, result
 
-    with patch.dict(os.environ, {"UNDERWRITE_SIBLINGS_ROOT": str(work / "absent")}, clear=False):
+    with patch.dict(os.environ, {"EOSA_SIBLINGS_ROOT": str(work / "absent")}, clear=False):
         code, result = invoke("drift", "check")
         wheel.require(
             code == EVIDENCE_ERROR_EXIT
@@ -295,7 +295,7 @@ def _check_mcp_paired_review(
 
 
 def _cross_artifact_review_mcp_inputs(work: Path) -> tuple[Path, Path, Path]:
-    source = wheel.ROOT / "fixtures/conformance/goppi-c55-common"
+    source = wheel.ROOT / "fixtures/conformance/goppi-operator-answer-exchange"
     assessment = source / "assessment.json"
     result = source / "evidence-result.json"
     case_ids = [case["case_id"] for case in json.loads(assessment.read_bytes())["cases"]]
@@ -366,7 +366,7 @@ def _check_mcp_cross_artifact_review(
 
 
 def _cross_artifact_readiness_mcp_inputs(work: Path) -> tuple[Path, Path, Path]:
-    source = wheel.ROOT / "fixtures/conformance/goppi-c55-common"
+    source = wheel.ROOT / "fixtures/conformance/goppi-operator-answer-exchange"
     promptfoo = work / "private-readiness-promptfoo.json"
     golden = wheel.ROOT / "fixtures/golden/external/promptfoo-0.124.1/results.json"
     document = json.loads(golden.read_bytes())
@@ -831,9 +831,9 @@ def _check_mcp_extended_tools(
 
 def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wire transcript
     """The installed stdio tools must project their installed CLI results."""
-    mcp = cli.with_name("underwrite-mcp")
+    mcp = cli.with_name("eosa-mcp")
     wheel.require(mcp.is_file(), "installed read-only MCP entrypoint is missing")
-    first = wheel.ROOT / "fixtures/examples/evidence/common-result-c55.json"
+    first = wheel.ROOT / "fixtures/examples/evidence/common-result-operator-answer.json"
     second = work / "private-input-v2.json"
     second_report = _cli_json(
         cli,
@@ -891,26 +891,26 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "jsonrpc": "2.0",
             "id": 3,
             "method": "tools/call",
-            "params": {"name": "underwrite_capabilities", "arguments": {}},
+            "params": {"name": "eosa_capabilities", "arguments": {}},
         },
         {
             "jsonrpc": "2.0",
             "id": 4,
             "method": "tools/call",
-            "params": {"name": "underwrite_inspect_result_v1", "arguments": {"file": str(first)}},
+            "params": {"name": "eosa_inspect_result_v1", "arguments": {"file": str(first)}},
         },
         {
             "jsonrpc": "2.0",
             "id": 5,
             "method": "tools/call",
-            "params": {"name": "underwrite_inspect_result_v2", "arguments": {"file": str(second)}},
+            "params": {"name": "eosa_inspect_result_v2", "arguments": {"file": str(second)}},
         },
         {
             "jsonrpc": "2.0",
             "id": 6,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_audit_baseline",
+                "name": "eosa_audit_baseline",
                 "arguments": {"exchange": str(baseline_exchange)},
             },
         },
@@ -919,7 +919,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 7,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_inspect_result_v1_actions",
+                "name": "eosa_inspect_result_v1_actions",
                 "arguments": {"file": str(first)},
             },
         },
@@ -928,7 +928,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 8,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_inspect_result_v2_actions",
+                "name": "eosa_inspect_result_v2_actions",
                 "arguments": {"file": str(second)},
             },
         },
@@ -937,7 +937,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 9,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_review_pair",
+                "name": "eosa_review_pair",
                 "arguments": {
                     "input": str(paired_paths[0]),
                     "policy": str(paired_paths[1]),
@@ -950,7 +950,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 10,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_review_artifacts",
+                "name": "eosa_review_artifacts",
                 "arguments": {
                     "goppi_assessment": str(cross_artifact_paths[0]),
                     "goppi_result": str(cross_artifact_paths[1]),
@@ -963,7 +963,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 11,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_review_artifacts_readiness",
+                "name": "eosa_review_artifacts_readiness",
                 "arguments": {
                     "goppi_assessment": str(readiness_paths[0]),
                     "goppi_result": str(readiness_paths[1]),
@@ -976,7 +976,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 12,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_records_list",
+                "name": "eosa_records_list",
                 "arguments": {"root": str(record_root)},
             },
         },
@@ -985,7 +985,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 13,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_records_list",
+                "name": "eosa_records_list",
                 "arguments": {"root": str(work / "private-missing-record-root")},
             },
         },
@@ -994,7 +994,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 14,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_records_show",
+                "name": "eosa_records_show",
                 "arguments": {"root": str(record_root), "id": "synthetic.capture-001"},
             },
         },
@@ -1003,7 +1003,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 15,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_records_show",
+                "name": "eosa_records_show",
                 "arguments": {"root": str(record_root), "id": "missing.record"},
             },
         },
@@ -1012,7 +1012,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 16,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_records_verify",
+                "name": "eosa_records_verify",
                 "arguments": {"root": str(record_root), "id": "synthetic.capture-001"},
             },
         },
@@ -1021,7 +1021,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 17,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_records_verify",
+                "name": "eosa_records_verify",
                 "arguments": {"root": str(record_root), "id": "missing.record"},
             },
         },
@@ -1030,7 +1030,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 18,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_records_read_json",
+                "name": "eosa_records_read_json",
                 "arguments": {
                     "root": str(record_json_root),
                     "id": "synthetic.capture-001",
@@ -1043,7 +1043,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 19,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_records_read_json",
+                "name": "eosa_records_read_json",
                 "arguments": {
                     "root": str(record_json_root),
                     "id": "missing.record",
@@ -1055,20 +1055,20 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "jsonrpc": "2.0",
             "id": 20,
             "method": "tools/call",
-            "params": {"name": "underwrite_inspect", "arguments": {"case": str(inspect_case)}},
+            "params": {"name": "eosa_inspect", "arguments": {"case": str(inspect_case)}},
         },
         {
             "jsonrpc": "2.0",
             "id": 21,
             "method": "tools/call",
-            "params": {"name": "underwrite_inspect", "arguments": {"case": str(mismatch_case)}},
+            "params": {"name": "eosa_inspect", "arguments": {"case": str(mismatch_case)}},
         },
         {
             "jsonrpc": "2.0",
             "id": 22,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_audit_promptfoo",
+                "name": "eosa_audit_promptfoo",
                 "arguments": {"file": str(promptfoo_source)},
             },
         },
@@ -1077,7 +1077,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 23,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_audit_promptfoo",
+                "name": "eosa_audit_promptfoo",
                 "arguments": {"file": str(work / "PRIVATE_MISSING_PROMPTFOO")},
             },
         },
@@ -1086,7 +1086,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 24,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_audit_counts",
+                "name": "eosa_audit_counts",
                 "arguments": {"case": str(inspect_case)},
             },
         },
@@ -1095,7 +1095,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 25,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_audit_counts",
+                "name": "eosa_audit_counts",
                 "arguments": {"case": str(work / "PRIVATE_MISSING_CASE")},
             },
         },
@@ -1104,7 +1104,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 26,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_audit_deepeval",
+                "name": "eosa_audit_deepeval",
                 "arguments": {"file": str(deepeval_source)},
             },
         },
@@ -1113,7 +1113,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 27,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_audit_deepeval",
+                "name": "eosa_audit_deepeval",
                 "arguments": {"file": str(work / "PRIVATE_MISSING_DEEPEVAL")},
             },
         },
@@ -1122,7 +1122,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 28,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_audit_deepeval_trace",
+                "name": "eosa_audit_deepeval_trace",
                 "arguments": {"file": str(trace_source)},
             },
         },
@@ -1131,7 +1131,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 29,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_audit_deepeval_trace",
+                "name": "eosa_audit_deepeval_trace",
                 "arguments": {"file": str(work / "PRIVATE_MISSING_TRACE")},
             },
         },
@@ -1140,7 +1140,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 30,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_audit_deepeval_bound",
+                "name": "eosa_audit_deepeval_bound",
                 "arguments": {"file": str(deepeval_source), "bindings": str(deepeval_pack)},
             },
         },
@@ -1149,7 +1149,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 31,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_audit_deepeval_bound",
+                "name": "eosa_audit_deepeval_bound",
                 "arguments": {
                     "file": str(deepeval_source),
                     "bindings": str(work / "PRIVATE_MISSING_PACK"),
@@ -1161,7 +1161,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 32,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_audit_langfuse",
+                "name": "eosa_audit_langfuse",
                 "arguments": {
                     "observations": str(langfuse_observations),
                     "scores": str(langfuse_scores),
@@ -1173,7 +1173,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 33,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_audit_langfuse",
+                "name": "eosa_audit_langfuse",
                 "arguments": {
                     "observations": str(langfuse_observations),
                     "scores": str(work / "PRIVATE_MISSING_SCORES"),
@@ -1185,7 +1185,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 34,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_audit_langfuse_score_source",
+                "name": "eosa_audit_langfuse_score_source",
                 "arguments": {
                     "observations": str(langfuse_observations),
                     "scores": str(langfuse_scores),
@@ -1197,7 +1197,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "id": 35,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_audit_langfuse_score_source",
+                "name": "eosa_audit_langfuse_score_source",
                 "arguments": {
                     "observations": str(langfuse_observations),
                     "scores": str(work / "PRIVATE_MISSING_SOURCE_SCORES"),
@@ -1236,28 +1236,28 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
     wheel.require(
         [tool["name"] for tool in tools]
         == [
-            "underwrite_capabilities",
-            "underwrite_inspect_result_v1",
-            "underwrite_inspect_result_v2",
-            "underwrite_audit_baseline",
-            "underwrite_inspect",
-            "underwrite_audit_promptfoo",
-            "underwrite_audit_counts",
-            "underwrite_audit_deepeval",
-            "underwrite_audit_deepeval_trace",
-            "underwrite_audit_deepeval_bound",
-            "underwrite_audit_langfuse",
-            "underwrite_audit_langfuse_score_source",
-            "underwrite_inspect_result_v1_actions",
-            "underwrite_inspect_result_v2_actions",
-            "underwrite_records_read_trajectory",
-            "underwrite_review_pair",
-            "underwrite_review_artifacts",
-            "underwrite_review_artifacts_readiness",
-            "underwrite_records_list",
-            "underwrite_records_show",
-            "underwrite_records_verify",
-            "underwrite_records_read_json",
+            "eosa_capabilities",
+            "eosa_inspect_result_v1",
+            "eosa_inspect_result_v2",
+            "eosa_audit_baseline",
+            "eosa_inspect",
+            "eosa_audit_promptfoo",
+            "eosa_audit_counts",
+            "eosa_audit_deepeval",
+            "eosa_audit_deepeval_trace",
+            "eosa_audit_deepeval_bound",
+            "eosa_audit_langfuse",
+            "eosa_audit_langfuse_score_source",
+            "eosa_inspect_result_v1_actions",
+            "eosa_inspect_result_v2_actions",
+            "eosa_records_read_trajectory",
+            "eosa_review_pair",
+            "eosa_review_artifacts",
+            "eosa_review_artifacts_readiness",
+            "eosa_records_list",
+            "eosa_records_show",
+            "eosa_records_verify",
+            "eosa_records_read_json",
         ],
         "MCP tool drift",
     )
@@ -1423,17 +1423,17 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
 
 
 def _registry_core_smoke(dist: Path) -> None:
-    candidates = sorted(dist.glob("underwrite-*.whl"))
+    candidates = sorted(dist.glob("eosa-*.whl"))
     wheel.require(len(candidates) == 1, "expected one application wheel for registry-core smoke")
     app = candidates[0]
-    with tempfile.TemporaryDirectory(prefix="underwrite-registry-core-smoke-") as directory:
+    with tempfile.TemporaryDirectory(prefix="eosa-registry-core-smoke-") as directory:
         work = Path(directory).resolve()
         wheel.require(
             not work.is_relative_to(wheel.ROOT), "temporary directory must be outside checkout"
         )
         venv = work / "venv"
         _, registry = wheel.install_registry_core(work, venv, app)
-        cli = venv / "bin/underwrite"
+        cli = venv / "bin/eosa"
         _legacy_usage_pilot(cli, work)
         _mcp_surface_pilot(cli, work)
         _pin_cli_pilot(cli, work)
@@ -1741,7 +1741,7 @@ def _promptfoo_auto_pilot(cli: Path, work: Path) -> None:
             "-c",
             "import json,sys; from importlib.resources import files; "
             "names=json.loads(sys.argv[1]); "
-            "print(json.dumps({name: files('underwrite').joinpath('_contracts', "
+            "print(json.dumps({name: files('eosa').joinpath('_contracts', "
             "name+'.v1.schema.json').is_file() for name in names}))",
             json.dumps(retired),
         ],
@@ -1789,7 +1789,7 @@ def _promptfoo_auto_pilot(cli: Path, work: Path) -> None:
                 str(cli.with_name("python")),
                 "-c",
                 "import json,sys; from pathlib import Path; "
-                "from underwrite.instrument.ingest.accounting import audit_promptfoo_bytes; "
+                "from eosa.instrument.ingest.accounting import audit_promptfoo_bytes; "
                 "print(json.dumps(audit_promptfoo_bytes(Path(sys.argv[1]).read_bytes())))",
                 str(source),
             ],
@@ -1807,7 +1807,7 @@ def _promptfoo_auto_pilot(cli: Path, work: Path) -> None:
                 str(cli.with_name("python")),
                 "-c",
                 "import json,sys; from pathlib import Path; "
-                "from underwrite.instrument.ingest.accounting "
+                "from eosa.instrument.ingest.accounting "
                 "import audit_promptfoo_actions_bytes; "
                 "print(json.dumps(audit_promptfoo_actions_bytes(Path(sys.argv[1]).read_bytes())))",
                 str(source),
@@ -2138,7 +2138,7 @@ def _bound_deepeval_record_pilot(
     )
     recovery_code = (
         "import json,sys; from pathlib import Path; "
-        "from underwrite.service.records import read_record_file; "
+        "from eosa.service.records import read_record_file; "
         "print(json.dumps({role:read_record_file(Path(sys.argv[1]),'bound',"
         "f'source/{role}.bin',max_bytes=4*1024*1024).sha256 "
         "for role in ('deepeval','bindings')}))"
@@ -2229,7 +2229,7 @@ def _deepeval_legacy_pack_refusals(cli: Path, work: Path) -> None:
 def _record_pilots(cli: Path, fixtures: Path, work: Path) -> None:
     installed_capabilities = _cli_json(cli, ["capabilities"], work / "capabilities.json", work)
     checkout_capabilities = wheel.success(
-        [sys.executable, "-m", "underwrite.cli.main", "capabilities", "--json"], wheel.ROOT
+        [sys.executable, "-m", "eosa.cli.main", "capabilities", "--json"], wheel.ROOT
     )
     wheel.require(
         installed_capabilities == json.loads(checkout_capabilities.stdout),
@@ -2321,91 +2321,6 @@ def _record_pilots(cli: Path, fixtures: Path, work: Path) -> None:
     wheel.require(listing.get("record_count") == 1, "installed record catalog mismatch")
 
 
-def _handoff_pilot(cli: Path, work: Path) -> None:
-    source = work / "handoff-source"
-    wheel.success(
-        [
-            sys.executable,
-            "-c",
-            "import sys; from pathlib import Path; "
-            "from tests.drivers.goppi_p7_fixture import build_goppi_p7_fixture; "
-            "build_goppi_p7_fixture().write(Path(sys.argv[1])); "
-            "build_goppi_p7_fixture(((True, True),) * 22).write(Path(sys.argv[2]))",
-            str(source),
-            str(work / "larger-handoff-source"),
-        ],
-        wheel.ROOT,
-    )
-    store = work / "handoff-store"
-    report = _cli_json(
-        cli,
-        [
-            "review-handoff",
-            "--handoff",
-            str(source / "study/paired-analysis-input"),
-            "--source-root",
-            str(source),
-            "--record-root",
-            str(store),
-            "--record-id",
-            "synthetic.handoff",
-        ],
-        work / "handoff-result.json",
-        work,
-    )
-    analysis = cast(dict[str, object], report["analysis"])
-    summary = cast(dict[str, object], analysis["summary"])
-    wheel.require(summary["measurement_status"] == "not_measured", "handoff fabricated measurement")
-    wheel.require(summary["conditions_coverage"] == "unknown", "handoff fabricated conditions")
-    saved = cast(dict[str, object], report["storage"])
-    wheel.require(saved["state"] == "saved", "installed handoff capture failed")
-    verification = _cli_json(
-        cli,
-        ["records", "verify", "--root", str(store), "--id", "synthetic.handoff"],
-        work / "handoff-verified.json",
-        work,
-    )
-    wheel.require(verification["valid"] is True, "installed handoff record is damaged")
-
-    larger_source = work / "larger-handoff-source"
-    larger_args = [
-        "review-handoff",
-        "--handoff",
-        str(larger_source / "study/paired-analysis-input"),
-        "--source-root",
-        str(larger_source),
-    ]
-    larger = _cli_json(cli, larger_args, work / "larger-handoff.json", work)
-    wheel.require(
-        cast(dict[str, object], larger["analysis"])["state"] == "result",
-        "installed analysis inherited storage capacity",
-    )
-    refused_store = work / "refused-handoff-store"
-    refused = wheel.command(
-        [
-            str(cli),
-            *larger_args,
-            "--record-root",
-            str(refused_store),
-            "--record-id",
-            "too-large",
-            "--json",
-        ],
-        work,
-    )
-    wheel.require(
-        refused.returncode == STORAGE_ERROR_EXIT and refused.stderr == "",
-        "wrong storage refusal exit",
-    )
-    refusal = json.loads(refused.stdout)
-    wheel.require(refusal["analysis"] == larger["analysis"], "storage refusal lost analysis")
-    wheel.require(
-        refusal["storage"]["error"]["code"] == "INPUT_LIMIT_EXCEEDED",
-        "wrong storage refusal diagnostic",
-    )
-    wheel.require(not refused_store.exists(), "oversized capture mutated store")
-
-
 def _deepeval_record_pilot(
     cli: Path,
     work: Path,
@@ -2472,8 +2387,8 @@ def _deepeval_record_pilot(
             str(cli.with_name("python")),
             "-c",
             "import sys; from pathlib import Path; "
-            "from underwrite.service.records import read_record_file; "
-            "from underwrite.instrument.ingest.application import DEFAULT_MAX_BYTES; "
+            "from eosa.service.records import read_record_file; "
+            "from eosa.instrument.ingest.application import DEFAULT_MAX_BYTES; "
             "print(read_record_file(Path(sys.argv[1]), 'captured', 'source/deepeval.bin', "
             "max_bytes=DEFAULT_MAX_BYTES).sha256)",
             str(store),
@@ -2555,8 +2470,8 @@ def _deepeval_pilot(cli: Path, work: Path) -> None:
             str(cli.parent / "python"),
             "-c",
             "import json, sys; from pathlib import Path; "
-            "from underwrite.instrument.ingest.application import packaged_ingestor; "
-            "from underwrite.instrument.ingest.project import Source; "
+            "from eosa.instrument.ingest.application import packaged_ingestor; "
+            "from eosa.instrument.ingest.project import Source; "
             "result = packaged_ingestor(max_bytes=4096, max_depth=16).file("
             "Path(sys.argv[1]), Source('deepeval.test-run', '4.1.1', None)); "
             "print(json.dumps(result.observation, sort_keys=True))",
@@ -2773,7 +2688,7 @@ def _deepeval_trace_pilot(cli: Path, work: Path) -> None:
                 str(python),
                 "-c",
                 "import json,sys; from pathlib import Path; "
-                "from underwrite.instrument.ingest.deepeval_trace "
+                "from eosa.instrument.ingest.deepeval_trace "
                 "import audit_deepeval_trace_bytes; "
                 "print(json.dumps(audit_deepeval_trace_bytes(Path(sys.argv[1]).read_bytes())))",
                 str(source),
@@ -2798,7 +2713,7 @@ def _deepeval_auto_pilot(cli: Path, work: Path) -> None:
     retired_filenames = [name + ".schema.json" for name in retired_assets]
     check_assets = (
         "import json; from importlib.resources import files; "
-        "names={item.name for item in files('underwrite').joinpath('_contracts').iterdir()}; "
+        "names={item.name for item in files('eosa').joinpath('_contracts').iterdir()}; "
         f"print(json.dumps(sorted(names.intersection({retired_filenames!r}))))"
     )
     resources = wheel.success([str(cli.with_name("python")), "-c", check_assets], work)
@@ -2834,7 +2749,7 @@ def _deepeval_auto_pilot(cli: Path, work: Path) -> None:
         function = "audit_deepeval_bytes" if view == "accounting" else "audit_deepeval_trace_bytes"
         code = (
             "import json,sys; from pathlib import Path; "
-            f"from underwrite.instrument.ingest.{module} import {function}; "
+            f"from eosa.instrument.ingest.{module} import {function}; "
             f"print(json.dumps({function}(Path(sys.argv[1]).read_bytes()),sort_keys=True))"
         )
         api = wheel.success([str(cli.parent / "python"), "-c", code, str(source)], selected)
@@ -2964,8 +2879,8 @@ def _langfuse_record_pilot(  # noqa: PLR0913 — keep both source roles and view
         )
     source_code = (
         "import json,sys; from pathlib import Path; "
-        "from underwrite.service.records import read_record_file; "
-        "from underwrite.instrument.ingest.application import DEFAULT_MAX_BYTES; "
+        "from eosa.service.records import read_record_file; "
+        "from eosa.instrument.ingest.application import DEFAULT_MAX_BYTES; "
         "print(json.dumps({role:read_record_file(Path(sys.argv[1]),'captured',"
         "f'source/{role}.bin',max_bytes=DEFAULT_MAX_BYTES).sha256 "
         "for role in ('observations','scores')}))"
@@ -3107,7 +3022,7 @@ def _langfuse_cli_pilot(cli: Path, work: Path) -> None:
         )
     api_code = (
         "import json,sys; from pathlib import Path; "
-        "from underwrite.instrument.ingest.langfuse_accounting import audit_langfuse_bytes; "
+        "from eosa.instrument.ingest.langfuse_accounting import audit_langfuse_bytes; "
         "print(json.dumps(audit_langfuse_bytes("
         "Path(sys.argv[1]).read_bytes(),Path(sys.argv[2]).read_bytes()),sort_keys=True))"
     )
@@ -3148,7 +3063,7 @@ def _langfuse_auto_pilot(cli: Path, work: Path) -> None:
             str(cli.parent / "python"),
             "-I",
             "-c",
-            "from importlib.resources import files; r=files('underwrite').joinpath('_contracts'); "
+            "from importlib.resources import files; r=files('eosa').joinpath('_contracts'); "
             "assert all(not r.joinpath(n+'.v1.schema.json').is_file() for n in "
             "('langfuse_accounting','langfuse_row_index','langfuse_cli_accounting',"
             "'langfuse_cli_row_index','langfuse_record','langfuse_cli_record',"
@@ -3236,7 +3151,7 @@ def _langfuse_auto_pilot(cli: Path, work: Path) -> None:
         )
         source_api_code = (
             "import json,sys; from pathlib import Path; "
-            "from underwrite.instrument.ingest.langfuse_accounting import audit_langfuse_bytes; "
+            "from eosa.instrument.ingest.langfuse_accounting import audit_langfuse_bytes; "
             "print(json.dumps(audit_langfuse_bytes(Path(sys.argv[1]).read_bytes(),"
             "Path(sys.argv[2]).read_bytes(),view='score-source'),sort_keys=True))"
         )
@@ -3250,7 +3165,7 @@ def _langfuse_auto_pilot(cli: Path, work: Path) -> None:
         )
         api_code = (
             "import json,sys; from pathlib import Path; "
-            "from underwrite.instrument.ingest.langfuse_accounting import audit_langfuse_bytes; "
+            "from eosa.instrument.ingest.langfuse_accounting import audit_langfuse_bytes; "
             "print(json.dumps(audit_langfuse_bytes("
             "Path(sys.argv[1]).read_bytes(),Path(sys.argv[2]).read_bytes()),sort_keys=True))"
         )
@@ -3337,11 +3252,11 @@ def _native_measurement_pilot(cli: Path, fixtures: Path, work: Path) -> None:
             "-c",
             "import json,sys; from importlib.resources import files; "
             "from importlib.util import find_spec; "
-            "root=files('underwrite').joinpath('_contracts'); "
+            "root=files('eosa').joinpath('_contracts'); "
             "print(json.dumps({'schemas': [name for name in json.loads(sys.argv[1]) "
             "if root.joinpath(name+'.schema.json').is_file()], "
             "'modules': [name for name in ('read','availability','jury','stratify') "
-            "if find_spec('underwrite.measurement.'+name) is not None]}))",
+            "if find_spec('eosa.measurement.'+name) is not None]}))",
             json.dumps(retired),
         ],
         work,
@@ -3359,7 +3274,7 @@ def _native_measurement_pilot(cli: Path, fixtures: Path, work: Path) -> None:
             [
                 "ingest",
                 "--format",
-                "underwrite.evidence-bundle",
+                "eosa.evidence-bundle",
                 "--version",
                 "v1",
                 "--file",
@@ -3372,7 +3287,7 @@ def _native_measurement_pilot(cli: Path, fixtures: Path, work: Path) -> None:
         wheel.require(
             observed.get("source")
             == {
-                "format": "underwrite.evidence-bundle",
+                "format": "eosa.evidence-bundle",
                 "format_version": "v1",
             },
             "ingest source mismatch",
@@ -3520,7 +3435,7 @@ def _baseline_evidence_pilot(cli: Path, exchange: Path, work: Path) -> None:
     )
     api_code = (
         "import json,sys; from pathlib import Path; "
-        "from underwrite.instrument.ingest.goppi_baseline import audit_baseline_exchange; "
+        "from eosa.instrument.ingest.goppi_baseline import audit_baseline_exchange; "
         "print(json.dumps(audit_baseline_exchange(Path(sys.argv[1])),sort_keys=True))"
     )
     api = wheel.success([str(cli.parent / "python"), "-c", api_code, str(exchange)], work)
@@ -3564,8 +3479,8 @@ def _native_subject_pilot(cli: Path, fixtures: Path, work: Path) -> None:
             """
 import json, sys
 from pathlib import Path
-from underwrite.acceptance.claims import parse_claims
-from underwrite_core.canonical import canonical_bytes, content_digest
+from eosa.acceptance.claims import parse_claims
+from eosa_core.canonical import canonical_bytes, content_digest
 source, work = map(Path, sys.argv[1:3])
 subject = sys.argv[3]
 policy = json.loads((source / 'policy.json').read_bytes())
@@ -3635,7 +3550,7 @@ def _common_result_inspection_pilot(cli: Path, fixtures: Path, work: Path) -> No
             str(cli.parent / "python"),
             "-I",
             "-c",
-            "from importlib.resources import files; r=files('underwrite').joinpath('_contracts'); "
+            "from importlib.resources import files; r=files('eosa').joinpath('_contracts'); "
             "assert all(not r.joinpath(n+'.schema.json').is_file() for n in "
             "('common_result_inspection.v1','common_result_inspection.v2',"
             "'common_result_inspection_actions.v1','common_result_inspection_actions.v2',"
@@ -3644,7 +3559,7 @@ def _common_result_inspection_pilot(cli: Path, fixtures: Path, work: Path) -> No
         ],
         work,
     )
-    selected = fixtures / "evidence/common-result-c55.json"
+    selected = fixtures / "evidence/common-result-operator-answer.json"
     inspection = _cli_json(
         cli,
         ["inspect-result", str(selected)],
@@ -3669,7 +3584,7 @@ def _common_result_inspection_pilot(cli: Path, fixtures: Path, work: Path) -> No
     )
     api_code = (
         "import json,sys; from pathlib import Path; "
-        "from underwrite.cli.inspect_result import inspect_result_file; "
+        "from eosa.cli.inspect_result import inspect_result_file; "
         "print(json.dumps(inspect_result_file(Path(sys.argv[1])),sort_keys=True))"
     )
     api = wheel.success([str(cli.parent / "python"), "-c", api_code, str(selected)], work)
@@ -3701,7 +3616,7 @@ def _common_result_inspection_pilot(cli: Path, fixtures: Path, work: Path) -> No
     )
     action_api_code = (
         "import json,sys; from pathlib import Path; "
-        "from underwrite.cli.inspect_result import inspect_result_file; "
+        "from eosa.cli.inspect_result import inspect_result_file; "
         "print(json.dumps(inspect_result_file(Path(sys.argv[1]),view='actions'),sort_keys=True))"
     )
     action_api = wheel.success(
@@ -3841,7 +3756,7 @@ def _cross_artifact_unmapped_prerequisites_pilot(
         (
             "disjoint",
             "subject",
-            "underwrite-no-match-",
+            "eosa-no-match-",
             len(case_ids) + 1,
             "missing_matching_case_ids",
             "PROVIDE_MATCHING_SOURCE_CASE_IDS",
@@ -3926,7 +3841,7 @@ def _cross_artifact_missing_metadata_pilot(
             "-I",
             "-c",
             "import json,sys; from pathlib import Path; "
-            "from underwrite.instrument.ingest.cross_artifact "
+            "from eosa.instrument.ingest.cross_artifact "
             "import review_artifact_readiness_files; "
             "print(json.dumps(review_artifact_readiness_files(*[Path(p) for p in sys.argv[1:]])))",
             str(assessment),
@@ -3944,13 +3859,13 @@ def _cross_artifact_missing_metadata_pilot(
 def _cross_artifact_review_pilot(cli: Path, work: Path) -> None:
     directory = work / "cross-artifact-review"
     directory.mkdir()
-    c55 = wheel.ROOT / "fixtures/conformance/goppi-c55-common"
+    operator_answer = wheel.ROOT / "fixtures/conformance/goppi-operator-answer-exchange"
     assessment = directory / "assessment.json"
     result = directory / "result.json"
     promptfoo = directory / "promptfoo.json"
     correspondence = directory / "correspondence.json"
-    shutil.copyfile(c55 / "assessment.json", assessment)
-    shutil.copyfile(c55 / "evidence-result.json", result)
+    shutil.copyfile(operator_answer / "assessment.json", assessment)
+    shutil.copyfile(operator_answer / "evidence-result.json", result)
     case_ids = [case["case_id"] for case in json.loads(assessment.read_bytes())["cases"]]
     private = "PRIVATE_WHEEL_REVIEW_CANARY"
     rows: list[dict[str, Any]] = [
@@ -4049,7 +3964,7 @@ def _cross_artifact_review_pilot(cli: Path, work: Path) -> None:
     )
     api_code = (
         "import json,sys; from pathlib import Path; "
-        "from underwrite.instrument.ingest.cross_artifact import review_artifact_files; "
+        "from eosa.instrument.ingest.cross_artifact import review_artifact_files; "
         "args=[Path(p) for p in sys.argv[1:]]; "
         "print(json.dumps(review_artifact_files(*args),sort_keys=True))"
     )
@@ -4190,9 +4105,9 @@ def _baseline_event_pilot(cli: Path, fixtures: Path, work: Path) -> None:
     api_refusal_code = (
         "import json,sys\n"
         "from pathlib import Path\n"
-        "from underwrite.instrument.ingest.goppi_baseline import audit_baseline_exchange\n"
-        "from underwrite.instrument.ingest.local_capture import CaptureError\n"
-        "from underwrite.instrument.evidence.goppi_baseline import BaselineProjectionError\n"
+        "from eosa.instrument.ingest.goppi_baseline import audit_baseline_exchange\n"
+        "from eosa.instrument.ingest.local_capture import CaptureError\n"
+        "from eosa.instrument.evidence.goppi_baseline import BaselineProjectionError\n"
         "try:\n"
         "    audit_baseline_exchange(Path(sys.argv[1]))\n"
         "except (CaptureError, BaselineProjectionError) as exc:\n"
@@ -4288,8 +4203,8 @@ def _baseline_record_pilot(cli: Path, fixtures: Path, work: Path) -> None:
     )
     raw_code = (
         "import hashlib,sys; from pathlib import Path; "
-        "from underwrite.service.records import read_record_file; "
-        "from underwrite.instrument.ingest.goppi_baseline import ROWS_MAX_BYTES; "
+        "from eosa.service.records import read_record_file; "
+        "from eosa.instrument.ingest.goppi_baseline import ROWS_MAX_BYTES; "
         "print(hashlib.sha256(read_record_file(Path(sys.argv[1]),sys.argv[2],"
         "'source/rows.jsonl',max_bytes=ROWS_MAX_BYTES).data).hexdigest())"
     )
@@ -4510,6 +4425,60 @@ def _measurement_replay_pilot(cli: Path, work: Path) -> None:
     )
 
 
+def _authoring_pilot(cli: Path, work: Path) -> None:
+    """Installed public authoring admission with a non-verifying protocol stub."""
+    fixture = wheel.ROOT / "fixtures/conformance/goppi-authoring-public-v1"
+    verifier = work / "authoring-verifier-stub"
+    verifier.write_text(
+        f"#!{cli.parent / 'python'}\n"
+        + (wheel.ROOT / "tests/drivers/goppi_authoring_verifier_stub.py").read_text(
+            encoding="utf-8"
+        ),
+        encoding="utf-8",
+    )
+    verifier.chmod(0o700)
+    for case, state in (("approved", "evalset_approved"), ("pending", "draft_pending_review")):
+        exchange = work / f"authoring-{case}"
+        shutil.copytree(fixture / case, exchange)
+        report = _cli_json(
+            cli,
+            ["audit-authoring", "--exchange", str(exchange), "--goppi-executable", str(verifier)],
+            work / f"authoring-{case}-report.json",
+            work,
+        )
+        trust = cast(dict[str, object], report["trust_scope"])
+        wheel.require(
+            report["schema"] == "goppi_authoring_review.v1"
+            and report["state"] == state
+            and (report["approval"] is not None) == (state == "evalset_approved")
+            and trust["private_draft_digest_independently_recomputed"] is False
+            and trust["profile_criteria_sealed"] is False,
+            "installed authoring public state or trust scope changed",
+        )
+    for case in ("missing", "tampered", "cross-mismatch"):
+        exchange = work / f"authoring-{case}"
+        shutil.copytree(fixture / case, exchange)
+        refused = wheel.command(
+            [
+                str(cli),
+                "audit-authoring",
+                "--exchange",
+                str(exchange),
+                "--goppi-executable",
+                str(verifier),
+                "--json",
+            ],
+            work,
+        )
+        error = json.loads(refused.stderr)
+        wheel.require(
+            refused.returncode == EVIDENCE_ERROR_EXIT
+            and refused.stdout == ""
+            and error["schema"] == "evidence_error.v1",
+            f"installed authoring {case} was accepted",
+        )
+
+
 def _trajectory_pilot(cli: Path, work: Path) -> None:
     """Installed wiring with an explicit stub, not native Goppi validation evidence."""
     exchange = work / "trajectory-exchange"
@@ -4527,16 +4496,27 @@ def _trajectory_pilot(cli: Path, work: Path) -> None:
     report = _cli_json(cli, args, work / "trajectory-review.json", work)
     populations = cast(dict[str, object], report["populations"])
     manifest = json.loads((exchange / "paired/manifest.json").read_bytes())
-    wheel.require(report["schema"] == "goppi_trajectory_review.v2", "trajectory output contract")
+    wheel.require(report["schema"] == "goppi_trajectory_review.v3", "trajectory output contract")
     wheel.require(populations["paired_rows"] == manifest["row_count"], "trajectory row population")
     tasks = cast(list[dict[str, object]], report["next_verification_tasks"])
     wheel.require(
         "inspect_tool_status_difference" in {task["kind"] for task in tasks},
         "trajectory tool difference missing",
     )
+    execution_source = json.loads((exchange / "paired/execution.json").read_bytes())["source"]
+    runner = cast(dict[str, object], report["runner"])
+    wheel.require(
+        cast(dict[str, object], report["cycle"])["status"] == execution_source["cycle_status"]
+        and runner["profile"] == execution_source["runner"]["profile"]
+        and runner["model_unrecorded_rows"] == 0
+        and "obtain_evaluated_stage_verdict" in {task["kind"] for task in tasks}
+        and "evaluated_stage_verdicts_are_digest_only"
+        in cast(list[str], report["interpretation_limits"]),
+        "trajectory cycle, verdict or runner disclosure missing",
+    )
     code = (
         "import json,sys; from pathlib import Path; "
-        "from underwrite.instrument.ingest.goppi_trajectory import audit_goppi_trajectory; "
+        "from eosa.instrument.ingest.goppi_trajectory import audit_goppi_trajectory; "
         "kwargs={} if len(sys.argv)==3 else {'view':sys.argv[3]}; "
         "print(json.dumps(audit_goppi_trajectory(Path(sys.argv[1]),"
         "goppi_executable=Path(sys.argv[2]),**kwargs)))"
@@ -4549,15 +4529,15 @@ def _trajectory_pilot(cli: Path, work: Path) -> None:
         cli, [*args, "--view", "outcome-actions"], work / "trajectory-outcome-actions.json", work
     )
     wheel.require(
-        actions["schema"] == "goppi_trajectory_outcome_actions.v2",
+        actions["schema"] == "goppi_trajectory_outcome_actions.v3",
         "trajectory outcome-actions output contract",
     )
     installed_contract = (
         "import hashlib,json,sys; from importlib.resources import files; "
-        "from underwrite.instrument.ingest.schema import packaged_validator; "
-        "name='goppi_trajectory_outcome_actions.v2'; "
+        "from eosa.instrument.ingest.schema import packaged_validator; "
+        "name='goppi_trajectory_outcome_actions.v3'; "
         "packaged_validator(name).validate(json.load(open(sys.argv[1],encoding='utf-8'))); "
-        "print(hashlib.sha256(files('underwrite').joinpath('_contracts',"
+        "print(hashlib.sha256(files('eosa').joinpath('_contracts',"
         "name+'.schema.json').read_bytes()).hexdigest())"
     )
     checked = wheel.success(
@@ -4572,7 +4552,7 @@ def _trajectory_pilot(cli: Path, work: Path) -> None:
     wheel.require(
         checked.stdout.strip()
         == hashlib.sha256(
-            (wheel.ROOT / "contracts/goppi_trajectory_outcome_actions.v2.schema.json").read_bytes()
+            (wheel.ROOT / "contracts/goppi_trajectory_outcome_actions.v3.schema.json").read_bytes()
         ).hexdigest(),
         "trajectory installed contract differs from authored contract",
     )
@@ -4704,7 +4684,7 @@ def _trajectory_record_pilot(
     )
     analysis = cast(dict[str, object], captured["analysis"])
     storage = cast(dict[str, object], captured["storage"])
-    wheel.require(captured["schema"] == "trajectory_record.v2", "trajectory record contract")
+    wheel.require(captured["schema"] == "trajectory_record.v3", "trajectory record contract")
     wheel.require(analysis["report"] == expected, "trajectory retention changed analysis")
     wheel.require(storage["state"] == "saved", "trajectory retention failed")
     hashes = {
@@ -4721,7 +4701,7 @@ def _trajectory_record_pilot(
         work,
     )
     wheel.require(reopened["analysis"] == analysis, "trajectory reopen changed historical analysis")
-    mcp = cli.with_name("underwrite-mcp")
+    mcp = cli.with_name("eosa-mcp")
     messages: tuple[dict[str, object], ...] = (
         {
             "jsonrpc": "2.0",
@@ -4739,7 +4719,7 @@ def _trajectory_record_pilot(
             "id": 2,
             "method": "tools/call",
             "params": {
-                "name": "underwrite_records_read_trajectory",
+                "name": "eosa_records_read_trajectory",
                 "arguments": {"root": str(store), "id": identifier},
             },
         },
@@ -4788,13 +4768,16 @@ def _trajectory_record_pilot(
     )
     wheel.require(
         selected["structuredContent"]["schema"] == "trajectory_record_read_summary.v1"
-        and selected["structuredContent"]["native_verification_performed_now"] is False,
+        and selected["structuredContent"]["native_verification_performed_now"] is False
+        and "source_format" not in selected["structuredContent"]
+        and "analysis_limitations" not in selected["structuredContent"],
         "MCP retained summary claimed fresh native verification",
     )
+    _trajectory_record_v4_summary_pilot(cli, work, expected)
     wheel.require("trajectory-records" not in str(selected), "MCP retained read leaked store path")
     interpretation = cast(dict[str, object], reopened["verification_interpretation"])
     wheel.require(
-        reopened["schema"] == "trajectory_record_read.v2"
+        reopened["schema"] == "trajectory_record_read.v3"
         and interpretation["state"] == "current_report_only"
         and interpretation["verifier_identity_verified"] is False
         and interpretation["current_native_verification"] == "not_performed",
@@ -4808,8 +4791,8 @@ def _trajectory_record_pilot(
     wheel.require(verification["valid"] is True, "trajectory retained bytes did not verify")
     code = (
         "import hashlib,json,sys; from pathlib import Path; "
-        "from underwrite.service.records import read_record_file; "
-        "from underwrite.instrument.ingest.goppi_trajectory import trajectory_member_limits; "
+        "from eosa.service.records import read_record_file; "
+        "from eosa.instrument.ingest.goppi_trajectory import trajectory_member_limits; "
         "print(json.dumps({name:hashlib.sha256(read_record_file(Path(sys.argv[1]),"
         "sys.argv[2],'source/'+name,max_bytes=limit).data).hexdigest() "
         "for name,limit in trajectory_member_limits().items()}))"
@@ -4820,16 +4803,150 @@ def _trajectory_record_pilot(
     )
 
 
+def _trajectory_record_v4_summary_pilot(
+    cli: Path, work: Path, legacy_review: dict[str, object]
+) -> None:
+    """Installed v4 records validate and retain exact summary source metadata."""
+    v2_source = wheel.ROOT / "fixtures/conformance/goppi-execution-v2/paired-exchange-v2"
+    exchange = work / "trajectory-exchange-v2"
+    exchange.mkdir()
+    for family in ("paired", "trajectory"):
+        shutil.copytree(v2_source / family, exchange / family)
+    verifier = work / "offline-v2-verifier-stub"
+    verifier.write_text(
+        f"#!{cli.parent / 'python'}\n"
+        + (wheel.ROOT / "tests/drivers/goppi_trajectory_verifier_stub.py").read_text(
+            encoding="utf-8"
+        ),
+        encoding="utf-8",
+    )
+    verifier.chmod(0o700)
+    store = work / "trajectory-records-v2"
+    identifier = "trajectory.v2-smoke-001"
+    captured = _cli_json(
+        cli,
+        [
+            "records",
+            "audit-trajectory",
+            "--exchange",
+            str(exchange),
+            "--goppi-executable",
+            str(verifier),
+            "--root",
+            str(store),
+            "--id",
+            identifier,
+        ],
+        work / "trajectory-record-v2.json",
+        work,
+    )
+    wheel.require(
+        captured["schema"] == "trajectory_record.v4"
+        and cast(dict[str, object], captured["source"])["source_format"]
+        == "goppi.paired_run_exchange.execution.v2",
+        "installed v2 trajectory capture lost its exact source format",
+    )
+    summary_path = work / "trajectory-record-read-v2-summary.json"
+    summary = _cli_json(
+        cli,
+        [
+            "records",
+            "read-trajectory",
+            "--root",
+            str(store),
+            "--id",
+            identifier,
+            "--view",
+            "summary",
+        ],
+        summary_path,
+        work,
+    )
+    wheel.require(
+        summary["schema"] == "trajectory_record_read_summary.v2"
+        and summary["record_layout"] == "trajectory-record.v4"
+        and summary["source_format"] == "goppi.paired_run_exchange.execution.v2"
+        and summary["analysis_limitations"] == []
+        and "analysis" not in summary
+        and len(summary_path.read_bytes()) <= 16 * 1024,
+        "installed v4 summary lost source or limitation metadata",
+    )
+    legacy_path = work / "trajectory-review-v3.json"
+    legacy_path.write_text(json.dumps(legacy_review), encoding="utf-8")
+    captured_path = work / "trajectory-record-v2.json"
+    rebind_legacy_report = (
+        "import json,sys; from pathlib import Path; "
+        "from eosa_core.canonical import canonical_bytes,digest_bytes; "
+        "from eosa.instrument.ingest.schema import packaged_validator; "
+        "store=Path(sys.argv[1]); identifier=sys.argv[2]; "
+        "report=json.loads(Path(sys.argv[3]).read_bytes()); "
+        "captured=json.loads(Path(sys.argv[4]).read_bytes()); "
+        "members=captured['source']['source_members']; "
+        "report['input_members']=["
+        "{'path':item['name'],'sha256':item['raw_hash'],'bytes':item['bytes']} "
+        "for item in members]; history=captured['verifier_report_history']; "
+        "fields=('verifier_report_state','verifier_source','verifier_identity_verified',"
+        "'response_snapshot_binding','snapshot_postcheck','content_closure','authenticity',"
+        "'source_authentication_independently_verified',"
+        "'producer_projection_independently_verified'); "
+        "report['trust_scope'].update({field:history[field] for field in fields}); "
+        "packaged_validator(report['schema']).validate(report); "
+        "record=store/'records'/identifier; path=record/'files/analysis/trajectory.json'; "
+        "raw=canonical_bytes(report)+b'\\n'; path.write_bytes(raw); "
+        "manifest_path=record/'manifest.json'; manifest=json.loads(manifest_path.read_bytes()); "
+        "entry=next(item for item in manifest['files'] "
+        "if item['name']=='analysis/trajectory.json'); "
+        "entry.update(bytes=len(raw),sha256=digest_bytes(raw)); "
+        "manifest_path.write_bytes(canonical_bytes(manifest))"
+    )
+    wheel.success(
+        [
+            str(cli.parent / "python"),
+            "-c",
+            rebind_legacy_report,
+            str(store),
+            identifier,
+            str(legacy_path),
+            str(captured_path),
+        ],
+        work,
+    )
+    refused = wheel.command(
+        [
+            str(cli),
+            "records",
+            "read-trajectory",
+            "--root",
+            str(store),
+            "--id",
+            identifier,
+            "--view",
+            "summary",
+            "--json",
+        ],
+        work,
+    )
+    refusal = json.loads(refused.stderr)
+    wheel.require(
+        refused.returncode == EVIDENCE_ERROR_EXIT
+        and refused.stdout == ""
+        and refusal["code"] == "INPUT_BINDING_MISMATCH"
+        and refusal["reason"] == "TRAJECTORY_RECORD_BINDING_MISMATCH"
+        and str(store) not in refused.stderr,
+        "installed v4 summary accepted a rebound v3 review",
+    )
+
+
 def _smoke(dist: Path) -> None:
     core_wheel, app_wheel = wheel.wheels(dist)
     fixtures = wheel.ROOT / "fixtures/examples"
-    with tempfile.TemporaryDirectory(prefix="underwrite-wheel-smoke-") as directory:
+    with tempfile.TemporaryDirectory(prefix="eosa-wheel-smoke-") as directory:
         work = Path(directory).resolve()
         wheel.require(
             not work.is_relative_to(wheel.ROOT), "temporary directory must be outside checkout"
         )
         venv = work / "venv"
-        cli = venv / "bin/underwrite"
+        cli = venv / "bin/eosa"
         wheels = (core_wheel, app_wheel)
         wheel.install_wheels(work, venv, wheels)
         wheel.check_wheel_origins(venv, wheels)
@@ -4839,7 +4956,6 @@ def _smoke(dist: Path) -> None:
         _pin_cli_pilot(cli, work)
         _evidence_pilots(cli, fixtures, work)
         _record_pilots(cli, fixtures, work)
-        _handoff_pilot(cli, work)
         _deepeval_pilot(cli, work)
         _deepeval_flaky_fields_pilot(cli, work)
         _deepeval_trace_pilot(cli, work)
@@ -4847,6 +4963,7 @@ def _smoke(dist: Path) -> None:
         _langfuse_pilot(cli, work)
         _langfuse_cli_pilot(cli, work)
         _langfuse_auto_pilot(cli, work)
+        _authoring_pilot(cli, work)
         _trajectory_pilot(cli, work)
 
         _native_measurement_pilot(cli, fixtures, work)
@@ -4859,7 +4976,7 @@ def _smoke(dist: Path) -> None:
 
         malformed = work / "malformed-bundle.json"
         malformed.write_text(
-            '{"schema_version":"underwrite.evidence-bundle.v1","run_id":"",'
+            '{"schema_version":"eosa.evidence-bundle.v1","run_id":"",'
             '"sources":[],"readings":[],"availability":[]}\n',
             encoding="utf-8",
         )
@@ -4868,7 +4985,7 @@ def _smoke(dist: Path) -> None:
                 str(cli),
                 "ingest",
                 "--format",
-                "underwrite.evidence-bundle",
+                "eosa.evidence-bundle",
                 "--version",
                 "v1",
                 "--file",

@@ -13,21 +13,20 @@ from pathlib import Path
 from typing import Any, Protocol, cast
 
 import pytest
+from eosa_core.canonical import digest_bytes
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
-from underwrite_core.canonical import digest_bytes
 
-from scripts import build_langfuse_compat, build_langfuse_record
-from underwrite.cli.evidence import EvidenceError
-from underwrite.cli.record_capture import saved_record
-from underwrite.cli.record_langfuse import (
+from eosa.cli.evidence import EvidenceError
+from eosa.cli.record_capture import saved_record
+from eosa.cli.record_langfuse import (
     AUTO_RECORD_SCHEMA,
     COMMAND,
     ROW_RECORD_SCHEMA,
     SCORE_SOURCE_RECORD_SCHEMA,
 )
-from underwrite.cli.records import record_error_payload
-from underwrite.instrument.evidence.langfuse_compat import (
+from eosa.cli.records import record_error_payload
+from eosa.instrument.evidence.langfuse_compat import (
     ACCOUNTING_SCHEMA,
     BLOB_READER,
     CLI_READER,
@@ -36,7 +35,8 @@ from underwrite.instrument.evidence.langfuse_compat import (
     account_langfuse_compatible,
     index_langfuse_compatible,
 )
-from underwrite.service.records import RecordError
+from eosa.service.records import RecordError
+from scripts import build_langfuse_compat, build_langfuse_record
 
 ROOT = Path(__file__).resolve().parents[2]
 EXTERNAL = ROOT / "fixtures/golden/external/langfuse"
@@ -111,15 +111,15 @@ def _score_source_report(family: str) -> dict[str, Any]:
     return {"schema": SCORE_SOURCE_SCHEMA, **body}
 
 
-def test_existing_langfuse_contract_bytes_remain_pinned() -> None:
+def test_current_langfuse_contract_bytes_remain_pinned() -> None:
     expected = {
         "langfuse_accounting.v2": (
-            "03054650a8c4ea7eb248fcd606e971100e1d6a4adfde060f3b1db5c45f8159cd"
+            "a0bab4c09af19814e35fa0cc31c4aa74dbbb5f869965ee8a084f1eea2ad3d4f8"
         ),
-        "langfuse_row_index.v2": "45b84cff1e6ceebb51a9b2f2fa344d7c654c3795b7e3cea72a4e5e919d31fc13",
-        "langfuse_record.v2": "797bc599d8434a08b0b4cb48ac825bb82e1bb5f2d30464679b07bbb647c144f6",
+        "langfuse_row_index.v2": "0630aaf6598a856b4945efe7c937d5ea46068bee129e2941fe98942b4c7c8cf8",
+        "langfuse_record.v2": "8eab729867187ddbf242c9e0654d49179206e44315495b30a92af86303ce9f3e",
         "langfuse_row_record.v2": (
-            "c4e2e4611f8d09abdde07bdec03182dd147ae3d9014daad5fae6cef04d07ae82"
+            "2d0dc91694df671f154a9e03406a4abf5f5d543b76a61fa0b4a1057bdfc5ecb5"
         ),
     }
     for name, digest in expected.items():
@@ -238,7 +238,7 @@ def test_generated_packaged_contracts_are_current() -> None:
     ):
         filename = name + ".schema.json"
         authored = ROOT / "contracts" / filename
-        packaged = ROOT / "src/underwrite/_contracts" / filename
+        packaged = ROOT / "src/eosa/_contracts" / filename
         assert packaged.is_symlink()
         assert packaged.readlink() == Path("../../../contracts") / filename
         assert packaged.read_bytes() == authored.read_bytes()

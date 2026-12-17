@@ -21,7 +21,7 @@ not measured model quality. Hashes identify bytes, not independent provenance.
 
 `capture_success.py` and `capture_recovery.py` are formatted copies of the original recipes,
 with identical parsed Python syntax trees.
-Install `deepeval==4.2.8` in a separate tool environment, not Underwrite's runtime.
+Install `deepeval==4.2.8` in a separate tool environment, not eosa's runtime.
 Run either recipe with that environment's Python and a new, existing empty output
 directory. The original process used an allowlisted environment without inherited
 credentials, with task-local home/cache directories and these settings:
@@ -47,11 +47,11 @@ the recipe does not promise byte-identical regeneration.
 ## Review recorded steps
 
 From a checkout advertising `deepeval.test-run|auto|trace-index` in
-`underwrite capabilities --json`, use the current reader without a version flag.
+`eosa capabilities --json`, use the current reader without a version flag.
 The pinned producer context above remains separate from the file's own claims:
 
 ```sh
-uv run --frozen --no-sync underwrite audit-deepeval \
+uv run --frozen --no-sync eosa audit-deepeval \
   fixtures/golden/external/deepeval-4.2.8/traces/recovery.json \
   --view trace-index --json
 ```

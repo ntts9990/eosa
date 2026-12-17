@@ -8,14 +8,14 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from underwrite_core.canonical import canonical_bytes, content_digest, digest_bytes
+from eosa_core.canonical import canonical_bytes, content_digest, digest_bytes
 
-from underwrite.cli import inspect_result
-from underwrite.cli.evidence import EvidenceError
-from underwrite.cli.main import main
-from underwrite.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
+from eosa.cli import inspect_result
+from eosa.cli.evidence import EvidenceError
+from eosa.cli.main import main
+from eosa.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
 
-FIXTURE = Path("fixtures/examples/evidence/common-result-c55.json")
+FIXTURE = Path("fixtures/examples/evidence/common-result-operator-answer.json")
 CANARY = "PRIVATE_CANARY_123"
 ERROR_EXIT = 2
 FIXTURE_SHA256 = "5475c11c8e5ca0d6eb7f2134383fbffa3e47a6b4c96e952354c47a81a6bff16f"
@@ -54,7 +54,7 @@ def _control(raw: bytes) -> tuple[dict[str, int], dict[str, int]]:
     )
 
 
-def test_c55_file_api_cli_and_capability(
+def test_operator_answer_file_api_cli_and_capability(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     path = _selected(tmp_path)
@@ -317,6 +317,33 @@ def test_invariant_refusal_is_finite_and_private(
     assert (error["code"], error["reason"], error["location"]) == (
         "INVALID_INPUT", reason, location
     )
+    if mutation == "count_mismatch":
+        assert error["count_mismatch"] == {
+            "declared_at": "/population/observed_count",
+            "declared": 8,
+            "counted": 7,
+        }
+    else:
+        assert "count_mismatch" not in error
+    packaged_validator("evidence_error.v1").validate(error)  # pyright: ignore[reportUnknownMemberType]
+
+
+def test_schema_failure_keeps_input_chosen_key_and_value_private(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    document = _document()
+    document["items"][0]["PRIVATE_INPUT_KEY"] = "PRIVATE_INPUT_VALUE"
+    path = _selected(tmp_path, document)
+    assert _cli(path) == ERROR_EXIT
+    streams = capsys.readouterr()
+    assert streams.out == ""
+    assert "PRIVATE_INPUT_KEY" not in streams.err
+    assert "PRIVATE_INPUT_VALUE" not in streams.err
+    error = json.loads(streams.err)
+    failure = error["schema_failure"]
+    assert (failure["path"], failure["keyword"]) == ("/items/0", "additionalProperties")
+    assert {"coordinate", "next_action"} <= set(failure["expected"])
+    packaged_validator("evidence_error.v1").validate(error)  # pyright: ignore[reportUnknownMemberType]
 
 
 def test_actions_view_rejects_duplicate_coordinates_before_aggregation(

@@ -8,7 +8,7 @@ from typing import Any, cast
 
 import pytest
 
-from underwrite.instrument.evidence.paired_binary import (
+from eosa.instrument.evidence.paired_binary import (
     PairedBinaryError,
     evaluate_paired_binary,
     evaluate_paired_binary_with_groups,
@@ -93,6 +93,7 @@ def test_complete_primary_cohort_measures_only_declared_binary_pairs() -> None:
     assert accounting["primary_repeat_zero"]["observed_zero"] == THREE_OBSERVED_ZEROES
     assert result["source_claims"]["verified"] is False
     assert result["assumptions"]["verified"] is False
+    assert result["assumptions"]["declared_false"] == []
     assert "observed_reason_examples" not in accounting
     assert "observed_reason_examples_omitted" not in accounting
 
@@ -247,6 +248,54 @@ def test_infra_missing_is_distinct_from_observed_zero() -> None:
     assert result["accounting"]["missing_examples"][0]["source_claim_unverified"] is True
 
 
+def test_abstained_verdict_is_counted_apart_from_verifier_failure() -> None:
+    value = source_input()
+    value["slot_records"][1] = {
+        "case_id": "a",
+        "arm": "candidate",
+        "repeat": 0,
+        "missing_reason": "abstained",
+        "source_reason": "SOURCE_ABSTAINED",
+    }
+    value["slot_records"][2] = {
+        "case_id": "b",
+        "arm": "baseline",
+        "repeat": 0,
+        "missing_reason": "verifier",
+    }
+    result = _evaluate(value, policy())
+    assert result["status"] == "not_measured"
+    assert result["reason"] == "PRIMARY_COHORT_INCOMPLETE"
+    assert result["estimate"]["effect"] is None
+    primary = result["accounting"]["primary_repeat_zero"]
+    assert primary["missing_by_reason"] == {
+        "infra": 0,
+        "verifier": 1,
+        "not_started": 0,
+        "unknown": 0,
+        "abstained": 1,
+    }
+    assert primary["observed_zero"] == PAIRED_COUNT and primary["observed_one"] == 0
+    transitions = result["accounting"]["primary_transitions"]
+    assert transitions["complete_pair_count"] == 0
+    assert transitions["incomplete_pair_count"] == PAIRED_COUNT
+    examples = {
+        (example["case_id"], example["arm"]): example
+        for example in result["accounting"]["missing_examples"]
+    }
+    assert examples[("a", "candidate")]["missing_reason"] == "abstained"
+    assert examples[("a", "candidate")]["source_reason"] == "SOURCE_ABSTAINED"
+    assert examples[("b", "baseline")]["missing_reason"] == "verifier"
+
+
+def test_abstained_slot_cannot_also_carry_an_outcome() -> None:
+    value = source_input()
+    value["slot_records"][0]["missing_reason"] = "abstained"
+    with pytest.raises(PairedBinaryError) as exc:
+        _evaluate(value, policy())
+    assert exc.value.code == "INVALID_INPUT"
+
+
 def test_unreported_primary_slot_is_unknown_not_a_zero() -> None:
     value = source_input()
     value["slot_records"].pop()
@@ -304,7 +353,7 @@ def test_assumptions_false_and_work_limit_remain_nonverdicts() -> None:
     settings = policy()
     settings["assumptions"]["fixed_sample"] = False
     result = _evaluate(source_input(), settings)
-    assert result["reason"] == "ASSUMPTIONS_NOT_DECLARED"
+    assert result["reason"] == "ASSUMPTIONS_DECLARED_FALSE"
     assert result["estimate"]["p_value"] is None
     settings = policy()
     settings["max_work"] = 1
@@ -364,7 +413,7 @@ def test_unmeasured_reasons_precede_work_budget() -> None:
     assert _evaluate(incomplete, settings)["reason"] == "PRIMARY_COHORT_INCOMPLETE"
 
     settings["assumptions"]["fixed_sample"] = False
-    assert _evaluate(source_input(), settings)["reason"] == "ASSUMPTIONS_NOT_DECLARED"
+    assert _evaluate(source_input(), settings)["reason"] == "ASSUMPTIONS_DECLARED_FALSE"
 
 
 def test_slot_array_order_does_not_change_accounting_or_estimate() -> None:
@@ -456,7 +505,38 @@ def test_transition_inventory_and_assumptions_do_not_invent_inference() -> None:
     settings["assumptions"]["independent_units"] = False
     result = _evaluate(source_input(), settings)
     assert result["accounting"]["primary_transitions"] == expected
-    assert result["reason"] == "ASSUMPTIONS_NOT_DECLARED"
+    assert result["reason"] == "ASSUMPTIONS_DECLARED_FALSE"
+
+
+@pytest.mark.parametrize(
+    "false_names",
+    [("independent_units",), ("fixed_sample", "sign_flip_invariance"), ()],
+)
+def test_assumptions_declared_false_are_named_not_reported_as_undeclared(
+    false_names: tuple[str, ...],
+) -> None:
+    settings = policy()
+    for name in false_names:
+        settings["assumptions"][name] = False
+    result = _evaluate(source_input(), settings)
+    assert result["assumptions"]["declared_false"] == sorted(false_names)
+    assert result["assumptions"]["declared"] == {
+        name: name not in false_names for name in settings["assumptions"]
+    }
+    if false_names:
+        assert result["status"] == "not_measured"
+        assert result["reason"] == "ASSUMPTIONS_DECLARED_FALSE"
+        assert result["estimate"]["p_value"] is None
+    else:
+        assert result["status"] == "measured" and result["reason"] is None
+
+
+def test_assumption_omitted_from_policy_is_invalid_input_not_a_report() -> None:
+    settings = policy()
+    del settings["assumptions"]["independent_units"]
+    with pytest.raises(PairedBinaryError) as exc:
+        _evaluate(source_input(), settings)
+    assert exc.value.code == "INVALID_INPUT"
 
 
 @pytest.mark.parametrize("cases", [(), ("a",)])
@@ -615,7 +695,7 @@ def test_invalid_group_binding_is_rejected_before_measurement(
         raise AssertionError("measurement must not run before group binding validation")
 
     monkeypatch.setattr(
-        "underwrite.instrument.evidence.paired_binary._measure",
+        "eosa.instrument.evidence.paired_binary._measure",
         fail_if_called,
     )
     with pytest.raises(PairedBinaryError) as exc:

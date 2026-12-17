@@ -9,12 +9,12 @@ from typing import Any, cast
 
 import pytest
 from _repo_paths import repo_root
-from underwrite_core.canonical import canonical_bytes
+from eosa_core.canonical import canonical_bytes
 
-from underwrite.cli import measure, measurement_flow, record_measure, replay_measure
-from underwrite.cli.main import main
-from underwrite.instrument.ingest.schema import SchemaConfigurationError
-from underwrite.service import records
+from eosa.cli import measure, measurement_flow, record_measure, replay_measure
+from eosa.cli.main import main
+from eosa.instrument.ingest.schema import SchemaConfigurationError
+from eosa.service import records
 
 REFUSAL_EXIT = 2
 

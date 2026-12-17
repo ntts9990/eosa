@@ -7,14 +7,14 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from underwrite_core.canonical import canonical_bytes, digest_bytes
+from eosa_core.canonical import canonical_bytes, digest_bytes
 
-from underwrite.cli import record_capture as storage
-from underwrite.cli import record_langfuse as command
-from underwrite.cli import records as record_cli
-from underwrite.instrument.ingest import langfuse_accounting as adapter
-from underwrite.instrument.ingest.schema import SchemaConfigurationError
-from underwrite.service import records
+from eosa.cli import record_capture as storage
+from eosa.cli import record_langfuse as command
+from eosa.cli import records as record_cli
+from eosa.instrument.ingest import langfuse_accounting as adapter
+from eosa.instrument.ingest.schema import SchemaConfigurationError
+from eosa.service import records
 
 ANALYSIS_ERROR_EXIT = 2
 STORAGE_ERROR_EXIT = 3

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:langfuse_score_source_record.v1",
+  "$id": "urn:eosa:contract:langfuse_score_source_record.v1",
   "title": "langfuse_score_source_record.v1",
   "description": "Declared Langfuse score-source coverage and whole-file private capture outcomes. The complete selected originals are retained, including possible headers and text. Stored-byte verification is not producer authentication or approval. Null published_record means no returned identity, not proven absence.",
   "type": "object",
@@ -569,6 +569,45 @@
         "retryable",
         "exit_code"
       ],
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "schema_failure"
+            ]
+          },
+          "then": {
+            "properties": {
+              "code": {
+                "const": "INVALID_INPUT"
+              },
+              "reason": {
+                "const": "SCHEMA_VALIDATION_FAILED"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "count_mismatch"
+            ]
+          },
+          "then": {
+            "properties": {
+              "code": {
+                "const": "INVALID_INPUT"
+              },
+              "reason": {
+                "const": "RESULT_ITEM_COUNT_MISMATCH"
+              },
+              "location": {
+                "const": "/items"
+              }
+            }
+          }
+        }
+      ],
       "properties": {
         "schema": {
           "const": "evidence_error.v1"
@@ -624,6 +663,162 @@
         },
         "exit_code": {
           "const": 2
+        },
+        "schema_failure": {
+          "description": "Optional, only when reason is SCHEMA_VALIDATION_FAILED. Contract-side facts about the first schema refusal: path is a JSON pointer inside the input document named by location, built only from property names the contract declares and array indices, and cut before any member name the input chose; keyword is the refused JSON Schema keyword; expected, when present, holds only values written in the contract (the keyword's own constraint; for required, the absent required names; for additionalProperties false, the allowed names; for oneOf/anyOf, each alternative's scalar constraints). Expected values are limited to 4096 serialized ASCII JSON bytes; longer values are omitted. Input values, input-chosen names and validator messages are never included.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "path",
+            "keyword"
+          ],
+          "properties": {
+            "path": {
+              "type": "string",
+              "maxLength": 512,
+              "pattern": "^(?:/(?:[A-Za-z_][A-Za-z0-9_.-]*|0|[1-9][0-9]*))*$"
+            },
+            "keyword": {
+              "enum": [
+                "additionalProperties",
+                "anyOf",
+                "const",
+                "contains",
+                "dependentRequired",
+                "enum",
+                "exclusiveMaximum",
+                "exclusiveMinimum",
+                "format",
+                "maxContains",
+                "maxItems",
+                "maxLength",
+                "maxProperties",
+                "maximum",
+                "minContains",
+                "minItems",
+                "minLength",
+                "minProperties",
+                "minimum",
+                "multipleOf",
+                "not",
+                "oneOf",
+                "pattern",
+                "required",
+                "type",
+                "uniqueItems"
+              ]
+            },
+            "expected": {
+              "anyOf": [
+                {
+                  "type": [
+                    "string",
+                    "integer",
+                    "boolean",
+                    "null"
+                  ],
+                  "maxLength": 256
+                },
+                {
+                  "type": "array",
+                  "maxItems": 64,
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": [
+                          "string",
+                          "integer",
+                          "boolean",
+                          "null"
+                        ],
+                        "maxLength": 256
+                      },
+                      {
+                        "type": "object",
+                        "minProperties": 1,
+                        "maxProperties": 20,
+                        "propertyNames": {
+                          "enum": [
+                            "const",
+                            "enum",
+                            "exclusiveMaximum",
+                            "exclusiveMinimum",
+                            "format",
+                            "maxContains",
+                            "maxItems",
+                            "maxLength",
+                            "maxProperties",
+                            "maximum",
+                            "minContains",
+                            "minItems",
+                            "minLength",
+                            "minProperties",
+                            "minimum",
+                            "multipleOf",
+                            "pattern",
+                            "required",
+                            "type",
+                            "uniqueItems"
+                          ]
+                        },
+                        "additionalProperties": {
+                          "anyOf": [
+                            {
+                              "type": [
+                                "string",
+                                "integer",
+                                "boolean",
+                                "null"
+                              ],
+                              "maxLength": 256
+                            },
+                            {
+                              "type": "array",
+                              "maxItems": 64,
+                              "items": {
+                                "type": [
+                                  "string",
+                                  "integer",
+                                  "boolean",
+                                  "null"
+                                ],
+                                "maxLength": 256
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "count_mismatch": {
+          "description": "Optional, only for a declared-count invariant failure such as RESULT_ITEM_COUNT_MISMATCH. declared is the count stated at declared_at (a JSON pointer in the same input document); counted is the number of members found at location.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "declared_at",
+            "declared",
+            "counted"
+          ],
+          "properties": {
+            "declared_at": {
+              "type": "string",
+              "maxLength": 512,
+              "pattern": "^(?:/(?:[A-Za-z_][A-Za-z0-9_.-]*|0|[1-9][0-9]*))*$"
+            },
+            "declared": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "counted": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
         }
       }
     },

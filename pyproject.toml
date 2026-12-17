@@ -1,31 +1,31 @@
 [project]
-name = "underwrite"
-version = "0.2.0"
+name = "eosa"
+version = "0.0.4"
 description = "Review local agent eval files: findings, missing evidence, and next checks"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 dependencies = [
-    "underwrite-core>=0.1.0,<0.2",
+    "eosa-core>=0.0.4,<0.0.5",
     "jsonschema>=4.26.0",
-    "pyyaml>=6.0.3",
+    "pyyaml>=6.0.5",
 ]
 
 [project.urls]
-Repository = "https://github.com/ntts9990/underwrite"
-Issues = "https://github.com/ntts9990/underwrite/issues"
+Repository = "https://github.com/ntts9990/eosa"
+Issues = "https://github.com/ntts9990/eosa/issues"
 
 [project.scripts]
-underwrite = "underwrite.cli.main:main"
-underwrite-mcp = "underwrite.agent_surface.server:main"
+eosa = "eosa.cli.main:main"
+eosa-mcp = "eosa.agent_surface.server:main"
 
 [build-system]
-requires = ["uv_build>=0.11,<0.12"]
+requires = ["uv_build==0.12.5"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]
-module-name = "underwrite"
+module-name = "eosa"
 module-root = "src"
 source-include = [
     "contracts/cross_artifact_correspondence.v1.schema.json",
@@ -34,17 +34,25 @@ source-include = [
     "contracts/cross_artifact_review.v1.schema.json",
     "contracts/cross_artifact_review_summary.v1.schema.json",
     "contracts/cross_artifact_record.v1.schema.json",
+    "contracts/goppi_authoring_review.v1.schema.json",
     "contracts/goppi_trajectory_review.v1.schema.json",
     "contracts/goppi_trajectory_review.v2.schema.json",
+    "contracts/goppi_trajectory_review.v3.schema.json",
     "contracts/goppi_trajectory_outcome_actions.v1.schema.json",
-    "contracts/goppi_trajectory_outcome_actions.v2.schema.json",
+    "contracts/goppi_trajectory_outcome_actions.v3.schema.json",
     "contracts/goppi_trajectory_verifier_response.v1.schema.json",
     "contracts/goppi_trajectory_verifier_response.v2.schema.json",
+    "contracts/goppi_trajectory_review.v4.schema.json",
+    "contracts/goppi_trajectory_outcome_actions.v4.schema.json",
+    "contracts/goppi_trajectory_verifier_response.v3.schema.json",
+    "contracts/trajectory_record.v4.schema.json",
+    "contracts/trajectory_record_read.v4.schema.json",
     "contracts/trajectory_record.v1.schema.json",
-    "contracts/trajectory_record.v2.schema.json",
+    "contracts/trajectory_record.v3.schema.json",
     "contracts/trajectory_record_read.v1.schema.json",
-    "contracts/trajectory_record_read.v2.schema.json",
+    "contracts/trajectory_record_read.v3.schema.json",
     "contracts/trajectory_record_read_summary.v1.schema.json",
+    "contracts/trajectory_record_read_summary.v2.schema.json",
     "contracts/trajectory_verification_history.v1.schema.json",
     "contracts/trajectory_verification_history.v2.schema.json",
     "contracts/evidence_result.v1.schema.json",
@@ -102,7 +110,6 @@ source-include = [
     "contracts/paired_review_context.v1.schema.json",
     "contracts/paired_review.v1.schema.json",
     "contracts/paired_review_summary.v1.schema.json",
-    "contracts/paired_handoff_review.v1.schema.json",
     "contracts/record_spec.v1.schema.json",
     "contracts/result_record.v1.schema.json",
     "contracts/record_view.v1.schema.json",
@@ -122,10 +129,10 @@ source-include = [
 ]
 
 [tool.uv.workspace]
-members = ["packages/underwrite-core"]
+members = ["packages/eosa-core"]
 
 [tool.uv.sources]
-underwrite-core = { workspace = true }
+eosa-core = { workspace = true }
 
 [dependency-groups]
 dev = [
@@ -139,7 +146,7 @@ dev = [
     "readme-renderer[md]==46.0",
 ]
 pure = [
-    "underwrite-core",
+    "eosa-core",
     "pytest",
     "hypothesis",
 ]
@@ -164,26 +171,26 @@ typeCheckingMode = "strict"
 pythonVersion = "3.12"
 include = [
     "src",
-    "packages/underwrite-core/src",
-    "packages/underwrite-core/tests",
-    "packages/underwrite-core/build",
+    "packages/eosa-core/src",
+    "packages/eosa-core/tests",
+    "packages/eosa-core/build",
     "tests",
     "scripts",
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["tests", "packages/underwrite-core/tests"]
+testpaths = ["tests", "packages/eosa-core/tests"]
 pythonpath = ["tests", "src"]
 
 [tool.deptry]
 known_first_party = [
-    "underwrite", "underwrite_core", "_schema_compose", "_record_schema", "_wheel_smoke",
+    "eosa", "eosa_core", "_schema_compose", "_record_schema", "_wheel_smoke",
     "build_deepeval_accounting", "build_deepeval_trace_index", "build_langfuse_record",
     "build_langfuse_accounting", "build_langfuse_cli_accounting",
     "build_deepeval_bound_record",
     "build_deepeval_metric_bindings",
 ]
-# The workspace distribution imports as underwrite_core.
-package_module_name_map = { "underwrite-core" = ["underwrite_core"] }
+# The workspace distribution imports as eosa_core.
+package_module_name_map = { "eosa-core" = ["eosa_core"] }
 # Producer capture recipes run only in isolated SDK environments.
 extend_exclude = ["packages/.*/tests", "fixtures/golden", "fixtures/examples/deepeval-auto-4.3.1"]

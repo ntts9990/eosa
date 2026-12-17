@@ -12,8 +12,8 @@ import pytest
 from _repo_paths import repo_root
 from jsonschema import Draft202012Validator
 
-from underwrite.cli import capabilities, main
-from underwrite.instrument.ingest.formats import external_codecs, native_codecs, trusted_codecs
+from eosa.cli import capabilities, main
+from eosa.instrument.ingest.formats import external_codecs, native_codecs, trusted_codecs
 
 ROOT = repo_root(Path(__file__).resolve())
 ERROR_EXIT = 2
@@ -24,7 +24,7 @@ class Validator(Protocol):
 
 
 def _validator(name: str) -> Validator:
-    resource = files("underwrite").joinpath("_contracts", f"{name}.schema.json")
+    resource = files("eosa").joinpath("_contracts", f"{name}.schema.json")
     schema = json.loads(resource.read_bytes())
     Draft202012Validator.check_schema(schema)
     return cast("Validator", Draft202012Validator(schema))
@@ -103,20 +103,6 @@ def test_ingest_capabilities_include_body_transport_locator_clause(
     assert all(row["required_inputs"] == required for row in catalog["codecs"])
 
 
-def test_handoff_record_profile_advertises_paired_record_options(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    assert main.main(["capabilities", "--json"]) == 0
-    catalog = json.loads(capsys.readouterr().out)
-    command = next(item for item in catalog["commands"] if item["command"] == "review-handoff")
-    profiles = {item["name"]: item for item in command["profiles"]}
-    base = profiles["goppi.p7_regrade_consumer_handoff.v1"]
-    stored = profiles["goppi.p7_regrade_consumer_handoff.v1|record"]
-    assert base["required_inputs"] == ["handoff"]
-    assert stored["required_inputs"] == ["handoff", "record_root", "record_id"]
-    assert stored["output_schemas"] == base["output_schemas"] == ["paired_handoff_review.v1"]
-
-
 def test_outcome_actions_profile_advertises_direct_view_only(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -129,9 +115,9 @@ def test_outcome_actions_profile_advertises_direct_view_only(
         if profile["name"] == "goppi-paired-trajectory-v1|outcome-actions"
     )
     assert selected["required_inputs"] == ["exchange", "view"]
-    assert selected["output_schemas"] == ["goppi_trajectory_outcome_actions.v2"]
+    assert selected["output_schemas"] == ["goppi_trajectory_outcome_actions.v3"]
     assert all(
-        "goppi_trajectory_outcome_actions.v2" not in profile["output_schemas"]
+        "goppi_trajectory_outcome_actions.v3" not in profile["output_schemas"]
         for profile in records["profiles"]
     )
 
@@ -462,7 +448,7 @@ def test_every_declared_input_and_output_schema_has_an_authored_contract() -> No
     }
     packaged = {
         resource.name.removesuffix(".schema.json")
-        for resource in files("underwrite").joinpath("_contracts").iterdir()
+        for resource in files("eosa").joinpath("_contracts").iterdir()
         if resource.name.endswith(".schema.json")
     }
     authored = {

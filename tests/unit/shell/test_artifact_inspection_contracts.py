@@ -12,7 +12,7 @@ from jsonschema.exceptions import ValidationError
 
 ROOT = Path(__file__).resolve().parents[3]
 # The packaged path, so a contract dropped from the package fails here too.
-PACKAGED = ROOT / "src/underwrite/_contracts"
+PACKAGED = ROOT / "src/eosa/_contracts"
 HASH = "sha256:" + "a" * 64
 LIMITATIONS = [
     "SOURCE_CLAIMS_UNVERIFIED",
@@ -33,7 +33,7 @@ def report() -> dict[str, Any]:
         "schema": "artifact_inspection.v1",
         "manifest_hash": HASH,
         "raw_hash": HASH,
-        "source": {"format": "underwrite.evidence-bundle", "format_version": "v1"},
+        "source": {"format": "eosa.evidence-bundle", "format_version": "v1"},
         "observation": {"kind": "eval_run", "digest": HASH},
         "projection": "created",
         "expected_hash_check": "not_supplied",
@@ -153,7 +153,7 @@ def manifest() -> dict[str, Any]:
     return {
         "schema": "artifact_case.v1",
         "artifact": {"path": "data/input.json"},
-        "source": {"format": "underwrite.evidence-bundle", "format_version": "v1"},
+        "source": {"format": "eosa.evidence-bundle", "format_version": "v1"},
     }
 
 

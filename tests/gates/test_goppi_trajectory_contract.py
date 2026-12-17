@@ -6,26 +6,59 @@ import copy
 import hashlib
 import importlib.util
 import json
+import os
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
 from jsonschema import ValidationError
 
-from underwrite.cli.local_json import Validator
-from underwrite.instrument.evidence.goppi_trajectory import (
+from eosa.cli.local_json import Validator
+from eosa.instrument.evidence.goppi_trajectory import (
+    AVAILABILITIES,
     MEMBERS,
-    OUTCOME_ACTIONS_SCHEMA_V2,
+    OUTCOME_ACTIONS_SCHEMA_V3,
     RESULT_SCHEMA,
     RESULT_SCHEMA_V2,
+    RESULT_SCHEMA_V3,
+    RESULT_SCHEMA_V4,
     analyze_goppi_trajectory,
+    review_goppi_trajectory,
 )
-from underwrite.instrument.ingest.schema import packaged_validator
+from eosa.instrument.ingest.schema import packaged_validator
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "fixtures/conformance/goppi-trajectory/exchange"
+FIXTURE_V2 = ROOT / "fixtures/conformance/goppi-execution-v2/paired-exchange-v2"
+EXPECTED_V2_MEMBER_COUNT = 39
+
+
+def test_execution_v2_candidate_and_published_pins_remain_separate() -> None:
+    root = FIXTURE_V2.parent
+    published = (root / "pins-v0.0.3.json").read_bytes()
+    assert hashlib.sha256(published).hexdigest() == (
+        "266bb8371316a798749af299b740e3b44ad3cc909e393ab6f4ff619cbd485163"
+    )
+    assert json.loads(published)["goppi_tarball_sha256"] == (
+        "e5536001be3aa65167816e9bc94a770c0b1bb999b0a6da472e4070d664fcc6cd"
+    )
+
+    current = json.loads((root / "pins.json").read_bytes())
+    assert current["goppi_tarball_sha256"] == (
+        "b997b717893b83832f2a8f35ad05d28c7dd521e9759747edc1625f321dd2ddad"
+    )
+    assert current["producer"]["source_commit"] == (
+        "87f2b17d51e3e616e92ea1c881d1268786e99f06"
+    )
+    assert len(current["members"]) == EXPECTED_V2_MEMBER_COUNT
+    for name, expected in current["members"].items():
+        member = root / name
+        raw = member.read_bytes()
+        assert len(raw) == expected["bytes"], name
+        assert "sha256:" + hashlib.sha256(raw).hexdigest() == expected["sha256"], name
 
 
 @pytest.fixture
@@ -105,9 +138,26 @@ def test_schema_is_generated_from_policy_vocabulary(monkeypatch: pytest.MonkeyPa
     assert module.build(version=2) == json.loads(
         (ROOT / "contracts" / f"{RESULT_SCHEMA_V2}.schema.json").read_bytes()
     )
-    assert module.build(outcome_actions=True, version=2) == json.loads(
-        (ROOT / "contracts" / f"{OUTCOME_ACTIONS_SCHEMA_V2}.schema.json").read_bytes()
+    for outcome_actions, schema in ((False, RESULT_SCHEMA_V3), (True, OUTCOME_ACTIONS_SCHEMA_V3)):
+        assert module.build(outcome_actions=outcome_actions, version=3) == json.loads(
+            (ROOT / "contracts" / f"{schema}.schema.json").read_bytes()
+        )
+    for outcome_actions, schema in (
+        (False, RESULT_SCHEMA_V4),
+        (True, "goppi_trajectory_outcome_actions.v4"),
+    ):
+        assert module.build(outcome_actions=outcome_actions, version=4) == json.loads(
+            (ROOT / "contracts" / f"{schema}.schema.json").read_bytes()
+        )
+    assert module.build_verifier_response_v3() == json.loads(
+        (ROOT / "contracts/goppi_trajectory_verifier_response.v3.schema.json").read_bytes()
     )
+    # The direct-only v2 outcome-actions output has no remaining writer or reader.
+    with pytest.raises(ValueError, match="UNSUPPORTED_GOPPI_TRAJECTORY_CONTRACT_VERSION"):
+        module.build(outcome_actions=True, version=2)
+    retired = "goppi_trajectory_outcome_actions.v2.schema.json"
+    assert not os.path.lexists(ROOT / "contracts" / retired)
+    assert not os.path.lexists(ROOT / "src/eosa/_contracts" / retired)
 
 
 def test_goppi_trajectory_contracts_are_current() -> None:
@@ -143,24 +193,233 @@ def test_context_missing_and_unavailable_outcome_variants(report: dict[str, Any]
 def test_v1_schema_bytes_remain_pinned() -> None:
     raw = (ROOT / "contracts" / f"{RESULT_SCHEMA}.schema.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "946bbf749acb448899bca0a5438ffc67c69c835a702cd60d38d79c9ae8a80775"
+        "cfa8a8dae6c656fd0d8914b1a146663bc989552ff017b1212d47ad4b97742f93"
     )
     actions_raw = (
         ROOT / "contracts" / "goppi_trajectory_outcome_actions.v1.schema.json"
     ).read_bytes()
     assert hashlib.sha256(actions_raw).hexdigest() == (
-        "c3ff3787340fc4cc2c8fb1c6709831375431ff1acb3f70ff10618cf50469af5c"
+        "ffa204cf3dd455bbaaeda1f589868b3f574a91ad438ecf3aebf5b794b7ba232b"
     )
+
+
+def test_execution_v2_result_uses_v4_and_preserves_self_reported_limits() -> None:
+    execution = json.loads((FIXTURE_V2 / "paired/execution.json").read_bytes())
+    rows = tuple(
+        json.loads(line) for line in (FIXTURE_V2 / "paired/rows.jsonl").read_text().splitlines()
+    )
+    trajectory = json.loads((FIXTURE_V2 / "trajectory/trajectory.json").read_bytes())
+    identities = {
+        path: (
+            "sha256:" + hashlib.sha256((FIXTURE_V2 / path).read_bytes()).hexdigest(),
+            (FIXTURE_V2 / path).stat().st_size,
+        )
+        for path in MEMBERS
+    }
+    result = cast(
+        dict[str, Any], analyze_goppi_trajectory(execution, rows, trajectory, identities)
+    )
+    cast(Validator, packaged_validator(RESULT_SCHEMA_V4)).validate(result)
+    assert result["schema"] == "goppi_trajectory_review.v4"
+    assert result["producer_declarations"]["builds"]["export"]["dir_hash"] == (
+        "4700ec2d5679e5454bf7eaa5eb59429cc0ff452e736f4828bbc91695c64df7d4"
+    )
+    assert result["producer_declarations"]["builds"]["independently_verified"] is False
+    assert next(stage for stage in result["stages"] if stage["stage"] == "held_in")[
+        "classification"
+    ] == "indeterminate"
+    not_run = next(stage for stage in result["stages"] if stage["stage"] == "held_out")
+    assert not_run["execution_status"] == "not_run"
+    assert not_run["stage_run_id"] is None
+    assert not_run["verdict_state"] == "not_measured"
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        "missing_intervention",
+        "wrong_intervention_field",
+        "unknown_intervention_state",
+        "unrecognized_held_constant",
+        "duplicate_held_constant",
+    ],
+)
+def test_v4_schema_binds_intervention_and_held_constant_claims(mutation: str) -> None:
+    execution = json.loads((FIXTURE_V2 / "paired/execution.json").read_bytes())
+    rows = tuple(
+        json.loads(line) for line in (FIXTURE_V2 / "paired/rows.jsonl").read_text().splitlines()
+    )
+    trajectory = json.loads((FIXTURE_V2 / "trajectory/trajectory.json").read_bytes())
+    identities = {
+        path: (
+            "sha256:" + hashlib.sha256((FIXTURE_V2 / path).read_bytes()).hexdigest(),
+            (FIXTURE_V2 / path).stat().st_size,
+        )
+        for path in MEMBERS
+    }
+    report = cast(
+        dict[str, Any], analyze_goppi_trajectory(execution, rows, trajectory, identities)
+    )
+    validator = cast(Validator, packaged_validator(RESULT_SCHEMA_V4))
+    comparison = report["comparisons"][0]["comparability"]
+    if mutation == "missing_intervention":
+        comparison.pop("intervention")
+    elif mutation == "wrong_intervention_field":
+        comparison["intervention"]["field"] = "context.runner_model"
+    elif mutation == "unknown_intervention_state":
+        comparison["intervention"]["state"] = "maybe"
+    elif mutation == "unrecognized_held_constant":
+        comparison["held_constant"].append("context.harness_identity_digest")
+    else:
+        comparison["held_constant"].append(comparison["held_constant"][0])
+    with pytest.raises(ValidationError):
+        validator.validate(report)
+
+
+def test_execution_v2_unavailable_build_result_validates_against_v4_schema() -> None:
+    execution = json.loads((FIXTURE_V2 / "paired/execution.json").read_bytes())
+    rows = tuple(
+        json.loads(line) for line in (FIXTURE_V2 / "paired/rows.jsonl").read_text().splitlines()
+    )
+    trajectory = json.loads((FIXTURE_V2 / "trajectory/trajectory.json").read_bytes())
+    identities = {
+        path: (
+            "sha256:" + hashlib.sha256((FIXTURE_V2 / path).read_bytes()).hexdigest(),
+            (FIXTURE_V2 / path).stat().st_size,
+        )
+        for path in MEMBERS
+    }
+    execution["export_build"].update(
+        build_digest=None,
+        build_digest_unavailable_reason="package_unverifiable",
+    )
+    execution["stages"][0]["stage_build"] = {
+        "record_state": "not_recorded",
+        "package_name": None,
+        "package_version": None,
+        "build_digest": None,
+        "build_digest_unavailable_reason": None,
+        "identity_assurance": None,
+    }
+
+    report = cast(
+        dict[str, Any], analyze_goppi_trajectory(execution, rows, trajectory, identities)
+    )
+    cast(Validator, packaged_validator(RESULT_SCHEMA_V4)).validate(report)
+    builds = report["producer_declarations"]["builds"]
+    assert builds["export"]["state"] == "not_measured"
+    assert builds["export"]["unavailable_reason"] == "package_unverifiable"
+    assert builds["stages"][0]["record"]["state"] == "not_measured"
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        "evaluated_run_id",
+        "closed_run_id",
+        "not_run_run_id",
+        "not_run_build",
+        "build_missing",
+        "build_duplicate",
+        "build_mismatch",
+    ],
+)
+def test_v4_schema_binds_stage_ids_and_builds_to_execution_status(mutation: str) -> None:
+    execution = json.loads((FIXTURE_V2 / "paired/execution.json").read_bytes())
+    rows = tuple(
+        json.loads(line) for line in (FIXTURE_V2 / "paired/rows.jsonl").read_text().splitlines()
+    )
+    trajectory = json.loads((FIXTURE_V2 / "trajectory/trajectory.json").read_bytes())
+    identities = {
+        path: (
+            "sha256:" + hashlib.sha256((FIXTURE_V2 / path).read_bytes()).hexdigest(),
+            (FIXTURE_V2 / path).stat().st_size,
+        )
+        for path in MEMBERS
+    }
+    report = cast(
+        dict[str, Any], analyze_goppi_trajectory(execution, rows, trajectory, identities)
+    )
+    validator = cast(Validator, packaged_validator(RESULT_SCHEMA_V4))
+    if mutation == "evaluated_run_id":
+        next(stage for stage in report["stages"] if stage["execution_status"] == "evaluated")[
+            "stage_run_id"
+        ] = None
+    elif mutation == "closed_run_id":
+        next(stage for stage in report["stages"] if stage["execution_status"] == "closed")[
+            "stage_run_id"
+        ] = None
+    elif mutation == "not_run_run_id":
+        next(stage for stage in report["stages"] if stage["execution_status"] == "not_run")[
+            "stage_run_id"
+        ] = "sha256:" + "a" * 64
+    elif mutation == "not_run_build":
+        next(
+            item
+            for item in report["producer_declarations"]["builds"]["stages"]
+            if item["execution_status"] == "not_run"
+        )["record"] = {
+            "state": "not_measured",
+            "record_state": "not_recorded",
+            "package_name": None,
+            "package_version": None,
+            "identity_assurance": None,
+            "dir_hash": None,
+            "unavailable_reason": None,
+        }
+    elif mutation == "build_missing":
+        report["producer_declarations"]["builds"]["stages"].pop()
+    elif mutation == "build_duplicate":
+        builds = report["producer_declarations"]["builds"]["stages"]
+        builds[-1] = copy.deepcopy(builds[0])
+    else:
+        next(
+            item
+            for item in report["producer_declarations"]["builds"]["stages"]
+            if item["stage"] == "held_in"
+        )["execution_status"] = "evaluated"
+    with pytest.raises(ValidationError):
+        validator.validate(report)
+
+
+@pytest.mark.parametrize(
+    "mutation", ["runner_profile", "runner_default_level", "synthetic_split_limit"]
+)
+def test_v4_schema_binds_runner_and_split_declaration_conditions(mutation: str) -> None:
+    execution = json.loads((FIXTURE_V2 / "paired/execution.json").read_bytes())
+    rows = tuple(
+        json.loads(line) for line in (FIXTURE_V2 / "paired/rows.jsonl").read_text().splitlines()
+    )
+    trajectory = json.loads((FIXTURE_V2 / "trajectory/trajectory.json").read_bytes())
+    identities = {
+        path: (
+            "sha256:" + hashlib.sha256((FIXTURE_V2 / path).read_bytes()).hexdigest(),
+            (FIXTURE_V2 / path).stat().st_size,
+        )
+        for path in MEMBERS
+    }
+    report = cast(
+        dict[str, Any], analyze_goppi_trajectory(execution, rows, trajectory, identities)
+    )
+    validator = cast(Validator, packaged_validator(RESULT_SCHEMA_V4))
+    if mutation == "runner_profile":
+        report["producer_declarations"]["runner"]["profile"] = "pi_1_3_0"
+    elif mutation == "runner_default_level":
+        report["producer_declarations"]["runner"]["thinking_level_source"] = "runner_default"
+        report["producer_declarations"]["runner"]["thinking_level"] = "low"
+    else:
+        report["producer_declarations"]["split"]["limitations"] = []
+    with pytest.raises(ValidationError):
+        validator.validate(report)
 
 
 def _v2_report(
     report: dict[str, Any],
     *,
-    outcome_actions: bool = False,
     accepted_source: str | None = None,
 ) -> dict[str, Any]:
     result = copy.deepcopy(report)
-    result["schema"] = OUTCOME_ACTIONS_SCHEMA_V2 if outcome_actions else RESULT_SCHEMA_V2
+    result["schema"] = RESULT_SCHEMA_V2
     binding = result["trust_scope"]["outcome_harness_binding"]
     if accepted_source is None:
         result["trust_scope"] = {
@@ -249,7 +508,7 @@ def test_v2_review_schema_rejects_claims_when_report_not_performed(
 
 @pytest.fixture
 def action_report(report: dict[str, Any]) -> dict[str, Any]:
-    from underwrite.instrument.evidence.goppi_trajectory import analyze_goppi_trajectory_actions
+    from eosa.instrument.evidence.goppi_trajectory import analyze_goppi_trajectory_actions
 
     return analyze_goppi_trajectory_actions(
         json.loads((FIXTURE / "paired/execution.json").read_bytes()),
@@ -264,11 +523,11 @@ def action_report(report: dict[str, Any]) -> dict[str, Any]:
 def test_outcome_actions_schema_accepts_pure_result_and_matches_packaged_asset(
     action_report: dict[str, Any],
 ) -> None:
-    from underwrite.instrument.evidence.goppi_trajectory import OUTCOME_ACTIONS_SCHEMA
+    from eosa.instrument.evidence.goppi_trajectory import OUTCOME_ACTIONS_SCHEMA
 
     authored = (ROOT / "contracts" / f"{OUTCOME_ACTIONS_SCHEMA}.schema.json").read_bytes()
     packaged = (
-        ROOT / "src/underwrite/_contracts" / f"{OUTCOME_ACTIONS_SCHEMA}.schema.json"
+        ROOT / "src/eosa/_contracts" / f"{OUTCOME_ACTIONS_SCHEMA}.schema.json"
     ).read_bytes()
     assert authored == packaged
     validator = cast(Validator, packaged_validator(OUTCOME_ACTIONS_SCHEMA))
@@ -282,34 +541,13 @@ def test_outcome_actions_schema_accepts_pure_result_and_matches_packaged_asset(
 
 
 @pytest.mark.parametrize(
-    "accepted_source",
-    [None, "caller_supplied_python_port", "operator_configured_executable"],
-)
-def test_v2_outcome_actions_schema_accepts_declared_trust_states(
-    action_report: dict[str, Any], accepted_source: str | None
-) -> None:
-    authored = (ROOT / "contracts" / f"{OUTCOME_ACTIONS_SCHEMA_V2}.schema.json").read_bytes()
-    packaged = (
-        ROOT / "src/underwrite/_contracts" / f"{OUTCOME_ACTIONS_SCHEMA_V2}.schema.json"
-    ).read_bytes()
-    assert authored == packaged
-    cast(Validator, packaged_validator(OUTCOME_ACTIONS_SCHEMA_V2)).validate(
-        _v2_report(
-            action_report,
-            outcome_actions=True,
-            accepted_source=accepted_source,
-        )
-    )
-
-
-@pytest.mark.parametrize(
     "mutation",
     ["owner", "command", "authorization", "scope_size", "kind", "extra"],
 )
 def test_outcome_actions_schema_refuses_task_masquerades(
     action_report: dict[str, Any], mutation: str
 ) -> None:
-    from underwrite.instrument.evidence.goppi_trajectory import OUTCOME_ACTIONS_SCHEMA
+    from eosa.instrument.evidence.goppi_trajectory import OUTCOME_ACTIONS_SCHEMA
 
     task = next(
         item for item in action_report["next_verification_tasks"]
@@ -329,3 +567,322 @@ def test_outcome_actions_schema_refuses_task_masquerades(
         action_report["fabricated"] = True
     with pytest.raises(ValidationError):
         cast(Validator, packaged_validator(OUTCOME_ACTIONS_SCHEMA)).validate(action_report)
+
+
+STOPPED_LIMIT = "stopped_cycle_absent_stages_may_be_unrecorded"
+STOP_REASON_LIMIT = "stopped_cycle_stop_reason_not_exported"
+DIGEST_ONLY_LIMIT = "evaluated_stage_verdicts_are_digest_only"
+STOPPED_TASK = "obtain_stopped_cycle_stage_record"
+VERDICT_TASK = "obtain_evaluated_stage_verdict"
+ACCEPTED_TRUST = {
+    "verifier_report_state": "report_accepted",
+    "verifier_source": "operator_configured_executable",
+    "verifier_identity_verified": False,
+    "response_snapshot_binding": "selected_fields_matched",
+    "snapshot_postcheck": "unchanged",
+    "content_closure": "verifier_reported_valid",
+    "authenticity": "verifier_reported_content_digest_only",
+}
+
+
+def _current(shape: str = "recorded", *, outcome_actions: bool = False) -> dict[str, Any]:
+    """Run the pure owner on consistent fixture variants; never hand-assemble a report."""
+    execution = json.loads((FIXTURE / "paired/execution.json").read_bytes())
+    rows = tuple(
+        json.loads(line) for line in (FIXTURE / "paired/rows.jsonl").read_text().splitlines()
+    )
+    trajectory = json.loads((FIXTURE / "trajectory/trajectory.json").read_bytes())
+    if shape in {"stopped_before_held_out", "completed_without_held_out"}:
+        execution["stages"] = [s for s in execution["stages"] if s["stage"] != "held_out"]
+        rows = tuple(row for row in rows if row["stage"] != "held_out")
+        trajectory["units"] = [u for u in trajectory["units"] if u["unit"]["stage"] != "held_out"]
+        trajectory["availability_counts"].update(retained=len(rows), total=len(rows))
+        if shape == "completed_without_held_out":
+            execution["source"]["cycle_status"] = "completed"
+    elif shape == "closed_same_batch":
+        execution["stages"] = [execution["stages"][0]]
+        execution["stages"][0].update(
+            execution_status="closed",
+            exported_row_count=0,
+            reason_code="budget_stop",
+            classification="indeterminate",
+        )
+        execution["claims"]["outcome_harness_binding"] = "not_applicable_no_evaluated_stages"
+        rows = ()
+        trajectory.update(
+            units=[],
+            closed_stages=["same_batch"],
+            availability_counts=dict.fromkeys((*AVAILABILITIES, "total"), 0),
+        )
+    return cast(
+        dict[str, Any],
+        review_goppi_trajectory(
+            execution,
+            rows,
+            trajectory,
+            {
+                p: (
+                    "sha256:" + hashlib.sha256((FIXTURE / p).read_bytes()).hexdigest(),
+                    (FIXTURE / p).stat().st_size,
+                )
+                for p in MEMBERS
+            },
+            outcome_actions=outcome_actions,
+        ),
+    )
+
+
+def _v3_validator(outcome_actions: bool = False) -> Validator:
+    return cast(
+        Validator,
+        packaged_validator(OUTCOME_ACTIONS_SCHEMA_V3 if outcome_actions else RESULT_SCHEMA_V3),
+    )
+
+
+SHAPES = ("recorded", "stopped_before_held_out", "completed_without_held_out", "closed_same_batch")
+
+
+@pytest.mark.parametrize("shape", SHAPES)
+@pytest.mark.parametrize("outcome_actions", [False, True])
+@pytest.mark.parametrize("accepted", [False, True])
+def test_v3_contracts_accept_pure_and_report_accepted_results(
+    shape: str, outcome_actions: bool, accepted: bool
+) -> None:
+    name = OUTCOME_ACTIONS_SCHEMA_V3 if outcome_actions else RESULT_SCHEMA_V3
+    authored = (ROOT / "contracts" / f"{name}.schema.json").read_bytes()
+    assert authored == (ROOT / "src/eosa/_contracts" / f"{name}.schema.json").read_bytes()
+    report = _current(shape, outcome_actions=outcome_actions)
+    if accepted:
+        report["trust_scope"].update(ACCEPTED_TRUST)
+    _v3_validator(outcome_actions).validate(report)
+
+
+def _cycle_task(report: dict[str, Any], kind: str) -> dict[str, Any]:
+    return next(item for item in report["next_verification_tasks"] if item["kind"] == kind)
+
+
+def _drop_task(report: dict[str, Any], kind: str) -> None:
+    report["next_verification_tasks"] = [
+        item for item in report["next_verification_tasks"] if item["kind"] != kind
+    ]
+
+
+def _hide_absent_stage(report: dict[str, Any]) -> None:
+    report["cycle"]["stages_absent_from_export"] = []
+    report["interpretation_limits"].remove(STOPPED_LIMIT)
+    _drop_task(report, STOPPED_TASK)
+
+
+def _complete_with_stop_claims(report: dict[str, Any]) -> None:
+    report["cycle"]["status"] = "completed"
+    report["interpretation_limits"].remove(STOPPED_LIMIT)
+    report["interpretation_limits"].remove(STOP_REASON_LIMIT)
+
+
+def _stop_task_names(report: dict[str, Any], stage: str) -> None:
+    scope = _cycle_task(report, STOPPED_TASK)["scope"]
+    scope.append({**scope[0], "stage": stage})
+
+
+def _close_first_stage(report: dict[str, Any]) -> None:
+    report["stages"][0].update(
+        execution_status="closed", reason_code="budget_stop", classification="indeterminate"
+    )
+
+
+Mutation = Callable[[dict[str, Any]], object]
+# shape -> mutation pairs that the contract must refuse.
+V3_REFUSALS: dict[str, tuple[str, Mutation]] = {
+    "drop_digest_only_limit": (
+        "recorded",
+        lambda r: r["interpretation_limits"].remove(DIGEST_ONLY_LIMIT),
+    ),
+    "drop_stop_reason_limit": (
+        "recorded",
+        lambda r: r["interpretation_limits"].remove(STOP_REASON_LIMIT),
+    ),
+    "stop_reason_limit_with_closed_stage": (
+        "closed_same_batch",
+        lambda r: r["interpretation_limits"].append(STOP_REASON_LIMIT),
+    ),
+    "absent_limit_without_absent_stage": (
+        "recorded",
+        lambda r: r["interpretation_limits"].insert(-2, STOPPED_LIMIT),
+    ),
+    "absent_stage_without_absent_limit": (
+        "stopped_before_held_out",
+        lambda r: r["interpretation_limits"].remove(STOPPED_LIMIT),
+    ),
+    "absent_stage_without_stop_task": (
+        "stopped_before_held_out",
+        lambda r: _drop_task(r, STOPPED_TASK),
+    ),
+    "stop_claims_for_completed_cycle": ("stopped_before_held_out", _complete_with_stop_claims),
+    "hidden_absent_stage": ("stopped_before_held_out", _hide_absent_stage),
+    "recorded_stage_listed_absent": (
+        "completed_without_held_out",
+        lambda r: r["cycle"].update(stages_absent_from_export=["held_in", "held_out"]),
+    ),
+    "stop_task_names_recorded_stage": (
+        "stopped_before_held_out",
+        lambda r: _stop_task_names(r, "same_batch"),
+    ),
+    "stop_task_without_cycle_run_id": (
+        "stopped_before_held_out",
+        lambda r: _cycle_task(r, STOPPED_TASK)["scope"][0].pop("cycle_run_id"),
+    ),
+    "verdict_task_omits_evaluated_stage": (
+        "recorded",
+        lambda r: _cycle_task(r, VERDICT_TASK)["scope"].pop(),
+    ),
+    "verdict_task_names_absent_stage": (
+        "stopped_before_held_out",
+        lambda r: _cycle_task(r, VERDICT_TASK)["scope"].append(
+            {"stage": "held_out", "decision_digest": "sha256:" + "a" * 64}
+        ),
+    ),
+    "reordered_limits": ("recorded", lambda r: r["interpretation_limits"].reverse()),
+    "unknown_cycle_status": ("recorded", lambda r: r["cycle"].update(status="paused")),
+    "evaluated_without_decision": ("recorded", lambda r: r["stages"][0].pop("decision_digest")),
+    "evaluated_reported_verdict": (
+        "recorded",
+        lambda r: r["stages"][0].update(verdict_state="producer_reported"),
+    ),
+    "closed_digest_only_verdict": ("recorded", _close_first_stage),
+    "verdict_task_without_digest": (
+        "recorded",
+        lambda r: _cycle_task(r, VERDICT_TASK)["scope"][0].pop("decision_digest"),
+    ),
+    "verdict_task_owner": (
+        "recorded",
+        lambda r: _cycle_task(r, VERDICT_TASK).update(owner="calling_agent"),
+    ),
+    "runner_extra": ("recorded", lambda r: r["runner"]["models"][0].update(verified=True)),
+    "runner_negative": ("recorded", lambda r: r["runner"].update(model_unrecorded_rows=-1)),
+    "duplicate_absent_stage": (
+        "stopped_before_held_out",
+        lambda r: r["cycle"].update(stages_absent_from_export=["held_out", "held_out"]),
+    ),
+    "legacy_trust": (
+        "recorded",
+        lambda r: r["trust_scope"].update(native_verification="not_performed"),
+    ),
+}
+
+
+@pytest.mark.parametrize("mutation", sorted(V3_REFUSALS))
+def test_v3_contract_refuses_unbound_cycle_and_verdict_claims(mutation: str) -> None:
+    shape, change = V3_REFUSALS[mutation]
+    report = _current(shape)
+    _v3_validator().validate(report)
+    change(report)
+    with pytest.raises(ValidationError):
+        _v3_validator().validate(report)
+
+
+def test_retained_v2_review_contract_bytes_remain_pinned() -> None:
+    """Stored layout-v2 records keep their v2 analyses; the contract cannot drift."""
+    raw = (ROOT / "contracts" / f"{RESULT_SCHEMA_V2}.schema.json").read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == (
+        "b733ab3b0c3fb6e643d644a6070a5014d52203d925092ca0c53bf0611b1b80c0"
+    )
+
+
+def test_verifier_response_v2_and_v3_capture_profiles_match_policy_owner() -> None:
+    from eosa.instrument.evidence.goppi_trajectory import SUPPORTED_CAPTURE_PROFILES
+
+    for name in (
+        "goppi_trajectory_verifier_response.v2",
+        "goppi_trajectory_verifier_response.v3",
+    ):
+        schema = json.loads((ROOT / "contracts" / f"{name}.schema.json").read_bytes())
+        capture_enum = schema["properties"]["data"]["properties"]["trajectory"]["properties"][
+            "capture_profile"
+        ]["enum"]
+        assert capture_enum == list(SUPPORTED_CAPTURE_PROFILES)
+        assert "native_pi_1_8_lifecycle.v1" in capture_enum
+
+
+@pytest.mark.parametrize("outcome_actions", [False, True])
+def test_v4_contract_validates_pi18_execution_v2_result(outcome_actions: bool) -> None:
+    execution = json.loads((FIXTURE_V2 / "paired/execution.json").read_bytes())
+    execution["source"]["runner"]["profile"] = "pi_1_8_0"
+    execution["source"]["runner_declaration"]["profile"] = "pi_1_8_0"
+    rows = tuple(
+        json.loads(line) for line in (FIXTURE_V2 / "paired/rows.jsonl").read_text().splitlines()
+    )
+    trajectory = json.loads((FIXTURE_V2 / "trajectory/trajectory.json").read_bytes())
+    trajectory["profile"] = "native_pi_1_8_lifecycle.v1"
+    for unit in trajectory["units"]:
+        if unit["source_availability"] == "retained":
+            unit["capture_profile"] = "native_pi_1_8_lifecycle.v1"
+            unit["context"]["runner_profile"] = "pi_1_8_0"
+    identities = {
+        path: (
+            "sha256:" + hashlib.sha256((FIXTURE_V2 / path).read_bytes()).hexdigest(),
+            (FIXTURE_V2 / path).stat().st_size,
+        )
+        for path in MEMBERS
+    }
+    report = cast(
+        dict[str, Any],
+        review_goppi_trajectory(
+            execution, rows, trajectory, identities, outcome_actions=outcome_actions
+        ),
+    )
+    schema = (
+        "goppi_trajectory_outcome_actions.v4" if outcome_actions else RESULT_SCHEMA_V4
+    )
+    cast(Validator, packaged_validator(schema)).validate(report)
+    assert report["runner"]["profile"] == "pi_1_8_0"
+    assert report["producer_declarations"]["runner"]["profile"] == "pi_1_8_0"
+
+
+@pytest.mark.parametrize("outcome_actions", [False, True])
+def test_v4_contract_validates_neutral_runner_and_refuses_verified_claims(
+    outcome_actions: bool,
+) -> None:
+    execution = json.loads((FIXTURE_V2 / "paired/execution.json").read_bytes())
+    execution["source"]["runner_declaration"].update(
+        provider="example-provider",
+        model="example-model-1",
+        thinking_level="max",
+        thinking_level_source="runner_default",
+    )
+    rows = tuple(
+        json.loads(line) for line in (FIXTURE_V2 / "paired/rows.jsonl").read_text().splitlines()
+    )
+    trajectory = json.loads((FIXTURE_V2 / "trajectory/trajectory.json").read_bytes())
+    for unit in trajectory["units"]:
+        if unit["context"] is not None:
+            unit["context"]["runner_model"] = "example-model-1"
+    identities = {
+        path: (
+            "sha256:" + hashlib.sha256((FIXTURE_V2 / path).read_bytes()).hexdigest(),
+            (FIXTURE_V2 / path).stat().st_size,
+        )
+        for path in MEMBERS
+    }
+    report = cast(
+        dict[str, Any],
+        review_goppi_trajectory(
+            execution, rows, trajectory, identities, outcome_actions=outcome_actions
+        ),
+    )
+    schema = "goppi_trajectory_outcome_actions.v4" if outcome_actions else RESULT_SCHEMA_V4
+    validator = cast(Validator, packaged_validator(schema))
+    validator.validate(report)
+    assert report["producer_declarations"]["runner"]["provider"] == "example-provider"
+    assert report["producer_declarations"]["runner"]["model"] == "example-model-1"
+    assert report["producer_declarations"]["runner"]["independently_verified"] is False
+    assert report["authority"]["execution_authorized"] is False
+
+    elevated_runner = copy.deepcopy(report)
+    elevated_runner["producer_declarations"]["runner"]["independently_verified"] = True
+    with pytest.raises(ValidationError):
+        validator.validate(elevated_runner)
+
+    elevated_authority = copy.deepcopy(report)
+    elevated_authority["authority"]["execution_authorized"] = True
+    with pytest.raises(ValidationError):
+        validator.validate(elevated_authority)

@@ -9,11 +9,11 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from underwrite_core.canonical import SAFE_INT_MAX, canonical_bytes, content_digest, digest_bytes
+from eosa_core.canonical import SAFE_INT_MAX, canonical_bytes, content_digest, digest_bytes
 
-from underwrite.cli.main import main
-from underwrite.instrument.ingest.application import packaged_ingestor
-from underwrite.instrument.ingest.project import Projection, ProjectionError, Source, project
+from eosa.cli.main import main
+from eosa.instrument.ingest.application import packaged_ingestor
+from eosa.instrument.ingest.project import Projection, ProjectionError, Source, project
 
 ROOT = Path(__file__).resolve().parents[4]
 SOURCE = Source("deepeval.test-run", "4.1.1", None)
@@ -89,7 +89,7 @@ def test_common_projection_normalizes_numbers_without_mutating_original() -> Non
         "minimum": -SAFE_INT_MAX,
     }
     before = deepcopy(payload)
-    source = Source("underwrite.evidence-bundle", "v1", None)
+    source = Source("eosa.evidence-bundle", "v1", None)
     raw = json.dumps(payload).encode()
     observation = project(Projection("eval_run", payload), source, raw)
     expected = {**payload, "café": [1, 1, "Å", False], "score": 1, "zero": 0}

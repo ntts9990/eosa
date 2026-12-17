@@ -12,22 +12,22 @@ from pathlib import Path
 from typing import Any, Protocol, cast
 
 import pytest
+from eosa_core.canonical import digest_bytes
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
-from underwrite_core.canonical import digest_bytes
 
-from underwrite.cli.evidence import EvidenceError
-from underwrite.cli.record_capture import saved_record
-from underwrite.cli.record_promptfoo import AUTO_RECORD_SCHEMA, COMMAND
-from underwrite.cli.records import record_error_payload
-from underwrite.instrument.evidence.promptfoo_compat import (
+from eosa.cli.evidence import EvidenceError
+from eosa.cli.record_capture import saved_record
+from eosa.cli.record_promptfoo import AUTO_RECORD_SCHEMA, COMMAND
+from eosa.cli.records import record_error_payload
+from eosa.instrument.evidence.promptfoo_compat import (
     ACCOUNTING_SCHEMA,
     ROW_INDEX_SCHEMA,
     SUMMARY_VERSION,
     PromptfooCompatibilityError,
     account_promptfoo_compatible,
 )
-from underwrite.service.records import RecordError
+from eosa.service.records import RecordError
 
 ROOT = Path(__file__).resolve().parents[2]
 EXTERNAL = ROOT / "fixtures/golden/external"
@@ -83,7 +83,7 @@ def test_generated_packaged_contracts_are_current() -> None:
     for name in (ACCOUNTING_SCHEMA, ROW_INDEX_SCHEMA, AUTO_RECORD_SCHEMA):
         filename = f"{name}.schema.json"
         authored = ROOT / "contracts" / filename
-        packaged = ROOT / "src/underwrite/_contracts" / filename
+        packaged = ROOT / "src/eosa/_contracts" / filename
         assert packaged.is_symlink()
         assert packaged.readlink() == Path("../../../contracts") / filename
         assert packaged.read_bytes() == authored.read_bytes()

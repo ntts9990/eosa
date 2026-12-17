@@ -1,7 +1,7 @@
 # Contributing
 
 Bug reports, documentation improvements, and pull requests are welcome. For a bug,
-include a small reproducible example, your Python and underwrite versions, the
+include a small reproducible example, your Python and eosa versions, the
 command you ran, and the result you expected. Remove credentials and private data
 from examples. Report security vulnerabilities using [SECURITY.md](SECURITY.md).
 
@@ -59,12 +59,12 @@ reused. Standard GitHub-hosted runner compute for public repositories is current
 free; larger runners and storage have separate billing rules. See
 [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions).
 
-Codex and Claude Code can discover the shared `underwrite-preflight` skill through
+Codex and Claude Code can discover the shared `eosa-preflight` skill through
 their repository skill directories. Its single source is
-[SKILL.md](.codex/skills/underwrite-preflight/SKILL.md); `AGENTS.md` makes it the
+[SKILL.md](.codex/skills/eosa-preflight/SKILL.md); `AGENTS.md` makes it the
 default completion workflow and `CLAUDE.md` points to those same instructions.
 
-Tests cover both the application and `packages/underwrite-core`. Keep pure modules
+Tests cover both the application and `packages/eosa-core`. Keep pure modules
 free of application dependencies and filesystem, network, or clock effects.
 See [AGENTS.md](AGENTS.md) for repository layout and technical constraints.
 
@@ -73,7 +73,7 @@ See [AGENTS.md](AGENTS.md) for repository layout and technical constraints.
 Normal intake should interpret supported format families without asking users to
 choose producer package versions. Keep exact version/profile options for legacy
 reproduction. Distinguish a file's declared producer version (or unknown) from
-Underwrite's reader policy; structural compatibility does not identify or
+eosa's reader policy; structural compatibility does not identify or
 authenticate the producer. A compatible release string alone is not an admission
 gate, and accepting its shape does not certify an untested release.
 
@@ -88,45 +88,61 @@ contracts. Document any default output-schema migration; do not alter old stored
 contracts to pretend they are new results.
 
 For the optional Goppi first-party companion path, keep the products independently
-installable. The public Goppi npm `0.0.1` does not include the native paired-export
-commands; use a compatible accepted Goppi source build when checking this path.
-Build the Goppi tarball from an isolated copy of an accepted source commit with
-its declared Node/pnpm toolchain (`pnpm pack`); `uv build --all-packages --wheel
---out-dir output/underwrite-dist` builds both Underwrite wheels. A compatible
-`npm` CLI must be on `PATH`; the checker launches it with the explicit Node 24
-binary supplied below. Then run local installed-pair acceptance:
+installable. Goppi 0.0.2 on npm (`@ntts9990/goppi`) includes the native
+paired-export and verifier commands; the earlier npm `0.0.1` does not. Fetch its
+tarball with `npm pack @ntts9990/goppi@0.0.2`, or build one from an isolated copy
+of an accepted source commit with its declared Node/pnpm toolchain (`pnpm pack`).
+`uv build --all-packages --wheel --out-dir output/eosa-dist` builds both eosa wheels. A compatible
+`npm` CLI must be on `PATH`; the checker launches it with the explicit Node 24 or
+26 binary supplied below (Goppi supports both; development uses 26). Then run local installed-pair acceptance:
 
 ```sh
 uv run --frozen --no-sync python scripts/check_goppi_installed_pair.py \
   --goppi-tarball /absolute/path/to/goppi.tgz \
-  --underwrite-wheel /absolute/path/to/underwrite.whl \
-  --underwrite-core-wheel /absolute/path/to/underwrite_core.whl \
-  --node /absolute/path/to/node-24 \
+  --goppi-tarball-sha256 sha256:EXPECTED_TARBALL_DIGEST \
+  --eosa-wheel /absolute/path/to/eosa.whl \
+  --eosa-core-wheel /absolute/path/to/eosa_core.whl \
+  --node /absolute/path/to/node-26 \
   --report output/goppi-installed-pair.json
 ```
 
-The script installs the selected artifacts in a fresh temporary directory and exercises
-the pinned public synthetic trajectory with native positive and refusal cases.
-It records artifact hashes and the observed npm/Python dependency-resolution
-identities. Registry access is allowed for installation; the runtime is not a
-network sandbox. It does not claim reproducible transitive resolution, producer
+Pass the tarball digest pinned in `goppi_tarball_sha256` of
+`fixtures/conformance/goppi-execution-v2/pins.json` (currently the local Goppi
+0.0.4 candidate tarball digest), matching the accepted tarball you supply;
+any other tarball is refused before installation. The checker takes the package name and CLI entry from the
+tarball's own `package/package.json`, not from a fixed install layout. It refuses
+a missing, ambiguous or escaping entry, and members outside that single package
+root or other than regular files and directories. After installation, every file
+npm placed anywhere under the package directory, nested `node_modules` included,
+must equal the tarball member at the same path, with no extra or missing file. It
+compares the installed tree because npm may read member names and the end of the
+archive differently from the checker's own reader. An installation that nests
+registry dependencies or links inside the package directory is therefore refused.
+It repeats the comparison after the checks run.
+
+The script installs the selected artifacts in a fresh temporary directory and
+exercises the pinned public synthetic trajectory with native positive and refusal
+cases. It records artifact hashes, the package manifest and CLI digests, and the
+observed npm/Python dependency-resolution identities. Registry access is allowed
+for installation; the runtime is not a network sandbox. It does not claim
+reproducible transitive resolution, producer
 authentication, real-provider performance, or permission to merge. Run it for Goppi integration changes and
 release preparation, not as a scheduled or everyday CI dependency. Before changing
 how a Goppi contract, fixture pin, or verifier output is consumed, tell the Goppi
 maintainers and agree on the integration order. The normal
-Underwrite preflight remains mandatory for changed code and documentation.
+eosa preflight remains mandatory for changed code and documentation.
 
 ## Implementation owners
 
 The optional workspace policy loaded by AGENTS.md owns shared development and
-quality criteria for goppi and underwrite. This table maps those criteria to
-underwrite's implementation; it does not copy the shared policy or introduce
+quality criteria for goppi and eosa. This table maps those criteria to
+eosa's implementation; it does not copy the shared policy or introduce
 another gate. Standalone contributors use this guide and AGENTS.md without a
 sibling checkout. Keep the observable contract stable during refactoring and
 record why a genuinely different boundary needs a new implementation.
 
-Decide whether Underwrite should own a feature before assigning its module.
-Underwrite's distinctive result is comparable, missingness-aware evidence and
+Decide whether eosa should own a feature before assigning its module.
+eosa's distinctive result is comparable, missingness-aware evidence and
 the next verification task across producer formats. It may own a domain
 measurement when that meaning and evidence boundary are its distinctive work;
 it does not need to own every statistic or every useful agent feature. A producer
@@ -135,15 +151,15 @@ export, proposals, and controlled reruns. The calling agent can write narrative,
 label hypotheses, and prepare a patch through the producer's review path.
 
 For a proposed integration, record the user's concrete task, the producer-owned
-artifact/operation, and the smallest handoff that lets Underwrite check it.
-Underwrite still validates bounded input and selected raw-byte identity. It checks
+artifact/operation, and the smallest handoff that lets eosa check it.
+eosa still validates bounded input and selected raw-byte identity. It checks
 manifest bindings, cross-references, roster and coverage when the chosen contract
 declares them, and owns the meaning of its comparison. Producer-native verification
 stays a source claim. Independently reperforming a calculation can establish
 calculation agreement, not authenticate producer execution or the truth of
 source claims.
 If that narrow handoff cannot deliver the result, explain the
-observed gap before adding an Underwrite implementation; compare user steps,
+observed gap before adding an eosa implementation; compare user steps,
 semantic correctness, maintenance cost, and measured result, not code volume.
 For example, ask goppi to export its already bound case trace and verifier facts
 before porting its digest and sort rules to Python. A version-specific local
@@ -245,20 +261,8 @@ gate, or CI job.
 Keep versions unchanged until the maintainer explicitly requests a version
 increase. Publish only after explicit release authorization. Prepare and verify
 the changes through the protected PR flow before dispatching `Publish PyPI` on
-`main`.
-
-The workflow defaults to an application-only release (`publish_core: false`).
-It keeps full checks of both local packages and additionally installs the exact
-candidate application with a core resolved from PyPI. A missing or incompatible
-published core blocks that path. Select `publish_core: true` only for an explicitly
-approved core release; its successful upload precedes the application upload.
-Do not increment core merely to match the app, ignore a failed core upload, or
-re-upload changed bytes under an existing version. Identical source code can
-produce different archive hashes when rebuilt.
-
-After publication, verify registry file identities and a fresh installation of
-the actual released version. A development wheel carrying the previous version
-does not establish a successful version upgrade.
+`main`. [RELEASING.md](RELEASING.md) covers the one-time PyPI setup, the
+publishing steps, post-release verification, and recovery from a failed upload.
 
 By intentionally submitting a contribution for inclusion, you agree that it is
 provided under Apache-2.0, unless explicitly stated otherwise, as described in

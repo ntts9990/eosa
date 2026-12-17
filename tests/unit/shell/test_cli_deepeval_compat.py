@@ -8,21 +8,21 @@ from typing import Any, cast
 
 import pytest
 from _repo_paths import repo_root
-from underwrite_core.canonical import canonical_bytes, digest_bytes
+from eosa_core.canonical import canonical_bytes, digest_bytes
 
-from underwrite.cli import record_deepeval
-from underwrite.cli.main import main
-from underwrite.instrument.ingest import deepeval_compat
-from underwrite.instrument.ingest.deepeval_accounting import (
+from eosa.cli import record_deepeval
+from eosa.cli.main import main
+from eosa.instrument.ingest import deepeval_compat
+from eosa.instrument.ingest.deepeval_accounting import (
     audit_deepeval_bytes,
     audit_deepeval_file,
 )
-from underwrite.instrument.ingest.deepeval_trace import (
+from eosa.instrument.ingest.deepeval_trace import (
     audit_deepeval_trace_bytes,
     audit_deepeval_trace_file,
 )
-from underwrite.instrument.ingest.schema import SchemaConfigurationError
-from underwrite.service.records import read_record, read_record_file, verify_record
+from eosa.instrument.ingest.schema import SchemaConfigurationError
+from eosa.service.records import read_record, read_record_file, verify_record
 
 ROOT = repo_root(Path(__file__).resolve())
 ORDINARY = ROOT / "fixtures/golden/external/deepeval/test_run_20260914_132634.json"

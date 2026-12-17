@@ -13,30 +13,30 @@ from pathlib import Path
 from typing import Any, Protocol, cast
 
 import pytest
+from eosa_core.canonical import digest_bytes
 from jsonschema import Draft202012Validator, ValidationError
-from underwrite_core.canonical import digest_bytes
 
-from scripts import build_deepeval_neutral_binding
-from underwrite.cli.evidence import EvidenceError
-from underwrite.cli.inspect_result import INPUT_SCHEMAS, OUTPUT_SCHEMAS, View, inspect_result_file
-from underwrite.cli.record_capture import saved_record
-from underwrite.cli.record_deepeval_bound import AUTO_SCHEMA as RECORD_SCHEMA
-from underwrite.cli.records import record_error_payload
-from underwrite.instrument.evidence.deepeval_binding import (
+from eosa.cli.evidence import EvidenceError
+from eosa.cli.inspect_result import INPUT_SCHEMAS, OUTPUT_SCHEMAS, View, inspect_result_file
+from eosa.cli.record_capture import saved_record
+from eosa.cli.record_deepeval_bound import AUTO_SCHEMA as RECORD_SCHEMA
+from eosa.cli.records import record_error_payload
+from eosa.instrument.evidence.deepeval_binding import (
     AUTO_PACK_SCHEMA,
     AUTO_RESULT_SCHEMA,
     bind_deepeval_accounting_auto,
 )
-from underwrite.instrument.evidence.deepeval_compat import (
+from eosa.instrument.evidence.deepeval_compat import (
     ACCOUNTING_SCHEMA,
     account_deepeval_compatible,
 )
-from underwrite.service.records import RecordError
+from eosa.service.records import RecordError
+from scripts import build_deepeval_neutral_binding
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "fixtures/examples/deepeval-auto-4.3.1/ordinary.json"
 PACK = ROOT / "fixtures/examples/evidence/synthetic-deepeval.bindings.v2.json"
-INSPECTION_SOURCE = ROOT / "fixtures/examples/evidence/common-result-c55.json"
+INSPECTION_SOURCE = ROOT / "fixtures/examples/evidence/common-result-operator-answer.json"
 INSTALLED_NAMES = (
     AUTO_PACK_SCHEMA,
     AUTO_RESULT_SCHEMA,
@@ -45,7 +45,7 @@ INSTALLED_NAMES = (
     RECORD_SCHEMA,
 )
 EXTERNAL_RESULT_HASHES = {
-    "evidence_result.v1": "d36d9179ffdc28f6be43727dc5ed6ff3c006f100f523c5f3a2e8677c5b019631",
+    "evidence_result.v1": "871b3967641728aae20974368e382fb1b571b1432b873e704ad1aae52e645245",
 }
 
 DIGEST = "sha256:" + "0" * 64
@@ -138,7 +138,7 @@ def test_generated_targets_authored_owner_and_external_input_are_packaged() -> N
     ]["source-include"]
     for name in INSTALLED_NAMES:
         authored = ROOT / "contracts" / f"{name}.schema.json"
-        packaged = ROOT / "src/underwrite/_contracts" / authored.name
+        packaged = ROOT / "src/eosa/_contracts" / authored.name
         assert packaged.is_symlink()
         assert packaged.readlink() == Path("../../../contracts") / authored.name
         assert packaged.read_bytes() == authored.read_bytes()

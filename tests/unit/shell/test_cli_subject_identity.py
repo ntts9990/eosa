@@ -10,10 +10,10 @@ from typing import Any
 import pytest
 from _baseline_exchange import build_baseline_exchange
 from _repo_paths import repo_root
-from underwrite_core.canonical import content_digest
+from eosa_core.canonical import content_digest
 
-from underwrite.acceptance import claims as cl
-from underwrite.cli.main import main
+from eosa.acceptance import claims as cl
+from eosa.cli.main import main
 
 ROOT = repo_root(Path(__file__))
 FIXTURES = ROOT / "fixtures/examples/event-acceptance"

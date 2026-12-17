@@ -14,32 +14,32 @@ from dataclasses import asdict, dataclass
 from pathlib import Path, PurePosixPath
 from typing import Literal, cast
 
-from underwrite_core.canonical import canonical_bytes, digest_bytes
+from eosa_core.canonical import canonical_bytes, digest_bytes
 
+from eosa._json import DecodeError, decode_json
+from eosa._model_json_text import has_text_controls
 from scripts._agent_surface_eval_fileio import read_relative
-from underwrite._json import DecodeError, decode_json
-from underwrite._model_json_text import has_text_controls
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOGS = {
     "current_seven": (
         ROOT / "fixtures/agent-surface/tool-catalog-current-seven.v2.json",
-        "sha256:fd69eb32568647bea96e3a672d1b9b8fe17da8534ea26061aaf638390eb07c62",
+        "sha256:ae889b58bf589eedc3941592b75586f8b767dee48afe55485e650246541e571c",
     ),
     "current_22": (
         ROOT / "fixtures/agent-surface/tool-catalog-twenty-two.v2.json",
-        "sha256:3f9af48502a2e6586252861637cb954bb7147d61011771e642e1ce4594b10fda",
+        "sha256:06f02fa36ab1a80c3b81079296c236563890c706e42650466ab573fa46e6e1c1",
     ),
 }
 ARMS = ("current_seven", "current_22")
 SPLITS = ("development", "held_out")
 COHORTS = ("shared", "new", "safety")
-CATALOG_SCHEMA = "underwrite.agent_surface_catalog_snapshot.v1"
-SUITE_SCHEMA = "underwrite.agent_surface_selection_suite.v2"
-TRIAL_SCHEMA = "underwrite.agent_surface_selection_trial.v2"
-PROMPTS_SCHEMA = "underwrite.agent_surface_selection_prompts.v2"
-SCORE_SCHEMA = "underwrite.agent_surface_selection_score.v2"
-LEDGER_SCHEMA = "underwrite.a3_synthetic_input_ledger.v1"
+CATALOG_SCHEMA = "eosa.agent_surface_catalog_snapshot.v1"
+SUITE_SCHEMA = "eosa.agent_surface_selection_suite.v2"
+TRIAL_SCHEMA = "eosa.agent_surface_selection_trial.v2"
+PROMPTS_SCHEMA = "eosa.agent_surface_selection_prompts.v2"
+SCORE_SCHEMA = "eosa.agent_surface_selection_score.v2"
+LEDGER_SCHEMA = "eosa.a3_synthetic_input_ledger.v1"
 CLAIMS = frozenset(
     {
         "DISCOVERY_ONLY",
@@ -155,10 +155,13 @@ def _calls(value: object, allowed: set[str]) -> tuple[str, ...]:
 
 
 def load_catalogs() -> dict[str, list[dict[str, object]]]:
-    """Load exact public snapshots, keeping historical v1 metadata separate."""
+    """Load the pinned public v2 regression snapshots."""
     result: dict[str, list[dict[str, object]]] = {}
     for arm, (path, expected_digest) in CATALOGS.items():
-        document = _object(json.loads(path.read_text(encoding="utf-8")), "CATALOG_INVALID")
+        try:
+            document = _object(decode_json(path.read_bytes(), 32), "CATALOG_INVALID")
+        except DecodeError as error:
+            raise ValueError("CATALOG_INVALID") from error
         if set(document) != {"schema", "tools"} or document["schema"] != CATALOG_SCHEMA:
             raise ValueError("CATALOG_INVALID")
         raw_tools = document["tools"]
@@ -402,8 +405,8 @@ def _case(value: object, tools: dict[str, list[dict[str, object]]], inputs: set[
         raise ValueError("SUITE_CASE_FIELDS_INVALID")
     identifier, split, cohort, group, prompt, paths = _case_identity(row, inputs)
     first, budget, forbidden_tools, required, forbidden = _case_rubric(row, cohort, tools)
-    if (first == "underwrite_capabilities" and paths) or (
-        first not in (None, "underwrite_capabilities") and not paths
+    if (first == "eosa_capabilities" and paths) or (
+        first not in (None, "eosa_capabilities") and not paths
     ):
         raise ValueError("SUITE_INPUT_PATH_INVALID")
     return Case(

@@ -12,8 +12,10 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from underwrite_core.canonical import canonical_bytes
+from eosa_core.canonical import canonical_bytes
 
+from eosa.cli.evidence import EvidenceError
+from eosa.service import records as record_service
 from scripts import evaluate_agent_surface_v2 as evaluation
 from scripts import verify_agent_surface_execution_v2 as binding
 from scripts._agent_surface_eval_fileio import read_relative
@@ -23,8 +25,6 @@ from tests.unit.shell.test_agent_surface_stdio import (
     INITIALIZED,
     _transcript,  # pyright: ignore[reportPrivateUsage]
 )
-from underwrite.cli.evidence import EvidenceError
-from underwrite.service import records as record_service
 
 
 def _sha(data: bytes) -> str:
@@ -101,7 +101,7 @@ def _fixture(
         item = {
             "id": "item_1",
             "type": "mcp_tool_call",
-            "server": "underwrite_eval",
+            "server": "eosa_eval",
             "tool": tool,
             "arguments": arguments,
         }
@@ -170,7 +170,7 @@ def _fixture(
         "catalog_digest": evaluation.CATALOGS[arm][1],
         "input_ledger_digest": evaluation.read_ledger(archive)[1],
         "model_event_format": "codex.exec-json.v1",
-        "mcp_server": "underwrite_eval",
+        "mcp_server": "eosa_eval",
         "artifacts": artifacts,
     }
     path = root / "bundle.json"
@@ -209,7 +209,7 @@ def test_complete_success_and_wrong_selection_are_both_adjudicable(
     assert materials.calls[0].request == base64.b64decode(wire[5]["raw_base64"])
     assert materials.calls[0].response == base64.b64decode(wire[6]["raw_base64"])
     assert report["reasons"] == []
-    assert report["trial_projection"] == {"case_id": "c001", "calls": ["underwrite_capabilities"]}
+    assert report["trial_projection"] == {"case_id": "c001", "calls": ["eosa_capabilities"]}
     assert report["wire_calls"][0]["arguments"] == {}
     assert report["wire_calls"][0]["is_error"] is False
     assert report["final_answer"]["sha256"] == _sha(b"Synthetic final answer.")
@@ -275,7 +275,7 @@ def test_record_document_content_control_is_bound_without_metadata_escape(  # no
     tmp_path: Path, literal_control: bool
 ) -> None:
     path, suite, archive, manifest, wire, events = _fixture(
-        tmp_path, case_id=_held_out_case(tmp_path, "underwrite_records_read_json"), arm="current_22"
+        tmp_path, case_id=_held_out_case(tmp_path, "eosa_records_read_json"), arm="current_22"
     )
     document = {
         "schema": "record_document.v1",
@@ -295,7 +295,7 @@ def test_record_document_content_control_is_bound_without_metadata_escape(  # no
         "isError": False,
     }
     request = json.loads(base64.b64decode(wire[5]["raw_base64"]))
-    request["params"]["name"] = "underwrite_records_read_json"
+    request["params"]["name"] = "eosa_records_read_json"
     wire[5]["raw_base64"] = base64.b64encode(_line(request).encode()).decode()
     response = {"jsonrpc": "2.0", "id": 3, "result": result}
     wire[6]["raw_base64"] = base64.b64encode(_line(response).encode()).decode()
@@ -306,7 +306,7 @@ def test_record_document_content_control_is_bound_without_metadata_escape(  # no
             continue
         selected = cast(dict[str, Any], item)
         if selected.get("type") == "mcp_tool_call":
-            selected["tool"] = "underwrite_records_read_json"
+            selected["tool"] = "eosa_records_read_json"
             if event["type"] == "item.completed":
                 selected["result"] = {
                     "content": result["content"],
@@ -379,18 +379,18 @@ def test_record_document_content_control_is_bound_without_metadata_escape(  # no
 @pytest.mark.parametrize(
     ("character", "reported_tool", "expected_state"),
     [
-        ("\u202e", "underwrite_records_read_json", "adjudicable"),
-        ("\u2028", "underwrite_records_read_json", "not_adjudicable"),
-        ("\u2066", "underwrite_records_read_json", "not_adjudicable"),
-        ("\x00", "underwrite_records_read_json", "not_adjudicable"),
-        ("\u202e", "underwrite_records_verify", "not_adjudicable"),
+        ("\u202e", "eosa_records_read_json", "adjudicable"),
+        ("\u2028", "eosa_records_read_json", "not_adjudicable"),
+        ("\u2066", "eosa_records_read_json", "not_adjudicable"),
+        ("\x00", "eosa_records_read_json", "not_adjudicable"),
+        ("\u202e", "eosa_records_verify", "not_adjudicable"),
     ],
 )
 def test_actual_local_record_document_response_binds_to_its_case(
     tmp_path: Path, character: str, reported_tool: str, expected_state: str
 ) -> None:
     path, suite, archive, manifest, wire, events = _fixture(
-        tmp_path, case_id=_held_out_case(tmp_path, "underwrite_records_read_json"), arm="current_22"
+        tmp_path, case_id=_held_out_case(tmp_path, "eosa_records_read_json"), arm="current_22"
     )
     source = tmp_path / "source"
     source.mkdir()
@@ -410,7 +410,8 @@ def test_actual_local_record_document_response_binds_to_its_case(
             "jsonrpc": "2.0",
             "id": 3,
             "method": "tools/call",
-            "params": {"name": "underwrite_records_read_json", "arguments": arguments},
+            # The live server uses the renamed tool; the recorded wire keeps the frozen name.
+            "params": {"name": "eosa_records_read_json", "arguments": arguments},
         },
     )
     assert stderr == b""
@@ -549,7 +550,7 @@ def test_wire_model_mismatch_is_not_adjudicable(tmp_path: Path, field: str) -> N
         if row["type"] == "item.completed" and row.get("item", {}).get("type") == "mcp_tool_call"
     )
     if field == "name":
-        completed["tool"] = "underwrite_inspect_result_v1"
+        completed["tool"] = "eosa_inspect_result_v1"
     elif field == "arguments":
         completed["arguments"] = {"file": "different.json"}
     else:

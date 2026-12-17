@@ -7,12 +7,12 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from underwrite_core.canonical import digest_bytes
+from eosa_core.canonical import digest_bytes
 
-from underwrite.cli import evidence, inspect_result
-from underwrite.cli.main import main
-from underwrite.instrument.ingest.deepeval_binding import audit_deepeval_bound_file
-from underwrite.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
+from eosa.cli import evidence, inspect_result
+from eosa.cli.main import main
+from eosa.instrument.ingest.deepeval_binding import audit_deepeval_bound_file
+from eosa.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
 
 SOURCE = Path("fixtures/examples/deepeval-auto-4.3.1/ordinary.json")
 PACK = Path("fixtures/examples/evidence/synthetic-deepeval.bindings.v2.json")
@@ -31,7 +31,7 @@ def test_both_input_generations_share_one_current_output_per_view(
 ) -> None:
     path = tmp_path / "result.json"
     if generation == "v1":
-        path.write_bytes(Path("fixtures/examples/evidence/common-result-c55.json").read_bytes())
+        path.write_bytes(Path("fixtures/examples/evidence/common-result-operator-answer.json").read_bytes())
     else:
         path.write_text(json.dumps(_v2()), encoding="utf-8")
     report = inspect_result.inspect_result_file(path, view=cast(inspect_result.View, view))

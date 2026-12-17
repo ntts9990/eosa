@@ -11,11 +11,11 @@ from typing import Any, Protocol, cast
 
 import pytest
 from _repo_paths import repo_root
+from eosa_core.canonical import canonical_bytes, content_digest, tagged_digest
 from jsonschema import Draft202012Validator
-from underwrite_core.canonical import content_digest
 
-from underwrite.cli import measure, measurement_flow
-from underwrite.cli.main import main
+from eosa.cli import measure, measurement_flow
+from eosa.cli.main import main
 
 ROOT = repo_root(Path(__file__).resolve())
 FIXTURES = ROOT / "fixtures/examples/event-measurement"
@@ -34,7 +34,7 @@ def test_measure_help_states_native_boundary(capsys: pytest.CaptureFixture[str])
     assert output.err == ""
     help_text = " ".join(output.out.split())
     for phrase in (
-        "underwrite.evidence-bundle v1",
+        "eosa.evidence-bundle v1",
         "binary-event-directional.v1",
         "rows and availability records require epoch=null and repeat=0",
         "External observation profiles are unsupported",
@@ -85,6 +85,32 @@ def _error(capsys: pytest.CaptureFixture[str], code: str) -> dict[str, Any]:
     assert payload["code"] == code and payload["exit_code"] == ERROR_EXIT
     assert "secret" not in output.err
     return payload
+
+
+def test_measure_refuses_former_bundle_observation(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    observation = _load("read-input.json")
+    observation["source"]["format"] = "underwrite.evidence-bundle"
+    observation["payload"]["schema_version"] = "underwrite.evidence-bundle.v1"
+    path = tmp_path / "old-observation.json"
+    path.write_text(json.dumps(observation))
+    assert main(_args(observation=path)) == ERROR_EXIT
+    assert _error(capsys, "UNSUPPORTED_PROFILE")["reason"] == "UNSUPPORTED_OBSERVATION_PROFILE"
+
+
+def test_measure_refuses_policy_bound_to_former_semantics_digest(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    policy = _load("policy.json")
+    semantics = _load("read-input.json")["payload"]["measurement_semantics"]
+    policy["semantic_digest"] = tagged_digest(
+        "underwrite.measurement_semantics.v1", canonical_bytes(semantics)
+    )
+    path = tmp_path / "old-policy.json"
+    path.write_text(json.dumps(policy))
+    assert main(_args(policy=path)) == ERROR_EXIT
+    assert _error(capsys, "INVALID_POLICY")["reason"] == "SEMANTIC_DIGEST_MISMATCH"
 
 
 def test_unconsumed_cost_is_not_a_probability_or_inferential_budget(
@@ -316,8 +342,8 @@ def test_case_limit_rejects_before_statistics(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    from underwrite.measurement import event_read
-    from underwrite.measurement.read_input import MAX_CASES
+    from eosa.measurement import event_read
+    from eosa.measurement.read_input import MAX_CASES
 
     observation = _load("read-input.json")
     row = observation["payload"]["readings"][1]["rows"][0]
@@ -381,7 +407,7 @@ def test_current_packaged_contract_failure_cannot_retrieve_or_use_cwd(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    from underwrite.instrument.ingest import schema as schema_owner
+    from eosa.instrument.ingest import schema as schema_owner
 
     root = tmp_path / "trusted"
     folder = root / "_contracts"
@@ -410,7 +436,7 @@ def test_current_packaged_contract_failure_cannot_retrieve_or_use_cwd(
     monkeypatch.chdir(tmp_path)
 
     def resources(name: str) -> Path:
-        assert name == "underwrite"
+        assert name == "eosa"
         return root
 
     def forbidden(*args: object, **kwargs: object) -> None:
@@ -529,7 +555,7 @@ def test_measure_lazy_input_failure_precedence(
 def test_buffer_measurement_matches_cli_and_consumes_each_role_once(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    from underwrite.cli.local_json import decode_document
+    from eosa.cli.local_json import decode_document
 
     consumed: list[measure.InputRole] = []
 

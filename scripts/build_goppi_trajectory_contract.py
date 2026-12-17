@@ -3,41 +3,109 @@
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
 from _schema_compose import nullable, object_schema, reference, tagged
 
-from underwrite.instrument.evidence.goppi_trajectory import (
+from eosa.instrument.evidence.goppi_trajectory import (
+    ABSENT_STAGE_LIMIT,
     AVAILABILITIES,
+    CAPTURE_PROFILE_BY_RUNNER,
     CLOSED_STAGE_CLASSIFICATIONS,
     CLOSED_STAGE_REASONS,
+    CURRENT_INTERPRETATION_LIMITS,
+    CYCLE_LIMITS,
+    CYCLE_STATUSES,
+    CYCLE_TASK_EVIDENCE,
+    DIGEST_ONLY_VERDICT_LIMIT,
     INTERPRETATION_LIMITS,
     MAX_ROWS,
     MAX_SPANS_PER_UNIT,
     MEMBERS,
+    NOT_RUN_REASONS,
     OUTCOME_ACTION_TASK_EVIDENCE,
     OUTCOME_ACTIONS_POLICY,
+    OUTCOME_ACTIONS_POLICY_V2,
     OUTCOME_ACTIONS_SCHEMA,
-    OUTCOME_ACTIONS_SCHEMA_V2,
+    OUTCOME_ACTIONS_SCHEMA_V3,
+    OUTCOME_ACTIONS_SCHEMA_V4,
     OUTCOME_HARNESS_BINDINGS,
     OUTCOME_REASONS,
     RESULT_SCHEMA,
     RESULT_SCHEMA_V2,
+    RESULT_SCHEMA_V3,
+    RESULT_SCHEMA_V4,
     REVIEW_POLICY,
+    REVIEW_POLICY_V2,
+    STAGE_VERDICT_STATES,
     STAGES,
+    STOP_REASON_LIMIT,
+    SUPPORTED_CAPTURE_PROFILES,
     TASK_EVIDENCE,
     UNAVAILABLE_REASONS,
+    V2_COMPARABILITY_INTERVENTION_FIELD,
+    V2_COMPARABILITY_INTERVENTION_STATES,
+    V2_COMPARABILITY_INVARIANT_FIELDS,
 )
 
 JSON = dict[str, Any]
 ROOT = Path(__file__).resolve().parents[1]
 V2 = 2
+V3 = 3
+V4 = 4
+SCHEMAS = {
+    (False, 1): RESULT_SCHEMA,
+    (True, 1): OUTCOME_ACTIONS_SCHEMA,
+    # The direct-only v2 outcome-actions output is retired; v2 review remains readable.
+    (False, V2): RESULT_SCHEMA_V2,
+    (False, V3): RESULT_SCHEMA_V3,
+    (True, V3): OUTCOME_ACTIONS_SCHEMA_V3,
+    (False, V4): RESULT_SCHEMA_V4,
+    (True, V4): OUTCOME_ACTIONS_SCHEMA_V4,
+}
+STOPPED_TASK = "obtain_stopped_cycle_stage_record"
+VERDICT_TASK = "obtain_evaluated_stage_verdict"
 
 
 def array(items: JSON, maximum: int = MAX_ROWS) -> JSON:
     return {"type": "array", "items": items, "maxItems": maximum}
+
+
+def _comparability_schema(version: int) -> JSON:
+    fields: JSON = {
+        "state": enum(("comparable", "unknown", "not_comparable")),
+        "reasons": array(
+            object_schema(
+                {
+                    "field": text(128),
+                    "reason": enum(("missing_context", "different_context")),
+                }
+            ),
+            64,
+        ),
+    }
+    if version == V4:
+        fields.update(
+            {
+                "intervention": object_schema(
+                    {
+                        "field": const(V2_COMPARABILITY_INTERVENTION_FIELD),
+                        "state": enum(V2_COMPARABILITY_INTERVENTION_STATES),
+                    }
+                ),
+                "held_constant": {
+                    "type": "array",
+                    "items": enum(V2_COMPARABILITY_INVARIANT_FIELDS),
+                    "maxItems": len(V2_COMPARABILITY_INVARIANT_FIELDS),
+                    "uniqueItems": True,
+                },
+            }
+        )
+    return object_schema(fields)
 
 
 def const(value: object) -> JSON:
@@ -52,22 +120,415 @@ def enum(values: tuple[str, ...]) -> JSON:
     return {"enum": list(values)}
 
 
+def enum_values(values: Sequence[Sequence[str]]) -> JSON:
+    """Exact ordered arrays; each admitted combination is listed explicitly."""
+    return {"enum": [list(value) for value in values]}
+
+
 def integer(maximum: int = MAX_ROWS) -> JSON:
     return {"type": "integer", "minimum": 0, "maximum": maximum}
 
 
-def build(*, outcome_actions: bool = False, version: int = 1) -> JSON:
-    if version not in (1, V2):
-        raise ValueError("UNSUPPORTED_GOPPI_TRAJECTORY_CONTRACT_VERSION")
-    schema = (
-        OUTCOME_ACTIONS_SCHEMA_V2 if outcome_actions else RESULT_SCHEMA_V2
-    ) if version == V2 else (
-        OUTCOME_ACTIONS_SCHEMA if outcome_actions else RESULT_SCHEMA
+def _all(*schemas: JSON) -> JSON:
+    return {"allOf": list(schemas)}
+
+
+def _stages_contain(name: str | None = None, status: str | None = None) -> JSON:
+    item: JSON = {"required": [], "properties": {}}
+    for field, value in (("stage", name), ("execution_status", status)):
+        if value is not None:
+            item["required"].append(field)
+            item["properties"][field] = const(value)
+    return {"required": ["stages"], "properties": {"stages": {"contains": item}}}
+
+
+def _cycle(status: str | None = None, absent: str | None = None) -> JSON:
+    fields: JSON = {}
+    if status is not None:
+        fields["status"] = const(status)
+    if absent is not None:
+        fields["stages_absent_from_export"] = {"contains": const(absent)}
+    cycle = {"required": list(fields), "properties": fields}
+    return {"required": ["cycle"], "properties": {"cycle": cycle}}
+
+
+def _task(kind: str, stage: str | None = None) -> JSON:
+    item: JSON = {"required": ["kind"], "properties": {"kind": const(kind)}}
+    if stage is not None:
+        item["required"].append("scope")
+        item["properties"]["scope"] = {
+            "contains": {"required": ["stage"], "properties": {"stage": const(stage)}}
+        }
+    return {"contains": item}
+
+
+def _when(condition: JSON, present: JSON) -> JSON:
+    """Require every listed array rule exactly when the condition holds."""
+    return {
+        "if": condition,
+        "then": {"properties": present},
+        "else": {"properties": {name: {"not": rule} for name, rule in present.items()}},
+    }
+
+
+def _cycle_bindings() -> list[JSON]:
+    """Bind conditional limits, cycle tasks and the stages they name to the stage facts.
+
+    Digest equality and runner row sums cannot be expressed here; the pure owner keeps them.
+    """
+    stopped = _cycle(status="stopped")
+    evaluated = _stages_contain(status="evaluated")
+    closed = _stages_contain(status="closed")
+    stopped_with_absent = _all(
+        stopped,
+        {"properties": {"cycle": {"properties": {"stages_absent_from_export": {"minItems": 1}}}}},
     )
-    policy = OUTCOME_ACTIONS_POLICY if outcome_actions else REVIEW_POLICY
+    bindings: list[JSON] = []
+    for name in STAGES:
+        bindings.append(
+            {
+                "if": _stages_contain(name),
+                "then": {"not": _cycle(absent=name)},
+                "else": _cycle(absent=name),
+            }
+        )
+        bindings.append(
+            _when(
+                _all(stopped, _cycle(absent=name)),
+                {"next_verification_tasks": _task(STOPPED_TASK, name)},
+            )
+        )
+        bindings.append(
+            _when(
+                _stages_contain(name, "evaluated"),
+                {"next_verification_tasks": _task(VERDICT_TASK, name)},
+            )
+        )
+    bindings.extend(
+        [
+            _when(
+                stopped_with_absent,
+                {
+                    "interpretation_limits": {"contains": const(ABSENT_STAGE_LIMIT)},
+                    "next_verification_tasks": _task(STOPPED_TASK),
+                },
+            ),
+            _when(
+                _all(stopped, {"not": closed}),
+                {"interpretation_limits": {"contains": const(STOP_REASON_LIMIT)}},
+            ),
+            _when(
+                evaluated,
+                {
+                    "interpretation_limits": {"contains": const(DIGEST_ONLY_VERDICT_LIMIT)},
+                    "next_verification_tasks": _task(VERDICT_TASK),
+                },
+            ),
+        ]
+    )
+    return bindings
+
+
+def _add_cycle_disclosures(result: JSON) -> JSON:
+    properties = result["properties"]
+    disclosed: JSON = {}
+    for name, value in properties.items():
+        disclosed[name] = value
+        if name == "source_context":
+            disclosed["cycle"] = object_schema(
+                {
+                    "status": enum(CYCLE_STATUSES),
+                    "stages_absent_from_export": {
+                        "type": "array",
+                        "items": enum(STAGES),
+                        "maxItems": len(STAGES),
+                        "uniqueItems": True,
+                    },
+                }
+            )
+            disclosed["runner"] = object_schema(
+                {
+                    "profile": enum(tuple(CAPTURE_PROFILE_BY_RUNNER)),
+                    "models": array(
+                        object_schema(
+                            {
+                                "runner_model": text(128),
+                                "paired_rows": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": MAX_ROWS,
+                                },
+                            }
+                        )
+                    ),
+                    "model_unrecorded_rows": integer(),
+                }
+            )
+    disclosed["interpretation_limits"] = enum_values(
+        [
+            [*CURRENT_INTERPRETATION_LIMITS, *itertools.compress(CYCLE_LIMITS, flags)]
+            for flags in itertools.product((False, True), repeat=len(CYCLE_LIMITS))
+        ]
+    )
+    return {**object_schema(disclosed), "allOf": _cycle_bindings()}
+
+
+def _v4_stage(stage_fields: JSON, digest: JSON) -> JSON:
+    v4_fields = {**stage_fields, "stage_run_id": nullable(digest)}
+    zero_coverage = {availability: const(0) for availability in AVAILABILITIES}
+    return tagged(
+        [
+            object_schema(
+                {
+                    **v4_fields,
+                    "execution_status": const("evaluated"),
+                    "stage_run_id": digest,
+                    "classification": enum(
+                        ("screened", "confirmed", "indeterminate", "rejected")
+                    ),
+                    "reason_code": const(None),
+                    "not_run_reason": const(None),
+                    "verdict_state": const(STAGE_VERDICT_STATES["evaluated"]),
+                    "decision_digest": digest,
+                }
+            ),
+            object_schema(
+                {
+                    **v4_fields,
+                    "execution_status": const("closed"),
+                    "stage_run_id": digest,
+                    "reason_code": enum(CLOSED_STAGE_REASONS),
+                    "classification": enum(CLOSED_STAGE_CLASSIFICATIONS),
+                    "not_run_reason": const(None),
+                    "verdict_state": const(STAGE_VERDICT_STATES["closed"]),
+                    "paired_rows": const(0),
+                    "case_stage_repeat_pairs": const(0),
+                    "primary_repeat_pairs": const(0),
+                    "capture_counts": object_schema(zero_coverage),
+                }
+            ),
+            object_schema(
+                {
+                    **v4_fields,
+                    "execution_status": const("not_run"),
+                    "stage_run_id": const(None),
+                    "classification": const("not_evaluated"),
+                    "reason_code": const(None),
+                    "not_run_reason": enum(NOT_RUN_REASONS),
+                    "verdict_state": const(STAGE_VERDICT_STATES["not_run"]),
+                    "paired_rows": const(0),
+                    "case_stage_repeat_pairs": const(0),
+                    "primary_repeat_pairs": const(0),
+                    "capture_counts": object_schema(zero_coverage),
+                }
+            ),
+        ],
+        field="execution_status",
+    )
+
+
+def _stage_contains(name: str, status: str | None = None) -> JSON:
+    properties: JSON = {"stage": const(name)}
+    required = ["stage"]
+    if status is not None:
+        properties["execution_status"] = const(status)
+        required.append("execution_status")
+    return {
+        "contains": {"required": required, "properties": properties},
+        "minContains": 1,
+        "maxContains": 1,
+    }
+
+
+def _add_v4_producer_declarations(definitions: dict[str, JSON], digest: JSON) -> None:
+    definitions["build_record"] = {
+        "oneOf": [
+            object_schema(
+                {
+                    "state": const("self_reported"),
+                    "record_state": const("recorded"),
+                    "package_name": const("goppi"),
+                    "package_version": text(128),
+                    "identity_assurance": const("self_reported"),
+                    "dir_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+                    "unavailable_reason": const(None),
+                }
+            ),
+            object_schema(
+                {
+                    "state": const("not_measured"),
+                    "record_state": const("recorded"),
+                    "package_name": const("goppi"),
+                    "package_version": text(128),
+                    "identity_assurance": const("self_reported"),
+                    "dir_hash": const(None),
+                    "unavailable_reason": enum(
+                        ("source_checkout", "package_unverifiable", "package_changed_during_run")
+                    ),
+                }
+            ),
+            object_schema(
+                {
+                    "state": const("not_measured"),
+                    "record_state": const("not_recorded"),
+                    "package_name": const(None),
+                    "package_version": const(None),
+                    "identity_assurance": const(None),
+                    "dir_hash": const(None),
+                    "unavailable_reason": const(None),
+                }
+            ),
+        ],
+    }
+    definitions["stage_build"] = tagged(
+        [
+            object_schema(
+                {
+                    "stage": enum(STAGES),
+                    "execution_status": const("evaluated"),
+                    "record": reference("build_record"),
+                }
+            ),
+            object_schema(
+                {
+                    "stage": enum(STAGES),
+                    "execution_status": const("closed"),
+                    "record": reference("build_record"),
+                }
+            ),
+            object_schema(
+                {
+                    "stage": enum(STAGES),
+                    "execution_status": const("not_run"),
+                    "record": const(None),
+                }
+            ),
+        ],
+        field="execution_status",
+    )
+    declarations = object_schema(
+        {
+            "builds": object_schema(
+                {
+                    "identity_assurance": const("self_reported"),
+                    "independently_verified": const(False),
+                    "cross_stage_comparability": const("not_inferred_from_digest_equality"),
+                    "export": reference("build_record"),
+                    "stages": array(reference("stage_build"), len(STAGES)),
+                }
+            ),
+            "runner": object_schema(
+                {
+                    "identity_assurance": const("declared"),
+                    "independently_verified": const(False),
+                    "profile": enum(tuple(CAPTURE_PROFILE_BY_RUNNER)),
+                    "provider": nullable(text(128)),
+                    "model": nullable(text(128)),
+                    "thinking_level": nullable(text(128)),
+                    "thinking_level_source": nullable(enum(("plan", "runner_default"))),
+                }
+            ),
+            "split": object_schema(
+                {
+                    "identity_assurance": const("self_reported"),
+                    "commitment_recomputed": const(False),
+                    "salt_origin": enum(
+                        ("csprng_generated", "synthetic_fixture_fixed", "human_supplied")
+                    ),
+                    "limitations": array(enum(("split_salt_guessable",)), 1),
+                    "assignment_binding_profile": const("salted_length_prefixed_sha256_v1"),
+                    "assignment_digest": digest,
+                    "split_policy_digest": digest,
+                }
+            ),
+        }
+    )
+    builds = declarations["properties"]["builds"]
+    build_stages = builds["properties"]["stages"]
+    build_stages["minItems"] = len(STAGES)
+    builds["allOf"] = [
+        {"properties": {"stages": _stage_contains(stage)}} for stage in STAGES
+    ]
+    runner = declarations["properties"]["runner"]
+    runner["allOf"] = [
+        {
+            "if": {
+                "properties": {
+                    "profile": const("deterministic_node_conformance"),
+                }
+            },
+            "then": {
+                "properties": {
+                    field: const(None)
+                    for field in (
+                        "provider",
+                        "model",
+                        "thinking_level",
+                        "thinking_level_source",
+                    )
+                }
+            },
+        },
+        {
+            "if": {
+                "properties": {
+                    "profile": enum(
+                        tuple(
+                            profile
+                            for profile in CAPTURE_PROFILE_BY_RUNNER
+                            if profile != "deterministic_node_conformance"
+                        )
+                    ),
+                }
+            },
+            "then": {
+                "properties": {
+                    "provider": text(128),
+                    "model": text(128),
+                    "thinking_level": text(128),
+                    "thinking_level_source": enum(("plan", "runner_default")),
+                }
+            },
+        },
+        {
+            "if": {
+                "properties": {
+                    "thinking_level_source": const("runner_default"),
+                }
+            },
+            "then": {"properties": {"thinking_level": const("max")}},
+        },
+    ]
+    split = declarations["properties"]["split"]
+    split["allOf"] = [
+        {
+            "if": {
+                "properties": {"salt_origin": const("synthetic_fixture_fixed")}
+            },
+            "then": {
+                "properties": {
+                    "limitations": const(["split_salt_guessable"])
+                }
+            },
+            "else": {"properties": {"limitations": const([])}},
+        }
+    ]
+    definitions["producer_declarations"] = declarations
+
+
+def build(*, outcome_actions: bool = False, version: int = 1) -> JSON:
+    if (outcome_actions, version) not in SCHEMAS:
+        raise ValueError("UNSUPPORTED_GOPPI_TRAJECTORY_CONTRACT_VERSION")
+    schema = SCHEMAS[(outcome_actions, version)]
+    if version in (V3, V4):
+        policy = OUTCOME_ACTIONS_POLICY_V2 if outcome_actions else REVIEW_POLICY_V2
+    else:
+        policy = OUTCOME_ACTIONS_POLICY if outcome_actions else REVIEW_POLICY
     task_evidence = (
         {**TASK_EVIDENCE, **OUTCOME_ACTION_TASK_EVIDENCE} if outcome_actions else TASK_EVIDENCE
     )
+    if version in (V3, V4):
+        task_evidence = {**task_evidence, **CYCLE_TASK_EVIDENCE}
     digest = {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}
     boolean = {"type": "boolean"}
     null = {"type": "null"}
@@ -227,20 +688,7 @@ def build(*, outcome_actions: bool = False, version: int = 1) -> JSON:
             "key": reference("key"),
             "baseline": reference("side"),
             "candidate": reference("side"),
-            "comparability": object_schema(
-                {
-                    "state": enum(("comparable", "unknown", "not_comparable")),
-                    "reasons": array(
-                        object_schema(
-                            {
-                                "field": text(128),
-                                "reason": enum(("missing_context", "different_context")),
-                            }
-                        ),
-                        64,
-                    ),
-                }
-            ),
+            "comparability": _comparability_schema(version),
             "difference": reference("difference"),
         }
     )
@@ -254,20 +702,33 @@ def build(*, outcome_actions: bool = False, version: int = 1) -> JSON:
         "primary_repeat_pairs": integer(),
         "capture_counts": reference("coverage"),
     }
+    evaluated_verdict: JSON = {}
+    closed_verdict: JSON = {}
+    if version == V3:
+        evaluated_verdict = {
+            "verdict_state": const(STAGE_VERDICT_STATES["evaluated"]),
+            "decision_digest": digest,
+        }
+        closed_verdict = {"verdict_state": const(STAGE_VERDICT_STATES["closed"])}
     definitions["stage"] = tagged(
         [
-            object_schema({**stage_fields, "execution_status": const("evaluated")}),
+            object_schema(
+                {**stage_fields, "execution_status": const("evaluated"), **evaluated_verdict}
+            ),
             object_schema(
                 {
                     **stage_fields,
                     "execution_status": const("closed"),
                     "reason_code": enum(CLOSED_STAGE_REASONS),
                     "classification": enum(CLOSED_STAGE_CLASSIFICATIONS),
+                    **closed_verdict,
                 }
             ),
         ],
         field="execution_status",
     )
+    if version == V4:
+        definitions["stage"] = _v4_stage(stage_fields, digest)
     task_fields = {
         "id": {"type": "string", "pattern": "^task:[0-9a-f]{64}$"},
         "scope": array(
@@ -280,11 +741,20 @@ def build(*, outcome_actions: bool = False, version: int = 1) -> JSON:
         ),
         "execution_authorized": const(False),
     }
+    cycle_scopes = {
+        STOPPED_TASK: array(
+            object_schema({"cycle_run_id": digest, "stage": enum(STAGES)}), len(STAGES)
+        ),
+        VERDICT_TASK: array(
+            object_schema({"stage": enum(STAGES), "decision_digest": digest}), len(STAGES)
+        ),
+    }
     definitions["task"] = tagged(
         [
             object_schema(
                 {
                     **task_fields,
+                    **({"scope": cycle_scopes[kind]} if kind in cycle_scopes else {}),
                     "kind": const(kind),
                     "owner": const(owner),
                     "required_evidence": const(evidence),
@@ -349,7 +819,7 @@ def build(*, outcome_actions: bool = False, version: int = 1) -> JSON:
                     ],
                     field="verifier_report_state",
                 )
-                if version == V2
+                if version >= V2
                 else tagged(
                     [
                         object_schema(
@@ -401,25 +871,92 @@ def build(*, outcome_actions: bool = False, version: int = 1) -> JSON:
             ),
         }
     )
+    if version in (V3, V4):
+        result = _add_cycle_disclosures(result)
+    if version == V4:
+        _add_v4_producer_declarations(definitions, digest)
+        result["properties"]["producer_declarations"] = reference("producer_declarations")
+        result["required"].append("producer_declarations")
+        result_stages = result["properties"]["stages"]
+        result_stages["minItems"] = len(STAGES)
+        result["allOf"] = [
+            *result.get("allOf", []),
+            *(
+                {"properties": {"stages": _stage_contains(stage)}} for stage in STAGES
+            ),
+            *(
+                {
+                    "if": {"properties": {"stages": _stage_contains(stage, status)}},
+                    "then": {
+                        "properties": {
+                            "producer_declarations": {
+                                "properties": {
+                                    "builds": {
+                                        "properties": {
+                                            "stages": _stage_contains(stage, status)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                }
+                for stage in STAGES
+                for status in ("evaluated", "closed", "not_run")
+            ),
+        ]
+        result["allOf"] = [
+            *result.get("allOf", []),
+            *[
+                {
+                    "if": {
+                        "required": ["producer_declarations", "runner"],
+                        "properties": {
+                            "producer_declarations": {
+                                "properties": {
+                                    "runner": {"properties": {"profile": const(profile)}}
+                                }
+                            }
+                        },
+                    },
+                    "then": {
+                        "properties": {"runner": {"properties": {"profile": const(profile)}}}
+                    },
+                }
+                for profile in CAPTURE_PROFILE_BY_RUNNER
+            ],
+        ]
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": f"urn:underwrite:contract:{schema}",
+        "$id": f"urn:eosa:contract:{schema}",
         **result,
         "$defs": definitions,
     }
+
+
+def build_verifier_response_v3() -> JSON:
+    """Bind the accepted response envelope to either exact exchange family at runtime."""
+    path = ROOT / "contracts/goppi_trajectory_verifier_response.v2.schema.json"
+    response = json.loads(path.read_bytes())
+    response["$id"] = "urn:eosa:contract:goppi_trajectory_verifier_response.v3"
+    response["title"] = (
+        "Trusted consumed fields of the offline Goppi combined verifier response, "
+        "paired execution v1 or v2"
+    )
+    properties = response["properties"]["data"]["properties"]
+    properties["format"] = enum(("v1", "v2"))
+    properties["trajectory"]["properties"]["format"] = enum(("v1", "v2"))
+    properties["trajectory"]["properties"]["capture_profile"]["enum"] = list(
+        SUPPORTED_CAPTURE_PROFILES
+    )
+    return response
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    contracts = (
-        (RESULT_SCHEMA, False, 1),
-        (OUTCOME_ACTIONS_SCHEMA, True, 1),
-        (RESULT_SCHEMA_V2, False, V2),
-        (OUTCOME_ACTIONS_SCHEMA_V2, True, V2),
-    )
-    for schema, outcome_actions, version in contracts:
+    for (outcome_actions, version), schema in SCHEMAS.items():
         path = ROOT / "contracts" / f"{schema}.schema.json"
         rendered = (
             json.dumps(
@@ -434,6 +971,17 @@ def main() -> None:
                 raise SystemExit(f"STALE_GOPPI_TRAJECTORY_CONTRACT: {schema}")
         else:
             path.write_text(rendered)
+    response_path = ROOT / "contracts/goppi_trajectory_verifier_response.v3.schema.json"
+    response_rendered = (
+        json.dumps(build_verifier_response_v3(), indent=2, ensure_ascii=False) + "\n"
+    )
+    if args.check:
+        if not response_path.exists() or response_path.read_text() != response_rendered:
+            raise SystemExit(
+                "STALE_GOPPI_TRAJECTORY_CONTRACT: goppi_trajectory_verifier_response.v3"
+            )
+    else:
+        response_path.write_text(response_rendered)
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""``underwrite accept``: goldens rebuilt from real ``measure`` reads, every decision exits 0,
+"""``eosa accept``: goldens rebuilt from real ``measure`` reads, every decision exits 0,
 every ``acceptance_error.v1`` code exits 2 with a schema-valid envelope and no stdout."""
 
 from __future__ import annotations
@@ -13,19 +13,19 @@ from typing import Any, Protocol, cast, get_args
 
 import pytest
 from _repo_paths import repo_root
+from eosa_core.canonical import canonical_bytes, content_digest, tagged_digest
 from jsonschema import Draft202012Validator
-from underwrite_core.canonical import canonical_bytes, content_digest
 
-from underwrite.acceptance import decision as dc
-from underwrite.acceptance.claims import parse_claims
-from underwrite.acceptance.classify import Availability, Verdict, classify_evidence
-from underwrite.cli import accept, local_json
-from underwrite.cli.local_json import LocalJsonError
-from underwrite.cli.main import main
-from underwrite.cli.measure import measurement_validators
-from underwrite.instrument.ingest.application import NEXT_ACTIONS
-from underwrite.instrument.ingest.schema import SchemaConfigurationError
-from underwrite.measurement_contract.read import validate_event_read
+from eosa.acceptance import decision as dc
+from eosa.acceptance.claims import parse_claims
+from eosa.acceptance.classify import Availability, Verdict, classify_evidence
+from eosa.cli import accept, local_json
+from eosa.cli.local_json import LocalJsonError
+from eosa.cli.main import main
+from eosa.cli.measure import measurement_validators
+from eosa.instrument.ingest.application import NEXT_ACTIONS
+from eosa.instrument.ingest.schema import SchemaConfigurationError
+from eosa.measurement_contract.read import validate_event_read
 
 ROOT = repo_root(Path(__file__).resolve())
 GOLDEN = ROOT / "fixtures/examples/event-acceptance"
@@ -649,6 +649,18 @@ def test_claims_digest_refusal_shows_the_computed_seal(
     assert main(_claims_digest(tmp_path, monkeypatch)) == ERROR_EXIT
     payload = error(capsys, "CLAIMS_DIGEST_MISMATCH")
     assert payload["claims_digest"] == load("candidate.json")["claims_digest"]
+
+
+def test_accept_refuses_claims_sealed_under_the_former_domain(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    claims = load("claims.json")  # The golden's claim and case ID lists are already sorted.
+    old_seal = tagged_digest("underwrite.declared_claims.v3", canonical_bytes(claims))
+    candidate = write(
+        tmp_path, "candidate.json", {**load("candidate.json"), "claims_digest": old_seal}
+    )
+    assert main(args(candidate)) == ERROR_EXIT
+    assert error(capsys, "CLAIMS_DIGEST_MISMATCH")["claims_digest"] == parse_claims(claims).digest
 
 
 def test_terminal_state_refusal_shows_the_attempted_classification(

@@ -2,7 +2,7 @@
 
 Status: accepted for the usage-guidance slice.
 
-The `underwrite` 0.1.0 PyPI description exposed repository-relative image and
+An earlier PyPI description exposed repository-relative image and
 document links. A later source check missed the outer `LICENSE` href in a nested
 Markdown badge; actual package rendering found it. An ad-hoc preview also used
 the email parser's implicit text payload and corrupted Korean characters. The

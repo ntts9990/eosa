@@ -10,16 +10,16 @@ import pytest
 from _external_formats import ingestor, receive
 from _repo_paths import repo_root
 
-from underwrite.instrument.ingest.codecs import otlp_json
-from underwrite.instrument.ingest.codecs.openinference import (
+from eosa.instrument.ingest.codecs import otlp_json
+from eosa.instrument.ingest.codecs.openinference import (
     CODECS,
     SPAN_KINDS,
     SPAN_VOCABULARY,
     OpenInferencePayloadError,
     read_traces,
 )
-from underwrite.instrument.ingest.project import Source
-from underwrite.instrument.ingest.transport import Ingestor, UnsupportedFormat
+from eosa.instrument.ingest.project import Source
+from eosa.instrument.ingest.transport import Ingestor, UnsupportedFormat
 
 FORMAT = "openinference.traces"
 VERSION = "0.1.38"

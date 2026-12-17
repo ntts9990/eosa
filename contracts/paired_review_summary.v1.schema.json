@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:underwrite:contract:paired_review_summary.v1",
+  "$id": "urn:eosa:contract:paired_review_summary.v1",
   "title": "paired_review_summary.v1",
   "description": "Content-minimized summary of one exact paired review; declared strings and per-group details are omitted, and no decision authority is granted.",
   "type": "object",
@@ -67,10 +67,32 @@
                 "PLANNED_SLOT_INVENTORY_MISSING",
                 "PRIMARY_COHORT_INCOMPLETE",
                 "INSUFFICIENT_PRIMARY_CASES",
+                "ASSUMPTIONS_DECLARED_FALSE",
                 "ASSUMPTIONS_NOT_DECLARED"
               ]
             }
           ]
+        }
+      },
+      "if": {
+        "properties": {
+          "status": {
+            "const": "measured"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "reason": {
+            "type": "null"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
         }
       }
     },

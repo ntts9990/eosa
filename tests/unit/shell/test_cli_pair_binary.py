@@ -9,9 +9,9 @@ from typing import TYPE_CHECKING, Any, cast
 import pytest
 from jsonschema import Draft202012Validator
 
-from underwrite.cli.accept import main as accept_main
-from underwrite.cli.main import main as root_main
-from underwrite.cli.pair_binary import main
+from eosa.cli.accept import main as accept_main
+from eosa.cli.main import main as root_main
+from eosa.cli.pair_binary import main
 
 if TYPE_CHECKING:
     from jsonschema.protocols import Validator
@@ -110,6 +110,129 @@ def test_complete_cohort_reports_descriptive_evidence_with_no_approval(
     validator.validate(report)  # Historical reports remain accepted.
 
 
+def _evidence_validator() -> Validator:
+    return cast(
+        "Validator",
+        Draft202012Validator(
+            json.loads((ROOT / "contracts/paired_binary_evidence.v1.schema.json").read_text())
+        ),
+    )
+
+
+def test_assumption_declared_false_differs_from_assumption_left_out(
+    tmp_path: Path, capsys: Any
+) -> None:
+    declared_false = policy_doc()
+    declared_false["assumptions"]["independent_units"] = False
+    status, report, other = invoke(tmp_path, capsys, policy=declared_false)
+    assert status == 0 and other == ""
+    assert report["status"] == "not_measured"
+    assert report["reason"] == "ASSUMPTIONS_DECLARED_FALSE"
+    assert report["assumptions"]["declared_false"] == ["independent_units"]
+    assert report["assumptions"]["declared"]["independent_units"] is False
+    validator = _evidence_validator()
+    validator.validate(report)
+    inconsistent = json.loads(json.dumps(report))
+    inconsistent["assumptions"]["declared_false"] = []
+    assert not validator.is_valid(inconsistent)
+    historical = json.loads(json.dumps(report))
+    del historical["assumptions"]["declared_false"]
+    historical["reason"] = "ASSUMPTIONS_NOT_DECLARED"
+    validator.validate(historical)  # Reports from 0.0.2 and earlier remain accepted.
+
+    left_out = policy_doc()
+    del left_out["assumptions"]["independent_units"]
+    status, error, other = invoke(tmp_path, capsys, policy=left_out)
+    assert status == ERROR_EXIT and other == ""
+    assert error["schema"] == "evidence_error.v1" and error["code"] == "INVALID_INPUT"
+    assert error["location"] == "/policy"
+
+
+def _one_case_input() -> dict[str, Any]:
+    value = input_doc()
+    value["primary_case_ids"] = ["a"]
+    value["planned_slots"] = [s for s in value["planned_slots"] if s["case_id"] == "a"]
+    value["slot_records"] = [s for s in value["slot_records"] if s["case_id"] == "a"]
+    return value
+
+
+def _declared_false_report(
+    tmp_path: Path, capsys: Any, *false_names: str, value: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    settings = policy_doc()
+    for name in false_names:
+        settings["assumptions"][name] = False
+    status, report, other = invoke(tmp_path, capsys, value=value, policy=settings)
+    assert status == 0 and other == ""
+    return report
+
+
+@pytest.mark.parametrize(
+    ("false_names", "claimed"),
+    [
+        (("fixed_sample",), ["independent_units"]),
+        (("fixed_sample",), ["fixed_sample", "independent_units"]),
+        (("fixed_sample", "sign_flip_invariance"), ["fixed_sample"]),
+    ],
+)
+def test_declared_false_must_name_exactly_the_assumptions_declared_false(
+    tmp_path: Path, capsys: Any, false_names: tuple[str, ...], claimed: list[str]
+) -> None:
+    report = _declared_false_report(tmp_path, capsys, *false_names)
+    assert report["reason"] == "ASSUMPTIONS_DECLARED_FALSE"
+    validator = _evidence_validator()
+    validator.validate(report)
+    assert report["assumptions"]["declared_false"] == sorted(false_names)
+    forged = json.loads(json.dumps(report))
+    forged["assumptions"]["declared_false"] = claimed
+    assert not validator.is_valid(forged)
+
+
+def test_declared_false_is_checked_when_an_earlier_reason_applies(
+    tmp_path: Path, capsys: Any
+) -> None:
+    report = _declared_false_report(tmp_path, capsys, "fixed_sample", value=_one_case_input())
+    assert report["reason"] == "INSUFFICIENT_PRIMARY_CASES"
+    assert report["assumptions"]["declared_false"] == ["fixed_sample"]
+    validator = _evidence_validator()
+    validator.validate(report)
+    forged = json.loads(json.dumps(report))
+    forged["assumptions"]["declared_false"] = []
+    assert not validator.is_valid(forged)
+
+
+def test_a_report_without_declared_false_cannot_contradict_its_assumptions(
+    tmp_path: Path, capsys: Any
+) -> None:
+    validator = _evidence_validator()
+    measured = _declared_false_report(tmp_path, capsys)
+    assert measured["status"] == "measured"
+    del measured["assumptions"]["declared_false"]
+    validator.validate(measured)
+    measured["assumptions"]["declared"]["fixed_sample"] = False
+    assert not validator.is_valid(measured)  # Measured requires every assumption to hold.
+    undeclared = _declared_false_report(tmp_path, capsys, "fixed_sample")
+    del undeclared["assumptions"]["declared_false"]
+    undeclared["reason"] = "ASSUMPTIONS_NOT_DECLARED"
+    validator.validate(undeclared)
+    undeclared["assumptions"]["declared"]["fixed_sample"] = True
+    assert not validator.is_valid(undeclared)  # The old reason needs a false assumption.
+
+
+def test_declared_false_consistency_applies_only_to_reports_that_carry_it(
+    tmp_path: Path, capsys: Any
+) -> None:
+    report = _declared_false_report(tmp_path, capsys, "fixed_sample")
+    validator = _evidence_validator()
+    historical = json.loads(json.dumps(report))
+    del historical["assumptions"]["declared_false"]
+    historical["reason"] = "ASSUMPTIONS_NOT_DECLARED"
+    validator.validate(historical)  # 0.0.2 reports never carried declared_false.
+    mixed = json.loads(json.dumps(report))
+    mixed["reason"] = "ASSUMPTIONS_NOT_DECLARED"
+    assert not validator.is_valid(mixed)  # A report with the new field uses the new reason.
+
+
 def test_equal_declared_contexts_do_not_upgrade_a_numeric_difference(
     tmp_path: Path, capsys: Any
 ) -> None:
@@ -193,6 +316,43 @@ def test_multiline_reason_is_accepted_and_escaped_on_stdout(tmp_path: Path, caps
 def test_observed_and_missing_fields_are_exclusive(tmp_path: Path, capsys: Any) -> None:
     value = input_doc()
     value["slot_records"][0]["missing_reason"] = "infra"
+    status, error, other = invoke(tmp_path, capsys, value=value)
+    assert status == ERROR_EXIT and other == ""
+    assert error["code"] == "INVALID_INPUT"
+
+
+def test_abstained_slot_is_accepted_and_reported_apart_from_verifier(
+    tmp_path: Path, capsys: Any
+) -> None:
+    value = input_doc()
+    value["slot_records"][1] = {
+        "case_id": "a",
+        "arm": "candidate",
+        "repeat": 0,
+        "missing_reason": "abstained",
+        "source_reason": "SOURCE_ABSTAINED",
+    }
+    status, report, other = invoke(tmp_path, capsys, value=value)
+    assert status == 0 and other == ""
+    assert report["status"] == "not_measured"
+    assert report["reason"] == "PRIMARY_COHORT_INCOMPLETE"
+    reasons = report["accounting"]["primary_repeat_zero"]["missing_by_reason"]
+    assert reasons["abstained"] == 1 and reasons["verifier"] == 0
+    assert report["accounting"]["missing_examples"][0]["missing_reason"] == "abstained"
+    validator = cast(
+        "Validator",
+        Draft202012Validator(
+            json.loads((ROOT / "contracts/paired_binary_evidence.v1.schema.json").read_text())
+        ),
+    )
+    validator.validate(report)
+    historical = json.loads(json.dumps(report))
+    historical["accounting"]["missing_examples"][0]["missing_reason"] = "verifier"
+    for bucket in ("primary_repeat_zero", "additional_repeats", "unscoped_repeat_zero"):
+        del historical["accounting"][bucket]["missing_by_reason"]["abstained"]
+    validator.validate(historical)  # Reports from 0.0.2 and earlier remain accepted.
+
+    value["slot_records"][1]["missing_reason"] = "verifier_abstained"
     status, error, other = invoke(tmp_path, capsys, value=value)
     assert status == ERROR_EXIT and other == ""
     assert error["code"] == "INVALID_INPUT"

@@ -2,18 +2,16 @@
 
 `records` stores explicitly selected files in a private, immutable local bundle.
 It does not discover inputs, execute an evaluation, or certify provenance.
-These commands were introduced in published `underwrite` 0.1.0 and remain in the
-0.2.0 release. Use `underwrite records --help` and
-`underwrite capabilities --json` to confirm installed profiles; older packages
-can differ. A GitHub checkout is needed only for repository fixtures.
+Use `eosa records --help` and `eosa capabilities --json` to confirm installed
+profiles; older packages can differ. A GitHub checkout is needed only for repository fixtures.
 
 For native measurement, retain the exact observation and policy used by the
 calculation together with its read or diagnostic:
 
 ```sh
-underwrite records measure --observation observation.json --policy policy.json \
+eosa records measure --observation observation.json --policy policy.json \
   --root PRIVATE_STORE --id measurement-001 --json
-underwrite records read-json --root PRIVATE_STORE --id measurement-001 \
+eosa records read-json --root PRIVATE_STORE --id measurement-001 \
   --name analysis/read.json --json
 ```
 
@@ -50,7 +48,7 @@ measurement reproduction, source authentication or approval.
 To recalculate a saved measurement without its original input paths:
 
 ```sh
-underwrite records replay-measure --root PRIVATE_STORE --id measurement-001 --json
+eosa records replay-measure --root PRIVATE_STORE --id measurement-001 --json
 ```
 
 This read-only command verifies the fixed saved observation, policy and outcome
@@ -85,8 +83,8 @@ The command never changes the original record or its `rerun_verification` claim.
 For a supported DeepEval TestRun, use
 `records audit-deepeval FILE --root ROOT --id NEW_ID --json` to analyze and retain
 the same complete bytes with their result or diagnostic and invocation metadata.
-In 0.2.0 builds advertising automatic intake, omitted `--version` returns
-`deepeval_record.v3` with `deepeval_accounting.v3`. It selects an Underwrite reader
+In builds that advertise it, automatic intake returns
+`deepeval_record.v3` with `deepeval_accounting.v3`. It selects an eosa reader
 from consumed fields but leaves the actual producer version unknown. Visible
 non-null case or metric `expectationsData` is a finite ordinary-analysis refusal;
 complete input can still be retained privately with its diagnostic. Exits 0/2/3
@@ -97,14 +95,13 @@ Use `records read-json` with `analysis/accounting.json` or `analysis/error.json`
 for later reuse. Raw TestRun content is not redacted. See
 [the DeepEval workflow](AGENT_USAGE.md#account-for-deepeval-scores-and-evaluator-errors).
 
-Published 0.1.1 and explicit published-0.2.0 selectors can produce old v1/v2
-records. The current checkout removes `--version` and Python `version=` and
-writes only current v3 accounting records. Old manifests/invocations preserve
+Older records can use v1/v2 contracts. The current checkout has no `--version`
+or Python `version=` selector and writes only current v3 accounting records. Old manifests/invocations preserve
 their original selection as data and remain readable without retired schemas.
 Current metadata names automatic selection and an applied reader only on success.
 Missing verdicts and flaky declarations remain distinct; never relabel a record.
 
-For a selected trace review, a 0.2.0 installation advertising automatic
+For a selected trace review, an installation advertising automatic
 trace intake supports `records audit-deepeval FILE --view trace-index --root ROOT
 --id NEW_ID --json`. The `deepeval_trace_record.v2` envelope retains the one
 captured source buffer and its actual `deepeval_trace_index.v2` result as
@@ -113,8 +110,8 @@ invocation and manifest identify automatic selection and the trace view. It
 cannot be combined with `--bindings`; wrong selections and schema faults stop
 before storage. Visible expectation data does not block selected step review,
 but metric/expectation evaluation and the meaning of source case success remain
-unexamined. Only published 0.2.0 retains the old explicit trace selector; the
-current checkout writes trace v2 only and reads old stored bytes unchanged.
+unexamined. The current checkout writes trace v2 only and reads old stored bytes
+unchanged.
 
 The index omits source contents, but **the stored TestRun and invocation remain
 private and unredacted**. Exits 0/2/3 and consumed diagnostic IDs keep their existing
@@ -123,14 +120,14 @@ Use `records verify` and `records read-json --name analysis/trace-index.json` af
 the original path is gone. For original `source/deepeval.bin` via `read_record_file`,
 allow the explicit 4 MiB source budget when the default 1 MiB selected-read limit
 is insufficient. This verifies stored bytes, not execution, complete trace coverage
-or the truth of source statuses. Published 0.1.1 predates this route; see the
+or the truth of source statuses. See the
 [step-review workflow](AGENT_USAGE.md#inspect-recorded-deepeval-agent-steps).
 
-In a 0.2.0 installation advertising neutral DeepEval binding, use
+In an installation advertising neutral DeepEval binding, use
 `records audit-deepeval FILE --bindings PACK.v2.json --root ROOT --id NEW_ID --json`
 with an owner-authored `deepeval_metric_bindings.v2` pack and no version flag.
 The `deepeval_bound_record.v2` result embeds `evidence_result.v2`: its source
-producer version is unknown, its applied reader is an Underwrite rule, and the
+producer version is unknown, its applied reader is an eosa rule, and the
 pack's raw hash and owner assertion remain separate from the TestRun raw hash.
 This route does not verify metric meaning, evaluator configuration or source
 authenticity. The owner chooses a v2 declaration once for supported ordinary
@@ -150,15 +147,14 @@ publication identity does not prove that the new ID is free.
 
 The current checkout refuses v1 packs and accepts no DeepEval version selector.
 A new v2 pack requires the owner's explicit review and reassertion; changing the
-old schema label or deleting its version assertion is not a migration. Published
-0.2.0 still supports the old route; see [migration](MIGRATION.md). Existing bound
+old schema label or deleting its version assertion is not a migration. Existing bound
 records retain their exact old payloads, pack bytes, source bytes and hashes.
 
-In a 0.2.0 installation advertising automatic Langfuse intake, use
+In an installation advertising automatic Langfuse intake, use
 `records audit-langfuse --observations FILE --scores FILE --root ROOT --id NEW_ID --json`.
 It accepts a supported pair of blob arrays or official-CLI list envelopes/bodies
 without a profile flag and returns `langfuse_record.v2`. The selected reader
-family is an Underwrite policy; the actual producer release remains unknown.
+family is an eosa policy; the actual producer release remains unknown.
 It analyzes and retains the same complete input buffers, the result or diagnostic,
 and invocation metadata. Both paths are attempted independently; incomplete reads
 are never retained as complete sources. Per-input acquisition errors remain in the
@@ -174,13 +170,12 @@ Generated analysis is admitted within the selected-read limit before storage.
 Large original files can be retained without being readable through that JSON route.
 See [the Langfuse workflow](AGENT_USAGE.md#account-for-langfuse-score-kinds-and-associations).
 
-The unreleased checkout removes Langfuse `--profile` and Python `profile=`;
-published 0.2.0 still retains those historical selectors. Old saved records keep
+eosa 0.0.2 has no Langfuse `--profile` or Python `profile=` selector. Old saved records keep
 their original result, invocation and manifest bytes and remain readable.
 The automatic v2 route embeds full `langfuse_accounting.v2` or a finite diagnostic;
 use `--view row-index` for current `langfuse_row_record.v2` containing only
 current row-index v2. It stores `analysis/row-index.json` while retaining both
-whole source files. Published 0.2.0 uses the old row-record v1 envelope. Neither
+whole source files. Neither
 view authenticates the producer, request windows, or completeness. Its private invocation and manifest record `selection_mode:auto`
 even for a saved analysis error, but name an applied reader only on success. Recover
 `analysis/accounting.json` or `analysis/error.json` by exact logical name after
@@ -189,38 +184,22 @@ Saved source files may contain HTTP headers, scores, identifiers and observation
 I/O. `read-json` has its unchanged 1 MiB selected-input cap; larger retained
 source members need the bounded Python `read_record_file(..., max_bytes=...)`
 path, while a selected-file read does not replace whole-record verification.
-Published `0.1.1` still defaults to the blob `langfuse_record.v1` contract;
-0.2.0 intentionally migrates omitted `--profile` to v2.
-
-For an exact supported goppi paired handoff, `review-handoff` can analyze and save
-in one call with `--record-root ROOT --record-id ID`; see
-[the agent workflow](AGENT_USAGE.md#review-a-completed-paired-handoff-in-one-call).
-Its optional capture uses the already-read bytes without reopening source files.
-It saves actual error diagnostics if analysis fails, and preserves a computed
-analysis in the output if storage fails. Generated invocation records identify
-the analysis phase's exit code; the enclosing storage/process outcome is returned
-by the CLI envelope, avoiding a self-referential saved result.
-The record file budget includes both captured sources and generated documents.
-A larger supported handoff may be analyzed without fitting a single record; in
-that case requested storage fails before serialization or store mutation, while
-the CLI retains the complete analysis. Sources are never silently omitted.
 
 ## Retain a Goppi paired trajectory
 
-Underwrite 0.2.0 builds advertising these commands can keep a complete paired+trajectory
-export and its analysis in one immutable private record. Published 0.1.1 predates
-this route. The initial audit requires an already installed compatible Goppi
+eosa can keep a complete paired+trajectory
+export and its analysis in one immutable private record. The initial audit requires an already installed compatible Goppi
 offline verifier; reopening does not.
 
 ```sh
-underwrite records audit-trajectory --exchange /absolute/path/to/export \
+eosa records audit-trajectory --exchange /absolute/path/to/export \
   --root PRIVATE_STORE --id trajectory.review-001 --json
-underwrite records read-trajectory --root PRIVATE_STORE --id trajectory.review-001 --json
+eosa records read-trajectory --root PRIVATE_STORE --id trajectory.review-001 --json
 ```
 
 The complete outer export must contain `paired/` and `trajectory/`, at a physical
 path without symlink components. An optional `--goppi-executable PATH` selects an
-operator-configured executable for recording. Underwrite requests only the offline
+operator-configured executable for recording. eosa requests only the offline
 verifier command; it does not sandbox or authenticate the selected executable.
 
 The `goppi.trajectory-review` record contains the seven exact analyzed inputs
@@ -230,8 +209,10 @@ full and can contain identifying metadata. Use a private store and backup policy
 No source paths are reopened between analysis and storage. Duplicate IDs are
 refused rather than overwritten.
 
-The `trajectory_record.v2` response keeps source capture, analysis,
-configured-verifier report history, and storage separate. Exit 0 means a result
+The `trajectory_record.v3` response keeps source capture, analysis,
+configured-verifier report history, and storage separate. A saved result
+analysis is `goppi_trajectory_review.v3`, which also reports the export's cycle
+status, stage verdict states and declared runner as producer claims. Exit 0 means a result
 was saved and its stored bytes verified; exit 2 means
 a supported diagnostic was saved, or an earlier typed refusal occurred without
 publication; exit 3 means storage or stored-byte verification failed. Safely
@@ -245,8 +226,13 @@ record. A storage failure with `published_record: null` does not prove absence:
 inspect the requested ID with `records show` and `records verify` before retrying.
 
 `records read-trajectory` verifies the complete record and binds the result,
-source identities, and retained report history to the same manifest. Old v1
-records remain readable by exact layout: their native labels are historical,
+source identities, and retained report history to the same manifest. Its full
+result is `trajectory_record_read.v3`. Records still use the
+`trajectory-record.v2` file layout. A result saved before the v3 review keeps its
+original `goppi_trajectory_review.v2` analysis, selected by that exact schema and
+returned unchanged; `analysis_limitations` then states that it omits the cycle
+status, stage verdict states and runner. Reanalysis needs the original export and
+a new ID. Old v1 records remain readable by exact layout: their native labels are historical,
 while the effective interpretation is `legacy_unattributed_report` or
 `legacy_not_performed`. Its
 `current_storage_verification` is a new stored-byte check, while
@@ -261,12 +247,14 @@ as verified raw bytes, use its existing member limit:
 
 ```python
 from pathlib import Path
-from underwrite.instrument.ingest.goppi_trajectory import trajectory_member_limits
-from underwrite.service.records import read_record_file
+from eosa.instrument.ingest.goppi_trajectory import trajectory_member_limits
+from eosa.service.records import read_record_file
 
 name = "paired/rows.jsonl"
 source = read_record_file(
-    Path("PRIVATE_STORE"), "trajectory.review-001", "source/" + name,
+    Path("PRIVATE_STORE"),
+    "trajectory.review-001",
+    "source/" + name,
     max_bytes=trajectory_member_limits()[name],
 )
 raw_bytes = source.data
@@ -279,13 +267,13 @@ its contents. Keep recovered source data private.
 
 For the exact five-file baseline exchange v2 profile, retain the already
 captured source bytes and descriptive `evidence_result.v2` together in the current
-checkout (published 0.2.0 emits v1):
+checkout:
 
 ```sh
-underwrite records audit-baseline --exchange /path/to/exchange \
+eosa records audit-baseline --exchange /path/to/exchange \
   --root PRIVATE_STORE --id baseline.review-001 --json
-underwrite records verify --root PRIVATE_STORE --id baseline.review-001 --json
-underwrite records read-json --root PRIVATE_STORE --id baseline.review-001 \
+eosa records verify --root PRIVATE_STORE --id baseline.review-001 --json
+eosa records read-json --root PRIVATE_STORE --id baseline.review-001 \
   --name analysis/evidence_result.json --json
 ```
 
@@ -300,7 +288,7 @@ supported input diagnostic was saved; exit 3 means storage or verification
 failed. `verification.files_checked` is seven for a saved record. These are
 stored-byte claims, not producer authentication, label truth or approval.
 
-Published 0.2.0 uses the old baseline-record v1 envelope. Current baseline results
+Current baseline results
 keep the software producer version unknown, identify the applied reader and have
 no separate declaration pack. Existing records, source bytes and manifest hashes
 are not rewritten; read/verify them without retired output schema resources.
@@ -324,11 +312,13 @@ request the source profile's bound explicitly:
 
 ```python
 from pathlib import Path
-from underwrite.instrument.ingest.goppi_baseline import ROWS_MAX_BYTES
-from underwrite.service.records import read_record_file
+from eosa.instrument.ingest.goppi_baseline import ROWS_MAX_BYTES
+from eosa.service.records import read_record_file
 
 selected = read_record_file(
-    Path("PRIVATE_STORE"), "baseline.review-001", "source/rows.jsonl",
+    Path("PRIVATE_STORE"),
+    "baseline.review-001",
+    "source/rows.jsonl",
     max_bytes=ROWS_MAX_BYTES,
 )
 raw_rows = selected.data
@@ -336,14 +326,14 @@ raw_rows = selected.data
 
 The selected-file read checks those bytes against their manifest. Use
 `records verify` for the whole seven-file record. Neither operation reruns goppi
-or changes the original record. This route does not accept the separate C55
-operator-answer assessment.
+or changes the original record. This route does not accept the separate Goppi
+operator-answer exchange.
 
 For a selected Promptfoo export, account and retain it without a handwritten
 record specification:
 
 ```sh
-underwrite records audit-promptfoo FILE --root PRIVATE_STORE --id NEW_ID --json
+eosa records audit-promptfoo FILE --root PRIVATE_STORE --id NEW_ID --json
 ```
 
 Current checkout capture uses SummaryV3 selected-field accounting and returns
@@ -352,8 +342,7 @@ a selected reader or a requirement to match package releases. Unconsumed fields
 are retained without interpretation. Unsupported summaries and malformed consumed
 fields produce finite diagnostics.
 
-The unreleased checkout removes Promptfoo `--version` and Python `version=`.
-Published 0.2.0 still supports the old selectors; see [migration](MIGRATION.md).
+eosa 0.0.2 has no Promptfoo `--version` or Python `version=` selector.
 Existing v1 records remain readable without their old schema resources. For an
 old explicit-profile diagnostic, its original metadata/invocation may identify
 the selected source profile; the saved error alone does not. Current records
@@ -378,19 +367,19 @@ its known record identity in `storage.published_record`; null means no identity
 was returned, not proof that the requested ID is absent. Never overwrite or
 silently retry a reserved ID. Analysis-only `audit-promptfoo` never saves a record.
 
-For a **strict owner-mapped** C55 and Promptfoo review, current development builds
+For a **strict owner-mapped** Goppi operator-answer exchange and Promptfoo review, current development builds
 advertising `records review-artifacts` can analyze and retain the same four
 captured input buffers without a handwritten record specification:
 
 ```sh
-underwrite records review-artifacts \
+eosa records review-artifacts \
   --goppi-assessment /path/to/assessment.json \
   --goppi-result /path/to/evidence-result.json \
   --promptfoo /path/to/promptfoo-results.json \
   --correspondence /path/to/owner-correspondence.json \
   --root PRIVATE_STORE --id NEW_ID --json
-underwrite records verify --root PRIVATE_STORE --id NEW_ID --json
-underwrite records read-json --root PRIVATE_STORE --id NEW_ID \
+eosa records verify --root PRIVATE_STORE --id NEW_ID --json
+eosa records read-json --root PRIVATE_STORE --id NEW_ID \
   --name analysis/review.json
 ```
 
@@ -410,17 +399,17 @@ producer identity, shared task/metric meaning, improvement or approval. It
 stores private source contents despite the content-minimized response. An
 owner-supplied correspondence file is required for this capture route; the
 no-map and readiness views remain analysis-only. Check actual installed
-capabilities because published 0.2.0 may lack this development route.
+capabilities because a published release may lack this development route.
 
 For manual selection of arbitrary supported evidence, use an explicit spec:
 
 ```sh
 mkdir -p output
-underwrite records save --root output/records-store \
+eosa records save --root output/records-store \
   --spec fixtures/examples/records/record-spec.json --json
-underwrite records list --root output/records-store --json
-underwrite records show --root output/records-store --id synthetic.capture-001 --json
-underwrite records verify --root output/records-store --id synthetic.capture-001 --json
+eosa records list --root output/records-store --json
+eosa records show --root output/records-store --id synthetic.capture-001 --json
+eosa records verify --root output/records-store --id synthetic.capture-001 --json
 ```
 
 The manual example is synthetic. Each `records save` capture needs its own explicit
@@ -430,7 +419,7 @@ specification file's directory; absolute source paths are used as supplied.
 Source paths are execution-only and are not persisted; a `source_locator` is
 recorded only when explicitly supplied as a nonblank string. Omit an unknown
 locator; do not write `"source_locator": null`. The portable
-[complete four-file spec example](skills/underwrite-review/references/recording.md#minimal-manual-record-specification)
+[complete four-file spec example](skills/eosa-review/references/recording.md#minimal-manual-record-specification)
 shows actual input, result, command, and exit files without inventing a locator.
 All spec text must be UTF-8 encodable. Runtime validation also requires NFC for
 non-path text, even when the JSON Schema accepts it. Source path strings are not
@@ -474,7 +463,7 @@ invalid target manifests, and storage failures return exit 2 with
 To read a retained JSON result by its manifest logical name, use:
 
 ```sh
-underwrite records read-json --root STORE --id RECORD_ID --name analysis/accounting.json
+eosa records read-json --root STORE --id RECORD_ID --name analysis/accounting.json
 ```
 
 Find logical names with `records show` when needed. `read-json` always emits JSON;
@@ -504,7 +493,7 @@ widen the `read-json` command's input or output limits:
 
 ```python
 from pathlib import Path
-from underwrite.service.records import read_record_file
+from eosa.service.records import read_record_file
 
 selected = read_record_file(Path("STORE"), "RECORD_ID", "analysis/accounting.json")
 raw = selected.data

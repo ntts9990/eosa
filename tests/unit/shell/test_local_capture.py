@@ -10,8 +10,8 @@ from typing import Any
 
 import pytest
 
-from underwrite.instrument.ingest import local_capture
-from underwrite.instrument.ingest.local_capture import (
+from eosa.instrument.ingest import local_capture
+from eosa.instrument.ingest.local_capture import (
     CaptureError,
     CapturePolicy,
     RootReader,

@@ -9,12 +9,12 @@ from typing import Any, cast
 
 import pytest
 
-from underwrite.cli import compare_results
-from underwrite.cli.main import main
-from underwrite.instrument.ingest.deepeval_binding import audit_deepeval_bound_file
-from underwrite.instrument.ingest.schema import packaged_validator
+from eosa.cli import compare_results
+from eosa.cli.main import main
+from eosa.instrument.ingest.deepeval_binding import audit_deepeval_bound_file
+from eosa.instrument.ingest.schema import packaged_validator
 
-SOURCE = Path("fixtures/examples/evidence/common-result-c55.json")
+SOURCE = Path("fixtures/examples/evidence/common-result-operator-answer.json")
 V2_SOURCE = Path("fixtures/examples/deepeval-auto-4.3.1/ordinary.json")
 V2_PACK = Path("fixtures/examples/evidence/synthetic-deepeval.bindings.v2.json")
 ERROR_EXIT = 2

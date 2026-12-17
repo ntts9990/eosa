@@ -1,44 +1,120 @@
 # Changelog
 
-## 0.2.0
+## 0.0.4
 
-- Supported Promptfoo SummaryV3, Langfuse blob/official-CLI captures and DeepEval
-  TestRuns now use automatic input selection. Unknown producer versions stay
-  unknown; explicit historical selectors retain their earlier JSON contracts.
-- Focused DeepEval trace and Langfuse row-index views, version-neutral DeepEval
-  meaning bindings and common-result v2 inspection keep source claims, errors
-  and missing evidence distinct.
-- Goppi trajectory review compares recorded case/stage/repeat tool statuses and
-  outcomes. One-call recording retains the exact seven input files, analysis or
-  supported diagnostic, and verification history. Typed reopen verifies stored
-  bytes without Goppi or the original export. Differences do not prove causality.
-- Default JSON schemas change; see [migration](MIGRATION.md). Existing immutable
-  records preserve their original bytes and remain readable without re-analysis.
-- Only the app moves to `0.2.0`; unchanged `underwrite-core` remains `0.1.1` and
-  the compatible `underwrite-core>=0.1.0,<0.2` requirement is preserved. App-only
-  release checks install the candidate with the published core before upload.
+- eosa and eosa-core 0.0.4 ship together. eosa requires eosa-core>=0.0.4,<0.0.5.
+- `audit-authoring` checks public Goppi evalset authoring exchanges and returns a typed result. Private draft contents remain outside the exchange.
+- The execution.v2 conformance fixture matches Goppi source commit `87f2b17d51e3e616e92ea1c881d1268786e99f06`. `pins.json` records its 0.0.4 tarball SHA-256.
+- `fixtures/conformance/goppi-execution-v2/pins-v0.0.3.json` retains the published 0.0.3 pin. Frozen trajectory records and the earlier v1 pin remain unchanged.
 
-## 0.1.1
+## 0.0.3
 
-- The package description now leads with an installed CLI/Python workflow and
-  links to repository guides, examples, and legal files from PyPI. Examples that
-  require a checkout are labeled separately.
-- The existing archive-membership check guards the small runtime distribution
-  boundary while retaining required schemas and legal metadata.
-- Both distributions are versioned `0.1.1`. The app still accepts
-  `underwrite-core>=0.1.0,<0.2`; this patch makes no runtime or core API change.
+- Compatibility baseline (maintainer decision, 2026-12-14): `0.0.3` is the first
+  specification for which forward compatibility is maintained for both `eosa`
+  and `goppi`. Compatibility with and migration from earlier specifications and
+  records (including `0.0.2` and Pi `1.5.0` records) are outside the
+  compatibility guarantee.
+- Distributions are `eosa` and `eosa-core`, released together at `0.0.3`; the app
+  requires `eosa-core>=0.0.3,<0.0.4`.
+- eosa 0.0.3 cannot read 0.0.2 native evidence inputs. It also cannot read or
+  verify existing 0.0.2 native acceptance seals. Native inputs use
+  `eosa.evidence-bundle` `v1` with payload schema `eosa.evidence-bundle.v1`.
+- Canonical JSON is identified as `eosa-canonical-json/v1`. The receipt predicate
+  is `urn:eosa:contract:receipt.v1` (required by both `receipt.v1.schema.json`
+  and `eosa_core.receipt.build_statement`, so 0.0.2 receipts using
+  `https://underwrite.dev/receipt/v1` no longer validate). Measurement semantics,
+  ordered case inventory, declared claims, and regression case digests use eosa
+  domains. Re-export native inputs and regenerate their dependent hashes,
+  policies, claims seals, receipts, and regression case IDs. Keep 0.0.2 artifacts
+  with the tooling that produced them. Unchanged raw bytes and untagged canonical
+  values retain their SHA-256 digests. See
+  [contract migration](CONTRACT_MIGRATION.md#003-native-identity-break).
+- Development evaluation formats and current conformance pin schema labels use
+  the eosa namespace.
+- `evidence_error.v1` adds optional `schema_failure` and `count_mismatch` details
+  for input schema refusals and analyzed-result item-count mismatches. The former
+  identifies a contract-declared path, keyword, and bounded expected constraint;
+  the latter reports the declared count and actual item length. Input values and
+  input-chosen member names remain private. Existing error fields and errors
+  without these details retain their meanings and bytes. The 15 composed record
+  and trajectory-read schemas that embed `evidence_error.v1` are updated to match.
+- `pair-binary` now lists all assumptions declared `false` in
+  `assumptions.declared_false`, even when a missing inventory, an incomplete
+  primary cohort, or too few primary cases determines the `not_measured` reason.
+  Once those checks pass, a false assumption yields `ASSUMPTIONS_DECLARED_FALSE`.
+  An assumption left out of the policy is still rejected as `INVALID_INPUT`
+  (exit 2). `paired_binary_evidence.v1`, `paired_review.v1` and
+  `paired_review_summary.v1` add the new reason value; `declared_false` is
+  optional in the schema, and `ASSUMPTIONS_NOT_DECLARED` stays valid, so reports
+  from 0.0.2 still validate. Both review schemas require a null reason for
+  `measured` and a listed reason for `not_measured`. When present,
+  `declared_false` must list exactly the assumptions declared `false`. Reports
+  using `ASSUMPTIONS_NOT_DECLARED` must omit that field. In every report,
+  `measured` requires all three assumptions declared `true`, and
+  `ASSUMPTIONS_NOT_DECLARED` requires at least one declared `false`, as eosa has
+  always produced. Because the paired report gains a field, its digest and the
+  `paired_evidence_ref.digest` that `review-pair` binds change for the same
+  input and policy.
+- `paired_binary_input.v1` accepts `missing_reason: "abstained"` for a slot
+  whose verifier ran but deliberately withheld a verdict, so it is no longer
+  folded into `verifier` (the verifier failed to produce a verdict). The slot
+  stays missing, never a zero. `paired_binary_evidence.v1` and the partition
+  groups of `paired_review.v1` report it as `missing_by_reason.abstained`; the
+  count is optional in the schema, so reports from 0.0.2 still validate. Current
+  reports always include it, so the paired report digest, and the
+  `paired_evidence_ref.digest` that `review-pair` binds, change for the same
+  input and policy. AGENT_USAGE documents how `evidence_result.v1` availability
+  maps to `missing_reason`.
+- Strict-consumer compatibility: consumers validating against pinned 0.0.2 schemas
+  (which use `additionalProperties: false` and closed enums) will reject every
+  0.0.3 `paired_binary_evidence.v1` and `paired_review.v1` report (which always
+  emit `assumptions.declared_false` and `missing_by_reason.abstained`), reject
+  `paired_review_summary.v1` when `reason` is `ASSUMPTIONS_DECLARED_FALSE`,
+  reject `paired_binary_input.v1` using `missing_reason: "abstained"`, reject
+  `evidence_error.v1` (and composed record/read schemas embedding it) when
+  `schema_failure` or `count_mismatch` is present, and reject trajectory review,
+  outcome-actions, verifier-response, or record/read outputs carrying the new
+  `pi_1_8_0` / `native_pi_1_8_lifecycle.v1` profile pair. Update pinned schemas
+  to 0.0.3 before validating 0.0.3 outputs.
+- Companion Goppi Pi 1.8.0 trajectory support: `goppi_trajectory_review.v3`/`.v4`,
+  `goppi_trajectory_outcome_actions.v3`/`.v4`,
+  `goppi_trajectory_verifier_response.v2`/`.v3`, `trajectory_record.v3`/`.v4`,
+  and `trajectory_record_read.v3`/`.v4` add Goppi runner profile `pi_1_8_0`
+  mapped to capture profile `native_pi_1_8_lifecycle.v1` while leaving
+  `evidence_result.v1`/`.v2` and frozen historical v1/v2 trajectory contracts
+  unchanged. `fixtures/conformance/goppi-execution-v2` is synchronized to the
+  verified Goppi 0.0.3 Pi 1.8.0 release-candidate fixture bytes and tarball
+  digest (`e5536001be3aa65167816e9bc94a770c0b1bb999b0a6da472e4070d664fcc6cd`,
+  snapshot tree digest
+  `sha256:8b428b438022a54cf38bfe82897935ec1c8acc0fc5e34ab7495c2ce5e9217dfe`).
+  `fixtures/conformance/goppi-operator-answer-exchange` retains the published
+  Goppi 0.0.2 source commit pin (all five members are byte-identical), and
+  public npm install guidance remains `@ntts9990/goppi@0.0.2` until Goppi 0.0.3
+  is merged and published.
+- Release automation and documentation updates since 0.0.2: `v*` tag releases
+  now verify PyPI and GitHub Release asset SHA-256 digests (`RELEASING.md`),
+  READMEs are restructured with `docs/GUIDE.md` and `docs/GUIDE.ko.md`, and
+  Goppi handoff instructions point at the published npm package.
 
-## 0.1.0
+## 0.0.2
 
-- Both `underwrite` and `underwrite-core` are `0.1.0`. The app requires
-  `underwrite-core>=0.1.0,<0.2`; an older installed core cannot satisfy it.
-- Since the published `0.0.1` artifacts, the supported local CLI and Python paths
-  include version-selected producer evidence accounting and inspection, explicit
-  unknowns and next evidence checks, optional private records, and separately
-  scoped native binary-event measurement and acceptance classification.
-- The `0.1.0` code refuses a crafted pin-manifest path that could overwrite a
-  writable file outside the registry in published `0.0.1`. See the README's
-  older-installation caution; this is not a claim about every filesystem risk.
-- These paths do not authenticate producer claims, measure arbitrary external
-  scores, analyze agent trajectories, or authorize merges or deployment. Consult
-  `underwrite capabilities --json` on the installed artifact for exact support.
+- First release of **eosa**. Its release number matches goppi (goppi 0.0.2 ↔ eosa 0.0.2).
+- Distributions are `eosa` and `eosa-core`, released together at the same
+  version; the app requires `eosa-core>=0.0.2,<0.0.3`. Commands are `eosa` and
+  `eosa-mcp`, imports `eosa` and `eosa_core`, MCP tools `eosa_*`, contract IDs
+  `urn:eosa:contract:*`, and `EOSA_SIBLINGS_ROOT`.
+- `eosa --version` and `eosa-mcp --version` print the installed version.
+  `eosa-mcp --help` prints a short usage note and exits without serving; other
+  arguments to `eosa-mcp` are usage errors (exit 2), and starting it with no
+  arguments serves stdio as before.
+- The Goppi conformance fixtures are pinned to the goppi 0.0.2 release candidate
+  (maintainer decision (2026-12-08)): the operator-answer exchange members are Goppi's
+  own bytes again, including the `evidence_result.v1` schema it now exports, and
+  the execution.v2 fixture names the `@ntts9990/goppi` 0.0.2 tarball digest. A
+  fixture whose `SOURCE.md` names a different source commit than its `pins.json`
+  now fails the fixture provenance gate.
+- The development-only Goppi operator-answer exchange review uses public names: the
+  reader profile `goppi.operator-answer-selected-fields.v1`, capability profiles
+  `goppi-operator-answer|promptfoo-summary-v3[...]`, refusal reasons
+  `OPERATOR_ANSWER_*`, and the module `eosa.instrument.evidence.operator_answer_selected`.
+  A tracked-file gate keeps internal work labels out of public names and text.

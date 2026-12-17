@@ -1,18 +1,68 @@
 # Current contract consolidation milestone
 
+## 0.0.3 native identity break
+
+0.0.3 uses new native evidence and integrity identities. Inputs from 0.0.2
+using `underwrite.evidence-bundle` with version `v1` or payload schema
+`underwrite.evidence-bundle.v1` fail format selection or admission. Export the
+source evidence under `eosa.evidence-bundle.v1` and ingest it with
+`--format eosa.evidence-bundle --version v1` to make a new observation.
+
+| 0.0.2 identity | 0.0.3 identity |
+|---|---|
+| `underwrite-canonical-json/v1` | `eosa-canonical-json/v1` |
+| `https://underwrite.dev/receipt/v1` | `urn:eosa:contract:receipt.v1` |
+| `underwrite.measurement_semantics.v1` | `eosa.measurement_semantics.v1` |
+| `underwrite.expected_case_inventory.v1` | `eosa.expected_case_inventory.v1` |
+| `underwrite.declared_claims.v3` | `eosa.declared_claims.v3` |
+| `underwrite.regression_case.v1` | `eosa.regression_case.v1` |
+
+Prepare fresh policies from the new observations, run measurement again, and
+seal the current claims with the new bindings before running acceptance.
+Issue new receipts where required. The receipt builder and schema require the
+current predicate URI even if a caller supplies it explicitly. Regenerate
+regression case IDs from the source observations and recompute any split
+assignments that use them. Keep prior files, receipts, seals, and case IDs with
+their original version.
+
+The canonical JSON encoding and SHA-256 algorithms retain their byte-level
+behavior. Untagged hashes over identical bytes or values still match. A changed
+input identity, receipt predicate, or digest domain changes the hashes and
+seals that cover it. The in-toto Statement URI and Goppi producer wire formats
+retain their identities.
+
+## Consolidation history
+
 Post-milestone trajectory update (2026-10-31): the trajectory v1 rows in the
-inventory below describe the original consolidation decision. Current development
-emits `goppi_trajectory_review.v2`,
+inventory below describe the original consolidation decision. Development then
+emitted `goppi_trajectory_review.v2`,
 `goppi_trajectory_outcome_actions.v2`, `trajectory_verification_history.v2`,
-`trajectory_record.v2`, and `trajectory_record_read.v2`. The v1 contracts remain
+`trajectory_record.v2`, and `trajectory_record_read.v2`; the next paragraph
+records their current successors. The v1 contracts remain
 byte-stable for existing pure calculations and to reopen stored v1 records with
 historical labels. New CLI reports call an accepted configured-verifier response
 a report, not independent native verification. This later change does not alter
 the initial inventory
 denominator or the published 0.2.0 package.
 
+Trajectory disclosure update (2026-11-23): the v2 review and outcome-action
+results had closed top-level shapes and a constant `interpretation_limits` list,
+so they could not report a stopped cycle, digest-only verdicts of evaluated stages
+or the declared runner. Following the inspection-v3 rule (binding decision 7
+below), current development emits
+`goppi_trajectory_review.v3` and `goppi_trajectory_outcome_actions.v3` rather
+than redefining v2. The record and read envelopes embedding that analysis become
+`trajectory_record.v3` and `trajectory_record_read.v3`, as baseline-record v2 did
+for its nested result. Stored records keep the `trajectory-record.v2` file layout
+and their original analysis bytes; the reader dispatches each stored analysis by
+its exact schema, so `goppi_trajectory_review.v2` remains packaged as a stored-read
+contract; a reopened earlier analysis carries an explicit `analysis_limitations`
+entry instead of new fields. The writer-less `goppi_trajectory_outcome_actions.v2`,
+`trajectory_record.v2` and `trajectory_record_read.v2` are retired from the
+package. Pure v1 calculations and v1 contracts are unchanged.
+
 Scope: unreleased development changes across the entire repository. Published
-0.2.0 remains unchanged. [Milestone #2](https://github.com/ntts9990/underwrite/milestone/2)
+0.2.0 remains unchanged. [Milestone #2](https://github.com/ntts9990/eosa/milestone/2)
 tracks checkpoint delivery and final verification. Package versions and publication
 are outside this milestone. The decisions and migration boundaries below describe
 the current implementation; a planning decision alone is not validation evidence.
@@ -27,7 +77,7 @@ The initial inventory denominator stays 93; the discovered amendment is explicit
 ## Target architecture and what “v2 consolidation” means
 
 The final product has one current owned computation/output path per semantic
-family; users do not select obsolete Underwrite generations through producer
+family; users do not select obsolete eosa generations through producer
 version/profile flags. Current default inputs flow through audit, record, compare
 and inspection consistently. Current generators no longer read retired schemas
 as templates. Old computation engines and old-generation writing paths are
@@ -97,7 +147,7 @@ not a second runtime source of truth.
    published contract, hence the actual next generation v3. Derive action/binding
    vocabulary from the selected input owner, not an independent enum copy.
 8. **Retain `evidence_result.v1` only at demonstrated external read boundaries.**
-   Goppi C55/UME fixtures/pins genuinely use it. Keep its frozen installed validator
+   Goppi operator-answer exchange/UME fixtures/pins genuinely use it. Keep its frozen installed validator
    for inspector admission and external conformance, and original source bytes.
    Remove own DeepEval and Goppi baseline v1 result writers. Baseline emits v2 with
    a truthful applied reader, unknown software producer version unless actually
@@ -208,7 +258,7 @@ Implement one new v3 inspector/actions output, keeping original input format and
 raw hash. V1 and v2 input processing must share pure invariants/histogram owners.
 Do not imply structure checks reperform verification or establish provenance.
 
-Evidence: actual C55 pinned v1 source remains byte-identical and inspectable with
+Evidence: actual Goppi operator-answer pinned v1 source remains byte-identical and inspectable with
 new v3 output; current DeepEval v2 result also yields that output; exact unknown/
 future schema refusal persists. Current baseline raw exchange→v2 result→record→
 inspection works offline. Replacing field labels in a pinned v1 result is not a
@@ -272,7 +322,7 @@ and stored bytes are not redefined. Old v1/v2 declarations receive the finite
 migration refusal before reads/computation. Policy/read/semantic/candidate schemas
 and mathematical outputs remain unchanged. Synthetic current fixtures are rebuilt
 through actual sealing/evaluation; genuine published v2 histories remain separate
-read/verify fixtures. See [migration instructions](MIGRATION.md).
+read/verify fixtures.
 
 The retained audit distinguishes authored contracts from installed schema admission.
 `bundle_index.v1`, `receipt.v1`, `term_registry.v1` and `instrument_error.v1` are
@@ -315,7 +365,7 @@ retention rationale verified against current state.
   `records read-json`/verify must not require retired producer schemas or tools.
 - Use real published 0.1.1 and 0.2.0 history evidence; a report whose schema string
   was manually changed is not a historical fixture. Mutation testing must target
-  Underwrite-owned temporary copies, never source stores or Goppi fixtures.
+  eosa-owned temporary copies, never source stores or Goppi fixtures.
 - Generator inversion tests require missing old template files, exact regenerated
   current bytes, and representative semantic negative cases. Resource retirement
   tests inspect actual built distributions, not only package configuration.
@@ -333,7 +383,7 @@ preserving old branches structurally. Rejected.
 the exact maintenance/selection problem the user asked to remove. Rejected.
 
 **Current-only input everywhere** would allow inspector v2 to remain unchanged,
-but drops real accepted Goppi C55 v1 input and historical interoperability. Rejected
+but drops real accepted Goppi operator-answer v1 input and historical interoperability. Rejected
 in favor of one next inspector contract over honest external-format identities.
 
 **Selected architecture** accepts documented development API breaks and two new
@@ -344,13 +394,18 @@ remain unchanged. Cost: migration guidance and exact cold/history boundaries mus
 remain explicit. Benefit: one maintained computation/producer path per owned
 family and useful interoperable input without hidden downgrade engines.
 
-## Non-schema protocol ledger
+## Original non-schema protocol ledger
+
+This table records the earlier consolidation decisions. The 0.0.3 native
+identity break above supersedes its native format, canonical label, predicate,
+digest-domain, and dependent seal and case-ID retention decisions.
 
 | Identity / group | Decision and evidence requirement |
 |---|---|
+| Contract URN namespace | The rename moved every schema to `urn:eosa:contract:<name>` with unchanged format suffixes; the former namespace is refused like any other wrong ID. |
 | `underwrite-canonical-json/v1` | Retain exact serialization identity/bytes; no alternative algorithm branch introduced. Core canonical vectors and dependent digest bindings remain unchanged. |
 | `chain_row.v1`, `anchor.v1`, `seal_record.v1` | Retain immutable chain/seal identities and one writer/verifier; old hash values/linkage are not reissued. |
-| `https://in-toto.io/Statement/v1` | Retain external standard URI verbatim; Underwrite has no authority to rename it. |
+| `https://in-toto.io/Statement/v1` | Retain external standard URI verbatim; eosa has no authority to rename it. |
 | `https://underwrite.dev/receipt/v1` | Retain current predicate; changing it is a new signed/canonical statement protocol with no cleanup benefit. |
 | `pins.v1` | Retain single current manifest parser/refresh writer; no sibling refresh or new hashes during cleanup. |
 | `underwrite.evidence-bundle.v1` and codec selector | Retain current native wire protocol used by current measurement; not legacy read.v1. Raw retained bundles remain exact. |
@@ -361,7 +416,7 @@ family and useful interoperable input without hidden downgrade engines.
 | DeepEval rule-profile v1/v2 and reader policy IDs | Preserve actual no-flaky/flaky interpretation identities used by current v3; retire only package-version/output selection. |
 | Langfuse blob/CLI rule-profile IDs, Promptfoo SummaryV3 and selected-reader IDs | Preserve semantic source-shape/reader identities, not fake producer release claims. |
 | External Promptfoo/DeepEval/Langfuse/Inspect/OpenInference/OTLP selectors | Preserve supported exact source wire profiles and fixture provenance; ordinary audits stop requiring them, low-level ingest stays explicit. |
-| Goppi P7/baseline/trajectory/C55 wire and verifier identifiers | Preserve accepted pinned source identities; Goppi read-only. Own projected current result changes separately. |
+| Goppi baseline/trajectory/operator-answer wire and verifier identifiers | Preserve accepted pinned source identities; Goppi read-only. Own projected current result changes separately. |
 | UME/conformance fixture identities and historical pins | Preserve evidence, distinguish from current runtime writers; no repinning to conceal behavior changes. |
 | `preflight_result.v1`, local inventory/continuity schema labels | Retain current tool diagnostics; not evaluation output generations and not new product contracts. |
 | Metric definition `version`, evaluator/policy identifiers | Caller-owned meaning identities; never globally change strings ending v1/v2. |
@@ -387,8 +442,8 @@ need their full schema/CLI/API/installed/migration acceptance.
 | `artifact_inspection.v1` | KEEP_CURRENT_LINKAGE | S2/S7 | Single bounded artifact/release linkage workflow; codec version and source identity not new accounting generation. |
 | `artifact_inspection_error.v1` | KEEP_CURRENT_LINKAGE | S2/S7 | Single bounded artifact/release linkage workflow; codec version and source identity not new accounting generation. |
 | `baseline_record.v1` | RETIRE | S5 | New baseline_record.v2 embeds evidence_result.v2; published old nested v1 contract is not mutated. |
-| `binary_run_audit.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; P7 binds exact input/policy v1 digests, no alternate engine to retire. |
-| `binary_run_inventory.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; P7 binds exact input/policy v1 digests, no alternate engine to retire. |
+| `binary_run_audit.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; the paired review binds exact input/policy v1 digests, no alternate engine to retire. |
+| `binary_run_inventory.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; the paired review binds exact input/policy v1 digests, no alternate engine to retire. |
 | `boundary_allowlist.v1` | KEEP_CONFIG | S7 | One current configuration format, no competing engine; preserve expiry/unknown rules. |
 | `bundle_index.v1` | KEEP_INTEGRITY | S7 | Single current integrity protocol; byte/digest and external receipt linkage unchanged. |
 | `capabilities.v1` | KEEP_CURRENT_ENVELOPE | S7 | Single current transport/error/catalog result, distinct semantics; no cosmetic rename. |
@@ -417,7 +472,7 @@ need their full schema/CLI/API/installed/migration acceptance.
 | `deepeval_trace_record.v1` | RETIRE | S4 | Remove old emitters/pack scope/selectors; current v3 or v2 preserves true meanings. |
 | `deepeval_trace_record.v2` | KEEP_CURRENT | S4 | Keep current identity; do not downgrade v3 or widen owner assertions silently. |
 | `evidence_error.v1` | KEEP_CURRENT_ENVELOPE | S7 | Single current transport/error/catalog result, distinct semantics; no cosmetic rename. |
-| `evidence_result.v1` | EXTERNAL_READ | S4/S5 | Frozen exact external C55/UME input validator only; remove all own legacy writers and generator-template use. |
+| `evidence_result.v1` | EXTERNAL_READ | S4/S5 | Frozen exact external Goppi operator-answer/UME input validator only; remove all own legacy writers and generator-template use. |
 | `evidence_result.v2` | KEEP_CURRENT | S4/S5 | Sole own common-result writer; source/reader/declaration identities remain separate. |
 | `exemptions.v1` | KEEP_CONFIG | S7 | One current configuration format, no competing engine; preserve expiry/unknown rules. |
 | `gate_rules.v1` | KEEP_CONFIG | S7 | One current configuration format, no competing engine; preserve expiry/unknown rules. |
@@ -443,12 +498,11 @@ need their full schema/CLI/API/installed/migration acceptance.
 | `measurement_semantics.v1` | KEEP_CURRENT_NATIVE | S1/S6/S7 | Current event/acceptance path; own generation and digest domain; no obsolete alternative writer. |
 | `metric_definition.v1` | KEEP_CURRENT_SEMANTIC | S2/S4 | Independent single current declaration/meaning owner, not producer accounting generation. |
 | `observation.v1` | KEEP_CURRENT_ENVELOPE | S7 | Single current transport/error/catalog result, distinct semantics; no cosmetic rename. |
-| `paired_binary_evidence.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; P7 binds exact input/policy v1 digests, no alternate engine to retire. |
-| `paired_binary_input.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; P7 binds exact input/policy v1 digests, no alternate engine to retire. |
-| `paired_binary_policy.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; P7 binds exact input/policy v1 digests, no alternate engine to retire. |
-| `paired_handoff_review.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; P7 binds exact input/policy v1 digests, no alternate engine to retire. |
-| `paired_review.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; P7 binds exact input/policy v1 digests, no alternate engine to retire. |
-| `paired_review_context.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; P7 binds exact input/policy v1 digests, no alternate engine to retire. |
+| `paired_binary_evidence.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; the paired review binds exact input/policy v1 digests, no alternate engine to retire. |
+| `paired_binary_input.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; the paired review binds exact input/policy v1 digests, no alternate engine to retire. |
+| `paired_binary_policy.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; the paired review binds exact input/policy v1 digests, no alternate engine to retire. |
+| `paired_review.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; the paired review binds exact input/policy v1 digests, no alternate engine to retire. |
+| `paired_review_context.v1` | KEEP_CURRENT_EVIDENCE | S7 | One current descriptive/paired construct; the paired review binds exact input/policy v1 digests, no alternate engine to retire. |
 | `promptfoo_accounting.v1` | RETIRE | S1/S2 | Current v2 owns whole Promptfoo workflow; history remains original data. |
 | `promptfoo_accounting.v2` | KEEP_CURRENT | S1/S2 | Single current writer independent of retired schema generation; no fake producer version. |
 | `promptfoo_record.v1` | RETIRE | S1/S2 | Current v2 owns whole Promptfoo workflow; history remains original data. |
@@ -483,6 +537,10 @@ New schema decisions (not hidden in initial denominator):
 | `common_result_inspection.v3` | S5 | Sole summary output, exact selected input v1/v2 plus original raw hash; no upgraded input fiction. |
 | `common_result_inspection_actions.v3` | S5 | Sole actions output, source-owned vocabularies and same identity guarantee as summary. |
 | `common_result_marginal_comparison.v1` | A3 follow-up | Additive CLI/Python comparison of two validated actions projections; same-format/unit arithmetic only, item correspondence and semantic comparability remain unestablished. Existing v3 outputs and default MCP catalog remain unchanged. |
+| `goppi_trajectory_review.v3` | Trajectory disclosure | Sole review writer; cycle status, stage verdict states and declared runner stay producer claims, and conditional limits and cycle tasks are bound to them. Review v2 remains only to read stored analyses. |
+| `goppi_trajectory_outcome_actions.v3` | Trajectory disclosure | Sole direct action view with the same disclosures; writer-less v2 is retired. |
+| `trajectory_record.v3` | Trajectory disclosure | Sole record writer embedding review v3; the `trajectory-record.v2` file layout and stored bytes are unchanged; v2 envelope retired. |
+| `trajectory_record_read.v3` | Trajectory disclosure | Sole full reader; v1 stays historical and layout-v2 analyses dispatch by exact review v2/v3 schema; v2 envelope retired. |
 | `declared_claims.v3` | S7 amendment | Shared measured-subject admission, separate candidate/claim grammar, new actual tagged seal. |
 | `acceptance_decision.v3` | S7 amendment | Sole decision writer admits exact shared subject IDs and retains policy/semantic/seal binding and human-review boundary. |
 

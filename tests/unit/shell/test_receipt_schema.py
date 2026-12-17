@@ -5,9 +5,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from eosa_core.receipt import Artifact, Ladder, Limitations, build_statement
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
-from underwrite_core.receipt import Artifact, Ladder, Limitations, build_statement
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SCHEMA_PATH = REPO_ROOT / "contracts" / "receipt.v1.schema.json"
@@ -54,6 +54,13 @@ def test_schema_itself_is_valid_draft_2020_12() -> None:
 
 def test_good_statement_validates() -> None:
     _validate(_good_statement())
+
+
+def test_former_predicate_type_is_rejected() -> None:
+    statement = _good_statement()
+    statement["predicateType"] = "https://underwrite.dev/receipt/v1"
+    with pytest.raises(ValidationError):
+        _validate(statement)
 
 
 def test_statement_missing_a_limitation_field_is_rejected() -> None:

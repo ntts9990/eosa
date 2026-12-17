@@ -17,8 +17,8 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_promptfoo_current_source_identity_matches_composed_contract() -> None:
     from jsonschema.exceptions import ValidationError
 
-    from underwrite.cli.local_json import Validator
-    from underwrite.instrument.ingest.accounting import audit_promptfoo_file
+    from eosa.cli.local_json import Validator
+    from eosa.instrument.ingest.accounting import audit_promptfoo_file
 
     schema = json.loads((ROOT / "contracts/promptfoo_accounting.v2.schema.json").read_bytes())
     record = json.loads((ROOT / "contracts/promptfoo_record.v2.schema.json").read_bytes())
@@ -40,7 +40,6 @@ def test_promptfoo_current_source_identity_matches_composed_contract() -> None:
 @pytest.mark.parametrize(
     "name",
     [
-        "paired_handoff_review",
         "promptfoo_compat",
         "langfuse_record",
         "deepeval_compat",
@@ -60,7 +59,6 @@ def test_generated_handoff_contract_matches_owners(name: str) -> None:
 @pytest.mark.parametrize(
     "name,version",
     [
-        ("paired_handoff_review", "v1"),
         ("promptfoo_record", "v2"),
         ("langfuse_record", "v2"),
         ("deepeval_record", "v3"),
@@ -108,10 +106,10 @@ def test_single_source_record_exit_and_capture_states_are_bound(
 ) -> None:
     from jsonschema.exceptions import ValidationError
 
-    from underwrite.cli.evidence import EvidenceError
-    from underwrite.cli.local_json import Validator
-    from underwrite.cli.records import record_error_payload
-    from underwrite.service.records import RecordError
+    from eosa.cli.evidence import EvidenceError
+    from eosa.cli.local_json import Validator
+    from eosa.cli.records import record_error_payload
+    from eosa.service.records import RecordError
 
     schema = json.loads((ROOT / f"contracts/{producer}_record.{version}.schema.json").read_bytes())
     validator = cast(Validator, Draft202012Validator(schema))
@@ -120,7 +118,7 @@ def test_single_source_record_exit_and_capture_states_are_bound(
             (ROOT / "fixtures/examples/evidence/baseline-accounting.json").read_bytes()
         )
     else:
-        from underwrite.instrument.ingest.deepeval_accounting import audit_deepeval_file
+        from eosa.instrument.ingest.deepeval_accounting import audit_deepeval_file
 
         report = audit_deepeval_file(ROOT / "fixtures/golden/external" / fixture)
         source = cast(dict[str, object], report["source"])
@@ -215,11 +213,11 @@ def test_langfuse_record_binds_sources_capture_count_phase_and_exit(
 ) -> None:
     from jsonschema.exceptions import ValidationError
 
-    from underwrite.cli.evidence import EvidenceError
-    from underwrite.cli.local_json import Validator
-    from underwrite.cli.record_capture import saved_record
-    from underwrite.cli.records import record_error_payload
-    from underwrite.service.records import RecordError
+    from eosa.cli.evidence import EvidenceError
+    from eosa.cli.local_json import Validator
+    from eosa.cli.record_capture import saved_record
+    from eosa.cli.records import record_error_payload
+    from eosa.service.records import RecordError
 
     validator = cast(
         Validator,
@@ -287,10 +285,10 @@ def test_langfuse_record_binds_sources_capture_count_phase_and_exit(
 def test_langfuse_record_result_requires_both_complete_sources() -> None:
     from jsonschema.exceptions import ValidationError
 
-    from underwrite.cli.evidence import EvidenceError
-    from underwrite.cli.local_json import Validator
-    from underwrite.cli.record_capture import saved_record
-    from underwrite.instrument.ingest.langfuse_accounting import audit_langfuse_files
+    from eosa.cli.evidence import EvidenceError
+    from eosa.cli.local_json import Validator
+    from eosa.cli.record_capture import saved_record
+    from eosa.instrument.ingest.langfuse_accounting import audit_langfuse_files
 
     golden = ROOT / "fixtures/golden/external/langfuse"
     report = audit_langfuse_files(

@@ -11,10 +11,10 @@ from typing import Any
 
 import pytest
 from _inspection_cases import case, update
-from underwrite_core.canonical import canonical_bytes
+from eosa_core.canonical import canonical_bytes
 
-from underwrite.cli import inspection as cli
-from underwrite.instrument.ingest.inspection import InspectionError, inspect_artifact
+from eosa.cli import inspection as cli
+from eosa.instrument.ingest.inspection import InspectionError, inspect_artifact
 
 INVOCATION_EXIT = 2
 
@@ -37,12 +37,12 @@ def test_human_outcome_and_action_precede_identity(
     path = case(
         tmp_path,
         (
-            b'{"schema_version":"underwrite.evidence-bundle.v1",'
+            b'{"schema_version":"eosa.evidence-bundle.v1",'
             b'"manifest":{"run_id":"example"},'
             b'"sources":[],"readings":[],"availability":[]}'
         ),
     )
-    update(path, "source", {"format": "underwrite.evidence-bundle", "format_version": "v1"})
+    update(path, "source", {"format": "eosa.evidence-bundle", "format_version": "v1"})
     if outcome == "mismatch":
         update(path, "artifact", {"expected_hash": "sha256:" + "0" * 64})
     elif outcome == "invalid":
@@ -95,12 +95,12 @@ def test_cli_stream_and_exit_match_library_result(
     path = case(
         tmp_path,
         (
-            b'{"schema_version":"underwrite.evidence-bundle.v1",'
+            b'{"schema_version":"eosa.evidence-bundle.v1",'
             b'"manifest":{"run_id":"example"},'
             b'"sources":[],"readings":[],"availability":[]}'
         ),
     )
-    update(path, "source", {"format": "underwrite.evidence-bundle", "format_version": "v1"})
+    update(path, "source", {"format": "eosa.evidence-bundle", "format_version": "v1"})
     if outcome == "malformed":
         (tmp_path / "artifact.json").write_bytes(b"{")
     elif outcome == "mismatch":
@@ -142,7 +142,7 @@ def test_writerless_fifo_rejection_is_bounded(tmp_path: Path, target: str) -> No
     fifo = path if target == "manifest" else tmp_path / "artifact.json"
     fifo.unlink()
     os.mkfifo(fifo)
-    command = [sys.executable, "-m", "underwrite.cli.main", "inspect", str(path), "--json"]
+    command = [sys.executable, "-m", "eosa.cli.main", "inspect", str(path), "--json"]
     child = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     try:
         stdout, stderr = child.communicate(timeout=2)

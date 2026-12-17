@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from underwrite.instrument.ingest import goppi_verifier as process
+from eosa.instrument.ingest import goppi_verifier as process
 
 TEST_CLEANUP_DEADLINE = 3
 
@@ -35,6 +35,31 @@ def test_fixed_argv_and_disabled_stdin(tmp_path: Path) -> None:
         "argv": ["run", "verify-paired", "--input", str(snapshot), "--json"],
         "stdin": "",
     }
+
+
+def test_child_receives_only_runtime_environment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PATH", os.environ.get("PATH", ""))
+    monkeypatch.setenv("LANG", "C")
+    monkeypatch.setenv("TMPDIR", str(tmp_path))
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "synthetic-value")
+    monkeypatch.setenv("NODE_OPTIONS", "synthetic-value")
+    monkeypatch.setenv("PYTHONPATH", "synthetic-value")
+    program = executable(
+        tmp_path,
+        "import json, os\nprint(json.dumps(dict(os.environ)))\n",
+    )
+    child_env = json.loads(process.GoppiCliVerifier(program).verify(tmp_path))
+    assert child_env["PATH"] == os.environ["PATH"]
+    assert child_env["LANG"] == "C"
+    assert child_env["TMPDIR"] == str(tmp_path)
+    assert "AWS_SECRET_ACCESS_KEY" not in child_env
+    assert "NODE_OPTIONS" not in child_env
+    assert "PYTHONPATH" not in child_env
+    # macOS injects this CoreFoundation setting when starting a process.
+    platform_keys: set[str] = {"__CF_USER_TEXT_ENCODING"} if sys.platform == "darwin" else set()
+    assert set(child_env) <= set(process._CHILD_ENV_KEYS) | platform_keys  # pyright: ignore[reportPrivateUsage]
 
 
 def test_missing_executable(tmp_path: Path) -> None:

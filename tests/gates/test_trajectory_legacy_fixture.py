@@ -8,7 +8,7 @@ import tarfile
 from pathlib import Path, PurePosixPath
 from typing import Any, cast
 
-from underwrite.cli.record_trajectory import run_read_trajectory
+from eosa.cli.record_trajectory import run_read_trajectory
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "tests/fixtures/trajectory-record-v1"
@@ -19,7 +19,7 @@ def _sha256(path: Path) -> str:
     return "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def test_prechange_trajectory_records_and_contracts_are_frozen(tmp_path: Path) -> None:
+def test_legacy_records_are_frozen_and_current_contracts_pinned(tmp_path: Path) -> None:
     ledger = json.loads((FIXTURE / "byte-ledger.json").read_text())
     archive_path = FIXTURE / ledger["archive"]["name"]
     assert _sha256(archive_path) == ledger["archive"]["sha256"]
@@ -57,7 +57,7 @@ def test_prechange_trajectory_records_and_contracts_are_frozen(tmp_path: Path) -
             assert path.stat().st_size == expected["bytes"]
             assert _sha256(path) == expected["sha256"]
         reopened = cast(dict[str, Any], run_read_trajectory(tmp_path, identifier))
-        assert reopened["schema"] == "trajectory_record_read.v2"
+        assert reopened["schema"] == "trajectory_record_read.v3"
         assert reopened["record_layout"] == "trajectory-record.v1"
         assert "analysis" not in reopened and "verifier_report_history" not in reopened
         assert reopened["historical_analysis"]["state"] == record["analysis_state"]
@@ -74,6 +74,11 @@ def test_prechange_trajectory_records_and_contracts_are_frozen(tmp_path: Path) -
             "limitations": ["verifier_identity_not_recorded"],
         }
         assert reopened["native_verification_performed_now"] is False
+        assert reopened["analysis_limitations"] == (
+            ["retained_analysis_omits_cycle_status_stage_verdicts_and_runner"]
+            if record["analysis_state"] == "result"
+            else []
+        )
 
     for name, expected in ledger["contracts"].items():
         assert _sha256(ROOT / "contracts" / f"{name}.schema.json") == expected

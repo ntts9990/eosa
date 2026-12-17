@@ -12,8 +12,7 @@ from typing import Any, cast
 import pytest
 from jsonschema import Draft202012Validator, ValidationError
 
-from scripts import build_common_result_inspection as builder
-from underwrite.cli.inspect_result import (
+from eosa.cli.inspect_result import (
     ACTIONS_SCHEMA,
     INPUT_SCHEMAS,
     LIMITATIONS,
@@ -21,7 +20,8 @@ from underwrite.cli.inspect_result import (
     inspect_result_file,
     inspection_vocabulary,
 )
-from underwrite.instrument.ingest.schema import SchemaConfigurationError
+from eosa.instrument.ingest.schema import SchemaConfigurationError
+from scripts import build_common_result_inspection as builder
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -155,7 +155,7 @@ def test_malformed_or_referenced_consumed_owner_is_not_silently_broadened(
 @pytest.mark.parametrize("mutation", ["missing-field", "extra-key", "negative", "null-analyzed"])
 def test_action_contract_closes_histograms(mutation: str) -> None:
     report = inspect_result_file(
-        ROOT / "fixtures/examples/evidence/common-result-c55.json", view="actions"
+        ROOT / "fixtures/examples/evidence/common-result-operator-answer.json", view="actions"
     )
     counts = cast(dict[str, int], report["item_next_action_counts"])
     if mutation == "missing-field":
@@ -172,7 +172,7 @@ def test_action_contract_closes_histograms(mutation: str) -> None:
 
 def test_action_contract_requires_null_histograms_without_analyzed_population() -> None:
     report = inspect_result_file(
-        ROOT / "fixtures/examples/evidence/common-result-c55.json", view="actions"
+        ROOT / "fixtures/examples/evidence/common-result-operator-answer.json", view="actions"
     )
     report["declared_processing"] = {
         "state": "insufficient",

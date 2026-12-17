@@ -14,17 +14,17 @@ from _baseline_exchange import (
     build_baseline_exchange,
     build_pi13_v2_exchange,
 )
-from underwrite_core.canonical import canonical_bytes
+from eosa_core.canonical import canonical_bytes
 
-from underwrite.instrument.evidence.goppi_baseline import (
+from eosa.instrument.evidence.goppi_baseline import (
     BaselineDocuments,
     BaselineProjectionError,
     project_baseline_bundle,
     project_baseline_result,
 )
-from underwrite.instrument.evidence.goppi_identity import length_prefixed_digest
-from underwrite.measurement.event_read import EventReadError, assemble_event_read
-from underwrite.measurement_contract.semantics import parse_semantics, semantic_digest
+from eosa.instrument.evidence.goppi_identity import length_prefixed_digest
+from eosa.measurement.event_read import EventReadError, assemble_event_read
+from eosa.measurement_contract.semantics import parse_semantics, semantic_digest
 
 
 def _bundle(
@@ -63,7 +63,7 @@ def _read(bundle: dict[str, Any], ids: list[str] | None = None) -> dict[str, Any
     }
     return assemble_event_read(
         {
-            "source": {"format": "underwrite.evidence-bundle", "format_version": "v1"},
+            "source": {"format": "eosa.evidence-bundle", "format_version": "v1"},
             "kind": "eval_run",
             "payload": bundle,
         },
@@ -406,10 +406,10 @@ def test_invalid_timestamp_or_alias_refuses_after_rebinding(
 def test_common_result_maps_internal_invariant_failure_to_finite_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import underwrite.instrument.evidence.goppi_baseline as baseline
+    import eosa.instrument.evidence.goppi_baseline as baseline
 
     def fail(_result: object) -> None:
-        from underwrite.instrument.evidence.common_result import ResultInvariantError
+        from eosa.instrument.evidence.common_result import ResultInvariantError
 
         raise ResultInvariantError("PRIVATE_INTERNAL_DETAIL", "/items/0/coordinate")
 
@@ -556,7 +556,7 @@ def test_noncanonical_source_identifiers_refuse_cleanly(text: str) -> None:
     documents = build_baseline_exchange().documents()
     documents.scope["selection"]["case_ids"][0] = text
     documents.scope["cases"][0]["case_id"] = text
-    # Rehash using producer-like serialization, without underwrite NFC admission.
+    # Rehash using producer-like serialization, without eosa NFC admission.
     payload = {key: value for key, value in documents.scope.items() if key != "content_digest"}
     serialized = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     parts = (
@@ -629,7 +629,7 @@ def test_malformed_case_verifier_digest_refuses_even_with_rebound_scope() -> Non
 
 def _policy_observation() -> dict[str, Any]:
     return {
-        "source": {"format": "underwrite.evidence-bundle", "format_version": "v1"},
+        "source": {"format": "eosa.evidence-bundle", "format_version": "v1"},
         "kind": "eval_run",
         "payload": _bundle(),
     }
@@ -638,7 +638,7 @@ def _policy_observation() -> dict[str, Any]:
 def test_policy_inputs_copy_declared_inventory_ignore_rows_and_digest_hint() -> None:
     from copy import deepcopy
 
-    from underwrite.instrument.evidence.goppi_baseline import baseline_policy_inputs
+    from eosa.instrument.evidence.goppi_baseline import baseline_policy_inputs
 
     observation = _policy_observation()
     payload = observation["payload"]
@@ -672,7 +672,7 @@ def test_policy_inputs_copy_declared_inventory_ignore_rows_and_digest_hint() -> 
     ],
 )
 def test_policy_declaration_invalid_inputs_refused(path: tuple[str | int, ...], value: Any) -> None:
-    from underwrite.instrument.evidence.goppi_baseline import baseline_policy_inputs
+    from eosa.instrument.evidence.goppi_baseline import baseline_policy_inputs
 
     observation = _policy_observation()
     target: Any = observation
@@ -707,7 +707,7 @@ def test_policy_declaration_invalid_inputs_refused(path: tuple[str | int, ...], 
 def test_policy_roster_diagnostics_identify_missing_or_invalid_declaration(
     missing: bool, value: Any
 ) -> None:
-    from underwrite.instrument.evidence.goppi_baseline import baseline_policy_inputs
+    from eosa.instrument.evidence.goppi_baseline import baseline_policy_inputs
 
     observation = _policy_observation()
     source = observation["payload"]["sources"][0]

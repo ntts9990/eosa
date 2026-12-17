@@ -10,12 +10,12 @@ from typing import Any
 import pytest
 from _baseline_exchange import build_baseline_exchange, build_pi13_v2_exchange
 from _repo_paths import repo_root
-from underwrite_core.canonical import canonical_bytes
+from eosa_core.canonical import canonical_bytes
 
-from underwrite.cli.main import main
-from underwrite.instrument.evidence.goppi_baseline import project_baseline_bundle
-from underwrite.instrument.ingest.goppi_baseline import capture_baseline_documents
-from underwrite.measurement_contract.semantics import parse_semantics, semantic_digest
+from eosa.cli.main import main
+from eosa.instrument.evidence.goppi_baseline import project_baseline_bundle
+from eosa.instrument.ingest.goppi_baseline import capture_baseline_documents
+from eosa.measurement_contract.semantics import parse_semantics, semantic_digest
 
 ERROR_EXIT = 2
 ROOT = repo_root(Path(__file__).resolve())
@@ -45,14 +45,14 @@ def _error(capsys: pytest.CaptureFixture[str], code: str) -> dict[str, Any]:
 @pytest.mark.parametrize(
     ("direction", "stdout_sha256"),
     [
-        ("higher", "2c099c91fbc2a66faef996e2d1aea22ac1e8aa334667abf6686b16bd1b2fdecc"),
-        ("lower", "8b1a5ee417ca2a5407ec28b1cac375aee5fa77e560d89e905b5061386b85eb7d"),
+        ("higher", "89dfbd6fd284fe3aaaacb339b01db0520432e57a5fc2981c90695b02dd14753a"),
+        ("lower", "6c044b154f70c4efc9ef13a50f52291e5a21d688da31fd616fd3696d9d766316"),
     ],
 )
-def test_project_baseline_stdout_remains_byte_compatible(
+def test_project_baseline_stdout_uses_current_evidence_bundle(
     capsys: pytest.CaptureFixture[str], direction: str, stdout_sha256: str
 ) -> None:
-    """Lock the published synthetic exchange's exact CLI bytes across projector refactors."""
+    """Pin the synthetic exchange's exact projection into an eosa observation."""
     exchange = ROOT / "fixtures/examples/baseline-event/exchange"
     assert main(_args(exchange, direction)) == 0
     captured = capsys.readouterr()
@@ -197,7 +197,7 @@ def test_invalid_direction_fails_before_capture(
     monkeypatch: pytest.MonkeyPatch,
     direction: str | None,
 ) -> None:
-    from underwrite.cli import project_baseline
+    from eosa.cli import project_baseline
 
     def unexpected_capture(path: Path) -> None:
         pytest.fail("invalid arguments must not capture source files")

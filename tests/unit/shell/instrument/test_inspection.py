@@ -12,13 +12,13 @@ import pytest
 from _inspection_cases import case, update
 from _inspection_cases import inspection_contracts as inspection_contracts
 from _repo_paths import repo_root
+from eosa_core.canonical import content_digest, digest_bytes
 from jsonschema import Draft202012Validator
-from underwrite_core.canonical import content_digest, digest_bytes
 
-from underwrite.instrument.ingest import inspection
-from underwrite.instrument.ingest import schema as schemas
-from underwrite.instrument.ingest.application import packaged_ingestor
-from underwrite.instrument.ingest.project import Source
+from eosa.instrument.ingest import inspection
+from eosa.instrument.ingest import schema as schemas
+from eosa.instrument.ingest.application import packaged_ingestor
+from eosa.instrument.ingest.project import Source
 
 INVOCATION_EXIT = 2
 ROOT = repo_root(Path(__file__).resolve())
@@ -197,12 +197,12 @@ def test_broken_observation_resource_is_invocation_failure_after_valid_manifest(
     reason: str,
 ) -> None:
     raw = (
-        b'{"schema_version":"underwrite.evidence-bundle.v1",'
+        b'{"schema_version":"eosa.evidence-bundle.v1",'
         b'"manifest":{"run_id":"example"},'
         b'"sources":[],"readings":[],"availability":[]}'
     )
     path = case(tmp_path, raw)
-    update(path, "source", {"format": "underwrite.evidence-bundle", "format_version": "v1"})
+    update(path, "source", {"format": "eosa.evidence-bundle", "format_version": "v1"})
     resource = tmp_path / "trusted/_contracts/observation.v1.schema.json"
     document = json.loads(resource.read_bytes())
     if fault == "wrong-contract":
@@ -541,6 +541,8 @@ def test_unknown_source_never_opens_artifact_even_when_file_exists(
         ("missing", "INVALID_INSPECTION_SCHEMA"),
         ("malformed", "INVALID_INSPECTION_SCHEMA"),
         ("wrong-id", "WRONG_INSPECTION_CONTRACT"),
+        ("former-id", "WRONG_INSPECTION_CONTRACT"),
+        ("unreleased-id", "WRONG_INSPECTION_CONTRACT"),
         ("metaschema", "INVALID_INSPECTION_SCHEMA"),
         ("remote", "NON_LOCAL_SCHEMA_REFERENCE"),
         ("nested", "NESTED_SCHEMA_RESOURCE"),
@@ -561,6 +563,8 @@ def test_case_schema_failure_never_uses_cwd_or_echoes_exception(
     document = json.loads((ROOT / "contracts/artifact_case.v1.schema.json").read_bytes())
     edits = {
         "wrong-id": {"$id": "urn:secret"},
+        "former-id": {"$id": "urn:underwrite:contract:artifact_case.v1"},
+        "unreleased-id": {"$id": "urn:mapae:contract:artifact_case.v1"},
         "metaschema": {"type": "secret"},
         "remote": {"$ref": "https://secret.invalid"},
         "nested": {"$defs": {"secret": {"$id": "urn:secret"}}},
@@ -578,7 +582,7 @@ def test_case_schema_failure_never_uses_cwd_or_echoes_exception(
     monkeypatch.chdir(tmp_path)
 
     def package_root(name: str) -> Path:
-        assert name == "underwrite"
+        assert name == "eosa"
         return trusted
 
     monkeypatch.setattr(schemas, "files", package_root)

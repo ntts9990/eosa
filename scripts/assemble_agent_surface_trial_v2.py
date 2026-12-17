@@ -21,23 +21,23 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal, cast
 
-from underwrite_core.canonical import CanonicalizationError, canonical_bytes, digest_bytes
+from eosa_core.canonical import CanonicalizationError, canonical_bytes, digest_bytes
 
+from eosa._json import DecodeError, decode_json
+from eosa._model_json_text import has_text_controls
 from scripts import evaluate_agent_surface_v2 as evaluation
 from scripts import verify_agent_surface_execution_v2 as execution
 from scripts._agent_surface_eval_fileio import read_relative
-from underwrite._json import DecodeError, decode_json
-from underwrite._model_json_text import has_text_controls
 
 ROOT = Path(__file__).resolve().parents[1]
 ANNOTATION_PROTOCOL = ROOT / "fixtures/agent-surface/annotation-protocol.v2.md"
 
-ROSTER_SCHEMA = "underwrite.agent_surface_bundle_roster.v1"
-MAPPING_SCHEMA = "underwrite.agent_surface_blind_mapping.v1"
-PACKET_SCHEMA = "underwrite.agent_surface_blind_packet.v1"
-ANNOTATIONS_SCHEMA = "underwrite.agent_surface_blind_annotations.v1"
-ADJUDICATION_SCHEMA = "underwrite.agent_surface_blind_adjudication.v1"
-REPORT_SCHEMA = "underwrite.agent_surface_blind_assembly_report.v1"
+ROSTER_SCHEMA = "eosa.agent_surface_bundle_roster.v1"
+MAPPING_SCHEMA = "eosa.agent_surface_blind_mapping.v1"
+PACKET_SCHEMA = "eosa.agent_surface_blind_packet.v1"
+ANNOTATIONS_SCHEMA = "eosa.agent_surface_blind_annotations.v1"
+ADJUDICATION_SCHEMA = "eosa.agent_surface_blind_adjudication.v1"
+REPORT_SCHEMA = "eosa.agent_surface_blind_assembly_report.v1"
 
 MAX_ROSTER_BYTES = 128 * 1024
 MAX_MAPPING_BYTES = 128 * 1024

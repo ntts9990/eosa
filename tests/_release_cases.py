@@ -3,6 +3,7 @@
 import json
 import urllib.request
 from pathlib import Path
+from typing import cast
 
 import pytest
 from _repo_paths import repo_root
@@ -31,7 +32,7 @@ def release_case(tmp_path: Path) -> Path:
     subject = dict(
         target="demo",
         version="example",
-        environment="underwrite-capture",
+        environment="fixture-capture",
         evalset="set",
         evalset_version="v1",
         conditions="offline",
@@ -47,9 +48,16 @@ def release_case(tmp_path: Path) -> Path:
             "langfuse/observations_v2-2026-09-14T06-40-00.json",
         ),
     ):
-        (tmp_path / f"{name}.json").write_bytes(
-            (root / "fixtures/golden/external" / filename).read_bytes()
-        )
+        raw = (root / "fixtures/golden/external" / filename).read_bytes()
+        if name == "trace":
+            # Keep the synthetic subject and its temporary trace copy aligned.
+            observations = cast(list[dict[str, object]], json.loads(raw))
+            for observation in observations:
+                observation["environment"] = subject["environment"]
+                metadata = cast(dict[str, object], observation["metadata"])
+                metadata["resourceAttributes.langfuse.environment"] = subject["environment"]
+            raw = json.dumps(observations).encode()
+        (tmp_path / f"{name}.json").write_bytes(raw)
         requirements.append(dict(id=name, format=fmt, format_version=version))
         evidence.append(
             dict(
