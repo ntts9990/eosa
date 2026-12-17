@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Input errors for six formats name fixed fields and expected values without source data. Older strict error validators can reject the added details.
+- The 0.0.5 installed pair check separates candidate tarball proof from synthetic fixture provenance. It rejects mismatched candidate bytes, records, package versions, and fixture members.
 
 ## 0.0.4
 

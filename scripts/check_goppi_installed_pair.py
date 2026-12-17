@@ -23,8 +23,15 @@ from pathlib import Path, PurePosixPath
 from typing import IO, Any, Literal, NamedTuple, cast
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    # Direct script execution starts with scripts/ on sys.path, not the repository root.
+    sys.path.insert(0, str(ROOT))
+from scripts import goppi_release_pin as candidate_pin  # noqa: E402
+
 FIXTURE = ROOT / "fixtures/conformance/goppi-trajectory"
 FIXTURE_V2 = ROOT / "fixtures/conformance/goppi-execution-v2"
+FIXTURE_V2_CANDIDATE = ROOT / "fixtures/conformance/goppi-execution-v2-candidate-005"
+MAX_CANDIDATE_PINS_BYTES = 4 * 1024 * 1024
 DEADLINE_SECONDS = 180.0
 # Node.js major versions Goppi 0.0.2 supports (its package.json engines); development uses 26.
 SUPPORTED_NODE_MAJORS = frozenset({24, 26})
@@ -259,11 +266,14 @@ def error_reason(result: subprocess.CompletedProcess[bytes], phase: str) -> str:
     return cast(str, selected)
 
 
-def validate_v2_refusal_case_names(case_names: list[str]) -> None:
+def validate_v2_refusal_case_names(
+    case_names: list[str], expectations: dict[str, V2RefusalExpectation] | None = None
+) -> None:
+    selected = V2_REFUSAL_EXPECTATIONS if expectations is None else expectations
     require(
-        len(case_names) == V2_REFUSAL_CASES
-        and len(set(case_names)) == V2_REFUSAL_CASES
-        and set(case_names) == set(V2_REFUSAL_EXPECTATIONS),
+        len(case_names) == len(selected)
+        and len(set(case_names)) == len(selected)
+        and set(case_names) == set(selected),
         "FIXTURE_V2_REFUSAL_SET_DRIFT",
         "/refusals_v2",
     )
@@ -288,9 +298,11 @@ def validate_v2_native_refusal(
 
 
 def validate_v2_eosa_refusal(
-    result: subprocess.CompletedProcess[bytes], case_name: str
+    result: subprocess.CompletedProcess[bytes], case_name: str,
+    expectations: dict[str, V2RefusalExpectation] | None = None,
 ) -> Literal["pre_verifier", "after_verifier"]:
-    expectation = V2_REFUSAL_EXPECTATIONS.get(case_name)
+    selected = V2_REFUSAL_EXPECTATIONS if expectations is None else expectations
+    expectation = selected.get(case_name)
     if expectation is None:
         raise Failure("FIXTURE_V2_REFUSAL_SET_DRIFT", "/refusals_v2/" + case_name)
     payload = error_payload(result, "eosa_v2_refusal")
@@ -357,6 +369,7 @@ class PackageCli(NamedTuple):
     """The CLI that the verified tarball's own manifest declares, with every file digest."""
 
     name: str
+    version: str
     target: str
     manifest_sha256: str
     cli_sha256: str
@@ -461,6 +474,8 @@ def package_cli(tarball: Path) -> PackageCli:
                 and NPM_PACKAGE_NAME.fullmatch(name) is not None,
                 "GOPPI_PACKAGE_NAME_INVALID",
             )
+            version = fields.get("version")
+            _package_require(isinstance(version, str), "GOPPI_PACKAGE_VERSION_INVALID")
             target = _cli_target(fields.get("bin"), cast(str, name))
             cli_member = _single_member(
                 members, f"{PACKAGE_ROOT}/{target}", "GOPPI_CLI_MISSING"
@@ -480,7 +495,12 @@ def package_cli(tarball: Path) -> PackageCli:
         raise Failure("GOPPI_PACKAGE_UNREADABLE", "/goppi_tarball", "installation") from None
     cli_sha256 = files[cli_member.name.removeprefix(PACKAGE_ROOT + "/")]
     return PackageCli(
-        cast(str, name), target, manifest_sha256, cli_sha256, tuple(sorted(files.items()))
+        cast(str, name),
+        cast(str, version),
+        target,
+        manifest_sha256,
+        cli_sha256,
+        tuple(sorted(files.items())),
     )
 
 
@@ -593,6 +613,19 @@ V2_REFUSAL_EXPECTATIONS = {
     "trajectory-assignment-mismatch": V2_AFTER_VERIFIER_REFUSAL,
     "unknown-classification": V2_PRE_VERIFIER_REFUSAL,
     "unknown-not-run-reason": V2_PRE_VERIFIER_REFUSAL,
+}
+CANDIDATE_V2_PAIRED_ROWS = 72
+CANDIDATE_V2_REPEAT_PAIRS = 36
+CANDIDATE_V2_REFUSAL_EXPECTATIONS = {
+    "refused-v2-schema-corrupt": V2RefusalExpectation(
+        "pre_verifier",
+        "INVALID_INPUT",
+        "CAPTURE_INVALID_JSON",
+        "/exchange/paired/schema.json",
+        2,
+        "CORRECT_INPUT",
+        False,
+    )
 }
 V2_REFUSAL_PHASE_BASIS = "inferred_from_exact_public_error_contract"
 DIR_HASH_SEGMENT = re.compile(r"[A-Za-z0-9._-]+\Z")
@@ -948,8 +981,10 @@ def snapshot_fixture(work: Path) -> tuple[Path, dict[str, Any]]:
     return exchange, pins
 
 
-def snapshot_fixture_v2(work: Path) -> tuple[Path, Path, dict[str, Any], str]:
-    root = shutil.copytree(FIXTURE_V2, work / "fixture-v2")
+def snapshot_fixture_v2(
+    work: Path, source: Path | None = None
+) -> tuple[Path, Path, dict[str, Any], str]:
+    root = shutil.copytree(FIXTURE_V2 if source is None else source, work / "fixture-v2")
     pins = json.loads((root / "pins.json").read_bytes())
     require(
         pins.get("schema") == CONTRACTS["fixture_v2_pins"],
@@ -985,6 +1020,122 @@ def snapshot_fixture_v2(work: Path) -> tuple[Path, Path, dict[str, Any], str]:
     if not isinstance(export_dir_hash, str) or DIR_HASH_HEX.fullmatch(export_dir_hash) is None:
         raise Failure("FIXTURE_V2_BUILD_DIGEST_INVALID", "/fixture_v2")
     return exchange, root / "paired-exchange-v2-rejections", pins, export_dir_hash
+
+
+def load_candidate_pins(path: Path) -> dict[str, Any]:
+    """Read one bounded candidate record without exposing its selected path."""
+    try:
+        with path.open("rb") as reader:
+            require(
+                stat.S_ISREG(os.fstat(reader.fileno()).st_mode),
+                "CANDIDATE_PINS_NOT_REGULAR",
+                "/candidate_pins",
+                "snapshot",
+            )
+            raw = reader.read(MAX_CANDIDATE_PINS_BYTES + 1)
+    except OSError:
+        raise Failure("CANDIDATE_PINS_UNAVAILABLE", "/candidate_pins", "snapshot") from None
+    require(
+        len(raw) <= MAX_CANDIDATE_PINS_BYTES,
+        "CANDIDATE_PINS_LIMIT",
+        "/candidate_pins",
+        "snapshot",
+    )
+    try:
+        value = json.loads(raw)
+    except (ValueError, UnicodeError, RecursionError):
+        raise Failure("CANDIDATE_PINS_INVALID", "/candidate_pins", "snapshot") from None
+    require(isinstance(value, dict), "CANDIDATE_PINS_INVALID", "/candidate_pins", "snapshot")
+    pins = cast(dict[str, object], value)
+    require(
+        pins.get("schema") == candidate_pin.SCHEMA
+        and isinstance(pins.get("members"), dict),
+        "CANDIDATE_PINS_INVALID",
+        "/candidate_pins",
+        "snapshot",
+    )
+    return cast(dict[str, Any], pins)
+
+
+def validate_candidate_fixture_provenance(
+    fixture: dict[str, Any], candidate: dict[str, Any]
+) -> None:
+    """Keep the fixture's member bytes and source claims separate from release proof."""
+    require(
+        all(
+            candidate.get(field) == fixture.get(field)
+            for field in (
+                "schema", "source_commit", "producer", "members", "goppi_tarball_sha256"
+            )
+        ),
+        "CANDIDATE_FIXTURE_PROVENANCE_MISMATCH",
+        "/candidate_pins",
+        "snapshot",
+    )
+
+
+def candidate_identity(pins: dict[str, Any], actual_sha256: str) -> tuple[str, dict[str, Any]]:
+    """Bind candidate bytes to the release record, separate from fixture provenance."""
+    try:
+        release = candidate_pin.release_pin(pins)
+        version = cast(str, release["goppi_version"])
+        checked = candidate_pin.inspect(mode="candidate-record", pins=pins, eosa=version)
+    except (candidate_pin.PinError, KeyError, TypeError):
+        raise Failure("GOPPI_CANDIDATE_RECORD_INVALID", "/goppi_tarball", "snapshot") from None
+    require(
+        checked["status"] == "match",
+        "GOPPI_CANDIDATE_RECORD_MISMATCH",
+        "/goppi_tarball",
+        "snapshot",
+    )
+    require(
+        actual_sha256 == "sha256:" + cast(str, checked["expected_sha256"]),
+        "GOPPI_TARBALL_SHA256_MISMATCH",
+        "/goppi_tarball",
+        "snapshot",
+    )
+    return version, checked
+
+
+def validate_installed_versions(summary: dict[str, Any], version: str) -> None:
+    """Require both installed Python distributions to match the candidate version."""
+    resolution = summary.get("python_resolution")
+    require(isinstance(resolution, dict), "PYTHON_RESOLUTION_INVALID", "/python_resolution")
+    packages = cast(dict[str, Any], resolution).get("packages")
+    require(isinstance(packages, list), "PYTHON_RESOLUTION_INVALID", "/python_resolution")
+    installed: dict[str, str] = {}
+    for item in cast(list[object], packages):
+        if isinstance(item, dict):
+            entry = cast(dict[str, object], item)
+            name, observed = entry.get("name"), entry.get("version")
+            if isinstance(name, str) and isinstance(observed, str):
+                installed[name.lower().replace("_", "-")] = observed
+    require(
+        installed.get("eosa") == version and installed.get("eosa-core") == version,
+        "EOSA_PACKAGE_VERSION_MISMATCH",
+        "/python_resolution",
+        "installation",
+    )
+
+
+def validate_goppi_candidate_package(
+    package: PackageCli, pins: dict[str, Any], version: str
+) -> None:
+    """Check the installed candidate identity against its separate record."""
+    require(
+        package.name == candidate_pin.PACKAGE and package.version == version,
+        "GOPPI_PACKAGE_VERSION_MISMATCH",
+        "/goppi_tarball",
+        "installation",
+    )
+    evidence = pins.get("candidate_verification")
+    if isinstance(evidence, dict):
+        require(
+            package.manifest_sha256 == "sha256:" + cast(str, evidence["package_json_sha256"]),
+            "GOPPI_PACKAGE_METADATA_MISMATCH",
+            "/goppi_tarball",
+            "installation",
+        )
 
 
 def isolated_env(work: Path, node: Path) -> dict[str, str]:
@@ -1157,6 +1308,57 @@ def validate_v2_review(review: dict[str, Any], export_dir_hash: str) -> None:
     )
 
 
+def validate_candidate_v2_review(
+    review: dict[str, Any], export_dir_hash: str, candidate_version: str
+) -> None:
+    """Check the pinned model-free candidate without inferring an agent improvement."""
+    declarations = cast(dict[str, Any], review.get("producer_declarations", {}))
+    builds = cast(dict[str, Any], declarations.get("builds", {}))
+    export = cast(dict[str, Any], builds.get("export", {}))
+    stages = cast(list[dict[str, Any]], review.get("stages", []))
+    comparisons = cast(list[dict[str, Any]], review.get("comparisons", []))
+    trust = {**REVIEW_TRUST, "outcome_harness_binding": "v1_not_reverified"}
+    expected_stages = [
+        ("same_batch", "evaluated", "screened", None),
+        ("held_in", "evaluated", "screened", None),
+        ("held_out", "evaluated", "indeterminate", None),
+    ]
+    observed_stages = [
+        (stage.get("stage"), stage.get("execution_status"), stage.get("classification"),
+         stage.get("not_run_reason"))
+        for stage in stages
+    ]
+    require(
+        review.get("schema") == CONTRACTS["eosa_review_v2"]
+        and review.get("state") == "analyzed"
+        and review.get("populations") == {
+            "case_stage_repeat_pairs": CANDIDATE_V2_REPEAT_PAIRS,
+            "paired_rows": CANDIDATE_V2_PAIRED_ROWS,
+            "primary_repeat_pairs": CANDIDATE_V2_REPEAT_PAIRS,
+            "stage_case_slots": CANDIDATE_V2_REPEAT_PAIRS,
+            "unique_source_case_ids": 24,
+        }
+        and review.get("cycle") == {"status": "stopped", "stages_absent_from_export": []}
+        and review.get("authority") == REVIEW_AUTHORITY
+        and review.get("trust_scope") == trust
+        and observed_stages == expected_stages
+        and builds.get("identity_assurance") == "self_reported"
+        and builds.get("independently_verified") is False
+        and export.get("dir_hash") == export_dir_hash
+        and export.get("package_version") == candidate_version
+        and len(comparisons) == CANDIDATE_V2_REPEAT_PAIRS
+        and all(
+            item.get("difference", {}).get("state") == "unavailable"
+            and item.get("difference", {}).get("outcome_changed") is True
+            and item.get("baseline", {}).get("outcome", {}).get("scored_value") is False
+            and item.get("candidate", {}).get("outcome", {}).get("scored_value") is True
+            for item in comparisons
+        ),
+        "EOSA_CANDIDATE_V2_CONTRACT_DRIFT",
+        "/audit_v2",
+    )
+
+
 def validate_missing(
     native_result: subprocess.CompletedProcess[bytes],
     audit_result: subprocess.CompletedProcess[bytes],
@@ -1257,7 +1459,13 @@ def exercise_v2(
     exchange: Path,
     rejections: Path,
     export_dir_hash: str,
+    *,
+    profile: Literal["legacy", "candidate"] = "legacy",
+    candidate_version: str | None = None,
 ) -> list[dict[str, str]]:
+    candidate = profile == "candidate"
+    expected_rows = CANDIDATE_V2_PAIRED_ROWS if candidate else V2_PAIRED_ROWS
+    expectations = CANDIDATE_V2_REFUSAL_EXPECTATIONS if candidate else V2_REFUSAL_EXPECTATIONS
     work, node, goppi, eosa, env = (
         pair.work,
         pair.node,
@@ -1274,7 +1482,7 @@ def exercise_v2(
     require(
         producer.get("format") == "v2"
         and producer.get("trajectory", {}).get("format") == "v2"
-        and producer.get("row_count") == V2_PAIRED_ROWS
+        and producer.get("row_count") == expected_rows
         and producer.get("cycle_status") == "stopped",
         "NATIVE_V2_CONTRACT_DRIFT",
         "/native_v2",
@@ -1284,11 +1492,16 @@ def exercise_v2(
         "AUDIT_V2_FAILED",
         "audit_v2",
     )
-    validate_v2_review(review, export_dir_hash)
+    if candidate:
+        if candidate_version is None:
+            raise Failure("CANDIDATE_VERSION_MISSING", "/fixture_v2")
+        validate_candidate_v2_review(review, export_dir_hash, candidate_version)
+    else:
+        validate_v2_review(review, export_dir_hash)
 
     checked = [{"name": "complete_execution_v2", "status": "passed"}]
     cases = sorted(path for path in rejections.iterdir() if path.is_dir())
-    validate_v2_refusal_case_names([case.name for case in cases])
+    validate_v2_refusal_case_names([case.name for case in cases], expectations)
     for case in cases:
         invalid = shutil.copytree(complete, work / ("refusal-v2-" + case.name))
         for source in case.rglob("*"):
@@ -1302,10 +1515,10 @@ def exercise_v2(
         native_result = native(node, goppi, invalid, work, env)
         validate_v2_native_refusal(native_result, case.name)
         eosa_result = audit(eosa, invalid, goppi, env)
-        refusal_phase = validate_v2_eosa_refusal(eosa_result, case.name)
+        refusal_phase = validate_v2_eosa_refusal(eosa_result, case.name, expectations)
         checked.append(v2_refusal_check_record(case.name, refusal_phase))
     require(
-        len(checked) == V2_REFUSAL_CASES + 1,
+        len(checked) == len(expectations) + 1,
         "FIXTURE_V2_REFUSAL_COUNT_DRIFT",
         "/refusals_v2",
     )
@@ -1384,13 +1597,14 @@ def install(
     node: Path,
     env: dict[str, str],
     summary: dict[str, Any],
+    candidate_package: PackageCli | None = None,
 ) -> InstalledPair:
     npm, uv = shutil.which("npm"), shutil.which("uv")
     if npm is None:
         raise Failure("NPM_UNAVAILABLE", "/npm", "setup", "INSTALL_NPM")
     if uv is None:
         raise Failure("UV_UNAVAILABLE", "/uv", "setup", "INSTALL_UV")
-    package = package_cli(snapshots["goppi_tarball"])
+    package = candidate_package or package_cli(snapshots["goppi_tarball"])
     npm_root = work / "npm"
     npm_argv = [
         str(node),
@@ -1460,14 +1674,24 @@ def accept(args: argparse.Namespace, summary: dict[str, Any]) -> None:
             "CORRECT_ARGUMENTS",
         )
         exchange, pins = snapshot_fixture(work)
-        exchange_v2, rejections_v2, pins_v2, export_dir_hash = snapshot_fixture_v2(work)
-        require(
-            summary["artifacts"]["goppi_tarball"]["sha256"]
-            == "sha256:" + pins_v2["goppi_tarball_sha256"],
-            "GOPPI_TARBALL_SHA256_MISMATCH",
-            "/goppi_tarball",
-            "snapshot",
-            "CORRECT_ARGUMENTS",
+        fixture_v2 = FIXTURE_V2_CANDIDATE if args.fixture_profile == "candidate" else FIXTURE_V2
+        exchange_v2, rejections_v2, pins_v2, export_dir_hash = snapshot_fixture_v2(
+            work, fixture_v2
+        )
+        if args.fixture_profile == "candidate":
+            require(
+                args.candidate_pins is not None,
+                "CANDIDATE_PINS_REQUIRED",
+                "/candidate_pins",
+                "snapshot",
+            )
+        candidate_pins = (
+            load_candidate_pins(args.candidate_pins)
+            if args.candidate_pins is not None else pins_v2
+        )
+        validate_candidate_fixture_provenance(pins_v2, candidate_pins)
+        candidate_version, _ = candidate_identity(
+            candidate_pins, cast(str, summary["artifacts"]["goppi_tarball"]["sha256"])
         )
         summary["fixture"] = {
             "schema": pins["schema"],
@@ -1490,14 +1714,20 @@ def accept(args: argparse.Namespace, summary: dict[str, Any]) -> None:
             "/node_executable",
         )
         summary["node_version"] = node_version
-        pair = install(work, snapshots, node, env, summary)
+        candidate_package = package_cli(snapshots["goppi_tarball"])
+        validate_goppi_candidate_package(candidate_package, candidate_pins, candidate_version)
+        pair = install(work, snapshots, node, env, summary, candidate_package)
+        validate_installed_versions(summary, candidate_version)
         package_root = pair.npm_root / "node_modules" / Path(*pair.package.name.split("/"))
         summary["package_tree"] = compare_package_trees(
             snapshots["goppi_tarball"], package_root, pair.package, export_dir_hash
         )
         summary["checks"] = checked_exercise(work, exchange, node, pair, env)
         summary["checks"].extend(
-            exercise_v2(pair, exchange_v2, rejections_v2, export_dir_hash)
+            exercise_v2(
+                pair, exchange_v2, rejections_v2, export_dir_hash,
+                profile=args.fixture_profile, candidate_version=candidate_version,
+            )
         )
         require(pins["schema"] == CONTRACTS["fixture_pins"], "FIXTURE_SCHEMA_DRIFT", "/fixture")
         installed_cli(pair.npm_root, pair.package)
@@ -1529,6 +1759,14 @@ def parser() -> argparse.ArgumentParser:
     )
     result.add_argument("--eosa-wheel", required=True, type=Path)
     result.add_argument("--eosa-core-wheel", required=True, type=Path)
+    result.add_argument(
+        "--fixture-profile", choices=("legacy", "candidate"), default="legacy",
+        help="Use the historical or separate candidate synthetic exchange.",
+    )
+    result.add_argument(
+        "--candidate-pins", type=Path,
+        help="Candidate release record; required with the candidate fixture profile.",
+    )
     result.add_argument(
         "--node", required=True, type=Path, help="explicit Node 24 or 26 executable"
     )
