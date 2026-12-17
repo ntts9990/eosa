@@ -1639,3 +1639,46 @@ def test_execution_v2_deterministic_runner_keeps_null_provider_and_model(
     execution["source"]["runner_declaration"]["provider"] = "example-provider"
     with pytest.raises(TrajectoryError, match="TRAJECTORY_VALUE_INVALID"):
         analyze((execution, rows, trajectory, identities))
+
+
+def test_execution_v2_claude_null_thinking_and_unsupported_capture(
+    v2_documents: Documents,
+) -> None:
+    execution, rows, trajectory, identities = v2_documents
+    execution["source"]["runner"]["profile"] = "claude_code_2_1_341_native"
+    execution["source"]["runner_declaration"].update(
+        profile="claude_code_2_1_341_native",
+        provider="claude_code",
+        model="claude-sonnet-4-20250514",
+        thinking_level=None,
+        thinking_level_source=None,
+    )
+    trajectory["profile"] = "native_pi_1_3_lifecycle.v1"
+    trajectory["availability_counts"] = {
+        **dict.fromkeys(AVAILABILITIES, 0),
+        "unsupported": len(rows),
+        "total": len(rows),
+    }
+    for unit in trajectory["units"]:
+        unit.update(
+            source_availability="unsupported",
+            capture_completeness="incomplete",
+            unavailable_reason="profile_not_supported",
+            capture_profile=None,
+            context=None,
+        )
+        for case in unit["cases"]:
+            case["spans"] = []
+    report = analyze((execution, rows, trajectory, identities))
+    assert report["schema"] == RESULT_SCHEMA_V4
+    assert report["runner"]["profile"] == "claude_code_2_1_341_native"
+    assert report["capture_counts"]["unsupported"] == len(rows)
+    assert all(
+        item[arm]["tool_status_counts"] is None
+        for item in report["comparisons"]
+        for arm in ("baseline", "candidate")
+    )
+    assert report["producer_declarations"]["runner"]["thinking_level"] is None
+    execution["source"]["runner_declaration"]["thinking_level"] = "max"
+    with pytest.raises(TrajectoryError, match="TRAJECTORY_VALUE_INVALID"):
+        analyze((execution, rows, trajectory, identities))

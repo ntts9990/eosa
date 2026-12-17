@@ -15,6 +15,7 @@ from eosa.instrument.evidence.goppi_trajectory import (
     ABSENT_STAGE_LIMIT,
     AVAILABILITIES,
     CAPTURE_PROFILE_BY_RUNNER,
+    CLAUDE_RUNNER_PROFILE,
     CLOSED_STAGE_CLASSIFICATIONS,
     CLOSED_STAGE_REASONS,
     CURRENT_INTERPRETATION_LIMITS,
@@ -470,13 +471,25 @@ def _add_v4_producer_declarations(definitions: dict[str, JSON], digest: JSON) ->
             },
         },
         {
+            "if": {"properties": {"profile": const(CLAUDE_RUNNER_PROFILE)}},
+            "then": {
+                "properties": {
+                    "provider": const("claude_code"),
+                    "model": text(128),
+                    "thinking_level": const(None),
+                    "thinking_level_source": const(None),
+                }
+            },
+        },
+        {
             "if": {
                 "properties": {
                     "profile": enum(
                         tuple(
                             profile
                             for profile in CAPTURE_PROFILE_BY_RUNNER
-                            if profile != "deterministic_node_conformance"
+                            if profile
+                            not in ("deterministic_node_conformance", CLAUDE_RUNNER_PROFILE)
                         )
                     ),
                 }

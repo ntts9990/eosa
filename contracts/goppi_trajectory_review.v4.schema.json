@@ -132,7 +132,8 @@
             "pi_0_84_4",
             "pi_1_3_0",
             "pi_1_5_0",
-            "pi_1_8_0"
+            "pi_1_8_0",
+            "claude_code_2_1_341_native"
           ]
         },
         "models": {
@@ -2165,6 +2166,38 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "required": [
+          "producer_declarations",
+          "runner"
+        ],
+        "properties": {
+          "producer_declarations": {
+            "properties": {
+              "runner": {
+                "properties": {
+                  "profile": {
+                    "const": "claude_code_2_1_341_native"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "runner": {
+            "properties": {
+              "profile": {
+                "const": "claude_code_2_1_341_native"
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "$defs": {
@@ -4180,7 +4213,8 @@
                 "pi_0_84_4",
                 "pi_1_3_0",
                 "pi_1_5_0",
-                "pi_1_8_0"
+                "pi_1_8_0",
+                "claude_code_2_1_341_native"
               ]
             },
             "provider": {
@@ -4249,6 +4283,33 @@
                   },
                   "model": {
                     "const": null
+                  },
+                  "thinking_level": {
+                    "const": null
+                  },
+                  "thinking_level_source": {
+                    "const": null
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "profile": {
+                    "const": "claude_code_2_1_341_native"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "provider": {
+                    "const": "claude_code"
+                  },
+                  "model": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
                   },
                   "thinking_level": {
                     "const": null
