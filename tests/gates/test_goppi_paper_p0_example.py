@@ -254,3 +254,32 @@ def test_semantic_check_rejects_cross_case_evidence_alias_after_repin(tmp_path: 
     fixed_path.write_text(json.dumps(fixed), encoding="utf-8")
     with pytest.raises(ValueError, match="Evidence IDs are reused across cases"):
         REPORT(exchange, [str(Path(sys.executable).with_name("eosa"))], fixed_path)
+
+
+@pytest.mark.parametrize(
+    ("status", "reason"),
+    [("error", "other_error"), ("missing", "synthetic_endpoint_error")],
+)
+def test_error_status_reason_binding_survives_repin(
+    tmp_path: Path, status: str, reason: str,
+) -> None:
+    exchange, fixed_path, rows = make_export(tmp_path)
+    error_row = next(row for row in rows if row["status"] == "error")
+    error_row["status"] = status
+    error_row["reason"] = reason
+    error_row["score_reason"] = reason
+    write_jsonl(exchange / "runs.jsonl", rows)
+    fixed = json.loads(fixed_path.read_text(encoding="utf-8"))
+    fixed["source_commit"] = "5707c7825009df45c04d60cf3c351af2567ce79f"
+    fixed["runs_projection_sha256"] = PROJECTION_SHA256(rows)
+    if status == "missing":
+        manifest_path = exchange / "manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        for counts in (fixed["counts"], manifest["counts"]):
+            counts["missing_row_count"] += 1
+            counts["error_row_count"] -= 1
+            counts["no_response_or_error_denominator"] -= 1
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    fixed_path.write_text(json.dumps(fixed), encoding="utf-8")
+    with pytest.raises(ValueError, match="Incomplete status and reason differ"):
+        REPORT(exchange, [str(Path(sys.executable).with_name("eosa"))], fixed_path)

@@ -12,6 +12,12 @@ import tempfile
 from pathlib import Path
 from typing import Any, cast
 
+SYNTHETIC_INCOMPLETE_REASONS = {
+    "missing": frozenset({"no_response", "evidence_missing"}),
+    "error": frozenset({"synthetic_endpoint_error"}),
+    "not_run": frozenset({"planned_not_started"}),
+}
+
 
 def read_json(path: Path) -> dict[str, Any]:
     value = json.loads(path.read_text(encoding="utf-8"))
@@ -306,6 +312,8 @@ def report(  # noqa: PLR0915
                 require(row["score"] == score and row["score_status"] == "scored" and
                         row["score_reason"] is None, "Producer score differs from holdout")
         else:
+            require(row["reason"] in SYNTHETIC_INCOMPLETE_REASONS[state],
+                    "Incomplete status and reason differ")
             require(row["response"] is None and not selected and row["reason"] and
                     row["score"] is None and row["score_status"] == "unscored" and
                     row["score_reason"] == row["reason"],
