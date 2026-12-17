@@ -126,7 +126,7 @@ def test_committed_candidate_record_checks_version_commit_and_hash() -> None:
     matched = pin.inspect(mode="candidate-record", pins=pins, eosa="0.0.5")
     assert matched["status"] == "match"
     assert matched["actual_sha256"] == matched["expected_sha256"]
-    assert matched["evidence"] == "committed_candidate_record"
+    assert matched["evidence"] == "legacy_fixture_candidate_record"
     pins["goppi_tarball_sha256"] = "0" * 64
     assert pin.inspect(mode="candidate-record", pins=pins, eosa="0.0.5")["status"] == "mismatch"
     pins["goppi_tarball_sha256"] = matched["expected_sha256"]
@@ -153,6 +153,12 @@ def test_refresh_preserves_older_version_and_fixture_pin() -> None:
     assert updated["release_history"] == {"0.0.3": original}
     assert updated["goppi_tarball_sha256"] == "fixture-hash-unchanged"
     assert updated["members"]["fixture"]["bytes"] == 1
+    evidence = updated["candidate_verification"]
+    assert evidence["schema"] == pin.CANDIDATE_EVIDENCE_SCHEMA
+    assert evidence["package_json_sha256"] == pin.tarball_metadata(_tarball())[1]
+    checked = pin.inspect(mode="candidate-record", pins=updated, eosa="0.0.5")
+    assert checked["status"] == "match"
+    assert checked["evidence"] == "committed_candidate_verification"
     with pytest.raises(pin.PinError, match="historical release pin already exists"):
         pin.refresh(pins=updated, version="0.0.3", body=old, source_commit=None, eosa="0.0.3")
 
@@ -160,12 +166,13 @@ def test_refresh_preserves_older_version_and_fixture_pin() -> None:
 def test_refresh_same_version_is_idempotent_or_refused() -> None:
     body = _tarball()
     pins = _pins(body)
-    original = json.dumps(pins, sort_keys=True)
+    original_release = pins["release"].copy()
     assert (
         pin.refresh(pins=pins, version="0.0.5", body=body, source_commit=COMMIT, eosa="0.0.5")
         == pins
     )
-    assert json.dumps(pins, sort_keys=True) == original
+    assert pins["release"] == original_release
+    original = json.dumps(pins, sort_keys=True)
     with pytest.raises(pin.PinError, match="already exists with different content"):
         pin.refresh(
             pins=pins,
@@ -258,3 +265,62 @@ def test_candidate_record_cli_and_error_identity(
     error = json.loads(capsys.readouterr().out)
     assert error["goppi_version"] == "0.0.5"
     assert error["expected_sha256"] == pins["release"]["tarball_sha256"]
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("goppi_version", "0.0.4"),
+        ("source_commit", OTHER_COMMIT),
+        ("tarball_sha256", "0" * 64),
+        ("package_json_sha256", "invalid"),
+        ("status", "mismatch"),
+        ("schema", "unknown"),
+    ],
+)
+def test_new_candidate_record_refuses_mismatched_evidence(field: str, value: str) -> None:
+    body = _tarball()
+    pins = _pins(_tarball("0.0.4"))
+    pins["release"]["goppi_version"] = "0.0.4"
+    pins["release"]["source_commit"] = None
+    pin.refresh(pins=pins, version="0.0.5", body=body, source_commit=COMMIT, eosa="0.0.5")
+    pins["candidate_verification"][field] = value
+    if field in {"schema", "package_json_sha256", "status"}:
+        with pytest.raises(pin.PinError, match="candidate verification evidence is invalid"):
+            pin.inspect(mode="candidate-record", pins=pins, eosa="0.0.5")
+    else:
+        assert pin.inspect(mode="candidate-record", pins=pins, eosa="0.0.5")["status"] == "mismatch"
+
+
+def test_new_candidate_record_requires_evidence_and_matches_release_identity() -> None:
+    body = _tarball()
+    pins = _pins(_tarball("0.0.4"))
+    pins["producer"] = {"goppi_version": "0.0.4", "source_commit": OTHER_COMMIT}
+    pins["release"]["goppi_version"] = "0.0.4"
+    pins["release"]["source_commit"] = OTHER_COMMIT
+    pins["goppi_tarball_sha256"] = hashlib.sha256(_tarball("0.0.4")).hexdigest()
+    fixture_hash = pins["goppi_tarball_sha256"]
+    pin.refresh(pins=pins, version="0.0.5", body=body, source_commit=COMMIT, eosa="0.0.5")
+    assert fixture_hash != pins["release"]["tarball_sha256"]
+    assert pins["goppi_tarball_sha256"] == fixture_hash
+    assert pins["producer"] == {"goppi_version": "0.0.4", "source_commit": OTHER_COMMIT}
+    assert pin.inspect(mode="candidate-record", pins=pins, eosa="0.0.5")["status"] == "match"
+    del pins["candidate_verification"]
+    assert pin.inspect(mode="candidate-record", pins=pins, eosa="0.0.5")["status"] == "mismatch"
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("goppi_version", "0.0.4"),
+        ("source_commit", OTHER_COMMIT),
+        ("tarball_sha256", "0" * 64),
+    ],
+)
+def test_new_candidate_record_refuses_changed_release_pin(field: str, value: str) -> None:
+    pins = _pins(_tarball("0.0.4"))
+    pins["release"]["goppi_version"] = "0.0.4"
+    pins["release"]["source_commit"] = None
+    pin.refresh(pins=pins, version="0.0.5", body=_tarball(), source_commit=COMMIT, eosa="0.0.5")
+    pins["release"][field] = value
+    assert pin.inspect(mode="candidate-record", pins=pins, eosa="0.0.5")["status"] == "mismatch"
