@@ -284,6 +284,25 @@ after the owner supplies one. The Python entry point is
 `eosa.instrument.ingest.cross_artifact.review_artifact_readiness_files`.
 Older packages without this capability retain their existing typed refusal.
 
+From the repository root, review these public synthetic files with the installed
+CLI. The Promptfoo export has no owner case IDs or subject/control roles:
+
+```sh
+eosa review-artifacts \
+  --goppi-assessment fixtures/conformance/goppi-operator-answer-exchange/assessment.json \
+  --goppi-result fixtures/conformance/goppi-operator-answer-exchange/evidence-result.json \
+  --promptfoo fixtures/golden/external/promptfoo-0.124.1/results.json \
+  --view readiness-summary --json
+```
+
+The result has `relation: incomparable_on_supplied_evidence`.
+`metadata.blockers` counts seven missing `PROMPTFOO_CASE_ID_REQUIRED` fields and
+seven missing `PROMPTFOO_SLOT_KIND_REQUIRED` fields.
+Both `subject_rows` and `control_rows` remain null.
+`next_verification_tasks` assigns `PROVIDE_PROMPTFOO_CASE_METADATA` to the
+evaluation owner and keeps Goppi closure and source provenance checks separate.
+Request a new export with owner-declared metadata.
+
 Without `--correspondence`, `relation` is
 `incomparable_on_supplied_evidence`; `next_verification_tasks` asks for the
 first applicable prerequisite: subject rows, matching literal source case IDs,
@@ -1490,6 +1509,22 @@ request a source-bound item binding and verification of population and metric
 meaning. Equal counts, coordinates or hashes do not establish an item transition,
 improvement, producer authentication, or approval. The two selected reads are
 bounded but are not an atomic file-pair snapshot.
+
+From the repository root, compare two public synthetic common results with the
+installed CLI:
+
+```sh
+eosa compare-results \
+  --baseline fixtures/conformance/goppi-operator-answer-exchange/evidence-result.json \
+  --candidate fixtures/conformance/ume1/deepeval-4.2.8.evidence_result.v1.json --json
+```
+
+The Goppi population unit is `case`; the DeepEval unit is `metric_occurrence`.
+The result sets `marginal_calculation.state` to `not_computed` with reason
+`POPULATION_UNIT_MISMATCH`; all deltas remain null.
+`next_verification_tasks` assigns `SELECT_COMPATIBLE_RESULT_PAIR` to the calling
+agent. Item correspondence stays `not_established`, and semantic comparability
+stays `unestablished`. These files do not establish a shared case or metric.
 
 This command is a CLI/Python result in the current checkout. The default
 `eosa-mcp` catalog still has its existing 22 tools; no comparison MCP tool
