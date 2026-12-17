@@ -114,7 +114,14 @@ def _is_unsafe_member_name(name: str) -> bool:
         or unicodedata.normalize("NFC", name) != name
     ):
         return True
-    return any(part in ("", ".", "..") for part in name.split("/"))
+    return any(
+        part in ("", ".", "..")
+        or part[0].isspace()
+        or part[-1].isspace()
+        or part.endswith(".")
+        or any(char in '<>:"|?*' or not char.isprintable() for char in part)
+        for part in name.split("/")
+    )
 
 
 def _read_regular_member(tar: tarfile.TarFile, member: tarfile.TarInfo, remaining: int) -> bytes:
