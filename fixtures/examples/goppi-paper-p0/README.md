@@ -10,7 +10,7 @@ The example uses new synthetic data. It does not use customer files.
    fnm exec --using=26.14.0 pnpm exec tsx scripts/export-synthetic-paper-p0.ts --out-dir /private/tmp/synthetic-paper-p0-check
    ```
 
-2. Install this Underwrite checkout with `uv sync --frozen`.
+2. Install this eosa checkout with `uv sync --frozen`.
 3. Run the check from this checkout.
 
    ```sh
@@ -24,7 +24,7 @@ The check reads the producer's four export files. It reads the holdout only afte
 The projection includes every case, arm, repeat, evidence ID, status, reason, and score field.
 The check rejects a changed projection before it calls the installed CLI.
 It also checks case IDs, evidence IDs, run states, scores, and denominators.
-It calls the installed `underwrite pair-binary` command with a temporary derived input.
+It calls the installed `eosa pair-binary` command with a temporary derived input.
 That command confirms the planned row count and the repeat-zero pair count.
 The example calls the same command for each repeat as a descriptive projection.
 It sums those repeat counts to check all 23 scored complete pairs.

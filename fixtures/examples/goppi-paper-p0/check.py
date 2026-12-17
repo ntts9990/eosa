@@ -328,10 +328,10 @@ def report(  # noqa: PLR0915
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--exchange", type=Path, required=True)
-    parser.add_argument("--underwrite-executable", default="underwrite")
+    parser.add_argument("--eosa-executable", default="eosa")
     args = parser.parse_args()
     try:
-        print(json.dumps(report(args.exchange, [args.underwrite_executable]), ensure_ascii=False,
+        print(json.dumps(report(args.exchange, [args.eosa_executable]), ensure_ascii=False,
                          indent=2))
     except (ValueError, KeyError, TypeError, OSError) as error:
         print(f"Synthetic P0 check failed: {error}", file=sys.stderr)

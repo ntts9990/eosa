@@ -112,9 +112,10 @@ def make_export(tmp_path: Path) -> tuple[Path, Path, list[dict[str, Any]]]:
 
 def test_report_checks_installed_pair_cli_and_keeps_missing_out_of_zero(tmp_path: Path) -> None:
     exchange, fixed_path, _ = make_export(tmp_path)
-    report = REPORT(exchange, [str(Path(sys.executable).with_name("underwrite"))], fixed_path)
+    report = REPORT(exchange, [str(Path(sys.executable).with_name("eosa"))], fixed_path)
     assert report["counts"]["complete_pair_denominator"] == COMPLETE_PAIRS
     assert report["counts"]["omitted_as_zero_count"] == 0
+    assert report["counts"]["not_run_row_count"] == 1
     assert sum(item["complete_pair_count"] for item in report["paired_cli"]["per_repeat"]) == (
         COMPLETE_PAIRS
     )
@@ -124,11 +125,12 @@ def test_report_checks_installed_pair_cli_and_keeps_missing_out_of_zero(tmp_path
     assert sum(primary["missing_by_reason"].values()) + sum(
         repeats["missing_by_reason"].values()
     ) == UNSCORED_ROWS
+    assert repeats["missing_by_reason"]["not_started"] == 1
 
 
 @pytest.mark.parametrize(
     "change", ["duplicate_key", "wrong_evidence", "wrong_reason", "false_zero",
-               "false_label_zero"]
+               "false_label_zero", "false_unrun_zero"]
 )
 def test_report_rejects_changed_export_projection(tmp_path: Path, change: str) -> None:
     exchange, fixed_path, rows = make_export(tmp_path)
@@ -140,8 +142,10 @@ def test_report_rejects_changed_export_projection(tmp_path: Path, change: str) -
         next(row for row in rows if row["status"] == "missing")["reason"] = "other"
     elif change == "false_zero":
         next(row for row in rows if row["status"] == "missing")["score"] = 0
-    else:
+    elif change == "false_label_zero":
         next(row for row in rows if row["score_reason"] == "label_missing")["score"] = 0
+    else:
+        next(row for row in rows if row["status"] == "not_run")["score"] = 0
     write_jsonl(exchange / "runs.jsonl", rows)
     with pytest.raises(ValueError, match="Export differs from fixed example expectations"):
-        REPORT(exchange, [str(Path(sys.executable).with_name("underwrite"))], fixed_path)
+        REPORT(exchange, [str(Path(sys.executable).with_name("eosa"))], fixed_path)
