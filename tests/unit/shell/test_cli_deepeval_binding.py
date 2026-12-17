@@ -609,7 +609,7 @@ def test_strict_pack_decode_refuses(
     assert main(["audit-deepeval", str(SOURCE), "--bindings", str(path), "--json"]) == ERROR_EXIT
     output = capsys.readouterr()
     assert not output.out
-    assert json.loads(output.err)["schema"] == "evidence_error.v1"
+    assert json.loads(output.err)["schema"] == "evidence_error.v2"
 
 
 def test_valid_population_over_output_budget_is_typed(

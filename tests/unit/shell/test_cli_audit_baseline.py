@@ -39,13 +39,13 @@ def _refusal(capsys: pytest.CaptureFixture[str], code: str) -> dict[str, object]
     assert streams.out == ""
     assert PRIVATE not in streams.err
     error = json.loads(streams.err)
-    assert error["schema"] == "evidence_error.v1"
+    assert error["schema"] == "evidence_error.v2"
     assert error["code"] == code
     assert error["exit_code"] == ERROR_EXIT
     assert error["retryable"] is False
     assert error["location"] == "" or str(error["location"]).startswith("/")
     assert error["next_action"]
-    packaged_validator("evidence_error.v1").validate(error)  # pyright: ignore[reportUnknownMemberType]
+    packaged_validator("evidence_error.v2").validate(error)  # pyright: ignore[reportUnknownMemberType]
     return error
 
 

@@ -61,6 +61,13 @@ entry instead of new fields. The writer-less `goppi_trajectory_outcome_actions.v
 `trajectory_record.v2` and `trajectory_record_read.v2` are retired from the
 package. Pure v1 calculations and v1 contracts are unchanged.
 
+Error output update (maintainer decision, 2026-12-18): input errors gained fixed
+field details and more reasons. A changed error shape gets a new version, so stderr
+and agent tool errors emit `evidence_error.v2`, and `ingest` and `project` errors
+emit `instrument_error.v2`. Saved record diagnostics keep `evidence_error.v1`
+without the new details. The v1 contracts and the record contracts that embed
+`evidence_error.v1` keep their earlier bytes.
+
 Scope: unreleased development changes across the entire repository. Published
 0.2.0 remains unchanged. [Milestone #2](https://github.com/ntts9990/eosa/milestone/2)
 tracks checkpoint delivery and final verification. Package versions and publication

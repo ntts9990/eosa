@@ -64,7 +64,7 @@ def test_malformed_external_values_return_typed_cli_errors(tmp_path: Path, vendo
     assert result.returncode == 1
     assert result.stdout == ""
     assert json.loads(result.stderr) == {
-        "schema": "instrument_error.v1",
+        "schema": "instrument_error.v2",
         "command": "ingest",
         "code": "INVALID_INPUT",
         "reason": reason,
@@ -104,7 +104,7 @@ def test_typed_exception_mapping_never_reflects_arbitrary_payload(
     output = capsys.readouterr()
     assert output.out == "" and "secret input" not in output.err
     assert json.loads(output.err) == {
-        "schema": "instrument_error.v1",
+        "schema": "instrument_error.v2",
         "command": "project",
         "code": code,
         "reason": reason,
@@ -201,7 +201,7 @@ def test_resource_corruption_has_typed_failure_without_cwd_fallback(
     output = capsys.readouterr()
     assert output.out == ""
     assert json.loads(output.err) == {
-        "schema": "instrument_error.v1",
+        "schema": "instrument_error.v2",
         "command": "project",
         "code": "SCHEMA_CONFIGURATION_ERROR",
         "reason": reason,
@@ -227,7 +227,7 @@ def test_missing_safe_open_capability_is_a_bounded_typed_unavailable_result(
     output = capsys.readouterr()
     assert output.out == ""
     assert json.loads(output.err) == {
-        "schema": "instrument_error.v1",
+        "schema": "instrument_error.v2",
         "command": "project",
         "code": "SOURCE_READ_FAILED",
         "reason": "SOURCE_NONBLOCKING_UNAVAILABLE",

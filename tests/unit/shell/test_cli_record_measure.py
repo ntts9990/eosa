@@ -219,7 +219,7 @@ def test_configuration_and_output_faults_precede_storage(
             command, "OUTPUT_MAX_BYTES" if fault == "output" else "RECORD_READ_MAX_BYTES", 1
         )
     code, report = invoke(observation, policy, store, capsys)
-    assert code == ERROR_EXIT and report["schema"] == "evidence_error.v1"
+    assert code == ERROR_EXIT and report["schema"] == "evidence_error.v2"
     assert report["code"] == (
         "OUTPUT_LIMIT_EXCEEDED" if fault in {"output", "read_cap"} else "SCHEMA_CONFIGURATION_ERROR"
     )
@@ -377,6 +377,6 @@ def test_missing_policy_contract_prevents_diagnostic_publication(
     store = tmp_path / "store"
     code, report = invoke(observation, policy, store, capsys)
     assert code == ERROR_EXIT
-    assert report["schema"] == "evidence_error.v1"
+    assert report["schema"] == "evidence_error.v2"
     assert report["code"] == "SCHEMA_CONFIGURATION_ERROR"
     assert not store.exists()

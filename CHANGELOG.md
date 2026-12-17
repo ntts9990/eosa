@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- Input errors for six formats name fixed fields and expected values without source data. Older strict error validators can reject the added details.
+- Input errors for six formats name fixed fields and expected values without source data.
+- Breaking: error output on stderr and agent tool errors use `evidence_error.v2`. `ingest` and `project` errors use `instrument_error.v2`. The new versions define the added reasons and field details. Validators and callers that require `evidence_error.v1` or `instrument_error.v1` on stderr must accept the new versions.
+- Saved record diagnostics keep `evidence_error.v1` without the new field details. `evidence_error.v1`, `instrument_error.v1`, and the 15 record contracts that embed `evidence_error.v1` return to their bytes before the field details were added.
 
 ## 0.0.4
 

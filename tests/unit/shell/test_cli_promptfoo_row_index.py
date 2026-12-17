@@ -118,7 +118,7 @@ def test_hostile_source_content_and_path_do_not_escape(
     path.write_text(json.dumps(source), encoding="utf-8")
     code, stdout, stderr = _invoke(path, capsys)
     assert code == ERROR_EXIT and stdout == "" and canary not in stderr
-    assert json.loads(stderr)["schema"] == "evidence_error.v1"
+    assert json.loads(stderr)["schema"] == "evidence_error.v2"
 
 
 def test_selected_view_reads_file_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

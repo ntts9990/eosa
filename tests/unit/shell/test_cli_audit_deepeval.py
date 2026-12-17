@@ -191,7 +191,7 @@ def test_invalid_source_json_uses_existing_error_envelope(
     path.write_bytes(raw)
     code, error, stdout, stderr = invoke(path, capsys)
     assert code == ERROR_EXIT and stdout == ""
-    assert error["schema"] == "evidence_error.v1" and error["code"] == "INVALID_INPUT"
+    assert error["schema"] == "evidence_error.v2" and error["code"] == "INVALID_INPUT"
     assert error["location"] == "/file" and str(path) not in stderr
 
 

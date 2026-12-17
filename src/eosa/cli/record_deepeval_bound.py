@@ -86,9 +86,9 @@ def _acquire(
         except (DeepevalBindingError, DeepevalFileError) as exc:
             if exc.code == "SCHEMA_CONFIGURATION_ERROR":
                 raise EvidenceError(exc.code, exc.reason, exc.location) from None
-            error = EvidenceError(exc.code, exc.reason, exc.location).payload
+            error = EvidenceError(exc.code, exc.reason, exc.location).record_payload
         except Exception:
-            error = EvidenceError("INTERNAL_ERROR", "INTERNAL_ERROR").payload
+            error = EvidenceError("INTERNAL_ERROR", "INTERNAL_ERROR").record_payload
         else:
             captured[role] = raw
             sources[role] = {"state": "captured", "raw_hash": digest_bytes(raw), "bytes": len(raw)}
@@ -123,7 +123,7 @@ def _analyze(
         analysis = {
             "state": "error",
             "phase": "analysis",
-            "error": EvidenceError(exc.code, exc.reason, exc.location).payload,
+            "error": EvidenceError(exc.code, exc.reason, exc.location).record_payload,
         }
     except (EvidenceError, SchemaConfigurationError):
         raise
@@ -131,7 +131,7 @@ def _analyze(
         analysis = {
             "state": "error",
             "phase": "analysis",
-            "error": EvidenceError("INTERNAL_ERROR", "INTERNAL_ERROR").payload,
+            "error": EvidenceError("INTERNAL_ERROR", "INTERNAL_ERROR").record_payload,
         }
     return captured, sources, analysis
 

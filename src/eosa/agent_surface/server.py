@@ -214,7 +214,7 @@ def _cli_result(
     handler: Callable[[list[str]], int],
     argv: list[str],
     output_schema: str | tuple[str, ...],
-    error_schema: str = "evidence_error.v1",
+    error_schema: str = "evidence_error.v2",
     result_exit_codes: tuple[int, ...] = (0,),
 ) -> dict[str, object]:
     stdout, stderr = io.StringIO(), io.StringIO()

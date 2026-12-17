@@ -137,7 +137,7 @@ def test_generated_review_failure_is_not_retained_as_input_diagnostic(
     root = tmp_path / "records"
     code, error, output = _run(_args(paths, root, "invalid-generated"), capsys)
     assert code == ANALYSIS_EXIT
-    assert error["schema"] == "evidence_error.v1"
+    assert error["schema"] == "evidence_error.v2"
     assert (error["code"], error["reason"], error["next_action"]) == (
         ("INTERNAL_ERROR", "CROSS_ARTIFACT_RESULT_INVALID", "REPORT_INTERNAL_ERROR")
         if failure == "rejected_report"
@@ -228,7 +228,7 @@ def test_complete_bad_source_saves_diagnostic_but_acquisition_does_not(
     assert CANARY not in output
     paths[0].unlink()
     code, error, output = _run(_args(paths, root, "missing-source"), capsys)
-    assert code == ANALYSIS_EXIT and error["schema"] == "evidence_error.v1"
+    assert code == ANALYSIS_EXIT and error["schema"] == "evidence_error.v2"
     assert not (root / "records" / "missing-source").exists()
     assert str(paths[0]) not in output
 

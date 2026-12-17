@@ -50,7 +50,7 @@ def _error(capsys: pytest.CaptureFixture[str]) -> dict[str, Any]:
     assert not captured.out
     assert "PRIVATE_SENTINEL" not in captured.err
     error = json.loads(captured.err)
-    assert error["schema"] == "evidence_error.v1"
+    assert error["schema"] == "evidence_error.v2"
     assert error["code"] != "INTERNAL_ERROR"
     assert error["exit_code"] == ERROR_EXIT
     return error

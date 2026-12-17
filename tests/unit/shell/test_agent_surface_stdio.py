@@ -229,7 +229,7 @@ def test_promptfoo_tool_uses_evidence_error_owner(arguments: dict[str, object]) 
     assert stderr == b""
     result = responses[1]["result"]
     assert result["isError"] is True and "structuredContent" not in result
-    assert json.loads(result["content"][0]["text"])["schema"] == "evidence_error.v1"
+    assert json.loads(result["content"][0]["text"])["schema"] == "evidence_error.v2"
     assert "PRIVATE_CANARY" not in json.dumps(result)
 
 
@@ -284,7 +284,7 @@ def test_audit_counts_tool_uses_evidence_error_owner(arguments: dict[str, object
     assert stderr == b""
     result = responses[1]["result"]
     assert result["isError"] is True and "structuredContent" not in result
-    assert json.loads(result["content"][0]["text"])["schema"] == "evidence_error.v1"
+    assert json.loads(result["content"][0]["text"])["schema"] == "evidence_error.v2"
     assert "PRIVATE_CANARY" not in json.dumps(result)
 
 
@@ -334,7 +334,7 @@ def test_deepeval_tool_uses_evidence_error_owner(arguments: dict[str, object]) -
     assert stderr == b""
     result = responses[1]["result"]
     assert result["isError"] is True and "structuredContent" not in result
-    assert json.loads(result["content"][0]["text"])["schema"] == "evidence_error.v1"
+    assert json.loads(result["content"][0]["text"])["schema"] == "evidence_error.v2"
     assert "PRIVATE_CANARY" not in json.dumps(result)
 
 
@@ -386,7 +386,7 @@ def test_deepeval_trace_tool_uses_evidence_error_owner(arguments: dict[str, obje
     assert stderr == b""
     result = responses[1]["result"]
     assert result["isError"] is True and "structuredContent" not in result
-    assert json.loads(result["content"][0]["text"])["schema"] == "evidence_error.v1"
+    assert json.loads(result["content"][0]["text"])["schema"] == "evidence_error.v2"
     assert "PRIVATE_CANARY" not in json.dumps(result)
 
 
@@ -446,7 +446,7 @@ def test_deepeval_bound_tool_uses_evidence_error_owner(arguments: dict[str, obje
     assert stderr == b""
     result = responses[1]["result"]
     assert result["isError"] is True and "structuredContent" not in result
-    assert json.loads(result["content"][0]["text"])["schema"] == "evidence_error.v1"
+    assert json.loads(result["content"][0]["text"])["schema"] == "evidence_error.v2"
     assert "PRIVATE_CANARY" not in json.dumps(result)
 
 
@@ -512,7 +512,7 @@ def test_langfuse_tool_uses_evidence_error_owner(arguments: dict[str, object]) -
     assert stderr == b""
     result = responses[1]["result"]
     assert result["isError"] is True and "structuredContent" not in result
-    assert json.loads(result["content"][0]["text"])["schema"] == "evidence_error.v1"
+    assert json.loads(result["content"][0]["text"])["schema"] == "evidence_error.v2"
     assert "PRIVATE_CANARY" not in json.dumps(result)
 
 
@@ -577,7 +577,7 @@ def test_langfuse_score_source_tool_uses_evidence_error_owner(
     assert stderr == b""
     result = responses[1]["result"]
     assert result["isError"] is True and "structuredContent" not in result
-    assert json.loads(result["content"][0]["text"])["schema"] == "evidence_error.v1"
+    assert json.loads(result["content"][0]["text"])["schema"] == "evidence_error.v2"
     assert "PRIVATE_CANARY" not in json.dumps(result)
 
 
@@ -758,7 +758,7 @@ def test_goppi_baseline_tool_refuses_invalid_input_without_reflecting_path() -> 
     assert stderr == b""
     result = responses[1]["result"]
     assert result["isError"] is True and "structuredContent" not in result
-    assert json.loads(result["content"][0]["text"])["schema"] == "evidence_error.v1"
+    assert json.loads(result["content"][0]["text"])["schema"] == "evidence_error.v2"
     assert private not in json.dumps(result)
 
 
@@ -828,7 +828,7 @@ def test_paired_review_tool_refuses_invalid_input_without_path_leak(
     assert stderr == b""
     result = responses[1]["result"]
     assert result["isError"] is True and "structuredContent" not in result
-    assert json.loads(result["content"][0]["text"])["schema"] == "evidence_error.v1"
+    assert json.loads(result["content"][0]["text"])["schema"] == "evidence_error.v2"
     assert "PRIVATE_CANARY" not in json.dumps(result)
 
 
@@ -927,7 +927,7 @@ def test_cross_artifact_review_tool_refuses_invalid_input_without_path_leak(
     assert stderr == b""
     result = responses[1]["result"]
     assert result["isError"] is True and "structuredContent" not in result
-    assert json.loads(result["content"][0]["text"])["schema"] == "evidence_error.v1"
+    assert json.loads(result["content"][0]["text"])["schema"] == "evidence_error.v2"
     assert "PRIVATE_CANARY" not in json.dumps(result)
 
 
@@ -1002,7 +1002,7 @@ def test_cross_artifact_readiness_tool_refuses_invalid_input_without_path_leak(
     assert stderr == b""
     result = responses[1]["result"]
     assert result["isError"] is True and "structuredContent" not in result
-    assert json.loads(result["content"][0]["text"])["schema"] == "evidence_error.v1"
+    assert json.loads(result["content"][0]["text"])["schema"] == "evidence_error.v2"
     assert "PRIVATE_CANARY" not in json.dumps(result)
 
 
@@ -1705,7 +1705,7 @@ def test_stored_trajectory_tool_refuses_invalid_input_without_path_leak(
     assert stderr == b""
     result = responses[1]["result"]
     assert result["isError"] is True and "structuredContent" not in result
-    assert json.loads(result["content"][0]["text"])["schema"] == "evidence_error.v1"
+    assert json.loads(result["content"][0]["text"])["schema"] == "evidence_error.v2"
     assert "PRIVATE_CANARY" not in json.dumps(result)
 
 

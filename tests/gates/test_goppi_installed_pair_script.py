@@ -253,7 +253,7 @@ def test_v2_refusal_case_set_rejects_fixture_drift(mutation: str) -> None:
 def test_v2_eosa_refusal_validates_each_case_contract(case_name: str) -> None:
     expected = check.V2_REFUSAL_EXPECTATIONS[case_name]
     payload = {
-        "schema": "evidence_error.v1",
+        "schema": "evidence_error.v2",
         "code": expected.code,
         "reason": expected.reason,
         "location": expected.location,
@@ -296,7 +296,7 @@ def test_v2_eosa_refusal_rejects_each_public_error_field_drift(
 ) -> None:
     expected = check.V2_REFUSAL_EXPECTATIONS[case_name]
     payload = {
-        "schema": "evidence_error.v1",
+        "schema": "evidence_error.v2",
         "code": expected.code,
         "reason": expected.reason,
         "location": expected.location,

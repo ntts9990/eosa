@@ -117,4 +117,4 @@ def test_invalid_input_is_typed_and_never_echoes_private_path(
     captured = capsys.readouterr()
     assert captured.out == "" and "PRIVATE_CANARY" not in captured.err
     error = json.loads(captured.err)
-    assert error["schema"] == "evidence_error.v1" and error["code"] == "INVALID_INPUT"
+    assert error["schema"] == "evidence_error.v2" and error["code"] == "INVALID_INPUT"

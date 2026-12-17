@@ -131,7 +131,7 @@ def test_invalid_route_refused_before_source_read(
     path = tmp_path / "PRIVATE_SENTINEL.json"
     exit_code, error, stdout, stderr = _invoke(capsys, path, *options)
     assert exit_code == ERROR_EXIT and stdout == ""
-    assert error["schema"] == "evidence_error.v1"
+    assert error["schema"] == "evidence_error.v2"
     assert error["code"] == ("USAGE_ERROR" if "--version" in options else "UNSUPPORTED_FORMAT")
     assert error["reason"] == reason
     assert "PRIVATE_SENTINEL" not in stderr
@@ -257,7 +257,7 @@ def test_selected_private_enum_refuses_without_leaking_source_value(
     path.write_text(json.dumps(source), encoding="utf-8")
     exit_code, error, stdout, stderr = _invoke(capsys, path, "--view", "trace-index")
     assert exit_code == ERROR_EXIT and stdout == ""
-    assert error["schema"] == "evidence_error.v1"
+    assert error["schema"] == "evidence_error.v2"
     assert "PRIVATE_SENTINEL" not in stderr
 
 

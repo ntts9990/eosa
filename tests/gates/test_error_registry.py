@@ -61,7 +61,7 @@ def test_instrument_exit_codes_match_schema_and_adapter() -> None:
     from eosa.error_contract.registry import INSTRUMENT_EXIT_CODES, instrument_exit_code
     from eosa.instrument.ingest.application import instrument_diagnostic
 
-    schema = json.loads((ROOT / "contracts/instrument_error.v1.schema.json").read_bytes())
+    schema = json.loads((ROOT / "contracts/instrument_error.v2.schema.json").read_bytes())
     assert set(INSTRUMENT_EXIT_CODES) == set(schema["properties"]["code"]["enum"])
     assert set(INSTRUMENT_EXIT_CODES.values()) == set(schema["properties"]["exit_code"]["enum"])
     elevated = set(schema["allOf"][0]["if"]["properties"]["code"]["enum"])
@@ -345,7 +345,7 @@ def test_evidence_projection_matches_its_v1_envelope() -> None:
         FailureKind,
     )
 
-    schema = json.loads((ROOT / "contracts/evidence_error.v1.schema.json").read_bytes())
+    schema = json.loads((ROOT / "contracts/evidence_error.v2.schema.json").read_bytes())
     expected = {
         "USAGE_ERROR": "CORRECT_ARGUMENTS",
         "INVALID_INPUT": "CORRECT_INPUT",
@@ -418,5 +418,5 @@ def test_evidence_usage_error_keeps_exact_cli_bytes() -> None:
     assert result.stdout == b""
     assert result.stderr == (
         b'{"code":"USAGE_ERROR","exit_code":2,"location":"","next_action":"CORRECT_ARGUMENTS",'
-        b'"reason":"INVALID_ARGUMENTS_SEE_HELP","retryable":false,"schema":"evidence_error.v1"}\n'
+        b'"reason":"INVALID_ARGUMENTS_SEE_HELP","retryable":false,"schema":"evidence_error.v2"}\n'
     )

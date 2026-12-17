@@ -63,10 +63,10 @@ def _error(
     assert result.returncode == exit_code
     assert result.stdout == ""
     actual = json.loads(result.stderr)
-    schema = json.loads((ROOT / "contracts/instrument_error.v1.schema.json").read_text())
+    schema = json.loads((ROOT / "contracts/instrument_error.v2.schema.json").read_text())
     Draft202012Validator(schema).validate(actual)  # pyright: ignore[reportUnknownMemberType]
     assert actual == {
-        "schema": "instrument_error.v1",
+        "schema": "instrument_error.v2",
         "command": result.args[1],
         "code": code,
         "reason": reason,
@@ -328,7 +328,7 @@ def test_help_registry_failure_keeps_typed_diagnostic(
     diagnostic = json.loads(captured.err)
     assert exit_code == diagnostic["exit_code"]
     assert diagnostic == {
-        "schema": "instrument_error.v1",
+        "schema": "instrument_error.v2",
         "command": "ingest",
         "code": "SCHEMA_CONFIGURATION_ERROR",
         "reason": "DUPLICATE_CODEC_SELECTOR",

@@ -296,7 +296,7 @@ def validate_v2_eosa_refusal(
     payload = error_payload(result, "eosa_v2_refusal")
     require(
         result.returncode == expectation.exit_code
-        and payload.get("schema") == "evidence_error.v1"
+        and payload.get("schema") == "evidence_error.v2"
         and payload.get("code") == expectation.code
         and payload.get("reason") == expectation.reason
         and payload.get("location") == expectation.location

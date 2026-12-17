@@ -53,6 +53,9 @@ _INVALID_POINTER_ESCAPE = re.compile(r"~(?![01])")
 _LEGACY_LOCATIONS = frozenset({"/", "trajectory"})
 MAX_ERROR_REASON_LENGTH = 128
 MAX_ERROR_LOCATION_LENGTH = 512
+ERROR_SCHEMA = "evidence_error.v2"
+# Stored record analyses keep this earlier shape; record contracts embed it unchanged.
+RECORD_ERROR_SCHEMA = "evidence_error.v1"
 
 # Fixed expectations for manual input checks. The reason selects these values;
 # no source value, source member name, or exception text is read for this detail.
@@ -126,7 +129,7 @@ class EvidenceError(ValueError):
         projection = evidence_projection(code, context)
         self.exit_code = projection.exit_code
         self.payload: dict[str, object] = {
-            "schema": "evidence_error.v1",
+            "schema": ERROR_SCHEMA,
             "code": code,
             "reason": reason,
             "location": location,
@@ -149,6 +152,17 @@ class EvidenceError(ValueError):
                     "path": "", "keyword": keyword, "expected": expected
                 }
         super().__init__(reason)
+
+    @property
+    def record_payload(self) -> dict[str, object]:
+        """Return the evidence_error.v1 form that record analyses store.
+
+        v1 allows schema_failure only for SCHEMA_VALIDATION_FAILED, so the fixed
+        manual-check detail is left out. The code, reason, and location stay."""
+        payload = {**self.payload, "schema": RECORD_ERROR_SCHEMA}
+        if payload["reason"] in _INPUT_EXPECTATIONS:
+            payload.pop("schema_failure", None)
+        return payload
 
     def with_schema_failure(self, error: ValidationError) -> None:
         """Attach contract-side facts about an input schema refusal."""

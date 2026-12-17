@@ -183,7 +183,7 @@ def test_invalid_utf8_is_typed_private_and_atomic(
     paths[role] = private
     code, error, stdout, stderr = _invoke(capsys, paths["observations"], paths["scores"])
     assert code == ERROR_EXIT and stdout == ""
-    assert error["schema"] == "evidence_error.v1"
+    assert error["schema"] == "evidence_error.v2"
     assert (error["code"], error["reason"], error["location"]) == (
         "INVALID_INPUT",
         "INVALID_JSON_INPUT",

@@ -150,7 +150,7 @@ def test_generated_review_validation_failure_is_not_input_failure(
     monkeypatch.setattr(cross_artifact, "packaged_validator", validator)
     code, error, stdout, stderr = _invoke(capsys, paths, None)
     assert code == ERROR_EXIT and stdout == ""
-    assert error["schema"] == "evidence_error.v1"
+    assert error["schema"] == "evidence_error.v2"
     assert (error["code"], error["reason"], error["next_action"]) == (
         ("INTERNAL_ERROR", "CROSS_ARTIFACT_RESULT_INVALID", "REPORT_INTERNAL_ERROR")
         if failure == "rejected_report"
@@ -441,7 +441,7 @@ def test_bad_declarations_fail_atomically_and_hide_owner_text(
     exit_code, error, stdout, stderr = _invoke(capsys, paths, declaration)
     assert exit_code == ERROR_EXIT and stdout == ""
     assert stderr.encode() == canonical_bytes(error) + b"\n"
-    assert error["schema"] == "evidence_error.v1"
+    assert error["schema"] == "evidence_error.v2"
     assert (error["code"], error["reason"]) == (code, reason)
     assert error["location"].startswith("/correspondence/")
     assert CANARY not in stderr
@@ -544,7 +544,7 @@ def test_duplicate_json_key_and_nonregular_input_refuse_without_echo(
     directory.mkdir()
     code, error, stdout, stderr = _invoke(capsys, (assessment, result, directory), None)
     assert code == ERROR_EXIT and stdout == ""
-    assert error["schema"] == "evidence_error.v1"
+    assert error["schema"] == "evidence_error.v2"
     assert error["code"] == "SOURCE_READ_FAILED"
     assert error["reason"] == "SOURCE_NOT_REGULAR_FILE"
     assert CANARY not in stderr
@@ -604,7 +604,7 @@ def test_promptfoo_accounting_inconsistency_refuses_without_source_echo(
 
     code, error, stdout, stderr = _invoke(capsys, (assessment, result, promptfoo), None)
     assert code == ERROR_EXIT and stdout == ""
-    assert error["schema"] == "evidence_error.v1"
+    assert error["schema"] == "evidence_error.v2"
     assert (error["code"], error["reason"], error["location"]) == (
         "INVALID_INPUT",
         "PROMPTFOO_ACCOUNTING_INCONSISTENT",

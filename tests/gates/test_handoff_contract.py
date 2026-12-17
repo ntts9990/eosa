@@ -149,7 +149,7 @@ def test_single_source_record_exit_and_capture_states_are_bound(
         {
             "state": "error",
             "phase": "analysis",
-            "error": EvidenceError("INVALID_INPUT", "INVALID_INPUT").payload,
+            "error": EvidenceError("INVALID_INPUT", "INVALID_INPUT").record_payload,
         }
         if analysis_error
         else {"state": "result", "report": report}
@@ -225,7 +225,7 @@ def test_langfuse_record_binds_sources_capture_count_phase_and_exit(
             json.loads((ROOT / "contracts/langfuse_record.v2.schema.json").read_bytes())
         ),
     )
-    error = EvidenceError("INVALID_INPUT", "INVALID_INPUT").payload
+    error = EvidenceError("INVALID_INPUT", "INVALID_INPUT").record_payload
     captured = {"state": "captured", "raw_hash": "sha256:" + "a" * 64, "bytes": 1}
     sources = {
         role: captured if available else {"state": "unavailable", "error": error}
@@ -321,7 +321,7 @@ def test_langfuse_record_result_requires_both_complete_sources() -> None:
                         "scores": captured,
                         role: {
                             "state": "unavailable",
-                            "error": EvidenceError("INVALID_INPUT", "INVALID_INPUT").payload,
+                            "error": EvidenceError("INVALID_INPUT", "INVALID_INPUT").record_payload,
                         },
                     },
                 }
