@@ -99,7 +99,7 @@ def test_release_jobs_run_only_for_a_tag_in_order() -> None:
         # Skipped or uploaded, the job passes only when PyPI serves the built bytes.
         assert "if" not in verify
         assert verify["run"] == f"{SCRIPT} verify --dist dist --project {project}"
-    verify_all, publication = cast(list[dict[str, Any]], release["steps"])[-2:]
+    verify_all, _, publication = cast(list[dict[str, Any]], release["steps"])[-3:]
     assert verify_all["run"] == f"{SCRIPT} verify --dist dist"
     assert "if" not in publication
     assert "release-plan --dist dist" in publication["run"]
@@ -138,6 +138,18 @@ def test_release_jobs_run_only_for_a_tag_in_order() -> None:
     # Release assets a maintainer must check reach the report as the release job's output.
     assert summary["env"]["CHECK_RELEASE"] == "${{ needs.release.outputs.check }}"
     assert summary["env"]["DELETED_RELEASE"] == "${{ needs.release.outputs.deleted }}"
+
+
+def test_goppi_pin_check_precedes_github_release() -> None:
+    release = _workflow("publish.yml")["jobs"]["release"]
+    verify_all, verify_goppi, publication = cast(list[dict[str, Any]], release["steps"])[-3:]
+    assert verify_all["run"] == f"{SCRIPT} verify --dist dist"
+    assert verify_goppi["run"] == (
+        "uv run --no-project --python 3.12 python "
+        "scripts/goppi_release_pin.py check --mode published"
+    )
+    assert "if" not in verify_goppi
+    assert publication["id"] == "release"
 
 
 def test_build_summary_starts_with_where_the_run_came_from() -> None:

@@ -248,6 +248,8 @@ jobs:
       - name: Require PyPI to serve every built file
         id: verify
         run: uv run --no-project --python 3.12 python scripts/pypi_release.py verify --dist dist
+      - name: Require npm to serve the pinned Goppi tarball
+        run: uv run --no-project --python 3.12 python scripts/goppi_release_pin.py check --mode published
       - name: Publish the GitHub Release with the built files
         id: release
         env:

@@ -159,11 +159,23 @@
     }
   },
   "producer": {
-    "source_commit": "87f2b17d51e3e616e92ea1c881d1268786e99f06",
+    "build_dir_hash_tree": "4018f3781920d4de11689461be99791e7a7be858",
     "paired_exchange_tree": "df66d45c0c06c6f016a60f4c6c86930359cc6a11",
     "rejection_tree": "57b19f653d98a7f7aefe5cb4485c6a21669eeb4d",
-    "build_dir_hash_tree": "4018f3781920d4de11689461be99791e7a7be858",
+    "source_commit": "87f2b17d51e3e616e92ea1c881d1268786e99f06",
     "source_status": "local_candidate"
+  },
+  "release": {
+    "goppi_version": "0.0.4",
+    "source_commit": "87f2b17d51e3e616e92ea1c881d1268786e99f06",
+    "tarball_sha256": "b997b717893b83832f2a8f35ad05d28c7dd521e9759747edc1625f321dd2ddad"
+  },
+  "release_history": {
+    "0.0.3": {
+      "goppi_version": "0.0.3",
+      "source_commit": "5665d0313917a97fc1443329dced8a1b0fa7814d",
+      "tarball_sha256": "e5536001be3aa65167816e9bc94a770c0b1bb999b0a6da472e4070d664fcc6cd"
+    }
   },
   "schema": "eosa.goppi_execution_v2_fixture_pins.v1"
 }
