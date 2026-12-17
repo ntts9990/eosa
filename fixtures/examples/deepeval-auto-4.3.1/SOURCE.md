@@ -15,7 +15,7 @@ immutable upstream commit
 
 Neither file declares a producer package version. The capture context establishes
 which tool wrote these examples; an arbitrary same-shaped file does not establish
-its producer release or authenticity. Underwrite's automatic result therefore
+its producer release or authenticity. eosa's automatic result therefore
 keeps producer version unknown. These examples are not registered as 4.2.8
 goldens and do not require a low-level 4.3.1 codec or a CLI version selector.
 
@@ -28,7 +28,7 @@ identify bytes, not independent provenance.
 
 `capture_ordinary.py` and `capture_recovery.py` are formatted copies of the actual
 recipes with identical parsed Python syntax trees. Install `deepeval==4.3.1` in a
-separate tool environment, not Underwrite's runtime. Run a recipe with that
+separate tool environment, not eosa's runtime. Run a recipe with that
 environment's Python and a new, existing empty output directory. The original
 process used an allowlisted environment without inherited credentials, with local
 home/cache directories and these opt-outs:
@@ -52,7 +52,7 @@ UUIDs, timestamps and durations can change on recapture.
 
 Neither native capture exercises `expectationsData` or `datasetVersion`.
 DeepEval's expectation evaluator needs an additional judge path that was not run.
-Synthetic marker mutations test Underwrite's ordinary-accounting refusal and
+Synthetic marker mutations test eosa's ordinary-accounting refusal and
 trace-view limitations; they are not native expectation exports or proof of
 support for every 4.3.1 branch. `datasetVersion` means a dataset version, not a
 producer package version. These files support the selected ordinary/step reader
