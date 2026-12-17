@@ -38,6 +38,10 @@ The export has 26 observed pairs and 30 planned pairs.
 It has two missing rows, one error row, and one row that did not run.
 One missing row lacks evidence. Six observed rows lack a label.
 The no-response-or-error denominator is 2. No unscored row has a score of zero.
+For this synthetic export, `missing` uses `no_response` or `evidence_missing`.
+The `error` status uses `synthetic_endpoint_error`.
+The `not_run` status uses `planned_not_started`.
+These reason bindings belong to this example.
 
 The five baseline samples each replay 20,000 iterations of 30 baseline rows.
 Each raw sample measures one 600,000-row batch.
