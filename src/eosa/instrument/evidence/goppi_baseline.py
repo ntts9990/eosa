@@ -123,9 +123,12 @@ def _text(value: object, location: str, maximum: int = 128) -> str:
 
 
 def _digest(value: object, location: str) -> str:
-    result = _text(value, location)
-    _require(_DIGEST.fullmatch(result) is not None, "BASELINE_DIGEST_INVALID", location)
-    return result
+    _require(
+        type(value) is str and _DIGEST.fullmatch(value) is not None,
+        "BASELINE_DIGEST_INVALID",
+        location,
+    )
+    return cast(str, value)
 
 
 def _integer(value: object, location: str, maximum: int = 2**53 - 1) -> int:
@@ -160,7 +163,7 @@ def _literal(value: object, expected: object, location: str) -> None:
 
 
 def _tagged(value: dict[str, Any], tag: str, location: str) -> None:
-    claimed = _digest(value["content_digest"], location)
+    claimed = _digest(value["content_digest"], f"{location}/content_digest")
     payload = {k: v for k, v in value.items() if k != "content_digest"}
     try:
         actual = length_prefixed_digest((tag, canonical_bytes(payload).decode("utf-8")))
@@ -198,7 +201,7 @@ def _manifest(documents: BaselineDocuments) -> None:
             "BASELINE_IDENTITY_INVALID",
             location,
         )
-        _digest(identity[0], location)
+        _digest(identity[0], f"/identities/{name}/sha256")
         _integer(identity[1], location)
     entries = manifest["files"]
     _require(
@@ -206,18 +209,18 @@ def _manifest(documents: BaselineDocuments) -> None:
         "BASELINE_FILE_SET_INVALID",
         location,
     )
-    for name, item in zip(FILES[1:], entries, strict=True):
+    for index, (name, item) in enumerate(zip(FILES[1:], entries, strict=True)):
         entry = _closed(item, "path sha256 bytes", location)
         _literal(entry["path"], name, location)
-        _digest(entry["sha256"], location)
+        _digest(entry["sha256"], f"{location}/files/{index}/sha256")
         _integer(entry["bytes"], location)
         _require(
             (entry["sha256"], entry["bytes"]) == documents.identities[name],
             "BASELINE_FILE_IDENTITY_MISMATCH",
             location,
         )
-    _digest(manifest["source_result_digest"], location)
-    _digest(manifest["scope_content_digest"], location)
+    _digest(manifest["source_result_digest"], f"{location}/source_result_digest")
+    _digest(manifest["scope_content_digest"], f"{location}/scope_content_digest")
     _tagged(manifest, "goppi:baseline-case-exchange-manifest:v2", location)
 
 
@@ -233,7 +236,7 @@ def _scope(value: object) -> tuple[dict[str, Any], list[str], str]:
     )
     for key in approved:
         if key != "classification":
-            _digest(approved[key], location)
+            _digest(approved[key], f"{location}/approved/{key}")
     _require(
         approved["classification"] in ("synthetic_fixture", "curated_development"),
         "BASELINE_PROFILE_INVALID",
@@ -420,7 +423,7 @@ def _export(value: object) -> tuple[dict[str, Any], dict[str, Any]]:
         "evalset_digest",
         "scope_content_digest",
     ):
-        _digest(source[key], location)
+        _digest(source[key], f"{location}/source/{key}")
     _require(
         source["result_schema"]
         in ("goppi.baseline_discovery_result.v1", "goppi.baseline_discovery_result.v2"),
@@ -444,10 +447,10 @@ def _export(value: object) -> tuple[dict[str, Any], dict[str, Any]]:
         else "goppi.native_harness_snapshot_bind.v1",
         location,
     )
-    _digest(material["source_digest"], location)
+    _digest(material["source_digest"], f"{location}/source/snapshot_material/source_digest")
     for key in ("graph_digest", "materialization_binding_digest", "data_identity_digest"):
         if is_v2:
-            _digest(material[key], location)
+            _digest(material[key], f"{location}/source/snapshot_material/{key}")
         else:
             _literal(material[key], None, location)
     claims = _closed(exported["claims"], _CLAIMS, location)
@@ -459,7 +462,9 @@ def _export(value: object) -> tuple[dict[str, Any], dict[str, Any]]:
     return exported, source
 
 
-def _row(value: object, source: dict[str, Any], case_id: str, include_answers: bool) -> str:
+def _row(
+    value: object, source: dict[str, Any], case_id: str, include_answers: bool, index: int
+) -> str:
     location = "/rows"
     row = _closed(
         value,
@@ -489,7 +494,7 @@ def _row(value: object, source: dict[str, Any], case_id: str, include_answers: b
     )
     for key in ("observation_id", "observation_manifest_digest"):
         if row[key] is not None:
-            _digest(row[key], location)
+            _digest(row[key], f"{location}/{index}/{key}")
     _require(
         (row["observation_id"] is None) == (row["observation_manifest_digest"] is None),
         "BASELINE_OBSERVATION_INVALID",
@@ -527,7 +532,7 @@ def _row(value: object, source: dict[str, Any], case_id: str, include_answers: b
         if not available:
             _literal(attempt[key], None, location)
         elif key.endswith("digest"):
-            _digest(attempt[key], location)
+            _digest(attempt[key], f"{location}/{index}/attempt/{key}")
         elif key != "duration_ms":
             _text(attempt[key], location)
     if available and attempt["duration_ms"] is not None:
@@ -623,8 +628,8 @@ def _validate_exchange(documents: BaselineDocuments) -> _ValidatedExchange:
         "/rows",
     )
     statuses = [
-        _row(row, source, case_id, exported["include_answers"])
-        for row, case_id in zip(documents.rows, ids, strict=True)
+        _row(row, source, case_id, exported["include_answers"], index)
+        for index, (row, case_id) in enumerate(zip(documents.rows, ids, strict=True))
     ]
     counts = {
         "planned": len(ids),
@@ -799,7 +804,7 @@ def baseline_policy_inputs(observation: object) -> tuple[MeasurementSemantics, t
     _require(type(counts) is dict, "BASELINE_SHAPE_INVALID", location)
     planned = _integer(cast(dict[str, Any], counts).get("planned"), location, MAX_CASES)
     _require(planned == len(roster), "BASELINE_COUNTS_MISMATCH", location)
-    scope_digest = _digest(source.get("scope_digest"), location)
+    scope_digest = _digest(source.get("scope_digest"), f"{location}/payload/sources/0/scope_digest")
     try:
         semantics = parse_semantics(payload.get("measurement_semantics"))
     except ContractError:

@@ -4,9 +4,14 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import cast
 
 import pytest
-from _baseline_exchange import build_baseline_exchange
+from _baseline_exchange import (
+    SyntheticBaselineExchange,
+    build_baseline_exchange,
+    build_pi13_v2_exchange,
+)
 from jsonschema import Draft202012Validator
 
 from eosa.cli.main import main
@@ -76,6 +81,118 @@ def test_goppi_field_and_expected_digest(
         "/scope/cases/0/verifier_digest",
         {"path": "", "keyword": "pattern", "expected": "^sha256:[0-9a-f]{64}$"},
     )
+
+
+def _set_invalid_goppi_digest(exchange: SyntheticBaselineExchange, member: str) -> None:
+    if member == "approved":
+        exchange.scope["approved"]["draft_digest"] = SECRET
+    elif member == "manifest_source":
+        exchange.manifest["source_result_digest"] = SECRET
+    elif member == "export_source":
+        exchange.export["source"]["result_digest"] = SECRET
+    elif member == "snapshot_source":
+        exchange.export["source"]["snapshot_material"]["source_digest"] = SECRET
+    elif member == "snapshot_graph":
+        exchange.export["source"]["snapshot_material"]["graph_digest"] = SECRET
+    elif member == "row_observation":
+        exchange.rows[0]["observation_id"] = SECRET
+    elif member == "row_attempt":
+        exchange.rows[0]["attempt"].update(
+            status="available",
+            attempt_id="synthetic-attempt",
+            request_digest=SECRET,
+            receipt_digest=exchange.export["source"]["result_digest"],
+            termination_reason="completed",
+            duration_ms=1,
+            local_receipt_content_digest_checked=True,
+        )
+
+
+def _invalid_goppi_files(member: str) -> dict[str, bytes]:
+    exchange = build_pi13_v2_exchange() if member == "snapshot_graph" else build_baseline_exchange()
+    _set_invalid_goppi_digest(exchange, member)
+    files = exchange.files()
+    if member in ("manifest_file", "manifest_tag"):
+        manifest = json.loads(files["manifest.json"])
+        if member == "manifest_file":
+            manifest["files"][0]["sha256"] = SECRET
+        else:
+            manifest["content_digest"] = SECRET
+        files["manifest.json"] = json.dumps(manifest).encode()
+    return files
+
+
+@pytest.mark.parametrize(
+    ("member", "location"),
+    [
+        ("approved", "/scope/approved/draft_digest"),
+        ("manifest_source", "/manifest/source_result_digest"),
+        ("manifest_file", "/manifest/files/0/sha256"),
+        ("manifest_tag", "/manifest/content_digest"),
+        ("export_source", "/export/source/result_digest"),
+        ("snapshot_source", "/export/source/snapshot_material/source_digest"),
+        ("snapshot_graph", "/export/source/snapshot_material/graph_digest"),
+        ("row_observation", "/rows/0/observation_id"),
+        ("row_attempt", "/rows/0/attempt/request_digest"),
+    ],
+)
+def test_goppi_digest_errors_name_the_field(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], member: str, location: str
+) -> None:
+    for name, raw in _invalid_goppi_files(member).items():
+        (tmp_path / name).write_bytes(raw)
+    error = _invoke(capsys, "audit-baseline", "--exchange", str(tmp_path))
+    assert error["code"] == "INVALID_INPUT"
+    assert error["reason"] == "BASELINE_DIGEST_INVALID"
+    assert error["location"] == location
+    assert error["schema_failure"] == {
+        "path": "", "keyword": "pattern", "expected": "^sha256:[0-9a-f]{64}$"
+    }
+    assert error["exit_code"] == ERROR_EXIT
+
+
+@pytest.mark.parametrize("value", [None, 19, SECRET])
+def test_goppi_missing_type_and_format_keep_fixed_expectation(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], value: object
+) -> None:
+    exchange = build_baseline_exchange()
+    exchange.scope["approved"]["draft_digest"] = value
+    for name, raw in exchange.files().items():
+        (tmp_path / name).write_bytes(raw)
+    error = _invoke(capsys, "audit-baseline", "--exchange", str(tmp_path))
+    assert error["location"] == "/scope/approved/draft_digest"
+    assert error["reason"] == "BASELINE_DIGEST_INVALID"
+    detail = cast(dict[str, object], error["schema_failure"])
+    assert detail["expected"] == "^sha256:[0-9a-f]{64}$"
+
+
+def test_goppi_well_formed_wrong_digest_keeps_mismatch_reason(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    exchange = build_baseline_exchange()
+    exchange.manifest["source_result_digest"] = "sha256:" + "f" * 64
+    for name, raw in exchange.files().items():
+        (tmp_path / name).write_bytes(raw)
+    error = _invoke(capsys, "audit-baseline", "--exchange", str(tmp_path))
+    assert error["code"] == "INVALID_INPUT"
+    assert error["reason"] == "BASELINE_SOURCE_JOIN_MISMATCH"
+    assert "schema_failure" not in error
+    assert "sha256:" + "f" * 64 not in json.dumps(error)
+    assert error["exit_code"] == ERROR_EXIT
+
+
+def test_goppi_absent_digest_key_keeps_shape_refusal(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    exchange = build_baseline_exchange()
+    del exchange.scope["approved"]["draft_digest"]
+    for name, raw in exchange.files().items():
+        (tmp_path / name).write_bytes(raw)
+    error = _invoke(capsys, "audit-baseline", "--exchange", str(tmp_path))
+    assert error["code"] == "INVALID_INPUT"
+    assert error["reason"] == "BASELINE_SHAPE_INVALID"
+    assert "schema_failure" not in error
+    assert error["exit_code"] == ERROR_EXIT
 
 
 def test_promptfoo_field_and_expected_object(
