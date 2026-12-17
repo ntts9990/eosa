@@ -1,0 +1,141 @@
+{
+  "additional_repeat_slots_excluded": 0,
+  "cases": [
+    {
+      "baseline": {
+        "reason": "verifier_infra",
+        "status": "missing"
+      },
+      "candidate": {
+        "reason": "verifier_infra",
+        "status": "missing"
+      },
+      "case_id": "synthetic-arithmetic-001"
+    },
+    {
+      "baseline": {
+        "status": "observed",
+        "value": 0
+      },
+      "candidate": {
+        "status": "observed",
+        "value": 1
+      },
+      "case_id": "synthetic-arithmetic-004"
+    },
+    {
+      "baseline": {
+        "status": "observed",
+        "value": 0
+      },
+      "candidate": {
+        "status": "observed",
+        "value": 1
+      },
+      "case_id": "synthetic-arithmetic-005"
+    },
+    {
+      "baseline": {
+        "status": "observed",
+        "value": 0
+      },
+      "candidate": {
+        "status": "observed",
+        "value": 1
+      },
+      "case_id": "synthetic-arithmetic-008"
+    },
+    {
+      "baseline": {
+        "status": "observed",
+        "value": 0
+      },
+      "candidate": {
+        "status": "observed",
+        "value": 1
+      },
+      "case_id": "synthetic-arithmetic-011"
+    },
+    {
+      "baseline": {
+        "status": "observed",
+        "value": 0
+      },
+      "candidate": {
+        "status": "observed",
+        "value": 1
+      },
+      "case_id": "synthetic-arithmetic-013"
+    },
+    {
+      "baseline": {
+        "status": "observed",
+        "value": 0
+      },
+      "candidate": {
+        "status": "observed",
+        "value": 1
+      },
+      "case_id": "synthetic-arithmetic-016"
+    },
+    {
+      "baseline": {
+        "status": "observed",
+        "value": 0
+      },
+      "candidate": {
+        "status": "observed",
+        "value": 1
+      },
+      "case_id": "synthetic-arithmetic-018"
+    },
+    {
+      "baseline": {
+        "status": "observed",
+        "value": 0
+      },
+      "candidate": {
+        "status": "observed",
+        "value": 1
+      },
+      "case_id": "synthetic-arithmetic-020"
+    },
+    {
+      "baseline": {
+        "status": "observed",
+        "value": 0
+      },
+      "candidate": {
+        "status": "observed",
+        "value": 1
+      },
+      "case_id": "synthetic-arithmetic-021"
+    },
+    {
+      "baseline": {
+        "status": "observed",
+        "value": 0
+      },
+      "candidate": {
+        "status": "observed",
+        "value": 1
+      },
+      "case_id": "synthetic-arithmetic-022"
+    },
+    {
+      "baseline": {
+        "status": "observed",
+        "value": 0
+      },
+      "candidate": {
+        "status": "observed",
+        "value": 1
+      },
+      "case_id": "synthetic-arithmetic-024"
+    }
+  ],
+  "primary_repeat_index": 0,
+  "schema": "goppi_eosa.paired_binary_common_input.v1",
+  "split": "confirm",
+  "stage": "held_out"
+}

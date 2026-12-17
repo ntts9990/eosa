@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eosa:contract:rare_violation_policy.v1",
+  "title": "rare_violation_policy.v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "arm", "violation_value", "confidence", "independent_units"],
+  "properties": {
+    "schema": {"const": "rare_violation_policy.v1"},
+    "arm": {"enum": ["baseline", "candidate"]},
+    "violation_value": {"type": "integer", "enum": [0, 1]},
+    "confidence": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1},
+    "independent_units": {"type": "boolean"}
+  }
+}

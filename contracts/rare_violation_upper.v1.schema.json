@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eosa:contract:rare_violation_upper.v1",
+  "title": "rare_violation_upper.v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "method", "state", "reason", "source", "policy", "selection", "counts", "exact_upper_complete", "upper_missing_as_violation", "human_review", "merge_authorized", "execution_authorized", "limitations"],
+  "properties": {
+    "schema": {"const": "rare_violation_upper.v1"},
+    "method": {"const": "clopper_pearson_one_sided_upper.v1"},
+    "state": {"enum": ["measured", "not_measured"]},
+    "reason": {"enum": [null, "independent_units_unasserted", "unavailable_opportunities"]},
+    "source": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "identity", "identity_scope", "portable_content_verified", "authentication"],
+      "properties": {
+        "kind": {"enum": ["operator_supplied", "verified_goppi_exchange"]},
+        "identity": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+        "identity_scope": {"enum": ["input_file_bytes", "paired_manifest_content"]},
+        "portable_content_verified": {"type": "boolean"},
+        "authentication": {"const": "not_independently_verified"}
+      }
+    },
+    "policy": {
+      "type": "object", "additionalProperties": false,
+      "required": ["file_sha256", "arm", "violation_value", "confidence", "independent_units"],
+      "properties": {
+        "file_sha256": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+        "arm": {"enum": ["baseline", "candidate"]},
+        "violation_value": {"type": "integer", "enum": [0, 1]},
+        "confidence": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1},
+        "independent_units": {"type": "boolean"}
+      }
+    },
+    "selection": {
+      "type": "object", "additionalProperties": false,
+      "required": ["stage", "split", "primary_repeat_index"],
+      "properties": {
+        "stage": {"enum": ["same_batch", "held_in", "held_out"]},
+        "split": {"enum": ["explore", "confirm"]},
+        "primary_repeat_index": {"const": 0}
+      }
+    },
+    "counts": {
+      "type": "object", "additionalProperties": false,
+      "required": ["planned_opportunities", "observed_opportunities", "unavailable_opportunities", "observed_violations", "worst_case_violations"],
+      "properties": {
+        "planned_opportunities": {"type": "integer", "minimum": 1, "maximum": 10000},
+        "observed_opportunities": {"type": "integer", "minimum": 0, "maximum": 10000},
+        "unavailable_opportunities": {"type": "integer", "minimum": 0, "maximum": 10000},
+        "observed_violations": {"type": "integer", "minimum": 0, "maximum": 10000},
+        "worst_case_violations": {"type": "integer", "minimum": 0, "maximum": 10000}
+      }
+    },
+    "exact_upper_complete": {"oneOf": [{"type": "null"}, {"type": "number", "minimum": 0, "maximum": 1}]},
+    "upper_missing_as_violation": {"oneOf": [{"type": "null"}, {"type": "number", "minimum": 0, "maximum": 1}]},
+    "human_review": {"const": "required"},
+    "merge_authorized": {"const": false},
+    "execution_authorized": {"const": false},
+    "limitations": {"const": ["source_authentication_not_independently_verified", "independence_declaration_not_verified", "missing_as_violation_is_a_sensitivity_case", "no_approval_authority"]}
+  }
+}

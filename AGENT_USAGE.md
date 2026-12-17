@@ -1320,6 +1320,71 @@ claim; a future producer must explicitly satisfy the versioned input contract.
 See the [local comparison study](EVIDENCE_REVIEW.md) for the jq baseline,
 aggregate-count counterexample, measured command cost, and unmeasured user value.
 
+## Optional common paired statistics
+
+The development checkout adds `statistics-paired` as a separate method.
+It follows the [fixed common policy](docs/contract/STATISTICS_COMMON_POLICY_V1.md).
+The old `pair-binary` policy and result keep their existing meaning.
+Use the synthetic files to inspect the new result:
+
+```sh
+eosa statistics-paired \
+  --input fixtures/examples/statistics/common-input.json \
+  --policy fixtures/examples/statistics/common-policy.json --json
+```
+
+The result keeps the planned case count, complete case count, missing reasons,
+effect, interval, and two-sided sign-flip test. The caller supplies the exact
+resampling indices. For more than 12 cases, the caller also supplies sign vectors.
+Direct input keeps NFC and NFD case IDs distinct. Its source identity hashes the
+exact input file bytes.
+The direction follows the integer `fail_pass - pass_fail` count.
+It does not claim that a positive change is desirable.
+The policy declares independence, a fixed sample, sign-flip invariance, and
+pre-outcome uniform sampling. These declarations are not independently verified.
+An unavailable primary outcome yields `not_measured` with null inference.
+`endpoint_failure` stays unavailable in this method. Goppi's existing gate may
+score that endpoint as false under its separate method.
+
+For a complete Goppi v2 exchange, select one evaluated stage and split:
+
+```sh
+eosa statistics-paired --exchange /physical/path/to/export \
+  --stage held_out --split confirm \
+  --policy /path/to/reviewed-common-policy.json \
+  --goppi-executable /path/to/installed/goppi --json
+```
+
+This path runs Goppi's installed offline verifier over one captured copy.
+It projects the same verified bytes. Closed stages, mixed splits, scalar results,
+and missing expected rows are refused. The output does not authenticate the
+original run. `human_review` remains `required`; `merge_authorized` stays false.
+The bounds and rare-violation results also set `execution_authorized` to false.
+
+Two separate Eosa commands use the same input boundary. `statistics-bounds`
+keeps each observed arm fixed and varies only unavailable binary arms.
+Its planned-cohort bounds are not confidence intervals:
+
+```sh
+eosa statistics-bounds \
+  --input fixtures/examples/statistics/common-missing-input.json --json
+```
+
+`statistics-rare` requires a typed violation value and an independent-unit
+declaration. It uses SciPy's exact one-sided Clopper-Pearson upper endpoint.
+The policy below declares candidate value `0` as a violation:
+
+```sh
+eosa statistics-rare \
+  --input fixtures/examples/statistics/common-missing-input.json \
+  --policy fixtures/examples/statistics/rare-violation-policy.json --json
+```
+
+When a planned opportunity is unavailable, the complete upper limit is null.
+The command reports a separate upper limit with missing opportunities counted as
+violations. It keeps the planned denominator. The example policy is synthetic;
+review the event polarity and case independence for a real source.
+
 ## Inspect an external common result
 
 To screen a local common-result file against this installation's contract and

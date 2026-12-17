@@ -173,6 +173,11 @@ def _rows(captured: CapturedBytes) -> tuple[dict[str, object], ...]:
     return tuple(result)
 
 
+def decode_captured_trajectory_rows(captured: CapturedBytes) -> tuple[dict[str, object], ...]:
+    """Decode already captured paired rows without reopening the source path."""
+    return _rows(captured)
+
+
 def _object(value: object) -> dict[str, Any]:
     if type(value) is not dict:
         raise TrajectoryInputError("INVALID_INPUT", "TRAJECTORY_OBJECT_REQUIRED")

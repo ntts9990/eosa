@@ -44,6 +44,9 @@ from eosa.cli import (
     render,
     review_artifacts,
     review_pair,
+    statistics_bounds,
+    statistics_paired,
+    statistics_rare,
 )
 from eosa.cli.capabilities import CommandDescriptor, Handler, profile
 from eosa.cli.evidence import EvidenceArgumentParser, EvidenceError, emit_error
@@ -613,6 +616,69 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
             ),
         ),
         _standalone(pair_binary.main),
+    ),
+    CommandDescriptor(
+        "statistics-paired",
+        "Compute optional common paired statistics from explicit or verified Goppi input.",
+        statistics_paired.configure,
+        (
+            profile(
+                "common-input",
+                ("input", "policy"),
+                (
+                    "goppi_eosa.paired_binary_common_input.v1",
+                    "goppi_eosa.paired_binary_common_policy.v1",
+                ),
+                ("goppi_eosa.paired_binary_common_report.v1",),
+            ),
+            profile(
+                "goppi-paired-trajectory-execution-v2",
+                ("exchange", "stage", "split", "policy", "goppi_executable"),
+                ("goppi_eosa.paired_binary_common_policy.v1",),
+                ("goppi_eosa.paired_binary_common_report.v1",),
+            ),
+        ),
+        _standalone(statistics_paired.main),
+    ),
+    CommandDescriptor(
+        "statistics-bounds",
+        "Bound missing planned paired outcomes while preserving observed values.",
+        statistics_bounds.configure,
+        (
+            profile(
+                "common-input",
+                ("input",),
+                ("goppi_eosa.paired_binary_common_input.v1",),
+                ("paired_missingness_bounds.v1",),
+            ),
+            profile(
+                "goppi-paired-trajectory-execution-v2",
+                ("exchange", "stage", "split", "goppi_executable"),
+                (),
+                ("paired_missingness_bounds.v1",),
+            ),
+        ),
+        _standalone(statistics_bounds.main),
+    ),
+    CommandDescriptor(
+        "statistics-rare",
+        "Compute a declared rare-violation exact upper limit.",
+        statistics_rare.configure,
+        (
+            profile(
+                "common-input",
+                ("input", "policy"),
+                ("goppi_eosa.paired_binary_common_input.v1", "rare_violation_policy.v1"),
+                ("rare_violation_upper.v1",),
+            ),
+            profile(
+                "goppi-paired-trajectory-execution-v2",
+                ("exchange", "stage", "split", "policy", "goppi_executable"),
+                ("rare_violation_policy.v1",),
+                ("rare_violation_upper.v1",),
+            ),
+        ),
+        _standalone(statistics_rare.main),
     ),
     CommandDescriptor(
         "review-pair",
