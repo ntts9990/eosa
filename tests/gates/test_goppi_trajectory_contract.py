@@ -33,6 +33,32 @@ from eosa.instrument.ingest.schema import packaged_validator
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "fixtures/conformance/goppi-trajectory/exchange"
 FIXTURE_V2 = ROOT / "fixtures/conformance/goppi-execution-v2/paired-exchange-v2"
+EXPECTED_V2_MEMBER_COUNT = 39
+
+
+def test_execution_v2_candidate_and_published_pins_remain_separate() -> None:
+    root = FIXTURE_V2.parent
+    published = (root / "pins-v0.0.3.json").read_bytes()
+    assert hashlib.sha256(published).hexdigest() == (
+        "266bb8371316a798749af299b740e3b44ad3cc909e393ab6f4ff619cbd485163"
+    )
+    assert json.loads(published)["goppi_tarball_sha256"] == (
+        "e5536001be3aa65167816e9bc94a770c0b1bb999b0a6da472e4070d664fcc6cd"
+    )
+
+    current = json.loads((root / "pins.json").read_bytes())
+    assert current["goppi_tarball_sha256"] == (
+        "b997b717893b83832f2a8f35ad05d28c7dd521e9759747edc1625f321dd2ddad"
+    )
+    assert current["producer"]["source_commit"] == (
+        "87f2b17d51e3e616e92ea1c881d1268786e99f06"
+    )
+    assert len(current["members"]) == EXPECTED_V2_MEMBER_COUNT
+    for name, expected in current["members"].items():
+        member = root / name
+        raw = member.read_bytes()
+        assert len(raw) == expected["bytes"], name
+        assert "sha256:" + hashlib.sha256(raw).hexdigest() == expected["sha256"], name
 
 
 @pytest.fixture
@@ -810,3 +836,53 @@ def test_v4_contract_validates_pi18_execution_v2_result(outcome_actions: bool) -
     cast(Validator, packaged_validator(schema)).validate(report)
     assert report["runner"]["profile"] == "pi_1_8_0"
     assert report["producer_declarations"]["runner"]["profile"] == "pi_1_8_0"
+
+
+@pytest.mark.parametrize("outcome_actions", [False, True])
+def test_v4_contract_validates_neutral_runner_and_refuses_verified_claims(
+    outcome_actions: bool,
+) -> None:
+    execution = json.loads((FIXTURE_V2 / "paired/execution.json").read_bytes())
+    execution["source"]["runner_declaration"].update(
+        provider="example-provider",
+        model="example-model-1",
+        thinking_level="max",
+        thinking_level_source="runner_default",
+    )
+    rows = tuple(
+        json.loads(line) for line in (FIXTURE_V2 / "paired/rows.jsonl").read_text().splitlines()
+    )
+    trajectory = json.loads((FIXTURE_V2 / "trajectory/trajectory.json").read_bytes())
+    for unit in trajectory["units"]:
+        if unit["context"] is not None:
+            unit["context"]["runner_model"] = "example-model-1"
+    identities = {
+        path: (
+            "sha256:" + hashlib.sha256((FIXTURE_V2 / path).read_bytes()).hexdigest(),
+            (FIXTURE_V2 / path).stat().st_size,
+        )
+        for path in MEMBERS
+    }
+    report = cast(
+        dict[str, Any],
+        review_goppi_trajectory(
+            execution, rows, trajectory, identities, outcome_actions=outcome_actions
+        ),
+    )
+    schema = "goppi_trajectory_outcome_actions.v4" if outcome_actions else RESULT_SCHEMA_V4
+    validator = cast(Validator, packaged_validator(schema))
+    validator.validate(report)
+    assert report["producer_declarations"]["runner"]["provider"] == "example-provider"
+    assert report["producer_declarations"]["runner"]["model"] == "example-model-1"
+    assert report["producer_declarations"]["runner"]["independently_verified"] is False
+    assert report["authority"]["execution_authorized"] is False
+
+    elevated_runner = copy.deepcopy(report)
+    elevated_runner["producer_declarations"]["runner"]["independently_verified"] = True
+    with pytest.raises(ValidationError):
+        validator.validate(elevated_runner)
+
+    elevated_authority = copy.deepcopy(report)
+    elevated_authority["authority"]["execution_authorized"] = True
+    with pytest.raises(ValidationError):
+        validator.validate(elevated_authority)

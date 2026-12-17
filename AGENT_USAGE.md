@@ -1571,14 +1571,21 @@ selected only for execution.v2. The consumer requires its paired and trajectory
 `format` fields to match the selected input family exactly. A mixed family or
 mismatched verifier response is rejected; it does not retry as v1.
 
-Execution.v2 build and split declarations remain self-reported. `not_measured`
-build identity, `indeterminate` stage classification, and `not_run` stage state
-remain separate. For installation-pair acceptance, eosa independently
-recomputes Goppi's directory digest from the pinned tarball and installed tree,
-excluding only each package's top-level `node_modules`; it requires those two
-trees to match. The fixture's `export_build.dirHash` is synthetic, so its match
-status is reported separately and does not determine whether installation
-succeeded.
+Execution.v2 build, runner, and split declarations remain producer-declared
+(`independently_verified: false`); Goppi owns evaluation execution and local
+acceptance of external patches, and eosa neither executes tasks nor authenticates
+declared provider or model provenance. For non-deterministic runners,
+`producer_declarations.runner` records whatever non-empty `provider` and `model`
+strings the producer declared (for example neutral synthetic names such as
+`example-provider` and `example-model-1`, or `null` for
+`deterministic_node_conformance`) with no specific LLM provider or model
+requirement. `not_measured` build identity, `indeterminate` stage classification,
+and `not_run` stage state remain separate. For installation-pair acceptance, eosa
+independently recomputes Goppi's directory digest from the pinned tarball and
+installed tree, excluding only each package's top-level `node_modules`; it
+requires those two trees to match. The fixture's `export_build.dirHash` is
+synthetic, so its match status is reported separately and does not determine
+whether installation succeeded.
 The `capabilities --json` profiles name that family
 `goppi-paired-trajectory-execution-v2` (and its `|outcome-actions` view).
 

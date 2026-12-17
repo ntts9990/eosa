@@ -139,19 +139,23 @@ regenerate derived observations, hashes, seals, receipts, and case IDs. See
 - **Common results:** `inspect-result` also accepts `evidence_result.v2`.
 - **Goppi steps:** [`audit-trajectory`](../AGENT_USAGE.md#compare-a-goppi-paired-trajectory)
   compares recorded tool states and evaluation results from a paired+trajectory
-  export, including runs that stopped early. This optional route requires installed
-  Goppi with `run verify-paired` for an offline verifier report; eosa does not
-  authenticate the configured executable or its closure work. Goppi 0.0.2 on npm
-  supplies it: `npm install -g @ntts9990/goppi@0.0.2` (Node.js 24 or 26). eosa does
-  not run providers, establish causality or measure retry effects.
+  export, including runs that stopped early. Goppi owns evaluation execution and
+  local acceptance of external patches; this optional route requires installed
+  Goppi with `run verify-paired` for an offline verifier report, and eosa does not
+  authenticate the configured executable, its closure work, or declared
+  model/provider provenance. Goppi 0.0.2 on npm supplies it:
+  `npm install -g @ntts9990/goppi@0.0.2` (Node.js 24 or 26). eosa does not run
+  tasks or providers, establish causality, or measure retry effects.
   [`records audit-trajectory`](../STORAGE.md#retain-a-goppi-paired-trajectory) retains
   the same inputs and result; `records read-trajectory` reopens them without Goppi or
   the original export.
 
-eosa 0.0.3 (like 0.0.2) returns `goppi_trajectory_review.v3`, which reports
-the export's cycle status, stage verdict states and declared runner as producer
-claims, and adds `--view outcome-actions`. Check `capabilities --json` on the
-executable you use before selecting a view or interpreting a verifier label.
+eosa 0.0.3 (like 0.0.2) returns `goppi_trajectory_review.v3` for v1 exports and
+`goppi_trajectory_review.v4` for `execution.v2` exports, reporting the export's cycle
+status, stage verdict states, and declared runner/provider/model fields strictly as
+unverified producer claims (with no fixed provider or model requirement), and offers
+`--view outcome-actions`. Check `capabilities --json` on the executable you use before
+selecting a view or interpreting a verifier label.
 
 | Goppi | eosa | Notes |
 | --- | --- | --- |
@@ -271,7 +275,9 @@ A fuller task for an agent with terminal access:
 > treat exit `0` as agreement or approval.
 
 The optional [eosa-review skill](../skills/eosa-review/SKILL.md) provides reusable
-guidance for Codex and Claude Code. [Setup and
+guidance for skill-aware agents (such as Codex and Claude Code), while any terminal
+agent or MCP client (including Claude Code, Codex, agy, or Pi) can call `eosa` or
+`eosa-mcp` directly with no LLM dependency or credentials. [Setup and
 usage](../AGENT_USAGE.md#optional-artifact-review-skill) are explicit: the skill lives
 in the repository, not the PyPI package, and does not install the CLI or add a
 background service.

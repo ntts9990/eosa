@@ -14,6 +14,7 @@ from typing import Protocol
 DEADLINE_SECONDS = 45.0
 STDOUT_MAX_BYTES = 256 * 1024
 STDERR_MAX_BYTES = 64 * 1024
+_CHILD_ENV_KEYS = ("PATH", "TMPDIR", "TMP", "TEMP", "LANG", "LC_ALL", "LC_CTYPE")
 
 
 class VerifierError(ValueError):
@@ -64,6 +65,7 @@ class GoppiCliVerifier:
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 start_new_session=True,
+                env={key: os.environ[key] for key in _CHILD_ENV_KEYS if key in os.environ},
             )
         except (OSError, ValueError):
             raise VerifierError("SOURCE_READ_FAILED", "GOPPI_VERIFIER_UNAVAILABLE") from None

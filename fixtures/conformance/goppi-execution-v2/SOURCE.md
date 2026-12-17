@@ -1,5 +1,29 @@
-Source: Goppi 0.0.3 Pi 1.8.0 release-candidate conformance members (`fixtures/conformance/build-dir-hash/`, `paired-exchange-v2/`, and all 13 `paired-exchange-v2-rejections/` cases), matching snapshot tree digest `sha256:8b428b438022a54cf38bfe82897935ec1c8acc0fc5e34ab7495c2ce5e9217dfe` recorded under `producer` in `pins.json`. Each of the 39 member files is pinned by byte length and SHA-256 in `pins.json`.
+# Goppi 0.0.4 conformance source
 
-Goppi's development repository is private, and the public repository [ntts9990/goppi](https://github.com/ntts9990/goppi) starts from history-free snapshots of reviewed development commits. To match public material to this fixture, compare a public snapshot with the tree digest below and the npm package with `goppi_tarball_sha256` in `pins.json`; the pinned member bytes are self-contained for consumer regression.
+Goppi source commit: `87f2b17d51e3e616e92ea1c881d1268786e99f06`.
 
-Producer tarball: `goppi_tarball_sha256` in `pins.json` names the `@ntts9990/goppi` 0.0.3 Pi 1.8.0 release-candidate tarball (`ntts9990-goppi-0.0.3.tgz`, 1,217,471 bytes, SHA-256 `e5536001be3aa65167816e9bc94a770c0b1bb999b0a6da472e4070d664fcc6cd`, npm integrity `sha512-wLoT1mLEpdj2qGyLU7JQXTymRLi+UHB4k1sqsuEvXPXLT83UvV8LqDROrbIvX12/oKVayv/45mFMIvNZKgF58A==`) packed from a snapshot with tree digest `sha256:8b428b438022a54cf38bfe82897935ec1c8acc0fc5e34ab7495c2ce5e9217dfe` under Node 26.14.0 (`pnpm@9.15.9`). The finalized merged Goppi 0.0.3 release commit, public `v0.0.3` tag, and published npm 0.0.3 package are pending release publication and will be recorded here once finalized. Every fixture member is byte-identical to the same path under that candidate's `fixtures/conformance/`.
+The source changed after `d1f47e2037a271fd2ef7bed9a223ecb39e0b7fe2`.
+Four later commits update dependency versions, the Docker Pi bootstrap, and release notes.
+The 39 pinned fixture members remain the same.
+The three producer tree IDs remain the same.
+
+The paired exchange Git tree is `df66d45c0c06c6f016a60f4c6c86930359cc6a11`.
+The refusal vectors Git tree is `57b19f653d98a7f7aefe5cb4485c6a21669eeb4d`.
+The directory-hash vector Git tree is `4018f3781920d4de11689461be99791e7a7be858`.
+
+All 39 pinned member files matched the corresponding files in that checkout.
+`pins.json` records their byte lengths and SHA-256 digests.
+The paired `manifest.json` SHA-256 is `21bfe4b1ac391bd801c224648f05c1c2de93ab680094ea8e407e042182228a48`.
+
+The `@ntts9990/goppi` 0.0.4 tarball has 1,236,689 bytes.
+Its SHA-256 is `b997b717893b83832f2a8f35ad05d28c7dd521e9759747edc1625f321dd2ddad`.
+The pin identifies the checked tarball bytes. It does not prove publication.
+
+`pins-v0.0.3.json` retains the pin from the published eosa `v0.0.3` tag.
+That pin names Goppi tarball SHA-256 `e5536001be3aa65167816e9bc94a770c0b1bb999b0a6da472e4070d664fcc6cd`.
+Its member digests refer to the fixture bytes at the eosa `v0.0.3` tag.
+The current directory contains the neutral 0.0.4 conformance bytes.
+
+The runner declaration uses the synthetic names `example-provider` and `example-model-1`.
+No provider call or credential produced these bytes.
+Hashes establish byte identity. They do not establish independent provenance.
