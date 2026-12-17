@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PINS = ROOT / "fixtures/conformance/goppi-execution-v2/pins.json"
 PROJECT = ROOT / "pyproject.toml"
 SCHEMA = "eosa.goppi_execution_v2_fixture_pins.v1"
+CANDIDATE_EVIDENCE_SCHEMA = "eosa.goppi_candidate_verification.v1"
 VERSION = re.compile(r"0|[1-9][0-9]*")
 COMMIT = re.compile(r"[0-9a-f]{40}\Z")
 SHA256 = re.compile(r"[0-9a-f]{64}\Z")
@@ -77,7 +78,7 @@ def release_pin(pins: dict[str, Any]) -> dict[str, Any]:
     return value
 
 
-def tarball_version(body: bytes) -> str:
+def tarball_metadata(body: bytes) -> tuple[str, str]:
     import io
 
     try:
@@ -88,12 +89,17 @@ def tarball_version(body: bytes) -> str:
             stream = archive.extractfile(members[0])
             if stream is None:
                 raise PinError("tarball package metadata cannot be read")
-            package = cast(dict[str, Any], json.load(stream))
+            metadata = stream.read()
+            package = cast(dict[str, Any], json.loads(metadata))
     except (OSError, tarfile.TarError, ValueError, UnicodeDecodeError) as error:
         raise PinError(f"invalid Goppi tarball: {error}") from error
     if package.get("name") != PACKAGE or not isinstance(package.get("version"), str):
         raise PinError("tarball package identity is invalid")
-    return valid_version(cast(str, package["version"]))
+    return valid_version(cast(str, package["version"])), hashlib.sha256(metadata).hexdigest()
+
+
+def tarball_version(body: bytes) -> str:
+    return tarball_metadata(body)[0]
 
 
 def fetch_url(url: str) -> bytes:
@@ -113,31 +119,64 @@ def published_tarball(version: str, fetch: Fetch = fetch_url) -> bytes:
         raise
 
 
+def _candidate_record(pins: dict[str, Any]) -> tuple[str, str, str, str]:
+    evidence = pins.get("candidate_verification")
+    if evidence is None:
+        # Existing fixture pins predate the separate candidate record.
+        producer = pins.get("producer")
+        if not isinstance(producer, dict):
+            raise PinError("candidate producer record is missing")
+        producer = cast(dict[str, Any], producer)
+        actual_version = producer.get("goppi_version")
+        actual_commit = producer.get("source_commit")
+        actual = pins.get("goppi_tarball_sha256")
+        source = "legacy_fixture_candidate_record"
+    else:
+        if not isinstance(evidence, dict):
+            raise PinError("candidate verification record is invalid")
+        evidence = cast(dict[str, Any], evidence)
+        if (
+            set(evidence)
+            != {
+                "schema",
+                "goppi_version",
+                "source_commit",
+                "tarball_sha256",
+                "package_json_sha256",
+                "status",
+            }
+            or evidence.get("schema") != CANDIDATE_EVIDENCE_SCHEMA
+            or evidence.get("status") != "match"
+            or not isinstance(evidence.get("package_json_sha256"), str)
+            or not SHA256.fullmatch(evidence["package_json_sha256"])
+        ):
+            raise PinError("candidate verification evidence is invalid")
+        actual_version = evidence.get("goppi_version")
+        actual_commit = evidence.get("source_commit")
+        actual = evidence.get("tarball_sha256")
+        source = "committed_candidate_verification"
+    if not isinstance(actual_version, str):
+        raise PinError("candidate verification version is missing")
+    valid_version(actual_version)
+    if not isinstance(actual_commit, str) or not COMMIT.fullmatch(actual_commit):
+        raise PinError("candidate verification source commit is invalid")
+    if not isinstance(actual, str) or not SHA256.fullmatch(actual):
+        raise PinError("candidate verification tarball SHA-256 is invalid")
+    return actual_version, actual_commit, actual, source
+
+
 def _inspect_candidate_record(
     pins: dict[str, Any], eosa: str, pin: dict[str, Any], result: dict[str, Any]
 ) -> dict[str, Any]:
-    producer = pins.get("producer")
-    if not isinstance(producer, dict):
-        raise PinError("candidate producer record is missing")
-    producer = cast(dict[str, Any], producer)
-    actual_version = producer.get("goppi_version")
-    actual_commit = producer.get("source_commit")
-    actual = pins.get("goppi_tarball_sha256")
-    if not isinstance(actual_version, str):
-        raise PinError("candidate producer version is missing")
-    valid_version(actual_version)
-    if not isinstance(actual_commit, str) or not COMMIT.fullmatch(actual_commit):
-        raise PinError("candidate producer source commit is invalid")
-    if not isinstance(actual, str) or not SHA256.fullmatch(actual):
-        raise PinError("candidate producer tarball SHA-256 is invalid")
+    actual_version, actual_commit, actual, source = _candidate_record(pins)
     result["actual_sha256"] = actual
-    result["evidence"] = "committed_candidate_record"
+    result["evidence"] = source
     if pin["goppi_version"] != eosa or actual_version != pin["goppi_version"]:
-        result["reason"] = "eosa, producer, and pinned Goppi versions differ"
+        result["reason"] = "eosa, candidate, and pinned Goppi versions differ"
     elif actual_commit != pin["source_commit"]:
-        result["reason"] = "producer and pinned source commits differ"
+        result["reason"] = "candidate and pinned source commits differ"
     elif actual != pin["tarball_sha256"]:
-        result["reason"] = "producer and release tarball SHA-256 differ"
+        result["reason"] = "candidate and release tarball SHA-256 differ"
     else:
         result["status"] = "match"
     return result
@@ -235,6 +274,14 @@ def refresh(
         "goppi_version": version,
         "source_commit": source_commit,
         "tarball_sha256": hashlib.sha256(body).hexdigest(),
+    }
+    pins["candidate_verification"] = {
+        "schema": CANDIDATE_EVIDENCE_SCHEMA,
+        "goppi_version": version,
+        "source_commit": source_commit,
+        "tarball_sha256": hashlib.sha256(body).hexdigest(),
+        "package_json_sha256": tarball_metadata(body)[1],
+        "status": "match",
     }
     return pins
 

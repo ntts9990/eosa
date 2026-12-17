@@ -18,7 +18,7 @@ python scripts/goppi_release_pin.py refresh --mode candidate \
   --source-commit FULL_40_CHARACTER_GIT_SHA
 ```
 
-The Eosa package version must equal the Goppi version. Update the Eosa version through the separate release process before you refresh a new pin. The command keeps older release pins in `release_history`. It does not change fixture member hashes or the fixture tarball hash.
+The Eosa package version must equal the Goppi version. Update the Eosa version through the separate release process before you refresh a new pin. The command keeps older release pins in `release_history`. It records the checked candidate in `candidate_verification`. It does not change fixture member hashes, the fixture tarball hash, or the fixture producer record.
 
 Before PyPI approval, the publish workflow checks the committed candidate record:
 
@@ -26,7 +26,9 @@ Before PyPI approval, the publish workflow checks the committed candidate record
 python scripts/goppi_release_pin.py check --mode candidate-record
 ```
 
-This check compares `release` with the existing fixture tarball hash and the `producer` version and source commit. The candidate record must come from the reviewed Goppi candidate. This check reads no tarball and makes no network request. Run the tarball check above when the candidate file is available. A changed candidate needs a reviewed fixture pin update before the release tag.
+This check compares `release` with `candidate_verification`. The record includes the candidate version, confirmed source commit, tarball SHA-256, and package metadata SHA-256. `refresh --mode candidate` creates the record from the candidate tarball. The committed record alone does not prove the source commit or tarball origin. Goppi's release gate must check the same release pin against its candidate tarball before either package is published.
+
+The fixture member hashes, fixture tarball hash, and fixture producer record remain separate evidence. The fixture conformance checks continue to verify the pinned member bytes. An older pin without `candidate_verification` uses the fixture record. A new release with different candidate bytes needs `candidate_verification`. The committed check reads no tarball and makes no network request.
 
 Refreshing an existing version with the same commit and tarball is idempotent. Refreshing it with different content fails. Keep a confirmed source commit for a new version. Use `null` when an older commit cannot be confirmed.
 
