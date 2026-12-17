@@ -19,6 +19,7 @@ from eosa_core.canonical import canonical_bytes
 from eosa.instrument.evidence.goppi_baseline import (
     BaselineDocuments,
     BaselineProjectionError,
+    baseline_policy_inputs,
     project_baseline_bundle,
     project_baseline_result,
 )
@@ -625,6 +626,49 @@ def test_malformed_case_verifier_digest_refuses_even_with_rebound_scope() -> Non
     fixture.scope["cases"][0]["verifier_digest"] = "not-a-digest"
     with pytest.raises(BaselineProjectionError, match="BASELINE_DIGEST_INVALID"):
         _bundle(fixture)
+
+
+@pytest.mark.parametrize(
+    ("member", "location"),
+    [
+        ("scope_tag", "/scope/content_digest"),
+        ("manifest_scope", "/manifest/scope_content_digest"),
+        ("capture_identity", "/identities/export.json/sha256"),
+    ],
+)
+def test_digest_refusals_name_the_mutated_declaration(
+    member: str, location: str
+) -> None:
+    documents = build_baseline_exchange().documents()
+    if member == "scope_tag":
+        documents.scope["content_digest"] = "PRIVATE_DIGEST"
+    elif member == "manifest_scope":
+        documents.manifest["scope_content_digest"] = "PRIVATE_DIGEST"
+    else:
+        identities = cast(dict[str, tuple[str, int]], documents.identities)
+        _, size = identities["export.json"]
+        identities["export.json"] = ("PRIVATE_DIGEST", size)
+    with pytest.raises(BaselineProjectionError) as caught:
+        project_baseline_result(documents)
+    assert (caught.value.code, caught.value.reason, caught.value.location) == (
+        "INVALID_INPUT", "BASELINE_DIGEST_INVALID", location
+    )
+    assert "PRIVATE_DIGEST" not in str(caught.value)
+
+
+def test_missing_bundle_scope_digest_names_its_field() -> None:
+    payload = _bundle()
+    payload["sources"][0].pop("scope_digest")
+    observation = {
+        "source": {"format": "eosa.evidence-bundle", "format_version": "v1"},
+        "kind": "eval_run",
+        "payload": payload,
+    }
+    with pytest.raises(BaselineProjectionError) as caught:
+        baseline_policy_inputs(observation)
+    assert (caught.value.code, caught.value.reason, caught.value.location) == (
+        "INVALID_INPUT", "BASELINE_DIGEST_INVALID", "/observation/payload/sources/0/scope_digest"
+    )
 
 
 def _policy_observation() -> dict[str, Any]:

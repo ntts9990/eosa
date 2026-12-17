@@ -1467,6 +1467,8 @@ the input document named by `location`. For example, `location: "/context"` and
 only bounded values from the installed contract. Paths stop before a member named
 by the input. Input values, input-chosen keys, and validator messages are omitted.
 The existing `code`, `reason`, `location`, action, and exit code keep their meanings.
+For manual input checks, an empty `schema_failure.path` means that `location` names the field.
+`instrument_error.v1` uses this detail for an invalid Inspect AI log version.
 For `RESULT_ITEM_COUNT_MISMATCH`, `count_mismatch` gives the declaration pointer,
 declared `observed_count`, and actual `items` length. The
 [`evidence_result.v1` population contract](contracts/evidence_result.v1.schema.json)

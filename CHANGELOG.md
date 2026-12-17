@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Input errors for six formats name fixed fields and expected values without source data. Older strict error validators can reject the added details.
+
 ## 0.0.4
 
 - eosa and eosa-core 0.0.4 ship together. eosa requires eosa-core>=0.0.4,<0.0.5.

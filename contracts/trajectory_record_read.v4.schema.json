@@ -5151,7 +5151,16 @@
                 "const": "INVALID_INPUT"
               },
               "reason": {
-                "const": "SCHEMA_VALIDATION_FAILED"
+                "enum": [
+                  "SCHEMA_VALIDATION_FAILED",
+                  "DEEPEVAL_ARRAY_REQUIRED",
+                  "DEEPEVAL_OBJECT_REQUIRED",
+                  "LANGFUSE_NUMBER_INVALID",
+                  "PROMPTFOO_OUTPUT_OBJECT_REQUIRED",
+                  "PROMPTFOO_SUMMARY_OBJECT_REQUIRED",
+                  "BASELINE_DIGEST_INVALID",
+                  "UNSUPPORTED_RESULT_SCHEMA"
+                ]
               }
             }
           }
@@ -5234,7 +5243,7 @@
           "const": 2
         },
         "schema_failure": {
-          "description": "Optional, only when reason is SCHEMA_VALIDATION_FAILED. Contract-side facts about the first schema refusal: path is a JSON pointer inside the input document named by location, built only from property names the contract declares and array indices, and cut before any member name the input chose; keyword is the refused JSON Schema keyword; expected, when present, holds only values written in the contract (the keyword's own constraint; for required, the absent required names; for additionalProperties false, the allowed names; for oneOf/anyOf, each alternative's scalar constraints). Expected values are limited to 4096 serialized ASCII JSON bytes; longer values are omitted. Input values, input-chosen names and validator messages are never included.",
+          "description": "Optional contract-side facts about a schema refusal or a fixed manual input check. Location identifies the input document or field. Path identifies a declared nested field, or is empty when location identifies the field. Keyword names the failed constraint. Expected values come only from installed contracts or code-owned format rules. Input values, input-chosen names, and validator messages are never included.",
           "type": "object",
           "additionalProperties": false,
           "required": [

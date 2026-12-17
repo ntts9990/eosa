@@ -143,10 +143,18 @@ def instrument_diagnostic(error: Exception, command: str) -> dict[str, object]:
     elif isinstance(error, ProjectionError) and isinstance(error.__cause__, CanonicalizationError):
         if error.__cause__.args == ("INT_OUT_OF_SAFE_RANGE",):
             code, reason = "CANONICAL_NUMBER_INCOMPATIBLE", "INT_OUT_OF_SAFE_RANGE"
-    return {
+    diagnostic: dict[str, object] = {
         "schema": "instrument_error.v1",
         "command": command,
         "code": code,
         "reason": reason,
         "exit_code": instrument_exit_code(code),
     }
+    # The selected Inspect AI wire profile fixes this value independently of the input.
+    if (
+        code == "INVALID_INPUT"
+        and isinstance(error, InspectPayloadError)
+        and error.args == ("INSPECT_LOG_VERSION_UNSUPPORTED",)
+    ):
+        diagnostic["schema_failure"] = {"path": "/version", "keyword": "const", "expected": 2}
+    return diagnostic
