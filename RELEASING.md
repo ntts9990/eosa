@@ -22,18 +22,27 @@ build ──▶ publish: eosa-core ──▶ publish-eosa: eosa ──▶ releas
 - `build` requires the tag to be on `main`, to name the version in both
   `pyproject.toml` files (`v0.0.3` for `0.0.3`), and to have a `## 0.0.3` section
   in `CHANGELOG.md`. It runs the full preflight, builds both packages once,
-  validates and smoke-tests the exact archives, and checks PyPI: if that version
+  validates and smoke-tests the exact archives, checks the committed Goppi candidate pin,
+  and checks PyPI: if that version
   already has files with other bytes, the run stops here, before any approval.
 - `publish` and `publish-eosa` each upload their own wheel and sdist from that one
   build artifact, then download the files back from PyPI and require their SHA-256
   to equal the built archives. If PyPI already serves exactly those bytes, the job
   skips the upload and only checks them; if PyPI holds other bytes, it fails.
-- `release` checks all four files on PyPI again, then creates the GitHub Release
+- `release` checks all four files on PyPI again and downloads the pinned Goppi npm tarball.
+  It then creates the GitHub Release
   for the tag as a draft with the changelog section and a SHA-256 table, attaches
   the four archives, and makes it public once every attached file, downloaded
   back, has the built bytes.
   It is marked latest unless a Release of a higher version is already public. If
   any hash differs, no Release is published.
+
+The Goppi candidate check runs before PyPI approval and does not contact npm.
+It compares the release version, source commit, and tarball SHA-256 with the
+reviewed candidate record in `fixtures/conformance/goppi-execution-v2/pins.json`.
+The candidate tarball check is a separate command in
+[Goppi release pin](docs/release/GOPPI_PIN.md).
+The release check runs after the Eosa PyPI uploads because Eosa publishes first.
 
 Every step runs under `bash -eo pipefail`, so a check that pipes its output into
 the run summary still fails its step. Each tag runs in its own concurrency group:
@@ -113,6 +122,9 @@ gh run rerun <run-id> --failed
 
 - **`build` failed.** Nothing was uploaded. If the tag is wrong, fix it through a
   PR and tag a new version; a published tag is not moved.
+- **The Goppi candidate pin differs.** No PyPI file was uploaded.
+  The tagged commit fixes the pin, so a rerun cannot repair it.
+  Review the candidate evidence and prepare a new version through a PR.
 - **A publish job failed.** The re-run uploads only what PyPI lacks and skips files
   already there with the same bytes. Re-running `publish` asks for the `pypi`
   approval again; `publish-eosa` does not.
@@ -129,6 +141,12 @@ gh run rerun <run-id> --failed
   what to check and any unfinished draft uploads this run had already deleted,
   by name and id. Fix it by hand on the Release, then re-run the failed jobs
   within the 7-day artifact retention.
+- **Goppi is not yet on npm.** Eosa PyPI files can already be public.
+  Wait for the matching Goppi publication, then rerun only the failed `release` job.
+  A missing public tarball is not a passing check.
+- **The public Goppi tarball differs from the pin.** The same tag cannot change its pin.
+  Do not rerun that tag expecting a match.
+  Investigate the bytes and prepare a new version through a PR.
 - **PyPI holds other bytes, the tag names another version, or the tagged commit
   is not on `main`.** A re-run fails the same way, and the result block says so.
   Do not delete or overwrite files on PyPI; fix the cause through a PR and
