@@ -21,7 +21,7 @@ examples do not. The source case in `flaky_case.json` nevertheless has
 declaration, not measured nondeterminism or a predicted CI result.
 
 The score-only row has a score, no error and no success/threshold fields. Its
-aggregate `metricsScores` entry labels it differently; underwrite accounts for
+aggregate `metricsScores` entry labels it differently; eosa accounts for
 rows and explicitly does not validate those producer aggregate summaries.
 
 ## Reproduction
