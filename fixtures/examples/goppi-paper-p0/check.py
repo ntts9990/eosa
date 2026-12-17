@@ -159,25 +159,65 @@ def paired_cli_report(
             "accounting": paired["accounting"], "per_repeat": per_repeat}
 
 
-def check_timing(timing: dict[str, Any], case_count: int, repeats: int) -> None:
-    for name in ("execution_ms", "validation_ms", "export_ms_excluding_manifest"):
+def check_timing(
+    timing: dict[str, Any], case_count: int, repeats: int, rows: list[dict[str, Any]],
+) -> None:
+    for name in ("execution_ms", "validation_ms", "baseline_benchmark_ms",
+                 "export_ms_excluding_manifest"):
         value = timing[name]
         require(type(value) in (int, float) and math.isfinite(value) and value >= 0,
                 "Invalid timing value")
-    samples = timing["baseline_samples"]
-    minimum_samples = 2
-    require(len(samples) >= minimum_samples, "Baseline needs repeated samples")
+    samples = timing["baseline_batch_samples"]
+    sample_count = 5
+    iterations = 20_000
+    require(type(samples) is list and len(samples) == sample_count,
+            "Baseline needs five raw batch samples")
+    baseline_rows = [row for row in rows if row["arm"] == "baseline"]
+    require(len(baseline_rows) == case_count * repeats, "Baseline plan differs")
+    text_units = sum(
+        len((row["response"] if row["response"] is not None else row["reason"])
+            .encode("utf-16-le")) // 2
+        for row in baseline_rows
+    )
+    elapsed_values: list[float] = []
+    row_count_total = 0
     for index, sample in enumerate(samples):
-        require(sample["sample_index"] == index and sample["iterations"] > 0,
+        require(sample["sample_index"] == index and sample["iterations"] == iterations,
                 "Invalid baseline sample")
-        elapsed = sample["elapsed_ms"]
+        row_count = case_count * repeats * iterations
+        require(sample["row_count"] == row_count, "Baseline row count differs")
+        require(sample["checksum"] == text_units * iterations,
+                "Baseline replay checksum differs")
+        elapsed = sample["raw_elapsed_ms"]
         throughput = sample["throughput_rows_per_second"]
-        p95 = sample["p95_row_ms"]
         require(all(type(value) in (int, float) and math.isfinite(value) and value > 0
-                    for value in (elapsed, throughput, p95)), "Invalid baseline measurement")
-        expected_throughput = case_count * repeats * sample["iterations"] * 1000 / elapsed
+                    for value in (elapsed, throughput)), "Invalid baseline measurement")
+        expected_throughput = row_count * 1000 / elapsed
         require(math.isclose(throughput, expected_throughput, rel_tol=1e-9),
                 "Baseline throughput denominator differs")
+        elapsed_values.append(float(elapsed))
+        row_count_total += row_count
+    aggregate = timing["baseline_aggregate"]
+    elapsed_total = sum(elapsed_values)
+    require(aggregate["row_count_total"] == row_count_total and
+            math.isclose(aggregate["raw_elapsed_ms_total"], elapsed_total, rel_tol=1e-9),
+            "Baseline aggregate totals differ")
+    require(math.isclose(aggregate["throughput_rows_per_second"],
+                         row_count_total * 1000 / elapsed_total, rel_tol=1e-9),
+            "Baseline aggregate throughput differs")
+    rank = math.ceil(sample_count * 0.95) - 1
+    p95 = sorted(elapsed_values)[rank]
+    require(aggregate["p95_method"] == "nearest_rank" and
+            math.isclose(aggregate["p95_batch_ms"], p95, rel_tol=1e-9),
+            "Baseline batch p95 differs from raw samples")
+    probe = timing["timer_probe"]
+    require(probe["read_count"] == iterations and probe["subtracted"] is False and
+            type(probe["raw_elapsed_ms"]) in (int, float) and
+            math.isfinite(probe["raw_elapsed_ms"]) and probe["raw_elapsed_ms"] > 0,
+            "Invalid separate timer probe")
+    require(timing["baseline_benchmark_ms"] + 1e-6 >=
+            elapsed_total + probe["raw_elapsed_ms"],
+            "Benchmark duration excludes raw measurements")
 
 
 def report(  # noqa: PLR0915
@@ -190,6 +230,8 @@ def report(  # noqa: PLR0915
     require(manifest.get("schema") == "goppi.synthetic_paper_p0.v1", "Unsupported manifest")
     require(manifest.get("synthetic_only") is True and manifest.get("model_calls") == 0,
             "Expected a synthetic, model-free export")
+    require(manifest.get("measurement_scope") == "local_scripted_replay_only",
+            "Unsupported timing scope")
     require(manifest.get("path_root") == "export_directory", "Unsupported path root")
     paths = manifest.get("paths")
     require(paths == {
@@ -219,6 +261,9 @@ def report(  # noqa: PLR0915
                 for item in cases}
     require(all(len(evidence[item]) == len(cases[index]["evidence"]) and evidence[item]
                 for index, item in enumerate(case_ids)), "Evidence IDs are not unique")
+    all_evidence_ids = [piece["evidence_id"] for item in cases for piece in item["evidence"]]
+    require(len(all_evidence_ids) == len(set(all_evidence_ids)),
+            "Evidence IDs are reused across cases")
     for case_id, expected in expectations.items():
         require(expected["status"] in ("available", "missing"), "Unknown holdout status")
         if expected["status"] == "available":
@@ -298,7 +343,7 @@ def report(  # noqa: PLR0915
     require(manifest["counts"] == counts, "Manifest counts differ from rows")
     require(fixed["counts"] == counts, "Counts differ from fixed example expectations")
     timing = manifest["timing"]
-    check_timing(timing, len(cases), repeats)
+    check_timing(timing, len(cases), repeats, rows)
 
     paired = paired_cli_report(manifest, manifest_path, case_ids, planned, by_key, command)
     return {

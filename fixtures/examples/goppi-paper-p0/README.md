@@ -1,6 +1,6 @@
 # Synthetic paper P0 check
 
-Goppi source commit `79bd486f9cb06983cd29db858dbbdca3fd79a5b8` produces this export.
+Goppi source commit `eaecdc13519577964df9f2787c451707caacf555` produces this export.
 The example uses new synthetic data. It does not use customer files.
 
 1. Run the Goppi exporter from that commit with Node 26.14.0.
@@ -19,7 +19,8 @@ The example uses new synthetic data. It does not use customer files.
      > /private/tmp/synthetic-paper-p0-check/report.json
    ```
 
-The check reads the producer's four export files. It reads the holdout only after execution.
+Run the check after the producer export finishes.
+The check reads the holdout to verify scores. It does not enforce the producer runner's read order.
 `expected.json` pins the case file, holdout file, and timing-free run projection.
 The projection includes every case, arm, repeat, evidence ID, status, reason, and score field.
 The check rejects a changed projection before it calls the installed CLI.
@@ -38,10 +39,15 @@ It has two missing rows, one error row, and one row that did not run.
 One missing row lacks evidence. Six observed rows lack a label.
 The no-response-or-error denominator is 2. No unscored row has a score of zero.
 
-The five baseline samples each replay 200 iterations of 30 baseline rows.
-The check recomputes throughput from each sample's elapsed time and row count.
-The p95 values are recorded producer measurements. Raw sample latencies are not exported.
-They measure local scripted replay overhead only.
+The five baseline samples each replay 20,000 iterations of 30 baseline rows.
+Each raw sample measures one 600,000-row batch.
+The check recomputes sample and aggregate throughput from raw batch times.
+It computes nearest-rank p95 from the five raw batch times.
+It checks each batch checksum against the scripted baseline rows.
+The p95 is a batch duration. It is not a row latency.
+The timer probe is separate. The producer does not subtract its cost.
+These values measure local scripted replay overhead only.
+The exporter and this check do not measure model latency or product throughput.
 
 `pair-binary` does not retain evidence IDs, all status distinctions, or timing.
 The example report checks those fields against the fixed projection.

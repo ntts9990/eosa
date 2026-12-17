@@ -85,19 +85,40 @@ def make_export(tmp_path: Path) -> tuple[Path, Path, list[dict[str, Any]]]:
         "complete_pair_denominator": 3,
         "omitted_as_zero_count": 0,
     }
+    baseline_iterations = 20_000
+    baseline_row_count = CASE_COUNT * 2 * baseline_iterations
+    checksum_per_iteration = sum(
+        len((row["response"] if row["response"] is not None else row["reason"])
+            .encode("utf-16-le")) // 2
+        for row in rows if row["arm"] == "baseline"
+    )
+    elapsed_values = [10.0, 11.0, 12.0, 13.0, 14.0]
     baseline = [
-        {"sample_index": index, "iterations": 1, "elapsed_ms": 1,
-         "throughput_rows_per_second": 8000, "p95_row_ms": 0.1}
-        for index in range(2)
+        {"sample_index": index, "iterations": baseline_iterations,
+         "row_count": baseline_row_count, "raw_elapsed_ms": elapsed,
+         "throughput_rows_per_second": baseline_row_count * 1000 / elapsed,
+         "checksum": checksum_per_iteration * baseline_iterations}
+        for index, elapsed in enumerate(elapsed_values)
     ]
+    aggregate = {
+        "row_count_total": baseline_row_count * len(baseline),
+        "raw_elapsed_ms_total": sum(elapsed_values),
+        "throughput_rows_per_second": baseline_row_count * len(baseline) * 1000 /
+                                      sum(elapsed_values),
+        "p95_batch_ms": max(elapsed_values), "p95_method": "nearest_rank",
+    }
     manifest = {
         "schema": "goppi.synthetic_paper_p0.v1", "synthetic_only": True,
-        "model_calls": 0, "path_root": "export_directory", "repeat_count": 2,
+        "model_calls": 0, "measurement_scope": "local_scripted_replay_only",
+        "path_root": "export_directory", "repeat_count": 2,
         "paths": {"cases": "exchange/cases.jsonl", "runs": "exchange/runs.jsonl",
                   "expectations": "holdout/expectations.jsonl"},
         "counts": counts,
         "timing": {"execution_ms": 1, "validation_ms": 1,
-                   "export_ms_excluding_manifest": 1, "baseline_samples": baseline},
+                   "baseline_benchmark_ms": 70, "export_ms_excluding_manifest": 1,
+                   "baseline_batch_samples": baseline, "baseline_aggregate": aggregate,
+                   "timer_probe": {"read_count": baseline_iterations,
+                                   "raw_elapsed_ms": 0.5, "subtracted": False}},
     }
     (exchange / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     fixed = {
@@ -148,4 +169,88 @@ def test_report_rejects_changed_export_projection(tmp_path: Path, change: str) -
         next(row for row in rows if row["status"] == "not_run")["score"] = 0
     write_jsonl(exchange / "runs.jsonl", rows)
     with pytest.raises(ValueError, match="Export differs from fixed example expectations"):
+        REPORT(exchange, [str(Path(sys.executable).with_name("eosa"))], fixed_path)
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ("missing_as_zero", "Incomplete row has an observed value"),
+        ("label_missing_as_zero", "Missing label was scored"),
+        ("not_run_as_zero", "Incomplete row has an observed value"),
+        ("duplicate_key", "Unexpected or duplicate run row"),
+        ("duplicate_evidence", "Invalid selected evidence IDs"),
+        ("cross_case_evidence", "Invalid selected evidence IDs"),
+    ],
+)
+def test_semantic_checks_reject_rehashed_changes(
+    tmp_path: Path, change: str, message: str,
+) -> None:
+    exchange, fixed_path, rows = make_export(tmp_path)
+    if change == "missing_as_zero":
+        next(row for row in rows if row["status"] == "missing")["score"] = 0
+    elif change == "label_missing_as_zero":
+        next(row for row in rows if row["score_reason"] == "label_missing")["score"] = 0
+    elif change == "not_run_as_zero":
+        next(row for row in rows if row["status"] == "not_run")["score"] = 0
+    elif change == "duplicate_key":
+        rows[1]["repeat_index"] = rows[0]["repeat_index"]
+    elif change == "duplicate_evidence":
+        rows[0]["evidence_ids"] = ["ev-0", "ev-0"]
+    else:
+        rows[0]["evidence_ids"] = ["ev-1"]
+    write_jsonl(exchange / "runs.jsonl", rows)
+    fixed = json.loads(fixed_path.read_text(encoding="utf-8"))
+    fixed["runs_projection_sha256"] = PROJECTION_SHA256(rows)
+    fixed_path.write_text(json.dumps(fixed), encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
+        REPORT(exchange, [str(Path(sys.executable).with_name("eosa"))], fixed_path)
+
+
+def test_report_recomputes_batch_p95_from_raw_samples(tmp_path: Path) -> None:
+    exchange, fixed_path, _ = make_export(tmp_path)
+    manifest_path = exchange / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    timing = manifest["timing"]
+    changed = timing["baseline_batch_samples"][-1]
+    changed["raw_elapsed_ms"] = 15.0
+    changed["throughput_rows_per_second"] = changed["row_count"] * 1000 / 15.0
+    aggregate = timing["baseline_aggregate"]
+    aggregate["raw_elapsed_ms_total"] = 61.0
+    aggregate["throughput_rows_per_second"] = aggregate["row_count_total"] * 1000 / 61.0
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(ValueError, match="Baseline batch p95 differs from raw samples"):
+        REPORT(exchange, [str(Path(sys.executable).with_name("eosa"))], fixed_path)
+
+
+def test_report_rejects_bad_replay_checksum(tmp_path: Path) -> None:
+    exchange, fixed_path, _ = make_export(tmp_path)
+    manifest_path = exchange / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["timing"]["baseline_batch_samples"][0]["checksum"] += 1
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(ValueError, match="Baseline replay checksum differs"):
+        REPORT(exchange, [str(Path(sys.executable).with_name("eosa"))], fixed_path)
+
+
+def test_semantic_check_rejects_cross_case_evidence_alias_after_repin(tmp_path: Path) -> None:
+    exchange, fixed_path, rows = make_export(tmp_path)
+    cases_path = exchange / "cases.jsonl"
+    holdout_path = tmp_path / "holdout" / "expectations.jsonl"
+    cases = [json.loads(line) for line in cases_path.read_text(encoding="utf-8").splitlines()]
+    gold = [json.loads(line) for line in holdout_path.read_text(encoding="utf-8").splitlines()]
+    cases[1]["evidence"][0]["evidence_id"] = "ev-0"
+    gold[1]["evidence_ids"] = ["ev-0"]
+    for row in rows:
+        if row["case_id"] == "case-1" and row["status"] == "observed":
+            row["evidence_ids"] = ["ev-0"]
+    write_jsonl(cases_path, cases)
+    write_jsonl(holdout_path, gold)
+    write_jsonl(exchange / "runs.jsonl", rows)
+    fixed = json.loads(fixed_path.read_text(encoding="utf-8"))
+    fixed["cases_sha256"] = SHA256(cases_path)
+    fixed["holdout_sha256"] = SHA256(holdout_path)
+    fixed["runs_projection_sha256"] = PROJECTION_SHA256(rows)
+    fixed_path.write_text(json.dumps(fixed), encoding="utf-8")
+    with pytest.raises(ValueError, match="Evidence IDs are reused across cases"):
         REPORT(exchange, [str(Path(sys.executable).with_name("eosa"))], fixed_path)
