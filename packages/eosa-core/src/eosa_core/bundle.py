@@ -141,7 +141,7 @@ def _check_manifest(files: Mapping[str, bytes]) -> list[tuple[BundleReason, str]
         return [(BundleReason.MANIFEST_MISMATCH, _MANIFEST_PATH)]
     declared: dict[str, str] = {}
     repeated: set[str] = set()
-    for line in text.splitlines():
+    for line in text.replace("\r\n", "\n").split("\n"):
         if not line:
             continue
         hexd, _, path = line.partition("  ")

@@ -65,7 +65,7 @@ from typing import Any, Final, TypeGuard, cast
 SOURCE_DIGESTS: Final[dict[str, str]] = {
     "canonical.py": "sha256:6caae63aef919cb4ad4e70f322da70d4bae77a1a708e579e06438554040cccf5",
     "chain.py": "sha256:b66a26378a956af851f51d3dad139a6faa40c5dd423e069737b7f1f27e02e6c0",
-    "bundle.py": "sha256:87d4839b736c9c0497220c79727510f0300d8348718463c961a253f319de9553",
+    "bundle.py": "sha256:59dd727858b46e4542b846c4318b643aa592096e9958f657898afe69b9a18fac",
 }
 
 
@@ -533,7 +533,7 @@ def _check_manifest(files: Mapping[str, bytes]) -> list[tuple[BundleReason, str]
         return [(BundleReason.MANIFEST_MISMATCH, _MANIFEST_PATH)]
     declared: dict[str, str] = {}
     repeated: set[str] = set()
-    for line in text.splitlines():
+    for line in text.replace("\r\n", "\n").split("\n"):
         if not line:
             continue
         hexd, _, path = line.partition("  ")
@@ -686,7 +686,14 @@ def _is_unsafe_member_name(name: str) -> bool:
         or unicodedata.normalize("NFC", name) != name
     ):
         return True
-    return any(part in ("", ".", "..") for part in name.split("/"))
+    return any(
+        part in ("", ".", "..")
+        or part[0].isspace()
+        or part[-1].isspace()
+        or part.endswith(".")
+        or any(char in '<>:"|?*' or not char.isprintable() for char in part)
+        for part in name.split("/")
+    )
 
 
 def _read_regular_member(tar: tarfile.TarFile, member: tarfile.TarInfo, remaining: int) -> bytes:
