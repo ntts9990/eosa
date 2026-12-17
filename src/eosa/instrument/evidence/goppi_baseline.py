@@ -252,7 +252,7 @@ def _scope(value: object) -> tuple[dict[str, Any], list[str], str]:
         type(cases) is list and len(cases) == len(ids), "BASELINE_POPULATION_INVALID", location
     )
     verifiers: set[str] = set()
-    for case_id, item in zip(ids, cases, strict=True):
+    for index, (case_id, item) in enumerate(zip(ids, cases, strict=True)):
         case = _closed(
             item,
             "case_id family source_kind case_content_digest verifier_id "
@@ -266,10 +266,10 @@ def _scope(value: object) -> tuple[dict[str, Any], list[str], str]:
             "BASELINE_PROFILE_INVALID",
             location,
         )
-        _digest(case["case_content_digest"], location)
+        _digest(case["case_content_digest"], f"{location}/cases/{index}/case_content_digest")
         _literal(case["verifier_outcome"], "binary", location)
         verifiers.add(_text(case["verifier_id"], location))
-        _digest(case["verifier_digest"], location)
+        _digest(case["verifier_digest"], f"{location}/cases/{index}/verifier_digest")
     _require(len(verifiers) == 1, "BASELINE_MIXED_VERIFIERS", location)
     exclusions = _closed(
         scope["exclusions"],

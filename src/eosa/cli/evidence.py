@@ -54,6 +54,18 @@ _LEGACY_LOCATIONS = frozenset({"/", "trajectory"})
 MAX_ERROR_REASON_LENGTH = 128
 MAX_ERROR_LOCATION_LENGTH = 512
 
+# Fixed expectations for manual input checks. The reason selects these values;
+# no source value, source member name, or exception text is read for this detail.
+_INPUT_EXPECTATIONS: dict[str, tuple[str, object]] = {
+    "DEEPEVAL_ARRAY_REQUIRED": ("type", "array"),
+    "DEEPEVAL_OBJECT_REQUIRED": ("type", "object"),
+    "LANGFUSE_NUMBER_INVALID": ("type", "number"),
+    "PROMPTFOO_OUTPUT_OBJECT_REQUIRED": ("type", "object"),
+    "PROMPTFOO_SUMMARY_OBJECT_REQUIRED": ("type", "object"),
+    "BASELINE_DIGEST_INVALID": ("pattern", "^sha256:[0-9a-f]{64}$"),
+    "UNSUPPORTED_RESULT_SCHEMA": ("enum", ["evidence_result.v1", "evidence_result.v2"]),
+}
+
 
 def _safe_error_fields(reason: str, location: str) -> bool:
     if (
@@ -129,6 +141,13 @@ class EvidenceError(ValueError):
             and _safe_count_mismatch(count_mismatch)
         ):
             self.payload["count_mismatch"] = dict(count_mismatch)
+        if code == "INVALID_INPUT" and _safe_pointer(location):
+            expectation = _INPUT_EXPECTATIONS.get(reason)
+            if expectation is not None:
+                keyword, expected = expectation
+                self.payload["schema_failure"] = {
+                    "path": "", "keyword": keyword, "expected": expected
+                }
         super().__init__(reason)
 
     def with_schema_failure(self, error: ValidationError) -> None:

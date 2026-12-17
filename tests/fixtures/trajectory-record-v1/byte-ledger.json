@@ -152,8 +152,8 @@
     "goppi_trajectory_review.v1": "sha256:cfa8a8dae6c656fd0d8914b1a146663bc989552ff017b1212d47ad4b97742f93",
     "goppi_trajectory_outcome_actions.v1": "sha256:ffa204cf3dd455bbaaeda1f589868b3f574a91ad438ecf3aebf5b794b7ba232b",
     "trajectory_verification_history.v1": "sha256:46aede890d961e4314b8449461298666a803b75ddd724bebd6e4f2521df3cf70",
-    "trajectory_record.v1": "sha256:f7465673822d0cef6c2e2bf0011a9f0212cf457b02e4d0aa1ce92f7dc74df62b",
-    "trajectory_record_read.v1": "sha256:4780d18504aa032f5fbe8f0266ab6834ce38121492fc258216ba5a12375e0dae",
+    "trajectory_record.v1": "sha256:20cd7e40b4f8faa77a49b0429b9906d17a8c38d635a299f7c04707d4f5281f32",
+    "trajectory_record_read.v1": "sha256:a9da1f2598e68a09b382b6423560887071f02cebcc9658f4e093677356bf1428",
     "goppi_trajectory_verifier_response.v1": "sha256:6aa01ff378755a0996cb6f416c33e2c026a67747b2de0766b81a6283ee9aecae"
   },
   "historical_claim_warning": "Stored v1 verifier claims are not independent executable or closure authentication; preserve as historical data only."
