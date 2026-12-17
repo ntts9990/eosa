@@ -1,0 +1,22 @@
+{
+  "schema": "goppi_paper_p0_example_expectations.v1",
+  "source_commit": "eaecdc13519577964df9f2787c451707caacf555",
+  "cases_sha256": "sha256:a472adc61aa6d4965a2a380e64dba3aac8351253c4ed55d0330b4e092c0c1f47",
+  "holdout_sha256": "sha256:bd55e610ea816811bde96dcaf9f914a70751918e66fbb1e963faef382ff716f2",
+  "runs_projection_sha256": "sha256:3541c754639ec7d8856a70156e370c2dc078bd2217fbf6a8fc94580523c81218",
+  "counts": {
+    "planned_case_count": 10,
+    "planned_row_count": 60,
+    "planned_pair_count": 30,
+    "observed_row_count": 56,
+    "missing_row_count": 2,
+    "error_row_count": 1,
+    "not_run_row_count": 1,
+    "no_response_or_error_denominator": 2,
+    "evidence_missing_denominator": 1,
+    "label_missing_denominator": 6,
+    "observed_pair_denominator": 26,
+    "complete_pair_denominator": 23,
+    "omitted_as_zero_count": 0
+  }
+}
