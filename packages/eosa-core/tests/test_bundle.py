@@ -224,6 +224,23 @@ def test_invalid_utf8_manifest_preserves_independent_findings() -> None:
 
 
 @pytest.mark.parametrize(
+    "separator", [b"\r", b"\x0b", b"\x0c", "\u0085".encode(), "\u2028".encode(), "\u2029".encode()]
+)
+def test_manifest_accepts_only_lf_or_crlf_line_endings(separator: bytes) -> None:
+    files = plan_layout([Blob("receipt", "application/json", b"{}")])
+    files["manifest-sha256.txt"] = files["manifest-sha256.txt"].replace(b"\n", separator)
+    assert (BundleReason.MANIFEST_MISMATCH, next(iter(files))) in verify_layout(
+        files, ExpectedSet(frozenset({"receipt"}))
+    ).reasons
+
+
+def test_manifest_accepts_crlf_line_endings() -> None:
+    files = plan_layout([Blob("receipt", "application/json", b"{}")])
+    files["manifest-sha256.txt"] = files["manifest-sha256.txt"].replace(b"\n", b"\r\n")
+    assert verify_layout(files, ExpectedSet(frozenset({"receipt"}))).ok
+
+
+@pytest.mark.parametrize(
     ("original", "replacement"),
     [
         (b'"size":2', b'"size":999,"size":2'),

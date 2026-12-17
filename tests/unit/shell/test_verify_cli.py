@@ -293,7 +293,11 @@ def test_duplicate_tar_member_is_rejected(tmp_path: Path, member_kind: str) -> N
 
 
 @pytest.mark.parametrize(
-    "member_name", ["./index.json", "folder//alias", "folder/./alias", "folder\\alias", "C:/alias"]
+    "member_name", [
+        "./index.json", "folder//alias", "folder/./alias", "folder\\alias", "C:/alias",
+        "folder./alias", "folder /alias", "folder/alias.", "folder/alias ",
+        " folder/alias", "folder/ alias", "folder/ali:as", "folder/ali\tas",
+    ]
 )
 def test_noncanonical_tar_member_is_rejected(tmp_path: Path, member_name: str) -> None:
     files = plan_layout(
@@ -360,6 +364,22 @@ def test_case_folded_tar_member_alias_is_rejected(tmp_path: Path) -> None:
     report = _report_of(result)
     assert report["integrity"] == "FAIL"
     assert ["DUPLICATE_MEMBER", "INDEX.JSON"] in report["reasons"]
+
+
+@pytest.mark.parametrize("archive", ["missing", "directory", "invalid"])
+def test_archive_open_failure_returns_json_report(tmp_path: Path, archive: str) -> None:
+    target = tmp_path / "bundle.tar"
+    if archive == "directory":
+        target.mkdir()
+    elif archive == "invalid":
+        target.write_bytes(b"not a tar archive")
+    result = _run_verify_json(target)
+    assert result.returncode == 1
+    assert result.stderr == ""
+    report = _report_of(result)
+    assert report["schema"] == "verify_report.v1"
+    assert report["integrity"] == "FAIL"
+    assert report["reasons"] == [["ARCHIVE_UNREADABLE", "bundle"]]
 
 
 # --- malformed receipt content: RECEIPT_UNPARSEABLE, not a silent PASS -----
