@@ -335,7 +335,7 @@ A1은 MCP 없이도 CLI 사용자에게 이득이다. 결과 해석이 쉬워지
   묶음이지 블라인드 성능 증거가 아니다.** 답안 파일이 저장소에 있으므로 실제 모델
   실험에서는 이를 모델의 작업공간·검색 범위에서 분리하고, 의도 재작성의 의미상
   독립성을 사람 검토로 확인해야 한다. 문자열·그룹 중복 검사는 이 검토를 대신하지 않는다.
-- 채점 입력은 `underwrite.agent_surface_selection_trial.v1`의 prompt export에서
+- 채점 입력은 `eosa.agent_surface_selection_trial.v1`의 prompt export에서
   복사한 `suite_digest`·`catalog_digest`와 사례별 `calls`와
   닫힌 `claims` 목록이다. 현재 사례당 허용 호출은 0 또는 1이며, 반복 호출도
   관측으로 받아 한도 초과를 센다. 채점기는 첫 호출 적합성, 호출 수·사전 한도,
@@ -405,7 +405,7 @@ A1은 MCP 없이도 CLI 사용자에게 이득이다. 결과 해석이 쉬워지
   `not_adjudicable`로 남으며 모델 오답으로 바꾸지 않는다. 이 관문은 자료의
   내부 일치성만 검사하고 실행 출처·프롬프트 전달·모델 신원·자유 문장 해석을
   인증하지 않는다. 과거 16건의 hash-only wire 기록에는 소급 적용할 수 없다.
-  입력 bundle은 `underwrite.agent_surface_execution_bundle.v1`로 사례·arm·
+  입력 bundle은 `eosa.agent_surface_execution_bundle.v1`로 사례·arm·
   suite/catalog/ledger digest, `mcp_server` alias와 세 파일의 상대 경로·크기·
   SHA-256을 지정한다. wire JSONL에는 연속 번호, `client_to_proxy` 또는
   `proxy_to_client` 방향, 원시 JSON-RPC 메시지의 canonical base64를 둔다.

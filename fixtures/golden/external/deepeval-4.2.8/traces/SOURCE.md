@@ -21,7 +21,7 @@ not measured model quality. Hashes identify bytes, not independent provenance.
 
 `capture_success.py` and `capture_recovery.py` are formatted copies of the original recipes,
 with identical parsed Python syntax trees.
-Install `deepeval==4.2.8` in a separate tool environment, not Underwrite's runtime.
+Install `deepeval==4.2.8` in a separate tool environment, not eosa's runtime.
 Run either recipe with that environment's Python and a new, existing empty output
 directory. The original process used an allowlisted environment without inherited
 credentials, with task-local home/cache directories and these settings:
