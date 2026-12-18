@@ -138,13 +138,18 @@ gh run rerun <run-id> --failed
   Release, draft or public, instead of creating a second one. It downloads every
   finished asset (`state` `uploaded`), trying each download a few times, and
   keeps it when the downloaded bytes equal the build and match GitHub's digest,
-  if GitHub reports one. It deletes an asset only when the Release's `draft` is
-  `true`, read again just before the deletion, and the asset is in a documented
+  if GitHub reports one. It deletes an asset only when the asset is in a documented
   unfinished state (`open` or `starter`); it then uploads what is missing and
-  publishes the Release. It reads whether the Release is public before any write.
-  It adds missing files only to a draft. It never writes to a public Release: it
-  checks the files by their bytes. If a built file is missing from a public
-  Release, the job stops, uploads nothing, and lists the missing file in its summary. A finished
+  publishes the Release. It adds missing files only to a draft. Just before each
+  deletion and upload, it reads the Release's `draft` again. If the Release is
+  public, it does not write and the job stops; the summary names what this run
+  already uploaded. Just before the publication it reads `draft` again too, and
+  does not change a Release that is already public. GitHub has no conditional
+  write, so a Release made public between such a read and the write itself is
+  not detected. A Release that
+  is already public when the re-run starts is only checked by its bytes. If a
+  built file is missing from it, the job stops, uploads nothing, and lists the
+  missing file in its summary. A finished
   asset with other bytes, one that cannot be downloaded, an unknown or missing state, or an unfinished upload on a public
   Release stops the job without deleting it. The release job's summary lists
   what to check and any unfinished draft uploads this run had already deleted,

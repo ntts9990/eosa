@@ -324,6 +324,15 @@ jobs:
           require_id() {
             if ! [[ "$id" =~ ^[1-9][0-9]*$ ]]; then stop "$1"; fi
           }
+          # Read just before each upload or deletion: a Release published since the last read
+          # gets no write, and the job stops. GitHub has no conditional write, so a Release
+          # published between this read and the write itself is not detected.
+          require_draft() {
+            if test "$(gh api "repos/$GITHUB_REPOSITORY/releases/$id" --jq .draft)" != true; then
+              echo "check=true" >> "$GITHUB_OUTPUT"
+              stop "$1"
+            fi
+          }
           refresh_plan
           id="$(jq -r .release_id "$plan")"
           if test "$id" = null; then
@@ -343,9 +352,9 @@ jobs:
           # Uploads go to the Release with this id; no call looks the Release up by its tag.
           current="$(gh api "repos/$GITHUB_REPOSITORY/releases/$id" --jq '"\(.draft) \(.upload_url | split("{")[0])"')"
           upload_url="${current#* }"
-          # Its state is read before any write. A public Release is never written to: a built
-          # file missing from it stops the job here, and one with other bytes stopped the plan.
-          # Missing files are added only while the Release is a draft.
+          # A Release that is public here gets no write: a built file missing from it stops the
+          # job, and one with other bytes stopped the plan. Missing files are added only to a
+          # draft, and its state is read again just before each write.
           if test "${current%% *}" != true && test "$(jq '.delete + .upload | length' "$plan")" -gt 0; then
             echo "check=true" >> "$GITHUB_OUTPUT"
             {
@@ -356,26 +365,29 @@ jobs:
             echo "Release $RELEASE_TAG is public and lacks built files; nothing was uploaded." >&2
             exit 1
           fi
-          # Only unfinished uploads on a draft are deleted, then uploaded again. The Release is
-          # read again first, and nothing is deleted unless it is still a draft.
+          # Only unfinished uploads on a draft are deleted, then uploaded again.
           jq -r '.delete[] | "\(.id)\t\(.name)"' "$plan" |
             while IFS=$'\t' read -r asset name; do
-              if test "$(gh api "repos/$GITHUB_REPOSITORY/releases/$id" --jq .draft)" != true; then
-                stop "Release $RELEASE_TAG is no longer a draft; $name (id $asset) was not deleted."
-              fi
+              require_draft "Release $RELEASE_TAG is no longer a draft; $name (id $asset) was not deleted."
               gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$asset"
               printf '%s\t%s\n' "$asset" "$name" >> "$deleted"
               # Written after every deletion, so a later stop still reports what was deleted.
               echo "deleted=$(wc -l < "$deleted" | tr -d ' ')" >> "$GITHUB_OUTPUT"
             done
+          uploaded="$RUNNER_TEMP/uploaded-assets.txt"
+          : > "$uploaded"
           jq -r '.upload[]' "$plan" | while IFS= read -r name; do
+            done_list="$(paste -sd ' ' "$uploaded")"
+            require_draft "Release $RELEASE_TAG is no longer a draft; $name was not uploaded. This run uploaded: ${done_list:-none}."
             query="$(jq -rn --arg name "$name" '$name | @uri')"
             gh api -X POST "$upload_url?name=$query" -H "Content-Type: application/octet-stream" \
               --input "dist/$name" --silent
+            echo "$name" >> "$uploaded"
           done
           # Publish only when every built file is attached to this Release with the built bytes.
           plan_listed "The list of releases does not show Release $id for $RELEASE_TAG; it was not published. Re-run the failed jobs."
           test "$(jq '.delete + .upload | length' "$plan")" -eq 0
+          # Read just before the publication; see require_draft for what this read cannot see.
           current="$(gh api "repos/$GITHUB_REPOSITORY/releases/$id" --jq '"\(.draft) \(.html_url)"')"
           if test "${current%% *}" = true; then
             # Stay below a published Release of a higher version when re-running an old tag.

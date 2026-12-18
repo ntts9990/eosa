@@ -357,6 +357,10 @@ elif args[:3] == ["api", "-X", "POST"] and args[3].startswith(UPLOADS):
     else:
         asset["digest"] = "sha256:" + hashlib.sha256(data).hexdigest()
     entry["assets"].append(asset)
+    # A maintainer may publish the draft while the step is still uploading.
+    state["uploads"] += 1
+    if state["uploads"] == state["publish_after_uploads"]:
+        entry["draft"] = False
 elif args[:3] == ["api", "-X", "DELETE"]:
     state["deleted"].append(asset_id())
     for entry in releases:
@@ -435,7 +439,7 @@ class _ReleaseStep:
         saved.update(fail_uploads=fail_uploads, unreadable=list(unreadable), deleted=[])
         saved.update(flaky={}, corrupt_uploads=False, published_on_read=False, list_lag=0)
         saved.update(missing_tag=False, created=[], patched=[], create_id=None)
-        saved.update(lists=0, hidden_lists=[], writes=0)
+        saved.update(lists=0, hidden_lists=[], writes=0, uploads=0, publish_after_uploads=0)
         saved.update(faults)
         saved.setdefault("next_id", 100)  # Above the ids the tests give their own assets.
         saved["releases"] = releases if releases is not None else saved.get("releases", [])
@@ -679,8 +683,28 @@ def test_release_step_deletes_nothing_once_the_draft_is_published(tmp_path: Path
     unfinished = [step.asset(1, first, b"", state="open")]
     # Listed as a draft, but published by the time it is read again before the deletion.
     assert step.run(releases=[step.release(unfinished, draft=True)], published_on_read=True) != 0
-    assert step.state()["deleted"] == []
+    assert step.state()["deleted"] == [] and step.state()["writes"] == 0
+    assert step.text("output") == "check=true\n"
     assert f"{first} (id 1) was not deleted" in step.text("summary")
+
+
+def test_release_step_stops_writing_once_the_draft_is_published_during_uploads(
+    tmp_path: Path,
+) -> None:
+    step = _ReleaseStep(tmp_path)
+    (first, second, *kept) = sorted(step.built)
+    assets = [step.asset(i, name, step.built[name]) for i, name in enumerate(kept)]
+    # Two files are missing; the draft is published right after the first upload.
+    assert step.run(releases=[step.release(assets, draft=True)], publish_after_uploads=1) != 0
+    # The state is read again before the second upload: no write follows the publication.
+    assert step.state()["writes"] == 1 and step.state()["patched"] == []
+    (entry,) = step.state()["releases"]
+    assert [asset["name"] for asset in entry["assets"]] == [*kept, first]
+    assert step.text("output") == "check=true\n"
+    assert (
+        f"Release {step.tag} is no longer a draft; {second} was not uploaded. "
+        f"This run uploaded: {first}."
+    ) in step.text("summary")
 
 
 def test_release_step_stops_on_an_unknown_asset_state(tmp_path: Path) -> None:
