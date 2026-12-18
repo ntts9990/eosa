@@ -85,64 +85,21 @@
       "type": "number"
     },
     "mean_squares": {
+      "description": "One row per source in design order: case, repeat, residual for case_x_repeat; case, residual for repeat_within_case.",
       "type": "array",
       "minItems": 2,
       "maxItems": 3,
       "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "source",
-          "df",
-          "sum_of_squares",
-          "mean_square"
-        ],
-        "properties": {
-          "source": {
-            "enum": [
-              "case",
-              "repeat",
-              "residual"
-            ]
-          },
-          "df": {
-            "type": "integer",
-            "minimum": 1
-          },
-          "sum_of_squares": {
-            "type": "number",
-            "minimum": 0
-          },
-          "mean_square": {
-            "type": "number",
-            "minimum": 0
-          }
-        }
+        "$ref": "#/$defs/mean_square"
       }
     },
     "components": {
+      "description": "One estimate per source in design order: case, repeat, residual for case_x_repeat; case, residual for repeat_within_case.",
       "type": "array",
       "minItems": 2,
       "maxItems": 3,
       "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "source",
-          "estimate"
-        ],
-        "properties": {
-          "source": {
-            "enum": [
-              "case",
-              "repeat",
-              "residual"
-            ]
-          },
-          "estimate": {
-            "type": "number"
-          }
-        }
+        "$ref": "#/$defs/component"
       }
     },
     "negative_components": {
@@ -217,10 +174,44 @@
       "then": {
         "properties": {
           "mean_squares": {
-            "maxItems": 2
+            "minItems": 2,
+            "maxItems": 2,
+            "prefixItems": [
+              {
+                "properties": {
+                  "source": {
+                    "const": "case"
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "source": {
+                    "const": "residual"
+                  }
+                }
+              }
+            ]
           },
           "components": {
-            "maxItems": 2
+            "minItems": 2,
+            "maxItems": 2,
+            "prefixItems": [
+              {
+                "properties": {
+                  "source": {
+                    "const": "case"
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "source": {
+                    "const": "residual"
+                  }
+                }
+              }
+            ]
           },
           "negative_components": {
             "items": {
@@ -232,10 +223,58 @@
       "else": {
         "properties": {
           "mean_squares": {
-            "minItems": 3
+            "minItems": 3,
+            "maxItems": 3,
+            "prefixItems": [
+              {
+                "properties": {
+                  "source": {
+                    "const": "case"
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "source": {
+                    "const": "repeat"
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "source": {
+                    "const": "residual"
+                  }
+                }
+              }
+            ]
           },
           "components": {
-            "minItems": 3
+            "minItems": 3,
+            "maxItems": 3,
+            "prefixItems": [
+              {
+                "properties": {
+                  "source": {
+                    "const": "case"
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "source": {
+                    "const": "repeat"
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "source": {
+                    "const": "residual"
+                  }
+                }
+              }
+            ]
           }
         }
       }
@@ -245,6 +284,57 @@
     "digest": {
       "type": "string",
       "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+    },
+    "mean_square": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "df",
+        "sum_of_squares",
+        "mean_square"
+      ],
+      "properties": {
+        "source": {
+          "enum": [
+            "case",
+            "repeat",
+            "residual"
+          ]
+        },
+        "df": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sum_of_squares": {
+          "type": "number",
+          "minimum": 0
+        },
+        "mean_square": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "component": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "estimate"
+      ],
+      "properties": {
+        "source": {
+          "enum": [
+            "case",
+            "repeat",
+            "residual"
+          ]
+        },
+        "estimate": {
+          "type": "number"
+        }
+      }
     }
   }
 }

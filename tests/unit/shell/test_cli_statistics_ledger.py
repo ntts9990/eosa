@@ -10,11 +10,19 @@ from typing import Any, cast
 
 import pytest
 from _repo_paths import repo_root
+from eosa_core.canonical import content_digest
 from jsonschema import Draft202012Validator
 
 from eosa.cli.evidence import EvidenceError
 from eosa.cli.local_json import validate
 from eosa.cli.main import main
+from eosa.instrument.evidence.statistics_selection import parse_declaration
+from eosa.instrument.evidence.statistics_synthesis import (
+    StatisticsLedgerError,
+    SuppliedResult,
+    build_ledger,
+    check_ledger,
+)
 from eosa.instrument.ingest.schema import packaged_validator
 
 ROOT = repo_root(Path(__file__).resolve())
@@ -464,6 +472,7 @@ CASE_REPEAT_EXAMPLE = EXAMPLES / "case-repeat-input.json"
 RELIABILITY = "judge_reliability.case_repeat_gtheory.v1"
 PAIRED = "compare_versions.paired_common.v1"
 EXAMPLE_REPEATS = 3
+RELIABILITY_RESULT_SCHEMA = "statistics_case_repeat_reliability.v1"
 
 
 def _reliability_result(run: Runner, tmp_path: Path, source: Path = CASE_REPEAT_EXAMPLE) -> Path:
@@ -806,3 +815,95 @@ def test_invalid_multiverse_policy_is_refused(
     )
     assert (status, out) == (ERROR_EXIT, "")
     assert json.loads(err)["reason"] in {"SCHEMA_VALIDATION_FAILED", "INVALID_SYNTHESIS_POLICY"}
+
+
+# Results whose sources are repeated, missing, or out of design order. Before the
+# contract fixed the sources, the ledger accepted these and the synthesis failed
+# with an internal error or read the last repeated value.
+MISORDERED_SOURCES = (
+    ("case_x_repeat", "components", ["repeat", "repeat", "residual"]),
+    ("repeat_within_case", "components", ["case", "repeat"]),
+    ("case_x_repeat", "components", ["case", "case", "residual"]),
+    ("case_x_repeat", "mean_squares", ["case", "residual", "repeat"]),
+)
+
+
+def _misordered_result(
+    run: Runner, tmp_path: Path, design: str, field: str, sources: list[str]
+) -> dict[str, Any]:
+    document = json.loads(CASE_REPEAT_EXAMPLE.read_text()) | {"design": design}
+    result = json.loads(
+        _reliability_result(run, tmp_path, _write(tmp_path / "scores.json", document)).read_text()
+    )
+    assert len(result[field]) == len(sources)
+    for row, source in zip(result[field], sources, strict=True):
+        row["source"] = source
+    return cast(dict[str, Any], result)
+
+
+@pytest.mark.parametrize("design,field,sources", MISORDERED_SOURCES)
+def test_schema_refuses_reliability_sources_out_of_design_order(
+    run: Runner, tmp_path: Path, design: str, field: str, sources: list[str]
+) -> None:
+    result = _misordered_result(run, tmp_path, design, field, sources)
+    validator = Draft202012Validator(
+        json.loads(
+            (ROOT / "contracts/statistics_case_repeat_reliability.v1.schema.json").read_text()
+        )
+    )
+    assert not _valid(validator, result)
+
+
+@pytest.mark.parametrize("design,field,sources", MISORDERED_SOURCES)
+def test_ledger_refuses_reliability_sources_out_of_design_order(
+    run: Runner, tmp_path: Path, design: str, field: str, sources: list[str]
+) -> None:
+    result = _misordered_result(run, tmp_path, design, field, sources)
+    status, out, err = run(
+        [
+            "statistics-ledger",
+            "--declaration",
+            str(_reliability_declaration(tmp_path)),
+            "--result",
+            str(_write(tmp_path / "misordered.json", result)),
+            "--json",
+        ]
+    )
+    assert (status, out) == (ERROR_EXIT, "")
+    error = json.loads(err)
+    assert (error["code"], error["reason"]) == ("INVALID_INPUT", "SCHEMA_VALIDATION_FAILED")
+
+    # The pure ledger function refuses the same result with a fixed reason.
+    document = json.loads(_reliability_declaration(tmp_path).read_text())
+    with pytest.raises(StatisticsLedgerError) as caught:
+        build_ledger(
+            document,
+            parse_declaration(document),
+            "sha256:" + "0" * 64,
+            [SuppliedResult(RELIABILITY_RESULT_SCHEMA, result, "sha256:" + "1" * 64)],
+        )
+    assert caught.value.code == "CASE_REPEAT_SOURCES_MISMATCH"
+
+
+@pytest.mark.parametrize("design,field,sources", MISORDERED_SOURCES)
+def test_synthesis_refuses_an_edited_reliability_entry(
+    run: Runner, tmp_path: Path, design: str, field: str, sources: list[str]
+) -> None:
+    document = json.loads(CASE_REPEAT_EXAMPLE.read_text()) | {"design": design}
+    reliability = _reliability_result(run, tmp_path, _write(tmp_path / "scores.json", document))
+    ledger_path = _ledger(run, tmp_path, _reliability_declaration(tmp_path), [reliability])
+    ledger = json.loads(ledger_path.read_text())
+    entry = ledger["entries"][-1]
+    for row, source in zip(entry["result"][field], sources, strict=True):
+        row["source"] = source
+    # The digest matches the edited result, so only the source check can refuse it.
+    entry["result_digest"] = content_digest(entry["result"])
+    status, out, err = run(
+        ["statistics-ledger", "--ledger", str(_write(tmp_path / "edited.json", ledger)), "--json"]
+    )
+    assert (status, out) == (ERROR_EXIT, "")
+    assert json.loads(err)["code"] == "INVALID_INPUT"
+
+    with pytest.raises(StatisticsLedgerError) as caught:
+        check_ledger(ledger, parse_declaration(ledger["declaration"]["document"]))
+    assert caught.value.code == "CASE_REPEAT_SOURCES_MISMATCH"

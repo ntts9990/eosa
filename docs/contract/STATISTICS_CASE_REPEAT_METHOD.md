@@ -24,6 +24,10 @@ The result keeps the input identity (the SHA-256 of the file bytes), the mean
 squares, the components, the names of the negative components, and the
 coefficients. The result has no harm criterion. The synthesis reports it and
 does not use it for the conclusion.
+The mean squares and the components have one row for each source, in a fixed
+order. For `case_x_repeat` the order is `case`, `repeat`, `residual`. For
+`repeat_within_case` the order is `case`, `residual`. The result contract
+refuses a missing, repeated, or reordered source.
 
 ## Input
 

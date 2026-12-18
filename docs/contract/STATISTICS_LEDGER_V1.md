@@ -68,7 +68,8 @@ eosa refuses the results in these conditions:
 
 | Reason | Error code | Condition |
 | --- | --- | --- |
-| `UNSUPPORTED_RESULT_SCHEMA` | `INVALID_INPUT` | The result is not one of the three registered result contracts. |
+| `UNSUPPORTED_RESULT_SCHEMA` | `INVALID_INPUT` | The result is not one of the four registered result contracts. |
+| `CASE_REPEAT_SOURCES_MISMATCH` | `INVALID_INPUT` | A case-by-repeat result does not have one row for each source in the order of its design. The command refuses this result when it checks the result contract. The pure ledger function refuses it with this reason. |
 | `METHOD_NOT_SELECTED` | `INPUT_BINDING_MISMATCH` | The selection refused the method of the result, or did not consider it. |
 | `DUPLICATE_METHOD_RESULT` | `INPUT_BINDING_MISMATCH` | Two results are for the same method. |
 | `RESULT_INPUT_IDENTITY_MISMATCH` | `INPUT_BINDING_MISMATCH` | The results have different `source.identity` values. |
@@ -87,6 +88,7 @@ Then eosa does these checks. A failed check is an `INPUT_BINDING_MISMATCH` error
 | `LEDGER_ENTRIES_MISMATCH` | The entries do not agree with the selected rules or with their results. This includes a `randomness` value that is not the value of the rule. |
 | `LEDGER_ENTRY_DIGEST_MISMATCH` | An embedded result does not have its recorded digest. |
 | `RESULT_INPUT_IDENTITY_MISMATCH`, `DECLARATION_COUNTS_MISMATCH` | As for the ledger. |
+| `CASE_REPEAT_SOURCES_MISMATCH` | As for the ledger. This check gives `INVALID_INPUT`. |
 
 These checks find changes that make the ledger inconsistent. They do not authenticate the ledger.
 

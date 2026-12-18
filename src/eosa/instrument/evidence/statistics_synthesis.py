@@ -48,6 +48,11 @@ ESTIMANDS: Final = {
     RARE_RULE: "violation_rate_planned_opportunities",
     RELIABILITY_RULE: "case_repeat_variance_components",
 }
+# The case-by-repeat result lists each source once, in this order, for its design.
+CASE_REPEAT_SOURCES: Final = {
+    "case_x_repeat": ("case", "repeat", "residual"),
+    "repeat_within_case": ("case", "residual"),
+}
 PRECONDITION_REASONS: Final = frozenset(
     {
         "independent_units_unasserted",
@@ -246,6 +251,30 @@ def _declared_counts_hold(
     ) <= min(declaration.unavailable_slots, declaration.planned_cases)
 
 
+def _case_repeat_sources_hold(document: Mapping[str, object]) -> bool:
+    """Require one row per source, in design order, in the squares and the components."""
+    design = document.get("design")
+    expected = CASE_REPEAT_SOURCES.get(design) if isinstance(design, str) else None
+    if expected is None:
+        return False
+    for field in ("mean_squares", "components"):
+        rows = document.get(field)
+        if not isinstance(rows, list | tuple):
+            return False
+        sources = tuple(
+            cast(Mapping[str, object], row).get("source") if isinstance(row, Mapping) else None
+            for row in cast(Sequence[object], rows)
+        )
+        if sources != expected:
+            return False
+    return True
+
+
+def _check_result_shape(rule: Rule, document: Mapping[str, object]) -> None:
+    if rule.rule == RELIABILITY_RULE and not _case_repeat_sources_hold(document):
+        raise StatisticsLedgerError("CASE_REPEAT_SOURCES_MISMATCH")
+
+
 def _results_by_rule(
     selected: Sequence[Rule], results: Sequence[SuppliedResult]
 ) -> dict[str, SuppliedResult]:
@@ -258,6 +287,7 @@ def _results_by_rule(
             raise StatisticsLedgerError("METHOD_NOT_SELECTED", binding=True)
         if rule.rule in by_rule:
             raise StatisticsLedgerError("DUPLICATE_METHOD_RESULT", binding=True)
+        _check_result_shape(rule, supplied.document)
         by_rule[rule.rule] = supplied
     return by_rule
 
@@ -356,6 +386,7 @@ def _checked_entry_identity(
     result = _mapping(entry["result"])
     if content_digest(dict(result)) != entry["result_digest"]:
         raise StatisticsLedgerError("LEDGER_ENTRY_DIGEST_MISMATCH", binding=True)
+    _check_result_shape(rule, result)
     identity, _, policy_sha = _result_binding(rule, result)
     if identity != entry["input_identity"] or policy_sha != entry["policy_sha256"]:
         raise StatisticsLedgerError("LEDGER_ENTRIES_MISMATCH", binding=True)
