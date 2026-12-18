@@ -1,13 +1,16 @@
 # 통계 기법 자동 선택, 독립 실행, 종합 해석 보고서 설계
 
-검토일: 2026-12-18. 상태: 설계 제안이다. 제품 계약, CLI, 의존성을 바꾸지 않는다.
+검토일: 2026-12-18. 상태: 설계 문서다. 이 문서는 제품 계약, CLI, 의존성을 바꾸지 않는다.
+P0의 선택 단계는 `eosa statistics-select`로 구현한다. 계약 문서는 `docs/contract/STATISTICS_SELECTION_V1.md`다.
+P0의 결과 원장과 종합 보고서는 `eosa statistics-ledger`로 구현한다. 계약 문서는 `docs/contract/STATISTICS_LEDGER_V1.md`다.
+구현과 이 문서가 다르면 계약 문서를 따른다.
 유지관리자 결정(2026-12-18): 0.1.0의 목표는 "어떤 에이전트의 결과든 받아 봉인된 판정기로 판정한다"이다.
 관문은 `거부` 또는 `사람 확인 필요`만 내고 자동 승인은 하지 않는다.
 기본 설치에 AI 공급자 의존(SDK, API 키, 직접 모델 호출)을 더하지 않는다(유지관리자 결정, 2026-12-18 재확인).
 
 이 문서는 [Eosa 통계 범위 조사](STATISTICS_EOSA_SCOPE.ko.md)와 [공통 통계 정책 v1](../contract/STATISTICS_COMMON_POLICY_V1.md) 위에 놓인다.
-기법별 적용 판단(편상관 네트워크, 공변량 보정, G-이론, SEM·IRT, 예측 기반 추론, 인과 기법)과 모의실험의 전체 표는
-Goppi 개발 저장소의 `docs/research/STATISTICAL_METHODS_NETWORK_COVARIATE_LATENT.ko.md`에 있다. 이 문서는 Eosa가 맡을 세 단계를 다룬다.
+기법별 적용 판단(편상관 네트워크, 공변량 보정, G-이론, SEM·IRT, 예측 기반 추론, 인과 기법)은 Goppi 쪽 연구 문서에서 따로 다룬다.
+이 문서가 인용하는 모의실험 수치는 [재현 스크립트](statistics-method-demos/README.md)로 다시 만들 수 있다. 이 문서는 Eosa가 맡을 세 단계를 다룬다.
 
 1. 입력 자료의 형태와 분석 목적으로 기법을 고르는 규칙
 2. 고른 기법을 서로 결과를 보지 않고 각각 돌리는 구조
@@ -27,20 +30,22 @@ Goppi 개발 저장소의 `docs/research/STATISTICAL_METHODS_NETWORK_COVARIATE_L
 선택 규칙은 결과 값을 보지 않는다. 결과를 본 뒤 기법을 고르면 원하는 결론이 나오는 기법을 고르게 된다.
 규칙이 읽는 것은 아래의 형태 정보뿐이다. 이 정보는 Goppi 계획이나 외부 생산자 파일에서 결과 값 없이 계산할 수 있다.
 
-| 필드 | 값 | 예 |
-| --- | --- | --- |
-| `measurement` | `binary`, `ordinal(k)`, `continuous`, `cost_time` | 결정적 검증기는 `binary` |
-| `structure` | `paired_arms`, `multi_arm(m)`, `case_x_run`, `case_x_judge`, `case_x_judge_x_run`, `multi_dimension(d)` | Goppi 짝 비교는 `paired_arms` + `case_x_run` |
-| `planned_cases`, `complete_cases` | 정수 | 12, 11 |
-| `judges`, `runs`, `dimensions` | 정수 | 1, 3, 1 |
-| `agent_configs` | 같은 사례를 푼 서로 다른 구성 수. 같은 구성의 반복은 세지 않는다 | 2 |
-| `labels` | 사람 label 수, 뽑기 방법(`random_with_seed` 또는 `other`), 판정기 봉인 시각이 label보다 앞서는지 | 0 |
-| `covariates` | 이름, 측정 시점(처치 전/후), 계획 등록 여부 | 없음 |
-| `missing` | 팔·사례별 결측 수, 결측 사유 | 2 |
-| `goal` | 아래 목적 중 하나 이상 | `compare_versions` |
+입력 계약은 `statistics_selection_input.v1`이다. 모든 단계의 객체는 닫혀 있고, 모르는 필드는 거부한다.
 
-분석 목적은 다음 일곱 가지로 시작한다.
-`compare_versions`(두 버전 비교), `judge_reliability`(판정자·반복 신뢰도), `dimension_structure`(지표 구조와 중복),
+| 필드 | 하위 키 | 값 | 예 |
+| --- | --- | --- | --- |
+| `goals` | — | 아래 목적 중 하나 이상. 중복은 거부한다 | `["compare_versions"]` |
+| `measurement` | `kind`, `levels` | `kind`는 `binary`, `ordinal`, `continuous`, `cost_time`. `levels`는 `ordinal`일 때 2–100, 그 밖에는 `null` | 결정적 검증기는 `binary` |
+| `structure` | `arms`, `pairing`, `unit_of_analysis`, `independent_units`, `planned_inventory` | 팔 수(1–64), `paired_by_case` 또는 `unpaired`, `case`(사례마다 반복 0) 또는 `repeat`, 독립 선언, 계획 사례 목록이 있는지 | Goppi 짝 비교는 2, `paired_by_case`, `case` |
+| `counts` | `planned_cases`, `complete_cases`, `unavailable_slots`, `runs`, `judges`, `dimensions`, `agent_configs` | 정수. 완전 사례는 모든 팔이 관측된 사례다. `agent_configs`는 같은 사례를 푼 서로 다른 구성 수다 | 12, 11, 2, 3, 1, 1, 2 |
+
+결과 값을 담는 키(`cases`, `rows`, `outcome`, `value`, `score`, `effect`, `interval`, `p_value` 등)가 어느 깊이에든 있으면
+Eosa는 스키마 검사 전에 `RESULT_VALUES_NOT_ALLOWED`로 입력을 거부한다.
+사람 label(수, 뽑기 방법, 판정기 봉인 시각), 공변량(이름, 측정 시점, 등록 여부), 결측 사유는 v1에 없다.
+이 필드는 이를 쓰는 P1 기법과 함께 다음 버전에서 더한다.
+
+분석 목적은 다음 여덟 가지다.
+`compare_versions`(두 버전 비교), `violation_rate`(드문 위반 비율), `judge_reliability`(판정자·반복 신뢰도), `dimension_structure`(지표 구조와 중복),
 `case_difficulty`(사례 난이도), `adjusted_effect`(공변량 보정 효과), `judge_validity`(사람 label 대비 판정기 타당성),
 `review_routing`(사람 확인으로 보낼 문턱).
 
@@ -49,25 +54,44 @@ Goppi 개발 저장소의 `docs/research/STATISTICAL_METHODS_NETWORK_COVARIATE_L
 ### 결정 순서
 
 ```text
-목적(goal) 하나마다
+목적(`goals`의 항목) 하나마다
+  ├─ 등록된 기법이 있는가? ──아니오→ NO_REGISTERED_METHOD
   ├─ 측정 유형이 기법과 맞는가? ──아니오→ MEASUREMENT_TYPE_MISMATCH
+  ├─ 설계(팔 수와 짝)가 기법과 맞는가? ──아니오→ DESIGN_MISMATCH
   ├─ 계획된 사례 목록이 있는가? ──아니오→ NO_PLANNED_INVENTORY (결측 경계와 분모를 만들 수 없음)
-  ├─ 분석 단위가 독립인가? ──아니오→ NOT_INDEPENDENT_UNITS (반복을 사례로 세지 않음)
+  ├─ 분석 단위가 사례인가? ──아니오→ UNIT_OF_ANALYSIS_MISMATCH (반복을 사례로 세지 않음)
+  ├─ 단위가 독립이라고 선언했는가? ──아니오→ NOT_INDEPENDENT_UNITS
   ├─ 크기 조건을 넘는가? ──아니오→ INSUFFICIENT_<축>
   ├─ 기법별 전제(아래 표)가 맞는가? ──아니오→ 해당 거부 코드
   └─ 모두 예 → 선택. 실행 뒤 안정성 조건을 못 넘으면 결과를 "보고 불가"로 표시
 ```
 
 거부는 실패가 아니다. 거부한 기법과 이유는 보고서에 그대로 남는다. 기법이 하나도 남지 않으면 결론은 `사람 확인 필요`다.
+P0 구현은 실패한 검사를 하나만 적지 않고, 기법마다 실패한 검사를 표 순서대로 모두 적는다.
 
-### 결정 표
+### P0 결정 표
 
+P0 결정 표 `eosa.statistics_decision_table.v1`은 Eosa에 이미 있는 기법 세 개만 등록한다. 결과에는 표의 digest가 들어간다.
+
+| 규칙 | 목적 | 명령 | 검사 |
+| --- | --- | --- | --- |
+| `compare_versions.paired_common.v1` | `compare_versions` | `statistics-paired`(사례 평균 차이, 백분위 부트스트랩 구간, 부호 반전 검정) | `binary`, 짝지은 팔 2개, 계획 사례 목록, 사례 단위, 독립 선언, 완전 짝 2개 이상 |
+| `compare_versions.missingness_bounds.v1` | `compare_versions` | `statistics-bounds`(결측 식별 경계) | `binary`, 짝지은 팔 2개, 계획 사례 목록, 사례 단위 |
+| `violation_rate.rare_upper.v1` | `violation_rate` | `statistics-rare`(정확 단측 상한) | `binary`, 짝지은 팔 2개, 계획 사례 목록, 사례 단위, 독립 선언 |
+
+`statistics-rare`는 다른 두 명령과 같은 짝 입력을 읽는다. 그래서 짝지은 팔 2개가 필요하다.
+나머지 목적은 `NO_REGISTERED_METHOD`로 거부한다.
+
+### 후속 결정 표(제안)
+
+아래 표는 후속 단계의 제안이다. P0에는 등록하지 않는다.
 크기 조건 중 "제안"은 모의실험에서 나온 값이고, 채택 전에 실제 자료로 다시 정한다.
+`multi_arm(m≥3)`은 `structure.arms`가 3 이상인 설계, `runs`와 `judges`는 `counts`의 같은 이름 필드를 뜻한다.
 
 | 목적 | 측정·구조 | 후보 기법 | 크기 조건 | 전제 | 거부 코드 |
 | --- | --- | --- | --- | --- | --- |
-| `compare_versions` | `binary`, `paired_arms` | 방향성 McNemar, Tango 비열등성, 사례 부트스트랩, 결측 경계(기존) | 정책의 `minimum_pairs` | 계획 사례 목록, 반복 0 | `INSUFFICIENT_PAIRS`, `NO_PLANNED_INVENTORY` |
-| `compare_versions` | `ordinal`·`continuous`, `paired_arms` | 사례 차이의 부호 반전 검정, 사례 부트스트랩 | 완전 짝 12개 이상(전수 부호 조합 가능) | 판정자가 여럿이면 사례별로 먼저 평균 | `INSUFFICIENT_PAIRS` |
+| `compare_versions` | `binary`, 짝지은 팔 2개 | 방향성 McNemar, Tango 비열등성(P0 등록 기법에 더함) | 정책의 `minimum_pairs` | 계획 사례 목록, 반복 0 | `INSUFFICIENT_PAIRS`, `NO_PLANNED_INVENTORY` |
+| `compare_versions` | `ordinal`·`continuous`, 짝지은 팔 2개 | 사례 차이의 부호 반전 검정, 사례 부트스트랩 | 완전 짝 12개 이상(전수 부호 조합 가능) | 판정자가 여럿이면 사례별로 먼저 평균 | `INSUFFICIENT_PAIRS` |
 | `compare_versions` | `multi_arm(m≥3)` 또는 언어·범주 층 | 혼합효과 로지스틱(사례 무작위 효과) | 사례 40개 이상(제안), 모든 사례가 모든 팔에 있음 | 모형식을 계획에 등록 | `INSUFFICIENT_CASES`, `UNBALANCED_DESIGN` |
 | `adjusted_effect` | 모든 측정, 사전 공변량 | 회귀 보정(ANCOVA, 처치×공변량 교호작용 포함), CUPED | 사례 40개 이상(제안) | 공변량을 결과 전 등록, 처치 전 측정 | `COVARIATE_NOT_PREDECLARED`, `COVARIATE_POST_TREATMENT` |
 | `judge_reliability` | `runs ≥ 2` | 사례×반복 G-이론(균형 분산분석) | 사례 12개 이상, 반복 2회 이상 | 균형 설계 | `INSUFFICIENT_RUNS`, `UNBALANCED_DESIGN` |
@@ -87,7 +111,8 @@ Goppi 개발 저장소의 `docs/research/STATISTICAL_METHODS_NETWORK_COVARIATE_L
 ### 분석 계획 등록
 
 평가 전에 분석 계획을 등록한다. Goppi 실행이라면 Goppi 계획을 봉인할 때 함께 봉인하고, 외부 생산자 파일이라면 Eosa 입력과 함께 해시를 고정한다.
-계획에는 다음이 들어간다.
+계획에는 다음이 들어간다. P0는 입력 선언(`statistics_selection_input.v1`)과 해로움 기준(`statistics_synthesis_policy.v1`)만 계약으로 만든다.
+검정군, 주 명세, 멀티버스 선택지, 결합 규칙은 후속 단계에서 더한다.
 
 - 목적과 입력 선언(2절)
 - 선택 규칙의 버전과 그 결과: 고른 기법, 거부한 기법과 거부 코드
@@ -97,10 +122,13 @@ Goppi 개발 저장소의 `docs/research/STATISTICAL_METHODS_NETWORK_COVARIATE_L
 
 ### 실행 규칙
 
-- 기법은 각자 별도 프로세스에서 읽기 전용 입력만 받는다. 다른 기법의 출력은 받지 않는다.
-- 결과 JSON에는 기법 ID·버전, 입력 해시, 시드, 실행 환경(패키지 버전), 전제 확인 결과, 추정치와 구간, "주장할 수 없는 것" 목록을 넣는다.
-- 결과는 끝나는 즉시 해시를 결과 원장에 적는다. 종합 단계는 원장에 적힌 결과만 읽는다.
-- 기법이 실패하거나 시간을 넘기면 원장에 `not_measured`와 사유를 적는다. 다른 기법의 결과로 메우지 않는다.
+- 기법은 각자의 명령으로 따로 실행하고 읽기 전용 입력만 받는다. 다른 기법의 출력은 받지 않는다.
+- 결과 원장(`statistics_ledger.v1`)은 고른 기법마다 항목 하나를 둔다. 항목에는 규칙, 기법 ID(버전 포함), 결과 계약, 입력 해시, 정책 해시, 무작위성 종류와 시드, 결과 파일 해시, 결과 digest, 결과 원문이 들어간다.
+- P0 기법은 시드를 쓰지 않는다. `statistics-paired`는 정책 파일의 재표집 인덱스를 쓰고, 나머지 둘은 결정적이다. 그래서 시드는 `null`이다.
+- 실행 환경(패키지 버전)은 P0 원장에 없다. 결과 파일만으로는 그 결과를 만든 버전을 알 수 없기 때문이다.
+- 원장은 결과의 입력 해시가 모두 같은지, 단계와 분할이 같은지, 선언한 사례 수와 결과의 사례 수가 같은지 검사한다. 다르면 원장을 만들지 않는다.
+- 종합 단계는 원장에 적힌 결과만 읽는다. 읽기 전에 선택을 다시 계산하고 결과 digest를 다시 확인한다.
+- 결과를 받지 못한 기법은 원장에 `not_measured`와 `result_not_supplied`로 남는다. 다른 기법의 결과로 메우지 않는다.
 - R 검산이 필요하면 지금처럼 선택형 검산 경로에서 같은 입력과 같은 재표집 인덱스로 돌린다. 제품 실행 경로에는 R을 넣지 않는다.
 
 ### 멀티버스
@@ -118,6 +146,9 @@ LLM 서술이 필요하면 사용자가 가진 에이전트가 보고서 JSON을
 
 ### 구성
 
+P0 보고서 계약은 `statistics_synthesis.v1`이다. P0에는 1, 2, 3, 4, 9번 항목의 일부가 있다. 5–8번은 후속 단계에서 더한다.
+P0의 세 기법은 서로 다른 추정 대상을 잰다. 그래서 P0 보고서는 일치·불일치를 비교하지 않고 검정값을 결합하지 않는다.
+
 1. **결론:** `reject` 또는 `needs_human_review`와 사유 코드. `approve`는 없다.
 2. **입력과 계획:** 입력 해시, 계획 해시, 선택 규칙 버전, 원장 해시
 3. **기법별 결과 표:** 기법, 추정 대상, 효과 크기와 구간, 검정값 또는 e-value, 전제 확인, 주장할 수 없는 것
@@ -131,15 +162,18 @@ LLM 서술이 필요하면 사용자가 가진 에이전트가 보고서 JSON을
 ### 결론 규칙
 
 - `reject`: 계획에 등록한 해로움 기준이 전제를 모두 만족한 기법에서 성립하고, "견고성 필요"로 표시한 멀티버스 선택지 모두에서도 성립할 때.
-  예: 완전 사례의 비열등성 하한이 `-margin` 아래이고 결측 최선 경계에서도 아래일 때. 관측한 드문 위반이 계획한 허용치를 넘을 때.
+  P0 기준은 두 가지다. 첫째, 짝 차이 구간의 상한이 `-harm_margin` 아래이고 결측 경계의 상한도 `-harm_margin` 아래일 때(`HARM_PAIRED_DIFFERENCE_BELOW_MARGIN`).
+  둘째, 관측한 위반 수가 `max_violations`를 넘을 때(`HARM_VIOLATIONS_ABOVE_LIMIT`). 결측은 위반을 늘리기만 하므로 이 판단은 결측에 흔들리지 않는다.
+  P0에는 멀티버스가 없으므로 결측 경계가 견고성 확인을 맡는다.
 - 나머지는 모두 `needs_human_review`다. 사유 코드는 다음 중 하나 이상이다.
-  - `PRECONDITION_FAILED`: 고른 기법의 전제가 실행 중 깨짐
-  - `METHODS_DISAGREE`: 같은 추정 대상에서 방향이 다름
+  - `NO_METHOD_SELECTED`: 고를 기법이 없음
+  - `PRECONDITION_FAILED`: 필요한 기법이 선택에서 거부됐거나, 결과가 선언되지 않은 전제를 적음
+  - `METHOD_NOT_MEASURED`: 필요한 기법의 결과가 없거나 `not_measured`임
   - `INTERVAL_CROSSES_MARGIN`: 구간이 판정 한계를 걸침
   - `MISSINGNESS_CAN_FLIP`: 결측 최악·최선 경계가 결론을 뒤집을 수 있음
-  - `MULTIVERSE_UNSTABLE`: 멀티버스 선택지에 따라 결론이 바뀜
-  - `NO_METHOD_SELECTED`: 고를 기법이 없음
-  - `HUMAN_DECISION_REQUIRED`: 모든 결과가 일관되게 좋아도 승인은 사람이 한다
+  - `NO_HARM_CRITERION`: 목적에 등록한 해로움 기준이 없음
+  - `HUMAN_DECISION_REQUIRED`: 모든 결과가 일관되게 좋아도 승인은 사람이 한다. `needs_human_review`에는 항상 들어간다
+  - 후속 단계 코드: `METHODS_DISAGREE`(같은 추정 대상에서 방향이 다름), `MULTIVERSE_UNSTABLE`(멀티버스 선택지에 따라 결론이 바뀜)
 - 입력 무결성 오류는 보고서를 만들지 않고 지금처럼 오류로 끝낸다.
 
 ### 앙상블: 결과 결합
@@ -196,4 +230,5 @@ Eosa의 새 계산은 기존처럼 SciPy와 표준 라이브러리로 시작한�
 - 크기 조건의 "제안" 값은 모의 자료에서 나왔다. 실제 판정자 오류 상관과 반복 분산을 재면 다시 정한다.
 - 결론 규칙의 "견고성 필요" 선택지를 무엇으로 둘지는 기법별로 정해야 한다.
 - 비권위 서술이 결론과 어긋날 때의 표시 방법은 설계하지 않았다.
-- 모의실험의 재현 스크립트는 저장소 밖에 있다. 구현 PR에서 고정 fixture와 함께 옮긴다.
+- 모의실험의 재현 스크립트는 [statistics-method-demos](statistics-method-demos/README.md)에 있다. 이 스크립트는 제품 실행 경로가 아니고, 실행 결과는 고정 fixture로 쓰지 않는다.
+- 해로움 기준이 결과보다 먼저 등록됐는지는 Eosa가 증명하지 못한다. 보고서는 이 한계를 `criteria_registration_time_not_verified`로 적는다.
