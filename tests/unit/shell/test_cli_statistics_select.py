@@ -108,3 +108,58 @@ def test_cross_field_inconsistency_is_an_input_error(
     )
     assert code == ERROR_EXIT
     assert json.loads(err)["reason"] == "COMPLETE_CASES_EXCEED_PLANNED"
+
+
+@pytest.mark.parametrize(
+    "change,action",
+    (
+        (("structure", "planned_inventory", False), "DECLARE_PLANNED_CASE_INVENTORY"),
+        (("structure", "unit_of_analysis", "repeat"), "USE_CASE_PRIMARY_REPEAT_UNIT"),
+        (("structure", "independent_units", False), "REVIEW_UNIT_INDEPENDENCE"),
+        (("counts", "complete_cases", 1), "COLLECT_MORE_COMPLETE_PAIRS"),
+    ),
+)
+def test_each_refusal_code_gives_its_next_action(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    change: tuple[str, str, object],
+    action: str,
+) -> None:
+    document = json.loads(EXAMPLE.read_text())
+    section, key, value = change
+    document[section][key] = value
+    if key == "complete_cases":
+        document["counts"]["unavailable_slots"] = 11
+    code, out, err = _run(
+        ["statistics-select", "--input", str(_write(tmp_path, document)), "--json"], capsys
+    )
+    assert (code, err) == (0, "")
+    report = json.loads(out)
+    validate(packaged_validator("statistics_selection.v1"), report, EvidenceError, "INVALID_INPUT")
+    assert action in report["next_actions"]
+
+
+def test_declaration_with_too_many_values_is_a_limit_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    document = json.loads(EXAMPLE.read_text())
+    document["padding"] = [0] * 5000
+    code, out, err = _run(
+        ["statistics-select", "--input", str(_write(tmp_path, document)), "--json"], capsys
+    )
+    assert (code, out) == (ERROR_EXIT, "")
+    error = json.loads(err)
+    assert (error["code"], error["reason"]) == ("INPUT_LIMIT_EXCEEDED", "DECLARATION_TOO_LARGE")
+
+
+def test_integer_with_a_fraction_part_is_an_invalid_declaration(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    document = json.loads(EXAMPLE.read_text())
+    document["counts"]["runs"] = 1.0
+    code, out, err = _run(
+        ["statistics-select", "--input", str(_write(tmp_path, document)), "--json"], capsys
+    )
+    assert (code, out) == (ERROR_EXIT, "")
+    error = json.loads(err)
+    assert (error["code"], error["reason"]) == ("INVALID_INPUT", "INVALID_DECLARATION")
