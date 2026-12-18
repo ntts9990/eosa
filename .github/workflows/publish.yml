@@ -26,7 +26,7 @@ defaults:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     outputs:
       new_version: ${{ steps.on-main.outputs.new_version || steps.tag.outputs.new_version || steps.goppi-candidate.outputs.new_version || steps.registry.outputs.new_version }}
     steps:
