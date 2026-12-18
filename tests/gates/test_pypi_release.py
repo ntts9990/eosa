@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import urllib.error
@@ -403,6 +404,126 @@ def test_verify_rejects_a_file_only_the_registry_has(tmp_path: Path) -> None:
     with pytest.raises(release.ReleaseError) as late:
         release.verify(core, _registry({}).get, attempts=1)
     assert not late.value.new_version
+
+
+REPOSITORY = "owner/eosa"
+
+
+def _provenance(
+    name: str,
+    data: bytes,
+    *,
+    repository: str = REPOSITORY,
+    workflow: str = "publish.yml",
+    environment: str = "pypi-eosa",
+    statement: str | None = None,
+) -> bytes:
+    """A PyPI provenance object with one attestation of `name` with the sha256 of `data`."""
+    if statement is None:
+        subject = [{"name": name, "digest": {"sha256": _sha(data)}}]
+        statement = base64.b64encode(
+            json.dumps({"_type": "https://in-toto.io/Statement/v1", "subject": subject}).encode()
+        ).decode()
+    publisher = {
+        "kind": "GitHub",
+        "repository": repository,
+        "workflow": workflow,
+        "environment": environment,
+        "claims": None,
+    }
+    attestation = {"version": 1, "envelope": {"statement": statement, "signature": "sig"}}
+    bundle = {"publisher": publisher, "attestations": [attestation]}
+    return json.dumps({"version": 1, "attestation_bundles": [bundle]}).encode()
+
+
+def _attested(dist: Path, project: str, **publisher: str) -> dict[str, bytes | None]:
+    package = release.select_package(dist, project)
+    publisher.setdefault("environment", release.PUBLISH_ENVIRONMENTS[project])
+    return {
+        release.provenance_url(package, archive): _provenance(
+            archive.name, archive.path.read_bytes(), **publisher
+        )
+        for archive in package.archives
+    }
+
+
+def _late(served: dict[str, bytes | None]) -> release.Fetch:
+    """Answer 404 for the first request of each URL, then serve it."""
+    late = set(served)
+
+    def fetch(url: str) -> bytes | None:
+        if url in late:
+            late.discard(url)
+            return None
+        return served[url]
+
+    return fetch
+
+
+def test_attestation_check_waits_then_requires_this_workflow_and_the_built_bytes(
+    tmp_path: Path,
+) -> None:
+    dist = _dist(tmp_path)
+    for project in ("eosa-core", "eosa"):
+        package = release.select_package(dist, project)
+        served = _attested(dist, project)
+        assert all(
+            url.startswith(f"{release.PYPI_INTEGRITY}/{project}/{VERSION}/") for url in served
+        )
+        # The Integrity API answers 404 once, then serves each provenance.
+        sleeps: list[float] = []
+        release.verify_attestations(package, _late(served), REPOSITORY, sleep=sleeps.append)
+        assert sleeps == [release.ATTESTATION_DELAY_SECONDS]
+
+    app = release.select_package(dist, "eosa")
+    wheel_url, sdist_url = (release.provenance_url(app, archive) for archive in app.archives)
+    wheel, sdist = (archive.name for archive in app.archives)
+    # No attestation after every attempt: the error asks for a re-run, not a new version.
+    missing = _attested(dist, "eosa")
+    del missing[sdist_url]
+    sleeps = []
+    with pytest.raises(release.ReleaseError, match=f"{sdist} has no attestation on PyPI") as late_:
+        release.verify_attestations(app, missing.get, REPOSITORY, attempts=3, sleep=sleeps.append)
+    assert not late_.value.new_version
+    assert sleeps == [release.ATTESTATION_DELAY_SECONDS] * 2  # No wait after the last attempt.
+
+    # An attestation from another repository, workflow or environment, of other bytes, or
+    # without a readable statement does not count. PyPI never replaces it, so only a new
+    # version fixes it.
+    built = (dist / wheel).read_bytes()
+    for provenance in (
+        _provenance(wheel, built, repository="fork/eosa"),
+        _provenance(wheel, built, workflow="other.yml"),
+        _provenance(wheel, built, environment="pypi"),
+        _provenance(wheel, b"other bytes"),
+        _provenance(f"eosa-{VERSION}-py3-none-manylinux.whl", built),
+        _provenance(wheel, built, statement="not base64 json"),
+        _provenance(wheel, built, statement=base64.b64encode(b"[1]").decode()),
+    ):
+        served = {**_attested(dist, "eosa"), wheel_url: provenance}
+        with pytest.raises(release.ReleaseError, match=f"{wheel} has no attestation from") as bad:
+            release.verify_attestations(app, served.get, REPOSITORY, attempts=1)
+        assert bad.value.new_version
+
+
+def test_cli_checks_attestations_of_all_four_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    dist = _dist(tmp_path)
+    output = tmp_path / "github-output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    served = {**_attested(dist, "eosa-core"), **_attested(dist, "eosa")}
+    monkeypatch.setattr(release, "fetch_url", served.get)
+    args = ["attestations", "--dist", str(dist), "--repository", REPOSITORY]
+    assert release.main(args) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        f"eosa-core {VERSION}: every file has a PyPI attestation",
+        f"eosa {VERSION}: every file has a PyPI attestation",
+    ]
+    other = {**served, **_attested(dist, "eosa", repository="fork/eosa")}
+    monkeypatch.setattr(release, "fetch_url", other.get)
+    assert release.main(args) == 1
+    assert output.read_text() == "new_version=true\n"
 
 
 def test_cli_reports_registry_outages_without_a_traceback(

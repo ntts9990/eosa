@@ -29,7 +29,18 @@ build ──▶ publish: eosa-core ──▶ publish-eosa: eosa ──▶ releas
   build artifact, then download the files back from PyPI and require their SHA-256
   to equal the built archives. If PyPI already serves exactly those bytes, the job
   skips the upload and only checks them; if PyPI holds other bytes, it fails.
-- `release` checks all four files on PyPI again and downloads the pinned Goppi npm tarball.
+  Before the upload, each job makes a [PEP 740](https://peps.python.org/pep-0740/)
+  attestation for its two files with
+  [astral-sh/attest-action](https://github.com/astral-sh/attest-action). The action
+  signs with the job's OIDC identity. `uv publish` uploads each file with its
+  attestation, and the step stops before any upload if an attestation is missing.
+  The action runs before `setup-uv`, because uv 0.12.5 cannot read the action's
+  lock file. The action installs its own pinned uv for this step.
+- `release` checks all four files on PyPI again. Then it requires a PEP 740
+  attestation on PyPI for each file, from this repository, `publish.yml`, and the
+  environment of the project, for the built SHA-256. It reads the
+  [Integrity API](https://docs.pypi.org/api/integrity/) up to six times, 10 seconds
+  apart. Then it downloads the pinned Goppi npm tarball.
   It then creates the GitHub Release
   for the tag as a draft with the changelog section and a SHA-256 table, attaches
   the four archives, and makes it public once every attached file, downloaded
@@ -104,8 +115,9 @@ per project, so renaming either requires registering the publisher again.
    workflow and publish `eosa` without the `pypi` approval. The rule also keeps a
    published tag from moving.
 
-Only the two publish jobs receive OIDC permission, and only `release` can write
-to the repository; no stored PyPI token is used.
+Only the two publish jobs receive OIDC permission. They use it to upload and to
+sign the attestations. Only `release` can write to the repository; no stored PyPI
+token is used.
 
 ## Publishing
 
@@ -116,6 +128,11 @@ to the repository; no stored PyPI token is used.
 3. When `build` passes, a maintainer approves the `pypi` deployment. The rest
    runs on its own; the result block at the end of the summary shows what was
    published and links the Release.
+4. After the Release is public, verify the attestations of the four files by
+   hand, as a user does. Use the command in
+   [SECURITY.md](SECURITY.md#verify-a-release-from-pypi) with the released version.
+   Each file must give `OK: <file name>`. If one does not, record it in an issue.
+   Do not delete or replace the files on PyPI.
 
 ## If publishing fails
 
@@ -157,6 +174,12 @@ gh run rerun <run-id> --failed
   within the 7-day artifact retention.
   The re-run does not run `publish` or `publish-eosa` again, so nothing is
   uploaded to PyPI.
+- **The attestation check failed.** The PyPI files are already public. If a file
+  has no attestation yet, re-run only the failed `release` job. If it still has
+  none, PyPI will not add one: an attestation can only come with the upload. If
+  an attestation names another repository, workflow, environment, or SHA-256, a
+  re-run fails the same way. In both cases, find the cause, fix it through a PR,
+  and release a new version. No GitHub Release is made for the version.
 - **Goppi is not yet on npm.** Eosa PyPI files can already be public.
   Wait for the matching Goppi publication, then rerun only the failed `release` job.
   A missing public tarball is not a passing check.
@@ -178,5 +201,7 @@ differ, `build` stops before anything is uploaded and a new version is needed.
 
 - [uv: building and publishing a package](https://docs.astral.sh/uv/guides/package/)
 - [PyPI: publishing with a Trusted Publisher](https://docs.pypi.org/trusted-publishers/using-a-publisher/)
+- [PyPI: producing attestations](https://docs.pypi.org/attestations/producing-attestations/)
+- [PyPI: Integrity API](https://docs.pypi.org/api/integrity/)
 - [GitHub: deployment environments](https://docs.github.com/en/actions/deployment/targeting-different-environments/using-environments-for-deployment)
 - [GitHub: rulesets for tags](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)

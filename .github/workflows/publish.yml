@@ -1,9 +1,10 @@
 name: Publish PyPI
 
 # A pushed `v*` tag releases: build, one approval in the `pypi` environment, eosa-core,
-# then eosa, then a public GitHub Release once PyPI serves exactly the built bytes. The app
-# pins eosa-core to its own version, so every release publishes both. A manual run is a
-# dry run from any branch: it builds and checks, and publishes or approves nothing.
+# then eosa, then a public GitHub Release once PyPI serves exactly the built bytes, each
+# with a PEP 740 attestation from this workflow. The app pins eosa-core to its own
+# version, so every release publishes both. A manual run is a dry run from any branch: it
+# builds and checks, and publishes or approves nothing.
 on:
   push:
     tags: ["v*"]
@@ -165,6 +166,13 @@ jobs:
         with:
           name: pypi-distributions
           path: dist
+      # Signs each file with this job's OIDC identity and writes <file>.publish.attestation.
+      # It runs before setup-uv: uv 0.12.5 rejects the action's lock file, so the action
+      # installs its own pinned uv. A skipped upload leaves the attestations unused.
+      - name: Make a PEP 740 attestation for each eosa-core file
+        uses: astral-sh/attest-action@feb3cb0c981e24ce823147a4d0027be06c8276d5 # v0.0.8
+        with:
+          paths: dist/eosa_core-*-py3-none-any.whl dist/eosa_core-*.tar.gz
       - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
         with:
           version: "0.12.5"
@@ -183,7 +191,13 @@ jobs:
           test "${#wheels[@]}" -eq 1
           test "${#sdists[@]}" -eq 1
           test "${wheels[0]%-py3-none-any.whl}" = "${sdists[0]%.tar.gz}"
-          uv publish --no-config --trusted-publishing always --check-url https://pypi.org/simple/ "${wheels[0]}" "${sdists[0]}"
+          # uv uploads an attestation only when it is named next to its file. A file
+          # without its attestation stops the step before any upload.
+          test -f "${wheels[0]}.publish.attestation"
+          test -f "${sdists[0]}.publish.attestation"
+          uv publish --no-config --trusted-publishing always --check-url https://pypi.org/simple/ \
+            "${wheels[0]}" "${wheels[0]}.publish.attestation" \
+            "${sdists[0]}" "${sdists[0]}.publish.attestation"
       - name: Require PyPI to serve the built eosa-core files
         id: verify
         run: uv run --no-project --python 3.12 python scripts/pypi_release.py verify --dist dist --project eosa-core
@@ -208,6 +222,13 @@ jobs:
         with:
           name: pypi-distributions
           path: dist
+      # Signs each file with this job's OIDC identity and writes <file>.publish.attestation.
+      # It runs before setup-uv: uv 0.12.5 rejects the action's lock file, so the action
+      # installs its own pinned uv. A skipped upload leaves the attestations unused.
+      - name: Make a PEP 740 attestation for each eosa file
+        uses: astral-sh/attest-action@feb3cb0c981e24ce823147a4d0027be06c8276d5 # v0.0.8
+        with:
+          paths: dist/eosa-*-py3-none-any.whl dist/eosa-*.tar.gz
       - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
         with:
           version: "0.12.5"
@@ -226,12 +247,19 @@ jobs:
           test "${#wheels[@]}" -eq 1
           test "${#sdists[@]}" -eq 1
           test "${wheels[0]%-py3-none-any.whl}" = "${sdists[0]%.tar.gz}"
-          uv publish --no-config --trusted-publishing always --check-url https://pypi.org/simple/ "${wheels[0]}" "${sdists[0]}"
+          # uv uploads an attestation only when it is named next to its file. A file
+          # without its attestation stops the step before any upload.
+          test -f "${wheels[0]}.publish.attestation"
+          test -f "${sdists[0]}.publish.attestation"
+          uv publish --no-config --trusted-publishing always --check-url https://pypi.org/simple/ \
+            "${wheels[0]}" "${wheels[0]}.publish.attestation" \
+            "${sdists[0]}" "${sdists[0]}.publish.attestation"
       - name: Require PyPI to serve the built eosa files
         id: verify
         run: uv run --no-project --python 3.12 python scripts/pypi_release.py verify --dist dist --project eosa
 
-  # The Release appears only after both packages are on PyPI with the built bytes.
+  # The Release appears only after both packages are on PyPI with the built bytes and an
+  # attestation for each file.
   release:
     needs: publish-eosa
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
@@ -241,7 +269,7 @@ jobs:
       contents: write
     outputs:
       url: ${{ steps.release.outputs.url }}
-      new_version: ${{ steps.verify.outputs.new_version || steps.goppi.outputs.new_version }}
+      new_version: ${{ steps.verify.outputs.new_version || steps.attestations.outputs.new_version || steps.goppi.outputs.new_version }}
       check: ${{ steps.release.outputs.check }}
       deleted: ${{ steps.release.outputs.deleted }}
     steps:
@@ -258,6 +286,9 @@ jobs:
       - name: Require PyPI to serve every built file
         id: verify
         run: uv run --no-project --python 3.12 python scripts/pypi_release.py verify --dist dist
+      - name: Require a PyPI attestation from this workflow for every built file
+        id: attestations
+        run: uv run --no-project --python 3.12 python scripts/pypi_release.py attestations --dist dist --repository "$GITHUB_REPOSITORY"
       - name: Require npm to serve the pinned Goppi tarball
         id: goppi
         run: |

@@ -9,6 +9,8 @@ a re-run would only repeat sets the step output `new_version=true`.
 from __future__ import annotations
 
 import argparse
+import base64
+import binascii
 import hashlib
 import json
 import os
@@ -30,6 +32,12 @@ PROJECTS = ("eosa-core", "eosa")
 FETCH_TIMEOUT = 60
 VERIFY_ATTEMPTS = 10
 VERIFY_DELAY_SECONDS = 30.0
+PYPI_INTEGRITY = "https://pypi.org/integrity"
+ATTESTATION_ATTEMPTS = 6
+ATTESTATION_DELAY_SECONDS = 10.0
+# The trusted publisher of each project: this repository, this workflow, this environment.
+PUBLISH_WORKFLOW = "publish.yml"
+PUBLISH_ENVIRONMENTS = {"eosa-core": "pypi", "eosa": "pypi-eosa"}
 
 Action = Literal["upload", "skip"]
 # Returns the body, or None when the URL answers 404; raises for any other failure.
@@ -182,6 +190,95 @@ def verify(
     # A file that has not appeared yet may still appear; other bytes stay other bytes.
     missing = [f"{name} is not on the registry" for name in sorted(set(local) - set(files))]
     if differing or missing:
+        raise ReleaseError(
+            f"{package.project} {package.version}: " + "; ".join(differing + missing),
+            new_version=bool(differing),
+        )
+
+
+def provenance_url(package: Package, archive: Archive) -> str:
+    return f"{PYPI_INTEGRITY}/{package.project}/{package.version}/{archive.name}/provenance"
+
+
+def _attests(attestation: dict[str, object], archive: Archive) -> bool:
+    """True when the attestation's statement names this file with the built SHA-256."""
+    envelope = cast(dict[str, object], attestation.get("envelope") or {})
+    try:
+        encoded = base64.b64decode(cast(str, envelope.get("statement", "")))
+        statement = cast(dict[str, object], json.loads(encoded))
+        subjects = cast(list[dict[str, object]], statement.get("subject") or [])
+        return any(
+            subject.get("name") == archive.name
+            and cast(dict[str, object], subject.get("digest") or {}).get("sha256") == archive.sha256
+            for subject in subjects
+        )
+    except (binascii.Error, ValueError, TypeError, AttributeError):
+        # Not base64, not JSON, or not the shape of an in-toto statement: no attestation.
+        return False
+
+
+def attestation_problem(
+    document: bytes, package: Package, archive: Archive, repository: str
+) -> str | None:
+    """Why the provenance does not attest this file from this workflow, or None if it does.
+
+    PyPI checks each attestation when it accepts the upload. This check requires that one of
+    them names the trusted publisher of the project and the built SHA-256 of the file.
+    """
+    parsed = cast(dict[str, object], json.loads(document))
+    publisher = {
+        "kind": "GitHub",
+        "repository": repository,
+        "workflow": PUBLISH_WORKFLOW,
+        "environment": PUBLISH_ENVIRONMENTS[package.project],
+    }
+    for bundle in cast(list[dict[str, object]], parsed.get("attestation_bundles") or []):
+        identity = cast(dict[str, object], bundle.get("publisher") or {})
+        if any(identity.get(key) != value for key, value in publisher.items()):
+            continue
+        attestations = cast(list[dict[str, object]], bundle.get("attestations") or [])
+        if any(_attests(attestation, archive) for attestation in attestations):
+            return None
+    return (
+        f"{archive.name} has no attestation from {repository} {PUBLISH_WORKFLOW} "
+        f"(environment {publisher['environment']}) for sha256 {archive.sha256}"
+    )
+
+
+def verify_attestations(
+    package: Package,
+    fetch: Fetch,
+    repository: str,
+    attempts: int = ATTESTATION_ATTEMPTS,
+    sleep: Callable[[float], None] = time.sleep,
+) -> None:
+    """Require a PEP 740 attestation on PyPI for each built file of `package`."""
+    documents: dict[str, bytes] = {}
+    for attempt in range(attempts):
+        for archive in package.archives:
+            if archive.name not in documents:
+                document = fetch(provenance_url(package, archive))
+                if document is not None:
+                    documents[archive.name] = document
+        if len(documents) == len(package.archives):
+            break
+        if attempt + 1 < attempts:
+            # The Integrity API can answer 404 for a moment after the upload.
+            sleep(ATTESTATION_DELAY_SECONDS)
+    differing = [
+        problem
+        for archive in package.archives
+        if archive.name in documents
+        if (problem := attestation_problem(documents[archive.name], package, archive, repository))
+    ]
+    missing = [
+        f"{archive.name} has no attestation on PyPI"
+        for archive in package.archives
+        if archive.name not in documents
+    ]
+    if differing or missing:
+        # PyPI keeps the attestations of an upload and adds none later. Only a missing answer
+        # can still change, so only that failure is worth a re-run.
         raise ReleaseError(
             f"{package.project} {package.version}: " + "; ".join(differing + missing),
             new_version=bool(differing),
@@ -563,6 +660,12 @@ def _verify(packages: tuple[Package, ...]) -> None:
         print(f"{package.project} {package.version}: registry files match the build")
 
 
+def _verify_attestations(packages: tuple[Package, ...], repository: str) -> None:
+    for package in packages:
+        verify_attestations(package, fetch_url, repository)
+        print(f"{package.project} {package.version}: every file has a PyPI attestation")
+
+
 def _run(args: argparse.Namespace) -> None:
     if args.command == "check-tag":
         print(check_tag(ROOT, args.tag))
@@ -583,15 +686,16 @@ def _run(args: argparse.Namespace) -> None:
         _plan(packages, args.preview)
     elif args.command == "verify":
         _verify(packages)
+    elif args.command == "attestations":
+        _verify_attestations(packages, args.repository)
     elif args.command == "release-plan":
         plan = release_plan(
             packages, args.releases.read_bytes(), args.tag, args.assets_dir, _deleted(args.deleted)
         )
         print(plan.to_json())
-    elif args.command == "hashes":
-        sys.stdout.write(expected_hashes(packages))
     else:
-        sys.stdout.write(release_notes(ROOT, packages))
+        hashes = args.command == "hashes"
+        sys.stdout.write(expected_hashes(packages) if hashes else release_notes(ROOT, packages))
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -612,6 +716,7 @@ def _parser() -> argparse.ArgumentParser:
     for name, text in (
         ("plan", "print upload or skip for each package; fail on differing registry files"),
         ("verify", "require PyPI to serve exactly the built files"),
+        ("attestations", "require a PyPI attestation from this workflow for each built file"),
         ("release-plan", "print how to bring the tag's GitHub Release to the built files"),
         ("notes", "print GitHub release notes for the built files"),
         ("hashes", "print the expected SHA-256 of each built file"),
@@ -622,6 +727,10 @@ def _parser() -> argparse.ArgumentParser:
         if name == "plan":
             command.add_argument(
                 "--preview", action="store_true", help="report a stop instead of failing"
+            )
+        if name == "attestations":
+            command.add_argument(
+                "--repository", required=True, help="owner/name of the trusted publisher"
             )
         if name == "release-plan":
             command.add_argument("--releases", type=Path, required=True)

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The publish workflow uploads each `eosa` and `eosa-core` file with a PEP 740 attestation. Each publish job signs its own files with its Trusted Publishing identity through `astral-sh/attest-action`. Before it publishes the GitHub Release, the workflow requires an attestation on PyPI for each file, from this repository, `publish.yml`, and the project environment. Earlier versions have no attestations because `uv publish` uploads only attestation files that already exist, and no step made them. See [SECURITY.md](SECURITY.md#verify-a-release-from-pypi) for how to verify a file.
+
 ## 0.0.5
 
 - Released on 2026-12-18. eosa and eosa-core 0.0.5 ship together. eosa requires eosa-core>=0.0.5,<0.0.6.
