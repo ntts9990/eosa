@@ -34,6 +34,12 @@ build ──▶ publish: eosa-core ──▶ publish-eosa: eosa ──▶ releas
   for the tag as a draft with the changelog section and a SHA-256 table, attaches
   the four archives, and makes it public once every attached file, downloaded
   back, has the built bytes.
+  The tag must already exist on GitHub. Uploads and publication use the draft's
+  release id from the create response, not a lookup by tag name. The list of
+  releases can omit a new draft for a few seconds, so the job reads it again up to
+  six times, 5 seconds apart. If the draft is still not listed, the job stops before
+  any upload. It waits the same way after the uploads, and does not publish a
+  Release that the list does not show.
   It is marked latest unless a Release of a higher version is already public. If
   any hash differs, no Release is published.
 
@@ -132,15 +138,25 @@ gh run rerun <run-id> --failed
   Release, draft or public, instead of creating a second one. It downloads every
   finished asset (`state` `uploaded`), trying each download a few times, and
   keeps it when the downloaded bytes equal the build and match GitHub's digest,
-  if GitHub reports one. It deletes an asset only when the Release's `draft` is
-  `true`, read again just before the deletion, and the asset is in a documented
+  if GitHub reports one. It deletes an asset only when the asset is in a documented
   unfinished state (`open` or `starter`); it then uploads what is missing and
-  publishes the Release. A finished asset with other bytes, one that cannot be
-  downloaded, an unknown or missing state, or an unfinished upload on a public
+  publishes the Release. It adds missing files only to a draft. Just before each
+  deletion and upload, it reads the Release's `draft` again. If the Release is
+  public, it does not write and the job stops; the summary names what this run
+  already uploaded. Just before the publication it reads `draft` again too, and
+  does not change a Release that is already public. GitHub has no conditional
+  write, so a Release made public between such a read and the write itself is
+  not detected. A Release that
+  is already public when the re-run starts is only checked by its bytes. If a
+  built file is missing from it, the job stops, uploads nothing, and lists the
+  missing file in its summary. A finished
+  asset with other bytes, one that cannot be downloaded, an unknown or missing state, or an unfinished upload on a public
   Release stops the job without deleting it. The release job's summary lists
   what to check and any unfinished draft uploads this run had already deleted,
   by name and id. Fix it by hand on the Release, then re-run the failed jobs
   within the 7-day artifact retention.
+  The re-run does not run `publish` or `publish-eosa` again, so nothing is
+  uploaded to PyPI.
 - **Goppi is not yet on npm.** Eosa PyPI files can already be public.
   Wait for the matching Goppi publication, then rerun only the failed `release` job.
   A missing public tarball is not a passing check.

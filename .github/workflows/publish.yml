@@ -275,6 +275,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
           DOWNLOAD_RETRY_SECONDS: "10"
+          LIST_RETRY_SECONDS: "5"
         run: |
           release=(uv run --no-project --python 3.12 python scripts/pypi_release.py)
           releases="$RUNNER_TEMP/releases.json"
@@ -283,6 +284,10 @@ jobs:
           # `id<TAB>name` of each asset this run deletes, for the summary if it later stops.
           deleted="$RUNNER_TEMP/deleted-assets.tsv"
           : > "$deleted"
+          stop() {
+            echo "$1" | tee -a "$GITHUB_STEP_SUMMARY" >&2
+            exit 1
+          }
           download() {
             # A just-uploaded asset can fail to download for a moment, so try a few times.
             for attempt in 1 2 3; do
@@ -306,37 +311,92 @@ jobs:
             "${release[@]}" release-plan --dist dist --tag "$RELEASE_TAG" --releases "$releases" \
               --assets-dir "$assets" --deleted "$deleted" > "$plan"
           }
+          # Plan again until the list of releases shows Release $id. The list can omit a new
+          # draft for a few seconds, and the byte check reads the Release's assets from it.
+          plan_listed() {
+            for attempt in 1 2 3 4 5 6; do
+              refresh_plan
+              if test "$(jq -r .release_id "$plan")" = "$id"; then return 0; fi
+              if test "$attempt" -lt 6; then sleep "$LIST_RETRY_SECONDS"; fi
+            done
+            stop "$1"
+          }
+          require_id() {
+            if ! [[ "$id" =~ ^[1-9][0-9]*$ ]]; then stop "$1"; fi
+          }
+          # Read just before each upload or deletion: a Release published since the last read
+          # gets no write, and the job stops. GitHub has no conditional write, so a Release
+          # published between this read and the write itself is not detected.
+          require_draft() {
+            if test "$(gh api "repos/$GITHUB_REPOSITORY/releases/$id" --jq .draft)" != true; then
+              echo "check=true" >> "$GITHUB_OUTPUT"
+              stop "$1"
+            fi
+          }
           refresh_plan
-          if test "$(jq -r .release_id "$plan")" = null; then
-            "${release[@]}" notes --dist dist > "$RUNNER_TEMP/notes.md"
-            gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
-              --title "eosa ${RELEASE_TAG#v}" --notes-file "$RUNNER_TEMP/notes.md"
-            refresh_plan
-          fi
           id="$(jq -r .release_id "$plan")"
-          # Only unfinished uploads on a draft are deleted, then uploaded again. The Release is
-          # read again first, and nothing is deleted unless it is still a draft.
+          if test "$id" = null; then
+            "${release[@]}" notes --dist dist > "$RUNNER_TEMP/notes.md"
+            # As `--verify-tag` did: the tag must exist, so creating the draft never makes a tag.
+            gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" --silent ||
+              stop "Tag $RELEASE_TAG is not on GitHub; no Release was created."
+            # Every later call names the draft by the id in this response, never by its tag.
+            id="$(jq -n --arg tag "$RELEASE_TAG" --arg name "eosa ${RELEASE_TAG#v}" \
+              --rawfile body "$RUNNER_TEMP/notes.md" \
+              '{tag_name: $tag, name: $name, body: $body, draft: true, prerelease: false}' |
+              gh api -X POST "repos/$GITHUB_REPOSITORY/releases" --input - --jq .id)"
+            require_id "GitHub returned no usable id ($id) for the new draft of $RELEASE_TAG; nothing was uploaded."
+            plan_listed "Draft $id for $RELEASE_TAG is not in the list of releases yet. Re-run the failed jobs; the re-run continues this draft."
+          fi
+          require_id "Release $RELEASE_TAG has no usable id ($id); nothing was changed."
+          # Uploads go to the Release with this id; no call looks the Release up by its tag.
+          current="$(gh api "repos/$GITHUB_REPOSITORY/releases/$id" --jq '"\(.draft) \(.upload_url | split("{")[0])"')"
+          upload_url="${current#* }"
+          # A Release that is public here gets no write: a built file missing from it stops the
+          # job, and one with other bytes stopped the plan. Missing files are added only to a
+          # draft, and its state is read again just before each write.
+          if test "${current%% *}" != true && test "$(jq '.delete + .upload | length' "$plan")" -gt 0; then
+            echo "check=true" >> "$GITHUB_OUTPUT"
+            {
+              printf '### What to check\n\nRelease %s is public, so this run changed nothing on it:\n' \
+                "$RELEASE_TAG"
+              jq -r '.upload[] | "- \(.): built file missing from the public Release"' "$plan"
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "Release $RELEASE_TAG is public and lacks built files; nothing was uploaded." >&2
+            exit 1
+          fi
+          # Only unfinished uploads on a draft are deleted, then uploaded again.
           jq -r '.delete[] | "\(.id)\t\(.name)"' "$plan" |
             while IFS=$'\t' read -r asset name; do
-              if test "$(gh api "repos/$GITHUB_REPOSITORY/releases/$id" --jq .draft)" != true; then
-                echo "Release $RELEASE_TAG is no longer a draft; $name (id $asset) was not deleted." |
-                  tee -a "$GITHUB_STEP_SUMMARY" >&2
-                exit 1
-              fi
+              require_draft "Release $RELEASE_TAG is no longer a draft; $name (id $asset) was not deleted."
               gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$asset"
               printf '%s\t%s\n' "$asset" "$name" >> "$deleted"
               # Written after every deletion, so a later stop still reports what was deleted.
               echo "deleted=$(wc -l < "$deleted" | tr -d ' ')" >> "$GITHUB_OUTPUT"
             done
+          uploaded="$RUNNER_TEMP/uploaded-assets.txt"
+          : > "$uploaded"
           jq -r '.upload[]' "$plan" | while IFS= read -r name; do
-            gh release upload "$RELEASE_TAG" "dist/$name" --repo "$GITHUB_REPOSITORY"
+            done_list="$(paste -sd ' ' "$uploaded")"
+            require_draft "Release $RELEASE_TAG is no longer a draft; $name was not uploaded. This run uploaded: ${done_list:-none}."
+            query="$(jq -rn --arg name "$name" '$name | @uri')"
+            gh api -X POST "$upload_url?name=$query" -H "Content-Type: application/octet-stream" \
+              --input "dist/$name" --silent
+            echo "$name" >> "$uploaded"
           done
-          # Publish only when every built file is attached with the built bytes.
-          refresh_plan
+          # Publish only when every built file is attached to this Release with the built bytes.
+          plan_listed "The list of releases does not show Release $id for $RELEASE_TAG; it was not published. Re-run the failed jobs."
           test "$(jq '.delete + .upload | length' "$plan")" -eq 0
-          # Stay below a published Release of a higher version when re-running an old tag.
-          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -F draft=false -F prerelease=false \
-            -f make_latest="$(jq -r .latest "$plan")" --jq .html_url > "$RUNNER_TEMP/url"
+          # Read just before the publication; see require_draft for what this read cannot see.
+          current="$(gh api "repos/$GITHUB_REPOSITORY/releases/$id" --jq '"\(.draft) \(.html_url)"')"
+          if test "${current%% *}" = true; then
+            # Stay below a published Release of a higher version when re-running an old tag.
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -F draft=false -F prerelease=false \
+              -f make_latest="$(jq -r .latest "$plan")" --jq .html_url > "$RUNNER_TEMP/url"
+          else
+            # Already public with every built file: checked by their bytes above, not changed.
+            echo "${current#* }" > "$RUNNER_TEMP/url"
+          fi
           echo "url=$(cat "$RUNNER_TEMP/url")" >> "$GITHUB_OUTPUT"
 
   # Every run ends with one result block: what each job did, the Release link, and,
