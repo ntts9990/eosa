@@ -45,6 +45,7 @@ from eosa.cli import (
     review_artifacts,
     review_pair,
     statistics_bounds,
+    statistics_ledger,
     statistics_paired,
     statistics_rare,
     statistics_select,
@@ -694,6 +695,31 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
             ),
         ),
         _standalone(statistics_select.main),
+    ),
+    CommandDescriptor(
+        "statistics-ledger",
+        "Record selected statistics results in a ledger, or synthesize one ledger.",
+        statistics_ledger.configure,
+        (
+            profile(
+                "assemble",
+                ("declaration", "result"),
+                (
+                    "statistics_selection_input.v1",
+                    "goppi_eosa.paired_binary_common_report.v1",
+                    "paired_missingness_bounds.v1",
+                    "rare_violation_upper.v1",
+                ),
+                ("statistics_ledger.v1",),
+            ),
+            profile(
+                "synthesis",
+                ("ledger",),
+                ("statistics_ledger.v1", "statistics_synthesis_policy.v1"),
+                ("statistics_synthesis.v1",),
+            ),
+        ),
+        _standalone(statistics_ledger.main),
     ),
     CommandDescriptor(
         "review-pair",
