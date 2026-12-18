@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tomllib
@@ -173,6 +174,8 @@ def test_publish_jobs_upload_each_file_with_its_attestation() -> None:
             step for step in job_steps if step.get("uses", "").startswith("astral-sh/setup-uv@")
         )
         assert job_steps.index(attest) < job_steps.index(setup_uv) < job_steps.index(plan)
+        # Pinned to a full commit SHA, never to a tag that can move.
+        assert re.fullmatch(r"astral-sh/attest-action@[0-9a-f]{40}", attest["uses"])
         assert attest["with"] == {
             "paths": f"dist/{dist_name}-*-py3-none-any.whl dist/{dist_name}-*.tar.gz"
         }

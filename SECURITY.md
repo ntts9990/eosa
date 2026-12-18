@@ -18,9 +18,10 @@ current, and review the limitations reported with each evidence result.
 
 Each `eosa` and `eosa-core` file on PyPI from version 0.0.6 has a
 [PEP 740](https://peps.python.org/pep-0740/) attestation. The attestation records
-which repository and workflow uploaded the file. PyPI makes it through Trusted
-Publishing; no stored token is used. Files of earlier versions can have no
-attestation.
+which repository and workflow uploaded the file. The publish workflow signs it with
+its Trusted Publishing identity; no stored token is used. PyPI checks it when it
+accepts the upload, then stores it and serves it with the file. Files of earlier
+versions can have no attestation.
 
 To see the attestation on the web, open the file list of the version on PyPI, for
 example `https://pypi.org/project/eosa/0.0.6/#files`. Select a file. Its
@@ -36,7 +37,7 @@ the SHA-256 of the file, and the repository that signed it:
 version=0.0.6
 for file in "eosa-$version-py3-none-any.whl" "eosa-$version.tar.gz" \
   "eosa_core-$version-py3-none-any.whl" "eosa_core-$version.tar.gz"; do
-  uvx pypi-attestations verify pypi --repository https://github.com/ntts9990/eosa "pypi:$file"
+  uvx pypi-attestations==0.0.32 verify pypi --repository https://github.com/ntts9990/eosa "pypi:$file"
 done
 ```
 

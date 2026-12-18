@@ -224,35 +224,35 @@ def attestation_problem(
 
     PyPI checks each attestation when it accepts the upload. This check requires that one of
     them names the trusted publisher of the project and the built SHA-256 of the file.
+    Raises ValueError when the document is not a provenance object in JSON.
     """
-    parsed = cast(dict[str, object], json.loads(document))
     publisher = {
         "kind": "GitHub",
         "repository": repository,
         "workflow": PUBLISH_WORKFLOW,
         "environment": PUBLISH_ENVIRONMENTS[package.project],
     }
-    for bundle in cast(list[dict[str, object]], parsed.get("attestation_bundles") or []):
-        identity = cast(dict[str, object], bundle.get("publisher") or {})
-        if any(identity.get(key) != value for key, value in publisher.items()):
-            continue
-        attestations = cast(list[dict[str, object]], bundle.get("attestations") or [])
-        if any(_attests(attestation, archive) for attestation in attestations):
-            return None
+    try:
+        parsed = cast(dict[str, object], json.loads(document))
+        for bundle in cast(list[dict[str, object]], parsed.get("attestation_bundles") or []):
+            identity = cast(dict[str, object], bundle.get("publisher") or {})
+            if any(identity.get(key) != value for key, value in publisher.items()):
+                continue
+            attestations = cast(list[dict[str, object]], bundle.get("attestations") or [])
+            if any(_attests(attestation, archive) for attestation in attestations):
+                return None
+    except (AttributeError, TypeError) as error:
+        raise ValueError("not a provenance object") from error
     return (
         f"{archive.name} has no attestation from {repository} {PUBLISH_WORKFLOW} "
         f"(environment {publisher['environment']}) for sha256 {archive.sha256}"
     )
 
 
-def verify_attestations(
-    package: Package,
-    fetch: Fetch,
-    repository: str,
-    attempts: int = ATTESTATION_ATTEMPTS,
-    sleep: Callable[[float], None] = time.sleep,
-) -> None:
-    """Require a PEP 740 attestation on PyPI for each built file of `package`."""
+def _provenances(
+    package: Package, fetch: Fetch, attempts: int, sleep: Callable[[float], None]
+) -> dict[str, bytes]:
+    """The provenance body of each file, by name; a file PyPI still answers 404 for is absent."""
     documents: dict[str, bytes] = {}
     for attempt in range(attempts):
         for archive in package.archives:
@@ -265,22 +265,38 @@ def verify_attestations(
         if attempt + 1 < attempts:
             # The Integrity API can answer 404 for a moment after the upload.
             sleep(ATTESTATION_DELAY_SECONDS)
-    differing = [
-        problem
-        for archive in package.archives
-        if archive.name in documents
-        if (problem := attestation_problem(documents[archive.name], package, archive, repository))
-    ]
-    missing = [
-        f"{archive.name} has no attestation on PyPI"
-        for archive in package.archives
-        if archive.name not in documents
-    ]
-    if differing or missing:
-        # PyPI keeps the attestations of an upload and adds none later. Only a missing answer
-        # can still change, so only that failure is worth a re-run.
+    return documents
+
+
+def verify_attestations(
+    package: Package,
+    fetch: Fetch,
+    repository: str,
+    attempts: int = ATTESTATION_ATTEMPTS,
+    sleep: Callable[[float], None] = time.sleep,
+) -> None:
+    """Require a PEP 740 attestation on PyPI for each built file of `package`."""
+    documents = _provenances(package, fetch, attempts, sleep)
+    differing: list[str] = []
+    unreadable: list[str] = []
+    missing: list[str] = []
+    for archive in package.archives:
+        if archive.name not in documents:
+            missing.append(f"{archive.name} has no attestation on PyPI")
+            continue
+        try:
+            problem = attestation_problem(documents[archive.name], package, archive, repository)
+        except ValueError:
+            # For example an HTML error page: like an outage, a re-run can read it again.
+            unreadable.append(f"{archive.name}: PyPI returned a provenance that is not readable")
+            continue
+        if problem is not None:
+            differing.append(problem)
+    if differing or unreadable or missing:
+        # PyPI keeps the attestations of an upload and adds none later. Only an unreadable or
+        # missing answer can still change, so only those failures are worth a re-run.
         raise ReleaseError(
-            f"{package.project} {package.version}: " + "; ".join(differing + missing),
+            f"{package.project} {package.version}: " + "; ".join(differing + unreadable + missing),
             new_version=bool(differing),
         )
 

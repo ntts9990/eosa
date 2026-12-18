@@ -526,6 +526,55 @@ def test_cli_checks_attestations_of_all_four_files(
     assert output.read_text() == "new_version=true\n"
 
 
+def test_attestation_check_reads_every_bundle(tmp_path: Path) -> None:
+    dist = _dist(tmp_path)
+    app = release.select_package(dist, "eosa")
+    wheel = app.archives[0]
+    # A bundle from another publisher comes first; the second bundle attests the file.
+    other = json.loads(_provenance(wheel.name, wheel.path.read_bytes(), workflow="other.yml"))
+    good = json.loads(_provenance(wheel.name, wheel.path.read_bytes()))
+    bundles = other["attestation_bundles"] + good["attestation_bundles"]
+    document = json.dumps({"version": 1, "attestation_bundles": bundles}).encode()
+    assert release.attestation_problem(document, app, wheel, REPOSITORY) is None
+
+
+def test_cli_reports_an_unreadable_provenance_or_an_outage_without_a_traceback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    dist = _dist(tmp_path)
+    output = tmp_path / "github-output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    app = release.select_package(dist, "eosa")
+    wheel_url = release.provenance_url(app, app.archives[0])
+    args = ["attestations", "--dist", str(dist), "--project", "eosa", "--repository", REPOSITORY]
+    # An HTML error page with status 200, or JSON that is not a provenance object.
+    for body in (b"<html>Service Unavailable</html>", b"[1]", b'{"attestation_bundles": [1]}'):
+        served = {**_attested(dist, "eosa"), wheel_url: body}
+        monkeypatch.setattr(release, "fetch_url", served.get)
+        assert release.main(args) == 1
+        error = capsys.readouterr().err
+        assert f"{app.archives[0].name}: PyPI returned a provenance that is not readable" in error
+        assert "Traceback" not in error
+    # A 5xx or a timeout from the Integrity API stops the job the same way.
+    failures: list[Exception] = [
+        urllib.error.HTTPError(wheel_url, 503, "unavailable", Message(), None),
+        urllib.error.URLError(TimeoutError("timed out")),
+    ]
+
+    def urlopen(*args: object, **kwargs: object) -> object:
+        raise failures.pop(0)
+
+    monkeypatch.undo()  # Back to the real fetch_url, which calls urlopen.
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    monkeypatch.setattr(release.urllib.request, "urlopen", urlopen)
+    for expected in ("HTTP Error 503", "timed out"):
+        assert release.main(args) == 1
+        error = capsys.readouterr().err
+        assert "pypi_release: cannot read" in error and expected in error
+    # A re-run can read the provenance again, so none of these asks for a new version.
+    assert not output.exists()
+
+
 def test_cli_reports_registry_outages_without_a_traceback(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

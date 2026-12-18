@@ -101,6 +101,13 @@ per project, so renaming either requires registering the publisher again.
    | `eosa-core` | `pypi` |
    | `eosa` | `pypi-eosa` |
 
+   Each trusted publisher must name its environment. PyPI writes the environment
+   of the publisher into each attestation, and the release check requires `pypi`
+   for `eosa-core` and `pypi-eosa` for `eosa`. A publisher without an environment
+   still lets the upload pass, but the release check then fails after the files
+   are public. Before each release tag, check both publishers in PyPI → Your
+   projects → Publishing.
+
 2. **GitHub environments** under Settings → Environments:
    - `pypi`: the maintainers who approve releases as required reviewers. This is
      the one approval per release.
@@ -175,10 +182,12 @@ gh run rerun <run-id> --failed
   The re-run does not run `publish` or `publish-eosa` again, so nothing is
   uploaded to PyPI.
 - **The attestation check failed.** The PyPI files are already public. If a file
-  has no attestation yet, re-run only the failed `release` job. If it still has
-  none, PyPI will not add one: an attestation can only come with the upload. If
-  an attestation names another repository, workflow, environment, or SHA-256, a
-  re-run fails the same way. In both cases, find the cause, fix it through a PR,
+  has no attestation yet, or PyPI gave an answer that the check cannot read,
+  re-run only the failed `release` job. If the file still has no attestation,
+  PyPI will not add one: an attestation can only come with the upload. If an
+  attestation names another repository, workflow, environment, or SHA-256, a
+  re-run fails the same way. A trusted publisher without an environment is one
+  cause; see the one-time setup. In both cases, find the cause, fix it through a PR,
   and release a new version. No GitHub Release is made for the version.
 - **Goppi is not yet on npm.** Eosa PyPI files can already be public.
   Wait for the matching Goppi publication, then rerun only the failed `release` job.
