@@ -159,7 +159,7 @@ selecting a view or interpreting a verifier label.
 
 | Goppi | eosa | Notes |
 | --- | --- | --- |
-| 0.0.5 | 0.0.5 | Released 2026-12-18. Goppi, `eosa`, and `eosa-core` use the same version. Error output on stderr uses `evidence_error.v2`, and `ingest` and `project` errors use `instrument_error.v2`. See the [changelog](../CHANGELOG.md#005). |
+| 0.0.5 | 0.0.5 | Released 2026-12-18. Goppi, `eosa`, and `eosa-core` use the same version. Adds `statistics-paired`, `statistics-bounds`, and `statistics-rare`; `eosa` now requires `scipy==1.18.1`. Accepts the `claude_code_2_1_341_native` runner profile. Error output on stderr uses `evidence_error.v2`, and `ingest` and `project` errors use `instrument_error.v2`. See the [changelog](../CHANGELOG.md#005). |
 | 0.0.4 | 0.0.4 | Adds `audit-authoring` for Goppi public evalset authoring exchanges. `eosa-core` 0.0.4 ships with `eosa` 0.0.4. |
 | 0.0.3 | 0.0.3 | First forward-compatibility baseline (maintainer decision, 2026-12-14); compatibility with and migration from earlier specifications and records (including 0.0.2 and Pi 1.5.0) are outside the guarantee. Adds `pi_1_8_0` / `native_pi_1_8_lifecycle.v1` trajectory review and record validation; `eosa-core` 0.0.3 ships with `eosa` 0.0.3. |
 | 0.0.2 | 0.0.2 | Historical paired release; outside the 0.0.3 forward-compatibility guarantee. |

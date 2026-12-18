@@ -26,7 +26,7 @@ of inferring support from the package version alone. Use help-based discovery
 with any installed version. Capability
 availability is not evidence that an arbitrary export satisfies a profile.
 
-The current checkout includes an optional client-started local stdio MCP command,
+eosa includes an optional client-started local stdio MCP command,
 `eosa-mcp`; `eosa-mcp --help` and `--version` print usage or the version and
 exit without serving. `eosa_capabilities` returns the same `capabilities.v1`
 result as `eosa capabilities --json`. For local common-result files,
@@ -242,10 +242,10 @@ implicitly a calibrated probability or a permission to merge.
 
 ## Review selected Goppi and Promptfoo artifacts
 
-The development checkout offers `review-artifacts` for an existing Goppi operator-answer exchange
+eosa 0.0.3 and later offer `review-artifacts` for an existing Goppi operator-answer exchange
 `assessment.json` and its `evidence_result.v1`, alongside a
 Promptfoo SummaryV3 eval output. Use `eosa review-artifacts --help` on the
-selected executable before calling it; published versions may lack this route.
+selected executable before calling it; versions before 0.0.3 lack this route.
 Every Promptfoo row must carry owner-authored `testCase.metadata.case_id` and
 `testCase.metadata.slot_kind` (`subject` or `control`) plus Boolean `success`.
 The subject/control roles are source declarations, not independently verified
@@ -557,9 +557,8 @@ score names, IDs and values; use the row index when those contents are unnecessa
 No custom query or producer execution is required.
 
 When the question is how supplied scores were **source-labeled**, select the
-capabilities-listed `--view score-source` on `audit-langfuse` **from the current
-checkout**. The
-current checkout's `langfuse_score_source_summary.v1` counts producer-declared
+capabilities-listed `--view score-source` on `audit-langfuse` (eosa 0.0.3 and
+later). Its `langfuse_score_source_summary.v1` counts producer-declared
 `API`, `ANNOTATION` and `EVAL` scores and reports missing, null or unfamiliar
 strings as unknown.
 The summary withholds score IDs, names, values, comments, metadata and optional
@@ -605,7 +604,7 @@ eosa records read-json --root /private/review-store --id langfuse.review-001 \
   --name analysis/accounting.json
 ```
 
-Only the current checkout can retain an explicitly requested private
+eosa 0.0.3 and later can retain an explicitly requested private
 `score-source` result: pass the same view to `records audit-langfuse` and read
 `analysis/score-source.json`.
 The analysis is aggregate-only, but the private record still retains both entire
@@ -1021,8 +1020,8 @@ bounded actions view:
 eosa audit-promptfoo results.json --view actions --json
 ```
 
-This view is in the current development checkout; use `capabilities --json` to
-check whether an installed package advertises it.
+eosa 0.0.3 and later include this view. Use `capabilities --json` to check
+whether an installed package advertises it.
 
 `promptfoo_accounting_actions.v1` retains the same selected-byte hash, counts,
 findings and limitations as the default accounting result. Its `next_actions`
@@ -1341,7 +1340,7 @@ aggregate-count counterexample, measured command cost, and unmeasured user value
 
 ## Optional common paired statistics
 
-The development checkout adds `statistics-paired` as a separate method.
+eosa 0.0.5 adds `statistics-paired` as a separate method.
 It follows the [fixed common policy](docs/contract/STATISTICS_COMMON_POLICY_V1.md).
 The old `pair-binary` policy and result keep their existing meaning.
 Use the synthetic files to inspect the new result:
@@ -1380,7 +1379,7 @@ and missing expected rows are refused. The output does not authenticate the
 original run. `human_review` remains `required`; `merge_authorized` stays false.
 The bounds and rare-violation results also set `execution_authorized` to false.
 
-Two separate Eosa commands use the same input boundary. `statistics-bounds`
+eosa 0.0.5 also adds two separate commands that use the same input boundary. `statistics-bounds`
 keeps each observed arm fixed and varies only unavailable binary arms.
 Its planned-cohort bounds are not confidence intervals:
 
@@ -1530,7 +1529,7 @@ The result sets `marginal_calculation.state` to `not_computed` with reason
 agent. Item correspondence stays `not_established`, and semantic comparability
 stays `unestablished`. These files do not establish a shared case or metric.
 
-This command is a CLI/Python result in the current checkout. The default
+This command is a CLI/Python result. The default
 `eosa-mcp` catalog still has its existing 22 tools; no comparison MCP tool
 is registered.
 
