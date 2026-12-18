@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- New pure functions for planned statistics. They do not add a command or a contract yet. `eosa.instrument.evidence.generalizability` estimates variance components for a balanced case-by-repeat table from expected mean squares. It supports a crossed design (`case_x_repeat`) and a nested design (`repeat_within_case`), and it gives the generalizability and dependability coefficients. `eosa.instrument.evidence.multiplicity.holm_adjust` applies the Holm adjustment to one planned family of p-values.
+- New synthetic reference fixtures in `fixtures/conformance/statistics-gtheory-v1`. They record R 4.5.2 ANOVA and lme4 2.0.1 REML variance components and `stats::p.adjust(method = "holm")` values. The tests compare the variance components with the lme4 values within an absolute tolerance of 1e-7, and the Holm values exactly. `scripts/statistics-gtheory-r-reference.R` makes the fixtures again. R and lme4 are not necessary to install or test eosa.
+
 ## 0.0.5
 
 - Released on 2026-12-18. eosa and eosa-core 0.0.5 ship together. eosa requires eosa-core>=0.0.5,<0.0.6.
