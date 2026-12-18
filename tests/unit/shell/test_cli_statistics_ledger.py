@@ -447,7 +447,7 @@ def _reason_enum(name: str) -> list[object]:
 
 def test_schema_method_reason_is_a_result_reason_or_result_not_supplied() -> None:
     schema = _synthesis_schema()
-    reason = schema["properties"]["methods"]["items"]["properties"]["result_reason"]
+    reason = schema["$defs"]["method_report"]["properties"]["result_reason"]
     expected = {
         *_reason_enum("goppi_eosa.paired_binary_common_result.v1.schema.json"),
         *_reason_enum("rare_violation_upper.v1.schema.json"),
@@ -458,3 +458,351 @@ def test_schema_method_reason_is_a_result_reason_or_result_not_supplied() -> Non
     assert all(_valid(validator, value) for value in expected)
     for value in ("approved_for_merge", "approve", "ok", ""):
         assert not _valid(validator, value)
+
+
+CASE_REPEAT_EXAMPLE = EXAMPLES / "case-repeat-input.json"
+RELIABILITY = "judge_reliability.case_repeat_gtheory.v1"
+PAIRED = "compare_versions.paired_common.v1"
+EXAMPLE_REPEATS = 3
+
+
+def _reliability_result(run: Runner, tmp_path: Path, source: Path = CASE_REPEAT_EXAMPLE) -> Path:
+    code, out, err = run(["statistics-ledger", "--case-repeat", str(source), "--json"])
+    assert (code, err) == (0, ""), err
+    report = cast(dict[str, Any], json.loads(out))
+    validate(
+        packaged_validator("statistics_case_repeat_reliability.v1"),
+        report,
+        EvidenceError,
+        "INVALID_INPUT",
+    )
+    path = tmp_path / "reliability.json"
+    path.write_text(out)
+    return path
+
+
+def _reliability_declaration(tmp_path: Path, runs: int = 3) -> Path:
+    document = json.loads(
+        _declaration(tmp_path, complete_cases=12, unavailable_slots=0).read_text()
+    )
+    document["goals"] = ["compare_versions", "violation_rate", "judge_reliability"]
+    document["counts"]["runs"] = runs
+    return _write(tmp_path / "reliability-declaration.json", document)
+
+
+def test_case_repeat_profile_writes_the_reliability_result(run: Runner, tmp_path: Path) -> None:
+    result = json.loads(_reliability_result(run, tmp_path).read_text())
+    raw = CASE_REPEAT_EXAMPLE.read_bytes()
+    assert result["source"]["identity"] == "sha256:" + hashlib.sha256(raw).hexdigest()
+    assert result["counts"] == {"cases": 12, "repeats": 3, "scores": 36}
+    assert result["design"] == "case_x_repeat"
+    assert [item["source"] for item in result["components"]] == ["case", "repeat", "residual"]
+    assert result["reliability"]["decision_repeats"] == EXAMPLE_REPEATS
+    assert run(["statistics-ledger", "--case-repeat", str(CASE_REPEAT_EXAMPLE), "--json"]) == run(
+        ["statistics-ledger", "--case-repeat", str(CASE_REPEAT_EXAMPLE), "--json"]
+    )
+
+
+@pytest.mark.parametrize(
+    "change,reason,code",
+    (
+        (
+            {"cases": [{"case_id": "a", "scores": [1, 0]}, {"case_id": "b", "scores": [1, 0, 1]}]},
+            "UNBALANCED_DESIGN",
+            "INVALID_INPUT",
+        ),
+        (
+            {"cases": [{"case_id": "a", "scores": [1, 0]}, {"case_id": "a", "scores": [1, 1]}]},
+            "DUPLICATE_CASE_ID",
+            "INVALID_INPUT",
+        ),
+        (
+            {"cases": [{"case_id": "a", "scores": [1, 0]}, {"case_id": "b", "scores": [1, "1"]}]},
+            "SCHEMA_VALIDATION_FAILED",
+            "INVALID_INPUT",
+        ),
+        ({"rows": []}, "SCHEMA_VALIDATION_FAILED", "INVALID_INPUT"),
+    ),
+)
+def test_invalid_case_repeat_input_is_refused(
+    run: Runner, tmp_path: Path, change: dict[str, Any], reason: str, code: str
+) -> None:
+    document = json.loads(CASE_REPEAT_EXAMPLE.read_text()) | change
+    source = _write(tmp_path / "scores.json", document)
+    status, out, err = run(["statistics-ledger", "--case-repeat", str(source), "--json"])
+    assert (status, out) == (ERROR_EXIT, "")
+    error = json.loads(err)
+    assert (error["reason"], error["code"]) == (reason, code)
+
+
+@pytest.mark.parametrize("extra", (["--result", "x.json"], ["--policy", "x.json"]))
+def test_case_repeat_mode_takes_no_result_or_policy(run: Runner, extra: list[str]) -> None:
+    status, _, err = run(
+        ["statistics-ledger", "--case-repeat", str(CASE_REPEAT_EXAMPLE), *extra, "--json"]
+    )
+    assert status == ERROR_EXIT and json.loads(err)["code"] == "USAGE_ERROR"
+
+
+def test_ledger_records_reliability_next_to_paired_results(run: Runner, tmp_path: Path) -> None:
+    results = _results(run, tmp_path, _regressed_input(tmp_path), "regressed")
+    reliability = _reliability_result(run, tmp_path)
+    ledger_path = _ledger(
+        run, tmp_path, _reliability_declaration(tmp_path), [*results, reliability]
+    )
+    ledger = json.loads(ledger_path.read_text())
+    rules = [entry["rule"] for entry in ledger["entries"]]
+    assert rules == [
+        PAIRED,
+        "compare_versions.missingness_bounds.v1",
+        "violation_rate.rare_upper.v1",
+        RELIABILITY,
+    ]
+    entry = ledger["entries"][-1]
+    assert entry["command"] == "statistics-ledger"
+    assert entry["randomness"] == {"kind": "none", "seed": None}
+    assert entry["input_identity"] == json.loads(reliability.read_text())["source"]["identity"]
+    assert entry["input_identity"] != ledger["input_identity"]
+    assert ledger["input_identity"] == ledger["entries"][0]["input_identity"]
+
+    report = _synthesis(run, ledger_path, _policy(tmp_path, 0.1, 0))
+    assert report["conclusion"] == "reject"
+    assert report["goals"][-1] == {
+        "goal": "judge_reliability",
+        "criterion": None,
+        "finding": "no_criterion",
+        "codes": ["NO_HARM_CRITERION"],
+    }
+    row = report["methods"][-1]
+    assert (row["rule"], row["estimand"], row["result_state"]) == (
+        RELIABILITY,
+        "case_repeat_variance_components",
+        "measured",
+    )
+    assert row["values"]["repeats"] == EXAMPLE_REPEATS
+    assert row["values"]["negative_components"] == []
+
+
+def test_reliability_without_a_result_stays_not_measured(run: Runner, tmp_path: Path) -> None:
+    results = _results(run, tmp_path, _regressed_input(tmp_path), "regressed")
+    ledger_path = _ledger(run, tmp_path, _reliability_declaration(tmp_path), results)
+    report = _synthesis(run, ledger_path, _policy(tmp_path, 0.1, 0))
+    assert report["methods"][-1]["ledger_state"] == "not_measured"
+    assert report["methods"][-1]["result_reason"] == "result_not_supplied"
+
+
+def test_reliability_with_other_repeat_counts_is_refused(run: Runner, tmp_path: Path) -> None:
+    reliability = _reliability_result(run, tmp_path)
+    status, out, err = run(
+        [
+            "statistics-ledger",
+            "--declaration",
+            str(_reliability_declaration(tmp_path, runs=4)),
+            "--result",
+            str(reliability),
+            "--json",
+        ]
+    )
+    assert (status, out) == (ERROR_EXIT, "")
+    assert json.loads(err)["reason"] == "DECLARATION_COUNTS_MISMATCH"
+
+
+def _choice_ledger(run: Runner, tmp_path: Path, name: str, source: Path) -> Path:
+    folder = tmp_path / name
+    folder.mkdir()
+    results = _results(run, folder, source, name)
+    declaration = _declaration(folder, complete_cases=12, unavailable_slots=0)
+    return _ledger(run, folder, declaration, results)
+
+
+def _good_input(tmp_path: Path) -> Path:
+    return _write(
+        tmp_path / "good-input.json",
+        json.loads((FIXTURES / "common-12-v1.json").read_text())["input"],
+    )
+
+
+def _multiverse_policy(
+    tmp_path: Path,
+    choices: list[str],
+    family: list[dict[str, str]] | None = None,
+    limit: int | None = None,
+) -> Path:
+    document = json.loads(_policy(tmp_path, 0.1, limit).read_text())
+    document["multiverse"] = {"primary": choices[0], "choices": choices}
+    document["test_family"] = family
+    return _write(tmp_path / "multiverse-policy.json", document)
+
+
+def _multiverse(run: Runner, ledgers: list[Path], policy: Path) -> tuple[int, str, str]:
+    argv = ["statistics-ledger"]
+    for ledger in ledgers:
+        argv += ["--ledger", str(ledger)]
+    return run([*argv, "--policy", str(policy), "--json"])
+
+
+def test_harm_in_every_choice_rejects(run: Runner, tmp_path: Path) -> None:
+    regressed = _regressed_input(tmp_path)
+    ledgers = [_choice_ledger(run, tmp_path, name, regressed) for name in ("first", "second")]
+    policy = _multiverse_policy(tmp_path, ["complete_case", "infra_as_failure"], limit=0)
+    code, out, err = _multiverse(run, ledgers, policy)
+    assert (code, err) == (0, ""), err
+    report = json.loads(out)
+    validate(packaged_validator("statistics_synthesis.v1"), report, EvidenceError, "INVALID_INPUT")
+    assert report["conclusion"] == "reject"
+    assert report["multiverse"]["stable"] is True
+    assert [row["choice"] for row in report["multiverse"]["choices"]] == [
+        "complete_case",
+        "infra_as_failure",
+    ]
+    assert report["policy"]["multiverse"] == {
+        "primary": "complete_case",
+        "choices": ["complete_case", "infra_as_failure"],
+    }
+
+
+def test_a_conclusion_that_changes_with_the_choice_needs_review(
+    run: Runner, tmp_path: Path
+) -> None:
+    ledgers = [
+        _choice_ledger(run, tmp_path, "regressed", _regressed_input(tmp_path)),
+        _choice_ledger(run, tmp_path, "good", _good_input(tmp_path)),
+    ]
+    policy = _multiverse_policy(tmp_path, ["complete_case", "held_out"])
+    code, out, err = _multiverse(run, ledgers, policy)
+    assert (code, err) == (0, ""), err
+    report = json.loads(out)
+    validate(packaged_validator("statistics_synthesis.v1"), report, EvidenceError, "INVALID_INPUT")
+    assert report["conclusion"] == "needs_human_review"
+    assert "MULTIVERSE_UNSTABLE" in report["reasons"]
+    assert report["reasons"][-1] == "HUMAN_DECISION_REQUIRED"
+    assert not set(report["reasons"]) & {
+        "HARM_PAIRED_DIFFERENCE_BELOW_MARGIN",
+        "HARM_VIOLATIONS_ABOVE_LIMIT",
+    }
+    assert report["goals"][0]["finding"] == "undetermined"
+    assert report["goals"][0]["codes"][-1] == "MULTIVERSE_UNSTABLE"
+    assert report["multiverse"]["stable"] is False
+    findings = [row["goals"][0]["finding"] for row in report["multiverse"]["choices"]]
+    assert findings == ["harm_established", "no_harm_found"]
+    swapped = _multiverse(run, list(reversed(ledgers)), policy)
+    assert json.loads(swapped[1])["conclusion"] == "needs_human_review"
+
+
+def test_holm_family_reports_adjusted_p_values(run: Runner, tmp_path: Path) -> None:
+    ledgers = [
+        _choice_ledger(run, tmp_path, "regressed", _regressed_input(tmp_path)),
+        _choice_ledger(run, tmp_path, "good", _good_input(tmp_path)),
+    ]
+    family = [
+        {"choice": "complete_case", "rule": PAIRED},
+        {"choice": "held_out", "rule": PAIRED},
+    ]
+    policy = _multiverse_policy(tmp_path, ["complete_case", "held_out"], family)
+    code, out, err = _multiverse(run, ledgers, policy)
+    assert (code, err) == (0, ""), err
+    report = json.loads(out)
+    raw = [
+        json.loads(path.read_text())["entries"][0]["result"]["result"]["test"]["p_value"]
+        for path in ledgers
+    ]
+    multiplicity = report["multiplicity"]
+    assert multiplicity["method"] == "holm_step_down"
+    assert multiplicity["family_size"] == len(raw)
+    assert [member["p_value"] for member in multiplicity["members"]] == raw
+    expected = sorted(raw)
+    adjusted = [min(1.0, 2 * expected[0]), min(1.0, max(2 * expected[0], expected[1]))]
+    by_raw = dict(zip(expected, adjusted, strict=True))
+    assert [member["adjusted_p_value"] for member in multiplicity["members"]] == [
+        by_raw[value] for value in raw
+    ]
+    assert report["conclusion"] == "needs_human_review"
+
+
+def test_a_family_test_without_a_p_value_counts_as_one(run: Runner, tmp_path: Path) -> None:
+    regressed = _regressed_input(tmp_path)
+    first = _choice_ledger(run, tmp_path, "first", regressed)
+    folder = tmp_path / "empty"
+    folder.mkdir()
+    second = _ledger(run, folder, _declaration(folder, complete_cases=12, unavailable_slots=0), [])
+    family = [
+        {"choice": "complete_case", "rule": PAIRED},
+        {"choice": "held_out", "rule": PAIRED},
+    ]
+    code, out, err = _multiverse(
+        run, [first, second], _multiverse_policy(tmp_path, ["complete_case", "held_out"], family)
+    )
+    assert (code, err) == (0, ""), err
+    members = json.loads(out)["multiplicity"]["members"]
+    assert members[1]["p_value"] is None
+    assert members[1]["counted_p_value"] == 1.0
+    assert members[1]["adjusted_p_value"] == 1.0
+
+
+def test_single_ledger_report_has_no_multiverse_or_family(run: Runner, tmp_path: Path) -> None:
+    ledger = _choice_ledger(run, tmp_path, "only", _regressed_input(tmp_path))
+    report = _synthesis(run, ledger, _policy(tmp_path, 0.1, 0))
+    assert report["multiverse"] is None and report["multiplicity"] is None
+    assert report["policy"]["multiverse"] is None and report["policy"]["test_family"] is None
+
+
+@pytest.mark.parametrize(
+    "case,reason",
+    (
+        ("fewer-ledgers", "MULTIVERSE_CHOICES_MISMATCH"),
+        ("no-multiverse", "MULTIVERSE_CHOICES_MISMATCH"),
+        ("other-goals", "MULTIVERSE_GOALS_MISMATCH"),
+    ),
+)
+def test_ledgers_that_do_not_match_the_choices_are_refused(
+    run: Runner, tmp_path: Path, case: str, reason: str
+) -> None:
+    regressed = _regressed_input(tmp_path)
+    first = _choice_ledger(run, tmp_path, "first", regressed)
+    ledgers = [first, _choice_ledger(run, tmp_path, "second", regressed)]
+    policy = _multiverse_policy(tmp_path, ["complete_case", "held_out"])
+    if case == "fewer-ledgers":
+        ledgers = [first]
+    elif case == "no-multiverse":
+        policy = _policy(tmp_path, 0.1, 0)
+    else:
+        folder = tmp_path / "other"
+        folder.mkdir()
+        document = json.loads(
+            _declaration(folder, complete_cases=12, unavailable_slots=0).read_text()
+        )
+        document["goals"] = ["compare_versions"]
+        declaration = _write(folder / "declaration.json", document)
+        ledgers[1] = _ledger(run, folder, declaration, _results(run, folder, regressed, "o")[:2])
+    status, out, err = _multiverse(run, ledgers, policy)
+    assert (status, out) == (ERROR_EXIT, "")
+    error = json.loads(err)
+    assert (error["reason"], error["code"]) == (reason, "INPUT_BINDING_MISMATCH")
+
+
+@pytest.mark.parametrize(
+    "change",
+    (
+        {"multiverse": {"primary": "other", "choices": ["a", "b"]}},
+        {"multiverse": {"primary": "a", "choices": ["a"]}},
+        {"multiverse": {"primary": "a", "choices": ["a", "a"]}},
+        {"test_family": [{"choice": "missing", "rule": PAIRED}]},
+        {"test_family": []},
+    ),
+)
+def test_invalid_multiverse_policy_is_refused(
+    run: Runner, tmp_path: Path, change: dict[str, Any]
+) -> None:
+    ledger = _choice_ledger(run, tmp_path, "only", _regressed_input(tmp_path))
+    document = json.loads(_policy(tmp_path, 0.1, 0).read_text()) | change
+    status, out, err = run(
+        [
+            "statistics-ledger",
+            "--ledger",
+            str(ledger),
+            "--policy",
+            str(_write(tmp_path / "bad-policy.json", document)),
+            "--json",
+        ]
+    )
+    assert (status, out) == (ERROR_EXIT, "")
+    assert json.loads(err)["reason"] in {"SCHEMA_VALIDATION_FAILED", "INVALID_SYNTHESIS_POLICY"}

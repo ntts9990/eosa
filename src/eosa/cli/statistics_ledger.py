@@ -10,6 +10,16 @@ from eosa.cli.evidence import EvidenceError, ReportOutput, run_cli, usage_error
 from eosa.cli.local_json import validate
 from eosa.cli.statistics_paired import common_input_error, decoded_object
 from eosa.cli.statistics_select import read_declaration
+from eosa.instrument.evidence.case_repeat_reliability import (
+    INPUT_SCHEMA as CASE_REPEAT_INPUT_SCHEMA,
+)
+from eosa.instrument.evidence.case_repeat_reliability import (
+    RESULT_SCHEMA as CASE_REPEAT_RESULT_SCHEMA,
+)
+from eosa.instrument.evidence.case_repeat_reliability import (
+    CaseRepeatInputError,
+    evaluate_case_repeat,
+)
 from eosa.instrument.evidence.statistics_selection import (
     INPUT_SCHEMA,
     SelectionInputError,
@@ -29,7 +39,7 @@ from eosa.instrument.evidence.statistics_synthesis import (
     build_ledger,
     check_ledger,
     parse_policy,
-    synthesize,
+    synthesize_choices,
 )
 from eosa.instrument.ingest.schema import packaged_validator
 
@@ -37,17 +47,22 @@ RESULT_MAX_BYTES = 1_048_576
 LEDGER_MAX_BYTES = 4_194_304
 POLICY_MAX_BYTES = 16 * 1024
 MAX_RESULTS = 8
+MAX_LEDGERS = 8
+CASE_REPEAT_MAX_BYTES = 16 * 1_048_576
 
 
 def configure(parser: argparse.ArgumentParser) -> None:
     parser.description = (
         "With --declaration and --result, record selected statistics results in one ledger. "
-        "With --ledger, write the deterministic synthesis of that ledger. "
+        "With --ledger, write the deterministic synthesis of that ledger; repeat --ledger "
+        "once for each multiverse choice in the policy, in policy order. "
+        "With --case-repeat, compute the case-by-repeat reliability result. "
         "The conclusion is reject or needs_human_review; nothing is approved."
     )
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--declaration", type=Path, metavar="FILE")
-    source.add_argument("--ledger", type=Path, metavar="FILE")
+    source.add_argument("--ledger", type=Path, action="append", metavar="FILE")
+    source.add_argument("--case-repeat", type=Path, metavar="FILE")
     parser.add_argument("--result", type=Path, action="append", default=[], metavar="FILE")
     parser.add_argument("--policy", type=Path, metavar="FILE")
     parser.add_argument("--json", action="store_true")
@@ -93,27 +108,23 @@ def _assemble(args: argparse.Namespace) -> dict[str, object]:
         raise _ledger_error(exc, "/result") from exc
 
 
-def _synthesis(args: argparse.Namespace) -> dict[str, object]:
-    if cast(list[Path], args.result):
-        raise usage_error()
-    ledger, identity = decoded_object(
-        cast(Path, args.ledger), location="/ledger", maximum=LEDGER_MAX_BYTES
-    )
-    validate(packaged_validator(LEDGER_SCHEMA), ledger, EvidenceError, "INVALID_INPUT", "/ledger")
+def _checked_ledger(path: Path, location: str) -> tuple[dict[str, object], str]:
+    ledger, identity = decoded_object(path, location=location, maximum=LEDGER_MAX_BYTES)
+    validate(packaged_validator(LEDGER_SCHEMA), ledger, EvidenceError, "INVALID_INPUT", location)
     declared = cast(dict[str, object], ledger["declaration"])
     validate(
         packaged_validator(INPUT_SCHEMA),
         declared["document"],
         EvidenceError,
         "INVALID_INPUT",
-        "/ledger",
+        location,
     )
     validate(
         packaged_validator(SELECTION_SCHEMA),
         ledger["selection"],
         EvidenceError,
         "INVALID_INPUT",
-        "/ledger",
+        location,
     )
     for entry in cast(list[dict[str, object]], ledger["entries"]):
         if entry["state"] == "recorded":
@@ -123,16 +134,27 @@ def _synthesis(args: argparse.Namespace) -> dict[str, object]:
                 entry["result"],
                 EvidenceError,
                 "INVALID_INPUT",
-                "/ledger",
+                location,
             )
     try:
         declaration = parse_declaration(declared["document"])
     except SelectionInputError as exc:
-        raise common_input_error(exc.code, "/ledger") from exc
+        raise common_input_error(exc.code, location) from exc
     try:
         check_ledger(ledger, declaration)
     except StatisticsLedgerError as exc:
-        raise _ledger_error(exc, "/ledger") from exc
+        raise _ledger_error(exc, location) from exc
+    return ledger, identity
+
+
+def _synthesis(args: argparse.Namespace) -> dict[str, object]:
+    paths = cast(list[Path], args.ledger)
+    if cast(list[Path], args.result) or len(paths) > MAX_LEDGERS:
+        raise usage_error()
+    ledgers = [
+        _checked_ledger(path, "/ledger" if len(paths) == 1 else f"/ledger/{index}")
+        for index, path in enumerate(paths)
+    ]
     policy = None
     if args.policy is not None:
         document, policy_sha = decoded_object(
@@ -145,11 +167,46 @@ def _synthesis(args: argparse.Namespace) -> dict[str, object]:
             policy = parse_policy(document, policy_sha)
         except StatisticsLedgerError as exc:
             raise _ledger_error(exc, "/policy") from exc
-    return synthesize(ledger, identity, policy)
+    try:
+        return synthesize_choices(ledgers, policy)
+    except StatisticsLedgerError as exc:
+        raise _ledger_error(exc, "/ledger") from exc
+
+
+def _case_repeat(args: argparse.Namespace) -> dict[str, object]:
+    if cast(list[Path], args.result) or args.policy is not None:
+        raise usage_error()
+    document, identity = decoded_object(
+        cast(Path, args.case_repeat), location="/input", maximum=CASE_REPEAT_MAX_BYTES
+    )
+    validate(
+        packaged_validator(CASE_REPEAT_INPUT_SCHEMA),
+        document,
+        EvidenceError,
+        "INVALID_INPUT",
+        "/input",
+    )
+    try:
+        return evaluate_case_repeat(document, identity)
+    except CaseRepeatInputError as exc:
+        code = "INPUT_LIMIT_EXCEEDED" if exc.code == "TOO_MANY_SCORES" else "INVALID_INPUT"
+        raise common_input_error(exc.code, "/input", code=code) from exc
 
 
 def produce(args: argparse.Namespace) -> dict[str, object]:
-    return _assemble(args) if args.declaration is not None else _synthesis(args)
+    if args.declaration is not None:
+        return _assemble(args)
+    if args.case_repeat is not None:
+        return _case_repeat(args)
+    return _synthesis(args)
+
+
+def _output_schema(args: argparse.Namespace) -> str:
+    if args.declaration is not None:
+        return LEDGER_SCHEMA
+    if args.case_repeat is not None:
+        return CASE_REPEAT_RESULT_SCHEMA
+    return SYNTHESIS_SCHEMA
 
 
 def main(argv: list[str]) -> int:
@@ -159,7 +216,7 @@ def main(argv: list[str]) -> int:
         configure,
         produce,
         ReportOutput(
-            lambda args: LEDGER_SCHEMA if args.declaration is not None else SYNTHESIS_SCHEMA,
+            _output_schema,
             LEDGER_MAX_BYTES,
         ),
     )

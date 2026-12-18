@@ -130,7 +130,9 @@
                       "NO_PLANNED_INVENTORY",
                       "UNIT_OF_ANALYSIS_MISMATCH",
                       "NOT_INDEPENDENT_UNITS",
-                      "INSUFFICIENT_PAIRS"
+                      "INSUFFICIENT_PAIRS",
+                      "INSUFFICIENT_RUNS",
+                      "INSUFFICIENT_CASES"
                     ]
                   },
                   "uniqueItems": true
@@ -144,7 +146,7 @@
     },
     "next_actions": {
       "type": "array",
-      "maxItems": 6,
+      "maxItems": 8,
       "items": {
         "enum": [
           "RUN_SELECTED_METHODS",
@@ -152,6 +154,8 @@
           "USE_CASE_PRIMARY_REPEAT_UNIT",
           "REVIEW_UNIT_INDEPENDENCE",
           "COLLECT_MORE_COMPLETE_PAIRS",
+          "COLLECT_MORE_CASES",
+          "COLLECT_MORE_RUNS",
           "REVIEW_WITHOUT_REGISTERED_METHOD"
         ]
       },
@@ -205,28 +209,32 @@
           "enum": [
             "compare_versions.paired_common.v1",
             "compare_versions.missingness_bounds.v1",
-            "violation_rate.rare_upper.v1"
+            "violation_rate.rare_upper.v1",
+            "judge_reliability.case_repeat_gtheory.v1"
           ]
         },
         "method": {
           "enum": [
             "paired_case_mean_percentile_sign_flip.v1",
             "planned_paired_binary_identification_bounds.v1",
-            "clopper_pearson_one_sided_upper.v1"
+            "clopper_pearson_one_sided_upper.v1",
+            "balanced_case_repeat_expected_mean_squares.v1"
           ]
         },
         "command": {
           "enum": [
             "statistics-paired",
             "statistics-bounds",
-            "statistics-rare"
+            "statistics-rare",
+            "statistics-ledger"
           ]
         },
         "result_schema": {
           "enum": [
             "goppi_eosa.paired_binary_common_report.v1",
             "paired_missingness_bounds.v1",
-            "rare_violation_upper.v1"
+            "rare_violation_upper.v1",
+            "statistics_case_repeat_reliability.v1"
           ]
         }
       }

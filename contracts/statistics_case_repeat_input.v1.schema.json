@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eosa:contract:statistics_case_repeat_input.v1",
+  "title": "statistics_case_repeat_input.v1",
+  "description": "One score for each case and repeat of one arm, for a balanced case-by-repeat reliability analysis. Every case has the same number of repeats. The design and the number of decision repeats are analysis choices; declare them before results exist. The scores are an operator claim.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "design",
+    "decision_repeats",
+    "cases"
+  ],
+  "properties": {
+    "schema": {
+      "const": "statistics_case_repeat_input.v1"
+    },
+    "design": {
+      "enum": [
+        "case_x_repeat",
+        "repeat_within_case"
+      ]
+    },
+    "decision_repeats": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000000
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 10000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "case_id",
+          "scores"
+        ],
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "scores": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 1000,
+            "items": {
+              "type": "number",
+              "minimum": -1e+100,
+              "maximum": 1e+100
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -66,9 +66,12 @@ The result also gives the table digest. A change to a rule, check, code, or next
 | `compare_versions.paired_common.v1` | `compare_versions` | `statistics-paired` | binary, two paired arms, planned inventory, case unit, independent units, two or more complete pairs |
 | `compare_versions.missingness_bounds.v1` | `compare_versions` | `statistics-bounds` | binary, two paired arms, planned inventory, case unit |
 | `violation_rate.rare_upper.v1` | `violation_rate` | `statistics-rare` | binary, two paired arms, planned inventory, case unit, independent units |
+| `judge_reliability.case_repeat_gtheory.v1` | `judge_reliability` | `statistics-ledger` (option `--case-repeat`) | binary or continuous score, planned inventory, independent units, two or more runs, 12 or more planned cases |
 
 The rare-violation command reads the same paired input as the other two commands.
 Thus its rule also needs two paired arms.
+The case-by-repeat rule reads a separate score table for one arm. Thus it does not need two paired arms or the case unit.
+It needs a balanced table. The declaration cannot state this, so the command refuses an unbalanced table with `UNBALANCED_DESIGN`.
 
 | Check | Refusal code | Next action |
 | --- | --- | --- |
@@ -78,6 +81,9 @@ Thus its rule also needs two paired arms.
 | case unit | `UNIT_OF_ANALYSIS_MISMATCH` | `USE_CASE_PRIMARY_REPEAT_UNIT` |
 | independent units | `NOT_INDEPENDENT_UNITS` | `REVIEW_UNIT_INDEPENDENCE` |
 | two or more complete pairs | `INSUFFICIENT_PAIRS` | `COLLECT_MORE_COMPLETE_PAIRS` |
+| binary or continuous score | `MEASUREMENT_TYPE_MISMATCH` | `REVIEW_WITHOUT_REGISTERED_METHOD` |
+| two or more runs (`runs` is 2 or more) | `INSUFFICIENT_RUNS` | `COLLECT_MORE_RUNS` |
+| 12 or more planned cases | `INSUFFICIENT_CASES` | `COLLECT_MORE_CASES` |
 
 A refused method lists every failed check in table order.
 A goal with no registered rule gets `goal_refusal: NO_REGISTERED_METHOD` and next action `REVIEW_WITHOUT_REGISTERED_METHOD`.

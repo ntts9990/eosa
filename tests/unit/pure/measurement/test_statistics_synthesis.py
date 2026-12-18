@@ -152,6 +152,56 @@ def test_invalid_policy_is_refused(document: dict[str, object]) -> None:
         parse_policy(document, "sha256:" + "0" * 64)
 
 
+POLICY_BASE: dict[str, object] = {
+    "schema": "statistics_synthesis_policy.v1",
+    "compare_versions": {"harm_margin": 0.1},
+    "violation_rate": None,
+}
+PAIRED_RULE = "compare_versions.paired_common.v1"
+
+
+@pytest.mark.parametrize(
+    "change",
+    (
+        {"multiverse": {"primary": "c", "choices": ["a", "b"]}},
+        {"multiverse": {"primary": "a", "choices": ["a", "a"]}},
+        {"multiverse": {"primary": "a", "choices": "ab"}},
+        {"multiverse": {"primary": 1, "choices": ["a", "b"]}},
+        {"test_family": []},
+        {"test_family": [{"choice": "a", "rule": PAIRED_RULE}]},
+        {"test_family": [{"choice": "primary", "rule": "violation_rate.rare_upper.v1"}]},
+        {
+            "test_family": [
+                {"choice": "primary", "rule": PAIRED_RULE},
+                {"choice": "primary", "rule": PAIRED_RULE},
+            ]
+        },
+    ),
+)
+def test_invalid_multiverse_or_family_is_refused(change: dict[str, object]) -> None:
+    with pytest.raises(StatisticsLedgerError) as caught:
+        parse_policy(POLICY_BASE | change, "sha256:" + "0" * 64)
+    assert caught.value.code == "INVALID_SYNTHESIS_POLICY"
+
+
+def test_policy_without_multiverse_has_the_one_choice_primary() -> None:
+    policy = parse_policy(
+        POLICY_BASE | {"test_family": [{"choice": "primary", "rule": PAIRED_RULE}]},
+        "sha256:" + "0" * 64,
+    )
+    assert (policy.primary, policy.choices, policy.multiverse_declared) == (
+        "primary",
+        ("primary",),
+        False,
+    )
+    assert policy.test_family == (("primary", PAIRED_RULE),)
+
+
+def test_multiverse_unstable_is_a_review_reason_only() -> None:
+    assert "MULTIVERSE_UNSTABLE" in REVIEW_REASONS
+    assert "MULTIVERSE_UNSTABLE" not in REJECT_REASONS
+
+
 def test_synthesis_module_imports_no_provider_or_network_package() -> None:
     path = ROOT / "src/eosa/instrument/evidence/statistics_synthesis.py"
     imported: set[str] = set()

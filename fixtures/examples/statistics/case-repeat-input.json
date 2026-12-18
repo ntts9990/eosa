@@ -1,0 +1,19 @@
+{
+  "schema": "statistics_case_repeat_input.v1",
+  "design": "case_x_repeat",
+  "decision_repeats": 3,
+  "cases": [
+    {"case_id": "case-01", "scores": [0, 1, 0]},
+    {"case_id": "case-02", "scores": [1, 1, 0]},
+    {"case_id": "case-03", "scores": [0, 1, 0]},
+    {"case_id": "case-04", "scores": [0, 0, 0]},
+    {"case_id": "case-05", "scores": [0, 0, 0]},
+    {"case_id": "case-06", "scores": [1, 0, 0]},
+    {"case_id": "case-07", "scores": [0, 0, 0]},
+    {"case_id": "case-08", "scores": [1, 0, 0]},
+    {"case_id": "case-09", "scores": [1, 1, 1]},
+    {"case_id": "case-10", "scores": [1, 0, 0]},
+    {"case_id": "case-11", "scores": [1, 1, 1]},
+    {"case_id": "case-12", "scores": [1, 1, 0]}
+  ]
+}

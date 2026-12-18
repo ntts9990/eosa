@@ -698,7 +698,7 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
     ),
     CommandDescriptor(
         "statistics-ledger",
-        "Record selected statistics results in a ledger, or synthesize one ledger.",
+        "Record statistics results, synthesize ledgers, or compute case-repeat reliability.",
         statistics_ledger.configure,
         (
             profile(
@@ -709,6 +709,7 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                     "goppi_eosa.paired_binary_common_report.v1",
                     "paired_missingness_bounds.v1",
                     "rare_violation_upper.v1",
+                    "statistics_case_repeat_reliability.v1",
                 ),
                 ("statistics_ledger.v1",),
             ),
@@ -717,6 +718,18 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 ("ledger",),
                 ("statistics_ledger.v1", "statistics_synthesis_policy.v1"),
                 ("statistics_synthesis.v1",),
+            ),
+            profile(
+                "multiverse-synthesis",
+                ("ledger", "policy"),
+                ("statistics_ledger.v1", "statistics_synthesis_policy.v1"),
+                ("statistics_synthesis.v1",),
+            ),
+            profile(
+                "case-repeat-reliability",
+                ("case_repeat",),
+                ("statistics_case_repeat_input.v1",),
+                ("statistics_case_repeat_reliability.v1",),
             ),
         ),
         _standalone(statistics_ledger.main),
