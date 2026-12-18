@@ -5,46 +5,170 @@
   "description": "Shape-only declaration for statistics method selection. It names analysis goals, the measurement kind, the design structure, and sample counts. It holds no outcome values, effects, intervals, or test results.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema", "goals", "measurement", "structure", "counts"],
+  "required": [
+    "schema",
+    "goals",
+    "measurement",
+    "structure",
+    "counts"
+  ],
   "properties": {
-    "schema": {"const": "statistics_selection_input.v1"},
+    "schema": {
+      "const": "statistics_selection_input.v1"
+    },
     "goals": {
-      "type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true,
-      "items": {"enum": ["compare_versions", "violation_rate", "judge_reliability", "dimension_structure", "case_difficulty", "adjusted_effect", "judge_validity", "review_routing"]}
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "enum": [
+          "compare_versions",
+          "violation_rate",
+          "judge_reliability",
+          "dimension_structure",
+          "case_difficulty",
+          "adjusted_effect",
+          "judge_validity",
+          "review_routing"
+        ]
+      },
+      "uniqueItems": true
     },
     "measurement": {
-      "type": "object", "additionalProperties": false,
-      "required": ["kind", "levels"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "levels"
+      ],
       "properties": {
-        "kind": {"enum": ["binary", "ordinal", "continuous", "cost_time"]},
-        "levels": {"oneOf": [{"type": "null"}, {"type": "integer", "minimum": 2, "maximum": 100}]}
+        "kind": {
+          "enum": [
+            "binary",
+            "ordinal",
+            "continuous",
+            "cost_time"
+          ]
+        },
+        "levels": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 100
+            }
+          ]
+        }
       },
-      "if": {"properties": {"kind": {"const": "ordinal"}}},
-      "then": {"properties": {"levels": {"type": "integer"}}},
-      "else": {"properties": {"levels": {"type": "null"}}}
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "ordinal"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "levels": {
+            "type": "integer"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "levels": {
+            "type": "null"
+          }
+        }
+      }
     },
     "structure": {
-      "type": "object", "additionalProperties": false,
-      "required": ["arms", "pairing", "unit_of_analysis", "independent_units", "planned_inventory"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "arms",
+        "pairing",
+        "unit_of_analysis",
+        "independent_units",
+        "planned_inventory"
+      ],
       "properties": {
-        "arms": {"type": "integer", "minimum": 1, "maximum": 64},
-        "pairing": {"enum": ["paired_by_case", "unpaired"]},
-        "unit_of_analysis": {"enum": ["case", "repeat"]},
-        "independent_units": {"type": "boolean"},
-        "planned_inventory": {"type": "boolean"}
+        "arms": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        },
+        "pairing": {
+          "enum": [
+            "paired_by_case",
+            "unpaired"
+          ]
+        },
+        "unit_of_analysis": {
+          "enum": [
+            "case",
+            "repeat"
+          ]
+        },
+        "independent_units": {
+          "type": "boolean"
+        },
+        "planned_inventory": {
+          "type": "boolean"
+        }
       }
     },
     "counts": {
-      "type": "object", "additionalProperties": false,
-      "required": ["planned_cases", "complete_cases", "unavailable_slots", "runs", "judges", "dimensions", "agent_configs"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "planned_cases",
+        "complete_cases",
+        "unavailable_slots",
+        "runs",
+        "judges",
+        "dimensions",
+        "agent_configs"
+      ],
       "properties": {
-        "planned_cases": {"type": "integer", "minimum": 1, "maximum": 10000},
-        "complete_cases": {"type": "integer", "minimum": 0, "maximum": 10000},
-        "unavailable_slots": {"type": "integer", "minimum": 0, "maximum": 640000},
-        "runs": {"type": "integer", "minimum": 1, "maximum": 10000},
-        "judges": {"type": "integer", "minimum": 1, "maximum": 10000},
-        "dimensions": {"type": "integer", "minimum": 1, "maximum": 10000},
-        "agent_configs": {"type": "integer", "minimum": 1, "maximum": 10000}
+        "planned_cases": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "complete_cases": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "unavailable_slots": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 640000
+        },
+        "runs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "judges": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "dimensions": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "agent_configs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        }
       }
     }
   }
