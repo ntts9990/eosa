@@ -4,6 +4,8 @@
 
 - New command: `statistics-select` selects statistics methods from a shape-only declaration before any result exists. The declaration names goals, the measurement kind, the design structure, and sample counts. The command refuses a declaration that contains result values. The decision table registers only `statistics-paired`, `statistics-bounds`, and `statistics-rare`. Other goals get the refusal code `NO_REGISTERED_METHOD`. See [statistics method selection v1](docs/contract/STATISTICS_SELECTION_V1.md).
 - New contracts: `statistics_selection_input.v1` and `statistics_selection.v1`.
+- New command: `statistics-ledger` records the results of the selected methods in one ledger and writes a deterministic synthesis from that ledger. Each ledger entry keeps the result of `statistics-paired`, `statistics-bounds`, or `statistics-rare` unchanged, with its input identity, method version, and randomness. The synthesis conclusion is `reject` or `needs_human_review`; the contract has no approval value. `needs_human_review` always includes `HUMAN_DECISION_REQUIRED`. The existing statistics commands keep their output. See [statistics ledger and synthesis v1](docs/contract/STATISTICS_LEDGER_V1.md).
+- New contracts: `statistics_ledger.v1`, `statistics_synthesis_policy.v1`, and `statistics_synthesis.v1`.
 
 ## 0.0.5
 

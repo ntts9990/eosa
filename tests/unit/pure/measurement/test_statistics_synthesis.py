@@ -1,0 +1,140 @@
+"""Conclusion rule boundaries for the statistics synthesis."""
+
+from __future__ import annotations
+
+import ast
+import sys
+from pathlib import Path
+
+import pytest
+from _repo_paths import repo_root
+
+from eosa.instrument.evidence.statistics_synthesis import (
+    REJECT_REASONS,
+    REVIEW_REASONS,
+    MethodView,
+    StatisticsLedgerError,
+    compare_versions_finding,
+    parse_policy,
+    violation_rate_finding,
+)
+
+ROOT = repo_root(Path(__file__).resolve())
+MARGIN = 0.1
+NO_CODES: list[str] = []
+HARM = ("harm_established", ["HARM_PAIRED_DIFFERENCE_BELOW_MARGIN"])
+CROSSES = ("undetermined", ["INTERVAL_CROSSES_MARGIN"])
+FLIP = ("undetermined", ["MISSINGNESS_CAN_FLIP"])
+
+
+def _paired(low: float, high: float) -> MethodView:
+    return MethodView("recorded", "measured", None, {"interval_low": low, "interval_high": high})
+
+
+def _bounds(lower: float, upper: float) -> MethodView:
+    return MethodView("recorded", "bounded", None, {"lower": lower, "upper": upper})
+
+
+def _rare(observed: int, worst: int, *, reason: str | None = None) -> MethodView:
+    values: dict[str, object] = {"observed_violations": observed, "worst_case_violations": worst}
+    return MethodView("recorded", "measured", reason, values)
+
+
+def test_no_rule_can_produce_an_approval() -> None:
+    codes = REJECT_REASONS + REVIEW_REASONS
+    assert not any("APPROV" in code or "ACCEPT" in code or "PASS" in code for code in codes)
+
+
+@pytest.mark.parametrize(
+    "paired,bounds,expected",
+    (
+        (_paired(-0.5, -0.2), _bounds(-0.4, -0.3), HARM),
+        # The interval must lie strictly below -margin.
+        (_paired(-0.5, -MARGIN), _bounds(-0.4, -0.3), CROSSES),
+        (_paired(-0.5, 0.2), _bounds(-0.4, -0.3), CROSSES),
+        # The best case for missing outcomes must also show harm.
+        (_paired(-0.5, -0.2), _bounds(-0.4, -MARGIN), FLIP),
+        (_paired(-0.05, 0.3), _bounds(-0.2, 0.3), FLIP),
+        (_paired(-0.05, 0.3), _bounds(0.0, 0.2), ("no_harm_found", NO_CODES)),
+        (_paired(-0.5, -0.2), None, ("undetermined", ["METHOD_NOT_MEASURED"])),
+        (
+            _paired(-0.5, -0.2),
+            MethodView("refused", None, None, None),
+            ("undetermined", ["PRECONDITION_FAILED"]),
+        ),
+        (
+            MethodView("recorded", "not_measured", "fixed_sample_unasserted", None),
+            _bounds(-0.4, -0.3),
+            ("undetermined", ["PRECONDITION_FAILED"]),
+        ),
+        (
+            MethodView("recorded", "not_measured", "primary_unavailable", None),
+            _bounds(0.0, 0.2),
+            ("undetermined", ["METHOD_NOT_MEASURED"]),
+        ),
+    ),
+)
+def test_compare_versions_rule(
+    paired: MethodView, bounds: MethodView | None, expected: tuple[str, list[str]]
+) -> None:
+    assert compare_versions_finding(MARGIN, paired, bounds) == expected
+
+
+def test_compare_versions_without_margin_registers_no_criterion() -> None:
+    assert compare_versions_finding(None, _paired(-1, -1), _bounds(-1, -1)) == (
+        "no_criterion",
+        ["NO_HARM_CRITERION"],
+    )
+
+
+@pytest.mark.parametrize(
+    "rare,expected",
+    (
+        (_rare(1, 1), ("harm_established", ["HARM_VIOLATIONS_ABOVE_LIMIT"])),
+        (_rare(0, 0), ("no_harm_found", NO_CODES)),
+        (_rare(0, 2), ("undetermined", ["MISSINGNESS_CAN_FLIP"])),
+        (
+            _rare(3, 3, reason="independent_units_unasserted"),
+            ("undetermined", ["PRECONDITION_FAILED"]),
+        ),
+        (
+            _rare(1, 2, reason="unavailable_opportunities"),
+            ("harm_established", ["HARM_VIOLATIONS_ABOVE_LIMIT"]),
+        ),
+        (None, ("undetermined", ["METHOD_NOT_MEASURED"])),
+    ),
+)
+def test_violation_rate_rule(rare: MethodView | None, expected: tuple[str, list[str]]) -> None:
+    assert violation_rate_finding(0, rare) == expected
+
+
+@pytest.mark.parametrize(
+    "document",
+    (
+        {"schema": "other", "compare_versions": None, "violation_rate": None},
+        {
+            "schema": "statistics_synthesis_policy.v1",
+            "compare_versions": {"harm_margin": 1},
+            "violation_rate": None,
+        },
+        {
+            "schema": "statistics_synthesis_policy.v1",
+            "compare_versions": None,
+            "violation_rate": {"max_violations": -1},
+        },
+    ),
+)
+def test_invalid_policy_is_refused(document: dict[str, object]) -> None:
+    with pytest.raises(StatisticsLedgerError):
+        parse_policy(document, "sha256:" + "0" * 64)
+
+
+def test_synthesis_module_imports_no_provider_or_network_package() -> None:
+    path = ROOT / "src/eosa/instrument/evidence/statistics_synthesis.py"
+    imported: set[str] = set()
+    for node in ast.walk(ast.parse(path.read_text())):
+        if isinstance(node, ast.Import):
+            imported.update(alias.name.split(".")[0] for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module is not None:
+            imported.add(node.module.split(".")[0])
+    assert imported - set(sys.stdlib_module_names) == {"eosa", "eosa_core"}
