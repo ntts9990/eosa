@@ -42,7 +42,10 @@ def test_example_declaration_selects_registered_methods(
     assert report["state"] == "methods_selected"
     selected = [method["command"] for goal in report["goals"] for method in goal["selected"]]
     assert selected == ["statistics-paired", "statistics-bounds", "statistics-rare"]
-    assert report["goals"][-1]["goal_refusal"] == "NO_REGISTERED_METHOD"
+    reliability = report["goals"][-1]
+    assert reliability["goal"] == "judge_reliability"
+    assert reliability["goal_refusal"] is None
+    assert reliability["refused"][0]["codes"] == ["INSUFFICIENT_RUNS"]
 
 
 def test_example_declaration_meets_the_input_contract() -> None:

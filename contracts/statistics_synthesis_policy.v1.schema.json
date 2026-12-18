@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:eosa:contract:statistics_synthesis_policy.v1",
   "title": "statistics_synthesis_policy.v1",
-  "description": "Harm criteria for the statistics synthesis. Register them before results exist. A null block registers no criterion for that goal.",
+  "description": "Harm criteria, multiverse choices, and the Holm test family for the statistics synthesis. Register them before results exist. A null block registers no criterion for that goal. Without a multiverse block, the one ledger is the choice primary.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -55,6 +55,62 @@
           }
         }
       ]
+    },
+    "multiverse": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "primary",
+        "choices"
+      ],
+      "properties": {
+        "primary": {
+          "$ref": "#/$defs/choice_id"
+        },
+        "choices": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "$ref": "#/$defs/choice_id"
+          },
+          "maxItems": 8,
+          "uniqueItems": true
+        }
+      }
+    },
+    "test_family": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "choice",
+          "rule"
+        ],
+        "properties": {
+          "choice": {
+            "$ref": "#/$defs/choice_id"
+          },
+          "rule": {
+            "const": "compare_versions.paired_common.v1"
+          }
+        }
+      },
+      "maxItems": 16,
+      "uniqueItems": true
+    }
+  },
+  "$defs": {
+    "choice_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,31}(?![\\s\\S])"
     }
   }
 }

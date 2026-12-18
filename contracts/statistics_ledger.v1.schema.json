@@ -55,7 +55,8 @@
         {
           "$ref": "#/$defs/digest"
         }
-      ]
+      ],
+      "description": "The input identity that the paired-input results (statistics-paired, statistics-bounds, statistics-rare) share, or null when the ledger has none. A case-by-repeat entry keeps its own input identity."
     },
     "entries": {
       "type": "array",
@@ -120,34 +121,39 @@
           "enum": [
             "compare_versions.paired_common.v1",
             "compare_versions.missingness_bounds.v1",
-            "violation_rate.rare_upper.v1"
+            "violation_rate.rare_upper.v1",
+            "judge_reliability.case_repeat_gtheory.v1"
           ]
         },
         "goal": {
           "enum": [
             "compare_versions",
-            "violation_rate"
+            "violation_rate",
+            "judge_reliability"
           ]
         },
         "method": {
           "enum": [
             "paired_case_mean_percentile_sign_flip.v1",
             "planned_paired_binary_identification_bounds.v1",
-            "clopper_pearson_one_sided_upper.v1"
+            "clopper_pearson_one_sided_upper.v1",
+            "balanced_case_repeat_expected_mean_squares.v1"
           ]
         },
         "command": {
           "enum": [
             "statistics-paired",
             "statistics-bounds",
-            "statistics-rare"
+            "statistics-rare",
+            "statistics-ledger"
           ]
         },
         "result_schema": {
           "enum": [
             "goppi_eosa.paired_binary_common_report.v1",
             "paired_missingness_bounds.v1",
-            "rare_violation_upper.v1"
+            "rare_violation_upper.v1",
+            "statistics_case_repeat_reliability.v1"
           ]
         },
         "randomness": {

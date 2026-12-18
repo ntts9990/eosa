@@ -36,6 +36,8 @@ MAX_COUNT: Final = 10_000
 MIN_LEVELS: Final = 2
 MAX_LEVELS: Final = 100
 MIN_COMPLETE_PAIRS: Final = 2
+MIN_RELIABILITY_CASES: Final = 12
+MIN_RUNS: Final = 2
 
 # Keys that carry outcomes or computed statistics in eosa inputs and results.
 # The declaration schema is closed, so any other key is also refused; these keys
@@ -129,6 +131,17 @@ CHECKS: Final = (
         "INSUFFICIENT_PAIRS",
         lambda d: d.complete_cases >= MIN_COMPLETE_PAIRS,
     ),
+    Check(
+        "score_measurement",
+        "MEASUREMENT_TYPE_MISMATCH",
+        lambda d: d.measurement in ("binary", "continuous"),
+    ),
+    Check("two_runs", "INSUFFICIENT_RUNS", lambda d: d.runs >= MIN_RUNS),
+    Check(
+        "twelve_planned_cases",
+        "INSUFFICIENT_CASES",
+        lambda d: d.planned_cases >= MIN_RELIABILITY_CASES,
+    ),
 )
 _CHECK_BY_NAME: Final = {check.name: check for check in CHECKS}
 
@@ -170,6 +183,20 @@ RULES: Final = (
             "independent_units",
         ),
     ),
+    Rule(
+        "judge_reliability.case_repeat_gtheory.v1",
+        "judge_reliability",
+        "balanced_case_repeat_expected_mean_squares.v1",
+        "statistics-ledger",
+        "statistics_case_repeat_reliability.v1",
+        (
+            "score_measurement",
+            "planned_inventory",
+            "independent_units",
+            "two_runs",
+            "twelve_planned_cases",
+        ),
+    ),
 )
 
 # One fixed next action per refusal code. Order follows NEXT_ACTIONS.
@@ -180,6 +207,8 @@ _NEXT_ACTION_BY_CODE: Final = {
     "UNIT_OF_ANALYSIS_MISMATCH": "USE_CASE_PRIMARY_REPEAT_UNIT",
     "NOT_INDEPENDENT_UNITS": "REVIEW_UNIT_INDEPENDENCE",
     "INSUFFICIENT_PAIRS": "COLLECT_MORE_COMPLETE_PAIRS",
+    "INSUFFICIENT_RUNS": "COLLECT_MORE_RUNS",
+    "INSUFFICIENT_CASES": "COLLECT_MORE_CASES",
     "NO_REGISTERED_METHOD": "REVIEW_WITHOUT_REGISTERED_METHOD",
 }
 NEXT_ACTIONS: Final = (
@@ -188,6 +217,8 @@ NEXT_ACTIONS: Final = (
     "USE_CASE_PRIMARY_REPEAT_UNIT",
     "REVIEW_UNIT_INDEPENDENCE",
     "COLLECT_MORE_COMPLETE_PAIRS",
+    "COLLECT_MORE_CASES",
+    "COLLECT_MORE_RUNS",
     "REVIEW_WITHOUT_REGISTERED_METHOD",
 )
 LIMITATIONS: Final = (

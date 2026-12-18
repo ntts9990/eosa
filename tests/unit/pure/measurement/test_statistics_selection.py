@@ -23,10 +23,11 @@ from eosa.instrument.evidence.statistics_selection import (
 ROOT = repo_root(Path(__file__).resolve())
 IDENTITY = "sha256:" + "0" * 64
 # A changed rule, check, code, or next action must change this pin and the contract docs.
-PINNED_TABLE_DIGEST = "sha256:29c25260bc391f802e11af0fa96b6b3fc5f2c0eab0af22c3c0b93f0c7b657406"
+PINNED_TABLE_DIGEST = "sha256:c3ec0bf6d2e995b06359451b0ca22b5cd3e64bb5a113db2a35cb17c8aa30ac86"
 PAIRED = "compare_versions.paired_common.v1"
 BOUNDS = "compare_versions.missingness_bounds.v1"
 RARE = "violation_rate.rare_upper.v1"
+RELIABILITY = "judge_reliability.case_repeat_gtheory.v1"
 
 
 def _declaration(**changes: Any) -> dict[str, Any]:
@@ -82,6 +83,7 @@ def test_only_existing_eosa_methods_are_registered() -> None:
         (PAIRED, "statistics-paired"),
         (BOUNDS, "statistics-bounds"),
         (RARE, "statistics-rare"),
+        (RELIABILITY, "statistics-ledger"),
     ]
 
 
@@ -165,7 +167,70 @@ def test_refusal_lists_every_failed_check_in_table_order() -> None:
     ]
 
 
-UNREGISTERED_GOALS = [goal for goal in GOALS if goal not in {"compare_versions", "violation_rate"}]
+UNREGISTERED_GOALS = [
+    goal
+    for goal in GOALS
+    if goal not in {"compare_versions", "violation_rate", "judge_reliability"}
+]
+
+
+def _reliability(**changes: Any) -> list[str] | None:
+    return _outcome(_declaration(goals=["judge_reliability"], **changes))[RELIABILITY]
+
+
+@pytest.mark.parametrize("kind", ("binary", "continuous"))
+def test_case_repeat_reliability_is_selected_for_repeated_scores(kind: str) -> None:
+    assert _reliability(measurement__kind=kind) is None
+    assert _reliability(counts__runs=2, counts__planned_cases=12) is None
+
+
+@pytest.mark.parametrize(
+    ("changes", "codes"),
+    (
+        ({"counts__runs": 1}, ["INSUFFICIENT_RUNS"]),
+        (
+            {
+                "counts__planned_cases": 11,
+                "counts__complete_cases": 11,
+                "counts__unavailable_slots": 0,
+            },
+            ["INSUFFICIENT_CASES"],
+        ),
+        ({"measurement__kind": "cost_time"}, ["MEASUREMENT_TYPE_MISMATCH"]),
+        (
+            {"measurement__kind": "ordinal", "measurement__levels": 5},
+            ["MEASUREMENT_TYPE_MISMATCH"],
+        ),
+        ({"structure__planned_inventory": False}, ["NO_PLANNED_INVENTORY"]),
+        ({"structure__independent_units": False}, ["NOT_INDEPENDENT_UNITS"]),
+        (
+            {"counts__runs": 1, "structure__independent_units": False},
+            ["NOT_INDEPENDENT_UNITS", "INSUFFICIENT_RUNS"],
+        ),
+    ),
+)
+def test_case_repeat_reliability_refusals(changes: dict[str, Any], codes: list[str]) -> None:
+    assert _reliability(**changes) == codes
+
+
+def test_case_repeat_reliability_does_not_need_two_paired_arms() -> None:
+    assert (
+        _reliability(
+            structure__arms=1,
+            structure__pairing="unpaired",
+            structure__unit_of_analysis="repeat",
+            counts__complete_cases=12,
+            counts__unavailable_slots=0,
+        )
+        is None
+    )
+
+
+def test_reliability_refusal_codes_have_their_next_actions() -> None:
+    report = select_methods(
+        parse_declaration(_declaration(goals=["judge_reliability"], counts__runs=1)), IDENTITY
+    )
+    assert report["next_actions"] == ["COLLECT_MORE_RUNS"]
 
 
 @pytest.mark.parametrize("goal", UNREGISTERED_GOALS)

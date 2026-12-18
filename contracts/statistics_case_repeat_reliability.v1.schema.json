@@ -1,0 +1,340 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eosa:contract:statistics_case_repeat_reliability.v1",
+  "title": "statistics_case_repeat_reliability.v1",
+  "description": "Variance components of a balanced case-by-repeat score table from expected mean squares, and the generalizability (relative) and dependability (absolute) coefficients for the declared number of decision repeats. Component estimates keep negative values; the coefficients count a negative estimate as zero. A coefficient is null when its denominator is zero. The result has no harm criterion and grants no approval.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "method",
+    "source",
+    "state",
+    "design",
+    "counts",
+    "grand_mean",
+    "mean_squares",
+    "components",
+    "negative_components",
+    "reliability",
+    "limitations"
+  ],
+  "properties": {
+    "schema": {
+      "const": "statistics_case_repeat_reliability.v1"
+    },
+    "method": {
+      "const": "balanced_case_repeat_expected_mean_squares.v1"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "identity",
+        "identity_scope"
+      ],
+      "properties": {
+        "kind": {
+          "const": "operator_supplied"
+        },
+        "identity": {
+          "$ref": "#/$defs/digest"
+        },
+        "identity_scope": {
+          "const": "input_file_bytes"
+        }
+      }
+    },
+    "state": {
+      "const": "measured"
+    },
+    "design": {
+      "enum": [
+        "case_x_repeat",
+        "repeat_within_case"
+      ]
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cases",
+        "repeats",
+        "scores"
+      ],
+      "properties": {
+        "cases": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 10000
+        },
+        "repeats": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 1000
+        },
+        "scores": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 1000000
+        }
+      }
+    },
+    "grand_mean": {
+      "type": "number"
+    },
+    "mean_squares": {
+      "description": "One row per source in design order: case, repeat, residual for case_x_repeat; case, residual for repeat_within_case.",
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 3,
+      "items": {
+        "$ref": "#/$defs/mean_square"
+      }
+    },
+    "components": {
+      "description": "One estimate per source in design order: case, repeat, residual for case_x_repeat; case, residual for repeat_within_case.",
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 3,
+      "items": {
+        "$ref": "#/$defs/component"
+      }
+    },
+    "negative_components": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "case",
+          "repeat"
+        ]
+      },
+      "maxItems": 2,
+      "uniqueItems": true
+    },
+    "reliability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "decision_repeats",
+        "relative",
+        "absolute"
+      ],
+      "properties": {
+        "decision_repeats": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "relative": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          ]
+        },
+        "absolute": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          ]
+        }
+      }
+    },
+    "limitations": {
+      "const": [
+        "input_is_operator_claim",
+        "anova_estimates_can_be_negative",
+        "repeats_are_exchangeable_draws",
+        "no_harm_criterion"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "design": {
+            "const": "repeat_within_case"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "mean_squares": {
+            "minItems": 2,
+            "maxItems": 2,
+            "prefixItems": [
+              {
+                "properties": {
+                  "source": {
+                    "const": "case"
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "source": {
+                    "const": "residual"
+                  }
+                }
+              }
+            ]
+          },
+          "components": {
+            "minItems": 2,
+            "maxItems": 2,
+            "prefixItems": [
+              {
+                "properties": {
+                  "source": {
+                    "const": "case"
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "source": {
+                    "const": "residual"
+                  }
+                }
+              }
+            ]
+          },
+          "negative_components": {
+            "items": {
+              "const": "case"
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "mean_squares": {
+            "minItems": 3,
+            "maxItems": 3,
+            "prefixItems": [
+              {
+                "properties": {
+                  "source": {
+                    "const": "case"
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "source": {
+                    "const": "repeat"
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "source": {
+                    "const": "residual"
+                  }
+                }
+              }
+            ]
+          },
+          "components": {
+            "minItems": 3,
+            "maxItems": 3,
+            "prefixItems": [
+              {
+                "properties": {
+                  "source": {
+                    "const": "case"
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "source": {
+                    "const": "repeat"
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "source": {
+                    "const": "residual"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+    },
+    "mean_square": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "df",
+        "sum_of_squares",
+        "mean_square"
+      ],
+      "properties": {
+        "source": {
+          "enum": [
+            "case",
+            "repeat",
+            "residual"
+          ]
+        },
+        "df": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sum_of_squares": {
+          "type": "number",
+          "minimum": 0
+        },
+        "mean_square": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "component": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "estimate"
+      ],
+      "properties": {
+        "source": {
+          "enum": [
+            "case",
+            "repeat",
+            "residual"
+          ]
+        },
+        "estimate": {
+          "type": "number"
+        }
+      }
+    }
+  }
+}

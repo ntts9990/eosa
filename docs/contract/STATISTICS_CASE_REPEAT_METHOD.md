@@ -1,11 +1,33 @@
 # Case-by-repeat generalizability and Holm adjustment
 
-Status: pure library functions. No command or result contract uses them yet.
+Status: implemented. `eosa statistics-ledger --case-repeat` writes
+`statistics_case_repeat_reliability.v1` from `statistics_case_repeat_input.v1`.
+The synthesis uses the Holm adjustment for a declared test family. See
+[statistics ledger and synthesis v1](STATISTICS_LEDGER_V1.md).
 
 This page gives the calculation rules for two functions:
 
 - `eosa.instrument.evidence.generalizability`
 - `eosa.instrument.evidence.multiplicity.holm_adjust`
+
+## Command
+
+```sh
+eosa statistics-ledger \
+  --case-repeat fixtures/examples/statistics/case-repeat-input.json --json
+```
+
+The input file has the design, the number of decision repeats, and one row of
+scores for each case. Declare the design and the decision repeats before results
+exist. Use the scores of one arm. The case IDs must be unique.
+The result keeps the input identity (the SHA-256 of the file bytes), the mean
+squares, the components, the names of the negative components, and the
+coefficients. The result has no harm criterion. The synthesis reports it and
+does not use it for the conclusion.
+The mean squares and the components have one row for each source, in a fixed
+order. For `case_x_repeat` the order is `case`, `repeat`, `residual`. For
+`repeat_within_case` the order is `case`, `residual`. The result contract
+refuses a missing, repeated, or reordered source.
 
 ## Input
 
@@ -64,8 +86,14 @@ positive, REML and ANOVA give the same values for a balanced design.
 - `absolute` (dependability coefficient):
   `case / (case + (repeat + residual) / m)`. For `repeat_within_case`,
   `repeat` is zero, so `absolute` equals `relative`.
-- A coefficient is `null` when its denominator is zero. This occurs when all
-  scores are equal.
+- A coefficient is `null` when its denominator is zero.
+  - `relative` is `null` when the case and residual values (after negative
+    values are set to zero) are both zero. This occurs when all scores are
+    equal. It also occurs for `case_x_repeat` when the scores change only with
+    the repeat. For example, the scores `[[0, 1], [0, 1], [0, 1]]` give
+    `relative = null` and `absolute = 0`.
+  - `absolute` is `null` when the case, repeat, and residual values are all
+    zero. This occurs when all scores are equal.
 
 ## Holm adjustment
 
@@ -84,7 +112,8 @@ and its size before a result exists.
 | Code | Meaning |
 | --- | --- |
 | `UNKNOWN_DESIGN` | The design is not `case_x_repeat` or `repeat_within_case`. |
-| `INVALID_SCORE_TABLE` | The table is not a list of lists. |
+| `INVALID_SCORE_TABLE` | The table is not a list or tuple whose rows are lists or tuples. In the command, a case ID is empty, or a case is not an object. |
+| `DUPLICATE_CASE_ID` | In the command, two cases have the same case ID. |
 | `INSUFFICIENT_CASES` | The table has fewer than 2 cases. |
 | `INSUFFICIENT_REPEATS` | The table has fewer than 2 repeats for each case. |
 | `UNBALANCED_DESIGN` | The cases have different numbers of repeats. |
@@ -92,7 +121,7 @@ and its size before a result exists.
 | `INVALID_SCORE` | A score is not an integer or a float, or it is NaN. |
 | `SCORE_OUT_OF_RANGE` | The absolute value of a score is more than 1e100. |
 | `INVALID_DECISION_REPEATS` | `repeats` for `reliability` is not an integer from 1 to 1,000,000. |
-| `INVALID_FAMILY` | The p-values are not a list. |
+| `INVALID_FAMILY` | The p-values are not a list or a tuple. |
 | `EMPTY_FAMILY` | The family has no p-values. |
 | `FAMILY_TOO_LARGE` | The family has more than 100,000 p-values. |
 | `INVALID_P_VALUE` | A p-value is not an integer or a float from 0 to 1. |
