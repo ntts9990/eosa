@@ -110,7 +110,6 @@ def test_release_jobs_run_only_for_a_tag_in_order() -> None:
     assert verify_all["run"] == f"{SCRIPT} verify --dist dist"
     assert "if" not in publication
     assert "release-plan --dist dist" in publication["run"]
-    assert "--draft --verify-tag" in publication["run"]
     # Each job hands its result to the closing report, which runs after any outcome.
     assert (
         core["outputs"]
@@ -145,6 +144,20 @@ def test_release_jobs_run_only_for_a_tag_in_order() -> None:
     # Release assets a maintainer must check reach the report as the release job's output.
     assert summary["env"]["CHECK_RELEASE"] == "${{ needs.release.outputs.check }}"
     assert summary["env"]["DELETED_RELEASE"] == "${{ needs.release.outputs.deleted }}"
+
+
+def test_release_step_names_the_draft_by_its_id() -> None:
+    (step,) = [
+        step
+        for step in _workflow("publish.yml")["jobs"]["release"]["steps"]
+        if step.get("id") == "release"
+    ]
+    run = step["run"]
+    # The draft is created by the REST API, after the tag is required to exist, and every
+    # later call names it by the id in that response instead of looking it up by tag.
+    assert '"repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG"' in run
+    assert 'gh api -X POST "repos/$GITHUB_REPOSITORY/releases" --input - --jq .id' in run
+    assert "gh release " not in run
 
 
 def test_goppi_pin_check_precedes_github_release() -> None:
@@ -248,19 +261,31 @@ def test_app_requires_the_core_of_its_own_version() -> None:
 
 
 # Stands in for `gh` in the release step: a repository's releases kept in a JSON file.
+# It answers only the calls the step makes by release id; a lookup by tag name, such as
+# `gh release upload <tag>`, is an unknown command here and fails.
 FAKE_GH = """
-import hashlib, json, os, sys
+import hashlib, json, os, re, sys
 from pathlib import Path
 
 state_path = Path(os.environ["FAKE_GH_STATE"])
 state = json.loads(state_path.read_text())
 args = sys.argv[1:]
 releases = state["releases"]
+REPO = "repos/owner/eosa"
+UPLOADS = "https://uploads.example/" + REPO
 
 
-def by_tag(tag):
-    (found,) = [entry for entry in releases if entry["tag_name"] == tag]
-    return found
+def finish(code):
+    state_path.write_text(json.dumps(state))
+    sys.exit(code)
+
+
+def by_id(release_id):
+    found = [entry for entry in releases if str(entry["id"]) == release_id]
+    if not found:
+        print("gh: Not Found (HTTP 404)", file=sys.stderr)
+        finish(1)
+    return found[0]
 
 
 def new_id():
@@ -273,8 +298,12 @@ def asset_id():
 
 
 code = 0
+release_path = re.fullmatch(REPO + "/releases/([^/]+)", args[3] if len(args) > 3 else "")
 if args[:3] == ["api", "--paginate", "--slurp"]:
-    print(json.dumps([releases]))
+    # GitHub's list of releases can omit a just-created draft for a moment.
+    hidden = state["list_lag"] > 0
+    state["list_lag"] = max(state["list_lag"] - 1, 0)
+    print(json.dumps([[entry for entry in releases if not (hidden and entry.get("new"))]]))
 elif args[:3] == ["api", "-H", "Accept: application/octet-stream"]:
     found = [a for entry in releases for a in entry["assets"] if a["id"] == asset_id()]
     flaky = state["flaky"].get(str(asset_id()), 0)
@@ -285,23 +314,35 @@ elif args[:3] == ["api", "-H", "Accept: application/octet-stream"]:
         code = 1
     else:
         sys.stdout.buffer.write(bytes.fromhex(found[0]["data"]))
-elif len(args) == 4 and args[0] == "api" and args[2:] == ["--jq", ".draft"]:
-    release_id = int(args[1].rsplit("/", 1)[1])
-    (entry,) = [entry for entry in releases if entry["id"] == release_id]
-    # A maintainer may publish the draft between the listing and a deletion.
-    print(json.dumps(entry["draft"] and not state["published_on_read"]))
-elif args[:2] == ["release", "create"] and "--draft" in args:
-    releases.append(
-        {"id": new_id(), "tag_name": args[2], "draft": True, "prerelease": False, "assets": []}
-    )
-elif args[:3] == ["api", "-X", "DELETE"]:
-    state["deleted"].append(asset_id())
-    for entry in releases:
-        entry["assets"] = [item for item in entry["assets"] if item["id"] != asset_id()]
-elif args[:2] == ["release", "upload"]:
-    path = Path(args[3])
-    data = b"corrupt" if state["corrupt_uploads"] else path.read_bytes()
-    asset = {"id": new_id(), "name": path.name, "state": "uploaded", "data": data.hex()}
+elif len(args) == 4 and args[0] == "api" and args[2] == "--jq":
+    entry = by_id(re.fullmatch(REPO + "/releases/([^/]+)", args[1]).group(1))
+    if args[3] == ".draft":
+        # A maintainer may publish the draft between the listing and a deletion.
+        print(json.dumps(entry["draft"] and not state["published_on_read"]))
+    elif args[3] == '.upload_url | split("{")[0]':
+        print(f"{UPLOADS}/releases/{entry['id']}/assets")
+    else:
+        assert args[3] == '"\\(.draft) \\(.html_url)"', args[3]
+        print(f"{json.dumps(entry['draft'])} https://github.example/releases/{entry['tag_name']}")
+elif args[:2] == ["api", REPO + "/git/ref/tags/" + os.environ["RELEASE_TAG"]]:
+    assert args[2:] == ["--silent"]
+    if state["missing_tag"]:
+        print("gh: Not Found (HTTP 404)", file=sys.stderr)
+        code = 1
+elif args == ["api", "-X", "POST", REPO + "/releases", "--input", "-", "--jq", ".id"]:
+    body = json.load(sys.stdin)
+    state["created"].append(body)
+    entry = {"id": new_id(), "tag_name": body["tag_name"], "assets": [], "new": True}
+    entry.update(draft=body["draft"], prerelease=body["prerelease"])
+    releases.append(entry)
+    print(entry["id"])
+elif args[:3] == ["api", "-X", "POST"] and args[3].startswith(UPLOADS):
+    target, name = re.fullmatch(UPLOADS + "/releases/(\\d+)/assets\\?name=(.+)", args[3]).groups()
+    headers = ["-H", "Content-Type: application/octet-stream"]
+    assert args[4:] == [*headers, "--input", f"dist/{name}", "--silent"]
+    entry = by_id(target)
+    data = b"corrupt" if state["corrupt_uploads"] else Path(f"dist/{name}").read_bytes()
+    asset = {"id": new_id(), "name": name, "state": "uploaded", "data": data.hex()}
     if state["corrupt_uploads"]:
         asset["digest"] = None
     elif state["fail_uploads"]:
@@ -310,17 +351,21 @@ elif args[:2] == ["release", "upload"]:
         code = 1
     else:
         asset["digest"] = "sha256:" + hashlib.sha256(data).hexdigest()
-    by_tag(args[2])["assets"].append(asset)
-elif args[:3] == ["api", "-X", "PATCH"]:
-    (entry,) = [entry for entry in releases if entry["id"] == asset_id()]
+    entry["assets"].append(asset)
+elif args[:3] == ["api", "-X", "DELETE"]:
+    state["deleted"].append(asset_id())
+    for entry in releases:
+        entry["assets"] = [item for item in entry["assets"] if item["id"] != asset_id()]
+elif args[:3] == ["api", "-X", "PATCH"] and release_path:
+    entry = by_id(release_path.group(1))
     assert args[4:10] == ["-F", "draft=false", "-F", "prerelease=false", "-f", args[9]]
     entry["draft"] = False
     state["make_latest"] = args[9].split("=", 1)[1]
+    state["patched"].append(entry["id"])
     print(f"https://github.example/releases/{entry['tag_name']}")
 else:
     code = 2
-state_path.write_text(json.dumps(state))
-sys.exit(code)
+finish(code)
 """
 # Stands in for `uv run --no-project --python 3.12 python ...`.
 FAKE_UV = """
@@ -383,7 +428,8 @@ class _ReleaseStep:
             json.loads(self.state_path.read_text()) if self.state_path.exists() else {}
         )
         saved.update(fail_uploads=fail_uploads, unreadable=list(unreadable), deleted=[])
-        saved.update(flaky={}, corrupt_uploads=False, published_on_read=False)
+        saved.update(flaky={}, corrupt_uploads=False, published_on_read=False, list_lag=0)
+        saved.update(missing_tag=False, created=[], patched=[])
         saved.update(faults)
         saved.setdefault("next_id", 100)  # Above the ids the tests give their own assets.
         saved["releases"] = releases if releases is not None else saved.get("releases", [])
@@ -399,6 +445,7 @@ class _ReleaseStep:
             "GITHUB_OUTPUT": str(self.root / "output"),
             "GITHUB_STEP_SUMMARY": str(self.root / "summary"),
             "DOWNLOAD_RETRY_SECONDS": "0",
+            "LIST_RETRY_SECONDS": "0",
         }
         result = subprocess.run(
             ["bash", "-eo", "pipefail", "-c", self.script],
@@ -408,6 +455,7 @@ class _ReleaseStep:
             text=True,
             check=False,
         )
+        self.stderr = result.stderr
         return result.returncode
 
     def state(self) -> dict[str, Any]:
@@ -424,19 +472,24 @@ def test_release_step_creates_resumes_and_keeps_the_newest_release_latest(
     step = _ReleaseStep(tmp_path)
     # An upload fails partway: the run fails and leaves a draft with an unfinished asset.
     assert step.run(releases=[], fail_uploads=1) != 0
+    (created,) = step.state()["created"]
+    assert created["tag_name"] == step.tag and created["name"] == f"eosa {step.tag[1:]}"
+    assert created["draft"] is True and created["prerelease"] is False
+    assert created["body"] == step.text("runner-temp/notes.md")
+    assert "PyPI: [eosa]" in created["body"]
     (draft,) = step.state()["releases"]
     assert draft["draft"] and [asset["state"] for asset in draft["assets"]] == ["open"]
     unfinished = draft["assets"][0]["id"]
     # The re-run deletes only that unfinished upload on the draft, uploads it again, and
     # publishes the same Release instead of creating a second one.
     assert step.run() == 0
-    assert step.state()["deleted"] == [unfinished]
+    assert step.state()["created"] == [] and step.state()["deleted"] == [unfinished]
     (published,) = step.state()["releases"]
     assert not published["draft"] and step.state()["make_latest"] == "true"
+    assert step.state()["patched"] == [draft["id"]]
     assert {asset["name"] for asset in published["assets"]} == set(step.built)
     assert all(asset["digest"] for asset in published["assets"])
     assert step.text("output").endswith(f"url=https://github.example/releases/{step.tag}\n")
-    # Re-running an old tag after a higher version was published keeps the newer one latest.
     newer: dict[str, Any] = {
         "id": 99,
         "tag_name": "v999.0.0",
@@ -444,9 +497,53 @@ def test_release_step_creates_resumes_and_keeps_the_newest_release_latest(
         "prerelease": False,
         "assets": [],
     }
+    # Re-running a tag whose Release is already public only checks its files by their bytes.
     assert step.run(releases=[published, newer]) == 0
-    assert step.state()["make_latest"] == "false" and step.state()["deleted"] == []
+    assert step.state()["patched"] == [] and step.state()["deleted"] == []
+    assert step.state()["releases"] == [published, newer]
+    assert step.text("output") == f"url=https://github.example/releases/{step.tag}\n"
+    # Publishing an old tag's draft after a higher version was published keeps that one latest.
+    assert step.run(releases=[{**published, "draft": True}, newer]) == 0
+    assert step.state()["make_latest"] == "false" and step.state()["patched"] == [draft["id"]]
     assert [entry["tag_name"] for entry in step.state()["releases"]] == [step.tag, "v999.0.0"]
+
+
+def test_release_step_uses_the_new_draft_id_while_the_list_lags(tmp_path: Path) -> None:
+    step = _ReleaseStep(tmp_path)
+    # The list omits the new draft twice after it is created: the step waits for it, then
+    # uploads to and publishes that draft by its id. Before, it published release `null`.
+    assert step.run(releases=[], list_lag=3) == 0
+    assert len(step.state()["created"]) == 1
+    (published,) = step.state()["releases"]
+    assert not published["draft"] and step.state()["patched"] == [published["id"]]
+    assert {asset["name"] for asset in published["assets"]} == set(step.built)
+    assert step.text("output") == f"url=https://github.example/releases/{step.tag}\n"
+
+
+def test_release_step_stops_and_resumes_when_the_new_draft_stays_unlisted(
+    tmp_path: Path,
+) -> None:
+    step = _ReleaseStep(tmp_path)
+    # The new draft is never listed in this run: it stops before any upload or publication.
+    assert step.run(releases=[], list_lag=99) != 0
+    (draft,) = step.state()["releases"]
+    assert draft["draft"] and draft["assets"] == [] and step.state()["patched"] == []
+    assert f"Draft {draft['id']} for {step.tag} is not in the list of releases yet" in (
+        step.text("summary")
+    )
+    # Re-running only the release job continues that draft; it creates no second one.
+    assert step.run(list_lag=0) == 0
+    assert step.state()["created"] == [] and step.state()["patched"] == [draft["id"]]
+    (published,) = step.state()["releases"]
+    assert published["id"] == draft["id"] and not published["draft"]
+    assert {asset["name"] for asset in published["assets"]} == set(step.built)
+
+
+def test_release_step_creates_nothing_without_the_tag(tmp_path: Path) -> None:
+    step = _ReleaseStep(tmp_path)
+    assert step.run(releases=[], missing_tag=True) != 0
+    assert step.state()["releases"] == [] and step.state()["created"] == []
+    assert f"Tag {step.tag} is not on GitHub; no Release was created." in step.text("summary")
 
 
 def test_release_step_keeps_finished_assets_by_their_bytes_and_never_deletes_them(
