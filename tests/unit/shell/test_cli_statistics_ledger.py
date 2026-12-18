@@ -340,6 +340,25 @@ def test_results_that_do_not_bind_are_refused(
     assert (error["reason"], error["code"]) == (reason, code)
 
 
+@pytest.mark.parametrize("schema", ([], {}, 1, None))
+def test_result_with_a_non_string_schema_is_refused(
+    run: Runner, tmp_path: Path, schema: object
+) -> None:
+    result = _write(tmp_path / "result.json", {"schema": schema})
+    status, out, err = run(
+        [
+            "statistics-ledger",
+            "--declaration",
+            str(_declaration(tmp_path)),
+            "--result",
+            str(result),
+            "--json",
+        ]
+    )
+    assert (status, out) == (ERROR_EXIT, "")
+    assert json.loads(err)["reason"] == "UNSUPPORTED_RESULT_SCHEMA"
+
+
 def test_edited_ledger_result_is_refused(run: Runner, tmp_path: Path) -> None:
     results = _results(run, tmp_path, _regressed_input(tmp_path), "regressed")
     ledger_path = _ledger(

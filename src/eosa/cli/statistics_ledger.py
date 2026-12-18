@@ -63,7 +63,8 @@ def _results(paths: list[Path]) -> list[SuppliedResult]:
     for index, path in enumerate(paths):
         location = f"/result/{index}"
         document, identity = decoded_object(path, location=location, maximum=RESULT_MAX_BYTES)
-        rule = RULE_BY_SCHEMA.get(cast(str, document.get("schema")))
+        schema = document.get("schema")
+        rule = RULE_BY_SCHEMA.get(schema) if type(schema) is str else None
         if rule is None:
             raise common_input_error("UNSUPPORTED_RESULT_SCHEMA", location)
         validate(
