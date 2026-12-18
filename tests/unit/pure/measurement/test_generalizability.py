@@ -27,10 +27,11 @@ FIXTURE = (
     / "fixtures/conformance/statistics-gtheory-v1/case-repeat-v1.json"
 )
 DATA = cast(dict[str, Any], json.loads(FIXTURE.read_text(encoding="utf-8")))
-ANOVA_REL = float(DATA["tolerance"]["anova"]["relative"])
-ANOVA_ABS = float(DATA["tolerance"]["anova"]["absolute"])
-LME4_ABS = float(DATA["tolerance"]["lme4"]["absolute"])
-DECLARED_LME4_ABS = 1e-7
+# The declared tolerances live here. The fixture must name the same values,
+# so a looser fixture cannot loosen the test.
+ANOVA_REL = 1e-10
+ANOVA_ABS = 1e-12
+LME4_ABS = 1e-7
 MIN_LME4_COMPARISONS = 10
 CASES = [
     pytest.param(dataset, design, id=f"{dataset['name']}-{design}")
@@ -50,7 +51,10 @@ def _analysis(dataset: dict[str, Any], design: str) -> CaseRepeatAnalysis:
 def test_fixture_declares_its_reference_and_tolerance() -> None:
     assert DATA["reference"]["lme4"] == "2.0.1"
     assert DATA["reference"]["r"].startswith("R version 4.5.2 ")
-    assert LME4_ABS == DECLARED_LME4_ABS
+    assert DATA["tolerance"] == {
+        "anova": {"relative": ANOVA_REL, "absolute": ANOVA_ABS},
+        "lme4": {"absolute": LME4_ABS},
+    }
     comparable = [
         (dataset["name"], design)
         for dataset in DATA["datasets"]
@@ -83,14 +87,48 @@ def test_components_match_lme4_reml_within_declared_tolerance(
     dataset: dict[str, Any], design: str
 ) -> None:
     expected = dataset["designs"][design]
-    if not expected["lme4_comparable"]:
-        # A negative ANOVA estimate puts REML on the boundary. The two
-        # estimators then differ by definition.
-        assert expected["negative_components"] or expected["lme4"]["singular"]
-        return
-    result = _analysis(dataset, design)
-    for source, want in expected["lme4"]["components"].items():
-        assert abs(result.component(source) - want) <= LME4_ABS, source
+    if expected["lme4_comparable"]:
+        result = _analysis(dataset, design)
+        want = {source: result.component(source) for source in expected["lme4"]["components"]}
+    else:
+        # A negative ANOVA estimate puts REML on the boundary. Compare lme4
+        # with the closed-form boundary solution instead.
+        assert expected["negative_components"] and expected["lme4"]["singular"]
+        want = _boundary_reml(dataset["scores"], design, expected["negative_components"])
+    assert list(want) == list(expected["lme4"]["components"])
+    for source, value in expected["lme4"]["components"].items():
+        assert abs(want[source] - value) <= LME4_ABS, source
+
+
+def _boundary_reml(scores: list[list[float]], design: str, negative: list[str]) -> dict[str, float]:
+    """REML for a balanced table when the named components are at zero.
+
+    Setting one component of the crossed design to zero leaves a balanced
+    one-way model on the other factor. Its REML solution is the one-way ANOVA
+    estimate when that estimate is positive.
+    """
+    cases, repeats = len(scores), len(scores[0])
+    total = cases * repeats
+    values = [value for row in scores for value in row]
+    grand = math.fsum(values) / total
+    total_ss = math.fsum((value - grand) ** 2 for value in values)
+    case_ss = repeats * math.fsum((math.fsum(row) / repeats - grand) ** 2 for row in scores)
+    repeat_ss = cases * math.fsum(
+        (math.fsum(row[j] for row in scores) / cases - grand) ** 2 for j in range(repeats)
+    )
+    if design == REPEAT_WITHIN_CASE:
+        assert negative == ["case"]
+        return {"case": 0.0, "residual": total_ss / (total - 1)}
+    if negative == ["repeat"]:
+        residual = (total_ss - case_ss) / (total - cases)
+        case = (case_ss / (cases - 1) - residual) / repeats
+        assert case > 0
+        return {"case": case, "repeat": 0.0, "residual": residual}
+    assert negative == ["case"]
+    residual = (total_ss - repeat_ss) / (total - repeats)
+    repeat = (repeat_ss / (repeats - 1) - residual) / cases
+    assert repeat > 0
+    return {"case": 0.0, "repeat": repeat, "residual": residual}
 
 
 @pytest.mark.parametrize(("dataset", "design"), CASES)
@@ -163,11 +201,19 @@ def test_cases_differ_and_repeats_agree_gives_full_reliability() -> None:
         ([[1], [0]], CASE_X_REPEAT, "INSUFFICIENT_REPEATS"),
         ([[1, 0], [0, 1, 1]], CASE_X_REPEAT, "UNBALANCED_DESIGN"),
         ([[1, 0], [0]], REPEAT_WITHIN_CASE, "UNBALANCED_DESIGN"),
-        ([[1, 0], "01"], CASE_X_REPEAT, "UNBALANCED_DESIGN"),
+        ([[1, 0], "01"], CASE_X_REPEAT, "INVALID_SCORE_TABLE"),
+        ([1, 2], CASE_X_REPEAT, "INVALID_SCORE_TABLE"),
+        ("0101", REPEAT_WITHIN_CASE, "INVALID_SCORE_TABLE"),
+        (None, CASE_X_REPEAT, "INVALID_SCORE_TABLE"),
+        ({"a": [1, 0], "b": [0, 1]}, CASE_X_REPEAT, "INVALID_SCORE_TABLE"),
+        ([[1, 0], [0, 1e308]], CASE_X_REPEAT, "SCORE_OUT_OF_RANGE"),
+        ([[1, 0], [0, -1e308]], REPEAT_WITHIN_CASE, "SCORE_OUT_OF_RANGE"),
+        ([[1, 0], [0, 10**400]], CASE_X_REPEAT, "SCORE_OUT_OF_RANGE"),
+        ([[1, 0], [0, 10**101]], CASE_X_REPEAT, "SCORE_OUT_OF_RANGE"),
         ([[1, 0], [0, None]], CASE_X_REPEAT, "INVALID_SCORE"),
         ([[1, 0], [0, True]], CASE_X_REPEAT, "INVALID_SCORE"),
         ([[1, 0], [0, math.nan]], CASE_X_REPEAT, "INVALID_SCORE"),
-        ([[1, 0], [0, math.inf]], REPEAT_WITHIN_CASE, "INVALID_SCORE"),
+        ([[1, 0], [0, math.inf]], REPEAT_WITHIN_CASE, "SCORE_OUT_OF_RANGE"),
         ([[1, 0], [0, "1"]], CASE_X_REPEAT, "INVALID_SCORE"),
     ),
 )
@@ -184,7 +230,7 @@ def test_too_many_scores_is_refused() -> None:
     assert caught.value.code == "TOO_MANY_SCORES"
 
 
-@pytest.mark.parametrize("repeats", (0, -1, 1.5, True))
+@pytest.mark.parametrize("repeats", (0, -1, 1.5, True, 1_000_001, 10**400))
 def test_invalid_decision_repeats_are_refused(repeats: Any) -> None:
     result = case_repeat_analysis([[1, 0], [0, 0]], design=CASE_X_REPEAT)
     with pytest.raises(GeneralizabilityError) as caught:
@@ -192,6 +238,50 @@ def test_invalid_decision_repeats_are_refused(repeats: Any) -> None:
     assert caught.value.code == "INVALID_DECISION_REPEATS"
 
 
+@pytest.mark.parametrize("design", DESIGNS)
+def test_largest_allowed_scores_give_finite_results(design: str) -> None:
+    result = case_repeat_analysis([[1e100, -1e100], [-1e100, 1e100]], design=design)
+    assert all(math.isfinite(value) for _, value in result.components)
+    assert all(math.isfinite(square.sum_of_squares) for square in result.mean_squares)
+    coefficients = reliability(result, repeats=1_000_000)
+    assert coefficients.relative is not None
+
+
+JSON_VALUES = st.recursive(
+    st.none()
+    | st.booleans()
+    | st.integers(min_value=-(10**400), max_value=10**400)
+    | st.floats()
+    | st.text(max_size=3),
+    lambda children: (
+        st.lists(children, max_size=4) | st.dictionaries(st.text(max_size=2), children, max_size=3)
+    ),
+    max_leaves=20,
+)
+
+
+@given(rows=JSON_VALUES, design=st.sampled_from(DESIGNS))
+def test_any_json_value_is_analyzed_or_refused_with_a_code(rows: object, design: str) -> None:
+    try:
+        result = case_repeat_analysis(cast(Any, rows), design=design)
+    except GeneralizabilityError as error:
+        assert error.code in REFUSAL_CODES
+        return
+    assert all(math.isfinite(value) for _, value in result.components)
+    reliability(result, repeats=1)
+
+
+REFUSAL_CODES = frozenset(
+    {
+        "INVALID_SCORE_TABLE",
+        "INSUFFICIENT_CASES",
+        "INSUFFICIENT_REPEATS",
+        "UNBALANCED_DESIGN",
+        "TOO_MANY_SCORES",
+        "INVALID_SCORE",
+        "SCORE_OUT_OF_RANGE",
+    }
+)
 SCORES = st.integers(min_value=2, max_value=6).flatmap(
     lambda width: st.lists(
         st.lists(

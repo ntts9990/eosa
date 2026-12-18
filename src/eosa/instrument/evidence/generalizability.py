@@ -19,6 +19,7 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import cast
 
 CASE_X_REPEAT = "case_x_repeat"
 REPEAT_WITHIN_CASE = "repeat_within_case"
@@ -26,6 +27,9 @@ DESIGNS = (CASE_X_REPEAT, REPEAT_WITHIN_CASE)
 MIN_CASES = 2
 MIN_REPEATS = 2
 MAX_CELLS = 1_000_000
+# The magnitude limit keeps every square and sum of squares finite.
+MAX_ABS_SCORE = 1e100
+MAX_DECISION_REPEATS = 1_000_000
 
 
 class GeneralizabilityError(ValueError):
@@ -71,25 +75,37 @@ class Reliability:
     absolute: float | None
 
 
-def _scores(rows: Sequence[Sequence[float]]) -> tuple[tuple[float, ...], ...]:
-    if isinstance(rows, (str, bytes)) or len(rows) < MIN_CASES:
+def _score(value: object) -> float:
+    if type(value) not in (int, float):
+        raise GeneralizabilityError("INVALID_SCORE")
+    try:
+        number = float(cast(int | float, value))
+    except OverflowError:
+        raise GeneralizabilityError("SCORE_OUT_OF_RANGE") from None
+    if math.isnan(number):
+        raise GeneralizabilityError("INVALID_SCORE")
+    if not abs(number) <= MAX_ABS_SCORE:
+        raise GeneralizabilityError("SCORE_OUT_OF_RANGE")
+    return number
+
+
+def _scores(rows: object) -> tuple[tuple[float, ...], ...]:
+    if not isinstance(rows, (list, tuple)):
+        raise GeneralizabilityError("INVALID_SCORE_TABLE")
+    table_rows = cast(Sequence[object], rows)
+    if not all(isinstance(row, (list, tuple)) for row in table_rows):
+        raise GeneralizabilityError("INVALID_SCORE_TABLE")
+    rows_seq = cast(Sequence[Sequence[object]], table_rows)
+    if len(rows_seq) < MIN_CASES:
         raise GeneralizabilityError("INSUFFICIENT_CASES")
-    width = len(rows[0])
+    width = len(rows_seq[0])
     if width < MIN_REPEATS:
         raise GeneralizabilityError("INSUFFICIENT_REPEATS")
-    if len(rows) * width > MAX_CELLS:
+    if any(len(row) != width for row in rows_seq):
+        raise GeneralizabilityError("UNBALANCED_DESIGN")
+    if len(rows_seq) * width > MAX_CELLS:
         raise GeneralizabilityError("TOO_MANY_SCORES")
-    table: list[tuple[float, ...]] = []
-    for row in rows:
-        if isinstance(row, (str, bytes)) or len(row) != width:
-            raise GeneralizabilityError("UNBALANCED_DESIGN")
-        values: list[float] = []
-        for value in row:
-            if type(value) not in (int, float) or not math.isfinite(value):
-                raise GeneralizabilityError("INVALID_SCORE")
-            values.append(float(value))
-        table.append(tuple(values))
-    return tuple(table)
+    return tuple(tuple(_score(value) for value in row) for row in rows_seq)
 
 
 def _squares(values: Sequence[float], center: float) -> float:
@@ -152,7 +168,7 @@ def reliability(analysis: CaseRepeatAnalysis, *, repeats: int) -> Reliability:
     dependability coefficient. Negative component estimates count as zero.
     A coefficient is ``None`` when its denominator is zero.
     """
-    if type(repeats) is not int or repeats < 1:
+    if type(repeats) is not int or not 1 <= repeats <= MAX_DECISION_REPEATS:
         raise GeneralizabilityError("INVALID_DECISION_REPEATS")
     case = max(analysis.component("case"), 0.0)
     residual = max(analysis.component("residual"), 0.0)

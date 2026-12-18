@@ -35,7 +35,14 @@ def test_holm_matches_r_exactly(family: dict[str, Any]) -> None:
     ("p_values", "code"),
     (
         ([], "EMPTY_FAMILY"),
-        ("0.1", "EMPTY_FAMILY"),
+        ("0.1", "INVALID_FAMILY"),
+        (0.1, "INVALID_FAMILY"),
+        (None, "INVALID_FAMILY"),
+        ({"a": 0.1}, "INVALID_FAMILY"),
+        ([10**400], "INVALID_P_VALUE"),
+        ([0.1, 2], "INVALID_P_VALUE"),
+        ([float("inf")], "INVALID_P_VALUE"),
+        ([[0.1]], "INVALID_P_VALUE"),
         ([0.1, -0.01], "INVALID_P_VALUE"),
         ([0.1, 1.01], "INVALID_P_VALUE"),
         ([float("nan")], "INVALID_P_VALUE"),
@@ -54,6 +61,29 @@ def test_too_large_family_is_refused() -> None:
     with pytest.raises(MultiplicityError) as caught:
         holm_adjust([0.5] * 100_001)
     assert caught.value.code == "FAMILY_TOO_LARGE"
+
+
+JSON_VALUES = st.recursive(
+    st.none()
+    | st.booleans()
+    | st.integers(min_value=-(10**400), max_value=10**400)
+    | st.floats()
+    | st.text(max_size=3),
+    lambda children: (
+        st.lists(children, max_size=4) | st.dictionaries(st.text(max_size=2), children, max_size=3)
+    ),
+    max_leaves=20,
+)
+
+
+@given(p_values=JSON_VALUES)
+def test_any_json_value_is_adjusted_or_refused_with_a_code(p_values: object) -> None:
+    try:
+        adjusted = holm_adjust(cast(Any, p_values))
+    except MultiplicityError as error:
+        assert error.code in {"INVALID_FAMILY", "EMPTY_FAMILY", "INVALID_P_VALUE"}
+        return
+    assert all(0 <= value <= 1 for value in adjusted)
 
 
 FAMILIES = st.lists(st.floats(min_value=0, max_value=1), min_size=1, max_size=30)
