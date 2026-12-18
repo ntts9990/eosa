@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-# The Goppi release published on npm that carries `run export-paired` and
-# `run verify-paired`. Update it together with the guidance when a new pair ships.
-GOPPI_NPM_RELEASE = "0.0.2"
+# The Goppi npm release paired with this eosa version. It carries `run export-paired`
+# and `run verify-paired`. Update it together with the guidance when a new pair ships.
+GOPPI_NPM_RELEASE = "0.0.5"
 INSTALL_COMMAND = f"npm install -g @ntts9990/goppi@{GOPPI_NPM_RELEASE}"
 # Pages that tell a user how to obtain Goppi for the trajectory handoff.
 INSTALL_PAGES = (

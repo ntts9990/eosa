@@ -70,8 +70,8 @@ emit `instrument_error.v2`. Saved record diagnostics keep `evidence_error.v1`
 without the new details. The v1 contracts and the record contracts that embed
 `evidence_error.v1` keep their earlier bytes.
 
-Scope: unreleased development changes across the entire repository. Published
-0.2.0 remains unchanged. [Milestone #2](https://github.com/ntts9990/eosa/milestone/2)
+Scope: development changes across the entire repository. eosa 0.0.3 to 0.0.5
+release them. Published 0.2.0 remains unchanged. [Milestone #2](https://github.com/ntts9990/eosa/milestone/2)
 tracks checkpoint delivery and final verification. Package versions and publication
 are outside this milestone. The decisions and migration boundaries below describe
 the current implementation; a planning decision alone is not validation evidence.

@@ -175,7 +175,6 @@ to missing just to retain that reason would corrupt the evidence.
 The follow-up preserves trusted codec diagnostics and supports unverified source
 reason annotations on observed outcomes without classifying by their text.
 Reasons cannot change the outcome, missingness, primary population, or estimate.
-These are unreleased pilot changes; published package artifacts and both package
-versions remain unchanged. They do not add a producer adapter or establish
+eosa 0.0.3 and later include these pilot changes. They do not add a producer adapter or establish
 real-user value. The next external validation needs a user-authorized artifact,
 its actual review question, and observed work with a credible comparator.
