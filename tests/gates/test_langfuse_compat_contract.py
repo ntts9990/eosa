@@ -117,9 +117,9 @@ def test_current_langfuse_contract_bytes_remain_pinned() -> None:
             "a0bab4c09af19814e35fa0cc31c4aa74dbbb5f869965ee8a084f1eea2ad3d4f8"
         ),
         "langfuse_row_index.v2": "0630aaf6598a856b4945efe7c937d5ea46068bee129e2941fe98942b4c7c8cf8",
-        "langfuse_record.v2": "bfa87f6273d6a1934890d493ab4bfa94e36b63e21fc1002cfb148ebae961e401",
+        "langfuse_record.v2": "8eab729867187ddbf242c9e0654d49179206e44315495b30a92af86303ce9f3e",
         "langfuse_row_record.v2": (
-            "43c11f87a0efd746d0fc2f8ce32af3341b9c97c9bdc269ad3802c412b85f1229"
+            "2d0dc91694df671f154a9e03406a4abf5f5d543b76a61fa0b4a1057bdfc5ecb5"
         ),
     }
     for name, digest in expected.items():
@@ -316,7 +316,7 @@ def test_record_contract_retains_two_source_outcome_and_uncertainty_rules(family
     validator = _validator(AUTO_RECORD_SCHEMA)
     result = _record(family)
     validator.validate(result)
-    error = EvidenceError("INVALID_INPUT", "LANGFUSE_AUTO_MIXED_FAMILIES", "/scores").payload
+    error = EvidenceError("INVALID_INPUT", "LANGFUSE_AUTO_MIXED_FAMILIES", "/scores").record_payload
     diagnostic = {
         **result,
         "analysis": {"state": "error", "phase": "analysis", "error": error},

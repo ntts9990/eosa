@@ -14,7 +14,7 @@ from eosa.instrument.ingest.transport import DecodeError, TransportError
 @pytest.mark.parametrize(("error", "code", "reason", "exit_code"), ERROR_CASES)
 def test_safe_diagnostic_contract(error: Exception, code: str, reason: str, exit_code: int) -> None:
     assert application.instrument_diagnostic(error, "project") == {
-        "schema": "instrument_error.v1",
+        "schema": "instrument_error.v2",
         "command": "project",
         "code": code,
         "reason": reason,

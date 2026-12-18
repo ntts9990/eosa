@@ -40,17 +40,6 @@
       "pattern": "^[A-Z][A-Z0-9_]*$",
       "maxLength": 80
     },
-    "schema_failure": {
-      "description": "Optional code-owned Inspect AI input constraint. The path and expected value do not come from the input.",
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["path", "keyword", "expected"],
-      "properties": {
-        "path": {"const": "/version"},
-        "keyword": {"const": "const"},
-        "expected": {"const": 2}
-      }
-    },
     "exit_code": {
       "enum": [
         1,
@@ -85,10 +74,6 @@
           }
         }
       }
-    },
-    {
-      "if": {"required": ["schema_failure"]},
-      "then": {"properties": {"code": {"const": "INVALID_INPUT"}, "reason": {"const": "MALFORMED_INSPECT_PAYLOAD"}}}
     }
   ]
 }

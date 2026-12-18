@@ -325,7 +325,7 @@ def test_invariant_refusal_is_finite_and_private(
         }
     else:
         assert "count_mismatch" not in error
-    packaged_validator("evidence_error.v1").validate(error)  # pyright: ignore[reportUnknownMemberType]
+    packaged_validator("evidence_error.v2").validate(error)  # pyright: ignore[reportUnknownMemberType]
 
 
 def test_schema_failure_keeps_input_chosen_key_and_value_private(
@@ -343,7 +343,7 @@ def test_schema_failure_keeps_input_chosen_key_and_value_private(
     failure = error["schema_failure"]
     assert (failure["path"], failure["keyword"]) == ("/items/0", "additionalProperties")
     assert {"coordinate", "next_action"} <= set(failure["expected"])
-    packaged_validator("evidence_error.v1").validate(error)  # pyright: ignore[reportUnknownMemberType]
+    packaged_validator("evidence_error.v2").validate(error)  # pyright: ignore[reportUnknownMemberType]
 
 
 def test_actions_view_rejects_duplicate_coordinates_before_aggregation(

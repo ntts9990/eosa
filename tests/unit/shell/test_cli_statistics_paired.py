@@ -250,7 +250,7 @@ def test_structurally_invalid_common_input_or_policy_returns_only_error(
     streams = capsys.readouterr()
     assert streams.out == ""
     error = json.loads(streams.err)
-    assert error["schema"] == "evidence_error.v1"
+    assert error["schema"] == "evidence_error.v2"
     assert error["code"] == "INVALID_INPUT"
 
 

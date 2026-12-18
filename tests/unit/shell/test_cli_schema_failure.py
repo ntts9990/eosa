@@ -16,7 +16,7 @@ def _refusal(schema: dict[str, object], document: object) -> dict[str, object]:
     with pytest.raises(EvidenceError) as caught:
         validate(Draft202012Validator(schema), document, EvidenceError, "INVALID_INPUT", "/input")
     payload = caught.value.payload
-    packaged_validator("evidence_error.v1").validate(payload)  # pyright: ignore[reportUnknownMemberType]
+    packaged_validator("evidence_error.v2").validate(payload)  # pyright: ignore[reportUnknownMemberType]
     return payload
 
 
@@ -67,7 +67,7 @@ def test_null_constant_is_a_reportable_contract_value() -> None:
 
 
 def test_contract_rejects_details_attached_to_other_reasons() -> None:
-    validator = packaged_validator("evidence_error.v1")
+    validator = packaged_validator("evidence_error.v2")
     schema_error = _refusal({"type": "string"}, [])
     schema_error["reason"] = "INVALID_JSON_INPUT"
     assert not validator.is_valid(schema_error)  # pyright: ignore[reportArgumentType,reportUnknownMemberType]

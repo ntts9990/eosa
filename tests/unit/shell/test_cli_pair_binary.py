@@ -144,7 +144,7 @@ def test_assumption_declared_false_differs_from_assumption_left_out(
     del left_out["assumptions"]["independent_units"]
     status, error, other = invoke(tmp_path, capsys, policy=left_out)
     assert status == ERROR_EXIT and other == ""
-    assert error["schema"] == "evidence_error.v1" and error["code"] == "INVALID_INPUT"
+    assert error["schema"] == "evidence_error.v2" and error["code"] == "INVALID_INPUT"
     assert error["location"] == "/policy"
 
 
@@ -294,7 +294,7 @@ def test_invalid_observed_reason_fails_without_echoing_input(
     streams = capsys.readouterr()
     assert status == ERROR_EXIT and streams.out == ""
     error = json.loads(streams.err)
-    assert error["schema"] == "evidence_error.v1" and error["code"] == "INVALID_INPUT"
+    assert error["schema"] == "evidence_error.v2" and error["code"] == "INVALID_INPUT"
     assert "SENTINEL" not in streams.err
 
 
@@ -376,7 +376,7 @@ def test_unknown_slot_emits_typed_error_without_stdout(tmp_path: Path, capsys: A
     value["slot_records"].append({"case_id": "a", "arm": "candidate", "repeat": 1, "outcome": 1})
     status, error, other = invoke(tmp_path, capsys, value=value)
     assert status == ERROR_EXIT and other == ""
-    assert error["schema"] == "evidence_error.v1"
+    assert error["schema"] == "evidence_error.v2"
     assert error["code"] == "INVALID_INPUT" and error["reason"] == "UNPLANNED_SLOT"
     assert error["exit_code"] == ERROR_EXIT
 

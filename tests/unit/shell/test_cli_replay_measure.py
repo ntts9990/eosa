@@ -292,7 +292,7 @@ def test_current_ineligible_diagnostics_refuse(
     monkeypatch.setattr(measurement_flow, "read_measurement", fail)
     code, report = invoke(store, capsys)
     assert code == REFUSAL_EXIT
-    assert report["schema"] == "evidence_error.v1"
+    assert report["schema"] == "evidence_error.v2"
 
 
 def test_all_contracts_preloaded_even_for_malformed_source(

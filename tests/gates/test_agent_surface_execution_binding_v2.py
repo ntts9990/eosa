@@ -61,7 +61,7 @@ def _fixture(
     if error:
         result = {
             "content": [
-                {"type": "text", "text": '{"schema":"evidence_error.v1","code":"USAGE_ERROR"}'}
+                {"type": "text", "text": '{"schema":"evidence_error.v2","code":"USAGE_ERROR"}'}
             ],
             "isError": True,
         }

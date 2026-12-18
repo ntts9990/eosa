@@ -592,7 +592,7 @@ are excluded from the report.
 
 Exit 0 means descriptive accounting completed, including unresolved references.
 Input, unsupported-identifier, resource, and ambiguity refusals use the existing
-`evidence_error.v1` stderr envelope and exit 2. The report does not authorize a
+`evidence_error.v2` stderr envelope and exit 2. The report does not authorize a
 change or establish statistical improvement.
 
 To preserve both selected exports and their analysis in the same operation, use
@@ -618,7 +618,7 @@ automatic full accounting and separates acquisition, analysis, and storage.
 eosa 0.0.2 has no `--profile` or Python `profile=` selector.
 Exit 0 means a result was saved, exit 2 means a diagnostic was
 saved, and exit 3 means storage failed; inspect analysis even on exit 3. Configuration
-and output-capacity refusals occur before storage and use `evidence_error.v1` stderr.
+and output-capacity refusals occur before storage and use `evidence_error.v2` stderr.
 
 Both supplied inputs are attempted independently. Complete malformed bytes can be
 retained, while failed acquisition retains no partial input. Each unavailable input
@@ -699,7 +699,7 @@ uv run --frozen --no-sync eosa records read-json \
 The automatic `langfuse_record.v2` keeps analysis and storage separate: exit 0
 means the result was saved, 2 a diagnostic was saved, and 3 storage failed. Inspect the
 actual response schema, analysis and storage states; a pre-storage usage or
-configuration refusal can instead put `evidence_error.v1` on stderr at exit 2.
+configuration refusal can instead put `evidence_error.v2` on stderr at exit 2.
 The example saves full accounting at `analysis/accounting.json`. To retain the
 minimized index instead, add the advertised `--view row-index` and read
 `analysis/row-index.json`, as described above. You can verify and retrieve either
@@ -845,7 +845,7 @@ reject the new trace-present accounting result.
 
 Exit 0 means descriptive accounting completed, even when evaluator errors or
 count disagreements exist. Invalid input, unsupported scope, or resource refusal
-produces `evidence_error.v1` on stderr with exit 2 and no report on stdout. Normal
+produces `evidence_error.v2` on stderr with exit 2 and no report on stdout. Normal
 operation needs no producer execution, model call, server, or custom query code.
 
 When retention is requested and capabilities lists `records audit-deepeval`,
@@ -862,7 +862,7 @@ The automatic `deepeval_record.v3` separates source acquisition, analysis and
 storage. Exit 0 means a result was saved, 2 means a diagnostic was saved, and 3
 means storage failed;
 inspect the analysis even when storage failed. Configuration and response-capacity
-refusals occur before storage and use `evidence_error.v1` stderr. Complete malformed
+refusals occur before storage and use `evidence_error.v2` stderr. Complete malformed
 input is retained in full; failed acquisition stores no partial source. The selected
 TestRun may contain sensitive content and is not redacted. A diagnostic consumes
 its new ID. Recover failures from `analysis/error.json`, with effective invocation
@@ -1120,7 +1120,7 @@ success/error counts. `promptfoo_accounting.v2` separates `producer_stats` from
 `row_tallies`, reports signed `row_tallies - producer_stats` deltas, and preserves
 source-internal contradictions as findings. `declared_relation` is `inconsistent`
 for this example, but exit `0` still means a report was produced. Missing or
-malformed input emits `evidence_error.v1` on stderr, empty stdout, and exit `2`.
+malformed input emits `evidence_error.v2` on stderr, empty stdout, and exit `2`.
 Whole-number decoded count values accept both `1` and `1.0`; fractional decoded
 values, booleans, null, and numeric strings are not converted into counts. JSON
 floating-point tokens follow the decoder's binary64 precision before count
@@ -1331,7 +1331,7 @@ A nonsignificant p-value does not establish equivalence. None of these three
 descriptive reports is a `read.v2`, an acceptance decision, or merge authorization; do
 not supply them to `accept`. Report computation returns exit `0` even for
 `inconsistent`, `different`, `unknown`, or `not_measured`. Invalid inputs and
-resource-limit failures return exit `2` with only `evidence_error.v1` on stderr.
+resource-limit failures return exit `2` with only `evidence_error.v2` on stderr.
 All examples are constructed contract fixtures, with no paid model calls or
 observed user-value claim. There is no goppi exporter dependency or compatibility
 claim; a future producer must explicitly satisfy the versioned input contract.
@@ -1452,7 +1452,7 @@ reports remain original data; generic record reads do not upgrade them.
 Exit 0 means the file was inspected. A valid source-declared `insufficient` or
 `unsupported` result also exits 0 and has null availability counts. Invalid JSON,
 schema failures, and count or coordinate invariant failures exit 2 with a typed
-`evidence_error.v1` on stderr and empty stdout. The item invariant check covers
+`evidence_error.v2` on stderr and empty stdout. The item invariant check covers
 analyzed item count and unique structural coordinates only; it does not establish
 contiguous order, a source roster, or source-specific mapping. The command does
 not read the claimed TestRun or owner pack, compare their hashes, authenticate a
@@ -1468,7 +1468,9 @@ only bounded values from the installed contract. Paths stop before a member name
 by the input. Input values, input-chosen keys, and validator messages are omitted.
 The existing `code`, `reason`, `location`, action, and exit code keep their meanings.
 For manual input checks, an empty `schema_failure.path` means that `location` names the field.
-`instrument_error.v1` uses this detail for an invalid Inspect AI log version.
+`instrument_error.v2` uses this detail for an invalid Inspect AI log version.
+Saved record diagnostics use `evidence_error.v1`. They keep `code`, `reason`,
+and `location`, but not this fixed manual-check detail.
 For `RESULT_ITEM_COUNT_MISMATCH`, `count_mismatch` gives the declaration pointer,
 declared `observed_count`, and actual `items` length. The
 [`evidence_result.v1` population contract](contracts/evidence_result.v1.schema.json)
@@ -1833,7 +1835,7 @@ result = audit_baseline_exchange(Path("/path/to/agent-exchange"))
 
 It returns the same validated result object. Invalid source input raises a
 finite `CaptureError` or `BaselineProjectionError`; the CLI projects those
-into one `evidence_error.v1` on stderr with exit 2 and no partial stdout.
+into one `evidence_error.v2` on stderr with exit 2 and no partial stdout.
 Use `eosa capabilities --json` to confirm that the installed executable
 offers this route and confirm the profile.
 
@@ -1988,7 +1990,7 @@ group-scoped execution IDs across planned and reported units, not successes or
 independent cases. There are no pooled outcome counts or rates across groups.
 
 `binary_run_audit.v1` on stdout with exit 0 means accounting completed. Invalid
-inputs produce `evidence_error.v1` on stderr with exit 2. Neither result is a
+inputs produce `evidence_error.v2` on stderr with exit 2. Neither result is a
 `read.v2` or a replacement for `pair-binary` when actual paired evidence exists.
 
 ## Keep selected evidence in local records
@@ -2001,7 +2003,7 @@ or `analysis/error.json` for a diagnostic, using the existing selected-file read
 The `measurement_record.v1` envelope separates analysis from storage: exits 0/2/3
 mean read saved, diagnostic saved, or storage failed. `not_measured` is a produced
 read, not an invocation failure. A diagnostic consumes the ID; never overwrite it.
-These are the aggregate envelope exits. An `evidence_error.v1` on stderr with
+These are the aggregate envelope exits. An `evidence_error.v2` on stderr with
 exit 2 instead indicates an argument/configuration/admission failure before storage.
 Only the explicit observation and policy are retained whole. Source pointers in
 the observation are not followed, so this does not back up a producer exchange.
@@ -2044,7 +2046,7 @@ source content and byte identity. A `read.v2` carries `verdict`, `reason_codes`,
 population coverage, directional evidence, and the observation and policy digests
 in `sources`. Its `semantic_digest` binds declared meaning; diagnostics remain
 separate from `decision`. An
-`instrument_error.v1`, `measurement_error.v1`, or `acceptance_error.v1` means
+`instrument_error.v2`, `measurement_error.v1`, or `acceptance_error.v1` means
 that command produced no observation, read, or decision, respectively. Use its
 `code` and `reason` to correct the input; measurement and acceptance errors also
 carry `next_action`.

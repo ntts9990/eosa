@@ -84,6 +84,7 @@ source-include = [
     "contracts/acceptance_error.v1.schema.json",
     "contracts/gate_rules.v1.schema.json",
     "contracts/evidence_error.v1.schema.json",
+    "contracts/evidence_error.v2.schema.json",
     "contracts/promptfoo_accounting.v2.schema.json",
     "contracts/promptfoo_accounting_actions.v1.schema.json",
     "contracts/promptfoo_accounting_summary.v1.schema.json",

@@ -208,7 +208,7 @@ def test_auto_record_envelopes_keep_storage_outcomes_and_no_version_claim(
     validator.validate(envelope)
     with pytest.raises(ValidationError):
         validator.validate({**envelope, "source_format_version": "4.3.1"})
-    error = EvidenceError("INVALID_INPUT", "INVALID_JSON_INPUT", "/file").payload
+    error = EvidenceError("INVALID_INPUT", "INVALID_JSON_INPUT", "/file").record_payload
     validator.validate(
         {
             **envelope,

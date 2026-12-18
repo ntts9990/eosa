@@ -482,7 +482,7 @@ def _wire(  # noqa: C901, PLR0912, PLR0915 - one sequential MCP transcript
                 if is_error:
                     if (
                         set(result) != {"content", "isError"}
-                        or detail.get("schema") != "evidence_error.v1"
+                        or detail.get("schema") != "evidence_error.v2"
                         or "structuredContent" in result
                         or type(detail.get("code")) is not str
                         or ERROR_CODE.fullmatch(detail["code"]) is None

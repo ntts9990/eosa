@@ -176,7 +176,7 @@ def test_audit_digest_mismatch_is_typed_and_emits_no_report(
     manifest_path.write_bytes(canonical_bytes(manifest) + b"\n")
     code, error, stdout, stderr = _run(baseline, candidate, manifest_path, capsys)
     assert code == ERROR_EXIT and stdout == "" and stderr
-    assert error["schema"] == "evidence_error.v1"
+    assert error["schema"] == "evidence_error.v2"
     assert error["code"] == "INPUT_BINDING_MISMATCH"
     assert error["reason"] == "AUDIT_DIGEST_MISMATCH"
     assert error["location"] == f"/manifest/{side}/audit_digest"
@@ -198,7 +198,7 @@ def test_invalid_supplied_fields_fail_without_echoing_input(
     manifest_path.write_bytes(canonical_bytes(manifest) + b"\n")
     code, error, stdout, stderr = _run(baseline, candidate, manifest_path, capsys)
     assert code == ERROR_EXIT and stdout == "" and stderr
-    assert error["schema"] == "evidence_error.v1"
+    assert error["schema"] == "evidence_error.v2"
     assert error["code"] == "INVALID_INPUT"
     assert "private-payload" not in stderr
 

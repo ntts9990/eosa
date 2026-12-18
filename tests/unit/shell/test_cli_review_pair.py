@@ -240,7 +240,7 @@ def test_either_binding_mismatch_is_atomic(tmp_path: Path, capsys: Any, field: s
     code, error, other = invoke(tmp_path, capsys, context=context)
     assert code == ERROR_EXIT and other == ""
     assert error["code"] == "INPUT_BINDING_MISMATCH"
-    assert error["schema"] == "evidence_error.v1"
+    assert error["schema"] == "evidence_error.v2"
 
 
 def test_incomplete_evidence_remains_not_measured(tmp_path: Path, capsys: Any) -> None:
@@ -297,7 +297,7 @@ def test_context_schema_failure_points_to_declared_condition(tmp_path: Path, cap
             {"type": "string", "minLength": 1, "maxLength": 256, "pattern": "\\S"},
         ],
     }
-    packaged_validator("evidence_error.v1").validate(error)  # pyright: ignore[reportUnknownMemberType]
+    packaged_validator("evidence_error.v2").validate(error)  # pyright: ignore[reportUnknownMemberType]
 
 
 def test_review_is_not_a_native_read(tmp_path: Path, capsys: Any) -> None:
@@ -344,7 +344,7 @@ def test_context_reader_keeps_existing_file_boundaries(
     )
     streams = capsys.readouterr()
     assert code == ERROR_EXIT and streams.out == ""
-    assert json.loads(streams.err)["schema"] == "evidence_error.v1"
+    assert json.loads(streams.err)["schema"] == "evidence_error.v2"
 
 
 def test_review_help_explains_declared_boundary(capsys: Any) -> None:

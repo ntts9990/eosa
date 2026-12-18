@@ -144,7 +144,7 @@ def instrument_diagnostic(error: Exception, command: str) -> dict[str, object]:
         if error.__cause__.args == ("INT_OUT_OF_SAFE_RANGE",):
             code, reason = "CANONICAL_NUMBER_INCOMPATIBLE", "INT_OUT_OF_SAFE_RANGE"
     diagnostic: dict[str, object] = {
-        "schema": "instrument_error.v1",
+        "schema": "instrument_error.v2",
         "command": command,
         "code": code,
         "reason": reason,

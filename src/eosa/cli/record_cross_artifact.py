@@ -86,7 +86,7 @@ def _analysis(captured: CapturedMappedReview, result_validator: Validator) -> di
     except CrossArtifactResultError as exc:
         raise EvidenceError(exc.code, exc.reason, exc.location) from None
     except CrossArtifactInputError as exc:
-        error = _input_error(exc).payload
+        error = _input_error(exc).record_payload
         validate(packaged_validator("evidence_error.v1"), error, EvidenceError, "INTERNAL_ERROR")
         return {"state": "error", "error": error}
     validate(result_validator, report, EvidenceError, "INTERNAL_ERROR")

@@ -34,7 +34,7 @@ def _error(capsys: pytest.CaptureFixture[str], code: str) -> dict[str, Any]:
     captured = capsys.readouterr()
     assert captured.out == ""
     error = json.loads(captured.err)
-    assert error["schema"] == "evidence_error.v1"
+    assert error["schema"] == "evidence_error.v2"
     assert error["code"] == code
     assert error["exit_code"] == ERROR_EXIT
     assert error["retryable"] is False

@@ -150,9 +150,9 @@ def _acquire(
         except LangfuseFileError as exc:
             if exc.code == "SCHEMA_CONFIGURATION_ERROR":
                 raise EvidenceError(exc.code, exc.reason, exc.location) from None
-            error = EvidenceError(exc.code, exc.reason, exc.location).payload
+            error = EvidenceError(exc.code, exc.reason, exc.location).record_payload
         except Exception:
-            error = EvidenceError("INTERNAL_ERROR", "INTERNAL_ERROR", "/" + role).payload
+            error = EvidenceError("INTERNAL_ERROR", "INTERNAL_ERROR", "/" + role).record_payload
         sources[role] = {"state": "unavailable", "error": error}
         errors.append(error)
     return captured, sources, errors
@@ -176,7 +176,7 @@ def _analyze(
         analysis = {
             "state": "error",
             "phase": "analysis",
-            "error": EvidenceError(exc.code, exc.reason, exc.location).payload,
+            "error": EvidenceError(exc.code, exc.reason, exc.location).record_payload,
         }
     except (EvidenceError, SchemaConfigurationError):
         raise
@@ -184,7 +184,7 @@ def _analyze(
         analysis = {
             "state": "error",
             "phase": "analysis",
-            "error": EvidenceError("INTERNAL_ERROR", "INTERNAL_ERROR").payload,
+            "error": EvidenceError("INTERNAL_ERROR", "INTERNAL_ERROR").record_payload,
         }
     return captured, sources, analysis
 
