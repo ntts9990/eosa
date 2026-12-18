@@ -9,7 +9,6 @@ P0의 결과 원장과 종합 보고서는 `eosa statistics-ledger`로 구현한
 기본 설치에 AI 공급자 의존(SDK, API 키, 직접 모델 호출)을 더하지 않는다(유지관리자 결정, 2026-12-18 재확인).
 
 이 문서는 [Eosa 통계 범위 조사](STATISTICS_EOSA_SCOPE.ko.md)와 [공통 통계 정책 v1](../contract/STATISTICS_COMMON_POLICY_V1.md) 위에 놓인다.
-기법별 적용 판단(편상관 네트워크, 공변량 보정, G-이론, SEM·IRT, 예측 기반 추론, 인과 기법)은 Goppi 쪽 연구 문서에서 따로 다룬다.
 이 문서가 인용하는 모의실험 수치는 [재현 스크립트](statistics-method-demos/README.md)로 다시 만들 수 있다. 이 문서는 Eosa가 맡을 세 단계를 다룬다.
 
 1. 입력 자료의 형태와 분석 목적으로 기법을 고르는 규칙
@@ -20,8 +19,8 @@ P0의 결과 원장과 종합 보고서는 `eosa statistics-ledger`로 구현한
 
 ## 1. 왜 규칙이 먼저인가
 
-기법이 늘면 잘못 적용할 길도 는다. 사례 40개에 6개 차원 편상관 네트워크를 돌리면 모의실험에서 88%가 빈 그래프였다.
-판정자 2명으로 판정자 분산을 추정하면 10–90% 범위가 0에서 참값의 약 세 배까지 퍼졌다.
+기법이 늘면 잘못 적용할 길도 는다. 사례 40개로 6개 순서형 차원의 편상관 네트워크(EBICglasso)를 추정하면, 모의실험에서 Pearson 상관으로는 88%, polychoric 상관으로는 69%가 빈 그래프였다.
+판정자 2명으로 판정자 분산을 추정하면 10–90% 범위가 0에서 참값의 2.2–2.8배까지 퍼졌다.
 이런 결과도 숫자로 나오므로, 숫자가 나왔다는 사실만으로는 쓸 만한지 알 수 없다.
 그래서 Eosa는 기법을 돌리기 전에 **그 기법을 고르지 않는 이유**를 먼저 판단하고 기록한다.
 
@@ -91,17 +90,17 @@ P0 결정 표 `eosa.statistics_decision_table.v1`은 Eosa에 이미 있는 기�
 | 목적 | 측정·구조 | 후보 기법 | 크기 조건 | 전제 | 거부 코드 |
 | --- | --- | --- | --- | --- | --- |
 | `compare_versions` | `binary`, 짝지은 팔 2개 | 방향성 McNemar, Tango 비열등성(P0 등록 기법에 더함) | 정책의 `minimum_pairs` | 계획 사례 목록, 반복 0 | `INSUFFICIENT_PAIRS`, `NO_PLANNED_INVENTORY` |
-| `compare_versions` | `ordinal`·`continuous`, 짝지은 팔 2개 | 사례 차이의 부호 반전 검정, 사례 부트스트랩 | 완전 짝 12개 이상(전수 부호 조합 가능) | 판정자가 여럿이면 사례별로 먼저 평균 | `INSUFFICIENT_PAIRS` |
+| `compare_versions` | `ordinal`·`continuous`, 짝지은 팔 2개 | 사례 차이의 부호 반전 검정, 사례 부트스트랩 | 완전 짝 12개 이상(짝 n개의 부호 반전 검정이 낼 수 있는 가장 작은 단측 p는 2^-n이다. 12개면 약 0.00024로, 보정한 유의수준보다 작을 수 있다) | 판정자가 여럿이면 사례별로 먼저 평균 | `INSUFFICIENT_PAIRS` |
 | `compare_versions` | `multi_arm(m≥3)` 또는 언어·범주 층 | 혼합효과 로지스틱(사례 무작위 효과) | 사례 40개 이상(제안), 모든 사례가 모든 팔에 있음 | 모형식을 계획에 등록 | `INSUFFICIENT_CASES`, `UNBALANCED_DESIGN` |
 | `adjusted_effect` | 모든 측정, 사전 공변량 | 회귀 보정(ANCOVA, 처치×공변량 교호작용 포함), CUPED | 사례 40개 이상(제안) | 공변량을 결과 전 등록, 처치 전 측정 | `COVARIATE_NOT_PREDECLARED`, `COVARIATE_POST_TREATMENT` |
 | `judge_reliability` | `runs ≥ 2` | 사례×반복 G-이론(균형 분산분석) | 사례 12개 이상, 반복 2회 이상 | 균형 설계 | `INSUFFICIENT_RUNS`, `UNBALANCED_DESIGN` |
-| `judge_reliability` | `judges = 2` | Gwet AC1·AC2(기존 범위) | 사례 2개 이상 | 원점수, 범주, 가중치 | `JUDGE_FACET_UNDERIDENTIFIED`(G-이론 판정자 분산은 고르지 않음) |
+| `judge_reliability` | `judges = 2` | Gwet AC1·AC2(Eosa에 아직 구현 없음. [범위 조사](STATISTICS_EOSA_SCOPE.ko.md)의 후보) | 사례 2개 이상 | 원점수, 범주, 가중치 | `JUDGE_FACET_UNDERIDENTIFIED`(G-이론 판정자 분산은 고르지 않음) |
 | `judge_reliability` | `judges ≥ 3` | 판정자 축 G-이론, AC1·AC2 | 판정자 3명 이상(바람직 5명), 사례 40개 이상(제안) | 판정자 ID·버전 | `INSUFFICIENT_JUDGES` |
 | `dimension_structure` | `ordinal`·`continuous`, `dimensions ≥ 5` | EBICglasso(순서형이면 polychoric), 사례 제거 부트스트랩, EGA | 완전 사례 200개 이상(제안) | 실행 뒤 CS 계수 0.5 이상일 때만 간선 보고 | `INSUFFICIENT_CASES_FOR_NETWORK`, 실행 뒤 `NETWORK_UNSTABLE` |
 | `dimension_structure` | 위 조건 미달 | 상관 행렬과 구간(기술 통계) | 사례 3개 이상 | 없음 | — |
 | `case_difficulty` | `agent_configs`가 수백 | IRT 2PL, DIF | 서로 다른 구성 수백 개 | 같은 구성의 반복은 응답자가 아님 | `INSUFFICIENT_RESPONDENTS_FOR_IRT` |
 | `case_difficulty` | 위 조건 미달 | 사례별 통과율과 구간(기술 통계) | 반복 2회 이상 | 없음 | — |
-| `judge_validity` | LLM 판정 + 사람 label | 예측 기반 추론(PPI), 사람 대비 일치도·혼동 행렬 | label 50개 이상(제안) | 무작위 뽑기와 시드 기록, label 전에 판정기 봉인 | `LABELS_NOT_RANDOM`, `JUDGE_NOT_SEALED_BEFORE_LABELS` |
+| `judge_validity` | LLM 판정 + 사람 label | 예측 기반 추론(PPI), 사람 대비 일치도·혼동 행렬 | label 50개 이상(제안). 모의실험에서 n=50일 때 PPI 90% 구간의 포함률은 0.878로 명목 0.90보다 조금 낮았고, n=100에서 0.910이었다 | 무작위 뽑기와 시드 기록, label 전에 판정기 봉인 | `LABELS_NOT_RANDOM`, `JUDGE_NOT_SEALED_BEFORE_LABELS` |
 | `review_routing` | 판정기 점수 + 사람 label | 위험 통제 문턱(Learn then Test, conformal risk control) | 보정 label 100개 이상(제안) | 보정 자료와 대상의 교환가능성 | `INSUFFICIENT_CALIBRATION`, `CALIBRATION_SHIFT` |
 | 모든 목적 | 관찰 로그(무작위·짝 배정 없음) | DAG 보정 집합, 미측정 교란 민감도 | 기법별 | DAG를 계획에 등록 | `NO_DECLARED_DAG` |
 | 모든 목적 | — | 인과 구조 탐색 | — | 자동 선택하지 않음 | `EXPLORATORY_ONLY` |
@@ -140,13 +139,14 @@ Goppi·Eosa에서 의미 있는 선택지는 결측 처리(완전 사례, 최악
 
 ## 5. 종합 해석 보고서
 
-보고서는 결정적 규칙과 고정 틀로 만든 JSON 결과 계약이다. 같은 원장이면 같은 바이트의 보고서가 나온다.
+보고서는 결정적 규칙과 고정 틀로 만든 JSON 결과 계약이다. 같은 원장과 같은 기준(`statistics_synthesis_policy.v1`) 바이트이면 같은 바이트의 보고서가 나온다.
 서술형 보고서는 호출한 에이전트가 쓴다는 [저장소 원칙](../../AGENTS.md)과 같다.
 LLM 서술이 필요하면 사용자가 가진 에이전트가 보고서 JSON을 읽고 쓰는 선택 단계로 둔다. 그 서술은 결론 필드를 바꾸지 못하고, 보고서에 "비권위 서술"로 따로 붙는다.
 
 ### 구성
 
-P0 보고서 계약은 `statistics_synthesis.v1`이다. P0에는 1, 2, 3, 4, 9번 항목의 일부가 있다. 5–8번은 후속 단계에서 더한다.
+P0 보고서 계약은 `statistics_synthesis.v1`이다. P0 보고서에는 1, 2, 3, 4번 항목의 일부가 있다. 5–9번은 후속 단계에서 더한다.
+9번의 다음 행동은 P0에서 보고서가 아니라 선택 결과(`statistics_selection.v1`의 `next_actions`)에 있다.
 P0의 세 기법은 서로 다른 추정 대상을 잰다. 그래서 P0 보고서는 일치·불일치를 비교하지 않고 검정값을 결합하지 않는다.
 
 1. **결론:** `reject` 또는 `needs_human_review`와 사유 코드. `approve`는 없다.
@@ -180,7 +180,7 @@ P0의 세 기법은 서로 다른 추정 대상을 잰다. 그래서 P0 보고�
 
 | 상황 | 방법 | 쓰는 조건 | 쓰지 않는 경우 |
 | --- | --- | --- | --- |
-| 같은 귀무가설, 같은 사례를 공유한 검정 여러 개 | Cauchy 결합([Liu·Xie 2020](https://doi.org/10.1080/01621459.2018.1554485)) 또는 Bonferroni | 결합할 검정과 규칙을 계획에 등록 | Fisher·Stouffer는 독립을 가정한다. 모의실험에서 상관 0.9일 때 명목 5%가 15.4%·22.2%가 됐다 |
+| 같은 귀무가설, 같은 사례를 공유한 검정 여러 개 | Cauchy 결합([Liu·Xie 2020](https://doi.org/10.1080/01621459.2018.1554485)) 또는 Bonferroni | 결합할 검정과 규칙을 계획에 등록. Cauchy 결합은 근사다. 모의실험에서 상관 0.5와 0.9일 때 명목 5%가 5.8%와 5.3%였다. 정확한 상한이 필요하면 Bonferroni를 쓴다 | Fisher·Stouffer는 독립을 가정한다. 모의실험에서 상관 0.9일 때 명목 5%가 15.4%·22.2%가 됐다 |
 | 같은 대상, 독립된 단계·언어·배치 | 메타분석식 통합(고정효과, 묶음이 많으면 무작위효과) | 사례가 겹치지 않음 | 같은 사례를 공유한 단계 |
 | 순차 배치의 e-value | 독립 순차 배치는 곱, 임의 의존은 평균([Vovk·Wang 2021](https://doi.org/10.1214/20-AOS2020)) | 기존 e-process와 같은 귀무가설 | p값을 e-value로 바꾸면 검정력이 크게 준다(모의실험 3–4%) |
 | 서로 다른 질문에 답한 기법 | 결합하지 않음 | — | 비교 효과, 판정자 신뢰도, 차원 구조를 하나의 점수로 평균하지 않는다 |
@@ -221,7 +221,8 @@ Eosa의 새 계산은 기존처럼 SciPy와 표준 라이브러리로 시작한�
 
 | 단계 | 내용 | 필요한 입력 |
 | --- | --- | --- |
-| P0 | 입력 선언과 결정 표(기존 기법만), 결과 원장, 종합 보고서 틀과 결론 규칙, 사례×반복 G-이론, Holm 검정군, 좁은 멀티버스 표 | Goppi 반복 자료(있음), 분석 계획 필드(새로) |
+| P0(구현) | 입력 선언과 결정 표(기존 기법만), 결과 원장, 종합 보고서 틀과 결론 규칙 | 입력 선언, 기존 통계 명령의 결과, 해로움 기준 |
+| 다음(아직 구현 안 됨) | 사례×반복 G-이론과 Holm 검정군을 결정 표와 원장에 연결, 좁은 멀티버스 표. main에는 G-이론과 Holm의 순수 함수만 있고 명령과 계약은 없다 | Goppi 반복 자료(있음), 분석 계획의 검정군·멀티버스 필드(새로) |
 | P1 | PPI, 위험 통제 문턱, 판정자 축 G-이론과 판정자 앙상블, 차원 네트워크, 사전 등록 공변량 보정, 결과 결합 | 무작위 사람 label, 판정자별 원점수, 차원 점수, 사례 메타데이터 |
 | P2 | IRT·DIF, CFA·불변성, 관찰 로그의 인과 보정 | 서로 다른 에이전트 구성 수백 개, 집단당 수백 사례, 관찰 로그와 DAG |
 

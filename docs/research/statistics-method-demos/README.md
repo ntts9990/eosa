@@ -24,9 +24,12 @@ These packages have GPL licenses. Use them only in a separate check process. Do 
 
 ## Run the Python script
 
-1. Make a separate virtual environment.
+1. Make a separate virtual environment with Python 3.12.
 2. Install `numpy`, `pandas`, `scipy`, `ppi-python`, and `crowd-kit` in that environment.
 3. Copy the script from [simulations-python.md](simulations-python.md) into a file and run it.
+
+The recorded output used Python 3.12.13, `numpy` 2.5.5, `pandas` 3.1.2, `scipy` 1.18.1, `ppi-python` 0.2.3, and `crowd-kit` 1.4.2.
+With these versions, the script output is byte-identical to the recorded output (checked 2026-12-18).
 
 These packages are not eosa dependencies. Do not add them to eosa.
 
