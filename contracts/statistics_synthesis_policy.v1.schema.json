@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eosa:contract:statistics_synthesis_policy.v1",
+  "title": "statistics_synthesis_policy.v1",
+  "description": "Harm criteria for the statistics synthesis. Register them before results exist. A null block registers no criterion for that goal.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "compare_versions",
+    "violation_rate"
+  ],
+  "properties": {
+    "schema": {
+      "const": "statistics_synthesis_policy.v1"
+    },
+    "compare_versions": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "harm_margin"
+          ],
+          "properties": {
+            "harm_margin": {
+              "type": "number",
+              "minimum": 0,
+              "exclusiveMaximum": 1
+            }
+          }
+        }
+      ]
+    },
+    "violation_rate": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "max_violations"
+          ],
+          "properties": {
+            "max_violations": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            }
+          }
+        }
+      ]
+    }
+  }
+}

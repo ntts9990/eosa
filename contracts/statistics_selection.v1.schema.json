@@ -1,0 +1,235 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eosa:contract:statistics_selection.v1",
+  "title": "statistics_selection.v1",
+  "description": "Methods selected from one shape-only declaration by the fixed decision table, with refusal codes for methods and goals that were not selected. A selection is not a result and grants no approval.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "decision_table",
+    "input",
+    "result_values_read",
+    "state",
+    "goals",
+    "next_actions",
+    "human_review",
+    "merge_authorized",
+    "execution_authorized",
+    "limitations"
+  ],
+  "properties": {
+    "schema": {
+      "const": "statistics_selection.v1"
+    },
+    "decision_table": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "digest"
+      ],
+      "properties": {
+        "id": {
+          "const": "eosa.statistics_decision_table.v1"
+        },
+        "digest": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    },
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "identity",
+        "identity_scope"
+      ],
+      "properties": {
+        "identity": {
+          "$ref": "#/$defs/digest"
+        },
+        "identity_scope": {
+          "const": "input_file_bytes"
+        }
+      }
+    },
+    "result_values_read": {
+      "const": false
+    },
+    "state": {
+      "enum": [
+        "methods_selected",
+        "no_method_selected"
+      ]
+    },
+    "goals": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "goal",
+          "state",
+          "goal_refusal",
+          "selected",
+          "refused"
+        ],
+        "properties": {
+          "goal": {
+            "$ref": "#/$defs/goal"
+          },
+          "state": {
+            "enum": [
+              "methods_selected",
+              "no_method_selected"
+            ]
+          },
+          "goal_refusal": {
+            "enum": [
+              null,
+              "NO_REGISTERED_METHOD"
+            ]
+          },
+          "selected": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/method"
+                }
+              ],
+              "unevaluatedProperties": false
+            }
+          },
+          "refused": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/method"
+                }
+              ],
+              "type": "object",
+              "required": [
+                "codes"
+              ],
+              "properties": {
+                "codes": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 6,
+                  "items": {
+                    "enum": [
+                      "MEASUREMENT_TYPE_MISMATCH",
+                      "DESIGN_MISMATCH",
+                      "NO_PLANNED_INVENTORY",
+                      "UNIT_OF_ANALYSIS_MISMATCH",
+                      "NOT_INDEPENDENT_UNITS",
+                      "INSUFFICIENT_PAIRS"
+                    ]
+                  },
+                  "uniqueItems": true
+                }
+              },
+              "unevaluatedProperties": false
+            }
+          }
+        }
+      }
+    },
+    "next_actions": {
+      "type": "array",
+      "maxItems": 6,
+      "items": {
+        "enum": [
+          "RUN_SELECTED_METHODS",
+          "DECLARE_PLANNED_CASE_INVENTORY",
+          "USE_CASE_PRIMARY_REPEAT_UNIT",
+          "REVIEW_UNIT_INDEPENDENCE",
+          "COLLECT_MORE_COMPLETE_PAIRS",
+          "REVIEW_WITHOUT_REGISTERED_METHOD"
+        ]
+      },
+      "uniqueItems": true
+    },
+    "human_review": {
+      "const": "required"
+    },
+    "merge_authorized": {
+      "const": false
+    },
+    "execution_authorized": {
+      "const": false
+    },
+    "limitations": {
+      "const": [
+        "declaration_not_verified_against_data",
+        "selection_reads_no_result_values",
+        "registered_methods_only",
+        "no_approval_authority"
+      ]
+    }
+  },
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+    },
+    "goal": {
+      "enum": [
+        "compare_versions",
+        "violation_rate",
+        "judge_reliability",
+        "dimension_structure",
+        "case_difficulty",
+        "adjusted_effect",
+        "judge_validity",
+        "review_routing"
+      ]
+    },
+    "method": {
+      "type": "object",
+      "required": [
+        "rule",
+        "method",
+        "command",
+        "result_schema"
+      ],
+      "properties": {
+        "rule": {
+          "enum": [
+            "compare_versions.paired_common.v1",
+            "compare_versions.missingness_bounds.v1",
+            "violation_rate.rare_upper.v1"
+          ]
+        },
+        "method": {
+          "enum": [
+            "paired_case_mean_percentile_sign_flip.v1",
+            "planned_paired_binary_identification_bounds.v1",
+            "clopper_pearson_one_sided_upper.v1"
+          ]
+        },
+        "command": {
+          "enum": [
+            "statistics-paired",
+            "statistics-bounds",
+            "statistics-rare"
+          ]
+        },
+        "result_schema": {
+          "enum": [
+            "goppi_eosa.paired_binary_common_report.v1",
+            "paired_missingness_bounds.v1",
+            "rare_violation_upper.v1"
+          ]
+        }
+      }
+    }
+  }
+}

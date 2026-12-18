@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- New pure functions for planned statistics. They do not add a command or a contract yet. `eosa.instrument.evidence.generalizability` estimates variance components for a balanced case-by-repeat table from expected mean squares. It supports a crossed design (`case_x_repeat`) and a nested design (`repeat_within_case`), and it gives the generalizability and dependability coefficients. `eosa.instrument.evidence.multiplicity.holm_adjust` applies the Holm adjustment to one planned family of p-values. Invalid input gives a fixed refusal code. [Case-by-repeat method](docs/contract/STATISTICS_CASE_REPEAT_METHOD.md) gives the rules, including the rule for negative estimates.
+- New synthetic reference fixtures in `fixtures/conformance/statistics-gtheory-v1`. They record R 4.5.2 ANOVA and lme4 2.0.1 REML variance components and `stats::p.adjust(method = "holm")` values. The tests compare the variance components with the lme4 values within an absolute tolerance of 1e-7, and the Holm values exactly. When an ANOVA estimate is negative, the tests compare the lme4 boundary fit with the closed-form boundary solution. `scripts/statistics-gtheory-r-reference.R` makes the fixtures again. R and lme4 are not necessary to install or test eosa.
+- New command: `statistics-select` selects statistics methods from a shape-only declaration before any result exists. The declaration names goals, the measurement kind, the design structure, and sample counts. The command refuses a declaration that contains result values. The decision table registers only `statistics-paired`, `statistics-bounds`, and `statistics-rare`. Other goals get the refusal code `NO_REGISTERED_METHOD`. See [statistics method selection v1](docs/contract/STATISTICS_SELECTION_V1.md).
+- New contracts: `statistics_selection_input.v1` and `statistics_selection.v1`.
+- New command: `statistics-ledger` records the results of the selected methods in one ledger and writes a deterministic synthesis from that ledger. Each ledger entry keeps the result of `statistics-paired`, `statistics-bounds`, or `statistics-rare` unchanged, with its input identity, method version, and randomness. The synthesis conclusion is `reject` or `needs_human_review`; the contract has no approval value. `needs_human_review` always includes `HUMAN_DECISION_REQUIRED`. The existing statistics commands keep their output. See [statistics ledger and synthesis v1](docs/contract/STATISTICS_LEDGER_V1.md).
+- New contracts: `statistics_ledger.v1`, `statistics_synthesis_policy.v1`, and `statistics_synthesis.v1`.
+
 ## 0.0.5
 
 - Released on 2026-12-18. eosa and eosa-core 0.0.5 ship together. eosa requires eosa-core>=0.0.5,<0.0.6.
