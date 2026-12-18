@@ -27,6 +27,7 @@ PINNED_COMMIT_KEYS = ("source_commit", "goppi_commit")
 PINNED_SOURCE_FIXTURES = frozenset(
     {
         "fixtures/conformance/goppi-operator-answer-exchange",
+        "fixtures/conformance/goppi-execution-v2-candidate-005",
         "fixtures/conformance/goppi-trajectory",
         "fixtures/conformance/goppi-trajectory-neutral",
         "fixtures/conformance/ume4",

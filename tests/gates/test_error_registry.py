@@ -336,7 +336,7 @@ def test_measurement_usage_error_keeps_exact_cli_bytes() -> None:
     )
 
 
-def test_evidence_projection_matches_its_v1_envelope() -> None:
+def test_evidence_projection_matches_its_current_envelope() -> None:
     from eosa.cli.evidence import ERROR_ACTIONS, EvidenceError
     from eosa.error_contract.registry import (
         ERROR_IDENTITIES,
