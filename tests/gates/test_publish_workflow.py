@@ -263,8 +263,8 @@ def test_app_requires_the_core_of_its_own_version() -> None:
 # Stands in for `gh` in the release step: a repository's releases kept in a JSON file.
 # It answers only the calls the step makes by release id; a lookup by tag name, such as
 # `gh release upload <tag>`, is an unknown command here and fails.
-FAKE_GH = """
-import hashlib, json, os, re, sys
+FAKE_GH = r"""
+import hashlib, json, os, re, sys, urllib.parse
 from pathlib import Path
 
 state_path = Path(os.environ["FAKE_GH_STATE"])
@@ -298,10 +298,13 @@ def asset_id():
 
 
 code = 0
+if args[:2] == ["api", "-X"]:
+    state["writes"] += 1  # POST, DELETE and PATCH: every call that changes a Release.
 release_path = re.fullmatch(REPO + "/releases/([^/]+)", args[3] if len(args) > 3 else "")
 if args[:3] == ["api", "--paginate", "--slurp"]:
     # GitHub's list of releases can omit a just-created draft for a moment.
-    hidden = state["list_lag"] > 0
+    state["lists"] += 1
+    hidden = state["list_lag"] > 0 or state["lists"] in state["hidden_lists"]
     state["list_lag"] = max(state["list_lag"] - 1, 0)
     print(json.dumps([[entry for entry in releases if not (hidden and entry.get("new"))]]))
 elif args[:3] == ["api", "-H", "Accept: application/octet-stream"]:
@@ -319,10 +322,10 @@ elif len(args) == 4 and args[0] == "api" and args[2] == "--jq":
     if args[3] == ".draft":
         # A maintainer may publish the draft between the listing and a deletion.
         print(json.dumps(entry["draft"] and not state["published_on_read"]))
-    elif args[3] == '.upload_url | split("{")[0]':
-        print(f"{UPLOADS}/releases/{entry['id']}/assets")
+    elif args[3] == r'"\(.draft) \(.upload_url | split("{")[0])"':
+        print(f"{json.dumps(entry['draft'])} {UPLOADS}/releases/{entry['id']}/assets")
     else:
-        assert args[3] == '"\\(.draft) \\(.html_url)"', args[3]
+        assert args[3] == r'"\(.draft) \(.html_url)"', args[3]
         print(f"{json.dumps(entry['draft'])} https://github.example/releases/{entry['tag_name']}")
 elif args[:2] == ["api", REPO + "/git/ref/tags/" + os.environ["RELEASE_TAG"]]:
     assert args[2:] == ["--silent"]
@@ -335,9 +338,11 @@ elif args == ["api", "-X", "POST", REPO + "/releases", "--input", "-", "--jq", "
     entry = {"id": new_id(), "tag_name": body["tag_name"], "assets": [], "new": True}
     entry.update(draft=body["draft"], prerelease=body["prerelease"])
     releases.append(entry)
-    print(entry["id"])
+    print(state["create_id"] if state["create_id"] is not None else entry["id"])
 elif args[:3] == ["api", "-X", "POST"] and args[3].startswith(UPLOADS):
-    target, name = re.fullmatch(UPLOADS + "/releases/(\\d+)/assets\\?name=(.+)", args[3]).groups()
+    target, query = re.fullmatch(UPLOADS + r"/releases/(\d+)/assets\?name=(.+)", args[3]).groups()
+    name = urllib.parse.unquote(query)
+    assert query == urllib.parse.quote(name, safe="")
     headers = ["-H", "Content-Type: application/octet-stream"]
     assert args[4:] == [*headers, "--input", f"dist/{name}", "--silent"]
     entry = by_id(target)
@@ -429,7 +434,8 @@ class _ReleaseStep:
         )
         saved.update(fail_uploads=fail_uploads, unreadable=list(unreadable), deleted=[])
         saved.update(flaky={}, corrupt_uploads=False, published_on_read=False, list_lag=0)
-        saved.update(missing_tag=False, created=[], patched=[])
+        saved.update(missing_tag=False, created=[], patched=[], create_id=None)
+        saved.update(lists=0, hidden_lists=[], writes=0)
         saved.update(faults)
         saved.setdefault("next_id", 100)  # Above the ids the tests give their own assets.
         saved["releases"] = releases if releases is not None else saved.get("releases", [])
@@ -499,7 +505,7 @@ def test_release_step_creates_resumes_and_keeps_the_newest_release_latest(
     }
     # Re-running a tag whose Release is already public only checks its files by their bytes.
     assert step.run(releases=[published, newer]) == 0
-    assert step.state()["patched"] == [] and step.state()["deleted"] == []
+    assert step.state()["writes"] == 0 and step.state()["deleted"] == []
     assert step.state()["releases"] == [published, newer]
     assert step.text("output") == f"url=https://github.example/releases/{step.tag}\n"
     # Publishing an old tag's draft after a higher version was published keeps that one latest.
@@ -537,6 +543,64 @@ def test_release_step_stops_and_resumes_when_the_new_draft_stays_unlisted(
     (published,) = step.state()["releases"]
     assert published["id"] == draft["id"] and not published["draft"]
     assert {asset["name"] for asset in published["assets"]} == set(step.built)
+
+
+def test_release_step_waits_for_the_list_before_publishing(tmp_path: Path) -> None:
+    step = _ReleaseStep(tmp_path)
+    # Listings: 1 before the create, 2 after it, then 3 after the uploads. The third one
+    # omits the draft, so the step reads the list again before it publishes.
+    after_uploads = 3
+    assert step.run(releases=[], hidden_lists=[after_uploads]) == 0
+    assert step.state()["lists"] == after_uploads + 1
+    (published,) = step.state()["releases"]
+    assert not published["draft"] and step.state()["patched"] == [published["id"]]
+    # When the list never shows it again, the draft is not published, and a re-run does.
+    assert step.run(releases=[], hidden_lists=list(range(after_uploads, 99))) != 0
+    (draft,) = step.state()["releases"]
+    assert draft["draft"] and step.state()["patched"] == []
+    assert f"does not show Release {draft['id']} for {step.tag}" in step.text("summary")
+    assert step.run() == 0
+    assert step.state()["created"] == [] and step.state()["patched"] == [draft["id"]]
+
+
+def test_release_step_stops_at_once_without_a_usable_new_id(tmp_path: Path) -> None:
+    step = _ReleaseStep(tmp_path)
+    assert step.run(releases=[], create_id="null") != 0
+    # It does not wait for the list or upload anything.
+    assert step.state()["lists"] == 1 and step.state()["patched"] == []
+    assert all(entry["assets"] == [] for entry in step.state()["releases"])
+    assert "GitHub returned no usable id (null)" in step.text("summary")
+
+
+def test_release_step_never_changes_a_public_release_missing_a_file(tmp_path: Path) -> None:
+    step = _ReleaseStep(tmp_path)
+    (missing, *kept) = sorted(step.built)
+    assets = [step.asset(i, name, step.built[name]) for i, name in enumerate(kept)]
+    public = step.release(assets, draft=False)
+    assert step.run(releases=[public]) != 0
+    # Nothing is uploaded to, deleted from or published on the public Release.
+    assert step.state()["writes"] == 0 and step.state()["releases"] == [public]
+    assert step.state()["patched"] == [] and step.state()["deleted"] == []
+    assert step.text("output") == "check=true\n"
+    summary = step.text("summary")
+    assert summary.startswith(f"### What to check\n\nRelease {step.tag} is public")
+    assert f"- {missing}: built file missing from the public Release" in summary
+    assert all(f"- {name}:" not in summary for name in kept)
+
+
+def test_release_step_fills_a_draft_missing_a_file_then_publishes_it(tmp_path: Path) -> None:
+    step = _ReleaseStep(tmp_path)
+    (missing, *kept) = sorted(step.built)
+    assets = [step.asset(i, name, step.built[name]) for i, name in enumerate(kept)]
+    assert step.run(releases=[step.release(assets, draft=True)]) == 0
+    # One upload and one publication; the finished assets are kept.
+    upload_and_publish = 2
+    assert step.state()["writes"] == upload_and_publish and step.state()["patched"] == [7]
+    (published,) = step.state()["releases"]
+    assert not published["draft"]
+    assert sorted(asset["name"] for asset in published["assets"]) == sorted(step.built)
+    assert [asset["id"] for asset in published["assets"][:-1]] == list(range(len(kept)))
+    assert published["assets"][-1]["name"] == missing
 
 
 def test_release_step_creates_nothing_without_the_tag(tmp_path: Path) -> None:

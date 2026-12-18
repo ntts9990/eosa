@@ -311,6 +311,19 @@ jobs:
             "${release[@]}" release-plan --dist dist --tag "$RELEASE_TAG" --releases "$releases" \
               --assets-dir "$assets" --deleted "$deleted" > "$plan"
           }
+          # Plan again until the list of releases shows Release $id. The list can omit a new
+          # draft for a few seconds, and the byte check reads the Release's assets from it.
+          plan_listed() {
+            for attempt in 1 2 3 4 5 6; do
+              refresh_plan
+              if test "$(jq -r .release_id "$plan")" = "$id"; then return 0; fi
+              if test "$attempt" -lt 6; then sleep "$LIST_RETRY_SECONDS"; fi
+            done
+            stop "$1"
+          }
+          require_id() {
+            if ! [[ "$id" =~ ^[1-9][0-9]*$ ]]; then stop "$1"; fi
+          }
           refresh_plan
           id="$(jq -r .release_id "$plan")"
           if test "$id" = null; then
@@ -323,21 +336,26 @@ jobs:
               --rawfile body "$RUNNER_TEMP/notes.md" \
               '{tag_name: $tag, name: $name, body: $body, draft: true, prerelease: false}' |
               gh api -X POST "repos/$GITHUB_REPOSITORY/releases" --input - --jq .id)"
-            # The list of releases can omit a new draft for a few seconds, so wait for it.
-            for attempt in 1 2 3 4 5 6; do
-              refresh_plan
-              if test "$(jq -r .release_id "$plan")" = "$id"; then break; fi
-              if test "$attempt" -eq 6; then
-                stop "Draft $id for $RELEASE_TAG is not in the list of releases yet. Re-run the failed jobs; the re-run continues this draft."
-              fi
-              sleep "$LIST_RETRY_SECONDS"
-            done
+            require_id "GitHub returned no usable id ($id) for the new draft of $RELEASE_TAG; nothing was uploaded."
+            plan_listed "Draft $id for $RELEASE_TAG is not in the list of releases yet. Re-run the failed jobs; the re-run continues this draft."
           fi
-          if ! [[ "$id" =~ ^[1-9][0-9]*$ ]]; then
-            stop "Release $RELEASE_TAG has no usable id ($id); nothing was changed."
-          fi
+          require_id "Release $RELEASE_TAG has no usable id ($id); nothing was changed."
           # Uploads go to the Release with this id; no call looks the Release up by its tag.
-          upload_url="$(gh api "repos/$GITHUB_REPOSITORY/releases/$id" --jq '.upload_url | split("{")[0]')"
+          current="$(gh api "repos/$GITHUB_REPOSITORY/releases/$id" --jq '"\(.draft) \(.upload_url | split("{")[0])"')"
+          upload_url="${current#* }"
+          # Its state is read before any write. A public Release is never written to: a built
+          # file missing from it stops the job here, and one with other bytes stopped the plan.
+          # Missing files are added only while the Release is a draft.
+          if test "${current%% *}" != true && test "$(jq '.delete + .upload | length' "$plan")" -gt 0; then
+            echo "check=true" >> "$GITHUB_OUTPUT"
+            {
+              printf '### What to check\n\nRelease %s is public, so this run changed nothing on it:\n' \
+                "$RELEASE_TAG"
+              jq -r '.upload[] | "- \(.): built file missing from the public Release"' "$plan"
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "Release $RELEASE_TAG is public and lacks built files; nothing was uploaded." >&2
+            exit 1
+          fi
           # Only unfinished uploads on a draft are deleted, then uploaded again. The Release is
           # read again first, and nothing is deleted unless it is still a draft.
           jq -r '.delete[] | "\(.id)\t\(.name)"' "$plan" |
@@ -351,14 +369,12 @@ jobs:
               echo "deleted=$(wc -l < "$deleted" | tr -d ' ')" >> "$GITHUB_OUTPUT"
             done
           jq -r '.upload[]' "$plan" | while IFS= read -r name; do
-            gh api -X POST "$upload_url?name=$name" -H "Content-Type: application/octet-stream" \
+            query="$(jq -rn --arg name "$name" '$name | @uri')"
+            gh api -X POST "$upload_url?name=$query" -H "Content-Type: application/octet-stream" \
               --input "dist/$name" --silent
           done
           # Publish only when every built file is attached to this Release with the built bytes.
-          refresh_plan
-          if test "$(jq -r .release_id "$plan")" != "$id"; then
-            stop "The list of releases does not show Release $id for $RELEASE_TAG; it was not published."
-          fi
+          plan_listed "The list of releases does not show Release $id for $RELEASE_TAG; it was not published. Re-run the failed jobs."
           test "$(jq '.delete + .upload | length' "$plan")" -eq 0
           current="$(gh api "repos/$GITHUB_REPOSITORY/releases/$id" --jq '"\(.draft) \(.html_url)"')"
           if test "${current%% *}" = true; then
@@ -366,7 +382,7 @@ jobs:
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -F draft=false -F prerelease=false \
               -f make_latest="$(jq -r .latest "$plan")" --jq .html_url > "$RUNNER_TEMP/url"
           else
-            # Already public: its files were checked by their bytes above, and it is not changed.
+            # Already public with every built file: checked by their bytes above, not changed.
             echo "${current#* }" > "$RUNNER_TEMP/url"
           fi
           echo "url=$(cat "$RUNNER_TEMP/url")" >> "$GITHUB_OUTPUT"

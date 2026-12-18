@@ -38,7 +38,8 @@ build ──▶ publish: eosa-core ──▶ publish-eosa: eosa ──▶ releas
   release id from the create response, not a lookup by tag name. The list of
   releases can omit a new draft for a few seconds, so the job reads it again up to
   six times, 5 seconds apart. If the draft is still not listed, the job stops before
-  any upload.
+  any upload. It waits the same way after the uploads, and does not publish a
+  Release that the list does not show.
   It is marked latest unless a Release of a higher version is already public. If
   any hash differs, no Release is published.
 
@@ -140,9 +141,11 @@ gh run rerun <run-id> --failed
   if GitHub reports one. It deletes an asset only when the Release's `draft` is
   `true`, read again just before the deletion, and the asset is in a documented
   unfinished state (`open` or `starter`); it then uploads what is missing and
-  publishes the Release. If the Release is already public, the re-run only checks
-  its files by their bytes and does not change the Release. A finished asset with other bytes, one that cannot be
-  downloaded, an unknown or missing state, or an unfinished upload on a public
+  publishes the Release. It reads whether the Release is public before any write.
+  It adds missing files only to a draft. It never writes to a public Release: it
+  checks the files by their bytes. If a built file is missing from a public
+  Release, the job stops, uploads nothing, and lists the missing file in its summary. A finished
+  asset with other bytes, one that cannot be downloaded, an unknown or missing state, or an unfinished upload on a public
   Release stops the job without deleting it. The release job's summary lists
   what to check and any unfinished draft uploads this run had already deleted,
   by name and id. Fix it by hand on the Release, then re-run the failed jobs
