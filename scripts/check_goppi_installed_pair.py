@@ -33,6 +33,7 @@ FIXTURE_V2 = ROOT / "fixtures/conformance/goppi-execution-v2"
 FIXTURE_V2_CANDIDATE = ROOT / "fixtures/conformance/goppi-execution-v2-candidate-005"
 MAX_CANDIDATE_PINS_BYTES = 4 * 1024 * 1024
 DEADLINE_SECONDS = 180.0
+RELEASE_VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\Z")
 # Node.js major versions Goppi 0.0.2 supports (its package.json engines); development uses 26.
 SUPPORTED_NODE_MAJORS = frozenset({24, 26})
 NODE_VERSION = re.compile(r"v([0-9]+)\.[0-9]+\.[0-9]+")
@@ -1022,7 +1023,7 @@ def snapshot_fixture_v2(
     return exchange, root / "paired-exchange-v2-rejections", pins, export_dir_hash
 
 
-def load_candidate_pins(path: Path) -> dict[str, Any]:
+def load_candidate_pins(path: Path) -> tuple[dict[str, Any], str]:
     """Read one bounded candidate record without exposing its selected path."""
     try:
         with path.open("rb") as reader:
@@ -1031,30 +1032,36 @@ def load_candidate_pins(path: Path) -> dict[str, Any]:
                 "CANDIDATE_PINS_NOT_REGULAR",
                 "/candidate_pins",
                 "snapshot",
+                "CORRECT_ARGUMENTS",
             )
             raw = reader.read(MAX_CANDIDATE_PINS_BYTES + 1)
     except OSError:
-        raise Failure("CANDIDATE_PINS_UNAVAILABLE", "/candidate_pins", "snapshot") from None
+        raise Failure(
+            "CANDIDATE_PINS_UNAVAILABLE", "/candidate_pins", "snapshot", "CORRECT_ARGUMENTS"
+        ) from None
     require(
         len(raw) <= MAX_CANDIDATE_PINS_BYTES,
         "CANDIDATE_PINS_LIMIT",
         "/candidate_pins",
         "snapshot",
+        "CORRECT_ARGUMENTS",
     )
     try:
         value = json.loads(raw)
     except (ValueError, UnicodeError, RecursionError):
-        raise Failure("CANDIDATE_PINS_INVALID", "/candidate_pins", "snapshot") from None
-    require(isinstance(value, dict), "CANDIDATE_PINS_INVALID", "/candidate_pins", "snapshot")
-    pins = cast(dict[str, object], value)
+        raise Failure(
+            "CANDIDATE_PINS_INVALID", "/candidate_pins", "snapshot", "CORRECT_ARGUMENTS"
+        ) from None
+    pins = cast(dict[str, object], value) if isinstance(value, dict) else {}
     require(
         pins.get("schema") == candidate_pin.SCHEMA
         and isinstance(pins.get("members"), dict),
         "CANDIDATE_PINS_INVALID",
         "/candidate_pins",
         "snapshot",
+        "CORRECT_ARGUMENTS",
     )
-    return cast(dict[str, Any], pins)
+    return cast(dict[str, Any], pins), "sha256:" + hashlib.sha256(raw).hexdigest()
 
 
 def validate_candidate_fixture_provenance(
@@ -1071,6 +1078,7 @@ def validate_candidate_fixture_provenance(
         "CANDIDATE_FIXTURE_PROVENANCE_MISMATCH",
         "/candidate_pins",
         "snapshot",
+        "CORRECT_ARGUMENTS",
     )
 
 
@@ -1081,24 +1089,28 @@ def candidate_identity(pins: dict[str, Any], actual_sha256: str) -> tuple[str, d
         version = cast(str, release["goppi_version"])
         checked = candidate_pin.inspect(mode="candidate-record", pins=pins, eosa=version)
     except (candidate_pin.PinError, KeyError, TypeError):
-        raise Failure("GOPPI_CANDIDATE_RECORD_INVALID", "/goppi_tarball", "snapshot") from None
+        raise Failure(
+            "GOPPI_CANDIDATE_RECORD_INVALID", "/goppi_tarball", "snapshot", "CORRECT_ARGUMENTS"
+        ) from None
     require(
         checked["status"] == "match",
         "GOPPI_CANDIDATE_RECORD_MISMATCH",
         "/goppi_tarball",
         "snapshot",
+        "CORRECT_ARGUMENTS",
     )
     require(
         actual_sha256 == "sha256:" + cast(str, checked["expected_sha256"]),
         "GOPPI_TARBALL_SHA256_MISMATCH",
         "/goppi_tarball",
         "snapshot",
+        "CORRECT_ARGUMENTS",
     )
     return version, checked
 
 
-def validate_installed_versions(summary: dict[str, Any], version: str) -> None:
-    """Require both installed Python distributions to match the candidate version."""
+def installed_versions(summary: dict[str, Any]) -> dict[str, str]:
+    """Read the installed eosa and eosa-core versions from the Python resolution."""
     resolution = summary.get("python_resolution")
     require(isinstance(resolution, dict), "PYTHON_RESOLUTION_INVALID", "/python_resolution")
     packages = cast(dict[str, Any], resolution).get("packages")
@@ -1110,9 +1122,37 @@ def validate_installed_versions(summary: dict[str, Any], version: str) -> None:
             name, observed = entry.get("name"), entry.get("version")
             if isinstance(name, str) and isinstance(observed, str):
                 installed[name.lower().replace("_", "-")] = observed
+    return {name: installed[name] for name in ("eosa", "eosa-core") if name in installed}
+
+
+def validate_installed_versions(summary: dict[str, Any], version: str) -> None:
+    """Require both installed Python distributions to match the candidate version."""
+    installed = installed_versions(summary)
     require(
         installed.get("eosa") == version and installed.get("eosa-core") == version,
         "EOSA_PACKAGE_VERSION_MISMATCH",
+        "/python_resolution",
+        "installation",
+    )
+
+
+def release_series(version: object) -> str | None:
+    """Return major.minor for a plain numeric release version."""
+    match = RELEASE_VERSION.fullmatch(version) if isinstance(version, str) else None
+    return None if match is None else f"{int(match.group(1))}.{int(match.group(2))}"
+
+
+def validate_release_series(summary: dict[str, Any], goppi_version: str) -> None:
+    """Accept an existing pair when Goppi, eosa, and eosa-core share major.minor."""
+    installed = installed_versions(summary)
+    series = {
+        release_series(goppi_version),
+        release_series(installed.get("eosa")),
+        release_series(installed.get("eosa-core")),
+    }
+    require(
+        len(series) == 1 and None not in series,
+        "PACKAGE_RELEASE_SERIES_MISMATCH",
         "/python_resolution",
         "installation",
     )
@@ -1674,25 +1714,42 @@ def accept(args: argparse.Namespace, summary: dict[str, Any]) -> None:
             "CORRECT_ARGUMENTS",
         )
         exchange, pins = snapshot_fixture(work)
-        fixture_v2 = FIXTURE_V2_CANDIDATE if args.fixture_profile == "candidate" else FIXTURE_V2
+        candidate = args.fixture_profile == "candidate"
+        require(
+            candidate == (args.candidate_pins is not None),
+            "CANDIDATE_PINS_REQUIRED" if candidate else "CANDIDATE_PINS_UNEXPECTED",
+            "/candidate_pins",
+            "snapshot",
+            "CORRECT_ARGUMENTS",
+        )
         exchange_v2, rejections_v2, pins_v2, export_dir_hash = snapshot_fixture_v2(
-            work, fixture_v2
+            work, FIXTURE_V2_CANDIDATE if candidate else FIXTURE_V2
         )
-        if args.fixture_profile == "candidate":
-            require(
-                args.candidate_pins is not None,
-                "CANDIDATE_PINS_REQUIRED",
-                "/candidate_pins",
-                "snapshot",
+        summary["fixture_profile"] = args.fixture_profile
+        candidate_pins: dict[str, Any] | None = None
+        candidate_version: str | None = None
+        if candidate:
+            candidate_pins, record_sha256 = load_candidate_pins(args.candidate_pins)
+            validate_candidate_fixture_provenance(pins_v2, candidate_pins)
+            candidate_version, checked = candidate_identity(
+                candidate_pins, cast(str, summary["artifacts"]["goppi_tarball"]["sha256"])
             )
-        candidate_pins = (
-            load_candidate_pins(args.candidate_pins)
-            if args.candidate_pins is not None else pins_v2
-        )
-        validate_candidate_fixture_provenance(pins_v2, candidate_pins)
-        candidate_version, _ = candidate_identity(
-            candidate_pins, cast(str, summary["artifacts"]["goppi_tarball"]["sha256"])
-        )
+            summary["candidate_record"] = {
+                "record_sha256": record_sha256,
+                "goppi_version": candidate_version,
+                "source_commit": checked["source_commit"],
+                "tarball_sha256": "sha256:" + cast(str, checked["expected_sha256"]),
+                "evidence": checked.get("evidence"),
+            }
+        else:
+            require(
+                summary["artifacts"]["goppi_tarball"]["sha256"]
+                == "sha256:" + pins_v2["goppi_tarball_sha256"],
+                "GOPPI_TARBALL_SHA256_MISMATCH",
+                "/goppi_tarball",
+                "snapshot",
+                "CORRECT_ARGUMENTS",
+            )
         summary["fixture"] = {
             "schema": pins["schema"],
             "member_count": len(pins["members"]),
@@ -1714,10 +1771,23 @@ def accept(args: argparse.Namespace, summary: dict[str, Any]) -> None:
             "/node_executable",
         )
         summary["node_version"] = node_version
-        candidate_package = package_cli(snapshots["goppi_tarball"])
-        validate_goppi_candidate_package(candidate_package, candidate_pins, candidate_version)
-        pair = install(work, snapshots, node, env, summary, candidate_package)
-        validate_installed_versions(summary, candidate_version)
+        package = package_cli(snapshots["goppi_tarball"])
+        if candidate_pins is not None and candidate_version is not None:
+            validate_goppi_candidate_package(package, candidate_pins, candidate_version)
+        pair = install(work, snapshots, node, env, summary, package)
+        if candidate_version is not None:
+            validate_installed_versions(summary, candidate_version)
+            rule = "exact_candidate_version"
+        else:
+            validate_release_series(summary, package.version)
+            rule = "same_major_minor"
+        installed = installed_versions(summary)
+        summary["package_versions"] = {
+            "rule": rule,
+            "goppi": package.version,
+            "eosa": installed.get("eosa"),
+            "eosa_core": installed.get("eosa-core"),
+        }
         package_root = pair.npm_root / "node_modules" / Path(*pair.package.name.split("/"))
         summary["package_tree"] = compare_package_trees(
             snapshots["goppi_tarball"], package_root, pair.package, export_dir_hash
@@ -1765,7 +1835,7 @@ def parser() -> argparse.ArgumentParser:
     )
     result.add_argument(
         "--candidate-pins", type=Path,
-        help="Candidate release record; required with the candidate fixture profile.",
+        help="Candidate release record; required with the candidate profile, refused otherwise.",
     )
     result.add_argument(
         "--node", required=True, type=Path, help="explicit Node 24 or 26 executable"
