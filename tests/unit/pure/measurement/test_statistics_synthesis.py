@@ -72,6 +72,29 @@ def test_no_rule_can_produce_an_approval() -> None:
             _bounds(0.0, 0.2),
             ("undetermined", ["METHOD_NOT_MEASURED"]),
         ),
+        # No harm in the paired interval does not remove the need for bounds.
+        (_paired(-0.05, 0.3), None, ("undetermined", ["METHOD_NOT_MEASURED"])),
+        (
+            _paired(-0.05, 0.3),
+            MethodView("not_measured", None, "result_not_supplied", None),
+            ("undetermined", ["METHOD_NOT_MEASURED"]),
+        ),
+        (
+            _paired(-0.05, 0.3),
+            MethodView("refused", None, None, None),
+            ("undetermined", ["PRECONDITION_FAILED"]),
+        ),
+        (
+            _paired(-0.5, 0.2),
+            None,
+            ("undetermined", ["INTERVAL_CROSSES_MARGIN", "METHOD_NOT_MEASURED"]),
+        ),
+        # One code for one cause, when both methods have no result.
+        (
+            MethodView("not_measured", None, "result_not_supplied", None),
+            MethodView("not_measured", None, "result_not_supplied", None),
+            ("undetermined", ["METHOD_NOT_MEASURED"]),
+        ),
     ),
 )
 def test_compare_versions_rule(

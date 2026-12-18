@@ -65,7 +65,7 @@ Then eosa does these checks. A failed check is an `INPUT_BINDING_MISMATCH` error
 | --- | --- |
 | `DECISION_TABLE_MISMATCH` | The ledger uses a different decision table digest. |
 | `LEDGER_SELECTION_MISMATCH` | The selection is not the selection of the declaration. |
-| `LEDGER_ENTRIES_MISMATCH` | The entries do not agree with the selected rules or with their results. |
+| `LEDGER_ENTRIES_MISMATCH` | The entries do not agree with the selected rules or with their results. This includes a `randomness` value that is not the value of the rule. |
 | `LEDGER_ENTRY_DIGEST_MISMATCH` | An embedded result does not have its recorded digest. |
 | `RESULT_INPUT_IDENTITY_MISMATCH`, `DECLARATION_COUNTS_MISMATCH` | As for the ledger. |
 
@@ -96,6 +96,10 @@ For `compare_versions` with margin `m`:
 | A needed method has no result, or its result is `not_measured` | `undetermined` | `METHOD_NOT_MEASURED` |
 | None of the above | `no_harm_found` | none |
 
+Both `statistics-paired` and `statistics-bounds` are needed methods. If the paired interval shows no harm and the bounds have no result, the finding is `undetermined` with `METHOD_NOT_MEASURED`.
+The complete-case interval alone cannot show that the missing outcomes do not change the finding.
+A goal can have more than one code. Each code occurs one time only.
+
 For `violation_rate` with limit `k`:
 
 | Condition | Goal finding | Code |
@@ -121,6 +125,7 @@ The schema has only `reject` and `needs_human_review` in the `conclusion` enum. 
 The report has the ledger identity, the policy, the conclusion and reasons, one finding for each goal,
 one row for each ledger entry with fixed values, and the refused methods with their codes.
 The report has no free text. An agent can write a narrative from the report. That narrative has no authority and cannot change the conclusion.
+The `result_reason` of a method row is `null`, a `reason` value from the result contract of that method, or `result_not_supplied`. The contract refuses all other values.
 
 The report has these limits:
 

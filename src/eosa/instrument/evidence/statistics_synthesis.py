@@ -279,6 +279,7 @@ def _checked_entry_identity(
         or entry["command"] != rule.command
         or entry["result_schema"] != rule.result_schema
         or entry["goal"] != rule.goal
+        or entry["randomness"] != {"kind": RANDOMNESS[rule.rule], "seed": None}
     ):
         raise StatisticsLedgerError("LEDGER_ENTRIES_MISMATCH", binding=True)
     if entry["state"] != "recorded":
@@ -391,15 +392,20 @@ def _paired_harm(margin: float, paired: MethodView | None) -> tuple[bool, list[s
 def compare_versions_finding(
     margin: float | None, paired: MethodView | None, bounds: MethodView | None
 ) -> tuple[str, list[str]]:
-    """Harm needs the paired interval and the best missing case below -margin."""
+    """Harm needs the paired interval and the best missing case below -margin.
+
+    Both methods are needed. Without usable bounds, a complete-case result can
+    neither establish harm nor show that missing outcomes cannot flip it.
+    """
     if margin is None:
         return "no_criterion", ["NO_HARM_CRITERION"]
     harm, codes = _paired_harm(margin, paired)
     bounds_problem = _unusable(bounds)
     if bounds_problem is not None or bounds is None or bounds.values is None:
-        if harm:
-            codes.append(bounds_problem or "METHOD_NOT_MEASURED")
-            harm = False
+        problem = bounds_problem or "METHOD_NOT_MEASURED"
+        if problem not in codes:
+            codes.append(problem)
+        harm = False
     else:
         lower = _number(bounds.values["lower"])
         upper = _number(bounds.values["upper"])

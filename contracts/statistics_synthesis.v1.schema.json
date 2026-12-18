@@ -275,15 +275,16 @@
             ]
           },
           "result_reason": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "type": "string",
-                "pattern": "^[a-z][a-z0-9_]*(?![\\s\\S])",
-                "maxLength": 64
-              }
+            "enum": [
+              null,
+              "insufficient_cases",
+              "primary_unavailable",
+              "independent_units_unasserted",
+              "sign_flip_invariance_unasserted",
+              "fixed_sample_unasserted",
+              "pre_outcome_uniform_sampling_unasserted",
+              "unavailable_opportunities",
+              "result_not_supplied"
             ]
           },
           "values": {

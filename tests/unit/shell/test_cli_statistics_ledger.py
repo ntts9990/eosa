@@ -292,10 +292,11 @@ def test_unsupplied_and_refused_methods_stay_visible(run: Runner, tmp_path: Path
         {"rule": "compare_versions.paired_common.v1", "codes": ["NOT_INDEPENDENT_UNITS"]},
         {"rule": "violation_rate.rare_upper.v1", "codes": ["NOT_INDEPENDENT_UNITS"]},
     ]
-    assert report["goals"][0]["codes"] == ["PRECONDITION_FAILED"]
+    assert report["goals"][0]["codes"] == ["PRECONDITION_FAILED", "METHOD_NOT_MEASURED"]
     assert report["reasons"] == [
         "NO_METHOD_SELECTED",
         "PRECONDITION_FAILED",
+        "METHOD_NOT_MEASURED",
         "HUMAN_DECISION_REQUIRED",
     ]
 
@@ -373,6 +374,23 @@ def test_edited_ledger_result_is_refused(run: Runner, tmp_path: Path) -> None:
     assert json.loads(err)["reason"] == "LEDGER_ENTRY_DIGEST_MISMATCH"
 
 
+@pytest.mark.parametrize("entry,kind", ((0, "none"), (1, "caller_supplied_resampling_indices")))
+def test_ledger_randomness_that_differs_from_the_rule_is_refused(
+    run: Runner, tmp_path: Path, entry: int, kind: str
+) -> None:
+    results = _results(run, tmp_path, _regressed_input(tmp_path), "regressed")
+    ledger_path = _ledger(
+        run, tmp_path, _declaration(tmp_path, complete_cases=12, unavailable_slots=0), results
+    )
+    ledger = json.loads(ledger_path.read_text())
+    ledger["entries"][entry]["randomness"]["kind"] = kind
+    status, out, err = run(
+        ["statistics-ledger", "--ledger", str(_write(tmp_path / "edited.json", ledger)), "--json"]
+    )
+    assert (status, out) == (ERROR_EXIT, "")
+    assert json.loads(err)["reason"] == "LEDGER_ENTRIES_MISMATCH"
+
+
 def test_result_and_policy_options_belong_to_one_mode(run: Runner, tmp_path: Path) -> None:
     declaration = _declaration(tmp_path)
     status, _, err = run(
@@ -420,3 +438,23 @@ def test_schema_refuses_a_report_that_claims_approve(run: Runner, tmp_path: Path
     assert not _valid(validator, review)
     assert _valid(validator, review | {"reasons": ["HUMAN_DECISION_REQUIRED"]})
     assert not _valid(validator, report | {"reasons": ["HUMAN_DECISION_REQUIRED"]})
+
+
+def _reason_enum(name: str) -> list[object]:
+    schema = json.loads((ROOT / "contracts" / name).read_text())
+    return cast(list[object], schema["properties"]["reason"]["enum"])
+
+
+def test_schema_method_reason_is_a_result_reason_or_result_not_supplied() -> None:
+    schema = _synthesis_schema()
+    reason = schema["properties"]["methods"]["items"]["properties"]["result_reason"]
+    expected = {
+        *_reason_enum("goppi_eosa.paired_binary_common_result.v1.schema.json"),
+        *_reason_enum("rare_violation_upper.v1.schema.json"),
+        "result_not_supplied",
+    }
+    assert set(reason["enum"]) == expected
+    validator = Draft202012Validator(reason)
+    assert all(_valid(validator, value) for value in expected)
+    for value in ("approved_for_merge", "approve", "ok", ""):
+        assert not _valid(validator, value)
