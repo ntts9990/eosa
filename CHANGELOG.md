@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- New command: `statistics-select` selects statistics methods from a shape-only declaration before any result exists. The declaration names goals, the measurement kind, the design structure, and sample counts. The command refuses a declaration that contains result values. The decision table registers only `statistics-paired`, `statistics-bounds`, and `statistics-rare`. Other goals get the refusal code `NO_REGISTERED_METHOD`. See [statistics method selection v1](docs/contract/STATISTICS_SELECTION_V1.md).
+- New contracts: `statistics_selection_input.v1` and `statistics_selection.v1`.
+
 ## 0.0.5
 
 - Released on 2026-12-18. eosa and eosa-core 0.0.5 ship together. eosa requires eosa-core>=0.0.5,<0.0.6.

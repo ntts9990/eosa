@@ -47,6 +47,7 @@ from eosa.cli import (
     statistics_bounds,
     statistics_paired,
     statistics_rare,
+    statistics_select,
 )
 from eosa.cli.capabilities import CommandDescriptor, Handler, profile
 from eosa.cli.evidence import EvidenceArgumentParser, EvidenceError, emit_error
@@ -679,6 +680,20 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
             ),
         ),
         _standalone(statistics_rare.main),
+    ),
+    CommandDescriptor(
+        "statistics-select",
+        "Select registered statistics methods from a shape-only declaration.",
+        statistics_select.configure,
+        (
+            profile(
+                "declaration",
+                ("input",),
+                ("statistics_selection_input.v1",),
+                ("statistics_selection.v1",),
+            ),
+        ),
+        _standalone(statistics_select.main),
     ),
     CommandDescriptor(
         "review-pair",
