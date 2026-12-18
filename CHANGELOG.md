@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.0.5
 
+- Released on 2026-12-18. eosa and eosa-core 0.0.5 ship together. eosa requires eosa-core>=0.0.5,<0.0.6.
+- Goppi and eosa use the same release version. The release pin in `fixtures/conformance/goppi-execution-v2/pins.json` names Goppi 0.0.5, source commit `5ce238831f7bce36babcd842f6a0ce876c3b71c4`, and tarball SHA-256 `4d578d138445ebc0e6cd358e0fc3eaba1f9a27d8b5f23ce4ade1818098111513`. The 0.0.4 release pin moves to `release_history`. The fixture member hashes, the fixture tarball hash, and the 0.0.4 fixture producer record do not change.
 - Input errors for six formats name fixed fields and expected values without source data.
 - Breaking: error output on stderr and agent tool errors use `evidence_error.v2`. `ingest` and `project` errors use `instrument_error.v2`. In v2, `schema_failure` can accompany seven existing manual-check reasons, not only `SCHEMA_VALIDATION_FAILED`. Validators and callers that require `evidence_error.v1` or `instrument_error.v1` on stderr must accept the new versions.
 - Saved record diagnostics keep `evidence_error.v1` without the new field details. `evidence_error.v1`, `instrument_error.v1`, and the 15 record contracts that embed `evidence_error.v1` return to their bytes before the field details were added. The `baseline_record.v2` description still names `evidence_error.v1` for stderr; read it as `evidence_error.v2`.

@@ -32,7 +32,7 @@ service, no credentials.
 Install the CLI with [uv](https://docs.astral.sh/uv/) (Python 3.12+):
 
 ```sh
-uv tool install 'eosa==0.0.3'
+uv tool install 'eosa==0.0.5'
 ```
 
 Download a synthetic DeepEval test run and audit it:
@@ -63,7 +63,7 @@ DeepEval declared match the supplied case. The planned case list is unknown, so 
 asks for it before anyone claims nothing is missing. Exit code `0` means the report
 was produced, not that the run passed.
 
-Want to try it without installing? `uvx eosa@0.0.3 audit-deepeval test_run.json --json`
+Want to try it without installing? `uvx eosa@0.0.5 audit-deepeval test_run.json --json`
 runs the same command in a temporary environment. For the Python API, a source
 checkout, and platform notes, see the [user guide](https://github.com/ntts9990/eosa/blob/main/docs/GUIDE.md#install).
 
@@ -154,10 +154,10 @@ them in person.
 Goppi owns evaluation execution, local acceptance of external patches, and paired or
 trajectory exports; eosa reads completed local exports and describes what they support
 without executing tasks, calling a model, authenticating declared model/provider
-provenance, or authorizing merges. They are separate CLI packages with paired release
-numbers (such as Goppi 0.0.2 with eosa 0.0.2), and eosa reads other producers just as
-well. For the Goppi handoff, install Goppi 0.0.2 from npm
-(`npm install -g @ntts9990/goppi@0.0.2`, Node.js 24 or 26); it includes the paired
+provenance, or authorizing merges. They are separate CLI packages. Each release uses
+the same version for both, such as Goppi 0.0.5 with eosa 0.0.5. eosa also reads other
+producers. For the Goppi handoff, install Goppi 0.0.5 from npm
+(`npm install -g @ntts9990/goppi@0.0.5`, Node.js 24 or 26); it includes the paired
 export and verifier commands.
 
 **Does eosa rerun evaluations or verify the producer's verdict?** No. It reads finished

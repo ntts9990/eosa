@@ -7,7 +7,7 @@ what was checked and what remains to verify; it does not approve a change.
 
 eosa reads local artifacts. An agent can run its CLI, keep the JSON outputs,
 and report what each output establishes. It does not need a network service or credentials.
-Install the versioned CLI with `uv tool install 'eosa==0.0.3'`, then run
+Install the versioned CLI with `uv tool install 'eosa==0.0.5'`, then run
 `eosa` directly. The app resolves the `eosa-core` of its own version.
 For an importable Python API, install the same app version into a Python 3.12
 environment; see [Python API](docs/GUIDE.md#python-api).
@@ -1536,8 +1536,8 @@ is registered.
 
 ## Audit a Goppi public evalset authoring exchange
 
-This profile is in the 0.0.4 development checkout. The published eosa 0.0.3
-CLI does not advertise `audit-authoring`.
+eosa 0.0.4 and later include this profile. eosa 0.0.3 does not advertise
+`audit-authoring`.
 
 Use the complete directory from Goppi's `evalset export-authoring`. The
 `goppi-evalset-authoring-exchange-v1` profile requires `manifest.json`,
@@ -1571,10 +1571,10 @@ Python entry point is
 
 ## Compare a Goppi paired trajectory
 
-This is the first-party companion path for an export from **Goppi 0.0.2**,
-published on npm as `@ntts9990/goppi` (`npm install -g @ntts9990/goppi@0.0.2`,
-Node.js 24 or 26). That release includes the exporter (`run export-paired`) and
-the portable verifier (`run verify-paired`); the earlier npm `0.0.1` does not.
+This is the first-party companion path for an export from **Goppi 0.0.5**,
+published on npm as `@ntts9990/goppi` (`npm install -g @ntts9990/goppi@0.0.5`,
+Node.js 24 or 26). Goppi 0.0.2 and later include the exporter (`run export-paired`)
+and the portable verifier (`run verify-paired`); the earlier npm `0.0.1` does not.
 Goppi owns the run and native verifier; eosa owns consumer interpretation.
 They remain separate CLI packages, and the same eosa installation can
 inspect other supported producers. For an eligible terminal native paired run
@@ -1584,7 +1584,7 @@ directory; the command below consumes it. Baseline-only, Docker, active, paused,
 and unsupported restored/imported sources do not qualify. First-party
 maintenance does not independently authenticate the producer.
 
-With Goppi 0.0.2 installed from npm and an eligible run, the two CLI steps are:
+With Goppi 0.0.5 installed from npm and an eligible run, the two CLI steps are:
 
 ```sh
 goppi run export-paired --run YOUR_RUN --output /absolute/path/to/export --json
