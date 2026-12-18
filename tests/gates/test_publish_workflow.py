@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tomllib
@@ -102,11 +103,10 @@ def test_release_jobs_run_only_for_a_tag_in_order() -> None:
         assert 'test "${#wheels[@]}" -eq 1' in run and 'test "${#sdists[@]}" -eq 1' in run
         assert "--trusted-publishing always" in run
         assert "--check-url https://pypi.org/simple/" in run
-        assert run.rstrip().endswith('"${wheels[0]}" "${sdists[0]}"')
         # Skipped or uploaded, the job passes only when PyPI serves the built bytes.
         assert "if" not in verify
         assert verify["run"] == f"{SCRIPT} verify --dist dist --project {project}"
-    verify_all, _, publication = cast(list[dict[str, Any]], release["steps"])[-3:]
+    verify_all, _, _, publication = cast(list[dict[str, Any]], release["steps"])[-4:]
     assert verify_all["run"] == f"{SCRIPT} verify --dist dist"
     assert "if" not in publication
     assert "release-plan --dist dist" in publication["run"]
@@ -123,7 +123,10 @@ def test_release_jobs_run_only_for_a_tag_in_order() -> None:
     )
     assert release["outputs"] == {
         "url": "${{ steps.release.outputs.url }}",
-        "new_version": "${{ steps.verify.outputs.new_version || steps.goppi.outputs.new_version }}",
+        "new_version": (
+            "${{ steps.verify.outputs.new_version || steps.attestations.outputs.new_version"
+            " || steps.goppi.outputs.new_version }}"
+        ),
         "check": "${{ steps.release.outputs.check }}",
         "deleted": "${{ steps.release.outputs.deleted }}",
     }
@@ -146,6 +149,47 @@ def test_release_jobs_run_only_for_a_tag_in_order() -> None:
     assert summary["env"]["DELETED_RELEASE"] == "${{ needs.release.outputs.deleted }}"
 
 
+def test_publish_jobs_upload_each_file_with_its_attestation() -> None:
+    jobs = _workflow("publish.yml")["jobs"]
+    # The Release waits for an attestation from this workflow on each of the four files,
+    # after PyPI serves the built bytes.
+    verify_all, attestations = cast(list[dict[str, Any]], jobs["release"]["steps"])[-4:-2]
+    assert verify_all["id"] == "verify"
+    assert attestations["id"] == "attestations"
+    assert attestations["run"] == (
+        f'{SCRIPT} attestations --dist dist --repository "$GITHUB_REPOSITORY"'
+    )
+    assert "if" not in attestations and "continue-on-error" not in attestations
+    for job, dist_name in (("publish", "eosa_core"), ("publish-eosa", "eosa")):
+        job_steps = cast(list[dict[str, Any]], jobs[job]["steps"])
+        plan, publication, _ = job_steps[-3:]
+        # Each job signs its own two files with its OIDC identity before any uv is set up:
+        # the action brings its own uv, and the pinned uv 0.12.5 uploads the result.
+        (attest,) = [
+            step
+            for step in job_steps
+            if step.get("uses", "").startswith("astral-sh/attest-action@")
+        ]
+        setup_uv = next(
+            step for step in job_steps if step.get("uses", "").startswith("astral-sh/setup-uv@")
+        )
+        assert job_steps.index(attest) < job_steps.index(setup_uv) < job_steps.index(plan)
+        # Pinned to a full commit SHA, never to a tag that can move.
+        assert re.fullmatch(r"astral-sh/attest-action@[0-9a-f]{40}", attest["uses"])
+        assert attest["with"] == {
+            "paths": f"dist/{dist_name}-*-py3-none-any.whl dist/{dist_name}-*.tar.gz"
+        }
+        assert "if" not in attest and "continue-on-error" not in attest
+        # Every file uploads with its attestation, which uv matches by its file name.
+        run = publication["run"]
+        assert 'test -f "${wheels[0]}.publish.attestation"' in run
+        assert 'test -f "${sdists[0]}.publish.attestation"' in run
+        assert " ".join(run.split()).endswith(
+            '"${wheels[0]}" "${wheels[0]}.publish.attestation" \\ '
+            '"${sdists[0]}" "${sdists[0]}.publish.attestation"'
+        )
+
+
 def test_release_step_names_the_draft_by_its_id() -> None:
     (step,) = [
         step
@@ -162,8 +206,8 @@ def test_release_step_names_the_draft_by_its_id() -> None:
 
 def test_goppi_pin_check_precedes_github_release() -> None:
     release = _workflow("publish.yml")["jobs"]["release"]
-    verify_all, verify_goppi, publication = cast(list[dict[str, Any]], release["steps"])[-3:]
-    assert verify_all["run"] == f"{SCRIPT} verify --dist dist"
+    attestations, verify_goppi, publication = cast(list[dict[str, Any]], release["steps"])[-3:]
+    assert attestations["id"] == "attestations"
     assert "scripts/goppi_release_pin.py check --mode published" in verify_goppi["run"]
     assert 'if test "$status" -eq 1; then echo "new_version=true"' in verify_goppi["run"]
     assert "if" not in verify_goppi
@@ -207,8 +251,9 @@ def test_release_jobs_select_only_their_own_package(tmp_path: Path) -> None:
     dist = tmp_path / "dist"
     dist.mkdir()
     for name in ("eosa_core", "eosa"):
-        (dist / f"{name}-1.2.3-py3-none-any.whl").touch()
-        (dist / f"{name}-1.2.3.tar.gz").touch()
+        for archive in (f"{name}-1.2.3-py3-none-any.whl", f"{name}-1.2.3.tar.gz"):
+            (dist / archive).touch()
+            (dist / f"{archive}.publish.attestation").touch()
 
     def selected(job: str) -> subprocess.CompletedProcess[str]:
         (step,) = [step for step in jobs[job]["steps"] if "uv publish" in step.get("run", "")]
@@ -225,10 +270,17 @@ def test_release_jobs_select_only_their_own_package(tmp_path: Path) -> None:
     for job, name in (("publish", "eosa_core"), ("publish-eosa", "eosa")):
         result = selected(job)
         assert result.returncode == 0, result.stderr
-        assert result.stdout.split()[-2:] == [
+        assert result.stdout.split()[-4:] == [
             f"dist/{name}-1.2.3-py3-none-any.whl",
+            f"dist/{name}-1.2.3-py3-none-any.whl.publish.attestation",
             f"dist/{name}-1.2.3.tar.gz",
+            f"dist/{name}-1.2.3.tar.gz.publish.attestation",
         ]
+    # A file without its attestation uploads nothing.
+    (dist / "eosa-1.2.3.tar.gz.publish.attestation").unlink()
+    assert selected("publish").returncode == 0
+    assert selected("publish-eosa").returncode != 0
+    (dist / "eosa-1.2.3.tar.gz.publish.attestation").touch()
     (dist / "eosa-1.2.4.tar.gz").touch()
     assert selected("publish").returncode == 0
     assert selected("publish-eosa").returncode != 0  # Two app sdists: upload nothing.
