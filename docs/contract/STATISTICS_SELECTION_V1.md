@@ -38,12 +38,15 @@ The schema is closed. eosa refuses an unknown field.
 The goal names are `compare_versions`, `violation_rate`, `judge_reliability`, `dimension_structure`,
 `case_difficulty`, `adjusted_effect`, `judge_validity`, and `review_routing`.
 
-eosa does these checks before the selection. Each failed check is an input error (exit 2):
+eosa does these checks before the selection. Each failed check is an input error (exit 2).
+The error code is `INVALID_INPUT`, except where the table gives a different code.
 
 | Reason | Condition |
 | --- | --- |
+| `DECLARATION_TOO_LARGE` | The document has more than 4096 JSON values. The error code is `INPUT_LIMIT_EXCEEDED`. |
 | `RESULT_VALUES_NOT_ALLOWED` | A key at any depth names a result value, for example `cases`, `rows`, `outcome`, `value`, `score`, `effect`, `interval`, or `p_value`. eosa does this check before the schema check. |
 | `SCHEMA_VALIDATION_FAILED` | The document does not meet `statistics_selection_input.v1`. |
+| `INVALID_DECLARATION` | A value meets the schema but does not have the exact type. For example, JSON Schema accepts `1.0` as an integer, but eosa requires an integer without a fraction part. |
 | `COMPLETE_CASES_EXCEED_PLANNED` | `complete_cases` is more than `planned_cases`. |
 | `UNAVAILABLE_SLOTS_INCONSISTENT` | `unavailable_slots` is less than the incomplete cases, or more than the incomplete cases times `arms`. |
 | `ORDINAL_LEVELS_INCONSISTENT` | `levels` is missing for `ordinal`, or present for another kind. |
