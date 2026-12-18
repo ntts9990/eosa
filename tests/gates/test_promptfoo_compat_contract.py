@@ -224,7 +224,7 @@ def test_record_contract_retains_existing_outcome_and_uncertainty_rules() -> Non
     validator.validate(result)
     error = EvidenceError(
         "INVALID_INPUT", "PROMPTFOO_PRODUCER_VERSION_INVALID", "/metadata/promptfooVersion"
-    ).payload
+    ).record_payload
     diagnostic = {
         **result,
         "analysis": {"state": "error", "phase": "analysis", "error": error},

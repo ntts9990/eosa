@@ -61,6 +61,15 @@ entry instead of new fields. The writer-less `goppi_trajectory_outcome_actions.v
 `trajectory_record.v2` and `trajectory_record_read.v2` are retired from the
 package. Pure v1 calculations and v1 contracts are unchanged.
 
+Error output update (maintainer decision, 2026-12-18): input errors gained fixed
+field details. Seven existing manual-check reasons can now carry `schema_failure`.
+Before, only `SCHEMA_VALIDATION_FAILED` could carry it. A changed error shape gets
+a new version, so stderr
+and agent tool errors emit `evidence_error.v2`, and `ingest` and `project` errors
+emit `instrument_error.v2`. Saved record diagnostics keep `evidence_error.v1`
+without the new details. The v1 contracts and the record contracts that embed
+`evidence_error.v1` keep their earlier bytes.
+
 Scope: unreleased development changes across the entire repository. Published
 0.2.0 remains unchanged. [Milestone #2](https://github.com/ntts9990/eosa/milestone/2)
 tracks checkpoint delivery and final verification. Package versions and publication
@@ -471,14 +480,16 @@ need their full schema/CLI/API/installed/migration acceptance.
 | `deepeval_trace_index.v2` | KEEP_CURRENT | S4 | Keep current identity; do not downgrade v3 or widen owner assertions silently. |
 | `deepeval_trace_record.v1` | RETIRE | S4 | Remove old emitters/pack scope/selectors; current v3 or v2 preserves true meanings. |
 | `deepeval_trace_record.v2` | KEEP_CURRENT | S4 | Keep current identity; do not downgrade v3 or widen owner assertions silently. |
-| `evidence_error.v1` | KEEP_CURRENT_ENVELOPE | S7 | Single current transport/error/catalog result, distinct semantics; no cosmetic rename. |
+| `evidence_error.v1` | KEEP_CURRENT_ENVELOPE | S7 | Saved record diagnostics and the 15 record contracts that embed it. Bytes stay as published. |
+| `evidence_error.v2` | KEEP_CURRENT_ENVELOPE | S7 | Current stderr and agent tool error output. Field details are allowed for seven existing manual-check reasons (maintainer decision, 2026-12-18). |
 | `evidence_result.v1` | EXTERNAL_READ | S4/S5 | Frozen exact external Goppi operator-answer/UME input validator only; remove all own legacy writers and generator-template use. |
 | `evidence_result.v2` | KEEP_CURRENT | S4/S5 | Sole own common-result writer; source/reader/declaration identities remain separate. |
 | `exemptions.v1` | KEEP_CONFIG | S7 | One current configuration format, no competing engine; preserve expiry/unknown rules. |
 | `gate_rules.v1` | KEEP_CONFIG | S7 | One current configuration format, no competing engine; preserve expiry/unknown rules. |
 | `goppi_trajectory_review.v1` | KEEP_TRAJECTORY | S7 | Single current report/history/read workflow; retain seven-file binding, full limit, historical verification distinction. |
 | `goppi_trajectory_verifier_response.v1` | KEEP_EXTERNAL_VALIDATOR | S7 | Trusted consumed-field validator of Goppi command_result.v1/paired verification v2; not an old own writer. |
-| `instrument_error.v1` | KEEP_CURRENT_ENVELOPE | S7 | Single current transport/error/catalog result, distinct semantics; no cosmetic rename. |
+| `instrument_error.v1` | KEEP_CURRENT_ENVELOPE | S7 | Earlier `ingest` and `project` error output. Bytes stay as published. |
+| `instrument_error.v2` | KEEP_CURRENT_ENVELOPE | S7 | Current `ingest` and `project` error output with field details (maintainer decision, 2026-12-18). |
 | `langfuse_accounting.v1` | RETIRE | S3 | Current v2 preserves blob/CLI shape engines; retire historical envelopes and profile paths. |
 | `langfuse_accounting.v2` | KEEP_CURRENT | S3 | One current envelope with real blob/CLI shape distinctions retained. |
 | `langfuse_cli_accounting.v1` | RETIRE | S3 | Current v2 preserves blob/CLI shape engines; retire historical envelopes and profile paths. |

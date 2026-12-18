@@ -212,7 +212,7 @@ def _pin_cli_pilot(cli: Path, work: Path) -> None:
 
 def _legacy_usage_pilot(cli: Path, work: Path) -> None:
     """Installed root parsing must preserve the typed, content-minimized error boundary."""
-    contract = json.loads((wheel.ROOT / "contracts/evidence_error.v1.schema.json").read_bytes())
+    contract = json.loads((wheel.ROOT / "contracts/evidence_error.v2.schema.json").read_bytes())
     validator = Draft202012Validator(contract)
     observed = wheel.command(
         [
@@ -240,7 +240,7 @@ def _legacy_usage_pilot(cli: Path, work: Path) -> None:
     diagnostic = cast(dict[str, object], parsed)
     wheel.require(
         validator.is_valid(cast(Any, diagnostic)),  # pyright: ignore[reportUnknownMemberType]
-        "legacy usage error broke evidence_error.v1",
+        "legacy usage error broke evidence_error.v2",
     )
     wheel.require(
         diagnostic.get("code") == "USAGE_ERROR"
@@ -1368,7 +1368,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
     promptfoo_refused = responses[22]["result"]
     wheel.require(
         promptfoo_refused["isError"] is True
-        and json.loads(promptfoo_refused["content"][0]["text"])["schema"] == "evidence_error.v1"
+        and json.loads(promptfoo_refused["content"][0]["text"])["schema"] == "evidence_error.v2"
         and "PRIVATE_MISSING_PROMPTFOO" not in str(promptfoo_refused),
         "installed MCP Promptfoo refusal drift",
     )
@@ -1376,7 +1376,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
     counts_refused = responses[24]["result"]
     wheel.require(
         counts_refused["isError"] is True
-        and json.loads(counts_refused["content"][0]["text"])["schema"] == "evidence_error.v1"
+        and json.loads(counts_refused["content"][0]["text"])["schema"] == "evidence_error.v2"
         and "PRIVATE_MISSING_CASE" not in str(counts_refused),
         "installed MCP audit-counts refusal drift",
     )
@@ -1384,7 +1384,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
     deepeval_refused = responses[26]["result"]
     wheel.require(
         deepeval_refused["isError"] is True
-        and json.loads(deepeval_refused["content"][0]["text"])["schema"] == "evidence_error.v1"
+        and json.loads(deepeval_refused["content"][0]["text"])["schema"] == "evidence_error.v2"
         and "PRIVATE_MISSING_DEEPEVAL" not in str(deepeval_refused),
         "installed MCP DeepEval refusal drift",
     )
@@ -1392,7 +1392,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
     trace_refused = responses[28]["result"]
     wheel.require(
         trace_refused["isError"] is True
-        and json.loads(trace_refused["content"][0]["text"])["schema"] == "evidence_error.v1"
+        and json.loads(trace_refused["content"][0]["text"])["schema"] == "evidence_error.v2"
         and "PRIVATE_MISSING_TRACE" not in str(trace_refused),
         "installed MCP trace refusal drift",
     )
@@ -1400,7 +1400,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
     bound_refused = responses[30]["result"]
     wheel.require(
         bound_refused["isError"] is True
-        and json.loads(bound_refused["content"][0]["text"])["schema"] == "evidence_error.v1"
+        and json.loads(bound_refused["content"][0]["text"])["schema"] == "evidence_error.v2"
         and "PRIVATE_MISSING_PACK" not in str(bound_refused),
         "installed MCP bound refusal drift",
     )
@@ -1408,7 +1408,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
     langfuse_refused = responses[32]["result"]
     wheel.require(
         langfuse_refused["isError"] is True
-        and json.loads(langfuse_refused["content"][0]["text"])["schema"] == "evidence_error.v1"
+        and json.loads(langfuse_refused["content"][0]["text"])["schema"] == "evidence_error.v2"
         and "PRIVATE_MISSING_SCORES" not in str(langfuse_refused),
         "installed MCP Langfuse refusal drift",
     )
@@ -1418,7 +1418,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
     score_source_refused = responses[34]["result"]
     wheel.require(
         score_source_refused["isError"] is True
-        and json.loads(score_source_refused["content"][0]["text"])["schema"] == "evidence_error.v1"
+        and json.loads(score_source_refused["content"][0]["text"])["schema"] == "evidence_error.v2"
         and "PRIVATE_MISSING_SOURCE_SCORES" not in str(score_source_refused),
         "installed MCP score source refusal drift",
     )
@@ -2027,7 +2027,7 @@ def _evidence_pilots(cli: Path, fixtures: Path, work: Path) -> None:
         "pilot error channel mismatch",
     )
     diagnostic = json.loads(error.stderr)
-    wheel.require(diagnostic.get("schema") == "evidence_error.v1", "pilot error schema mismatch")
+    wheel.require(diagnostic.get("schema") == "evidence_error.v2", "pilot error schema mismatch")
 
 
 def _statistics_common_pilot(cli: Path, work: Path) -> None:
@@ -2319,7 +2319,13 @@ def _deepeval_legacy_pack_refusals(cli: Path, work: Path) -> None:
         captured.returncode == EVIDENCE_ERROR_EXIT
         and captured.stderr == ""
         and report["schema"] == "deepeval_bound_record.v2"
-        and report["analysis"] == {"state": "error", "phase": "analysis", "error": error}
+        and report["analysis"]
+        == {
+            "state": "error",
+            "phase": "analysis",
+            # Saved diagnostics keep the v1 label; this reason has no manual-check detail.
+            "error": {**error, "schema": "evidence_error.v1"},
+        }
         and report["storage"]["state"] == "saved"
         and report["storage"]["verification"]["valid"] is True
         and report["storage"]["verification"]["files_checked"] == len(diagnostic_files),
@@ -4105,7 +4111,7 @@ def _cross_artifact_review_pilot(cli: Path, work: Path) -> None:
     wheel.require(
         refused.returncode == EVIDENCE_ERROR_EXIT
         and refused.stdout == ""
-        and diagnostic["schema"] == "evidence_error.v1"
+        and diagnostic["schema"] == "evidence_error.v2"
         and diagnostic["code"] == "INPUT_BINDING_MISMATCH"
         and diagnostic["reason"] == "SOURCE_HASH_MISMATCH"
         and private not in refused.stderr
@@ -4583,7 +4589,7 @@ def _authoring_pilot(cli: Path, work: Path) -> None:
         wheel.require(
             refused.returncode == EVIDENCE_ERROR_EXIT
             and refused.stdout == ""
-            and error["schema"] == "evidence_error.v1",
+            and error["schema"] == "evidence_error.v2",
             f"installed authoring {case} was accepted",
         )
 
@@ -5113,7 +5119,7 @@ def _smoke(dist: Path) -> None:
         wheel.require(
             diagnostic
             == {
-                "schema": "instrument_error.v1",
+                "schema": "instrument_error.v2",
                 "command": "ingest",
                 "code": "INVALID_INPUT",
                 "reason": "MALFORMED_EVIDENCE_BUNDLE_PAYLOAD",

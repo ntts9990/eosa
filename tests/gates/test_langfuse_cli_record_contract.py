@@ -73,7 +73,7 @@ def test_cli_record_contract_accepts_saved_result_and_acquisition_diagnostic(
     result = _result_envelope(row_index=row_index)
     validator = _validator(result["schema"])
     validator.validate(result)
-    error = EvidenceError("SOURCE_READ_FAILED", "SOURCE_READ_FAILED", "/scores").payload
+    error = EvidenceError("SOURCE_READ_FAILED", "SOURCE_READ_FAILED", "/scores").record_payload
     diagnostic = {
         **result,
         "sources": {
@@ -112,7 +112,7 @@ def test_cli_record_contract_rejects_false_saved_claims(
 @pytest.mark.parametrize("row_index", [False, True])
 def test_cli_record_contract_rejects_analysis_phase_after_failed_capture(row_index: bool) -> None:
     invalid = _result_envelope(row_index=row_index)
-    error = EvidenceError("SOURCE_READ_FAILED", "SOURCE_READ_FAILED", "/scores").payload
+    error = EvidenceError("SOURCE_READ_FAILED", "SOURCE_READ_FAILED", "/scores").record_payload
     invalid["sources"]["scores"] = {"state": "unavailable", "error": error}
     invalid["analysis"] = {"state": "error", "phase": "analysis", "error": error}
     invalid["exit_code"] = 2

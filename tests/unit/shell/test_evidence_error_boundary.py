@@ -17,7 +17,7 @@ def test_existing_finite_error_keeps_exact_payload_bytes() -> None:
     assert canonical_bytes(error.payload) == (
         b'{"code":"INVALID_INPUT","exit_code":2,"location":"/result/items/0",'
         b'"next_action":"CORRECT_INPUT","reason":"INVALID_JSON_INPUT",'
-        b'"retryable":false,"schema":"evidence_error.v1"}'
+        b'"retryable":false,"schema":"evidence_error.v2"}'
     )
 
 
@@ -26,7 +26,7 @@ def test_legacy_trajectory_location_keeps_existing_cli_bytes() -> None:
     assert canonical_bytes(error.payload) == (
         b'{"code":"UNSUPPORTED_FORMAT","exit_code":2,"location":"trajectory",'
         b'"next_action":"USE_SUPPORTED_PROFILE","reason":"TRAJECTORY_UNSUPPORTED_VALUE",'
-        b'"retryable":false,"schema":"evidence_error.v1"}'
+        b'"retryable":false,"schema":"evidence_error.v2"}'
     )
 
 
@@ -35,7 +35,7 @@ def test_output_limit_owner_keeps_exact_evidence_error_bytes() -> None:
     assert canonical_bytes(error.payload) == (
         b'{"code":"OUTPUT_LIMIT_EXCEEDED","exit_code":2,"location":"",'
         b'"next_action":"REDUCE_INPUT_SIZE","reason":"OUTPUT_LIMIT_EXCEEDED",'
-        b'"retryable":false,"schema":"evidence_error.v1"}'
+        b'"retryable":false,"schema":"evidence_error.v2"}'
     )
 
 
@@ -71,7 +71,7 @@ def test_untrusted_behavior_field_is_replaced_by_fixed_internal_error(
 ) -> None:
     error = EvidenceError("INVALID_INPUT", reason, location)
     assert error.payload == {
-        "schema": "evidence_error.v1",
+        "schema": "evidence_error.v2",
         "code": "INTERNAL_ERROR",
         "reason": "INTERNAL_ERROR",
         "location": "",
@@ -119,7 +119,7 @@ def test_legacy_root_input_errors_keep_exact_cli_bytes(
         streams = capsys.readouterr()
         expected = canonical_bytes(
             {
-                "schema": "evidence_error.v1",
+                "schema": "evidence_error.v2",
                 "code": "INVALID_INPUT",
                 "reason": reason,
                 "location": "/",

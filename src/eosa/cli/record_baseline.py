@@ -92,7 +92,7 @@ def _analysis(captured: dict[str, CapturedBytes], contracts: _Contracts) -> dict
     except (CaptureError, BaselineProjectionError) as exc:
         if exc.code not in {"INVALID_INPUT", "INPUT_LIMIT_EXCEEDED"}:
             raise _input_error(exc) from None
-        error = _input_error(exc).payload
+        error = _input_error(exc).record_payload
         validate(contracts.evidence_error, error, EvidenceError, "INTERNAL_ERROR")
         return {"state": "error", "error": error}
     validate(contracts.result, report, EvidenceError, "INTERNAL_ERROR")

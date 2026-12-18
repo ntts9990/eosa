@@ -269,7 +269,7 @@ def test_two_source_v2_record_keeps_four_storage_outcomes_without_version_claim(
             validator.validate(missing_binding)
     with pytest.raises(ValidationError):
         validator.validate({**envelope, "source_format_version": "4.2.8"})
-    error = EvidenceError("INVALID_INPUT", "INVALID_JSON_INPUT", "/bindings").payload
+    error = EvidenceError("INVALID_INPUT", "INVALID_JSON_INPUT", "/bindings").record_payload
     validator.validate(
         {
             **envelope,

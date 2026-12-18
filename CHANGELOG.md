@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- Input errors for six formats name fixed fields and expected values without source data. Older strict error validators can reject the added details.
+- Input errors for six formats name fixed fields and expected values without source data.
+- Breaking: error output on stderr and agent tool errors use `evidence_error.v2`. `ingest` and `project` errors use `instrument_error.v2`. In v2, `schema_failure` can accompany seven existing manual-check reasons, not only `SCHEMA_VALIDATION_FAILED`. Validators and callers that require `evidence_error.v1` or `instrument_error.v1` on stderr must accept the new versions.
+- Saved record diagnostics keep `evidence_error.v1` without the new field details. `evidence_error.v1`, `instrument_error.v1`, and the 15 record contracts that embed `evidence_error.v1` return to their bytes before the field details were added. The `baseline_record.v2` description still names `evidence_error.v1` for stderr; read it as `evidence_error.v2`.
 - The installed pair check has two profiles. The default profile keeps the pinned exchange and tarball check and now requires Goppi, eosa, and eosa-core to share major.minor, so Goppi 0.0.4 with eosa 0.0.5 still passes. The `candidate` profile uses a separate 0.0.5 exchange and requires `--candidate-pins`, the exact candidate version for all three packages, and matching tarball, record, and fixture hashes. Argument-caused refusals use `next_action: CORRECT_ARGUMENTS`.
 
 ## 0.0.4

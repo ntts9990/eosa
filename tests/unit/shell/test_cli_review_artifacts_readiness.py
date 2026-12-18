@@ -87,7 +87,7 @@ def test_generated_readiness_validation_failure_is_not_input_failure(
     streams = capsys.readouterr()
     assert streams.out == ""
     error = json.loads(streams.err)
-    assert error["schema"] == "evidence_error.v1"
+    assert error["schema"] == "evidence_error.v2"
     assert (error["code"], error["reason"], error["next_action"]) == (
         ("INTERNAL_ERROR", "CROSS_ARTIFACT_RESULT_INVALID", "REPORT_INTERNAL_ERROR")
         if failure == "rejected_report"

@@ -5,6 +5,11 @@ It does not discover inputs, execute an evaluation, or certify provenance.
 Use `eosa records --help` and `eosa capabilities --json` to confirm installed
 profiles; older packages can differ. A GitHub checkout is needed only for repository fixtures.
 
+Saved input diagnostics in record envelopes and `analysis/error.json` use
+`evidence_error.v1`. They keep `code`, `reason`, and `location`. They do not keep
+the fixed field detail that `evidence_error.v2` adds on stderr for manual input
+checks.
+
 For native measurement, retain the exact observation and policy used by the
 calculation together with its read or diagnostic:
 
@@ -22,7 +27,7 @@ A diagnostic record consumes its ID. Use `analysis/error.json` for an analysis
 failure. `invocation.json` records effective display arguments and acquisition
 states; it is not an executable recipe or an attestation of a subprocess.
 These exits describe the `measurement_record.v1` stdout envelope. Argument,
-configuration and response-admission failures instead emit `evidence_error.v1`
+configuration and response-admission failures instead emit `evidence_error.v2`
 on stderr with exit 2 before storing. Inspect the schema and both streams; exit 2
 alone does not establish that a diagnostic record exists.
 
@@ -67,7 +72,7 @@ An internally consistent saved read with different source digests is a compariso
 mismatch, not a separate assertion that the source was authenticated.
 
 Refusals emit no comparison stdout and exit 2: `record_error.v1` describes stored
-byte retrieval/integrity failures, while `evidence_error.v1` describes replay
+byte retrieval/integrity failures, while `evidence_error.v2` describes replay
 interpretation/configuration failures. Inspect both streams and the schema.
 Source reads use the measurement limits above, the saved outcome is limited to
 1 MiB, and the full response is limited to 2 MiB. Every selected read must report
@@ -361,7 +366,7 @@ The current Promptfoo record contract returns independent `analysis` and `storag
 means a result was produced and saved, exit 2 means analysis failed but its
 diagnostic was saved, and exit 3 means storage failed (inspect analysis separately).
 A count mismatch is a produced result, not approval or an invocation error.
-Argument, configuration, or response-capacity failures emit `evidence_error.v1`
+Argument, configuration, or response-capacity failures emit `evidence_error.v2`
 on stderr with exit 2 before storing. A failed post-publication verification keeps
 its known record identity in `storage.published_record`; null means no identity
 was returned, not proof that the requested ID is absent. Never overwrite or

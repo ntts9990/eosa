@@ -142,9 +142,9 @@ def test_failed_audit_is_typed_and_never_emits_a_report(
         (tmp_path / "artifact.json").unlink()
     code, error, stdout, stderr = _invoke(path, capsys)
     assert code == ERROR_EXIT and stdout == "" and stderr
-    schema = json.loads((ROOT / "contracts/evidence_error.v1.schema.json").read_bytes())
+    schema = json.loads((ROOT / "contracts/evidence_error.v2.schema.json").read_bytes())
     Draft202012Validator(schema).validate(error)  # pyright: ignore[reportUnknownMemberType]
-    assert error["schema"] == "evidence_error.v1"
+    assert error["schema"] == "evidence_error.v2"
     assert error["code"] == expected_code and error["exit_code"] == ERROR_EXIT
     assert "artifact.json" not in stderr
 

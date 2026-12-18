@@ -182,7 +182,7 @@ def test_incomplete_capture_refuses_without_consuming_id(
     (exchange / "scope.json").unlink()
     code, error, stdout, stderr = _invoke(exchange, store, capsys)
     assert code == DIAGNOSTIC_EXIT and stdout == "" and stderr
-    assert error["schema"] == "evidence_error.v1"
+    assert error["schema"] == "evidence_error.v2"
     assert not store.exists()
     (exchange / "scope.json").write_bytes(files["scope.json"])
     assert _invoke(exchange, store, capsys)[0] == 0
@@ -245,7 +245,7 @@ def test_analysis_size_refuses_before_store(
     code, error, stdout, _ = _invoke(exchange, store, capsys)
     assert code == DIAGNOSTIC_EXIT and stdout == ""
     assert (error["schema"], error["code"]) == (
-        "evidence_error.v1", "OUTPUT_LIMIT_EXCEEDED"
+        "evidence_error.v2", "OUTPUT_LIMIT_EXCEEDED"
     )
     assert not store.exists()
 
@@ -269,7 +269,7 @@ def test_schema_evaluation_fault_after_capture_refuses_before_store(
     code, error, stdout, stderr = _invoke(exchange, store, capsys)
     assert code == DIAGNOSTIC_EXIT and stdout == "" and PRIVATE not in stderr
     assert (error["schema"], error["code"]) == (
-        "evidence_error.v1", "SCHEMA_CONFIGURATION_ERROR"
+        "evidence_error.v2", "SCHEMA_CONFIGURATION_ERROR"
     )
     assert not store.exists()
 

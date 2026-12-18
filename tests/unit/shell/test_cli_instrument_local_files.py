@@ -52,7 +52,7 @@ def _unavailable(result: subprocess.CompletedProcess[str], command: str) -> None
     assert result.returncode == UNAVAILABLE_EXIT, result.stderr
     assert result.stdout == ""
     assert json.loads(result.stderr) == {
-        "schema": "instrument_error.v1",
+        "schema": "instrument_error.v2",
         "command": command,
         "code": "SOURCE_READ_FAILED",
         "reason": "SOURCE_NOT_REGULAR_FILE",

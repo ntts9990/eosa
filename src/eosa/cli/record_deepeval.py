@@ -170,7 +170,7 @@ def _analyze(
         analysis = {
             "state": "error",
             "phase": "acquisition" if raw is None else "analysis",
-            "error": EvidenceError(exc.code, exc.reason, exc.location).payload,
+            "error": EvidenceError(exc.code, exc.reason, exc.location).record_payload,
         }
     except (EvidenceError, SchemaConfigurationError):
         raise
@@ -178,7 +178,7 @@ def _analyze(
         analysis = {
             "state": "error",
             "phase": "acquisition" if raw is None else "analysis",
-            "error": EvidenceError("INTERNAL_ERROR", "INTERNAL_ERROR").payload,
+            "error": EvidenceError("INTERNAL_ERROR", "INTERNAL_ERROR").record_payload,
         }
     return raw, source, analysis
 

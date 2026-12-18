@@ -57,8 +57,8 @@ class Metrics(TypedDict):
 PUBLIC_ERROR_CONTRACTS = (
     "acceptance_error.v1",
     "artifact_inspection_error.v1",
-    "evidence_error.v1",
-    "instrument_error.v1",
+    "evidence_error.v2",
+    "instrument_error.v2",
     "measurement_error.v1",
     "record_error.v1",
     "release_inspection_error.v1",

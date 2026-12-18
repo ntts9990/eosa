@@ -44,7 +44,7 @@ def _captured() -> dict[str, object]:
 
 
 def _error() -> dict[str, object]:
-    return EvidenceError("INVALID_INPUT", "INVALID_JSON_INPUT", "/file").payload
+    return EvidenceError("INVALID_INPUT", "INVALID_JSON_INPUT", "/file").record_payload
 
 
 def _result() -> dict[str, Any]:

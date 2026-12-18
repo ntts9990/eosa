@@ -313,7 +313,7 @@ def test_partial_native_receipt_binding_is_rejected_by_library_and_cli(
     streams = capsys.readouterr()
     assert streams.out == ""
     error = json.loads(streams.err)
-    _contract_validator("evidence_error.v1").validate(error)
+    _contract_validator("evidence_error.v2").validate(error)
     assert (error["code"], error["reason"]) == ("INVALID_INPUT", "INVALID_GOPPI_ROW")
 
 
@@ -582,7 +582,7 @@ def test_cli_adapter_errors_are_atomic_and_do_not_echo_answers(
     streams = capsys.readouterr()
     assert streams.out == "" and "private-answer" not in streams.err
     error = json.loads(streams.err)
-    _contract_validator("evidence_error.v1").validate(error)
+    _contract_validator("evidence_error.v2").validate(error)
     assert (error["code"], error["reason"]) == (
         "INVALID_INPUT",
         "GOPPI_ANSWER_DIGEST_MISMATCH",

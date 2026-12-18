@@ -28,7 +28,7 @@ def report(args: argparse.Namespace) -> dict[str, object]:
 
 
 def test_error_codes_match_the_installed_contract() -> None:
-    schema = json.loads((ROOT / "contracts/evidence_error.v1.schema.json").read_bytes())
+    schema = json.loads((ROOT / "contracts/evidence_error.v2.schema.json").read_bytes())
     assert set(ERROR_ACTIONS) == set(schema["properties"]["code"]["enum"])
     validator = Draft202012Validator(schema)
     for code in ERROR_ACTIONS:
@@ -69,7 +69,7 @@ def test_failure_has_empty_stdout_and_no_untrusted_error_text(
     assert captured.out == ""
     assert "secret-source-content" not in captured.err
     error = json.loads(captured.err)
-    assert error["schema"] == "evidence_error.v1" and error["exit_code"] == ERROR_EXIT
+    assert error["schema"] == "evidence_error.v2" and error["exit_code"] == ERROR_EXIT
     assert (
         error["code"]
         == {

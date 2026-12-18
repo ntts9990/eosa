@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import pytest
 from _baseline_exchange import (
@@ -242,3 +242,106 @@ def test_inspect_ai_field_and_expected_version(
         {"path": "/version", "keyword": "const", "expected": 2},
         1,
     )
+
+
+def _valid(name: str, document: object) -> bool:
+    contract = json.loads((ROOT / "contracts" / f"{name}.schema.json").read_bytes())
+    validator = Draft202012Validator(contract)
+    return bool(validator.is_valid(cast(Any, document)))  # pyright: ignore[reportUnknownMemberType]
+
+
+def _record_inputs(tmp_path: Path) -> dict[str, list[str]]:
+    deepeval = _write(tmp_path / "deepeval.json", {"testCases": SECRET})
+    promptfoo = _write(tmp_path / "promptfoo.json", {"results": SECRET})
+    fixture = ROOT / "fixtures/golden/external/langfuse"
+    scores = json.loads((fixture / "scores-2026-09-14T06-40-00.json").read_bytes())
+    scores[0]["value"] = SECRET
+    langfuse = _write(tmp_path / "scores.json", scores)
+    exchange = build_baseline_exchange()
+    exchange.scope["cases"][0]["verifier_digest"] = SECRET
+    baseline = tmp_path / "exchange"
+    baseline.mkdir()
+    for name, raw in exchange.files().items():
+        (baseline / name).write_bytes(raw)
+    return {
+        "deepeval_record.v3": ["audit-deepeval", str(deepeval)],
+        "promptfoo_record.v2": ["audit-promptfoo", str(promptfoo)],
+        "langfuse_record.v2": [
+            "audit-langfuse",
+            "--observations",
+            str(fixture / "observations_v2-2026-09-14T06-40-00.json"),
+            "--scores",
+            str(langfuse),
+        ],
+        "baseline_record.v2": ["audit-baseline", "--exchange", str(baseline)],
+    }
+
+
+@pytest.mark.parametrize(
+    "record_schema",
+    ["deepeval_record.v3", "promptfoo_record.v2", "langfuse_record.v2", "baseline_record.v2"],
+)
+def test_records_keep_v1_error_without_manual_detail(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], record_schema: str
+) -> None:
+    root = tmp_path.resolve() / "records"
+    argv = _record_inputs(tmp_path.resolve())[record_schema]
+    assert main(["records", *argv, "--root", str(root), "--id", "r1", "--json"]) == ERROR_EXIT
+    streams = capsys.readouterr()
+    assert streams.err == ""
+    assert SECRET not in streams.out
+    report = json.loads(streams.out)
+    assert _valid(record_schema, report)
+    error = cast(dict[str, object], report["analysis"]["error"])
+    stored = json.loads(next(root.rglob("analysis/error.json")).read_bytes())
+    assert stored == error
+    assert error["schema"] == "evidence_error.v1"
+    assert error["code"] == "INVALID_INPUT"
+    assert "schema_failure" not in error
+    assert _valid("evidence_error.v1", error)
+    assert not _valid("evidence_error.v2", error)
+
+
+def _v2_detail() -> dict[str, object]:
+    return {
+        "schema": "evidence_error.v2",
+        "code": "INVALID_INPUT",
+        "reason": "DEEPEVAL_ARRAY_REQUIRED",
+        "location": "/testCases",
+        "next_action": "CORRECT_INPUT",
+        "retryable": False,
+        "exit_code": ERROR_EXIT,
+        "schema_failure": {"path": "", "keyword": "type", "expected": "array"},
+    }
+
+
+def test_v2_error_contract_rejects_wrong_version_field_and_value() -> None:
+    detail = _v2_detail()
+    assert _valid("evidence_error.v2", detail)
+    assert not _valid("evidence_error.v1", {**detail, "schema": "evidence_error.v1"})
+    assert not _valid("evidence_error.v2", {**detail, "schema": "evidence_error.v1"})
+    assert not _valid("evidence_error.v2", {**detail, "source_value": SECRET})
+    assert not _valid("evidence_error.v2", {**detail, "reason": "OTHER_REASON"})
+    unknown_detail = {"path": "", "keyword": "type", "actual": SECRET}
+    assert not _valid("evidence_error.v2", {**detail, "schema_failure": unknown_detail})
+    input_path = {"path": SECRET, "keyword": "type"}
+    assert not _valid("evidence_error.v2", {**detail, "schema_failure": input_path})
+
+
+def test_v2_instrument_error_contract_rejects_wrong_version_field_and_value() -> None:
+    detail: dict[str, object] = {
+        "schema": "instrument_error.v2",
+        "command": "ingest",
+        "code": "INVALID_INPUT",
+        "reason": "MALFORMED_INSPECT_PAYLOAD",
+        "exit_code": 1,
+        "schema_failure": {"path": "/version", "keyword": "const", "expected": 2},
+    }
+    assert _valid("instrument_error.v2", detail)
+    assert not _valid("instrument_error.v1", {**detail, "schema": "instrument_error.v1"})
+    assert not _valid("instrument_error.v2", {**detail, "schema": "instrument_error.v1"})
+    assert not _valid("instrument_error.v2", {**detail, "source_value": SECRET})
+    wrong_value = {"path": "/version", "keyword": "const", "expected": 3}
+    assert not _valid("instrument_error.v2", {**detail, "schema_failure": wrong_value})
+    other_reason = {**detail, "reason": "INSPECT_LOG_VERSION_UNSUPPORTED"}
+    assert not _valid("instrument_error.v2", other_reason)

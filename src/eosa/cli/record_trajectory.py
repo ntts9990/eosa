@@ -301,7 +301,7 @@ def run_record_trajectory(
         error = outcome.error
         analysis: dict[str, Any] = {
             "state": "error",
-            "error": EvidenceError(error.code, error.reason, error.location).payload,
+            "error": EvidenceError(error.code, error.reason, error.location).record_payload,
         }
     else:
         analysis = {"state": "result", "report": outcome.report}

@@ -17,7 +17,7 @@ CANARY = "PRIVATE_AGENT_TOKEN"
 ERROR_EXIT = 2
 DIAGNOSTIC_MAX_BYTES = 1024
 ERROR_SCHEMA = Draft202012Validator(
-    json.loads((ROOT / "contracts/evidence_error.v1.schema.json").read_bytes())
+    json.loads((ROOT / "contracts/evidence_error.v2.schema.json").read_bytes())
 )
 
 
@@ -40,7 +40,7 @@ def _usage_error(arguments: list[str]) -> None:
     error: dict[str, Any] = json.loads(result.stderr)
     ERROR_SCHEMA.validate(error)  # pyright: ignore[reportUnknownMemberType]
     assert error == {
-        "schema": "evidence_error.v1",
+        "schema": "evidence_error.v2",
         "code": "USAGE_ERROR",
         "reason": "INVALID_ARGUMENTS_SEE_HELP",
         "location": "",

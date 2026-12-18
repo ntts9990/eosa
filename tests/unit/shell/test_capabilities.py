@@ -480,7 +480,7 @@ def test_capabilities_usage_error_is_typed_and_atomic(
     streams = capsys.readouterr()
     assert streams.out == ""
     error = json.loads(streams.err)
-    _validator("evidence_error.v1").validate(error)
+    _validator("evidence_error.v2").validate(error)
     assert error["code"] == "USAGE_ERROR"
 
 

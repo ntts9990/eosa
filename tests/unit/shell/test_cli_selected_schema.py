@@ -82,6 +82,6 @@ def test_static_schema_remains_supported(
         return report
 
     code = evidence.run_cli(
-        "static", ["--json"], configure, produce, evidence.ReportOutput("evidence_error.v1")
+        "static", ["--json"], configure, produce, evidence.ReportOutput("evidence_error.v2")
     )
     assert code == 0 and json.loads(capsys.readouterr().out) == report
