@@ -7,6 +7,7 @@ import hashlib
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -18,12 +19,226 @@ import pytest
 from _script_loader import load_module_from_path
 
 ROOT = Path(__file__).resolve().parents[2]
+CANDIDATE_FIXTURE_MEMBERS = 8
 check = cast(
     Any,
     load_module_from_path(
         "check_goppi_installed_pair", ROOT / "scripts/check_goppi_installed_pair.py"
     ),
 )
+
+
+def _candidate_pins(version: str = "0.0.5") -> tuple[dict[str, Any], str]:
+    pins = json.loads((check.FIXTURE_V2 / "pins.json").read_bytes())
+    candidate = "a" * 64
+    source_commit = "c" * 40
+    pins["release"] = {
+        "goppi_version": version,
+        "source_commit": source_commit,
+        "tarball_sha256": candidate,
+    }
+    pins["candidate_verification"] = {
+        "schema": check.candidate_pin.CANDIDATE_EVIDENCE_SCHEMA,
+        "goppi_version": version,
+        "source_commit": source_commit,
+        "tarball_sha256": candidate,
+        "package_json_sha256": "b" * 64,
+        "status": "match",
+    }
+    return pins, "sha256:" + candidate
+
+
+@pytest.mark.parametrize("version", ["0.0.5", "0.0.6"])
+def test_candidate_record_can_differ_from_fixture_provenance(version: str) -> None:
+    pins, actual = _candidate_pins(version)
+    fixture_sha256 = pins["goppi_tarball_sha256"]
+    version, record = check.candidate_identity(pins, actual)
+    assert version == pins["release"]["goppi_version"]
+    assert record["evidence"] == "committed_candidate_verification"
+    assert actual != "sha256:" + fixture_sha256
+    assert pins["goppi_tarball_sha256"] == fixture_sha256
+
+
+def test_candidate_fixture_pin_keeps_exact_member_and_source_claims(tmp_path: Path) -> None:
+    fixture = json.loads((check.FIXTURE_V2_CANDIDATE / "pins.json").read_bytes())
+    work = tmp_path / "candidate"
+    work.mkdir()
+    exchange, rejections, checked, export_hash = check.snapshot_fixture_v2(
+        work, check.FIXTURE_V2_CANDIDATE
+    )
+    assert checked == fixture
+    assert len(checked["members"]) == CANDIDATE_FIXTURE_MEMBERS
+    assert checked["producer"]["source_commit"] == (
+        "22aff618b0657ea5f4e9ba06b6ca6eb0c624bd83"
+    )
+    assert export_hash == "7002266400de3e7421646e134bcaa69d5f7c9e3afe269bf4c58fb347b8d31920"
+    assert (exchange / "paired/execution.json").is_file()
+    assert (rejections / "refused-v2-schema-corrupt/paired/schema.json").is_file()
+
+
+@pytest.mark.parametrize(
+    "field", ["source_commit", "producer", "members", "goppi_tarball_sha256"]
+)
+def test_candidate_record_cannot_replace_fixture_provenance(field: str) -> None:
+    fixture = json.loads((check.FIXTURE_V2_CANDIDATE / "pins.json").read_bytes())
+    candidate = copy.deepcopy(fixture)
+    check.validate_candidate_fixture_provenance(fixture, candidate)
+    candidate[field] = "changed"
+    with pytest.raises(check.Failure) as caught:
+        check.validate_candidate_fixture_provenance(fixture, candidate)
+    assert caught.value.reason == "CANDIDATE_FIXTURE_PROVENANCE_MISMATCH"
+    assert caught.value.next_action == "CORRECT_ARGUMENTS"
+
+
+def test_candidate_refusal_uses_its_own_phase_and_public_error() -> None:
+    expected = check.CANDIDATE_V2_REFUSAL_EXPECTATIONS
+    name = "refused-v2-schema-corrupt"
+    check.validate_v2_refusal_case_names([name], expected)
+    refusal = expected[name]
+    payload = {
+        "schema": "evidence_error.v1",
+        "code": refusal.code,
+        "reason": refusal.reason,
+        "location": refusal.location,
+        "exit_code": refusal.exit_code,
+        "next_action": refusal.next_action,
+        "retryable": refusal.retryable,
+    }
+    result = subprocess.CompletedProcess([], refusal.exit_code, b"", json.dumps(payload).encode())
+    assert check.validate_v2_eosa_refusal(result, name, expected) == "pre_verifier"
+    with pytest.raises(check.Failure, match="FIXTURE_V2_REFUSAL_SET_DRIFT"):
+        check.validate_v2_refusal_case_names([], expected)
+
+
+@pytest.mark.parametrize(
+    "mutation", ["population", "trust", "build_version", "comparison"]
+)
+def test_candidate_review_rejects_declared_drift(mutation: str) -> None:
+    export_hash = "7002266400de3e7421646e134bcaa69d5f7c9e3afe269bf4c58fb347b8d31920"
+    review: dict[str, Any] = {
+        "schema": check.CONTRACTS["eosa_review_v2"],
+        "state": "analyzed",
+        "populations": {
+            "case_stage_repeat_pairs": check.CANDIDATE_V2_REPEAT_PAIRS,
+            "paired_rows": check.CANDIDATE_V2_PAIRED_ROWS,
+            "primary_repeat_pairs": check.CANDIDATE_V2_REPEAT_PAIRS,
+            "stage_case_slots": check.CANDIDATE_V2_REPEAT_PAIRS,
+            "unique_source_case_ids": 24,
+        },
+        "cycle": {"status": "stopped", "stages_absent_from_export": []},
+        "authority": dict(check.REVIEW_AUTHORITY),
+        "trust_scope": {**check.REVIEW_TRUST, "outcome_harness_binding": "v1_not_reverified"},
+        "stages": [
+            {"stage": stage, "execution_status": "evaluated", "classification": class_name,
+             "not_run_reason": None}
+            for stage, class_name in (
+                ("same_batch", "screened"), ("held_in", "screened"),
+                ("held_out", "indeterminate")
+            )
+        ],
+        "producer_declarations": {
+            "builds": {"identity_assurance": "self_reported", "independently_verified": False,
+                       "export": {"dir_hash": export_hash, "package_version": "0.0.5"}}
+        },
+        "comparisons": [
+            {"difference": {"state": "unavailable", "outcome_changed": True},
+             "baseline": {"outcome": {"scored_value": False}},
+             "candidate": {"outcome": {"scored_value": True}}}
+            for _ in range(check.CANDIDATE_V2_REPEAT_PAIRS)
+        ],
+    }
+    check.validate_candidate_v2_review(review, export_hash, "0.0.5")
+    if mutation == "population":
+        review["populations"]["paired_rows"] += 1
+    elif mutation == "trust":
+        review["trust_scope"]["outcome_harness_binding"] = "v2_verified_against_patch_manifest"
+    elif mutation == "build_version":
+        review["producer_declarations"]["builds"]["export"]["package_version"] = "0.0.4"
+    else:
+        review["comparisons"][0]["difference"]["outcome_changed"] = False
+    with pytest.raises(check.Failure, match="EOSA_CANDIDATE_V2_CONTRACT_DRIFT"):
+        check.validate_candidate_v2_review(review, export_hash, "0.0.5")
+
+
+@pytest.mark.parametrize(
+    ("mutation", "reason"),
+    [
+        ("actual", "GOPPI_TARBALL_SHA256_MISMATCH"),
+        ("record_hash", "GOPPI_CANDIDATE_RECORD_MISMATCH"),
+        ("record_status", "GOPPI_CANDIDATE_RECORD_INVALID"),
+        ("record_version", "GOPPI_CANDIDATE_RECORD_MISMATCH"),
+        ("missing_record", "GOPPI_CANDIDATE_RECORD_MISMATCH"),
+    ],
+)
+def test_candidate_record_or_bytes_mismatch_refuses(mutation: str, reason: str) -> None:
+    pins, actual = _candidate_pins()
+    if mutation == "actual":
+        actual = "sha256:" + "d" * 64
+    elif mutation == "record_hash":
+        pins["candidate_verification"]["tarball_sha256"] = "d" * 64
+    elif mutation == "record_status":
+        pins["candidate_verification"]["status"] = "mismatch"
+    elif mutation == "record_version":
+        pins["candidate_verification"]["goppi_version"] = "0.0.4"
+    else:
+        del pins["candidate_verification"]
+    with pytest.raises(check.Failure) as caught:
+        check.candidate_identity(pins, actual)
+    assert caught.value.reason == reason
+    assert caught.value.next_action == "CORRECT_ARGUMENTS"
+
+
+def test_fixture_member_mismatch_refuses_independently(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fixture = shutil.copytree(check.FIXTURE_V2, tmp_path / "fixture-source")
+    pins = json.loads((fixture / "pins.json").read_bytes())
+    member = fixture / next(iter(pins["members"]))
+    member.write_bytes(member.read_bytes() + b"x")
+    monkeypatch.setattr(check, "FIXTURE_V2", fixture)
+    work = tmp_path / "work"
+    work.mkdir()
+    with pytest.raises(check.Failure) as caught:
+        check.snapshot_fixture_v2(work)
+    assert caught.value.reason == "FIXTURE_V2_BYTES_DRIFT"
+
+
+@pytest.mark.parametrize("name", ["eosa", "eosa-core"])
+def test_installed_python_versions_must_match_candidate(name: str) -> None:
+    summary = {
+        "python_resolution": {
+            "packages": [
+                {"name": "eosa", "version": "0.0.5"},
+                {"name": "eosa-core", "version": "0.0.5"},
+            ]
+        }
+    }
+    check.validate_installed_versions(summary, "0.0.5")
+    next(item for item in summary["python_resolution"]["packages"] if item["name"] == name)[
+        "version"
+    ] = "0.0.4"
+    with pytest.raises(check.Failure) as caught:
+        check.validate_installed_versions(summary, "0.0.5")
+    assert caught.value.reason == "EOSA_PACKAGE_VERSION_MISMATCH"
+
+
+def test_goppi_package_version_and_manifest_match_candidate() -> None:
+    pins, _ = _candidate_pins()
+    package = check.PackageCli(
+        check.candidate_pin.PACKAGE,
+        "0.0.5",
+        "dist/cli.js",
+        "sha256:" + "b" * 64,
+        "sha256:" + "c" * 64,
+        (),
+    )
+    check.validate_goppi_candidate_package(package, pins, "0.0.5")
+    with pytest.raises(check.Failure, match="GOPPI_PACKAGE_VERSION_MISMATCH"):
+        check.validate_goppi_candidate_package(package._replace(version="0.0.4"), pins, "0.0.5")
+    with pytest.raises(check.Failure, match="GOPPI_PACKAGE_METADATA_MISMATCH"):
+        check.validate_goppi_candidate_package(
+            package._replace(manifest_sha256="sha256:" + "d" * 64), pins, "0.0.5"
+        )
 
 
 def test_artifact_snapshots_survive_source_replacement(tmp_path: Path) -> None:
@@ -538,7 +753,7 @@ def test_cli_comes_from_the_tarball_manifest_not_a_fixed_path(
         ],
     )
     package = check.package_cli(tarball)
-    assert (package.name, package.target) == (name, target)
+    assert (package.name, package.version, package.target) == (name, "1.0.0", target)
     assert package.manifest_sha256 == _sha256(manifest)
     assert package.cli_sha256 == _sha256(CLI)
     assert dict(package.files) == {
@@ -1064,3 +1279,245 @@ def test_installed_files_are_verified_again_after_the_checks(
 def test_node_version_accepts_only_goppi_supported_majors(text: str, supported: bool) -> None:
     assert check.SUPPORTED_NODE_MAJORS == frozenset({24, 26})
     assert check.node_version_supported(text) is supported
+
+
+def _resolution(eosa: str, core: str) -> dict[str, Any]:
+    return {
+        "python_resolution": {
+            "packages": [{"name": "eosa", "version": eosa}, {"name": "eosa_core", "version": core}]
+        }
+    }
+
+
+@pytest.mark.parametrize(
+    ("goppi", "eosa", "core"),
+    [("0.0.4", "0.0.5", "0.0.5"), ("0.0.4", "0.0.4", "0.0.4"), ("1.2.0", "1.2.9", "1.2.3")],
+)
+def test_existing_pair_accepts_the_same_major_minor(goppi: str, eosa: str, core: str) -> None:
+    check.validate_release_series(_resolution(eosa, core), goppi)
+
+
+@pytest.mark.parametrize(
+    ("goppi", "eosa", "core"),
+    [
+        ("0.1.0", "0.0.5", "0.0.5"),
+        ("0.0.4", "0.1.0", "0.0.5"),
+        ("0.0.4", "0.0.5", "1.0.5"),
+        ("0.0.4-rc.1", "0.0.5", "0.0.5"),
+        ("0.0.4", "0.0.5", "00.0.5"),
+    ],
+)
+def test_existing_pair_refuses_another_major_minor(goppi: str, eosa: str, core: str) -> None:
+    with pytest.raises(check.Failure) as caught:
+        check.validate_release_series(_resolution(eosa, core), goppi)
+    assert (caught.value.reason, caught.value.phase) == (
+        "PACKAGE_RELEASE_SERIES_MISMATCH",
+        "installation",
+    )
+
+
+class _Reached(check.Failure):
+    """Stop a patched acceptance run at a named boundary."""
+
+
+def _record_file(tmp_path: Path, tarball_hex: str) -> tuple[Path, str]:
+    pins = json.loads((check.FIXTURE_V2_CANDIDATE / "pins.json").read_bytes())
+    source_commit = "c" * 40
+    pins["release"] = {
+        "goppi_version": "0.0.5",
+        "source_commit": source_commit,
+        "tarball_sha256": tarball_hex,
+    }
+    pins["candidate_verification"] = {
+        "schema": check.candidate_pin.CANDIDATE_EVIDENCE_SCHEMA,
+        "goppi_version": "0.0.5",
+        "source_commit": source_commit,
+        "tarball_sha256": tarball_hex,
+        "package_json_sha256": "b" * 64,
+        "status": "match",
+    }
+    record = tmp_path / "candidate-pins.json"
+    record.write_text(json.dumps(pins), encoding="utf-8")
+    return record, source_commit
+
+
+def _profile_run(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    *extra: str,
+    fixture_tarball_matches: bool = True,
+) -> tuple[int, dict[str, Any], list[tuple[object, ...]]]:
+    """Run main up to installation with synthetic inputs and no subprocess."""
+    inputs: dict[str, Path] = {}
+    for role in check.ARTIFACT_ROLES:
+        inputs[role] = tmp_path / f"{role}.input"
+        inputs[role].write_bytes(role.encode())
+    tarball = _sha256(b"goppi_tarball")
+    original = check.snapshot_fixture_v2
+
+    def fixture_v2(work: Path, source: Path | None = None) -> tuple[Any, Any, Any, Any]:
+        exchange, rejections, pins, export_hash = original(work, source)
+        if fixture_tarball_matches and source in (None, check.FIXTURE_V2):
+            pins = {**pins, "goppi_tarball_sha256": tarball.removeprefix("sha256:")}
+        return exchange, rejections, pins, export_hash
+
+    def node_version(*_: object, **__: object) -> subprocess.CompletedProcess[bytes]:
+        return subprocess.CompletedProcess([], 0, b"v26.14.0\n", b"")
+
+    def package(*_: object) -> object:
+        return check.PackageCli(
+            check.candidate_pin.PACKAGE, "0.0.4", "dist/cli.js", tarball, tarball, ()
+        )
+
+    installs: list[tuple[object, ...]] = []
+
+    def install(*args: object) -> None:
+        installs.append(args)
+        raise _Reached("INSTALL_REACHED", "/install", "installation")
+
+    monkeypatch.setattr(check, "snapshot_fixture_v2", fixture_v2)
+    monkeypatch.setattr(check, "run", node_version)
+    monkeypatch.setattr(check, "package_cli", package)
+    monkeypatch.setattr(check, "install", install)
+    code = check.main(
+        [
+            "--goppi-tarball",
+            str(inputs["goppi_tarball"]),
+            "--eosa-wheel",
+            str(inputs["eosa_wheel"]),
+            "--eosa-core-wheel",
+            str(inputs["eosa_core_wheel"]),
+            "--node",
+            str(inputs["node_executable"]),
+            "--goppi-tarball-sha256",
+            tarball,
+            *extra,
+        ]
+    )
+    report: dict[str, Any] = json.loads(capsys.readouterr().err)
+    return code, report, installs
+
+
+def test_legacy_profile_skips_candidate_record_and_exact_version_checks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def forbidden(*_: object, **__: object) -> None:
+        pytest.fail("the legacy profile must not run candidate checks")
+
+    for name in (
+        "load_candidate_pins",
+        "candidate_identity",
+        "validate_candidate_fixture_provenance",
+        "validate_goppi_candidate_package",
+        "validate_installed_versions",
+    ):
+        monkeypatch.setattr(check, name, forbidden)
+    code, report, installs = _profile_run(tmp_path, monkeypatch, capsys)
+    assert code == 1
+    assert report["failure"]["reason"] == "INSTALL_REACHED"
+    assert report["fixture_profile"] == "legacy"
+    assert "candidate_record" not in report
+    assert len(installs) == 1
+
+
+def test_legacy_tarball_outside_fixture_pin_needs_corrected_arguments(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code, report, installs = _profile_run(
+        tmp_path, monkeypatch, capsys, fixture_tarball_matches=False
+    )
+    assert code == 1
+    assert report["failure"] == {
+        "phase": "snapshot",
+        "reason": "GOPPI_TARBALL_SHA256_MISMATCH",
+        "location": "/goppi_tarball",
+        "next_action": "CORRECT_ARGUMENTS",
+    }
+    assert installs == []
+
+
+@pytest.mark.parametrize(
+    ("extra", "reason"),
+    [
+        (("--fixture-profile", "candidate"), "CANDIDATE_PINS_REQUIRED"),
+        (("--candidate-pins", "pins.json"), "CANDIDATE_PINS_UNEXPECTED"),
+    ],
+)
+def test_candidate_pins_follow_the_selected_profile(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    extra: tuple[str, ...],
+    reason: str,
+) -> None:
+    code, report, installs = _profile_run(tmp_path, monkeypatch, capsys, *extra)
+    assert code == 1
+    assert report["failure"] == {
+        "phase": "snapshot",
+        "reason": reason,
+        "location": "/candidate_pins",
+        "next_action": "CORRECT_ARGUMENTS",
+    }
+    assert installs == []
+
+
+@pytest.mark.parametrize("record_matches", [True, False])
+def test_candidate_report_names_record_identity_or_refuses_other_bytes(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    record_matches: bool,  # noqa: FBT001
+) -> None:
+    tarball = _sha256(b"goppi_tarball").removeprefix("sha256:")
+    record, source_commit = _record_file(tmp_path, tarball if record_matches else "d" * 64)
+    code, report, installs = _profile_run(
+        tmp_path,
+        monkeypatch,
+        capsys,
+        "--fixture-profile",
+        "candidate",
+        "--candidate-pins",
+        str(record),
+    )
+    assert code == 1
+    assert installs == []
+    assert report["fixture_profile"] == "candidate"
+    if not record_matches:
+        assert report["failure"] == {
+            "phase": "snapshot",
+            "reason": "GOPPI_TARBALL_SHA256_MISMATCH",
+            "location": "/goppi_tarball",
+            "next_action": "CORRECT_ARGUMENTS",
+        }
+        assert "candidate_record" not in report
+        return
+    # The patched package reports 0.0.4, so the exact candidate version check refuses it.
+    assert report["failure"]["reason"] == "GOPPI_PACKAGE_VERSION_MISMATCH"
+    assert report["candidate_record"] == {
+        "record_sha256": _sha256(record.read_bytes()),
+        "goppi_version": "0.0.5",
+        "source_commit": source_commit,
+        "tarball_sha256": "sha256:" + tarball,
+        "evidence": "committed_candidate_verification",
+    }
+    assert str(tmp_path) not in json.dumps(report)
+
+
+@pytest.mark.parametrize(
+    ("content", "reason"), [(b"{", "CANDIDATE_PINS_INVALID"), (b"[]", "CANDIDATE_PINS_INVALID")]
+)
+def test_unusable_candidate_record_needs_corrected_arguments(
+    tmp_path: Path, content: bytes, reason: str
+) -> None:
+    record = tmp_path / "pins.json"
+    record.write_bytes(content)
+    with pytest.raises(check.Failure) as caught:
+        check.load_candidate_pins(record)
+    assert (caught.value.reason, caught.value.next_action) == (reason, "CORRECT_ARGUMENTS")
+    with pytest.raises(check.Failure) as missing:
+        check.load_candidate_pins(tmp_path / "absent.json")
+    assert (missing.value.reason, missing.value.next_action) == (
+        "CANDIDATE_PINS_UNAVAILABLE",
+        "CORRECT_ARGUMENTS",
+    )

@@ -109,7 +109,22 @@ uv run --frozen --no-sync python scripts/check_goppi_installed_pair.py \
 Pass the tarball digest pinned in `goppi_tarball_sha256` of
 `fixtures/conformance/goppi-execution-v2/pins.json` (currently the local Goppi
 0.0.4 candidate tarball digest), matching the accepted tarball you supply;
-any other tarball is refused before installation. The checker takes the package name and CLI entry from the
+any other tarball is refused before installation. The default profile accepts
+installed Goppi, eosa, and eosa-core versions with the same major.minor, for example
+Goppi 0.0.4 with eosa 0.0.5.
+
+To check a Goppi 0.0.5 candidate, add `--fixture-profile candidate` and
+`--candidate-pins /absolute/path/to/candidate-pins.json`. This profile uses
+`fixtures/conformance/goppi-execution-v2-candidate-005`. The candidate record must
+repeat that fixture's `pins.json` fields and add the candidate `release` and
+`candidate_verification` entries. Its release tarball digest must equal the
+supplied tarball. Goppi, eosa, and eosa-core must report the exact candidate
+version. A tarball or record that does not match is refused before installation,
+with `next_action: CORRECT_ARGUMENTS`. The report names the record digest, version,
+source commit, and tarball digest under `candidate_record`. Both profiles record
+the version rule and the installed versions under `package_versions`.
+
+The checker takes the package name and CLI entry from the
 tarball's own `package/package.json`, not from a fixed install layout. It refuses
 a missing, ambiguous or escaping entry, and members outside that single package
 root or other than regular files and directories. After installation, every file

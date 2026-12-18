@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Input errors for six formats name fixed fields and expected values without source data. Older strict error validators can reject the added details.
+- The installed pair check has two profiles. The default profile keeps the pinned exchange and tarball check and now requires Goppi, eosa, and eosa-core to share major.minor, so Goppi 0.0.4 with eosa 0.0.5 still passes. The `candidate` profile uses a separate 0.0.5 exchange and requires `--candidate-pins`, the exact candidate version for all three packages, and matching tarball, record, and fixture hashes. Argument-caused refusals use `next_action: CORRECT_ARGUMENTS`.
 
 ## 0.0.4
 
