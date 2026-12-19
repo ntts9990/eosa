@@ -242,10 +242,10 @@ implicitly a calibrated probability or a permission to merge.
 
 ## Review selected Goppi and Promptfoo artifacts
 
-eosa 0.0.3 and later offer `review-artifacts` for an existing Goppi operator-answer exchange
+eosa offers `review-artifacts` for an existing Goppi operator-answer exchange
 `assessment.json` and its `evidence_result.v1`, alongside a
 Promptfoo SummaryV3 eval output. Use `eosa review-artifacts --help` on the
-selected executable before calling it; versions before 0.0.3 lack this route.
+selected executable to confirm this route before you call it.
 Every Promptfoo row must carry owner-authored `testCase.metadata.case_id` and
 `testCase.metadata.slot_kind` (`subject` or `control`) plus Boolean `success`.
 The subject/control roles are source declarations, not independently verified

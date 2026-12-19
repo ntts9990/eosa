@@ -1,0 +1,38 @@
+Note: Network with lowest lambda selected as best network: assumption of sparsity might be violated.
+Note: Network with lowest lambda selected as best network: assumption of sparsity might be violated.
+== A. EBICglasso recovery, 6 ordinal dimensions, 5 true edges (.35,.35,.35,.35,.20), 200 reps ==
+   n     method sensitivity false_pos_rate empty_network fit_failure
+  12    pearson        0.00           0.00          1.00        0.00
+  12 polychoric        0.09           0.07          0.88        0.72
+  40    pearson        0.06           0.00          0.88        0.00
+  40 polychoric        0.15           0.01          0.69        0.02
+ 100    pearson        0.62           0.06          0.23        0.00
+ 100 polychoric        0.78           0.09          0.07        0.00
+ 200    pearson        0.97           0.12          0.00        0.00
+ 200 polychoric        0.97           0.14          0.00        0.00
+ 500    pearson        1.00           0.14          0.00        0.00
+ 500 polychoric        1.00           0.15          0.00        0.00
+  Model failed to converge with max|grad| = 0.00313989 (tol = 0.002, component 1)
+  See ?lme4::convergence and ?lme4::troubleshooting.
+
+== B. G-theory (r:p) x j via lme4 crossed random effects, 100 reps ==
+ cases judges runs judge_var_true judge_var_est_med_10_90 singular_rate
+    12      2    3            0.1        0.02 [0.00,0.24]          0.40
+    12      3    3            0.1        0.06 [0.00,0.21]          0.13
+    12      5    3            0.1        0.09 [0.02,0.22]          0.05
+    40      2    3            0.1        0.03 [0.00,0.28]          0.22
+    40      3    3            0.1        0.07 [0.01,0.26]          0.05
+    40      5    3            0.1        0.08 [0.02,0.20]          0.00
+   100      2    3            0.1        0.03 [0.00,0.22]          0.20
+   100      3    3            0.1        0.06 [0.01,0.26]          0.04
+   100      5    3            0.1        0.09 [0.03,0.19]          0.01
+ G_rel_true G_rel_est_med_10_90
+      0.750    0.77 [0.55,0.87]
+      0.789    0.75 [0.58,0.90]
+      0.824    0.81 [0.61,0.89]
+      0.750    0.74 [0.61,0.82]
+      0.789    0.79 [0.66,0.86]
+      0.824    0.82 [0.73,0.87]
+      0.750    0.76 [0.68,0.80]
+      0.789    0.79 [0.74,0.83]
+      0.824    0.82 [0.77,0.85]

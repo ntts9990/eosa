@@ -27,7 +27,10 @@ defaults:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # The full preflight and a second wheel smoke made the 0.0.5 build job take 19 to 31
+    # minutes; the first tag run stopped at the old 20-minute limit. 70 minutes is more
+    # than twice the longest run.
+    timeout-minutes: 70
     outputs:
       new_version: ${{ steps.on-main.outputs.new_version || steps.tag.outputs.new_version || steps.goppi-candidate.outputs.new_version || steps.registry.outputs.new_version }}
     steps:
