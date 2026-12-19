@@ -26,7 +26,15 @@ build ──▶ publish: eosa-core ──▶ publish-eosa: eosa ──▶ releas
 - `publish`와 `publish-eosa`는 같은 빌드 아티팩트에서 자기 패키지의 wheel과 sdist를 올리고,
   PyPI에서 파일을 다시 받아 SHA-256이 빌드 산출물과 같은지 확인합니다. PyPI에 이미 같은
   바이트가 있으면 업로드는 건너뛰고 확인만 하며, 다른 바이트가 있으면 실패합니다.
-- `release`는 PyPI의 파일 네 개와 핀에 적힌 Goppi npm tarball을 확인합니다. 그 뒤 GitHub Release를 변경 기록 절과
+  업로드 전에 각 작업은 [astral-sh/attest-action](https://github.com/astral-sh/attest-action)으로
+  자기 파일 두 개의 [PEP 740](https://peps.python.org/pep-0740/) 증명을 만듭니다. 서명에는
+  작업의 OIDC 신원을 씁니다. `uv publish`는 파일마다 그 증명을 함께 올립니다. 증명이 하나라도
+  없으면 그 step은 업로드 전에 멈춥니다. uv 0.12.5는 이 액션의 lock 파일을 읽지 못하므로
+  액션은 `setup-uv`보다 먼저 돌고, 이 step에만 쓰는 고정된 uv를 스스로 설치합니다.
+- `release`는 PyPI의 파일 네 개를 다시 확인합니다. 그다음 파일마다 이 저장소, `publish.yml`,
+  프로젝트의 환경이 빌드 SHA-256에 대해 만든 PEP 740 증명이 PyPI에 있는지 확인합니다.
+  [Integrity API](https://docs.pypi.org/api/integrity/)를 10초 간격으로 최대 여섯 번 읽습니다.
+  그 뒤 핀에 적힌 Goppi npm tarball을 확인합니다. 그 뒤 GitHub Release를 변경 기록 절과
   SHA-256 표를 담은 draft로 만들고, 배포 파일 네 개를 붙인 뒤 붙은 파일을 모두 다시 내려받아
   빌드와 바이트가 같을 때 공개합니다. 더 높은 버전의 Release가 이미 공개돼 있지 않으면 latest로 표시합니다. 해시가
   하나라도 다르면 Release를 공개하지 않습니다.
@@ -77,6 +85,11 @@ PyPI는 프로젝트마다 (저장소, 워크플로, 환경) 하나를 신뢰하
    | `eosa-core` | `pypi` |
    | `eosa` | `pypi-eosa` |
 
+   신뢰 게시자마다 환경을 꼭 적습니다. PyPI는 게시자의 환경을 증명마다 기록하고, 릴리스
+   확인은 `eosa-core`에 `pypi`, `eosa`에 `pypi-eosa`를 요구합니다. 환경이 없는 게시자도
+   업로드는 통과하지만, 그러면 파일이 공개된 뒤 릴리스 확인이 실패합니다. 릴리스 태그를
+   달기 전마다 PyPI → Your projects → Publishing에서 두 게시자를 확인합니다.
+
 2. **GitHub 환경**(Settings → Environments)
    - `pypi`: 릴리스를 승인하는 유지보수자를 필수 검토자로 둡니다. 릴리스마다 받는 승인
      한 번입니다.
@@ -89,8 +102,8 @@ PyPI는 프로젝트마다 (저장소, 워크플로, 환경) 하나를 신뢰하
    수 있는 사람이 워크플로를 고친 커밋에 태그를 달아 `pypi` 승인 없이 `eosa`를 게시할 수
    있습니다. 이 규칙은 배포한 태그가 옮겨지지 않게도 합니다.
 
-OIDC 권한은 두 배포 작업에만, 저장소 쓰기 권한은 `release`에만 주어지며 저장된 PyPI
-토큰은 쓰지 않습니다.
+OIDC 권한은 두 배포 작업에만 주어지며, 업로드와 증명 서명에 씁니다. 저장소 쓰기 권한은
+`release`에만 주어지며 저장된 PyPI 토큰은 쓰지 않습니다.
 
 ## 배포
 
@@ -100,6 +113,10 @@ OIDC 권한은 두 배포 작업에만, 저장소 쓰기 권한은 `release`에�
 2. 태그를 올린 유지보수자는 실행 요약 맨 위 블록을 넘깁니다.
 3. `build`가 통과하면 유지보수자가 `pypi` 배포를 승인합니다. 나머지는 알아서 이어지고,
    요약 끝의 결과 블록에서 게시 결과와 Release 링크를 봅니다.
+4. Release가 공개되면 사용자와 같은 방법으로 파일 네 개의 증명을 직접 확인합니다.
+   [SECURITY.md](SECURITY.md#verify-a-release-from-pypi)의 명령을 배포한 버전으로 실행합니다.
+   파일마다 `OK: <파일 이름>`이 나와야 합니다. 아니면 이슈에 기록합니다. PyPI의 파일은
+   지우거나 바꾸지 않습니다.
 
 ## 배포가 실패했을 때
 
@@ -132,6 +149,12 @@ gh run rerun <run-id> --failed
   그 전에 지운 draft의 미완료 첨부가 있으면 그 이름과 id를 적습니다. Release에서 손으로 정리한
   뒤 아티팩트 보관 기간 7일 안에 실패한 작업만 다시 돌립니다.
   이때 `publish`와 `publish-eosa`는 다시 돌지 않습니다. PyPI에는 아무것도 올리지 않습니다.
+- **증명 확인이 실패한 경우.** PyPI 파일은 이미 공개됐습니다. 아직 증명이 없는 파일이 있거나
+  PyPI의 응답을 읽을 수 없으면 실패한 `release` 작업만 다시 돌립니다. 그래도 증명이 없으면
+  PyPI는 증명을 나중에 붙이지 않습니다. 증명은 업로드할 때만 함께 올라갑니다. 증명이 다른
+  저장소, 워크플로, 환경, SHA-256을 가리키면 다시 돌려도 같은 이유로 실패합니다. 환경이 없는
+  신뢰 게시자도 그 원인이 될 수 있습니다. 처음 한 번 하는 설정을 봅니다. 두 경우 모두 원인을 찾아 PR로 고치고 새 버전을
+  배포합니다. 그 버전의 GitHub Release는 만들지 않습니다.
 - **Goppi가 아직 npm에 없는 경우.** Eosa의 PyPI 파일은 이미 공개됐을 수 있습니다.
   Goppi가 같은 버전을 게시한 뒤 실패한 `release` 작업만 다시 실행합니다. 미공개 상태를 통과로 보고하지 않습니다.
 - **공개 Goppi tarball 해시가 다른 경우.** 같은 태그의 핀은 바뀌지 않습니다.
@@ -150,5 +173,7 @@ gh run rerun <run-id> --failed
 
 - [uv: 패키지 빌드와 배포](https://docs.astral.sh/uv/guides/package/)
 - [PyPI: Trusted Publisher로 배포하기](https://docs.pypi.org/trusted-publishers/using-a-publisher/)
+- [PyPI: 증명 만들기](https://docs.pypi.org/attestations/producing-attestations/)
+- [PyPI: Integrity API](https://docs.pypi.org/api/integrity/)
 - [GitHub: 배포 환경](https://docs.github.com/en/actions/deployment/targeting-different-environments/using-environments-for-deployment)
 - [GitHub: 태그 ruleset](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)
