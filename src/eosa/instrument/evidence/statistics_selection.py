@@ -1,0 +1,428 @@
+"""Select registered statistics methods from a shape-only declaration.
+
+The decision table reads design shape and sample counts only. It never reads
+outcome values, effects, intervals, or test results, so a selection cannot be
+tuned toward a wanted conclusion. Only methods that eosa implements are
+registered. A refused method keeps its refusal codes in the result.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from typing import Final, cast
+
+from eosa_core.canonical import content_digest
+
+INPUT_SCHEMA: Final = "statistics_selection_input.v1"
+RESULT_SCHEMA: Final = "statistics_selection.v1"
+DECISION_TABLE_ID: Final = "eosa.statistics_decision_table.v1"
+
+GOALS: Final = (
+    "compare_versions",
+    "violation_rate",
+    "judge_reliability",
+    "dimension_structure",
+    "case_difficulty",
+    "adjusted_effect",
+    "judge_validity",
+    "review_routing",
+)
+MEASUREMENT_KINDS: Final = ("binary", "ordinal", "continuous", "cost_time")
+PAIRINGS: Final = ("paired_by_case", "unpaired")
+UNITS: Final = ("case", "repeat")
+MAX_ARMS: Final = 64
+MAX_COUNT: Final = 10_000
+MIN_LEVELS: Final = 2
+MAX_LEVELS: Final = 100
+MIN_COMPLETE_PAIRS: Final = 2
+MIN_RELIABILITY_CASES: Final = 12
+MIN_RUNS: Final = 2
+
+# Keys that carry outcomes or computed statistics in eosa inputs and results.
+# The declaration schema is closed, so any other key is also refused; these keys
+# get a specific reason because they show that result values were supplied.
+RESULT_VALUE_KEYS: Final = frozenset(
+    {
+        "bounds",
+        "case_id",
+        "cases",
+        "direction",
+        "effect",
+        "estimate",
+        "estimates",
+        "interval",
+        "outcome",
+        "outcomes",
+        "p_value",
+        "pvalue",
+        "result",
+        "results",
+        "rows",
+        "score",
+        "scores",
+        "statistic",
+        "test",
+        "transitions",
+        "value",
+        "values",
+        "verdict",
+    }
+)
+MAX_SCAN_NODES: Final = 4096
+
+
+class SelectionInputError(ValueError):
+    """The declaration is not a consistent shape-only selection input."""
+
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
+
+
+@dataclass(frozen=True, slots=True)
+class Declaration:
+    goals: tuple[str, ...]
+    measurement: str
+    levels: int | None
+    arms: int
+    pairing: str
+    unit_of_analysis: str
+    independent_units: bool
+    planned_inventory: bool
+    planned_cases: int
+    complete_cases: int
+    unavailable_slots: int
+    runs: int
+    judges: int
+    dimensions: int
+    agent_configs: int
+
+
+@dataclass(frozen=True, slots=True)
+class Check:
+    name: str
+    code: str
+    holds: Callable[[Declaration], bool]
+
+
+@dataclass(frozen=True, slots=True)
+class Rule:
+    rule: str
+    goal: str
+    method: str
+    command: str
+    result_schema: str
+    checks: tuple[str, ...]
+
+
+CHECKS: Final = (
+    Check("binary_measurement", "MEASUREMENT_TYPE_MISMATCH", lambda d: d.measurement == "binary"),
+    Check(
+        "two_paired_arms",
+        "DESIGN_MISMATCH",
+        lambda d: d.arms == 2 and d.pairing == "paired_by_case",  # noqa: PLR2004
+    ),
+    Check("planned_inventory", "NO_PLANNED_INVENTORY", lambda d: d.planned_inventory),
+    Check("case_unit", "UNIT_OF_ANALYSIS_MISMATCH", lambda d: d.unit_of_analysis == "case"),
+    Check("independent_units", "NOT_INDEPENDENT_UNITS", lambda d: d.independent_units),
+    Check(
+        "two_complete_pairs",
+        "INSUFFICIENT_PAIRS",
+        lambda d: d.complete_cases >= MIN_COMPLETE_PAIRS,
+    ),
+    Check(
+        "score_measurement",
+        "MEASUREMENT_TYPE_MISMATCH",
+        lambda d: d.measurement in ("binary", "continuous"),
+    ),
+    Check("two_runs", "INSUFFICIENT_RUNS", lambda d: d.runs >= MIN_RUNS),
+    Check(
+        "twelve_planned_cases",
+        "INSUFFICIENT_CASES",
+        lambda d: d.planned_cases >= MIN_RELIABILITY_CASES,
+    ),
+)
+_CHECK_BY_NAME: Final = {check.name: check for check in CHECKS}
+
+RULES: Final = (
+    Rule(
+        "compare_versions.paired_common.v1",
+        "compare_versions",
+        "paired_case_mean_percentile_sign_flip.v1",
+        "statistics-paired",
+        "goppi_eosa.paired_binary_common_report.v1",
+        (
+            "binary_measurement",
+            "two_paired_arms",
+            "planned_inventory",
+            "case_unit",
+            "independent_units",
+            "two_complete_pairs",
+        ),
+    ),
+    Rule(
+        "compare_versions.missingness_bounds.v1",
+        "compare_versions",
+        "planned_paired_binary_identification_bounds.v1",
+        "statistics-bounds",
+        "paired_missingness_bounds.v1",
+        ("binary_measurement", "two_paired_arms", "planned_inventory", "case_unit"),
+    ),
+    Rule(
+        "violation_rate.rare_upper.v1",
+        "violation_rate",
+        "clopper_pearson_one_sided_upper.v1",
+        "statistics-rare",
+        "rare_violation_upper.v1",
+        (
+            "binary_measurement",
+            "two_paired_arms",
+            "planned_inventory",
+            "case_unit",
+            "independent_units",
+        ),
+    ),
+    Rule(
+        "judge_reliability.case_repeat_gtheory.v1",
+        "judge_reliability",
+        "balanced_case_repeat_expected_mean_squares.v1",
+        "statistics-ledger",
+        "statistics_case_repeat_reliability.v1",
+        (
+            "score_measurement",
+            "planned_inventory",
+            "independent_units",
+            "two_runs",
+            "twelve_planned_cases",
+        ),
+    ),
+)
+
+# One fixed next action per refusal code. Order follows NEXT_ACTIONS.
+_NEXT_ACTION_BY_CODE: Final = {
+    "MEASUREMENT_TYPE_MISMATCH": "REVIEW_WITHOUT_REGISTERED_METHOD",
+    "DESIGN_MISMATCH": "REVIEW_WITHOUT_REGISTERED_METHOD",
+    "NO_PLANNED_INVENTORY": "DECLARE_PLANNED_CASE_INVENTORY",
+    "UNIT_OF_ANALYSIS_MISMATCH": "USE_CASE_PRIMARY_REPEAT_UNIT",
+    "NOT_INDEPENDENT_UNITS": "REVIEW_UNIT_INDEPENDENCE",
+    "INSUFFICIENT_PAIRS": "COLLECT_MORE_COMPLETE_PAIRS",
+    "INSUFFICIENT_RUNS": "COLLECT_MORE_RUNS",
+    "INSUFFICIENT_CASES": "COLLECT_MORE_CASES",
+    "NO_REGISTERED_METHOD": "REVIEW_WITHOUT_REGISTERED_METHOD",
+}
+NEXT_ACTIONS: Final = (
+    "RUN_SELECTED_METHODS",
+    "DECLARE_PLANNED_CASE_INVENTORY",
+    "USE_CASE_PRIMARY_REPEAT_UNIT",
+    "REVIEW_UNIT_INDEPENDENCE",
+    "COLLECT_MORE_COMPLETE_PAIRS",
+    "COLLECT_MORE_CASES",
+    "COLLECT_MORE_RUNS",
+    "REVIEW_WITHOUT_REGISTERED_METHOD",
+)
+LIMITATIONS: Final = (
+    "declaration_not_verified_against_data",
+    "selection_reads_no_result_values",
+    "registered_methods_only",
+    "no_approval_authority",
+)
+
+
+def decision_table() -> dict[str, object]:
+    """Return the table as data so its digest names the exact selection rules."""
+    return {
+        "id": DECISION_TABLE_ID,
+        "goals": list(GOALS),
+        "checks": [{"name": check.name, "code": check.code} for check in CHECKS],
+        "rules": [
+            {
+                "rule": rule.rule,
+                "goal": rule.goal,
+                "method": rule.method,
+                "command": rule.command,
+                "result_schema": rule.result_schema,
+                "checks": list(rule.checks),
+            }
+            for rule in RULES
+        ],
+        "next_actions": [
+            {"code": code, "next_action": action}
+            for code, action in sorted(_NEXT_ACTION_BY_CODE.items())
+        ],
+    }
+
+
+DECISION_TABLE_DIGEST: Final = content_digest(decision_table())
+
+
+def result_value_keys_present(document: object) -> bool:
+    """Report whether any object key at any depth names a result value."""
+    pending: list[object] = [document]
+    for node in pending:
+        if len(pending) > MAX_SCAN_NODES:
+            raise SelectionInputError("DECLARATION_TOO_LARGE")
+        if isinstance(node, dict):
+            mapping = cast(dict[object, object], node)
+            if any(type(key) is str and key in RESULT_VALUE_KEYS for key in mapping):
+                return True
+            pending.extend(mapping.values())
+        elif isinstance(node, list):
+            pending.extend(cast(list[object], node))
+    return False
+
+
+def _object(value: object, keys: set[str]) -> Mapping[str, object]:
+    if not isinstance(value, dict):
+        raise SelectionInputError("INVALID_DECLARATION")
+    mapping = cast(dict[object, object], value)
+    if set(mapping) != keys:
+        raise SelectionInputError("INVALID_DECLARATION")
+    return cast(Mapping[str, object], mapping)
+
+
+def _integer(value: object, minimum: int, maximum: int) -> int:
+    if type(value) is not int or not minimum <= value <= maximum:
+        raise SelectionInputError("INVALID_DECLARATION")
+    return value
+
+
+def _choice(value: object, choices: tuple[str, ...]) -> str:
+    if type(value) is not str or value not in choices:
+        raise SelectionInputError("INVALID_DECLARATION")
+    return value
+
+
+def _boolean(value: object) -> bool:
+    if type(value) is not bool:
+        raise SelectionInputError("INVALID_DECLARATION")
+    return value
+
+
+def parse_declaration(document: object) -> Declaration:
+    """Check types and cross-field consistency that the JSON Schema cannot state."""
+    if result_value_keys_present(document):
+        raise SelectionInputError("RESULT_VALUES_NOT_ALLOWED")
+    data = _object(document, {"schema", "goals", "measurement", "structure", "counts"})
+    if data["schema"] != INPUT_SCHEMA:
+        raise SelectionInputError("INVALID_DECLARATION")
+    raw_goals = data["goals"]
+    if not isinstance(raw_goals, list) or not raw_goals:
+        raise SelectionInputError("INVALID_DECLARATION")
+    goals = tuple(_choice(goal, GOALS) for goal in cast(list[object], raw_goals))
+    if len(set(goals)) != len(goals):
+        raise SelectionInputError("INVALID_DECLARATION")
+    measurement = _object(data["measurement"], {"kind", "levels"})
+    kind = _choice(measurement["kind"], MEASUREMENT_KINDS)
+    raw_levels = measurement["levels"]
+    levels = None if raw_levels is None else _integer(raw_levels, MIN_LEVELS, MAX_LEVELS)
+    if (kind == "ordinal") != (levels is not None):
+        raise SelectionInputError("ORDINAL_LEVELS_INCONSISTENT")
+    structure = _object(
+        data["structure"],
+        {"arms", "pairing", "unit_of_analysis", "independent_units", "planned_inventory"},
+    )
+    arms = _integer(structure["arms"], 1, MAX_ARMS)
+    pairing = _choice(structure["pairing"], PAIRINGS)
+    if pairing == "paired_by_case" and arms < 2:  # noqa: PLR2004
+        raise SelectionInputError("PAIRING_REQUIRES_TWO_ARMS")
+    counts = _object(
+        data["counts"],
+        {
+            "planned_cases",
+            "complete_cases",
+            "unavailable_slots",
+            "runs",
+            "judges",
+            "dimensions",
+            "agent_configs",
+        },
+    )
+    planned = _integer(counts["planned_cases"], 1, MAX_COUNT)
+    complete = _integer(counts["complete_cases"], 0, MAX_COUNT)
+    unavailable = _integer(counts["unavailable_slots"], 0, MAX_COUNT * MAX_ARMS)
+    if complete > planned:
+        raise SelectionInputError("COMPLETE_CASES_EXCEED_PLANNED")
+    incomplete = planned - complete
+    # Each incomplete case lacks at least one arm, and a complete case lacks none.
+    if not incomplete <= unavailable <= incomplete * arms:
+        raise SelectionInputError("UNAVAILABLE_SLOTS_INCONSISTENT")
+    return Declaration(
+        goals=goals,
+        measurement=kind,
+        levels=levels,
+        arms=arms,
+        pairing=pairing,
+        unit_of_analysis=_choice(structure["unit_of_analysis"], UNITS),
+        independent_units=_boolean(structure["independent_units"]),
+        planned_inventory=_boolean(structure["planned_inventory"]),
+        planned_cases=planned,
+        complete_cases=complete,
+        unavailable_slots=unavailable,
+        runs=_integer(counts["runs"], 1, MAX_COUNT),
+        judges=_integer(counts["judges"], 1, MAX_COUNT),
+        dimensions=_integer(counts["dimensions"], 1, MAX_COUNT),
+        agent_configs=_integer(counts["agent_configs"], 1, MAX_COUNT),
+    )
+
+
+def _method(rule: Rule) -> dict[str, object]:
+    return {
+        "rule": rule.rule,
+        "method": rule.method,
+        "command": rule.command,
+        "result_schema": rule.result_schema,
+    }
+
+
+def select_methods(declaration: Declaration, input_identity: str) -> dict[str, object]:
+    """Apply every rule for every declared goal in fixed table order."""
+    codes_seen: set[str] = set()
+    goal_reports: list[dict[str, object]] = []
+    any_selected = False
+    for goal in GOALS:
+        if goal not in declaration.goals:
+            continue
+        rules = [rule for rule in RULES if rule.goal == goal]
+        selected: list[dict[str, object]] = []
+        refused: list[dict[str, object]] = []
+        for rule in rules:
+            failed = [
+                _CHECK_BY_NAME[name].code
+                for name in rule.checks
+                if not _CHECK_BY_NAME[name].holds(declaration)
+            ]
+            if failed:
+                refused.append(_method(rule) | {"codes": failed})
+                codes_seen.update(failed)
+            else:
+                selected.append(_method(rule))
+        goal_refusal = None if rules else "NO_REGISTERED_METHOD"
+        if goal_refusal is not None:
+            codes_seen.add(goal_refusal)
+        any_selected = any_selected or bool(selected)
+        goal_reports.append(
+            {
+                "goal": goal,
+                "state": "methods_selected" if selected else "no_method_selected",
+                "goal_refusal": goal_refusal,
+                "selected": selected,
+                "refused": refused,
+            }
+        )
+    actions = {_NEXT_ACTION_BY_CODE[code] for code in codes_seen}
+    if any_selected:
+        actions.add("RUN_SELECTED_METHODS")
+    return {
+        "schema": RESULT_SCHEMA,
+        "decision_table": {"id": DECISION_TABLE_ID, "digest": DECISION_TABLE_DIGEST},
+        "input": {"identity": input_identity, "identity_scope": "input_file_bytes"},
+        "result_values_read": False,
+        "state": "methods_selected" if any_selected else "no_method_selected",
+        "goals": goal_reports,
+        "next_actions": [action for action in NEXT_ACTIONS if action in actions],
+        "human_review": "required",
+        "merge_authorized": False,
+        "execution_authorized": False,
+        "limitations": list(LIMITATIONS),
+    }

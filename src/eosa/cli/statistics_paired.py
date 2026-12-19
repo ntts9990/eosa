@@ -67,9 +67,8 @@ def _sha(raw: bytes) -> str:
     return "sha256:" + hashlib.sha256(raw).hexdigest()
 
 
-def validated_file(
-    path: Path, *, schema: str, location: str, maximum: int
-) -> tuple[dict[str, object], str]:
+def decoded_object(path: Path, *, location: str, maximum: int) -> tuple[dict[str, object], str]:
+    """Read one bounded JSON object and its file-byte identity before schema checks."""
     raw = read_source(path, maximum, location, "INVALID_INPUT", EvidenceError)
     try:
         decoded = decode_json(raw, JSON_DECODER_MAX_DEPTH)
@@ -81,9 +80,15 @@ def validated_file(
         raise common_input_error("INVALID_JSON_INPUT", location) from None
     if type(decoded) is not dict:
         raise common_input_error("OBJECT_REQUIRED", location)
-    document = cast(dict[str, object], decoded)
+    return cast(dict[str, object], decoded), _sha(raw)
+
+
+def validated_file(
+    path: Path, *, schema: str, location: str, maximum: int
+) -> tuple[dict[str, object], str]:
+    document, identity = decoded_object(path, location=location, maximum=maximum)
     validate(packaged_validator(schema), document, EvidenceError, "INVALID_INPUT", location)
-    return document, _sha(raw)
+    return document, identity
 
 
 def read_common_input(args: argparse.Namespace) -> tuple[dict[str, object], dict[str, object]]:
