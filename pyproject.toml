@@ -142,6 +142,7 @@ source-include = [
     "contracts/binary_run_inventory.v1.schema.json",
     "contracts/binary_run_audit.v1.schema.json",
     "contracts/capabilities.v1.schema.json",
+    "contracts/capabilities.v2.schema.json",
     "contracts/cli_result.v1.schema.json",
     "contracts/exemptions.v1.schema.json",
     "contracts/boundary_allowlist.v1.schema.json",

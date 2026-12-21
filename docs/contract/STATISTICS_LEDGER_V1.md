@@ -33,9 +33,11 @@ The `--policy` option is optional. Without a policy, no harm criterion exists, a
 `--result` and `--policy` belong to different modes. eosa refuses `--result` with `--ledger`, and `--policy` with `--declaration` or `--case-repeat`.
 For a multiverse, give one `--ledger` for each declared choice. See [Multiverse](#multiverse).
 
-## Command limit
+## Command profiles
 
-`capabilities.v1` allows 32 commands, and eosa has 32. Thus the case-by-repeat method and the multiverse synthesis are new profiles of `statistics-ledger`, not new commands:
+`statistics-ledger` serves the profiles below. Its existing entry points are listed
+in both capability catalogs. Use `eosa capabilities --schema-version v2 --json`
+to discover command registrations beyond the v1 catalog.
 
 | Profile | Options | Output |
 | --- | --- | --- |
