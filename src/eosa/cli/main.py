@@ -640,6 +640,24 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 ("goppi_eosa.paired_binary_common_report.v1",),
             ),
             profile(
+                "common-input-with-mc-resolution",
+                ("input", "policy", "include_mc_resolution"),
+                (
+                    "goppi_eosa.paired_binary_common_input.v1",
+                    "goppi_eosa.paired_binary_common_policy.v1",
+                ),
+                (statistics_paired.REPORT_SCHEMA, statistics_paired.MC_REPORT_SCHEMA),
+            ),
+            profile(
+                "goppi-exchange-with-mc-resolution",
+                (
+                    "exchange", "stage", "split", "policy", "goppi_executable",
+                    "include_mc_resolution",
+                ),
+                ("goppi_eosa.paired_binary_common_policy.v1",),
+                (statistics_paired.REPORT_SCHEMA, statistics_paired.MC_REPORT_SCHEMA),
+            ),
+            profile(
                 "policy-generate",
                 ("make_policy", "input", "seed_hex"),
                 ("goppi_eosa.paired_binary_common_input.v1",),
@@ -719,22 +737,25 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 (
                     "statistics_selection_input.v1",
                     "goppi_eosa.paired_binary_common_report.v1",
+                    statistics_paired.MC_REPORT_SCHEMA,
                     "paired_missingness_bounds.v1",
                     "rare_violation_upper.v1",
                     "statistics_case_repeat_reliability.v1",
                 ),
-                ("statistics_ledger.v1",),
+                (statistics_ledger.LEDGER_SCHEMA, statistics_ledger.MC_LEDGER_SCHEMA),
             ),
             profile(
                 "synthesis",
                 ("ledger",),
-                ("statistics_ledger.v1", "statistics_synthesis_policy.v1"),
+                (statistics_ledger.LEDGER_SCHEMA, statistics_ledger.MC_LEDGER_SCHEMA,
+                 "statistics_synthesis_policy.v1"),
                 ("statistics_synthesis.v1",),
             ),
             profile(
                 "multiverse-synthesis",
                 ("ledger", "policy"),
-                ("statistics_ledger.v1", "statistics_synthesis_policy.v1"),
+                (statistics_ledger.LEDGER_SCHEMA, statistics_ledger.MC_LEDGER_SCHEMA,
+                 "statistics_synthesis_policy.v1"),
                 ("statistics_synthesis.v1",),
             ),
             profile(

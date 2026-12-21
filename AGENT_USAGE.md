@@ -1364,13 +1364,53 @@ An unavailable primary outcome yields `not_measured` with null inference.
 `endpoint_failure` stays unavailable in this method. Goppi's existing gate may
 score that endpoint as false under its separate method.
 
-Generate a reproducible policy for the planned case count with an explicit seed:
+Generate a reproducible policy for the planned case count with an explicit seed.
+This shell example writes beside the destination. It syncs the temporary policy
+and checks it by running `statistics-paired --policy` before replacing the
+destination. Exit and HUP, INT, or TERM handlers remove the temporary
+file. An abrupt kill can leave the temporary file behind.
+Direct stdout writes can leave partial bytes after a destination failure. The
+temporary-file pattern protects the existing policy in that case as well.
 
 ```sh
-eosa statistics-paired --make-policy \
-  --input fixtures/examples/statistics/common-input.json \
-  --seed-hex 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef \
-  --replicates 64 --json > generated-policy.json
+(
+  policy=./generated-policy.json
+  input=${EOSA_PAIRED_INPUT:-fixtures/examples/statistics/common-input.json}
+  temporary=
+  trap 'if [ -n "$temporary" ]; then rm -f "$temporary"; fi' 0
+  trap 'exit 129' HUP
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  temporary=$(mktemp "$policy.XXXXXXXX") || exit
+  set --
+  if [ -n "${EOSA_PAIRED_SIGN_ITERATIONS:-}" ]; then
+    set -- --sign-iterations "$EOSA_PAIRED_SIGN_ITERATIONS"
+  fi
+  eosa statistics-paired --make-policy \
+    --input "$input" \
+    --seed-hex 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef \
+    --replicates "${EOSA_PAIRED_REPLICATES:-64}" "$@" --json > "$temporary" &&
+    python3 -c '
+import os
+import sys
+
+try:
+    with open(sys.argv[1], "r+b") as policy_file:
+        os.fsync(policy_file.fileno())
+except OSError:
+    sys.exit("Could not sync the temporary policy.")
+' "$temporary" &&
+    eosa statistics-paired --input "$input" --policy "$temporary" --json > /dev/null &&
+    python3 -c '
+import os
+import sys
+
+try:
+    os.replace(sys.argv[1], sys.argv[2])
+except OSError:
+    sys.exit("Could not replace the policy file.")
+' "$temporary" "$policy"
+)
 ```
 
 Use `--seed-from-declaration FILE` to derive the seed from the SHA-256 of the
@@ -1404,10 +1444,22 @@ from `[-1, 1]`. Each cell starts at attempt zero.
 For a measured Monte Carlo test, `--include-mc-resolution --json` adds
 `result.test.smallest_reachable_p`, which equals `1 / (M + 1)`. When no
 sampled vector reaches the observed statistic, the reported plus-one p-value
-equals that floor. The floor describes the reporting grid of the calculation.
-Exact tests and unmeasured results
-omit the field. Use plain `--json` for byte-compatible results with earlier
-callers and validators.
+equals that floor. The floor describes the reporting grid of the calculation
+and gives no upper bound on the underlying p-value.
+
+The extended result uses `goppi_eosa.paired_binary_common_result.v2` inside
+`goppi_eosa.paired_binary_common_report.v2`. An updated `statistics-ledger`
+can record it in `statistics_ledger.v2` and synthesize ledgers of either
+version. Earlier ledger readers and validators need an update for these v2
+documents. Use plain `--json` for the existing v1 contracts and byte-compatible
+results. Exact tests and unmeasured results still emit v1 when the flag is set.
+
+Paired policy checks give a reason and a location made of known fields and
+array positions. `evidence_error.v2` allows `schema_failure` only for its listed
+reasons. The paired policy reasons identify checks that can depend on the input
+case count and carry their field guidance in `reason` and `location`. For a
+schema refusal that includes `schema_failure`, `keyword` is required and
+`expected` is optional contract-side detail.
 
 Use `--view summary` on `statistics-paired`, `statistics-bounds`,
 `statistics-rare`, `statistics-select`, or `statistics-ledger` to read the

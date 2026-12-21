@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import cast
 
 from eosa.cli.audit_trajectory import trajectory_cli_error
-from eosa.cli.evidence import EvidenceError, ReportOutput, run_cli, usage_error
+from eosa.cli.evidence import EvidenceError, OutputSchemas, ReportOutput, run_cli, usage_error
 from eosa.cli.local_json import validate
 from eosa.cli.statistics_input import (
     common_input_error,
@@ -21,7 +21,10 @@ from eosa.instrument.evidence.common_paired import (
     ASSUMPTIONS,
     DEFAULT_REPLICATES,
     INPUT_SCHEMA,
+    MC_REPORT_SCHEMA,
+    MC_RESULT_SCHEMA,
     POLICY_SCHEMA,
+    REPORT_SCHEMA,
     SEED_BYTES,
     CommonPairedError,
     compute_common_paired,
@@ -36,7 +39,6 @@ from eosa.instrument.ingest.goppi_verifier import VerifierError
 from eosa.instrument.ingest.local_capture import CaptureError
 from eosa.instrument.ingest.schema import packaged_validator
 
-REPORT_SCHEMA = "goppi_eosa.paired_binary_common_report.v1"
 INPUT_MAX_BYTES = 8_388_608
 POLICY_MAX_BYTES = 33_554_432
 LIMITATIONS = [
@@ -216,7 +218,7 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
         data, policy, include_mc_resolution=cast(bool, args.include_mc_resolution)
     )
     return {
-        "schema": REPORT_SCHEMA,
+        "schema": MC_REPORT_SCHEMA if result["schema"] == MC_RESULT_SCHEMA else REPORT_SCHEMA,
         "source": source,
         "policy": {"file_sha256": policy_sha},
         "selection": {
@@ -229,6 +231,12 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
     }
 
 
+def _output_schema(args: argparse.Namespace) -> OutputSchemas:
+    if args.make_policy:
+        return POLICY_SCHEMA
+    return (REPORT_SCHEMA, MC_REPORT_SCHEMA) if args.include_mc_resolution else REPORT_SCHEMA
+
+
 def main(argv: list[str]) -> int:
     return run_cli(
         "statistics-paired",
@@ -236,7 +244,7 @@ def main(argv: list[str]) -> int:
         configure,
         produce,
         ReportOutput(
-            lambda args: POLICY_SCHEMA if args.make_policy else REPORT_SCHEMA,
+            _output_schema,
             max_bytes=POLICY_MAX_BYTES,
             summary=render_paired,
         ),

@@ -15,6 +15,7 @@ from eosa.instrument.evidence.common_paired import (
 from eosa.instrument.evidence.statistics_synthesis import (
     BOUNDS_RULE,
     LEDGER_SCHEMA,
+    MC_LEDGER_SCHEMA,
     PAIRED_RULE,
     RARE_RULE,
 )
@@ -41,6 +42,7 @@ FINDING_TEXT: Final = {
     "no_method_selected": "no method selected",
 }
 ADVISORY = "Human review required. This report grants no approval."
+MC_RESOLUTION_LIMIT = "This resolution gives no upper bound on the underlying p-value."
 
 
 def configure_output(parser: argparse.ArgumentParser) -> None:
@@ -104,7 +106,7 @@ def render_paired(report: dict[str, object]) -> str:
             floor = monte_carlo_resolution(cast(int, test["total"]))
             lines.append(
                 f"Smallest attainable Monte Carlo p = {_number(floor)} for this many vectors. "
-                "This is the calculation's resolution."
+                f"{MC_RESOLUTION_LIMIT}"
             )
             if test["extreme"] == 0:
                 lines.append(
@@ -167,10 +169,16 @@ def _reliability(values: dict[str, object]) -> str:
 def _method_values(method: dict[str, object]) -> str:
     values = _object(method["values"])
     if method["rule"] == PAIRED_RULE:
+        caveat = (
+            f" For Monte Carlo tests, the smallest attainable p describes resolution. "
+            f"{MC_RESOLUTION_LIMIT}"
+            if values["p_value"] is not None
+            else ""
+        )
         return (
             f"Effect {_percent(values['effect'])}, bootstrap interval "
             f"{_range(values['interval_low'], values['interval_high'])}, "
-            f"p = {_number(values['p_value'])}."
+            f"p = {_number(values['p_value'])}.{caveat}"
         )
     if method["rule"] == BOUNDS_RULE:
         return f"Missingness bounds {_range(values['lower'], values['upper'])}."
@@ -209,7 +217,7 @@ def _render_synthesis(report: dict[str, object]) -> str:
 
 
 def render_ledger(report: dict[str, object]) -> str:
-    if report["schema"] == LEDGER_SCHEMA:
+    if report["schema"] in (LEDGER_SCHEMA, MC_LEDGER_SCHEMA):
         lines = ["Statistics ledger (recorded results are source claims)"]
         for entry in _rows(report["entries"]):
             reason = "" if entry["reason"] is None else f" ({entry['reason']})"

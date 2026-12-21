@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import subprocess
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, cast
@@ -108,7 +111,7 @@ def _ledger(run: Runner, tmp_path: Path, declaration: Path, results: list[Path])
     code, out, err = run([*argv, "--json"])
     assert (code, err) == (0, ""), err
     ledger = cast(dict[str, Any], json.loads(out))
-    validate(packaged_validator("statistics_ledger.v1"), ledger, EvidenceError, "INVALID_INPUT")
+    validate(packaged_validator(ledger["schema"]), ledger, EvidenceError, "INVALID_INPUT")
     path = tmp_path / "ledger.json"
     path.write_text(out)
     return path
@@ -236,6 +239,64 @@ def test_synthesis_reason_dictionary_covers_the_actual_conclusion_rules() -> Non
     assert all(REASON_TEXT.values())
 
 
+@pytest.mark.parametrize(
+    "destination_name",
+    (
+        "closed_pipe",
+        pytest.param(
+            "dev_full",
+            marks=pytest.mark.skipif(sys.platform != "linux", reason="/dev/full is a Linux device"),
+        ),
+    ),
+)
+def test_statistics_summaries_report_destination_failure_without_shutdown_error(
+    destination_name: str,
+) -> None:
+    source = str(EXAMPLES / "common-input.json")
+    commands = (
+        ["statistics-paired", "--input", source, "--policy", str(EXAMPLES / "common-policy.json")],
+        ["statistics-bounds", "--input", source],
+        [
+            "statistics-rare",
+            "--input",
+            source,
+            "--policy",
+            str(EXAMPLES / "rare-violation-policy.json"),
+        ],
+        ["statistics-select", "--input", str(EXAMPLES / "selection-input.json")],
+        ["statistics-ledger", "--case-repeat", str(EXAMPLES / "case-repeat-input.json")],
+    )
+    for command in commands:
+        if destination_name == "closed_pipe":
+            reader, writer = os.pipe()
+            os.close(reader)
+            destination = os.fdopen(writer, "wb")
+        else:
+            destination = Path("/dev/full").open("wb")
+        with destination:
+            refused = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "eosa.cli.main",
+                    *command,
+                    "--view",
+                    "summary",
+                    "--human",
+                ],
+                stdout=destination,
+                stderr=subprocess.PIPE,
+                text=True,
+                check=False,
+            )
+        assert refused.returncode == ERROR_EXIT
+        (line,) = refused.stderr.splitlines()
+        assert (
+            json.loads(line.removeprefix("Evidence command could not complete: "))["reason"]
+            == "OUTPUT_WRITE_FAILED"
+        )
+
+
 def test_ledger_checks_optional_resolution_and_preserves_result_digest(
     run: Runner, tmp_path: Path
 ) -> None:
@@ -256,14 +317,33 @@ def test_ledger_checks_optional_resolution_and_preserves_result_digest(
     )
     assert (code, err) == (0, "")
     document = json.loads(out)
+    assert document["schema"] == "goppi_eosa.paired_binary_common_report.v2"
+    assert document["result"]["schema"] == "goppi_eosa.paired_binary_common_result.v2"
+    with pytest.raises(EvidenceError, match="SCHEMA_VALIDATION_FAILED"):
+        validate(
+            packaged_validator("goppi_eosa.paired_binary_common_report.v1"),
+            document,
+            EvidenceError,
+            "INVALID_INPUT",
+        )
     result_path = tmp_path / "paired.json"
     result_path.write_text(out)
     recorded = _ledger(run, tmp_path, declaration, [result_path])
-    entry = json.loads(recorded.read_text())["entries"][0]
+    ledger = json.loads(recorded.read_text())
+    assert ledger["schema"] == "statistics_ledger.v2"
+    with pytest.raises(EvidenceError, match="SCHEMA_VALIDATION_FAILED"):
+        validate(packaged_validator("statistics_ledger.v1"), ledger, EvidenceError, "INVALID_INPUT")
+    entry = ledger["entries"][0]
+    assert entry["result_schema"] == document["schema"]
     assert entry["result"] == document
     assert entry["result_digest"] == content_digest(document)
     assert entry["result_file_sha256"] == "sha256:" + hashlib.sha256(out.encode()).hexdigest()
     _synthesis(run, recorded)
+    status, summary, stderr = run(
+        ["statistics-ledger", "--ledger", str(recorded), "--view", "summary"]
+    )
+    assert (status, stderr) == (0, "")
+    assert "gives no upper bound on the underlying p-value" in summary
 
     document["result"]["test"]["smallest_reachable_p"] = 0.9
     _write(result_path, document)

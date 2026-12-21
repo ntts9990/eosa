@@ -4,9 +4,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import re
 import shutil
+import signal
 import subprocess
 import sys
+import time
+from io import StringIO
 from pathlib import Path
 from typing import Any, cast
 
@@ -14,10 +19,17 @@ import pytest
 from _repo_paths import repo_root
 from drivers.goppi_trajectory_verifier_stub import verifier_response
 
+from eosa.cli.evidence import EvidenceError
+from eosa.cli.local_json import validate
 from eosa.cli.main import main
 from eosa.cli.statistics_paired import INPUT_MAX_BYTES, POLICY_MAX_BYTES
-from eosa.instrument.evidence.common_paired import EXACT_MAX_CASES
+from eosa.instrument.evidence.common_paired import (
+    EXACT_MAX_CASES,
+    MC_REPORT_SCHEMA,
+    MC_RESULT_SCHEMA,
+)
 from eosa.instrument.ingest import goppi_trajectory as ingest
+from eosa.instrument.ingest.schema import packaged_validator
 
 ROOT = repo_root(Path(__file__).resolve())
 FIXTURES = ROOT / "fixtures/conformance/statistics-common-v1"
@@ -26,6 +38,7 @@ EXPECTED_CASES = 12
 EXPECTED_EXCLUDED_SLOTS = 24
 ERROR_EXIT = 2
 ONE_MIB = 1 << 20
+WRITE_LIMIT_BYTES = 65536
 LARGE_REPLICATES = 5000
 GOLDEN_CASES = 13
 ALL_ASSUMPTIONS = (
@@ -264,10 +277,180 @@ def test_generated_policy_round_trips_without_reading_outcomes_for_sampling(
     assert main([*analyze, "--include-mc-resolution"]) == 0
     with_resolution = _result(capsys)
     if cases > EXACT_MAX_CASES:
+        assert with_resolution["schema"] == MC_REPORT_SCHEMA
+        assert with_resolution["result"]["schema"] == MC_RESULT_SCHEMA
+        with_resolution["schema"] = result["schema"]
+        with_resolution["result"]["schema"] = result["result"]["schema"]
         test = with_resolution["result"]["test"]
         assert test.pop("smallest_reachable_p") == 1 / 65
         assert test["p_value"] == 1 / 65 and test["extreme"] == 0
     assert with_resolution == result
+
+
+def _policy_save_example() -> str:
+    guide = (ROOT / "AGENT_USAGE.md").read_text()
+    blocks = re.findall(r"```sh\n(.*?)\n```", guide, re.DOTALL)
+    (example,) = (block for block in blocks if "eosa statistics-paired --make-policy" in block)
+    return example
+
+
+def _limit_file_writes(command: list[str]) -> list[str]:
+    return [
+        sys.executable,
+        "-c",
+        "import os, resource, sys; limit=int(sys.argv[1]); "
+        "resource.setrlimit(resource.RLIMIT_FSIZE, (limit, limit)); "
+        "os.execv(sys.argv[2], sys.argv[2:])",
+        str(WRITE_LIMIT_BYTES),
+        *command,
+    ]
+
+
+def test_documented_policy_save_replaces_only_after_success(tmp_path: Path) -> None:
+    input_path, _, fixture = _files(tmp_path, "12")
+    fixture["input"]["cases"] = _synthetic_cases(87)
+    input_path.write_text(json.dumps(fixture["input"]))
+    target = tmp_path / "generated-policy.json"
+    previous = b'{"previous":"saved policy"}\n'
+    target.write_bytes(previous)
+    inode = target.stat().st_ino
+    environment = os.environ | {
+        "PATH": str(Path(sys.executable).parent) + os.pathsep + os.environ["PATH"],
+        "EOSA_PAIRED_INPUT": str(input_path),
+        "EOSA_PAIRED_REPLICATES": "10000",
+        "EOSA_PAIRED_SIGN_ITERATIONS": "10000",
+    }
+    command = ["/bin/sh", "-c", _policy_save_example()]
+    refused = subprocess.run(
+        command, cwd=tmp_path, env=environment, capture_output=True, check=False
+    )
+    assert (refused.returncode, refused.stdout) == (ERROR_EXIT, b"")
+    assert json.loads(refused.stderr)["code"] == "COMPUTATION_LIMIT_EXCEEDED"
+    assert target.read_bytes() == previous and target.stat().st_ino == inode
+    assert not list(tmp_path.glob("generated-policy.json.*"))
+
+    environment |= {"EOSA_PAIRED_REPLICATES": "5000", "EOSA_PAIRED_SIGN_ITERATIONS": "5000"}
+    refused = subprocess.run(
+        _limit_file_writes(command), cwd=tmp_path, env=environment, capture_output=True, check=False
+    )
+    assert (refused.returncode, refused.stdout) == (ERROR_EXIT, b"")
+    assert json.loads(refused.stderr)["reason"] == "OUTPUT_WRITE_FAILED"
+    assert target.read_bytes() == previous and target.stat().st_ino == inode
+    assert not list(tmp_path.glob("generated-policy.json.*"))
+
+    environment |= {"EOSA_PAIRED_REPLICATES": "64", "EOSA_PAIRED_SIGN_ITERATIONS": "64"}
+    original_input = input_path.read_bytes()
+    recheck_input = tmp_path / "changed-input.json"
+    fixture["input"]["cases"].pop()
+    recheck_input.write_text(json.dumps(fixture["input"]))
+    wrapper = tmp_path / "eosa"
+    wrapper.write_text(
+        "#!/bin/sh\n"
+        'if [ "$2" = --make-policy ]; then\n'
+        '  "$EOSA_TEST_EXECUTABLE" "$@" && cp "$EOSA_TEST_RECHECK" "$EOSA_PAIRED_INPUT"\n'
+        "else\n"
+        '  exec "$EOSA_TEST_EXECUTABLE" "$@"\n'
+        "fi\n"
+    )
+    wrapper.chmod(0o700)
+    refused = subprocess.run(
+        command,
+        cwd=tmp_path,
+        env=environment
+        | {
+            "PATH": str(tmp_path) + os.pathsep + environment["PATH"],
+            "EOSA_TEST_EXECUTABLE": str(Path(sys.executable).with_name("eosa")),
+            "EOSA_TEST_RECHECK": str(recheck_input),
+        },
+        capture_output=True,
+        check=False,
+    )
+    assert (refused.returncode, refused.stdout) == (ERROR_EXIT, b"")
+    assert json.loads(refused.stderr)["reason"] == "BOOTSTRAP_ROW_LENGTH_NOT_PLANNED_CASES"
+    assert target.read_bytes() == previous and target.stat().st_ino == inode
+    assert not list(tmp_path.glob("generated-policy.json.*"))
+    input_path.write_bytes(original_input)
+
+    generated = subprocess.run(
+        command, cwd=tmp_path, env=environment, capture_output=True, check=True
+    )
+    assert (generated.stdout, generated.stderr) == (b"", b"")
+    assert target.stat().st_ino != inode
+    policy = json.loads(target.read_bytes())
+    validate(
+        packaged_validator("goppi_eosa.paired_binary_common_policy.v1"),
+        policy,
+        EvidenceError,
+        "INVALID_INPUT",
+    )
+    assert not list(tmp_path.glob("generated-policy.json.*"))
+
+
+def test_documented_policy_save_cleans_up_after_term(tmp_path: Path) -> None:
+    target = tmp_path / "generated-policy.json"
+    target.write_bytes(b"saved policy\n")
+    wrapper = tmp_path / "eosa"
+    wrapper.write_text('#!/bin/sh\n: > "$EOSA_TEST_READY"\nexec sleep 30\n')
+    wrapper.chmod(0o700)
+    ready = tmp_path / "ready"
+    environment = os.environ | {
+        "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"],
+        "EOSA_TEST_READY": str(ready),
+    }
+    with subprocess.Popen(
+        ["/bin/sh", "-c", _policy_save_example()],
+        cwd=tmp_path,
+        env=environment,
+        start_new_session=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    ) as process:
+        try:
+            deadline = time.monotonic() + 5
+            while not ready.exists() and time.monotonic() < deadline:
+                time.sleep(0.02)
+            assert ready.exists() and list(tmp_path.glob("generated-policy.json.*"))
+            os.killpg(process.pid, signal.SIGTERM)
+            process.communicate(timeout=5)
+            assert process.returncode != 0
+        finally:
+            if process.poll() is None:
+                os.killpg(process.pid, signal.SIGKILL)
+    assert target.read_bytes() == b"saved policy\n"
+    assert not list(tmp_path.glob("generated-policy.json.*"))
+
+
+@pytest.mark.parametrize("failure", ("write", "short", "flush"))
+def test_report_output_refuses_write_and_flush_failures(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, failure: str
+) -> None:
+    class FailingOutput(StringIO):
+        def write(self, text: str) -> int:
+            if failure == "write":
+                raise OSError("private destination")
+            return super().write(text[:-1] if failure == "short" else text)
+
+        def flush(self) -> None:
+            if failure == "flush":
+                raise OSError("private destination")
+            super().flush()
+
+    with monkeypatch.context() as context:
+        context.setattr(sys, "stdout", FailingOutput())
+        assert (
+            main(
+                [
+                    "statistics-bounds",
+                    "--input",
+                    str(ROOT / "fixtures/examples/statistics/common-input.json"),
+                    "--json",
+                ]
+            )
+            == ERROR_EXIT
+        )
+    error = capsys.readouterr().err
+    assert "private destination" not in error
+    assert json.loads(error)["reason"] == "OUTPUT_WRITE_FAILED"
 
 
 def test_large_generated_policy_through_cli_process_and_failure_paths(tmp_path: Path) -> None:
@@ -300,6 +483,16 @@ def test_large_generated_policy_through_cli_process_and_failure_paths(tmp_path: 
     assert (refused.returncode, refused.stdout) == (ERROR_EXIT, b"")
     assert json.loads(refused.stderr)["code"] == "COMPUTATION_LIMIT_EXCEEDED"
     assert policy_path.read_bytes() == generated.stdout
+    partial_path = tmp_path / "partial.json"
+    with partial_path.open("wb") as destination:
+        refused = subprocess.run(
+            _limit_file_writes(generate), stdout=destination, stderr=subprocess.PIPE, check=False
+        )
+    assert refused.returncode == ERROR_EXIT
+    assert json.loads(refused.stderr)["reason"] == "OUTPUT_WRITE_FAILED"
+    assert partial_path.stat().st_size <= WRITE_LIMIT_BYTES
+    if sys.platform == "linux":
+        assert partial_path.stat().st_size == WRITE_LIMIT_BYTES
     oversized = tmp_path / "oversized-policy.json"
     with oversized.open("wb") as stream:
         stream.truncate(POLICY_MAX_BYTES + 1)
@@ -362,7 +555,8 @@ def test_mc_summary_distinguishes_resolution_from_reported_p(
     assert f"p = {expected:.6g}" in streams.out
     assert "Smallest attainable Monte Carlo p = 0.0153846" in streams.out
     assert ("reported p is at this floor" in streams.out) == (candidate == 1)
-    assert "p <=" not in streams.out and "upper bound" not in streams.out
+    assert "p <=" not in streams.out
+    assert "gives no upper bound on the underlying p-value" in streams.out
 
 
 def test_fixed_condition_changes_coverage_and_zero_effect_can_mean_both_fail(
@@ -489,6 +683,8 @@ def test_invalid_policy_names_only_known_fields(
     assert "private_" not in streams.err and str(policy_path) not in streams.err
     error = json.loads(streams.err)
     assert (error["reason"], error["location"]) == expected
+    validate(packaged_validator("evidence_error.v2"), error, EvidenceError, "INVALID_INPUT")
+    assert "schema_failure" not in error
 
 
 def test_supplied_sign_threshold_decision_does_not_use_numeric_tolerance(

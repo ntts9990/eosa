@@ -17,6 +17,9 @@ from typing import cast
 INPUT_SCHEMA = "goppi_eosa.paired_binary_common_input.v1"
 POLICY_SCHEMA = "goppi_eosa.paired_binary_common_policy.v1"
 RESULT_SCHEMA = "goppi_eosa.paired_binary_common_result.v1"
+MC_RESULT_SCHEMA = "goppi_eosa.paired_binary_common_result.v2"
+REPORT_SCHEMA = "goppi_eosa.paired_binary_common_report.v1"
+MC_REPORT_SCHEMA = "goppi_eosa.paired_binary_common_report.v2"
 METHOD = "paired_case_mean_percentile_sign_flip.v1"
 CASE_ORDER = "utf8_bytewise_ascending"
 STAGE_SPLIT = {"same_batch": "explore", "held_in": "explore", "held_out": "confirm"}
@@ -520,7 +523,9 @@ def compute_common_paired(
         numerator = transitions["fail_pass"] - transitions["pass_fail"]
         direction = "positive" if numerator > 0 else "negative" if numerator < 0 else "zero"
     return {
-        "schema": RESULT_SCHEMA,
+        "schema": MC_RESULT_SCHEMA
+        if test is not None and "smallest_reachable_p" in test
+        else RESULT_SCHEMA,
         "method": METHOD,
         "state": "measured" if reason is None else "not_measured",
         "reason": reason,
