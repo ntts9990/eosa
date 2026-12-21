@@ -1636,6 +1636,153 @@ adds private names and needs `--local`; do not share that output. The report
 gives no approval: `human_review` stays `required` and `merge_authorized` stays
 `false`. See the [statistics report guide](docs/REPORT_GUIDE.md).
 
+## Grouped cases and versioned ledgers
+
+A declaration names its contract version. That version selects the decision table
+and the ledger version:
+
+| Declaration | Use it for | Ledger | Synthesis |
+| --- | --- | --- | --- |
+| `statistics_selection_input.v1` | Independent cases | `statistics_ledger.v1`; `v2` if a result has `--include-mc-resolution` data | `statistics_synthesis.v1` |
+| `statistics_selection_input.v2` | A declared dependence between cases, clusters, and strata | `statistics_ledger.v3`; `v5` with `--checklist` | `statistics_synthesis.v2` |
+| `statistics_selection_input.v3` | Cost and time | `statistics_ledger.v4` | `statistics_synthesis.v3` |
+
+The v1 routes keep their output. A ledger records the digest of its decision
+table, and the synthesis refuses a ledger with another digest with
+`DECISION_TABLE_MISMATCH`. The default capability catalog lists only the v1
+routes. The v2 catalog lists all of them. The next examples continue in the
+`$work` directory of the previous section.
+
+### Measure grouped cases
+
+Use a groups file when cases share a document, a run, or another source, so that
+their outcomes can depend on each other. The file puts each planned case in one
+cluster and, if you use strata, in one stratum. It binds the exact bytes of the
+paired input:
+
+```sh
+input="$examples/report-paired-input.json"
+digest=$(shasum -a 256 "$input" | cut -d ' ' -f 1)
+cat > "$work/case-groups.json" <<JSON
+{"schema": "statistics_case_groups.v1", "input_identity": "sha256:$digest",
+ "cluster_unit": "document", "clusters": [
+  {"group_id": "document-1", "case_ids": ["case-01", "case-02"]},
+  {"group_id": "document-2", "case_ids": ["case-03", "case-04"]},
+  {"group_id": "document-3", "case_ids": ["case-05", "case-06"]}]}
+JSON
+cat > "$work/grouped-declaration.json" <<'JSON'
+{"schema": "statistics_selection_input.v2",
+ "goals": ["compare_versions", "violation_rate"],
+ "measurement": {"kind": "binary", "levels": null},
+ "structure": {"arms": 2, "pairing": "paired_by_case", "unit_of_analysis": "case",
+  "planned_inventory": true, "dependence": "clustered", "cluster_unit": "document",
+  "strata_declared": false},
+ "counts": {"planned_cases": 6, "complete_cases": 6, "unavailable_slots": 0,
+  "clusters": 3, "repeats": 1, "judges": 1, "dimensions": 1, "agent_configs": 2}}
+JSON
+eosa statistics-select --input "$work/grouped-declaration.json" \
+  --json > "$work/grouped-selection.json"
+```
+
+`dependence` is `independent`, `clustered`, or `unknown`. For this clustered design
+the selection refuses the independent-case methods with `NOT_INDEPENDENT_UNITS`.
+It selects the grouped paired method, the missingness bounds, and the case and
+cluster rates. `repeats` counts readings of one case. It does not add cases.
+
+Run the selected commands. With `--groups`, `statistics-paired` resamples whole
+clusters, and `--make-policy` makes a `paired_binary_cluster_policy.v1` file:
+
+```sh
+eosa statistics-paired --input "$input" --groups "$work/case-groups.json" \
+  --make-policy --seed-from-declaration "$work/grouped-declaration.json" \
+  --independent-clusters --cluster-sign-flip-invariance --fixed-sample \
+  --pre-outcome-uniform-sampling --replicates 200 \
+  --json > "$work/cluster-policy.json"
+eosa statistics-paired --input "$input" --groups "$work/case-groups.json" \
+  --policy "$work/cluster-policy.json" --json > "$work/grouped.json"
+eosa statistics-bounds --input "$input" --json > "$work/bounds.json"
+cat > "$work/rate-policy.json" <<'JSON'
+{"schema": "rare_violation_policy.v2", "arm": "candidate", "violation_value": 0,
+ "stratum": null, "confidence": 0.95, "dependence": "clustered",
+ "independent_clusters": true}
+JSON
+eosa statistics-rare --input "$input" --groups "$work/case-groups.json" \
+  --policy "$work/rate-policy.json" --json > "$work/rates.json"
+```
+
+These synthetic files assert every assumption. For real data, set each flag only
+if you have evidence for it. The grouped result is
+`paired_binary_cluster_report.v1`. Its effect weights cases equally. Its limitations
+state that the coverage of the interval is not established for the design.
+`rare_violation_upper.v2` reports the case violation rate and the share of clusters
+with a violation. These are different populations, so read each one with its own
+count. Set `stratum` to measure one stratum. See
+[grouped paired measurement](docs/contract/STATISTICS_CASE_GROUPS_V1.md).
+
+### Record and check a versioned ledger
+
+```sh
+eosa statistics-ledger --declaration "$work/grouped-declaration.json" \
+  --result "$work/grouped.json" --result "$work/bounds.json" \
+  --result "$work/rates.json" --json > "$work/grouped-ledger.json"
+eosa statistics-ledger --ledger "$work/grouped-ledger.json" \
+  --explain-refusals --json > "$work/grouped-synthesis.json"
+```
+
+eosa refuses results that differ in input identity or in groups file. It also
+refuses results whose counts differ from the declaration. `--explain-refusals`
+adds `refusal_details`. For each refused method, it gives the code, the current
+value, the requirement, and the next action. It also gives the state of the other
+goals. `--report-ready` includes the same details.
+
+To record results from a checklist table, give the table with `--checklist` when
+you make the ledger and again when you read it. eosa projects the table again and
+checks the paired and groups identities:
+
+```sh
+cat > "$work/checklist-declaration.json" <<'JSON'
+{"schema": "statistics_selection_input.v2",
+ "goals": ["compare_versions", "judge_validity"],
+ "measurement": {"kind": "binary", "levels": null},
+ "structure": {"arms": 2, "pairing": "paired_by_case", "unit_of_analysis": "case",
+  "planned_inventory": true, "dependence": "clustered", "cluster_unit": "document",
+  "strata_declared": true},
+ "counts": {"planned_cases": 6, "complete_cases": 4, "unavailable_slots": 4,
+  "clusters": 1, "repeats": 1, "judges": 1, "dimensions": 1, "agent_configs": 2,
+  "strata": [{"stratum": "known_bad", "planned_cases": 2},
+             {"stratum": "known_good", "planned_cases": 4}]}}
+JSON
+eosa statistics-ledger --declaration "$work/checklist-declaration.json" \
+  --checklist "$examples/checklist-table.json" --result "$work/judge.json" \
+  --json > "$work/checklist-ledger.json"
+eosa statistics-ledger --ledger "$work/checklist-ledger.json" \
+  --checklist "$examples/checklist-table.json" --json > "$work/checklist-synthesis.json"
+```
+
+For a `statistics-cost` result, declare `measurement.kind` as `cost_time` with the
+clock of the input. Here `complete_cases` and `unavailable_slots` count missing
+acceptance observations. A failed or censored run is an observation:
+
+```sh
+cat > "$work/cost-declaration.json" <<'JSON'
+{"schema": "statistics_selection_input.v3", "goals": ["compare_versions"],
+ "measurement": {"kind": "cost_time", "levels": null,
+  "clock_scope": "start_to_endpoint"},
+ "structure": {"arms": 1, "pairing": "unpaired", "unit_of_analysis": "case",
+  "planned_inventory": true, "dependence": "independent", "cluster_unit": null,
+  "strata_declared": false},
+ "counts": {"planned_cases": 2, "complete_cases": 1, "unavailable_slots": 1,
+  "clusters": null, "repeats": 1, "judges": 1, "dimensions": 1, "agent_configs": 1}}
+JSON
+eosa statistics-ledger --declaration "$work/cost-declaration.json" \
+  --result "$work/cost.json" --json > "$work/cost-ledger.json"
+```
+
+Limits for cost and time use `statistics_synthesis_policy.v2`. The time of a
+declaration, the assumptions, and the producer of a ledger stay unverified. See
+[design declarations v2](docs/contract/STATISTICS_DESIGN_V2.md) and
+[statistics ledger](docs/contract/STATISTICS_LEDGER_V1.md).
+
 ## Inspect an external common result
 
 To screen a local common-result file against this installation's contract and
