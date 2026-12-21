@@ -1,0 +1,480 @@
+"""Fixed sections and disclosure rules for the statistics report formats."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from html import escape
+from json import dumps
+from typing import cast
+
+from eosa.cli.statistics_summary import FINDING_TEXT, REASON_TEXT
+from eosa.instrument.evidence.statistics_cost import ARMS, ENDPOINTS
+from eosa.instrument.evidence.statistics_cost import RULE as COST_RULE
+from eosa.instrument.evidence.statistics_report_binding import (
+    Artifact,
+    Document,
+    explain_primary_refusals,
+    object_at,
+    rows_at,
+)
+from eosa.instrument.evidence.statistics_selection import CLUSTER_RULE, STRATUM_RATE_RULE
+from eosa.instrument.evidence.statistics_synthesis import BOUNDS_RULE, PAIRED_RULE, RARE_RULE
+
+SECTIONS = (
+    "0 머리표 〔참조〕",
+    "1 결론 〔결론〕",
+    "2 질문과 설계 〔참조〕",
+    "3 흐름도 〔참조〕",
+    "4 주 결과 〔참조〕",
+    "5 항목별 전이 〔참조〕",
+    "6 비용·시간·사람 개입 〔참조〕",
+    "7 실행 건강 〔참조〕",
+    "8 거부·측정 안 된 것 〔설명〕",
+    "9 말할 수 있는 것·없는 것 〔설명〕",
+    "10 도구가 한 일 〔설명〕",
+    "11 다음 행동 〔작업 방법〕",
+    "12 셈법·근거·용어·점검표 〔참조〕",
+)
+NOT_MEASURED = "Not measured."
+PAIR_METHODS = (PAIRED_RULE, CLUSTER_RULE)
+GOAL_WORDING = {
+    "compare_versions": (
+        "The candidate is worse than the registered paired difference threshold.",
+        "The paired interval meets the registered harm baseline and missingness bounds "
+        "preserve the finding.",
+    ),
+    "violation_rate": (
+        "The observed violation count exceeds the registered allowed count.",
+        "The available evidence and the worst case over missing opportunities stay within "
+        "the registered allowed count.",
+    ),
+    "cost_time": (
+        "An elapsed time or human touch interval exceeds its registered limit.",
+        "The relevant elapsed time and human touch intervals meet their registered limits.",
+    ),
+}
+REFUSAL_TEXT = {
+    "INSUFFICIENT_PAIRS": "Too few complete pairs",
+    "INSUFFICIENT_RUNS": "Too few repetitions",
+    "INSUFFICIENT_CASES": "Too few planned cases",
+    "NOT_INDEPENDENT_UNITS": "Independent units are required",
+    "UNIT_OF_ANALYSIS_MISMATCH": "The analysis unit does not meet the method requirement",
+    "DESIGN_MISMATCH": "The comparison design does not meet the method requirement",
+    "MEASUREMENT_TYPE_MISMATCH": "The measurement type does not meet the method requirement",
+    "NO_PLANNED_INVENTORY": "The planned case inventory was not declared",
+    "NO_REGISTERED_METHOD": "This goal has no registered method",
+    "NOT_CLUSTERED_DESIGN": "The method requires a clustered design",
+    "STRATUM_METHOD_REQUIRED": "Use the method that accounts for the declared strata",
+    "NO_CLUSTER_OR_STRATUM": "The method requires clustering or a declared stratum",
+    "DEPENDENCE_UNKNOWN": "The dependence structure was not declared",
+    "NO_DECLARED_STRATA": "The method requires known-good and known-bad strata",
+}
+
+
+def _number(value: object) -> str:
+    return "not measured" if type(value) not in (int, float) else str(value)
+
+
+def _rate(value: object) -> str:
+    return "not measured" if type(value) not in (int, float) else f"{value:.6%}"
+
+
+def _tokens(value: object, wording: Mapping[str, str]) -> str:
+    return ". ".join(f"{wording[code]} ({code})" for code in cast(list[str], value))
+
+
+def _finding(goal: Document) -> str:
+    code = cast(str, goal["finding"])
+    name = cast(str, goal["goal"])
+    criterion = cast(str | None, goal["criterion"])
+    kind = "cost_time" if criterion == "cost_time" else name
+    table = GOAL_WORDING.get(kind)
+    statement = FINDING_TEXT[code].capitalize() + "."
+    if table is not None and code in ("harm_established", "no_harm_found"):
+        statement = table[code == "no_harm_found"]
+    reasons = _tokens(goal["codes"], REASON_TEXT)
+    return f"{name}: {statement} ({code})" + (f" {reasons}." if reasons else "")
+
+
+def _paired(values: Document) -> str:
+    return (
+        f"Candidate minus baseline: {_rate(values['effect'])}. "
+        f"Interval: [{_rate(values['interval_low'])}, {_rate(values['interval_high'])}]. "
+        f"Nominal level: {_rate(values['interval_level'])}."
+    )
+
+
+def _analysis(synthesis: Document, ledger: Document, ledgers: Sequence[Artifact]) -> list[str]:
+    policy = object_at(synthesis["policy"] or {})
+    margin = policy.get("harm_margin")
+    out = (
+        [
+            f"Paired harm baseline: {_rate(-cast(float, margin))}. "
+            "Interval and baseline use candidate minus baseline."
+        ]
+        if margin is not None
+        else []
+    )
+    if policy.get("max_violations") is not None:
+        out.append(f"Allowed violation count: {_number(policy['max_violations'])}.")
+    for method in rows_at(synthesis["methods"]):
+        out.extend(_method(method, ledger))
+    multiverse = synthesis["multiverse"]
+    if multiverse is not None:
+        for index, choice in enumerate(rows_at(object_at(multiverse)["choices"]), 1):
+            out.extend(
+                f"Analysis choice {index}. {_finding(goal)}" for goal in rows_at(choice["goals"])
+            )
+            for method in rows_at(choice["methods"]):
+                out.extend(
+                    f"Analysis choice {index}. {line}"
+                    for line in _method(method, ledgers[index - 1].document)
+                )
+    return out
+
+
+def _method(method: Document, ledger: Document) -> list[str]:
+    rule = method["rule"]
+    values = method["values"]
+    if values is None:
+        return [f"{rule}: {NOT_MEASURED}"]
+    facts = object_at(values)
+    if rule in PAIR_METHODS:
+        source = _method_result(ledger, rule)
+        counts = object_at(object_at(source.get("result", {})).get("counts", {}))
+        measured = facts.get("interval_low") is not None and facts.get("interval_high") is not None
+        population = (
+            f"{_number(counts.get('complete_cases'))}/"
+            f"{_number(counts.get('planned_cases'))} planned cases"
+        )
+        return [
+            f"{rule}: " + (_paired(facts) if measured else NOT_MEASURED),
+            f"Complete-case paired analysis: {population}."
+            if measured
+            else f"Observed complete pairs: {population}. Effect analysis: {NOT_MEASURED}",
+        ]
+    if rule == BOUNDS_RULE:
+        return [
+            f"Missingness identification bounds: [{_rate(facts['lower'])}, "
+            f"{_rate(facts['upper'])}]."
+        ]
+    if rule in (RARE_RULE, STRATUM_RATE_RULE):
+        return _violation(facts, _method_result(ledger, rule))
+    return []
+
+
+def _method_result(ledger: Document, rule: object) -> Document:
+    for row in rows_at(ledger["entries"]):
+        if row["rule"] == rule and row["result"] is not None:
+            return object_at(row["result"])
+    return {}
+
+
+def _violation(values: Document, result: Document) -> list[str]:
+    counts = object_at(result.get("counts", {}))
+    out = [
+        f"Observed violations: {_number(values.get('observed_violations'))}/"
+        f"{_number(counts.get('observed_opportunities'))} observed opportunities. "
+        f"Worst-case count: {_number(values.get('worst_case_violations'))}/"
+        f"{_number(values.get('planned_opportunities'))} planned opportunities."
+    ]
+    if "case_rate" in values:
+        cases = object_at(values["case_rate"])
+        clusters = object_at(values["cluster_prevalence"])
+        out.append(
+            f"Case violation rate: {_rate(cases['estimate'])}. "
+            f"Any-violation cluster prevalence: {_rate(clusters['estimate'])}."
+        )
+    else:
+        out.append(
+            f"One-sided violation rate upper endpoint: {_rate(values['exact_upper_complete'])}. "
+            f"Upper endpoint with missing as violations: "
+            f"{_rate(values['upper_missing_as_violation'])}."
+        )
+    return out
+
+
+def _primary_transitions(ledger: Document, pair: Artifact | None) -> list[str]:
+    if pair is not None:
+        accounting = object_at(pair.document["accounting"])
+        values = object_at(accounting["primary_transitions"])
+        return [
+            f"Standalone primary transitions among {_number(values['complete_pair_count'])} "
+            f"complete pairs: fail to pass {_number(values['zero_to_one'])}, "
+            f"pass to fail {_number(values['one_to_zero'])}."
+        ]
+    result = _method_result(ledger, PAIRED_RULE)
+    if not result:
+        return []
+    values = object_at(object_at(result["result"])["transitions"])
+    return [
+        f"Primary complete-pair transitions: fail to pass {_number(values['fail_pass'])}, "
+        f"pass to fail {_number(values['pass_fail'])}."
+    ]
+
+
+def _flows(declaration: Document, pair: Artifact | None) -> tuple[list[str], list[str]]:
+    counts = object_at(declaration.get("counts", {}))
+    structure = object_at(declaration["structure"])
+    measurement = object_at(declaration["measurement"])
+    population = (
+        "pairs"
+        if structure["pairing"] == "paired_by_case" and measurement["kind"] == "binary"
+        else "cases"
+    )
+    flow = [
+        f"Declared planned cases: {_number(counts.get('planned_cases'))}. "
+        f"Declared complete {population}: {_number(counts.get('complete_cases'))}. "
+        f"Declared unavailable slots: {_number(counts.get('unavailable_slots'))}.",
+        f"Execution attempts and retries: {NOT_MEASURED}",
+    ]
+    health: list[str] = []
+    if pair is not None:
+        accounting = object_at(pair.document["accounting"])
+        primary = object_at(accounting["primary_repeat_zero"])
+        flow.append(
+            f"Planned slots (all repeats): {_number(accounting['planned_slot_count'])}. "
+            f"Reported slots (all repeats): {_number(accounting['slot_record_count'])}. "
+            f"Unreported planned primary slots: {_number(primary['unreported_planned'])}."
+        )
+        missing = object_at(primary["missing_by_reason"])
+        health.append(
+            "Reported missing primary slots: "
+            + ", ".join(f"{reason} {_number(missing[reason])}" for reason in sorted(missing))
+            + "."
+        )
+    return flow, health
+
+
+def _cost(ledger: Document) -> list[str]:
+    result = _method_result(ledger, COST_RULE)
+    if not result:
+        return []
+    out: list[str] = []
+    arms = object_at(result["arms"])
+    for arm in ARMS:
+        if arm not in arms:
+            continue
+        block = object_at(arms[arm])
+        endpoints = object_at(block["endpoints"])
+        for endpoint in ENDPOINTS:
+            report = object_at(endpoints[endpoint])
+            time = object_at(report["reached_elapsed_ms"])
+            out.append(
+                f"{arm} start to {endpoint}: reached-only median "
+                f"{_number(time['median'])} ms for {_number(time['recorded'])}/"
+                f"{_number(block['planned_runs'])} planned runs."
+            )
+        units = {
+            "tokens_total": "total tokens",
+            "cost_minor": "cost in minor currency units",
+            "human_touches": "human touches",
+        }
+        for key, unit in units.items():
+            observed = object_at(block[key])
+            out.append(
+                f"{arm} median {unit}: {_number(observed['median'])} for "
+                f"{_number(observed['recorded'])}/{_number(block['planned_runs'])} planned runs."
+            )
+        out.append(f"{arm} respondent identity: {NOT_MEASURED}")
+    return out
+
+
+def _refusals(synthesis: Document, ledger: Document) -> list[str]:
+    lines: list[str] = []
+    rows = (
+        rows_at(synthesis["refusal_details"])
+        if "refusal_details" in synthesis
+        else explain_primary_refusals(ledger)
+    )
+    for row in rows:
+        name = f"{row['goal']} / {row['rule']}" if row["rule"] is not None else str(row["goal"])
+        for condition in rows_at(row["conditions"]):
+            code = cast(str, condition["code"])
+            lines.append(
+                f"{name}: {REFUSAL_TEXT[code]} ({code}). "
+                f"Current: {dumps(condition['current'], sort_keys=True)}. "
+                f"Required: {dumps(condition['required'], sort_keys=True)}. "
+                f"Next action: {condition['next_action']}."
+            )
+        other_goals = ", ".join(
+            f"{other['goal']} ({other['state']})" for other in rows_at(row["other_goals"])
+        )
+        if other_goals:
+            lines.append(f"Other goals in the same declaration: {other_goals}.")
+    for method in rows_at(synthesis["methods"]):
+        if method["values"] is None or method["result_state"] == "not_measured":
+            lines.append(f"{method['rule']}: {NOT_MEASURED}")
+    return lines
+
+
+def _identity(name: str, value: object, labels: Mapping[str, str]) -> str:
+    if value is None:
+        return f"{name}: {NOT_MEASURED}"
+    label = labels.get(cast(str, value))
+    return f"{name}: {value}" + (f" ({label})" if label is not None else "")
+
+
+def _evidence(
+    ledgers: Sequence[Artifact], pair: Artifact | None, labels: Mapping[str, str]
+) -> list[str]:
+    lines = [
+        "Paired effect uses the stored complete-case estimate. Missingness bounds use the "
+        "planned population. Observed violation rates use observed opportunities."
+    ]
+    for index, item in enumerate(ledgers, 1):
+        ledger = item.document
+        declaration = object_at(ledger["declaration"])
+        lines.extend(
+            [
+                _identity(f"Ledger {index}", item.identity, labels),
+                _identity("Declaration file", declaration["identity"], labels),
+                _identity("Measurement input", ledger["input_identity"], labels),
+            ]
+        )
+        for entry in rows_at(ledger["entries"]):
+            if entry["state"] == "recorded":
+                lines.extend(
+                    [
+                        _identity(
+                            f"{entry['rule']} result file", entry["result_file_sha256"], labels
+                        ),
+                        _identity("Canonical result digest", entry["result_digest"], labels),
+                    ]
+                )
+    if pair is not None:
+        lines.extend(
+            [
+                _identity("Standalone paired accounting file", pair.identity, labels),
+                _identity("Standalone paired input digest", pair.document["input_digest"], labels),
+            ]
+        )
+    return lines
+
+
+def _limits(
+    synthesis: Document, selection: Document, ledger: Document, pair: Artifact | None
+) -> list[str]:
+    lines = [
+        "Digests check file identity and consistency. Source claims and execution provenance "
+        "remain unverified.",
+        "Synthesis: " + ", ".join(cast(list[str], synthesis["limitations"])),
+        "Selection: " + ", ".join(cast(list[str], selection["limitations"])),
+        "Ledger: " + ", ".join(cast(list[str], ledger["limitations"])),
+    ]
+    if pair is not None:
+        lines.append(
+            "Standalone paired accounting is a separate source with a matching "
+            "declared primary population."
+        )
+        lines.append(
+            "Standalone paired accounting: "
+            + ", ".join(cast(list[str], pair.document["limitations"]))
+        )
+    return lines
+
+
+def _section_lines(
+    synthesis: Artifact,
+    selection: Artifact,
+    ledgers: Sequence[Artifact],
+    primary: int,
+    pair: Artifact | None,
+    labels: Mapping[str, str],
+) -> list[list[str]]:
+    result = synthesis.document
+    main = ledgers[primary].document
+    table = object_at(result["decision_table"])
+    declaration = object_at(object_at(main["declaration"])["document"])
+    counts = object_at(declaration["counts"])
+    flow, health = _flows(declaration, pair)
+    return [
+        [
+            _identity("Synthesis file", synthesis.identity, labels),
+            _identity("Decision table " + cast(str, table["id"]), table["digest"], labels),
+        ],
+        [
+            f"Recorded conclusion: {result['conclusion']}.",
+            *(_finding(goal) for goal in rows_at(result["goals"])),
+        ],
+        [
+            "Declared goals: " + ", ".join(cast(list[str], declaration["goals"])) + ".",
+            "Declared repetitions: "
+            + _number(counts.get("runs", counts.get("repeats")))
+            + ".",
+            _identity("Selection file", selection.identity, labels),
+        ],
+        flow,
+        [*_analysis(result, main, ledgers), *_primary_transitions(main, pair)],
+        [],
+        _cost(main),
+        health,
+        _refusals(result, main),
+        _limits(result, selection.document, main, pair),
+        ["eosa displays the stored selection and synthesis."],
+        [
+            f"human_review: {result['human_review']}.",
+            f"merge_authorized: {str(result['merge_authorized']).lower()}.",
+            f"execution_authorized: {str(result['execution_authorized']).lower()}.",
+            "Selection actions (global): "
+            + ", ".join(cast(list[str], selection.document["next_actions"]))
+            + ".",
+        ],
+        _evidence(ledgers, pair, labels),
+    ]
+
+
+def _markdown_text(value: str) -> str:
+    # HTML entities prevent CommonMark from interpreting punctuation in text.
+    special = "\\&<>*_~|[]!@" + chr(96)
+    escaped = "".join(
+        f"&#{ord(c)};"
+        if c in special
+        and not (
+            c == "_"
+            and 0 < index < len(value) - 1
+            and value[index - 1].isalnum()
+            and value[index + 1].isalnum()
+        )
+        else c
+        for index, c in enumerate(value)
+    )
+    # Suppress bare autolinks in Markdown implementations that support them.
+    return escaped.replace("://", "&#58;//").replace("www.", "www&#46;")
+
+
+def render(  # noqa: PLR0913 - independent admitted projection inputs
+    synthesis: Artifact,
+    selection: Artifact,
+    ledgers: Sequence[Artifact],
+    primary: int,
+    pair: Artifact | None,
+    labels: Mapping[str, str],
+    *,
+    html: bool,
+) -> str:
+    sections = zip(
+        SECTIONS, _section_lines(synthesis, selection, ledgers, primary, pair, labels), strict=True
+    )
+    if html:
+        lines = [
+            "<!doctype html>",
+            '<html lang="ko"><head><meta charset="utf-8">',
+            "<title>통계 근거 보고서</title></head><body><h1>통계 근거 보고서</h1>",
+        ]
+        for heading, entries in sections:
+            lines += [
+                f"<section><h2>{escape(heading)}</h2>",
+                *(f"<p>{escape(entry)}</p>" for entry in entries or [NOT_MEASURED]),
+                "</section>",
+            ]
+        return "\n".join([*lines, "</body></html>"])
+    lines = ["# 통계 근거 보고서"]
+    for heading, entries in sections:
+        lines += [
+            "",
+            f"## {heading}",
+            "",
+            *(f"- {_markdown_text(entry)}" for entry in entries or [NOT_MEASURED]),
+        ]
+    return "\n".join(lines)

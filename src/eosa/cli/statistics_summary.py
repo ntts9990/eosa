@@ -12,8 +12,21 @@ from eosa.instrument.evidence.common_paired import (
     POLICY_SCHEMA,
     monte_carlo_resolution,
 )
+from eosa.instrument.evidence.statistics_cluster_paired import (
+    POLICY_SCHEMA as CLUSTER_POLICY_SCHEMA,
+)
+from eosa.instrument.evidence.statistics_cost import RULE as COST_RULE
+from eosa.instrument.evidence.statistics_selection import (
+    CLUSTER_REPORT_SCHEMA,
+    CLUSTER_RULE,
+    JUDGE_VALIDITY_RULE,
+    STRATUM_RATE_RULE,
+)
 from eosa.instrument.evidence.statistics_synthesis import (
     BOUNDS_RULE,
+    CHECKLIST_LEDGER_SCHEMA,
+    COST_LEDGER_SCHEMA,
+    DESIGN_LEDGER_SCHEMA,
     LEDGER_SCHEMA,
     MC_LEDGER_SCHEMA,
     PAIRED_RULE,
@@ -25,6 +38,7 @@ REASON_TEXT: Final = {
         "The paired interval and missingness bounds fall below the allowed difference."
     ),
     "HARM_VIOLATIONS_ABOVE_LIMIT": "Observed violations exceed the registered count limit.",
+    "HARM_COST_TIME_ABOVE_LIMIT": "A cost/time median interval exceeds the registered limit.",
     "NO_METHOD_SELECTED": "The declaration did not qualify for a registered method.",
     "PRECONDITION_FAILED": "A method precondition failed or remained unasserted.",
     "METHOD_NOT_MEASURED": "The criterion needs a result that was unavailable.",
@@ -78,7 +92,30 @@ def _range(low: object, high: object) -> str:
 
 
 def render_paired(report: dict[str, object]) -> str:
-    if report["schema"] == POLICY_SCHEMA:
+    if report["schema"] == CLUSTER_REPORT_SCHEMA:
+        result = _object(report["result"])
+        counts = _object(result["counts"])
+        interval = result["interval"]
+        test = result["test"]
+        lines = [
+            f"Grouped paired comparison: {result['state']}.",
+            f"Complete pairs: {counts['complete_cases']}/{counts['planned_cases']}. "
+            f"Clusters: {counts['clusters']}. Effect: {_percent(result['effect'])}.",
+        ]
+        if interval is None:
+            lines.append(f"Interval unavailable: {result['reason']}.")
+        else:
+            bounds = _object(interval)
+            lines.append(
+                f"Grouped bootstrap interval: {_range(bounds['low'], bounds['high'])}. "
+                "Coverage for this design is unestablished."
+            )
+        if test is not None:
+            lines.append(f"Sign-flip p = {_number(_object(test)['p_value'])}.")
+        else:
+            lines.append(f"Sign-flip test unavailable: {result['test_reason']}.")
+        return "\n".join([*lines, ADVISORY])
+    if report["schema"] in (POLICY_SCHEMA, CLUSTER_POLICY_SCHEMA):
         return (
             f"Paired policy generated with {report['bootstrap_replicates']} bootstrap rows.\n"
             "Use --json to save the policy. Assumptions reflect operator assertions."
@@ -127,6 +164,15 @@ def render_bounds(report: dict[str, object]) -> str:
 
 
 def render_rare(report: dict[str, object]) -> str:
+    if report["schema"] == "rare_violation_upper.v2":
+        case_block = _object(report["case_rate"])
+        cluster_block = _object(report["cluster_prevalence"])
+        return (
+            f"Case violation rate: {_percent(case_block['estimate'])}. "
+            f"Clusters with a violation: {_percent(cluster_block['estimate'])}.\n"
+            f"Cluster-prevalence upper endpoint: {_percent(cluster_block['exact_upper'])}. "
+            + ADVISORY
+        )
     counts = _object(report["counts"])
     policy = _object(report["policy"])
     reason = "" if report["reason"] is None else f" ({report['reason']})"
@@ -166,8 +212,29 @@ def _reliability(values: dict[str, object]) -> str:
     )
 
 
+def _stratum_method_values(rule: object, values: dict[str, object]) -> str:
+    if rule == STRATUM_RATE_RULE:
+        case_block = _object(values["case_rate"])
+        cluster_block = _object(values["cluster_prevalence"])
+        return (
+            f"Case violation rate {_percent(case_block['estimate'])}. "
+            f"Clusters with a violation {_percent(cluster_block['estimate'])}."
+        )
+    else:
+        return " ".join(
+            f"{row['estimand']}: baseline {_percent(row['baseline'])}, "
+            f"candidate {_percent(row['candidate'])}, both wrong {row['both_wrong']}."
+            for row in _rows(values["strata"])
+        )
+
+
 def _method_values(method: dict[str, object]) -> str:
     values = _object(method["values"])
+    if method["rule"] == CLUSTER_RULE:
+        return (
+            f"Effect {_percent(values['effect'])} across {values['clusters']} clusters. "
+            f"Grouped bootstrap interval {_range(values['interval_low'], values['interval_high'])}."
+        )
     if method["rule"] == PAIRED_RULE:
         caveat = (
             f" For Monte Carlo tests, the smallest attainable p describes resolution. "
@@ -190,6 +257,8 @@ def _method_values(method: dict[str, object]) -> str:
             "Upper limit counting missing as violations: "
             f"{_percent(values['upper_missing_as_violation'])}."
         )
+    if method["rule"] in (STRATUM_RATE_RULE, JUDGE_VALIDITY_RULE):
+        return _stratum_method_values(method["rule"], values)
     return _reliability(values)
 
 
@@ -209,7 +278,13 @@ def _render_synthesis(report: dict[str, object]) -> str:
         state = method["result_state"] or method["ledger_state"]
         reason = "" if method["result_reason"] is None else f" ({method['result_reason']})"
         lines.append(f"{method['command']}: {state}{reason}")
-        if method["values"] is not None:
+        if method["rule"] == COST_RULE and method["values"] is not None:
+            counts = _object(_object(method["values"])["counts"])
+            lines.append(
+                f"  Planned runs: {counts['planned_runs']}. "
+                f"Unavailable slots: {counts['unavailable_slots']}."
+            )
+        elif method["values"] is not None:
             lines.append(f"  {_method_values(method)}")
     lines.append("Reasons for the conclusion:")
     lines.extend(f"{code}: {REASON_TEXT[code]}" for code in cast(list[str], report["reasons"]))
@@ -217,7 +292,10 @@ def _render_synthesis(report: dict[str, object]) -> str:
 
 
 def render_ledger(report: dict[str, object]) -> str:
-    if report["schema"] in (LEDGER_SCHEMA, MC_LEDGER_SCHEMA):
+    if report["schema"] in (
+        LEDGER_SCHEMA, MC_LEDGER_SCHEMA, DESIGN_LEDGER_SCHEMA, COST_LEDGER_SCHEMA,
+        CHECKLIST_LEDGER_SCHEMA,
+    ):
         lines = ["Statistics ledger (recorded results are source claims)"]
         for entry in _rows(report["entries"]):
             reason = "" if entry["reason"] is None else f" ({entry['reason']})"

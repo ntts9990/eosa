@@ -1,0 +1,112 @@
+{
+  "schema": "checklist_table.v1",
+  "source": {
+    "format": "synthetic.checklist",
+    "format_version": "1",
+    "raw_hash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "stage": "held_out",
+  "split": "confirm",
+  "cluster_unit": "document",
+  "planned_items": [
+    {
+      "item_id": "normal",
+      "stratum": "known_good",
+      "label_source": "reference_label"
+    },
+    {
+      "item_id": "negative-control",
+      "stratum": "known_bad",
+      "label_source": "injected_mutation"
+    },
+    {
+      "item_id": "conditional",
+      "stratum": "known_good",
+      "label_source": "reference_label"
+    }
+  ],
+  "units": [
+    {
+      "unit_id": "baseline-0",
+      "arm": "baseline",
+      "pair_id": "pair-0",
+      "cluster_id": "shared",
+      "items": [
+        {
+          "item_id": "normal",
+          "value": false,
+          "null_reason": null
+        },
+        {
+          "item_id": "negative-control",
+          "value": true,
+          "null_reason": null
+        }
+      ]
+    },
+    {
+      "unit_id": "candidate-0",
+      "arm": "candidate",
+      "pair_id": "pair-0",
+      "cluster_id": "shared",
+      "items": [
+        {
+          "item_id": "normal",
+          "value": false,
+          "null_reason": null
+        },
+        {
+          "item_id": "negative-control",
+          "value": true,
+          "null_reason": null
+        },
+        {
+          "item_id": "conditional",
+          "value": null,
+          "null_reason": "not_applicable"
+        }
+      ]
+    },
+    {
+      "unit_id": "baseline-1",
+      "arm": "baseline",
+      "pair_id": "pair-1",
+      "cluster_id": "shared",
+      "items": [
+        {
+          "item_id": "normal",
+          "value": true,
+          "null_reason": null
+        },
+        {
+          "item_id": "negative-control",
+          "value": false,
+          "null_reason": null
+        }
+      ]
+    },
+    {
+      "unit_id": "candidate-1",
+      "arm": "candidate",
+      "pair_id": "pair-1",
+      "cluster_id": "shared",
+      "items": [
+        {
+          "item_id": "normal",
+          "value": true,
+          "null_reason": null
+        },
+        {
+          "item_id": "negative-control",
+          "value": false,
+          "null_reason": null
+        },
+        {
+          "item_id": "conditional",
+          "value": null,
+          "null_reason": "not_applicable"
+        }
+      ]
+    }
+  ]
+}

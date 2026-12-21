@@ -242,6 +242,11 @@ def _emit_report(output: str, exit_code: int, *, as_json: bool) -> int:
     return emit_error(EvidenceError("INTERNAL_ERROR", "OUTPUT_WRITE_FAILED"), as_json=as_json)
 
 
+def emit_text(output: str) -> int:
+    """Emit a bounded human report through the standard stream handling."""
+    return _emit_report(output, 0, as_json=False)
+
+
 def run_cli(
     command: str,
     argv: list[str],

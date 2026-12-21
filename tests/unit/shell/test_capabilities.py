@@ -78,7 +78,7 @@ def test_capability_command_validates_and_is_registration_derived(
     _validator("capabilities.v1").validate(report)
     assert report == capabilities.report(main.COMMAND_DESCRIPTORS)
     assert [item["command"] for item in report["commands"]] == sorted(
-        descriptor.command for descriptor in main.COMMAND_DESCRIPTORS
+        descriptor.command for descriptor in main.COMMAND_DESCRIPTORS if not descriptor.v2_only
     )
     assert "package_version" not in report
 
