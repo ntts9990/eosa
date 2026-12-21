@@ -2,7 +2,7 @@
 
 <h1>eosa</h1>
 
-**평가는 끝났습니다. 그 결과로 어디까지 말할 수 있나요?**
+**평가는 끝났습니다. 그 결과를 따로 검산합니다.**
 
 eosa는 완료된 평가 파일을 읽고, 그 파일로 확인된 사실, 빠진 근거, 다음에
 확인할 일을 사람이나 코딩 에이전트에게 알려줍니다.
@@ -17,6 +17,48 @@ eosa는 완료된 평가 파일을 읽고, 그 파일로 확인된 사실, 빠�
 [English](https://github.com/ntts9990/eosa/blob/main/README.md) · **한국어**
 
 </div>
+
+## 두 앱의 관계
+
+goppi는 변경 전과 변경 후를 실행합니다. 같은 사례와 같은 검증기를 씁니다. 그리고 달라진 점을 기록합니다.
+
+eosa는 결과를 따로 검산하는 도구입니다. eosa는 끝난 평가 파일을 읽습니다. 파일에 집계가 있으면 맞는지 확인합니다. 파일만으로 알 수 없는 것도 알려 줍니다. 모델, 네트워크, 자격 증명은 쓰지 않습니다.
+
+| 지금 상황 | 사용할 도구 |
+| --- | --- |
+| 에이전트의 프롬프트나 설정을 바꿨다 | goppi |
+| goppi 결과를 따로 검산하고 싶다 | goppi 다음에 eosa |
+| DeepEval, Langfuse, Promptfoo 결과 파일만 있다 | eosa |
+
+두 도구는 따로 설치합니다. 하나만 써도 됩니다. 두 도구는 병합을 승인하지 않습니다. 사람이 결정합니다.
+
+goppi 결과를 eosa로 검산하는 명령은 [eosa 사용 안내](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#compare-a-goppi-paired-trajectory)에 있습니다.
+
+## 설치 순서
+
+1. goppi를 설치합니다. Node.js 24.x, 또는 26.15.1 이상의 26.x가 필요합니다.
+
+   ```sh
+   npm install -g @ntts9990/goppi
+   ```
+
+2. 나빠진 예제를 실행합니다. API 키는 필요하지 않습니다.
+
+   ```sh
+   goppi try --scenario worse --human
+   cd goppi-try
+   goppi gate --run try-1 --human
+   ```
+
+   `gate`는 `rejected`를 출력하고 종료 코드 3을 냅니다.
+
+3. 선택 사항: 결과를 따로 검산하려면 eosa를 설치합니다. Python 3.12 이상과 uv가 필요합니다.
+
+   ```sh
+   uv tool install eosa
+   ```
+
+goppi 없이 eosa만 쓰려면 3번만 실행합니다.
 
 ## 왜 eosa인가요?
 
@@ -154,8 +196,8 @@ eosa는 완료된 로컬 내보내기를 읽어 그것이 무엇을 뒷받침하
 작업 실행, 모델 호출, 선언된 모델·공급자 출처 인증, 병합 승인을 수행하지 않습니다. 두 CLI
 패키지는 서로 독립적입니다. 두 패키지는 항상 같은 버전으로 배포합니다(예: Goppi 0.0.5와
 eosa 0.0.5). eosa는 다른 생성 도구도 읽습니다. Goppi 인계에는 npm의 Goppi 0.0.5를 설치하세요
-(`npm install -g @ntts9990/goppi@0.0.5`, Node.js 24 또는 26). paired 내보내기와 검증
-명령이 들어 있습니다.
+(`npm install -g @ntts9990/goppi@0.0.5`, Node.js 24.x, 또는 26.15.1 이상의 26.x). paired
+내보내기와 검증 명령이 들어 있습니다.
 
 **eosa가 평가를 다시 실행하거나 생성 도구의 판정을 검증하나요?** 아니요. 완료된
 파일을 읽을 뿐입니다. 원천 판정은 원천의 주장으로 남고, 콘텐츠 해시는 출처가 아니라

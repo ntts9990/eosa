@@ -2,7 +2,7 @@
 
 <h1>eosa</h1>
 
-**The eval finished. What can you actually claim?**
+**The evaluation is finished. Check the result separately.**
 
 eosa reads completed evaluation files and tells you, or your coding agent,
 what they establish, what is missing, and what to check next.
@@ -17,6 +17,48 @@ what they establish, what is missing, and what to check next.
 **English** · [한국어](https://github.com/ntts9990/eosa/blob/main/README.ko.md)
 
 </div>
+
+## How the two tools relate
+
+goppi runs the version before a change and the version after it. It uses the same cases and the same verifier. Then it records the differences.
+
+eosa is a tool that checks results separately. It reads finished evaluation files. If the files contain counts, it checks that they agree. It also tells you what the files do not show. It does not use a model, a network or credentials.
+
+| Your situation | Tool to use |
+| --- | --- |
+| You changed an agent's prompt or settings | goppi |
+| You want to check a goppi result separately | goppi, then eosa |
+| You have only DeepEval, Langfuse or Promptfoo result files | eosa |
+
+Install each tool separately. You can use only one of them. The tools do not approve a merge. A person makes that decision.
+
+The commands to check a goppi result with eosa are in the [eosa usage guide](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#compare-a-goppi-paired-trajectory).
+
+## Installation sequence
+
+1. Install goppi. You must have Node.js 24.x, or 26.15.1 and later 26.x.
+
+   ```sh
+   npm install -g @ntts9990/goppi
+   ```
+
+2. Run the example that becomes worse. You do not need an API key.
+
+   ```sh
+   goppi try --scenario worse --human
+   cd goppi-try
+   goppi gate --run try-1 --human
+   ```
+
+   `gate` prints `rejected` and returns exit code 3.
+
+3. Optional: to check results separately, install eosa. You must have Python 3.12 or later and uv.
+
+   ```sh
+   uv tool install eosa
+   ```
+
+To use eosa without goppi, do step 3 only.
 
 ## Why eosa?
 
@@ -157,8 +199,8 @@ without executing tasks, calling a model, authenticating declared model/provider
 provenance, or authorizing merges. They are separate CLI packages. Each release uses
 the same version for both, such as Goppi 0.0.5 with eosa 0.0.5. eosa also reads other
 producers. For the Goppi handoff, install Goppi 0.0.5 from npm
-(`npm install -g @ntts9990/goppi@0.0.5`, Node.js 24 or 26); it includes the paired
-export and verifier commands.
+(`npm install -g @ntts9990/goppi@0.0.5`, Node.js 24.x, or 26.15.1 and later 26.x); it
+includes the paired export and verifier commands.
 
 **Does eosa rerun evaluations or verify the producer's verdict?** No. It reads finished
 files. Source verdicts stay source claims, and content hashes identify bytes, not
