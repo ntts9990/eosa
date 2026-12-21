@@ -721,6 +721,13 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 ("goppi_eosa.three_arm_comparison.v1",),
                 v2_only=True,
             ),
+            profile(
+                "validate-result",
+                ("validate_report",),
+                ("goppi_eosa.three_arm_comparison.v1",),
+                ("goppi_eosa.three_arm_comparison.v1",),
+                v2_only=True,
+            ),
         ),
         _standalone(statistics_three_arm.main),
         v2_only=True,

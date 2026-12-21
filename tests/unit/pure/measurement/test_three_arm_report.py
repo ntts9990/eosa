@@ -9,6 +9,10 @@ from test_three_arm_input import DIGEST, input_document
 
 from eosa.instrument.evidence.three_arm_input import ThreeArmInputError
 from eosa.instrument.evidence.three_arm_report import evaluate_three_arm_v2
+from eosa.instrument.evidence.three_arm_result import (
+    ResultConsistencyError,
+    validate_three_arm_result,
+)
 
 PARTITION_DIGEST = "b" * 64
 INPUT_IDENTITY = "c" * 64
@@ -333,3 +337,128 @@ def test_ten_independent_groups_support_gain_under_reported_cap() -> None:
     assert claim["decision"] == "supported"
     assert _budget_claim(report, "candidate_vs_control")["state"] == "reported_within_cap"
     assert cast(dict[str, object], report["budget"])["actual_compliance"] == "not_authenticated"
+
+
+def test_semantic_result_verifier_rejects_slot_arm_disagreement_both_ways() -> None:
+    bundle = _bundle()
+    _with_budget(bundle)
+    report = _evaluate(bundle)
+    validate_three_arm_result(report)
+
+    slot_over = deepcopy(report)
+    budget = cast(dict[str, Any], slot_over["budget"])
+    slot = next(row for row in budget["slots"] if row["arm"] == "control")
+    slot["attempts"][0]["duration_ms"] = 101
+    slot["known_duration_ms"] = slot["duration_ms_total"] = 101
+    slot["state"] = "reported_over_cap"
+    with pytest.raises(ResultConsistencyError, match="BUDGET_REPORT_MISMATCH"):
+        validate_three_arm_result(slot_over)
+
+    arm_over = deepcopy(report)
+    budget = cast(dict[str, Any], arm_over["budget"])
+    budget["arms"]["control"]["state"] = "reported_over_cap"
+    budget["arms"]["control"]["states"] = {"reported_over_cap": 4}
+    budget["comparisons"]["candidate_vs_control"] = {
+        "state": "withheld",
+        "reason": "reported_over_cap",
+    }
+    comparison = cast(dict[str, Any], arm_over["comparisons"])["candidate_vs_control"]
+    comparison["decision"] = "withheld"
+    comparison["decision_reason"] = "reported_over_cap"
+    with pytest.raises(ResultConsistencyError, match="BUDGET_REPORT_MISMATCH"):
+        validate_three_arm_result(arm_over)
+
+
+@pytest.mark.parametrize(
+    "decision,reason",
+    [
+        ("exploratory", "exploratory_split"),
+        ("withheld", "usage_unreported"),
+    ],
+)
+def test_semantic_result_verifier_keeps_confirm_decision(decision: str, reason: str) -> None:
+    bundle = _bundle()
+    _with_budget(bundle)
+    report = _evaluate(bundle)
+    comparison = cast(dict[str, Any], report["comparisons"])["candidate_vs_baseline"]
+    comparison["decision"] = decision
+    comparison["decision_reason"] = reason
+    with pytest.raises(ResultConsistencyError, match="DECISION_REPORT_MISMATCH"):
+        validate_three_arm_result(report)
+
+
+def test_semantic_result_verifier_preserves_valid_budget_and_split_paths() -> None:
+    reports = [_evaluate(_bundle())]
+
+    capped = _bundle()
+    _with_budget(capped)
+    reports.append(_evaluate(capped))
+
+    missing_control = deepcopy(capped)
+    del missing_control[0]["cases"][0]["repeats"][0]["control"]
+    reports.append(_evaluate(missing_control))
+
+    exploratory = deepcopy(capped)
+    exploratory[1]["stage"] = "held_in"
+    exploratory[1]["split"] = "explore"
+    reports.append(_evaluate(exploratory))
+
+    control_over = deepcopy(capped)
+    control = control_over[0]["cases"][0]["repeats"][0]["control"]
+    control["attempts"][0]["duration_ms"] = 101
+    control["budget_state"] = "reported_over_cap"
+    reports.append(_evaluate(control_over))
+
+    control_unknown = deepcopy(capped)
+    control = control_unknown[0]["cases"][0]["repeats"][0]["control"]
+    control["attempts"][0]["cost_usd"] = None
+    control["attempts"][0]["cost_source"] = "unavailable"
+    control["budget_state"] = "usage_unreported"
+    control["unreported_attempts"]["cost_usd"] = 1
+    reports.append(_evaluate(control_unknown))
+
+    not_supported = deepcopy(capped)
+    for case in not_supported[0]["cases"]:
+        for repeat in case["repeats"]:
+            repeat["candidate"]["outcome"]["value"] = 0
+    reports.append(_evaluate(not_supported))
+
+    no_control = deepcopy(capped)
+    no_control[1]["planned_arms"] = ["baseline", "candidate"]
+    no_control[1]["planned_slots"] = [
+        item for item in no_control[1]["planned_slots"] if item["arm"] != "control"
+    ]
+    del no_control[1]["arm_identities"]["control"]
+    reports.append(_evaluate(no_control))
+
+    for report in reports:
+        validate_three_arm_result(report)
+
+
+def test_semantic_result_verifier_recomputes_numeric_fields() -> None:
+    bundle = _bundle()
+    _with_budget(bundle)
+    original = _evaluate(bundle)
+
+    bad_rate = deepcopy(original)
+    rate = cast(dict[str, dict[str, Any]], bad_rate["opposite_direction_error_rate"])["baseline"]
+    rate["numerator"] = rate["denominator"] + 1
+    with pytest.raises(ResultConsistencyError, match="RESULT_INVARIANT_MISMATCH"):
+        validate_three_arm_result(bad_rate)
+
+    bad_interval = deepcopy(original)
+    comparison = cast(dict[str, dict[str, Any]], bad_interval["comparisons"])[
+        "candidate_vs_baseline"
+    ]
+    comparison["interval_95"]["low"] = 0.8
+    comparison["interval_95"]["high"] = 0.7
+    with pytest.raises(ResultConsistencyError, match="RESULT_INVARIANT_MISMATCH"):
+        validate_three_arm_result(bad_interval)
+
+    bad_statistic = deepcopy(original)
+    comparison = cast(dict[str, dict[str, Any]], bad_statistic["comparisons"])[
+        "candidate_vs_baseline"
+    ]
+    comparison["statistical_decision"] = "not_supported"
+    with pytest.raises(ResultConsistencyError, match="DECISION_REPORT_MISMATCH"):
+        validate_three_arm_result(bad_statistic)

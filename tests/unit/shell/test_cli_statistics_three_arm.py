@@ -302,3 +302,99 @@ def test_result_contract_binds_budget_cap_arms_and_final_decision(
         capped_with_false_withheld["budget"]["arms"][arm]["state"] = "reported_within_cap"
         capped_with_false_withheld["budget"]["arms"][arm]["states"] = {"reported_within_cap": 2}
     assert not _result_valid(capped_with_false_withheld)
+
+
+def test_public_report_validation_recomputes_budget_after_schema_admission(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main([*_files(tmp_path, canonical_input=True), "--json"]) == 0
+    report: dict[str, Any] = json.loads(capsys.readouterr().out)
+    path = tmp_path / "result.json"
+    path.write_bytes(canonical_bytes(report) + b"\n")
+    assert main(["--validate-report", str(path), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out) == report
+
+    changed = json.loads(json.dumps(report))
+    changed["budget"]["slots"][0]["known_duration_ms"] = 1
+    assert _result_valid(changed)
+    path.write_bytes(canonical_bytes(changed) + b"\n")
+    assert main(["--validate-report", str(path), "--json"]) == EXPECTED_BINDING_EXIT
+    error = json.loads(capsys.readouterr().err)
+    assert error["reason"] == "BUDGET_REPORT_MISMATCH"
+
+
+def test_result_schema_keeps_confirm_decision_when_cap_is_reported_within(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main([*_files(tmp_path, canonical_input=True), "--json"]) == 0
+    report: dict[str, Any] = json.loads(capsys.readouterr().out)
+    report["state"] = "measured"
+    comparison = report["comparisons"]["candidate_vs_baseline"]
+    comparison.update(
+        state="measured",
+        reason=None,
+        effect=1,
+        interval_95={"nominal_level": 0.95, "low": 1, "high": 1, "replicates": 64},
+        simultaneous_interval={"nominal_level": 0.95, "low": 1, "high": 1, "replicates": 64},
+        statistical_decision="supported",
+        decision="supported",
+        decision_reason=None,
+    )
+    comparison["counts"].update(complete_cases=2, unavailable_slots=0)
+    budget = report["budget"]
+    budget["cap"] = {
+        "scope": "per_case_repeat_arm_cumulative_attempts",
+        "duration_ms": 100,
+        "cost_usd": 0,
+    }
+    for slot in budget["slots"]:
+        slot.update(
+            state="reported_within_cap",
+            duration_ms_total=1,
+            cost_usd_total="0",
+            known_duration_ms=1,
+            known_cost_usd="0",
+            attempts=[
+                {
+                    "duration_ms": 1,
+                    "duration_source": "operator_declared_unverified",
+                    "cost_usd": 0,
+                    "cost_source": "operator_declared_unverified",
+                    "retry_reason": None,
+                }
+            ],
+        )
+    for arm in ("baseline", "candidate"):
+        budget["arms"][arm]["state"] = "reported_within_cap"
+        budget["arms"][arm]["states"] = {"reported_within_cap": 2}
+    budget["comparisons"]["candidate_vs_baseline"] = {
+        "state": "reported_within_cap",
+        "reason": None,
+    }
+    assert _result_valid(report)
+    path = tmp_path / "positive-result.json"
+    path.write_bytes(canonical_bytes(report) + b"\n")
+    assert main(["--validate-report", str(path), "--json"]) == 0
+    capsys.readouterr()
+
+    slot_over = json.loads(json.dumps(report))
+    slot = next(row for row in slot_over["budget"]["slots"] if row["arm"] == "candidate")
+    slot["attempts"][0]["duration_ms"] = 101
+    slot["known_duration_ms"] = slot["duration_ms_total"] = 101
+    slot["state"] = "reported_over_cap"
+    assert _result_valid(slot_over)
+    path.write_bytes(canonical_bytes(slot_over) + b"\n")
+    assert main(["--validate-report", str(path), "--json"]) == EXPECTED_BINDING_EXIT
+    assert json.loads(capsys.readouterr().err)["reason"] == "BUDGET_REPORT_MISMATCH"
+
+    exploratory = json.loads(json.dumps(report))
+    exploratory["comparisons"]["candidate_vs_baseline"].update(
+        decision="exploratory", decision_reason="exploratory_split"
+    )
+    assert not _result_valid(exploratory)
+
+    withheld = json.loads(json.dumps(report))
+    withheld["comparisons"]["candidate_vs_baseline"].update(
+        decision="withheld", decision_reason="usage_unreported"
+    )
+    assert not _result_valid(withheld)

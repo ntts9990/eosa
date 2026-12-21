@@ -2,6 +2,8 @@
 
 Run `eosa statistics-three-arm --input INPUT --declaration DECLARATION --partition PARTITION --sidecar SIDECAR --json`.
 
+Run `eosa statistics-three-arm --validate-report REPORT --json` to check a saved result. This mode checks the installed JSON Schema and recomputes report consistency. It returns the checked result.
+
 If an independently retained input digest exists, add `--expected-input-sha256 HEX`. The command rejects a different input before it measures outcomes. The result records whether the external digest was checked.
 
 The declaration fixes the planned arms, slots, case answers, actions, group partition, minimum difference, and bootstrap rows. The declaration file has no self-hash. It must use canonical JSON followed by one line feed. Each input slot names the SHA-256 digest of those exact bytes. Noncanonical numeric declarations are rejected before comparison.
@@ -23,6 +25,8 @@ The budget result reports cost totals as exact decimal strings. It compares the 
 Without a cap, the budget state is `cap_absent`. A missing required usage value gives `usage_unreported`. A known sum above either limit gives `reported_over_cap`, even when another value is missing. Complete sums within both limits give `reported_within_cap`. A slot with no attempts does not report zero usage. The result checks a source `budget_state` against the computed state when a cap exists.
 
 The budget result gives a separate status for each comparison. An uncertain or exceeded arm withholds only comparisons that use that arm. The success-rate effects remain descriptive when a budget comparison is withheld. `actual_compliance` stays `not_authenticated` because the reported usage is a source claim.
+
+JSON Schema checks field types, states, and declarative relationships. JSON Schema cannot sum attempts or compare dynamic arm groups with slot rows. The result verifier recomputes slot totals, arm counts, budget comparisons, and final decisions. The same decision table produces and verifies the final decision. Python callers can use `validate_three_arm_result` after schema validation.
 
 An observed success requires a graded observed history and a recomputed verifier origin. A `not_started` outcome requires a not-started history and a not-evaluated origin. Other missing or endpoint outcomes use their declared terminal and origin combinations. Inconsistent outcome and history claims are rejected before measurement.
 

@@ -2574,6 +2574,1048 @@
           }
         ]
       }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "scope": {
+                "properties": {
+                  "split": {
+                    "const": "confirm"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_baseline": {
+                    "properties": {
+                      "state": {
+                        "const": "measured"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "budget": {
+                "properties": {
+                  "comparisons": {
+                    "properties": {
+                      "candidate_vs_baseline": {
+                        "properties": {
+                          "state": {
+                            "const": "reported_within_cap"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_baseline": {
+                    "properties": {
+                      "statistical_decision": {
+                        "const": "supported"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_baseline": {
+                    "properties": {
+                      "decision": {
+                        "const": "supported"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_baseline": {
+                    "properties": {
+                      "decision_reason": {
+                        "type": "null"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "scope": {
+                "properties": {
+                  "split": {
+                    "const": "confirm"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_baseline": {
+                    "properties": {
+                      "state": {
+                        "const": "measured"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "budget": {
+                "properties": {
+                  "comparisons": {
+                    "properties": {
+                      "candidate_vs_baseline": {
+                        "properties": {
+                          "state": {
+                            "const": "reported_within_cap"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_baseline": {
+                    "properties": {
+                      "statistical_decision": {
+                        "const": "not_supported"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_baseline": {
+                    "properties": {
+                      "decision": {
+                        "const": "not_supported"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_baseline": {
+                    "properties": {
+                      "decision_reason": {
+                        "type": "null"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "scope": {
+                "properties": {
+                  "split": {
+                    "const": "confirm"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_baseline": {
+                    "properties": {
+                      "state": {
+                        "const": "measured"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "budget": {
+                "properties": {
+                  "comparisons": {
+                    "properties": {
+                      "candidate_vs_baseline": {
+                        "properties": {
+                          "state": {
+                            "const": "withheld"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "comparisons": {
+            "properties": {
+              "candidate_vs_baseline": {
+                "properties": {
+                  "decision": {
+                    "const": "withheld"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "scope": {
+                "properties": {
+                  "split": {
+                    "const": "confirm"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_baseline": {
+                    "properties": {
+                      "state": {
+                        "const": "measured"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "budget": {
+                "properties": {
+                  "comparisons": {
+                    "properties": {
+                      "candidate_vs_baseline": {
+                        "properties": {
+                          "state": {
+                            "const": "withheld"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "budget": {
+                "properties": {
+                  "comparisons": {
+                    "properties": {
+                      "candidate_vs_baseline": {
+                        "properties": {
+                          "reason": {
+                            "const": "reported_over_cap"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "comparisons": {
+            "properties": {
+              "candidate_vs_baseline": {
+                "properties": {
+                  "decision_reason": {
+                    "const": "reported_over_cap"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "scope": {
+                "properties": {
+                  "split": {
+                    "const": "confirm"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_baseline": {
+                    "properties": {
+                      "state": {
+                        "const": "measured"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "budget": {
+                "properties": {
+                  "comparisons": {
+                    "properties": {
+                      "candidate_vs_baseline": {
+                        "properties": {
+                          "state": {
+                            "const": "withheld"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "budget": {
+                "properties": {
+                  "comparisons": {
+                    "properties": {
+                      "candidate_vs_baseline": {
+                        "properties": {
+                          "reason": {
+                            "const": "usage_unreported"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "comparisons": {
+            "properties": {
+              "candidate_vs_baseline": {
+                "properties": {
+                  "decision_reason": {
+                    "const": "usage_unreported"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "scope": {
+                "properties": {
+                  "split": {
+                    "const": "confirm"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_baseline": {
+                    "properties": {
+                      "state": {
+                        "const": "measured"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "budget": {
+                "properties": {
+                  "comparisons": {
+                    "properties": {
+                      "candidate_vs_baseline": {
+                        "properties": {
+                          "state": {
+                            "const": "withheld"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "budget": {
+                "properties": {
+                  "comparisons": {
+                    "properties": {
+                      "candidate_vs_baseline": {
+                        "properties": {
+                          "reason": {
+                            "const": "cap_absent"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "comparisons": {
+            "properties": {
+              "candidate_vs_baseline": {
+                "properties": {
+                  "decision_reason": {
+                    "const": "cap_absent"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "scope": {
+                "properties": {
+                  "split": {
+                    "const": "confirm"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_control": {
+                    "properties": {
+                      "state": {
+                        "const": "measured"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "budget": {
+                "properties": {
+                  "comparisons": {
+                    "properties": {
+                      "candidate_vs_control": {
+                        "properties": {
+                          "state": {
+                            "const": "reported_within_cap"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_control": {
+                    "properties": {
+                      "statistical_decision": {
+                        "const": "supported"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_control": {
+                    "properties": {
+                      "decision": {
+                        "const": "supported"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_control": {
+                    "properties": {
+                      "decision_reason": {
+                        "type": "null"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "scope": {
+                "properties": {
+                  "split": {
+                    "const": "confirm"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_control": {
+                    "properties": {
+                      "state": {
+                        "const": "measured"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "budget": {
+                "properties": {
+                  "comparisons": {
+                    "properties": {
+                      "candidate_vs_control": {
+                        "properties": {
+                          "state": {
+                            "const": "reported_within_cap"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_control": {
+                    "properties": {
+                      "statistical_decision": {
+                        "const": "not_supported"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_control": {
+                    "properties": {
+                      "decision": {
+                        "const": "not_supported"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_control": {
+                    "properties": {
+                      "decision_reason": {
+                        "type": "null"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "scope": {
+                "properties": {
+                  "split": {
+                    "const": "confirm"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_control": {
+                    "properties": {
+                      "state": {
+                        "const": "measured"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "budget": {
+                "properties": {
+                  "comparisons": {
+                    "properties": {
+                      "candidate_vs_control": {
+                        "properties": {
+                          "state": {
+                            "const": "withheld"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "comparisons": {
+            "properties": {
+              "candidate_vs_control": {
+                "properties": {
+                  "decision": {
+                    "const": "withheld"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "scope": {
+                "properties": {
+                  "split": {
+                    "const": "confirm"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_control": {
+                    "properties": {
+                      "state": {
+                        "const": "measured"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "budget": {
+                "properties": {
+                  "comparisons": {
+                    "properties": {
+                      "candidate_vs_control": {
+                        "properties": {
+                          "state": {
+                            "const": "withheld"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "budget": {
+                "properties": {
+                  "comparisons": {
+                    "properties": {
+                      "candidate_vs_control": {
+                        "properties": {
+                          "reason": {
+                            "const": "reported_over_cap"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "comparisons": {
+            "properties": {
+              "candidate_vs_control": {
+                "properties": {
+                  "decision_reason": {
+                    "const": "reported_over_cap"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "scope": {
+                "properties": {
+                  "split": {
+                    "const": "confirm"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_control": {
+                    "properties": {
+                      "state": {
+                        "const": "measured"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "budget": {
+                "properties": {
+                  "comparisons": {
+                    "properties": {
+                      "candidate_vs_control": {
+                        "properties": {
+                          "state": {
+                            "const": "withheld"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "budget": {
+                "properties": {
+                  "comparisons": {
+                    "properties": {
+                      "candidate_vs_control": {
+                        "properties": {
+                          "reason": {
+                            "const": "usage_unreported"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "comparisons": {
+            "properties": {
+              "candidate_vs_control": {
+                "properties": {
+                  "decision_reason": {
+                    "const": "usage_unreported"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "scope": {
+                "properties": {
+                  "split": {
+                    "const": "confirm"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_control": {
+                    "properties": {
+                      "state": {
+                        "const": "measured"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "budget": {
+                "properties": {
+                  "comparisons": {
+                    "properties": {
+                      "candidate_vs_control": {
+                        "properties": {
+                          "state": {
+                            "const": "withheld"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "budget": {
+                "properties": {
+                  "comparisons": {
+                    "properties": {
+                      "candidate_vs_control": {
+                        "properties": {
+                          "reason": {
+                            "const": "cap_absent"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "comparisons": {
+            "properties": {
+              "candidate_vs_control": {
+                "properties": {
+                  "decision_reason": {
+                    "const": "cap_absent"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   ]
 }

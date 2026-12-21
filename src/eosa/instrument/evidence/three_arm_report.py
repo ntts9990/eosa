@@ -17,7 +17,10 @@ from eosa.instrument.evidence.common_paired import (
 from eosa.instrument.evidence.statistics_case_groups import CaseGroupsError, bind_case_groups
 from eosa.instrument.evidence.statistics_cluster_paired import ClusterPolicy
 from eosa.instrument.evidence.three_arm_budget import BudgetCap, BudgetError, assess_budget
-from eosa.instrument.evidence.three_arm_comparison import compare_three_arms
+from eosa.instrument.evidence.three_arm_comparison import (
+    compare_three_arms,
+    resolve_final_decision,
+)
 from eosa.instrument.evidence.three_arm_input import (
     INVALID_RECORD_CODE,
     ThreeArmInputError,
@@ -254,16 +257,14 @@ def _resolve_decisions(
                 comparison["reason"] = issue
                 break
         comparison["statistical_decision"] = comparison["decision"]
-        if comparison["state"] != "measured":
-            comparison["decision_reason"] = comparison["reason"]
-        elif source.primary.split != "confirm":
-            comparison["decision"] = "exploratory"
-            comparison["decision_reason"] = "exploratory_split"
-        elif budget_claims[name]["state"] != "reported_within_cap":
-            comparison["decision"] = "withheld"
-            comparison["decision_reason"] = budget_claims[name]["reason"]
-        else:
-            comparison["decision_reason"] = None
+        comparison["decision"], comparison["decision_reason"] = resolve_final_decision(
+            cast(str, comparison["state"]),
+            cast(str | None, comparison["reason"]),
+            cast(str, comparison["statistical_decision"]),
+            source.primary.split,
+            cast(str, budget_claims[name]["state"]),
+            cast(str | None, budget_claims[name]["reason"]),
+        )
 
 
 def evaluate_three_arm_v2(  # noqa: C901, PLR0912, PLR0913

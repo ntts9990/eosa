@@ -16,6 +16,24 @@ from eosa.instrument.evidence.statistics_cluster_paired import (
 NOMINAL_ALPHA = 0.05
 
 
+def resolve_final_decision(
+    state: str,
+    reason: str | None,
+    statistical_decision: str,
+    split: str,
+    budget_state: str,
+    budget_reason: str | None,
+) -> tuple[str, str | None]:
+    """Apply one decision table to emitted and independently read reports."""
+    if state != "measured":
+        return "withheld", reason
+    if split != "confirm":
+        return "exploratory", "exploratory_split"
+    if budget_state != "reported_within_cap":
+        return "withheld", budget_reason
+    return statistical_decision, None
+
+
 def _comparison(
     groups: CaseGroups, policy: ClusterPolicy, minimum_difference: float, *, simultaneous: bool
 ) -> dict[str, object]:
