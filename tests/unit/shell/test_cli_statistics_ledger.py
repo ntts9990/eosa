@@ -15,6 +15,7 @@ import pytest
 from _repo_paths import repo_root
 from eosa_core.canonical import content_digest
 from jsonschema import Draft202012Validator
+from test_cli_statistics_design import report_from_ledger
 
 from eosa.cli.evidence import EvidenceError
 from eosa.cli.local_json import validate
@@ -772,6 +773,21 @@ def test_ledger_records_reliability_next_to_paired_results(run: Runner, tmp_path
     )
     assert row["values"]["repeats"] == EXAMPLE_REPEATS
     assert row["values"]["negative_components"] == []
+
+
+def test_report_shows_recorded_reliability(
+    run: Runner, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    reliability = _reliability_result(run, tmp_path)
+    ledger_path = _ledger(run, tmp_path, _reliability_declaration(tmp_path), [reliability])
+    synthesis, text = report_from_ledger(ledger_path, capsys)
+    values = next(row for row in synthesis["methods"] if row["rule"] == RELIABILITY)["values"]
+    line = next(line for line in text.splitlines() if RELIABILITY + ": relative" in line)
+    assert f"relative reliability {values['relative']}, " in line
+    assert f"absolute reliability {values['absolute']} " in line
+    assert "for 3 decision repeats" in line
+    assert "12 cases with 3 repeats per case" in line
+    assert "input_is_operator_claim" in text
 
 
 def test_reliability_without_a_result_stays_not_measured(run: Runner, tmp_path: Path) -> None:

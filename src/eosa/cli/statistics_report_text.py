@@ -7,6 +7,8 @@ from html import escape
 from json import dumps
 from typing import cast
 
+from eosa_core.canonical import content_digest
+
 from eosa.cli.statistics_summary import FINDING_TEXT, REASON_TEXT
 from eosa.instrument.evidence.statistics_cost import ARMS, ENDPOINTS
 from eosa.instrument.evidence.statistics_cost import RULE as COST_RULE
@@ -17,8 +19,17 @@ from eosa.instrument.evidence.statistics_report_binding import (
     object_at,
     rows_at,
 )
-from eosa.instrument.evidence.statistics_selection import CLUSTER_RULE, STRATUM_RATE_RULE
-from eosa.instrument.evidence.statistics_synthesis import BOUNDS_RULE, PAIRED_RULE, RARE_RULE
+from eosa.instrument.evidence.statistics_selection import (
+    CLUSTER_RULE,
+    JUDGE_VALIDITY_RULE,
+    STRATUM_RATE_RULE,
+)
+from eosa.instrument.evidence.statistics_synthesis import (
+    BOUNDS_RULE,
+    PAIRED_RULE,
+    RARE_RULE,
+    RELIABILITY_RULE,
+)
 
 SECTIONS = (
     "0 머리표 〔참조〕",
@@ -37,6 +48,8 @@ SECTIONS = (
 )
 NOT_MEASURED = "Not measured."
 PAIR_METHODS = (PAIRED_RULE, CLUSTER_RULE)
+UNCALIBRATED_INTERVAL = "interval_coverage_not_established_for_design"
+START_CLOCK = "start_to_endpoint"
 GOAL_WORDING = {
     "compare_versions": (
         "The candidate is worse than the registered paired difference threshold.",
@@ -140,15 +153,18 @@ def _method(method: Document, ledger: Document) -> list[str]:
         return [f"{rule}: {NOT_MEASURED}"]
     facts = object_at(values)
     if rule in PAIR_METHODS:
-        source = _method_result(ledger, rule)
-        counts = object_at(object_at(source.get("result", {})).get("counts", {}))
+        source = object_at(_method_result(ledger, rule).get("result", {}))
+        counts = object_at(source.get("counts", {}))
         measured = facts.get("interval_low") is not None and facts.get("interval_high") is not None
         population = (
             f"{_number(counts.get('complete_cases'))}/"
             f"{_number(counts.get('planned_cases'))} planned cases"
         )
+        caveat = f"Interval coverage is not established ({UNCALIBRATED_INTERVAL})."
+        uncalibrated = measured and UNCALIBRATED_INTERVAL in _limitations(source)
         return [
             f"{rule}: " + (_paired(facts) if measured else NOT_MEASURED),
+            *([caveat] if uncalibrated else []),
             f"Complete-case paired analysis: {population}."
             if measured
             else f"Observed complete pairs: {population}. Effect analysis: {NOT_MEASURED}",
@@ -160,7 +176,7 @@ def _method(method: Document, ledger: Document) -> list[str]:
         ]
     if rule in (RARE_RULE, STRATUM_RATE_RULE):
         return _violation(facts, _method_result(ledger, rule))
-    return []
+    return _judge(rule, facts, _method_result(ledger, rule))
 
 
 def _method_result(ledger: Document, rule: object) -> Document:
@@ -168,6 +184,44 @@ def _method_result(ledger: Document, rule: object) -> Document:
         if row["rule"] == rule and row["result"] is not None:
             return object_at(row["result"])
     return {}
+
+
+def _limitations(result: Document) -> list[str]:
+    return cast(list[str], result.get("limitations", []))
+
+
+def _judge(rule: object, values: Document, result: Document) -> list[str]:
+    """Project the measurements of the judge. Section 6 projects a cost and time result."""
+    if rule == RELIABILITY_RULE:
+        negative = ", ".join(cast(list[str], values["negative_components"])) or "none"
+        return [
+            f"{rule}: relative reliability {_number(values['relative'])}, absolute reliability "
+            f"{_number(values['absolute'])} for {_number(values['decision_repeats'])} decision "
+            f"repeats. Measured on {_number(values['cases'])} cases with "
+            f"{_number(values['repeats'])} repeats per case.",
+            f"Variance components: case {_number(values['case_variance'])}, "
+            f"repeat {_number(values['repeat_variance'])}, "
+            f"residual {_number(values['residual_variance'])}. "
+            f"Negative components: {negative}.",
+        ]
+    if rule != JUDGE_VALIDITY_RULE:
+        return []
+    out: list[str] = []
+    for row in rows_at(result["strata"]):
+        arms = object_at(row["arms"])
+        for arm in ARMS:
+            block = object_at(arms[arm])
+            counts = object_at(block["counts"])
+            out.append(
+                f"{row['stratum']} {row['estimand']}, {arm}: {_number(counts['correct'])} correct, "
+                f"{_number(counts['incorrect'])} incorrect, {_number(counts['unavailable'])} "
+                f"unavailable of {_number(counts['planned'])} planned cases. "
+                f"Estimate: {_rate(block['estimate'])}."
+            )
+        out.append(
+            f"{row['stratum']} cases where both arms were wrong: {_number(row['both_wrong'])}."
+        )
+    return out
 
 
 def _violation(values: Document, result: Document) -> list[str]:
@@ -246,11 +300,17 @@ def _flows(declaration: Document, pair: Artifact | None) -> tuple[list[str], lis
     return flow, health
 
 
-def _cost(ledger: Document) -> list[str]:
+def _cost(ledger: Document, labels: Mapping[str, str]) -> list[str]:
     result = _method_result(ledger, COST_RULE)
     if not result:
         return []
     out: list[str] = []
+    origin = "start"
+    scope = object_at(result["design"])["clock_scope"]
+    if scope != START_CLOCK:
+        # The scope name is operator text, so shared output identifies it by digest.
+        origin = "recorded clock"
+        out.append(_identity("Recorded clock scope", content_digest(scope), labels))
     arms = object_at(result["arms"])
     for arm in ARMS:
         if arm not in arms:
@@ -261,7 +321,7 @@ def _cost(ledger: Document) -> list[str]:
             report = object_at(endpoints[endpoint])
             time = object_at(report["reached_elapsed_ms"])
             out.append(
-                f"{arm} start to {endpoint}: reached-only median "
+                f"{arm} {origin} to {endpoint}: reached-only median "
                 f"{_number(time['median'])} ms for {_number(time['recorded'])}/"
                 f"{_number(block['planned_runs'])} planned runs."
             )
@@ -356,6 +416,18 @@ def _evidence(
     return lines
 
 
+def _method_limits(ledgers: Sequence[Artifact]) -> list[str]:
+    """List the limitations that each recorded method result states about itself."""
+    lines: dict[str, None] = {}
+    for item in ledgers:
+        for entry in rows_at(item.document["entries"]):
+            if entry["result"] is not None:
+                result = object_at(entry["result"])
+                stated = [*_limitations(result), *_limitations(object_at(result.get("result", {})))]
+                lines[f"{entry['rule']}: " + ", ".join(dict.fromkeys(stated))] = None
+    return list(lines)
+
+
 def _limits(
     synthesis: Document, selection: Document, ledger: Document, pair: Artifact | None
 ) -> list[str]:
@@ -411,10 +483,10 @@ def _section_lines(
         flow,
         [*_analysis(result, main, ledgers), *_primary_transitions(main, pair)],
         [],
-        _cost(main),
+        _cost(main, labels),
         health,
         _refusals(result, main),
-        _limits(result, selection.document, main, pair),
+        [*_limits(result, selection.document, main, pair), *_method_limits(ledgers)],
         ["eosa displays the stored selection and synthesis."],
         [
             f"human_review: {result['human_review']}.",

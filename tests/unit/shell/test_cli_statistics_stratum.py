@@ -6,19 +6,23 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from test_cli_statistics_design import declaration_document, paired_document
+from test_cli_statistics_design import (
+    declaration_document,
+    paired_document,
+    report_from_ledger,
+)
 
 from eosa.cli.main import main
-
-
-def _write(path: Path, document: object) -> str:
-    path.write_text(json.dumps(document))
 from eosa.instrument.evidence.statistics_selection import parse_declaration
 from eosa.instrument.evidence.statistics_synthesis import (
     StatisticsLedgerError,
     SuppliedResult,
     build_ledger,
 )
+
+
+def _write(path: Path, document: object) -> str:
+    path.write_text(json.dumps(document))
     return str(path)
 
 
@@ -141,6 +145,20 @@ def test_two_stratum_results_share_one_v2_ledger(
     summary = capsys.readouterr().out
     assert "both wrong 1" in summary
     assert "Clusters with a violation" in summary
+
+    _, text = report_from_ledger(ledger_file, capsys)
+    for expected in (
+        "known_good specificity, baseline: 0 correct, 2 incorrect, 0 unavailable of 2 planned "
+        "cases. Estimate: 0.000000%.",
+        "known_good specificity, candidate: 2 correct, 0 incorrect, 0 unavailable of 2 planned "
+        "cases. Estimate: 100.000000%.",
+        "known_bad sensitivity, candidate: 0 correct, 1 incorrect, 0 unavailable of 1 planned "
+        "cases. Estimate: 0.000000%.",
+        "known_bad cases where both arms were wrong: 1.",
+        "known_labels_operator_declared",
+        "label_representativeness_not_verified",
+    ):
+        assert expected in text
 
     rare["case_groups"]["file_sha256"] = "sha256:" + "0" * 64
     _write(Path(rare_file), rare)

@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from eosa_core.canonical import content_digest
 from test_cli_statistics_design import report_from_ledger
 
 from eosa.cli.main import main
@@ -268,3 +269,33 @@ def test_touch_cap_is_evaluated_when_endpoint_outcomes_are_missing(  # noqa: PLR
         "reject" if finding == "harm_established" else "needs_human_review"
     )
     assert "Not measured. Reason: all_endpoint_outcomes_missing." in text
+
+
+def test_report_does_not_relabel_another_clock_scope(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    scope = "queued_to_endpoint"
+    data = _inventory()
+    data["clock_scope"] = scope
+    for row in data["runs"]:
+        row["clock_scope"] = scope
+    source = _declaration()
+    source["measurement"]["clock_scope"] = scope
+    result = _run("statistics-cost", ["--input", _write(tmp_path / "in.json", data)], capsys)
+    ledger = _run("statistics-ledger", [
+        "--declaration", _write(tmp_path / "declaration.json", source),
+        "--result", _write(tmp_path / "result.json", result),
+    ], capsys)
+    ledger_file = _write(tmp_path / "ledger.json", ledger)
+    _, shared = report_from_ledger(ledger_file, capsys)
+    assert "start to completion" not in shared
+    assert "candidate recorded clock to completion: reached-only median 20 ms" in shared
+    assert "candidate recorded clock to acceptance: reached-only median 30 ms" in shared
+    assert f"Recorded clock scope: {content_digest(scope)}" in shared
+    assert scope not in shared
+
+    labels = _write(tmp_path / "labels.json", {content_digest(scope): "queue entry to endpoint"})
+    _, local = report_from_ledger(
+        ledger_file, capsys, render_options=("--local", "--labels", labels)
+    )
+    assert "(queue entry to endpoint)" in local

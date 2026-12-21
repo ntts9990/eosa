@@ -159,6 +159,13 @@ def test_grouped_cli_policy_result_and_ledger_share_identity(
     assert cli(["statistics-ledger", "--ledger", str(ledger_file), "--view", "summary"]) == 0
     assert "Grouped bootstrap interval" in capsys.readouterr().out
 
+    _, text = report_from_ledger(ledger_file, capsys)
+    interval_line, coverage_line = text.split("compare_versions.paired_cluster.v1: ")[1].split(
+        "\n"
+    )[:2]
+    assert "-100.000000%, 100.000000%" in interval_line and "Nominal level: 95" in interval_line
+    assert "interval_coverage_not_established_for_design" in coverage_line
+
 
 def paired_document() -> dict[str, object]:
     return {
