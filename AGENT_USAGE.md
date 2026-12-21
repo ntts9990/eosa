@@ -1506,6 +1506,46 @@ The command reports a separate upper limit with missing opportunities counted as
 violations. It keeps the planned denominator. The example policy is synthetic;
 review the event polarity and case independence for a real source.
 
+### External declared paired runs
+
+Use the external profile with a complete paired v1 and trajectory v1 exchange
+and a Goppi executable that supports external `run verify-paired`:
+
+```sh
+eosa statistics-paired --external --exchange /physical/path/to/external-export \
+  --stage held_out --split confirm --policy /path/to/reviewed-common-policy.json \
+  --goppi-executable /path/to/installed/goppi --json > external-report.json
+eosa statistics-ledger --external-report external-report.json --view summary
+```
+
+The `eosa.statistics_paired_external_report.v1` binds the external verifier's
+response to all seven captured files. The statistic uses repeat zero. All
+trajectory units are unsupported and external execution is unobserved by
+Goppi. The verifier profile describes the configured method. The grading
+counts classify each planned slot as transcribed, recomputed, or unevaluated.
+A fixed-condition exclusion can make a recorded grade unavailable to the
+statistic. Transcription scope is `none` at zero transcribed slots, `all` when
+every planned slot has a transcribed grade, and `partial` between those counts.
+The report keeps slot history in source order and omits
+source slot identifiers. Each entry records whether a reservation exists, the
+reservation count and limit, the terminal state, and the outcome origin. A
+slot marked `not_started` had no reservation in the supplied record. The
+reservation count gives no evidence of external starts or reruns. The exchange
+keeps a missing result's original reason even when the reservation history
+distinguishes why the slot was unavailable. This profile uses the seven
+exchange files. Goppi's separate common-input export carries its own history
+and manifest.
+
+Fixed-condition mismatches and pairs with both outcomes
+wrong have separate counts. The `confirm` selection is the producer's split
+label. The report leaves confirmation unestablished and preregistration
+unverified, and requires human review. Leave any unsupported statistical
+assumption unasserted to keep inference at `not_measured`.
+
+`statistics-ledger --external-report FILE --json` records the report and its raw
+file identity in `eosa.statistics_paired_external_ledger.v1` as a source claim.
+The external ledger is for advisory accounting of a single paired report.
+
 ## Inspect an external common result
 
 To screen a local common-result file against this installation's contract and

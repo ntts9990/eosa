@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 from typing import Final, cast
 
 from eosa.instrument.evidence.case_repeat_reliability import (
@@ -16,6 +17,12 @@ from eosa.instrument.evidence.statistics_cluster_paired import (
     POLICY_SCHEMA as CLUSTER_POLICY_SCHEMA,
 )
 from eosa.instrument.evidence.statistics_cost import RULE as COST_RULE
+from eosa.instrument.evidence.statistics_external_paired import (
+    LEDGER_SCHEMA as EXTERNAL_LEDGER_SCHEMA,
+)
+from eosa.instrument.evidence.statistics_external_paired import (
+    REPORT_SCHEMA as EXTERNAL_REPORT_SCHEMA,
+)
 from eosa.instrument.evidence.statistics_selection import (
     CLUSTER_REPORT_SCHEMA,
     CLUSTER_RULE,
@@ -91,6 +98,37 @@ def _range(low: object, high: object) -> str:
     return f"[{_percent(low)}, {_percent(high)}]"
 
 
+def _render_external(report: dict[str, object]) -> str:
+    source = _object(report["source"])
+    conditions = _object(report["conditions"])
+    grading = _object(report["grading"])
+    slots = _rows(report["slot_history"])
+    states = Counter(slot["terminal_state"] for slot in slots)
+    reserved = sum(slot["reserved"] is True for slot in slots)
+    reservations = sum(cast(int, slot["reservation_count"]) for slot in slots)
+    outcome = (
+        "Declared verifier: Goppi exact-match."
+        if source["declared_outcome_origin"] == "goppi_verifier_recomputed"
+        else "Declared verifier: operator-supplied JSON."
+    )
+    return "\n".join([
+        f"Unsupported trajectory units: {source['unsupported_units']}/{source['row_count']}.",
+        f"Execution unobserved by Goppi. {outcome}",
+        f"Transcription: {grading['transcription_scope']}. "
+        f"Transcribed judgment slots: {grading['transcribed_slots']}/{grading['planned_slots']}. "
+        f"Recomputed: {grading['recomputed_slots']}. "
+        f"Unevaluated: {grading['not_evaluated_slots']}.",
+        f"Recorded reservations: {reservations} across {reserved} slots. "
+        f"Declared infrastructure retry limit per slot: {source['max_infra_retries']}.",
+        f"Unreserved slots: {states['not_started']}. "
+        f"Reserved without an attachment: {states['abandoned'] + states['abandoned_retry_limit']}. "
+        f"Of those, reservation limit reached: {states['abandoned_retry_limit']}.",
+        f"Reported fixed-condition mismatches: {conditions['reported_mismatch_cases']}. "
+        f"Excluded cases: {conditions['excluded_mismatch_cases']}.",
+        "Preregistration unverified. Confirmation unestablished.",
+    ])
+
+
 def render_paired(report: dict[str, object]) -> str:
     if report["schema"] == CLUSTER_REPORT_SCHEMA:
         result = _object(report["result"])
@@ -128,6 +166,8 @@ def render_paired(report: dict[str, object]) -> str:
         f"Complete pairs: {counts['complete_cases']}/{counts['planned_cases']}. "
         f"Fail to pass: {transitions['fail_pass']}. Pass to fail: {transitions['pass_fail']}.",
     ]
+    if report["schema"] == EXTERNAL_REPORT_SCHEMA:
+        lines.extend([f"Both wrong: {transitions['fail_fail']}.", _render_external(report)])
     if result["test"] is None:
         lines.append(f"Reason: {result['reason']}")
     else:
@@ -292,6 +332,11 @@ def _render_synthesis(report: dict[str, object]) -> str:
 
 
 def render_ledger(report: dict[str, object]) -> str:
+    if report["schema"] == EXTERNAL_LEDGER_SCHEMA:
+        return (
+            "External paired ledger (recorded source claim)\n"
+            + render_paired(_object(report["report"]))
+        )
     if report["schema"] in (
         LEDGER_SCHEMA, MC_LEDGER_SCHEMA, DESIGN_LEDGER_SCHEMA, COST_LEDGER_SCHEMA,
         CHECKLIST_LEDGER_SCHEMA,

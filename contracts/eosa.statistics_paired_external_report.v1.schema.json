@@ -1,0 +1,742 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eosa:contract:eosa.statistics_paired_external_report.v1",
+  "title": "eosa.statistics_paired_external_report.v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "source",
+    "policy",
+    "grading",
+    "slot_history",
+    "conditions",
+    "confirmation",
+    "preregistration",
+    "limitations",
+    "result"
+  ],
+  "properties": {
+    "schema": {
+      "const": "eosa.statistics_paired_external_report.v1"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "verifier_response_schema",
+        "verified",
+        "format_scope",
+        "row_count",
+        "unsupported_units",
+        "declared_outcome_origin",
+        "verifier_profile",
+        "external_judgment_transcribed",
+        "max_infra_retries",
+        "paired_manifest_digest",
+        "trajectory_manifest_digest",
+        "file_sha256",
+        "integrity_scope",
+        "authenticity",
+        "native_capture",
+        "span_observed",
+        "retained_trace_observed",
+        "execution_observed_by_goppi",
+        "declaration_precedes_external_execution",
+        "independent_provenance_established"
+      ],
+      "properties": {
+        "kind": {
+          "const": "verified_goppi_external_exchange"
+        },
+        "verifier_response_schema": {
+          "const": "goppi.external_paired_verification.v1"
+        },
+        "verified": {
+          "const": true
+        },
+        "format_scope": {
+          "const": "external_declared_paired_run"
+        },
+        "row_count": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 80
+        },
+        "unsupported_units": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 80
+        },
+        "declared_outcome_origin": {
+          "enum": [
+            "goppi_verifier_recomputed",
+            "external_judgment_transcribed"
+          ]
+        },
+        "verifier_profile": {
+          "enum": [
+            "goppi_exact_match_v1",
+            "operator_json_stdio_v1"
+          ]
+        },
+        "external_judgment_transcribed": {
+          "type": "boolean"
+        },
+        "max_infra_retries": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "paired_manifest_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "trajectory_manifest_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "file_sha256": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "paired",
+            "trajectory"
+          ],
+          "properties": {
+            "paired": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "rows.jsonl",
+                "execution.json",
+                "schema.json",
+                "manifest.json"
+              ],
+              "properties": {
+                "rows.jsonl": {
+                  "type": "string",
+                  "pattern": "^sha256:[0-9a-f]{64}$"
+                },
+                "execution.json": {
+                  "type": "string",
+                  "pattern": "^sha256:[0-9a-f]{64}$"
+                },
+                "schema.json": {
+                  "type": "string",
+                  "pattern": "^sha256:[0-9a-f]{64}$"
+                },
+                "manifest.json": {
+                  "type": "string",
+                  "pattern": "^sha256:[0-9a-f]{64}$"
+                }
+              }
+            },
+            "trajectory": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "trajectory.json",
+                "schema.json",
+                "manifest.json"
+              ],
+              "properties": {
+                "trajectory.json": {
+                  "type": "string",
+                  "pattern": "^sha256:[0-9a-f]{64}$"
+                },
+                "schema.json": {
+                  "type": "string",
+                  "pattern": "^sha256:[0-9a-f]{64}$"
+                },
+                "manifest.json": {
+                  "type": "string",
+                  "pattern": "^sha256:[0-9a-f]{64}$"
+                }
+              }
+            }
+          }
+        },
+        "integrity_scope": {
+          "const": "self_consistent_content_closure"
+        },
+        "authenticity": {
+          "const": "content_digest_only"
+        },
+        "native_capture": {
+          "const": false
+        },
+        "span_observed": {
+          "const": false
+        },
+        "retained_trace_observed": {
+          "const": false
+        },
+        "execution_observed_by_goppi": {
+          "const": false
+        },
+        "declaration_precedes_external_execution": {
+          "const": "unverified"
+        },
+        "independent_provenance_established": {
+          "const": false
+        }
+      }
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file_sha256"
+      ],
+      "properties": {
+        "file_sha256": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      }
+    },
+    "grading": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "planned_slots",
+        "transcribed_slots",
+        "recomputed_slots",
+        "not_evaluated_slots",
+        "transcription_scope"
+      ],
+      "properties": {
+        "planned_slots": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 80
+        },
+        "transcribed_slots": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 80
+        },
+        "recomputed_slots": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 80
+        },
+        "not_evaluated_slots": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 80
+        },
+        "transcription_scope": {
+          "enum": [
+            "none",
+            "partial",
+            "all"
+          ]
+        }
+      }
+    },
+    "slot_history": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 80,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reserved",
+          "reservation_count",
+          "max_infra_retries",
+          "terminal_state",
+          "outcome_origin",
+          "result_status"
+        ],
+        "properties": {
+          "reserved": {
+            "type": "boolean"
+          },
+          "reservation_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "max_infra_retries": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          },
+          "terminal_state": {
+            "enum": [
+              "not_started",
+              "abandoned",
+              "abandoned_retry_limit",
+              "graded_observed",
+              "graded_missing"
+            ]
+          },
+          "outcome_origin": {
+            "enum": [
+              "goppi_verifier_recomputed",
+              "external_judgment_transcribed",
+              "not_evaluated"
+            ]
+          },
+          "result_status": {
+            "enum": [
+              "observed",
+              "missing"
+            ]
+          }
+        }
+      }
+    },
+    "conditions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_mismatch_policy",
+        "reported_mismatch_cases",
+        "excluded_mismatch_cases",
+        "unassessed_cases",
+        "both_wrong_with_reported_mismatch"
+      ],
+      "properties": {
+        "source_mismatch_policy": {
+          "enum": [
+            "exclude",
+            "record"
+          ]
+        },
+        "reported_mismatch_cases": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 40
+        },
+        "excluded_mismatch_cases": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 40
+        },
+        "unassessed_cases": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 40
+        },
+        "both_wrong_with_reported_mismatch": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 40
+        }
+      }
+    },
+    "confirmation": {
+      "const": "not_established"
+    },
+    "preregistration": {
+      "const": "unverified"
+    },
+    "limitations": {
+      "const": [
+        "configured_verifier_identity_unverified",
+        "independent_provenance_unestablished",
+        "external_execution_unobserved",
+        "reservation_history_does_not_observe_execution",
+        "external_judgments_may_be_transcribed",
+        "all_trajectory_units_unsupported",
+        "independence_and_resampling_assertions_unverified",
+        "preregistration_unverified",
+        "statistical_result_advisory"
+      ]
+    },
+    "result": {
+      "$ref": "#/$defs/result"
+    }
+  },
+  "$defs": {
+    "result": {
+      "title": "goppi_eosa.paired_binary_common_result.v1",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "method",
+        "state",
+        "reason",
+        "stage",
+        "split",
+        "primary_repeat_index",
+        "counts",
+        "transitions",
+        "unavailable_by_reason",
+        "effect",
+        "direction",
+        "interval",
+        "test",
+        "human_review",
+        "merge_authorized",
+        "execution_authorized"
+      ],
+      "properties": {
+        "schema": {
+          "const": "goppi_eosa.paired_binary_common_result.v1"
+        },
+        "method": {
+          "const": "paired_case_mean_percentile_sign_flip.v1"
+        },
+        "state": {
+          "enum": [
+            "measured",
+            "not_measured"
+          ]
+        },
+        "reason": {
+          "enum": [
+            null,
+            "insufficient_cases",
+            "primary_unavailable",
+            "independent_units_unasserted",
+            "sign_flip_invariance_unasserted",
+            "fixed_sample_unasserted",
+            "pre_outcome_uniform_sampling_unasserted"
+          ]
+        },
+        "stage": {
+          "enum": [
+            "same_batch",
+            "held_in",
+            "held_out"
+          ]
+        },
+        "split": {
+          "enum": [
+            "explore",
+            "confirm"
+          ]
+        },
+        "primary_repeat_index": {
+          "const": 0
+        },
+        "counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "planned_cases",
+            "complete_cases",
+            "missing_cases",
+            "planned_slots",
+            "observed_zero_slots",
+            "observed_one_slots",
+            "endpoint_failure_slots",
+            "missing_slots",
+            "additional_repeat_slots_excluded"
+          ],
+          "properties": {
+            "planned_cases": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            },
+            "complete_cases": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            "missing_cases": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            "planned_slots": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 20000
+            },
+            "observed_zero_slots": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20000
+            },
+            "observed_one_slots": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20000
+            },
+            "endpoint_failure_slots": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20000
+            },
+            "missing_slots": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20000
+            },
+            "additional_repeat_slots_excluded": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        },
+        "transitions": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "fail_fail",
+            "fail_pass",
+            "pass_fail",
+            "pass_pass"
+          ],
+          "properties": {
+            "fail_fail": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            "fail_pass": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            "pass_fail": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            "pass_pass": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            }
+          }
+        },
+        "unavailable_by_reason": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source_status",
+              "reason",
+              "count"
+            ],
+            "properties": {
+              "source_status": {
+                "enum": [
+                  "missing",
+                  "endpoint_failure"
+                ]
+              },
+              "reason": {
+                "enum": [
+                  "infra",
+                  "verifier_infra",
+                  "exhausted_retries",
+                  "not_started",
+                  "verifier",
+                  "unknown",
+                  "abstained",
+                  "agent_timeout",
+                  "agent_budget",
+                  "agent_answer"
+                ]
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 20000
+              }
+            }
+          }
+        },
+        "effect": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            }
+          ]
+        },
+        "direction": {
+          "enum": [
+            null,
+            "positive",
+            "zero",
+            "negative"
+          ]
+        },
+        "interval": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "method",
+                "level",
+                "low",
+                "high",
+                "replicates"
+              ],
+              "properties": {
+                "method": {
+                  "const": "percentile_linear_v1"
+                },
+                "level": {
+                  "type": "number",
+                  "exclusiveMinimum": 0.5,
+                  "exclusiveMaximum": 1
+                },
+                "low": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1
+                },
+                "high": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1
+                },
+                "replicates": {
+                  "type": "integer",
+                  "minimum": 64,
+                  "maximum": 10000
+                }
+              }
+            }
+          ]
+        },
+        "test": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "method",
+                "alternative",
+                "mode",
+                "extreme",
+                "total",
+                "p_value",
+                "test_decision"
+              ],
+              "properties": {
+                "method": {
+                  "const": "sign_flip_abs_sum_v1"
+                },
+                "alternative": {
+                  "const": "two_sided"
+                },
+                "mode": {
+                  "enum": [
+                    "exact",
+                    "supplied_monte_carlo"
+                  ]
+                },
+                "extreme": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10000
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000
+                },
+                "p_value": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "test_decision": {
+                  "enum": [
+                    "reject_null",
+                    "retain_null"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "human_review": {
+          "const": "required"
+        },
+        "merge_authorized": {
+          "const": false
+        },
+        "execution_authorized": {
+          "const": false
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "measured"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "type": "null"
+              },
+              "effect": {
+                "type": "number"
+              },
+              "direction": {
+                "type": "string"
+              },
+              "interval": {
+                "type": "object"
+              },
+              "test": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "not_measured"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "type": "string"
+              },
+              "effect": {
+                "type": "null"
+              },
+              "direction": {
+                "type": "null"
+              },
+              "interval": {
+                "type": "null"
+              },
+              "test": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

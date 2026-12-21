@@ -27,6 +27,16 @@ from eosa.instrument.evidence.case_repeat_reliability import (
     evaluate_case_repeat,
 )
 from eosa.instrument.evidence.checklist_table import ChecklistError, checklist_binding
+from eosa.instrument.evidence.statistics_external_paired import (
+    LEDGER_SCHEMA as EXTERNAL_LEDGER_SCHEMA,
+)
+from eosa.instrument.evidence.statistics_external_paired import (
+    REPORT_SCHEMA as EXTERNAL_REPORT_SCHEMA,
+)
+from eosa.instrument.evidence.statistics_external_paired import (
+    ExternalPairedError,
+    check_external_report,
+)
 from eosa.instrument.evidence.statistics_report_binding import (
     Artifact,
     bind_report,
@@ -80,12 +90,17 @@ def configure(parser: argparse.ArgumentParser) -> None:
         "With --ledger, write the deterministic synthesis of that ledger; repeat --ledger "
         "once for each multiverse choice in the policy, in policy order. "
         "With --case-repeat, compute the case-by-repeat reliability result. "
+        "With --external-report, record one advisory external paired report. "
         "The conclusion is reject or needs_human_review; nothing is approved."
     )
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--declaration", type=Path, metavar="FILE")
     source.add_argument("--ledger", type=Path, action="append", metavar="FILE")
     source.add_argument("--case-repeat", type=Path, metavar="FILE")
+    source.add_argument(
+        "--external-report", type=Path, metavar="FILE",
+        help="Record one advisory external paired report as a source claim.",
+    )
     parser.add_argument("--result", type=Path, action="append", default=[], metavar="FILE")
     parser.add_argument("--policy", type=Path, metavar="FILE")
     parser.add_argument("--checklist", type=Path, metavar="FILE", help=(
@@ -268,6 +283,29 @@ def _case_repeat(args: argparse.Namespace) -> dict[str, object]:
         raise common_input_error(exc.code, "/input", code=code) from exc
 
 
+def _record_external(args: argparse.Namespace) -> dict[str, object]:
+    if args.result or args.policy is not None or args.checklist is not None:
+        raise usage_error()
+    location = "/external_report"
+    report, identity = decoded_object(
+        cast(Path, args.external_report), location=location, maximum=RESULT_MAX_BYTES,
+    )
+    validate(
+        packaged_validator(EXTERNAL_REPORT_SCHEMA),
+        report, EvidenceError, "INVALID_INPUT", location,
+    )
+    try:
+        check_external_report(report)
+    except ExternalPairedError as exc:
+        raise common_input_error(str(exc), location, code="INPUT_BINDING_MISMATCH") from exc
+    return {
+        "schema": EXTERNAL_LEDGER_SCHEMA,
+        "record_state": "recorded_source_claim",
+        "report_file_sha256": identity,
+        "report": report,
+    }
+
+
 def produce(args: argparse.Namespace) -> dict[str, object]:
     if ((args.report_ready or args.explain_refusals or args.pair_binary is not None)
          and args.ledger is None
@@ -277,6 +315,8 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
         return _assemble(args)
     if args.case_repeat is not None:
         return _case_repeat(args)
+    if args.external_report is not None:
+        return _record_external(args)
     return _synthesis(args)
 
 
@@ -288,6 +328,8 @@ def _output_schema(args: argparse.Namespace) -> OutputSchemas:
         )
     if args.case_repeat is not None:
         return CASE_REPEAT_RESULT_SCHEMA
+    if args.external_report is not None:
+        return EXTERNAL_LEDGER_SCHEMA
     return (SYNTHESIS_SCHEMA, SYNTHESIS_SCHEMA_V2, COST_SYNTHESIS_SCHEMA)
 
 
