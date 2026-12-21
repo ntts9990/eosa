@@ -24,6 +24,7 @@ from eosa.instrument.evidence.statistics_selection import (
 )
 from eosa.instrument.evidence.statistics_synthesis import (
     BOUNDS_RULE,
+    CHECKLIST_LEDGER_SCHEMA,
     COST_LEDGER_SCHEMA,
     DESIGN_LEDGER_SCHEMA,
     LEDGER_SCHEMA,
@@ -292,7 +293,8 @@ def _render_synthesis(report: dict[str, object]) -> str:
 
 def render_ledger(report: dict[str, object]) -> str:
     if report["schema"] in (
-        LEDGER_SCHEMA, MC_LEDGER_SCHEMA, DESIGN_LEDGER_SCHEMA, COST_LEDGER_SCHEMA
+        LEDGER_SCHEMA, MC_LEDGER_SCHEMA, DESIGN_LEDGER_SCHEMA, COST_LEDGER_SCHEMA,
+        CHECKLIST_LEDGER_SCHEMA,
     ):
         lines = ["Statistics ledger (recorded results are source claims)"]
         for entry in _rows(report["entries"]):

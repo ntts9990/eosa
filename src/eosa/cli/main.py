@@ -32,6 +32,7 @@ from eosa.cli import (
     pair_binary,
     prepare_event_policy,
     project_baseline,
+    project_checklist,
     record_baseline,
     record_cross_artifact,
     record_deepeval,
@@ -788,6 +789,26 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
         v2_only=True,
     ),
     CommandDescriptor(
+        "project-checklist",
+        "Project a declared run-by-item checklist table.",
+        project_checklist.configure,
+        (
+            profile(
+                "projection", ("input",), ("checklist_table.v1",), ("checklist_projection.v1",)
+            ),
+            profile("paired", ("input", "view"), ("checklist_table.v1",),
+                    ("goppi_eosa.paired_binary_common_input.v1",)),
+            profile("groups", ("input", "view"), ("checklist_table.v1",),
+                    ("statistics_case_groups.v1",)),
+            profile("inventory", ("input", "view"), ("checklist_table.v1",),
+                    ("binary_run_inventory.v1",)),
+            profile("evidence", ("input", "view", "unit_id"), ("checklist_table.v1",),
+                    ("evidence_result.v1",)),
+        ),
+        _standalone(project_checklist.main),
+        v2_only=True,
+    ),
+    CommandDescriptor(
         "statistics-cost",
         "Summarize run cost and completion and acceptance timing.",
         statistics_cost.configure,
@@ -887,6 +908,16 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 "assemble-cost-time", ("declaration", "result"),
                 ("statistics_selection_input.v3", statistics_cost.RESULT_SCHEMA),
                 ("statistics_ledger.v4",), v2_only=True,
+            ),
+            profile(
+                "assemble-checklist", ("declaration", "checklist"),
+                ("statistics_selection_input.v2", "checklist_table.v1"),
+                ("statistics_ledger.v5",), v2_only=True,
+            ),
+            profile(
+                "synthesize-checklist", ("ledger", "checklist"),
+                ("statistics_ledger.v5", "checklist_table.v1", "statistics_synthesis_policy.v1"),
+                ("statistics_synthesis.v2",), v2_only=True,
             ),
             profile(
                 "synthesize-cost-time", ("ledger", "policy"),

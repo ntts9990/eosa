@@ -34,6 +34,7 @@ LEDGER_SCHEMA: Final = "statistics_ledger.v1"
 MC_LEDGER_SCHEMA: Final = "statistics_ledger.v2"
 DESIGN_LEDGER_SCHEMA: Final = "statistics_ledger.v3"
 COST_LEDGER_SCHEMA: Final = "statistics_ledger.v4"
+CHECKLIST_LEDGER_SCHEMA: Final = "statistics_ledger.v5"
 SYNTHESIS_SCHEMA: Final = "statistics_synthesis.v1"
 SYNTHESIS_SCHEMA_V2: Final = "statistics_synthesis.v2"
 COST_SYNTHESIS_SCHEMA: Final = "statistics_synthesis.v3"
@@ -473,6 +474,52 @@ def _check_bindings(by_rule: Mapping[str, SuppliedResult], declaration: Declarat
     return identities
 
 
+def _check_checklist_binding(
+    binding: Mapping[str, object],
+    declaration: Declaration,
+    supplied: Mapping[str, SuppliedResult],
+) -> str:
+    counts = _mapping(binding["counts"])
+    strata = tuple(
+        (row["stratum"], row["planned_cases"])
+        for row in map(_mapping, _sequence(counts["strata"]))
+    )
+    if (
+        declaration.measurement != "binary"
+        or not declaration.planned_inventory
+        or declaration.unit_of_analysis != "case"
+        or declaration.dependence != "clustered"
+        or declaration.pairing != "paired_by_case"
+        or declaration.arms != 2  # noqa: PLR2004
+        or declaration.cluster_unit != binding["cluster_unit"]
+        or declaration.clusters != counts["clusters"]
+        or declaration.planned_cases != counts["planned_cases"]
+        or declaration.complete_cases != counts["complete_cases"]
+        or declaration.unavailable_slots != counts["unavailable_slots"]
+        or declaration.strata_declared != bool(strata)
+        or (declaration.strata and declaration.strata != strata)
+    ):
+        raise StatisticsLedgerError("CHECKLIST_DECLARATION_MISMATCH", binding=True)
+    identity = cast(str, binding["paired_input_identity"])
+    for rule_id, result in supplied.items():
+        if rule_id not in PAIRED_INPUT_RULES:
+            raise StatisticsLedgerError("CHECKLIST_RESULT_SOURCE_MISMATCH", binding=True)
+        document = result.document
+        source = _mapping(document["source"])
+        actual_identity, selection, _ = _result_binding(RULE_BY_ID[rule_id], document)
+        if (
+            source["identity_scope"] != "input_file_bytes"
+            or actual_identity != identity
+            or selection != binding["selection"]
+        ):
+            raise StatisticsLedgerError("CHECKLIST_RESULT_SOURCE_MISMATCH", binding=True)
+        if rule_id in GROUP_BOUND_RULES and (
+            _mapping(document["case_groups"])["file_sha256"] != binding["groups_file_sha256"]
+        ):
+            raise StatisticsLedgerError("CHECKLIST_GROUPS_IDENTITY_MISMATCH", binding=True)
+    return identity
+
+
 def _randomness(rule: Rule, document: Mapping[str, object] | None) -> dict[str, object]:
     kind = RANDOMNESS[rule.rule]
     if (
@@ -520,6 +567,8 @@ def build_ledger(
     declaration: Declaration,
     declaration_identity: str,
     results: Sequence[SuppliedResult],
+    *,
+    checklist: Mapping[str, object] | None = None,
 ) -> dict[str, object]:
     """Bind each supplied result to one selected rule and one shared input."""
     selection = select_methods(declaration, declaration_identity)
@@ -528,13 +577,16 @@ def build_ledger(
     identities = _check_bindings(by_rule, declaration)
     entries = [_entry(rule, by_rule.get(rule.rule)) for rule in selected]
     ledger_schema = LEDGER_SCHEMA
-    if declaration.clock_scope is not None:
+    if checklist is not None:
+        ledger_schema = CHECKLIST_LEDGER_SCHEMA
+        identities = {_check_checklist_binding(checklist, declaration, by_rule)}
+    elif declaration.clock_scope is not None:
         ledger_schema = COST_LEDGER_SCHEMA
     elif declaration.dependence is not None:
         ledger_schema = DESIGN_LEDGER_SCHEMA
     elif any(entry["result_schema"] == MC_REPORT_SCHEMA for entry in entries):
         ledger_schema = MC_LEDGER_SCHEMA
-    return {
+    ledger: dict[str, object] = {
         "schema": ledger_schema,
         "declaration": {"identity": declaration_identity, "document": dict(declaration_document)},
         "selection": selection,
@@ -546,6 +598,9 @@ def build_ledger(
         "limitations": list(LEDGER_LIMITATIONS) if declaration.dependence is None
         else [*LEDGER_LIMITATIONS, "registration_time_not_verified"],
     }
+    if checklist is not None:
+        ledger["checklist_binding"] = dict(checklist)
+    return ledger
 
 
 def _checked_entry(
@@ -598,6 +653,10 @@ def check_ledger(ledger: Mapping[str, object], declaration: Declaration) -> None
         if (result := _checked_entry(entry, rule)) is not None
     }
     identities = _check_bindings(supplied, declaration)
+    if ledger["schema"] == CHECKLIST_LEDGER_SCHEMA:
+        identities = {
+            _check_checklist_binding(_mapping(ledger["checklist_binding"]), declaration, supplied)
+        }
     expected_identity = next(iter(identities)) if len(identities) == 1 else None
     if len(identities) > 1 or ledger["input_identity"] != expected_identity:
         raise StatisticsLedgerError("RESULT_INPUT_IDENTITY_MISMATCH", binding=True)
@@ -997,7 +1056,9 @@ def _multiplicity(
 
 def _check_choices(ledgers: Sequence[tuple[Mapping[str, object], str]], choices: int) -> None:
     design_ledgers = {
-        item["schema"] if item["schema"] in (DESIGN_LEDGER_SCHEMA, COST_LEDGER_SCHEMA) else None
+        item["schema"]
+        if item["schema"] in (DESIGN_LEDGER_SCHEMA, COST_LEDGER_SCHEMA, CHECKLIST_LEDGER_SCHEMA)
+        else None
         for item, _ in ledgers
     }
     if len(ledgers) != choices or len(design_ledgers) != 1:
@@ -1082,7 +1143,8 @@ def synthesize_choices(
         }
     return {
         "schema": COST_SYNTHESIS_SCHEMA if ledger_schema == COST_LEDGER_SCHEMA else
-        SYNTHESIS_SCHEMA_V2 if ledger_schema == DESIGN_LEDGER_SCHEMA else SYNTHESIS_SCHEMA,
+        SYNTHESIS_SCHEMA_V2 if ledger_schema in (DESIGN_LEDGER_SCHEMA, CHECKLIST_LEDGER_SCHEMA)
+        else SYNTHESIS_SCHEMA,
         "ledger": {
             "identity": primary_identity,
             "input_identity": primary_ledger["input_identity"],
