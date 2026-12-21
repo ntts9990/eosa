@@ -94,11 +94,18 @@ Then eosa does these checks. A failed check is an `INPUT_BINDING_MISMATCH` error
 
 These checks find changes that make the ledger inconsistent. They do not authenticate the ledger.
 
-If eosa refuses an older ledger with `DECISION_TABLE_MISMATCH`, do these steps:
+If eosa refuses an older ledger, do these steps:
 
 1. Keep the original ledger file and its SHA-256. Do not overwrite the file.
-2. Make the ledger again from the same declaration and results. Write it to a new path.
-3. Review the selection and the conclusion again. A changed decision table can select or refuse different methods, so the earlier conclusion does not carry over.
+2. Make the ledger again and write it to a new path. Use the reason of the refusal:
+
+   | Reason | Cause | How to make the ledger again |
+   | --- | --- | --- |
+   | `DECISION_TABLE_MISMATCH` | The decision table changed. | Use the same declaration and results. |
+   | `SCHEMA_VALIDATION_FAILED` | A result in the ledger was made under an older contract. The old result file is refused with the same reason. | Produce each refused result again with the current command. Use its original input, groups, and policy files, and write the result to a new path. Then use the same declaration, the new results, and the results that are still accepted. |
+
+   For a ledger that binds a checklist, give the same `--checklist` file when you make the ledger and when you read it.
+3. Review the selection and the conclusion again. A changed decision table can select or refuse different methods, and a new result can hold other values or limits, so the earlier conclusion does not carry over.
 
 ## Synthesis policy
 
