@@ -211,6 +211,11 @@ uv run --frozen eosa render-report --selection "$work/selection.json" \
 - 신뢰할 수 있는 곳에서 별도로 보관한 종합 파일 digest가 있으면
   `--synthesis-sha256 sha256:<64 hex>`으로 고정한다. 이전 방식으로 생성한 종합에는 이 값이
   필요하며, 별도 짝 결과를 연결하려면 `--report-ready`로 새로 생성한다.
+  종합 파일이 다른 유효한 종합으로 바뀐 경우는 이 값을 전달할 때만 거부한다.
+- 허용 위반 건수를 올리면 같은 원장에서도 `reject`가 `needs_human_review`로
+  바뀔 수 있다. 정책을 바꾸기 전에 이전 정책 파일과 종합 파일, 각각의 SHA-256을
+  보관한다. 정책 변경은 새 판으로 다루고, 새 경로에 종합을 만들어 변경 내용과
+  이유를 2절에 적는다.
 
 종합에 포함된 거부 설명을 JSON으로 쓰려면 `--explain-refusals`을 사용한다.
 `--report-ready`도 같은 `refusal_details`를 포함한다. 조건마다 실패 코드와

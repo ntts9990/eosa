@@ -94,6 +94,12 @@ Then eosa does these checks. A failed check is an `INPUT_BINDING_MISMATCH` error
 
 These checks find changes that make the ledger inconsistent. They do not authenticate the ledger.
 
+If eosa refuses an older ledger with `DECISION_TABLE_MISMATCH`, do these steps:
+
+1. Keep the original ledger file and its SHA-256. Do not overwrite the file.
+2. Make the ledger again from the same declaration and results. Write it to a new path.
+3. Review the selection and the conclusion again. A changed decision table can select or refuse different methods, so the earlier conclusion does not carry over.
+
 ## Synthesis policy
 
 | Field | Value | Harm criterion |
@@ -110,6 +116,10 @@ The policy can also have these optional fields. Register them before results exi
 
 A choice ID has 1 to 32 characters: a lowercase letter, then lowercase letters, digits, or `_`.
 Without a `multiverse` block, the one ledger is the choice `primary`.
+
+A policy change can change the conclusion for the same ledger. For example, a higher `max_violations` can turn `reject` into `needs_human_review`.
+Before you change a policy, keep the earlier policy file, the earlier synthesis file, and the SHA-256 of each file.
+Treat the changed policy as a new edition: write its synthesis to a new path and state what changed and why. The synthesis records the policy hash in `policy.file_sha256`, but it does not compare that hash with an earlier policy.
 
 The effect direction is candidate minus baseline. A negative effect means that the candidate passes fewer cases.
 
