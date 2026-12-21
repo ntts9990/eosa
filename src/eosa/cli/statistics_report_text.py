@@ -96,12 +96,22 @@ def _tokens(value: object, wording: Mapping[str, str]) -> str:
     return ". ".join(f"{wording[code]} ({code})" for code in cast(list[str], value))
 
 
-def _finding(goal: Document) -> str:
+def _cost_wording(policy: Document) -> tuple[str, str]:
+    """Name the one registered cap. The general text covers a policy with both caps."""
+    caps = object_at(policy.get("cost_time") or {})
+    names = {"max_median_elapsed_ms": "elapsed time", "max_human_touches": "human touch"}
+    registered = [name for key, name in names.items() if caps.get(key) is not None]
+    if len(registered) != 1:
+        return GOAL_WORDING["cost_time"]
+    subject = f"The {registered[0]} interval"
+    return f"{subject} exceeds its registered limit.", f"{subject} meets its registered limit."
+
+
+def _finding(goal: Document, policy: Document) -> str:
     code = cast(str, goal["finding"])
     name = cast(str, goal["goal"])
     criterion = cast(str | None, goal["criterion"])
-    kind = "cost_time" if criterion == "cost_time" else name
-    table = GOAL_WORDING.get(kind)
+    table = _cost_wording(policy) if criterion == "cost_time" else GOAL_WORDING.get(name)
     statement = FINDING_TEXT[code].capitalize() + "."
     if table is not None and code in ("harm_established", "no_harm_found"):
         statement = table[code == "no_harm_found"]
@@ -136,7 +146,8 @@ def _analysis(synthesis: Document, ledger: Document, ledgers: Sequence[Artifact]
     if multiverse is not None:
         for index, choice in enumerate(rows_at(object_at(multiverse)["choices"]), 1):
             out.extend(
-                f"Analysis choice {index}. {_finding(goal)}" for goal in rows_at(choice["goals"])
+                f"Analysis choice {index}. {_finding(goal, policy)}"
+                for goal in rows_at(choice["goals"])
             )
             for method in rows_at(choice["methods"]):
                 out.extend(
@@ -489,7 +500,10 @@ def _section_lines(
         ],
         [
             f"Recorded conclusion: {result['conclusion']}.",
-            *(_finding(goal) for goal in rows_at(result["goals"])),
+            *(
+                _finding(goal, object_at(result["policy"] or {}))
+                for goal in rows_at(result["goals"])
+            ),
         ],
         [
             "Declared goals: " + ", ".join(cast(list[str], declaration["goals"])) + ".",
