@@ -233,7 +233,8 @@
             "total",
             "extreme",
             "p_value",
-            "smallest_reachable_p"
+            "smallest_reachable_p",
+            "monte_carlo_resolution_floor"
           ],
           "properties": {
             "mode": {
@@ -256,11 +257,53 @@
               "maximum": 1
             },
             "smallest_reachable_p": {
-              "type": "number",
+              "type": [
+                "null",
+                "number"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            },
+            "monte_carlo_resolution_floor": {
+              "type": [
+                "null",
+                "number"
+              ],
               "minimum": 0,
               "maximum": 1
             }
-          }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "mode": {
+                    "const": "exact"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "smallest_reachable_p": {
+                    "type": "number"
+                  },
+                  "monte_carlo_resolution_floor": {
+                    "type": "null"
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "smallest_reachable_p": {
+                    "type": "null"
+                  },
+                  "monte_carlo_resolution_floor": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          ]
         },
         {
           "type": "null"

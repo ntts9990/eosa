@@ -8,13 +8,14 @@ from typing import Final, cast
 
 from eosa_core.canonical import content_digest
 
+from eosa.instrument.evidence._resampling import sorted_linear_percentile
 from eosa.instrument.evidence.common_paired import (
     CASE_ORDER,
     MAX_CASES,
+    MAX_REPLICATES,
     CommonPairedError,
     CommonPolicy,
     parse_common_policy,
-    sorted_linear_percentile,
 )
 from eosa.instrument.evidence.common_paired import METHOD as CASE_METHOD
 from eosa.instrument.evidence.common_paired import POLICY_SCHEMA as CASE_POLICY_SCHEMA
@@ -41,6 +42,21 @@ class ClusterPolicy:
     content_digest: str
 
 
+def _check_widths(policy: dict[str, object], clusters: int) -> None:
+    for field, reason in (
+        ("bootstrap_indices", "BOOTSTRAP_ROW_LENGTH_NOT_CLUSTER_COUNT"),
+        ("sign_vectors", "SIGN_ROW_LENGTH_NOT_CLUSTER_COUNT"),
+    ):
+        raw = policy.get(field)
+        if type(raw) is not list:
+            continue
+        matrix = cast(list[object], raw)
+        if len(matrix) <= MAX_REPLICATES and any(
+            type(row) is list and len(cast(list[object], row)) != clusters for row in matrix
+        ):
+            raise CommonPairedError(reason)
+
+
 def parse_cluster_policy(document: object, clusters: int) -> ClusterPolicy:
     """Admit explicit K-wide resamples with the same work and index rules as the case method."""
     if type(clusters) is not int or not 1 <= clusters <= MAX_CASES:
@@ -56,6 +72,7 @@ def parse_cluster_policy(document: object, clusters: int) -> ClusterPolicy:
         or {"case_order", "independent_units", "sign_flip_invariance"} & supplied.keys()
     ):
         raise CommonPairedError("INVALID_CLUSTER_POLICY")
+    _check_widths(supplied, clusters)
     independence = supplied.pop("independent_clusters", None)
     invariance = supplied.pop("cluster_sign_flip_invariance", None)
     case_form = supplied | {
@@ -102,7 +119,8 @@ def _sign_flip(cluster_sums: tuple[int, ...], policy: CommonPolicy) -> dict[str,
         "total": count,
         "extreme": extreme,
         "p_value": extreme / count if supplied is None else (extreme + 1) / (count + 1),
-        "smallest_reachable_p": smallest if supplied is None else 1 / (count + 1),
+        "smallest_reachable_p": smallest if supplied is None else None,
+        "monte_carlo_resolution_floor": None if supplied is None else 1 / (count + 1),
     }
 
 

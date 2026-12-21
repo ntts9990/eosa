@@ -48,6 +48,7 @@ def test_unbalanced_clusters_resample_totals_and_flip_group_sums() -> None:
     assert report["interval"] == {"nominal_level": 0.95, "low": -1.0, "high": 1.0, "replicates": 64}
     assert report["test"] == {
         "mode": "exact", "total": 4, "extreme": 4, "p_value": 1.0, "smallest_reachable_p": 0.5,
+        "monte_carlo_resolution_floor": None,
     }
     assert "registration_time_not_verified" in cast(list[str], report["limitations"])
 
@@ -80,7 +81,7 @@ def test_missing_pair_preserves_denominator_and_withholds_inference() -> None:
 def test_case_width_matrix_refused_for_two_clusters() -> None:
     policy = policy_document()
     policy["bootstrap_indices"] = [[0, 1, 1]] * 64
-    with pytest.raises(CommonPairedError, match="INVALID_ARRAY"):
+    with pytest.raises(CommonPairedError, match="BOOTSTRAP_ROW_LENGTH_NOT_CLUSTER_COUNT"):
         _evaluate(paired_input(), groups_document(), policy)
 
 
@@ -131,3 +132,32 @@ def test_each_draw_weights_sampled_cases_and_matches_singleton_case_method() -> 
         assert [grouped_block[field] for field in fields] == [
             reference_block[field] for field in fields
         ]
+
+
+
+def test_degenerate_monte_carlo_test_reports_resolution_separately() -> None:
+    document = paired_input()
+    cluster_count = 13
+    document["cases"] = [
+        {
+            "case_id": f"case-{i:02}",
+            "baseline": {"status": "observed", "value": 0},
+            "candidate": {"status": "observed", "value": int(i == 0)},
+        }
+        for i in range(cluster_count)
+    ]
+    groups = groups_document()
+    del groups["strata"]
+    groups["clusters"] = [
+        {"group_id": row["case_id"], "case_ids": [row["case_id"]]} for row in document["cases"]
+    ]
+    policy = policy_document()
+    policy["bootstrap_indices"] = [list(range(cluster_count))] * 64
+    policy["sign_flip_iterations"] = 64
+    policy["sign_vectors"] = [[1] * cluster_count] * 64
+    policy["max_work"] = 4096
+    report = _evaluate(document, groups, policy)
+    result = cast(dict[str, object], report["test"])
+    assert result["p_value"] == 1
+    assert result["smallest_reachable_p"] is None
+    assert result["monte_carlo_resolution_floor"] == pytest.approx(1 / 65)

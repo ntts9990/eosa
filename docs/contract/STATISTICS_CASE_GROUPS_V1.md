@@ -35,7 +35,10 @@ and policy documents.
 The interval requires declared cluster independence, a fixed sample, and
 uniform pre-outcome resampling. The sign-flip test also requires declared
 invariance to flipping whole clusters. Exact enumeration applies through
-12 clusters. Above that limit the policy supplies Monte Carlo sign vectors.
+12 clusters, with the smallest attainable exact p-value reported separately.
+Above that limit the policy supplies Monte Carlo sign vectors. The result
+reports the plus-one calculation's resolution floor. Depending on the observed
+cluster sums, the floor can be unreachable.
 The result's nominal interval level describes the percentile computation.
 Assumption declarations and document timing are unverified.
 
