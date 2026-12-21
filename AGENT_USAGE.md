@@ -1506,6 +1506,136 @@ The command reports a separate upper limit with missing opportunities counted as
 violations. It keeps the planned denominator. The example policy is synthetic;
 review the event polarity and case independence for a real source.
 
+## Checklist, known-label, cost, and report commands
+
+These four commands are newer than the 0.0.5 release. The default capability
+catalog does not list them. Check the installed program first:
+
+```sh
+eosa capabilities --schema-version v2 --json
+```
+
+The examples below use synthetic files and write to one new directory:
+
+```sh
+work=$(mktemp -d)
+examples=fixtures/examples/statistics
+```
+
+### Project a checklist table
+
+`project-checklist` reads one `checklist_table.v1` run-by-item table. The table
+declares its planned items, so a cell that a run left out stays missing. An
+explicit null must name its reason.
+
+```sh
+eosa project-checklist --input "$examples/checklist-table.json" \
+  --view paired --json > "$work/paired.json"
+eosa project-checklist --input "$examples/checklist-table.json" \
+  --view groups --json > "$work/groups.json"
+```
+
+The groups file binds the exact bytes of the paired file. Redirect the `--json`
+output directly and do not reformat either file. The paired and groups views
+need a two-arm table. `--view inventory` gives one all-items-true outcome for
+each run. `--view evidence --unit-id ID` gives the evidence of one run. Without
+`--view`, the result is one `checklist_projection.v1` document. The values stay
+claims of the producer. See [checklist table v1](docs/contract/CHECKLIST_TABLE_V1.md).
+
+### Measure a judge against known labels
+
+`statistics-judge` compares recorded decisions with declared `known_good` and
+`known_bad` cases. It reads a paired input, its groups file, and a policy that
+names the expected decision in each stratum:
+
+```sh
+cat > "$work/judge-policy.json" <<'JSON'
+{"schema": "judge_validity_policy.v1", "known_good_expected": 1,
+ "known_bad_expected": 0, "confidence": 0.95, "dependence": "clustered",
+ "independent_clusters": false}
+JSON
+eosa statistics-judge --input "$work/paired.json" --groups "$work/groups.json" \
+  --policy "$work/judge-policy.json" --json > "$work/judge.json"
+```
+
+For each stratum and arm, read `counts` before `estimate`. The estimate is
+specificity for `known_good` and sensitivity for `known_bad`. `both_wrong` counts
+the complete pairs in which both arms gave the wrong decision. This example has
+unavailable `known_good` cells, so its state is `not_measured` and that estimate is
+null. The `known_bad` counts are complete and keep their estimate. The labels
+and the cluster independence are declarations of the operator. eosa does not
+verify them. See
+[known-label measurements](docs/contract/STATISTICS_KNOWN_LABEL_V1.md).
+
+### Summarize cost and time
+
+`statistics-cost` reads every planned run from `statistics_cost_time_input.v1`,
+including runs that did not report. Completion and acceptance are separate
+endpoints on one declared clock:
+
+```sh
+cat > "$work/runs.json" <<'JSON'
+{"schema": "statistics_cost_time_input.v1", "dependence": "independent",
+ "cluster_unit": null, "pairing": "unpaired", "clock_scope": "start_to_endpoint",
+ "currency": "USD", "confidence": 0.95, "fixed_sample": false,
+ "sign_flip_invariance": false, "runs": [
+  {"run_id": "run-1", "case_id": "case-1", "arm": "candidate", "cluster_id": null,
+   "clock_scope": "start_to_endpoint", "measurement_grade": true,
+   "completion": {"state": "reached", "elapsed_ms": 1200},
+   "acceptance": {"state": "failed_before_endpoint", "elapsed_ms": null},
+   "human_touches": 0, "tokens_total": 900, "cost_minor": 0},
+  {"run_id": "run-2", "case_id": "case-2", "arm": "candidate", "cluster_id": null,
+   "clock_scope": "start_to_endpoint", "measurement_grade": true,
+   "completion": {"state": "missing", "elapsed_ms": null},
+   "acceptance": {"state": "missing", "elapsed_ms": null},
+   "human_touches": null, "tokens_total": null, "cost_minor": null}]}
+JSON
+eosa statistics-cost --input "$work/runs.json" --json > "$work/cost.json"
+```
+
+Use `0` for a recorded zero and `null` for a missing value. The summary keeps
+them apart: here `cost_minor` has `recorded: 1` and `median: 0` for two planned
+runs. A failed run, a run that stopped being observed (`censored`), and a missing
+run also have separate counts. Elapsed times are in milliseconds and costs are in
+minor units of the declared currency. The state is `descriptive_only` because the
+input does not assert a fixed sample. See
+[cost and time statistics](docs/contract/STATISTICS_COST_TIME_V1.md).
+
+### Render a statistics report
+
+`render-report` writes Markdown or HTML from a selection, its ledger, and a stored
+synthesis. It displays the recorded findings and does not calculate new ones.
+Give `--report-ready` when you make the synthesis, so that it binds its input
+files:
+
+```sh
+eosa statistics-select --input "$examples/report-declaration.json" \
+  --json > "$work/selection.json"
+eosa statistics-ledger --declaration "$examples/report-declaration.json" \
+  --json > "$work/ledger.json"
+eosa statistics-ledger --ledger "$work/ledger.json" \
+  --policy "$examples/report-synthesis-policy.json" \
+  --report-ready --json > "$work/synthesis.json"
+eosa render-report --selection "$work/selection.json" \
+  --synthesis "$work/synthesis.json" --ledger "$work/ledger.json" \
+  --format md > "$work/report.md"
+```
+
+This ledger has no method results, so the report shows those methods as not
+measured. The command refuses a changed input file with `INPUT_BINDING_MISMATCH`.
+Repeat `--ledger` in choice order when the synthesis has more than one analysis
+choice. A synthesis made without `--report-ready` needs its trusted file digest in
+`--synthesis-sha256`.
+
+If the synthesis binds a `pair-binary` result, give the same file with
+`--pair-binary`. Without it, the report still renders with exit code `0` and
+says in each affected section that the file was not given.
+
+The output is a document, not JSON. It identifies files by digest. `--labels`
+adds private names and needs `--local`; do not share that output. The report
+gives no approval: `human_review` stays `required` and `merge_authorized` stays
+`false`. See the [statistics report guide](docs/REPORT_GUIDE.md).
+
 ## Inspect an external common result
 
 To screen a local common-result file against this installation's contract and
