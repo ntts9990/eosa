@@ -1,0 +1,237 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eosa:contract:statistics_ledger.v4",
+  "title": "statistics_ledger.v4",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "declaration",
+    "selection",
+    "input_identity",
+    "entries",
+    "human_review",
+    "merge_authorized",
+    "execution_authorized",
+    "limitations"
+  ],
+  "properties": {
+    "schema": {
+      "const": "statistics_ledger.v4"
+    },
+    "declaration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "identity",
+        "document"
+      ],
+      "properties": {
+        "identity": {
+          "$ref": "#/$defs/digest"
+        },
+        "document": {
+          "type": "object"
+        }
+      }
+    },
+    "selection": {
+      "type": "object",
+      "required": [
+        "schema"
+      ],
+      "properties": {
+        "schema": {
+          "const": "statistics_selection.v3"
+        }
+      }
+    },
+    "input_identity": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/digest"
+        }
+      ],
+      "description": "Raw cost/time input bytes identity when supplied."
+    },
+    "entries": {
+      "type": "array",
+      "maxItems": 1,
+      "items": {
+        "$ref": "#/$defs/entry"
+      }
+    },
+    "human_review": {
+      "const": "required"
+    },
+    "merge_authorized": {
+      "const": false
+    },
+    "execution_authorized": {
+      "const": false
+    },
+    "limitations": {
+      "const": [
+        "results_are_source_claims",
+        "independent_execution_not_verified",
+        "ledger_not_authenticated",
+        "no_approval_authority",
+        "registration_time_not_verified"
+      ]
+    }
+  },
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+    },
+    "nullable_digest": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/digest"
+        }
+      ]
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rule",
+        "goal",
+        "method",
+        "command",
+        "result_schema",
+        "randomness",
+        "state",
+        "reason",
+        "input_identity",
+        "policy_sha256",
+        "result_file_sha256",
+        "result_digest",
+        "result"
+      ],
+      "properties": {
+        "rule": {
+          "const": "compare_versions.cost_time_summary.v1"
+        },
+        "goal": {
+          "const": "compare_versions"
+        },
+        "method": {
+          "const": "cost_time_run_summary.v1"
+        },
+        "command": {
+          "const": "statistics-cost"
+        },
+        "result_schema": {
+          "const": "statistics_cost_time_summary.v1"
+        },
+        "randomness": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "seed"
+          ],
+          "properties": {
+            "kind": {
+              "const": "none"
+            },
+            "seed": {
+              "type": "null"
+            }
+          }
+        },
+        "state": {
+          "enum": [
+            "recorded",
+            "not_measured"
+          ]
+        },
+        "reason": {
+          "enum": [
+            null,
+            "result_not_supplied"
+          ]
+        },
+        "input_identity": {
+          "$ref": "#/$defs/nullable_digest"
+        },
+        "policy_sha256": {
+          "$ref": "#/$defs/nullable_digest"
+        },
+        "result_file_sha256": {
+          "$ref": "#/$defs/nullable_digest"
+        },
+        "result_digest": {
+          "$ref": "#/$defs/nullable_digest"
+        },
+        "result": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object"
+            }
+          ]
+        }
+      },
+      "if": {
+        "properties": {
+          "state": {
+            "const": "recorded"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "reason": {
+            "type": "null"
+          },
+          "input_identity": {
+            "$ref": "#/$defs/digest"
+          },
+          "result_file_sha256": {
+            "$ref": "#/$defs/digest"
+          },
+          "result_digest": {
+            "$ref": "#/$defs/digest"
+          },
+          "result": {
+            "type": "object"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "reason": {
+            "const": "result_not_supplied"
+          },
+          "input_identity": {
+            "type": "null"
+          },
+          "policy_sha256": {
+            "type": "null"
+          },
+          "result_file_sha256": {
+            "type": "null"
+          },
+          "result_digest": {
+            "type": "null"
+          },
+          "result": {
+            "type": "null"
+          }
+        }
+      }
+    }
+  },
+  "description": "Ledger for the versioned cost/time declaration and result."
+}

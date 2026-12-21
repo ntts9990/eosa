@@ -1,0 +1,641 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eosa:contract:statistics_cost_time_summary.v1",
+  "title": "statistics_cost_time_summary.v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "method",
+    "state",
+    "reason",
+    "source",
+    "design",
+    "counts",
+    "arms",
+    "paired",
+    "next_actions",
+    "limitations"
+  ],
+  "properties": {
+    "schema": {
+      "const": "statistics_cost_time_summary.v1"
+    },
+    "method": {
+      "const": "cost_time_run_summary.v1"
+    },
+    "state": {
+      "enum": [
+        "measured",
+        "descriptive_only",
+        "not_measured"
+      ]
+    },
+    "reason": {
+      "enum": [
+        null,
+        "runs_not_measurement_grade",
+        "inference_assumptions_unasserted",
+        "all_endpoint_outcomes_missing"
+      ]
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "identity",
+        "identity_scope"
+      ],
+      "properties": {
+        "identity": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])"
+        },
+        "identity_scope": {
+          "const": "input_file_bytes"
+        }
+      }
+    },
+    "design": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dependence",
+        "cluster_unit",
+        "pairing",
+        "clock_scope",
+        "currency",
+        "confidence",
+        "fixed_sample",
+        "sign_flip_invariance",
+        "elapsed_unit",
+        "cost_unit"
+      ],
+      "properties": {
+        "dependence": {
+          "enum": [
+            "independent",
+            "clustered",
+            "unknown"
+          ]
+        },
+        "cluster_unit": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "enum": [
+                "producer_run",
+                "conversation",
+                "document",
+                "operator_declared"
+              ]
+            }
+          ]
+        },
+        "pairing": {
+          "enum": [
+            "unpaired",
+            "paired_by_case"
+          ]
+        },
+        "clock_scope": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}(?![\\s\\S])"
+        },
+        "currency": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[A-Z]{3}(?![\\s\\S])"
+            }
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 1
+        },
+        "fixed_sample": {
+          "type": "boolean"
+        },
+        "sign_flip_invariance": {
+          "type": "boolean"
+        },
+        "elapsed_unit": {
+          "const": "ms"
+        },
+        "cost_unit": {
+          "const": "minor_currency_unit"
+        }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "planned_cases",
+        "complete_cases",
+        "unavailable_slots",
+        "measurement_grade_runs",
+        "planned_runs",
+        "clusters"
+      ],
+      "properties": {
+        "planned_cases": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20000
+        },
+        "complete_cases": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20000
+        },
+        "unavailable_slots": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20000
+        },
+        "measurement_grade_runs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20000
+        },
+        "planned_runs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20000
+        },
+        "clusters": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20000
+            }
+          ]
+        }
+      }
+    },
+    "arms": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "baseline": {
+          "$ref": "#/$defs/arm"
+        },
+        "candidate": {
+          "$ref": "#/$defs/arm"
+        }
+      },
+      "minProperties": 1
+    },
+    "paired": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "completion",
+        "acceptance"
+      ],
+      "properties": {
+        "completion": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "planned_pairs",
+                "reached_pairs",
+                "mean_candidate_minus_baseline_ms",
+                "exact_sign_flip"
+              ],
+              "properties": {
+                "planned_pairs": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 20000
+                },
+                "reached_pairs": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 20000
+                },
+                "mean_candidate_minus_baseline_ms": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "number",
+                      "minimum": -1000000000000,
+                      "maximum": 1000000000000
+                    }
+                  ]
+                },
+                "exact_sign_flip": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "extreme",
+                        "total",
+                        "p_value"
+                      ],
+                      "properties": {
+                        "extreme": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 4096
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 4096
+                        },
+                        "p_value": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "acceptance": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "planned_pairs",
+                "reached_pairs",
+                "mean_candidate_minus_baseline_ms",
+                "exact_sign_flip"
+              ],
+              "properties": {
+                "planned_pairs": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 20000
+                },
+                "reached_pairs": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 20000
+                },
+                "mean_candidate_minus_baseline_ms": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "number",
+                      "minimum": -1000000000000,
+                      "maximum": 1000000000000
+                    }
+                  ]
+                },
+                "exact_sign_flip": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "extreme",
+                        "total",
+                        "p_value"
+                      ],
+                      "properties": {
+                        "extreme": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 4096
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 4096
+                        },
+                        "p_value": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "next_actions": {
+      "enum": [
+        [
+          "review_cost_time_evidence"
+        ],
+        [
+          "review_cost_time_evidence",
+          "collect_missing_observations"
+        ]
+      ]
+    },
+    "limitations": {
+      "const": [
+        "run_inventory_and_assumptions_operator_declared",
+        "registration_time_not_verified",
+        "reached_time_interval_conditions_on_reaching_endpoint",
+        "kaplan_meier_assumes_noninformative_censoring",
+        "no_approval_authority"
+      ]
+    }
+  },
+  "$defs": {
+    "rate_bounds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "low",
+        "high"
+      ],
+      "properties": {
+        "low": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "high": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "median_interval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "low",
+        "high",
+        "coverage"
+      ],
+      "properties": {
+        "low": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000000
+        },
+        "high": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000000
+        },
+        "coverage": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "quantity_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "recorded",
+        "median",
+        "max"
+      ],
+      "properties": {
+        "recorded": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20000
+        },
+        "median": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000000000000
+            }
+          ]
+        },
+        "max": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000000000
+            }
+          ]
+        }
+      }
+    },
+    "endpoint_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "counts",
+        "observed_reached_fraction",
+        "possible_reach_fraction",
+        "clopper_pearson",
+        "reached_elapsed_ms",
+        "reached_median_interval_ms",
+        "kaplan_meier_median"
+      ],
+      "properties": {
+        "counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "reached",
+            "censored",
+            "failed_before_endpoint",
+            "missing"
+          ],
+          "properties": {
+            "reached": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20000
+            },
+            "censored": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20000
+            },
+            "failed_before_endpoint": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20000
+            },
+            "missing": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20000
+            }
+          }
+        },
+        "observed_reached_fraction": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "possible_reach_fraction": {
+          "$ref": "#/$defs/rate_bounds"
+        },
+        "clopper_pearson": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/rate_bounds"
+            }
+          ]
+        },
+        "reached_elapsed_ms": {
+          "$ref": "#/$defs/quantity_summary"
+        },
+        "reached_median_interval_ms": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/median_interval"
+            }
+          ]
+        },
+        "kaplan_meier_median": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "elapsed_ms",
+                "survival"
+              ],
+              "properties": {
+                "elapsed_ms": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                },
+                "survival": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 0.5
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "arm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "planned_runs",
+        "clusters",
+        "endpoints",
+        "human_touches",
+        "human_touches_median_interval",
+        "tokens_total",
+        "cost_minor"
+      ],
+      "properties": {
+        "planned_runs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20000
+        },
+        "clusters": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20000
+            }
+          ]
+        },
+        "endpoints": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "completion",
+            "acceptance"
+          ],
+          "properties": {
+            "completion": {
+              "$ref": "#/$defs/endpoint_summary"
+            },
+            "acceptance": {
+              "$ref": "#/$defs/endpoint_summary"
+            }
+          }
+        },
+        "human_touches": {
+          "$ref": "#/$defs/quantity_summary"
+        },
+        "human_touches_median_interval": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/median_interval"
+            }
+          ]
+        },
+        "tokens_total": {
+          "$ref": "#/$defs/quantity_summary"
+        },
+        "cost_minor": {
+          "$ref": "#/$defs/quantity_summary"
+        }
+      }
+    }
+  },
+  "description": "Per-arm counts, distribution summaries, and availability of endpoint and paired statistics."
+}

@@ -45,6 +45,7 @@ from eosa.cli import (
     review_artifacts,
     review_pair,
     statistics_bounds,
+    statistics_cost,
     statistics_judge,
     statistics_ledger,
     statistics_paired,
@@ -787,6 +788,19 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
         v2_only=True,
     ),
     CommandDescriptor(
+        "statistics-cost",
+        "Summarize run cost and completion and acceptance timing.",
+        statistics_cost.configure,
+        (
+            profile(
+                "cost-time-summary", ("input",),
+                (statistics_cost.INPUT_SCHEMA,), (statistics_cost.RESULT_SCHEMA,),
+            ),
+        ),
+        _standalone(statistics_cost.main),
+        v2_only=True,
+    ),
+    CommandDescriptor(
         "statistics-select",
         "Select registered statistics methods from a shape-only declaration.",
         statistics_select.configure,
@@ -803,6 +817,10 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 ("statistics_selection_input.v2",),
                 ("statistics_selection.v2",),
                 v2_only=True,
+            ),
+            profile(
+                "cost-time-declaration", ("input",), ("statistics_selection_input.v3",),
+                ("statistics_selection.v3",), v2_only=True,
             ),
         ),
         _standalone(statistics_select.main),
@@ -864,6 +882,16 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 ("statistics_ledger.v3", "statistics_synthesis_policy.v1"),
                 ("statistics_synthesis.v2",),
                 v2_only=True,
+            ),
+            profile(
+                "assemble-cost-time", ("declaration", "result"),
+                ("statistics_selection_input.v3", statistics_cost.RESULT_SCHEMA),
+                ("statistics_ledger.v4",), v2_only=True,
+            ),
+            profile(
+                "synthesize-cost-time", ("ledger", "policy"),
+                ("statistics_ledger.v4", "statistics_synthesis_policy.v2"),
+                ("statistics_synthesis.v3",), v2_only=True,
             ),
         ),
         _standalone(statistics_ledger.main),

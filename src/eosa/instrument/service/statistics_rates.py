@@ -4,14 +4,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from scipy.stats import binomtest
-
 from eosa.instrument.evidence.statistics_cluster_paired import (
     ClusterPolicy,
     cluster_ratio_percentiles,
 )
 from eosa.instrument.evidence.statistics_stratum import EventCounts, StratumError
-from eosa.instrument.service.rare_violation import exact_upper_limit
+from eosa.instrument.service.rare_violation import exact_interval, exact_upper_limit
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,8 +110,7 @@ def judge_arm(
     misses = sum(numerator < denominator for numerator, denominator in counted.totals)
     exact = grouped = cluster_miss_upper = None
     if complete and design.independent_cases:
-        interval = binomtest(correct, n).proportion_ci(confidence_level=confidence, method="exact")
-        exact = {"low": float(interval.low), "high": float(interval.high)}
+        exact = exact_interval(correct, n, confidence)
     if complete and design.clustered and design.independent_clusters:
         if 0 < correct < n:
             interval = bootstrap_interval(counted.totals, policy, 1 - confidence)

@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-import itertools
 from dataclasses import dataclass
 from typing import Final, cast
 
 from eosa_core.canonical import content_digest
 
-from eosa.instrument.evidence._resampling import sorted_linear_percentile
+from eosa.instrument.evidence._resampling import sign_flip_extremes, sorted_linear_percentile
 from eosa.instrument.evidence.common_paired import (
     CASE_ORDER,
     MAX_CASES,
@@ -104,14 +103,8 @@ def cluster_ratio_percentiles(
 
 
 def _sign_flip(cluster_sums: tuple[int, ...], policy: CommonPolicy) -> dict[str, object]:
-    observed = abs(sum(cluster_sums))
     supplied = policy.sign_vectors
-    vectors = itertools.product((-1, 1), repeat=len(cluster_sums)) if supplied is None else supplied
-    count = 2 ** len(cluster_sums) if supplied is None else len(supplied)
-    extreme = sum(
-        abs(sum(sign * change for sign, change in zip(row, cluster_sums, strict=True))) >= observed
-        for row in vectors
-    )
+    extreme, count = sign_flip_extremes(cluster_sums, supplied)
     nonzero_clusters = sum(change != 0 for change in cluster_sums)
     smallest = 2 ** (1 - nonzero_clusters) if nonzero_clusters else 1.0
     return {

@@ -323,4 +323,5 @@ def test_selection_module_imports_no_provider_or_network_package() -> None:
         "eosa_core.canonical",
         "eosa.instrument.evidence.statistics_case_groups",
         "eosa.instrument.evidence.statistics_cluster_paired",
+        "eosa.instrument.evidence.statistics_cost",
     }

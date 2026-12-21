@@ -16,13 +16,19 @@ from eosa_core.canonical import content_digest
 
 from eosa.instrument.evidence.statistics_case_groups import CLUSTER_UNITS
 from eosa.instrument.evidence.statistics_cluster_paired import METHOD as CLUSTER_METHOD
+from eosa.instrument.evidence.statistics_cost import METHOD as COST_METHOD
+from eosa.instrument.evidence.statistics_cost import RESULT_SCHEMA as COST_REPORT_SCHEMA
+from eosa.instrument.evidence.statistics_cost import RULE as COST_RULE
 
 INPUT_SCHEMA: Final = "statistics_selection_input.v1"
 INPUT_SCHEMA_V2: Final = "statistics_selection_input.v2"
+COST_INPUT_SCHEMA: Final = "statistics_selection_input.v3"
 RESULT_SCHEMA: Final = "statistics_selection.v1"
 RESULT_SCHEMA_V2: Final = "statistics_selection.v2"
+COST_SELECTION_SCHEMA: Final = "statistics_selection.v3"
 DECISION_TABLE_ID: Final = "eosa.statistics_decision_table.v1"
 DECISION_TABLE_ID_V2: Final = "eosa.statistics_decision_table.v2"
+COST_TABLE_ID: Final = "eosa.statistics_decision_table.v3"
 CLUSTER_RULE: Final = "compare_versions.paired_cluster.v1"
 CLUSTER_REPORT_SCHEMA: Final = "paired_binary_cluster_report.v1"
 STRATUM_RATE_RULE: Final = "violation_rate.rare_stratum.v2"
@@ -113,6 +119,7 @@ class Declaration:
     clusters: int | None = None
     strata_declared: bool = False
     strata: tuple[tuple[str, int], ...] = ()
+    clock_scope: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -267,6 +274,14 @@ RULES_V2: Final = (
          "known_label_strata"),
     ),
 )
+COST_RULES: Final = (
+    Rule(
+        COST_RULE, "compare_versions", COST_METHOD, "statistics-cost", COST_REPORT_SCHEMA,
+        ("planned_inventory", "case_unit"),
+    ),
+)
+COST_CHECKS: Final = tuple(check for check in CHECKS if check.name in COST_RULES[0].checks)
+_COST_CHECK_BY_NAME: Final = {check.name: check for check in COST_CHECKS}
 
 # One fixed next action per refusal code. Order follows NEXT_ACTIONS.
 _NEXT_ACTION_BY_CODE: Final = {
@@ -306,13 +321,16 @@ LIMITATIONS: Final = (
 )
 
 
-def decision_table(*, grouped: bool = False) -> dict[str, object]:
+def decision_table(*, grouped: bool = False, cost: bool = False) -> dict[str, object]:
     """Return the table as data so its digest names the exact selection rules."""
     checks = CHECKS_V2 if grouped else CHECKS
     rules = RULES_V2 if grouped else RULES
     actions = _V2_ACTIONS_BY_CODE if grouped else _NEXT_ACTION_BY_CODE
+    table_id = DECISION_TABLE_ID_V2 if grouped else DECISION_TABLE_ID
+    if cost:
+        checks, rules, table_id = COST_CHECKS, COST_RULES, COST_TABLE_ID
     return {
-        "id": DECISION_TABLE_ID_V2 if grouped else DECISION_TABLE_ID,
+        "id": table_id,
         "goals": list(GOALS),
         "checks": [{"name": check.name, "code": check.code} for check in checks],
         "rules": [
@@ -335,6 +353,7 @@ def decision_table(*, grouped: bool = False) -> dict[str, object]:
 
 DECISION_TABLE_DIGEST: Final = content_digest(decision_table())
 DECISION_TABLE_DIGEST_V2: Final = content_digest(decision_table(grouped=True))
+COST_TABLE_DIGEST: Final = content_digest(decision_table(cost=True))
 
 
 def result_value_keys_present(document: object) -> bool:
@@ -387,9 +406,25 @@ def parse_declaration(document: object) -> Declaration:
     if result_value_keys_present(document):
         raise SelectionInputError("RESULT_VALUES_NOT_ALLOWED")
     data = _object(document, {"schema", "goals", "measurement", "structure", "counts"})
+    if data["schema"] == COST_INPUT_SCHEMA:
+        return _parse_cost_declaration(data)
     if data["schema"] == INPUT_SCHEMA_V2:
         return _parse_v2(data)
     return _parse_v1(data)
+
+
+def _parse_cost_declaration(data: Mapping[str, object]) -> Declaration:
+    measurement = dict(_object(data["measurement"], {"kind", "levels", "clock_scope"}))
+    clock = measurement.pop("clock_scope")
+    if type(clock) is not str or not 1 <= len(clock) <= 128:  # noqa: PLR2004
+        raise SelectionInputError("INVALID_DECLARATION")
+    declaration = _parse_v2(dict(data) | {"measurement": measurement})
+    if (
+        declaration.measurement != "cost_time" or declaration.goals != ("compare_versions",)
+        or declaration.runs != 1 or declaration.strata_declared or declaration.arms > 2  # noqa: PLR2004
+    ):
+        raise SelectionInputError("INVALID_COST_TIME_DECLARATION")
+    return replace(declaration, clock_scope=clock)
 
 
 def _parse_v1(data: Mapping[str, object]) -> Declaration:
@@ -527,8 +562,9 @@ def _method(rule: Rule) -> dict[str, object]:
 def select_methods(declaration: Declaration, input_identity: str) -> dict[str, object]:
     """Apply every rule for every declared goal in fixed table order."""
     grouped = declaration.dependence is not None
-    table_rules = RULES_V2 if grouped else RULES
-    checks = _CHECK_BY_NAME_V2 if grouped else _CHECK_BY_NAME
+    cost = declaration.clock_scope is not None
+    table_rules = COST_RULES if cost else RULES_V2 if grouped else RULES
+    checks = _COST_CHECK_BY_NAME if cost else _CHECK_BY_NAME_V2 if grouped else _CHECK_BY_NAME
     codes_seen: set[str] = set()
     goal_reports: list[dict[str, object]] = []
     any_selected = False
@@ -570,11 +606,8 @@ def select_methods(declaration: Declaration, input_identity: str) -> dict[str, o
         actions.discard("RUN_SELECTED_METHODS")
     action_order = (*NEXT_ACTIONS, "DECLARE_KNOWN_LABEL_STRATA") if grouped else NEXT_ACTIONS
     return {
-        "schema": RESULT_SCHEMA_V2 if grouped else RESULT_SCHEMA,
-        "decision_table": {
-            "id": DECISION_TABLE_ID_V2 if grouped else DECISION_TABLE_ID,
-            "digest": DECISION_TABLE_DIGEST_V2 if grouped else DECISION_TABLE_DIGEST,
-        },
+        "schema": COST_SELECTION_SCHEMA if cost else RESULT_SCHEMA_V2 if grouped else RESULT_SCHEMA,
+        "decision_table": table_identity(declaration),
         "input": {"identity": input_identity, "identity_scope": "input_file_bytes"},
         "result_values_read": False,
         "state": "methods_selected" if any_selected else "no_method_selected",
@@ -586,3 +619,11 @@ def select_methods(declaration: Declaration, input_identity: str) -> dict[str, o
         "limitations": [*LIMITATIONS, "registration_time_not_verified"]
         if grouped else list(LIMITATIONS),
     }
+
+
+def table_identity(declaration: Declaration) -> dict[str, str]:
+    if declaration.clock_scope is not None:
+        return {"id": COST_TABLE_ID, "digest": COST_TABLE_DIGEST}
+    if declaration.dependence is not None:
+        return {"id": DECISION_TABLE_ID_V2, "digest": DECISION_TABLE_DIGEST_V2}
+    return {"id": DECISION_TABLE_ID, "digest": DECISION_TABLE_DIGEST}

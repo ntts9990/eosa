@@ -16,26 +16,29 @@ from eosa_core.canonical import content_digest
 
 from eosa.instrument.evidence.common_paired import MC_REPORT_SCHEMA, monte_carlo_resolution
 from eosa.instrument.evidence.multiplicity import holm_adjust
+from eosa.instrument.evidence.statistics_cost import ARMS, ENDPOINTS, LIMIT
+from eosa.instrument.evidence.statistics_cost import RULE as COST_RULE
 from eosa.instrument.evidence.statistics_selection import (
     CLUSTER_RULE,
-    DECISION_TABLE_DIGEST,
-    DECISION_TABLE_DIGEST_V2,
-    DECISION_TABLE_ID,
-    DECISION_TABLE_ID_V2,
+    COST_RULES,
     JUDGE_VALIDITY_RULE,
     RULES_V2,
     STRATUM_RATE_RULE,
     Declaration,
     Rule,
     select_methods,
+    table_identity,
 )
 
 LEDGER_SCHEMA: Final = "statistics_ledger.v1"
 MC_LEDGER_SCHEMA: Final = "statistics_ledger.v2"
 DESIGN_LEDGER_SCHEMA: Final = "statistics_ledger.v3"
+COST_LEDGER_SCHEMA: Final = "statistics_ledger.v4"
 SYNTHESIS_SCHEMA: Final = "statistics_synthesis.v1"
 SYNTHESIS_SCHEMA_V2: Final = "statistics_synthesis.v2"
+COST_SYNTHESIS_SCHEMA: Final = "statistics_synthesis.v3"
 POLICY_SCHEMA: Final = "statistics_synthesis_policy.v1"
+COST_POLICY_SCHEMA: Final = "statistics_synthesis_policy.v2"
 
 PAIRED_RULE: Final = "compare_versions.paired_common.v1"
 BOUNDS_RULE: Final = "compare_versions.missingness_bounds.v1"
@@ -44,8 +47,8 @@ RELIABILITY_RULE: Final = "judge_reliability.case_repeat_gtheory.v1"
 # These rules read the same paired input file and must share its identity.
 GROUP_BOUND_RULES: Final = frozenset({CLUSTER_RULE, STRATUM_RATE_RULE, JUDGE_VALIDITY_RULE})
 PAIRED_INPUT_RULES: Final = GROUP_BOUND_RULES | {PAIRED_RULE, BOUNDS_RULE, RARE_RULE}
-RULE_BY_ID: Final = {rule.rule: rule for rule in RULES_V2}
-RULE_BY_SCHEMA: Final = {rule.result_schema: rule for rule in RULES_V2} | {
+RULE_BY_ID: Final = {rule.rule: rule for rule in (*RULES_V2, *COST_RULES)}
+RULE_BY_SCHEMA: Final = {rule.result_schema: rule for rule in RULE_BY_ID.values()} | {
     MC_REPORT_SCHEMA: RULE_BY_ID[PAIRED_RULE]
 }
 RANDOMNESS: Final = {
@@ -56,6 +59,7 @@ RANDOMNESS: Final = {
     STRATUM_RATE_RULE: "none",
     JUDGE_VALIDITY_RULE: "none",
     RELIABILITY_RULE: "none",
+    COST_RULE: "none",
 }
 ESTIMANDS: Final = {
     PAIRED_RULE: "paired_difference_complete_cases",
@@ -65,6 +69,7 @@ ESTIMANDS: Final = {
     STRATUM_RATE_RULE: "case_violation_and_any_violation_cluster_prevalence",
     JUDGE_VALIDITY_RULE: "known_label_sensitivity_and_specificity",
     RELIABILITY_RULE: "case_repeat_variance_components",
+    COST_RULE: "run_cost_and_endpoint_time",
 }
 # The case-by-repeat result lists each source once, in this order, for its design.
 CASE_REPEAT_SOURCES: Final = {
@@ -84,6 +89,7 @@ PRECONDITION_REASONS: Final = frozenset(
 REJECT_REASONS: Final = (
     "HARM_PAIRED_DIFFERENCE_BELOW_MARGIN",
     "HARM_VIOLATIONS_ABOVE_LIMIT",
+    "HARM_COST_TIME_ABOVE_LIMIT",
 )
 REVIEW_REASONS: Final = (
     "NO_METHOD_SELECTED",
@@ -128,6 +134,15 @@ class SuppliedResult:
 
 
 @dataclass(frozen=True, slots=True)
+class CostCriterion:
+    arm: str
+    endpoint: str
+    clock_scope: str
+    max_median_elapsed_ms: int | None
+    max_human_touches: int | None
+
+
+@dataclass(frozen=True, slots=True)
 class SynthesisPolicy:
     file_sha256: str
     harm_margin: float | None
@@ -136,10 +151,13 @@ class SynthesisPolicy:
     choices: tuple[str, ...] = (PRIMARY_CHOICE,)
     multiverse_declared: bool = False
     test_family: tuple[tuple[str, str], ...] | None = None
+    cost_time: CostCriterion | None = None
 
 
 def parse_policy(document: Mapping[str, object], file_sha256: str) -> SynthesisPolicy:
     """Read the schema-checked harm criteria; a null block registers no criterion."""
+    if document.get("schema") == COST_POLICY_SCHEMA:
+        return _parse_cost_policy(document, file_sha256)
     if document.get("schema") != POLICY_SCHEMA:
         raise StatisticsLedgerError("INVALID_SYNTHESIS_POLICY")
     compare = document.get("compare_versions")
@@ -175,6 +193,30 @@ def parse_policy(document: Mapping[str, object], file_sha256: str) -> SynthesisP
     return SynthesisPolicy(
         file_sha256, margin, limit, primary, choices, multiverse is not None, members
     )
+
+
+def _cost_limit(value: object) -> int | None:
+    if value is not None and (type(value) is not int or not 0 <= value <= LIMIT):
+        raise StatisticsLedgerError("INVALID_SYNTHESIS_POLICY")
+    return value
+
+
+def _parse_cost_policy(document: Mapping[str, object], file_sha256: str) -> SynthesisPolicy:
+    if set(document) != {"schema", "cost_time"}:
+        raise StatisticsLedgerError("INVALID_SYNTHESIS_POLICY")
+    row = _policy_mapping(document["cost_time"])
+    if set(row) != {
+        "arm", "endpoint", "clock_scope", "max_median_elapsed_ms", "max_human_touches"
+    }:
+        raise StatisticsLedgerError("INVALID_SYNTHESIS_POLICY")
+    arm, endpoint = _policy_text(row["arm"]), _policy_text(row["endpoint"])
+    clock = _policy_text(row["clock_scope"])
+    elapsed = _cost_limit(row["max_median_elapsed_ms"])
+    touches = _cost_limit(row["max_human_touches"])
+    if arm not in ARMS or endpoint not in ENDPOINTS or (elapsed is None and touches is None):
+        raise StatisticsLedgerError("INVALID_SYNTHESIS_POLICY")
+    cost = CostCriterion(arm, endpoint, clock, elapsed, touches)
+    return SynthesisPolicy(file_sha256, None, None, cost_time=cost)
 
 
 def _policy_mapping(value: object) -> Mapping[str, object]:
@@ -230,7 +272,7 @@ def _selected_rules(selection: Mapping[str, object]) -> list[Rule]:
 def _result_binding(rule: Rule, document: Mapping[str, object]) -> tuple[str, object, object]:
     """Return the source identity, the stage and split selection, and the policy hash."""
     source = _mapping(document["source"])
-    if rule.rule == RELIABILITY_RULE:
+    if rule.rule in (RELIABILITY_RULE, COST_RULE):
         return cast(str, source["identity"]), None, None
     policy = document.get("policy")
     policy_sha = None if policy is None else _mapping(policy)["file_sha256"]
@@ -318,6 +360,24 @@ def _declared_counts_hold(
     ) <= min(declaration.unavailable_slots, declaration.planned_cases)
 
 
+def _declared_cost_design_holds(document: Mapping[str, object], declaration: Declaration) -> bool:
+    counts, design, arms = map(_mapping, (document["counts"], document["design"], document["arms"]))
+    planned = declaration.planned_cases
+    slots = planned * declaration.arms if declaration.pairing == "paired_by_case" else planned
+    return (
+        design["clock_scope"] == declaration.clock_scope
+        and design["dependence"] == declaration.dependence
+        and design["cluster_unit"] == declaration.cluster_unit
+        and design["pairing"] == declaration.pairing
+        and len(arms) == declaration.arms
+        and counts["planned_cases"] == planned
+        and counts["planned_runs"] == slots
+        and counts["complete_cases"] == declaration.complete_cases
+        and counts["unavailable_slots"] == declaration.unavailable_slots
+        and counts["clusters"] == declaration.clusters
+    )
+
+
 def _case_repeat_sources_hold(document: Mapping[str, object]) -> bool:
     """Require one row per source, in design order, in the squares and the components."""
     design = document.get("design")
@@ -389,7 +449,7 @@ def _check_bindings(by_rule: Mapping[str, SuppliedResult], declaration: Declarat
     bindings = [
         _result_binding(RULE_BY_ID[rule_id], supplied.document)
         for rule_id, supplied in by_rule.items()
-        if rule_id in PAIRED_INPUT_RULES
+        if rule_id in PAIRED_INPUT_RULES or rule_id == COST_RULE
     ]
     identities = {binding[0] for binding in bindings}
     if len(identities) > 1:
@@ -404,7 +464,11 @@ def _check_bindings(by_rule: Mapping[str, SuppliedResult], declaration: Declarat
     if len(groups_digests) > 1:
         raise StatisticsLedgerError("RESULT_GROUPS_IDENTITY_MISMATCH", binding=True)
     for rule_id, supplied in by_rule.items():
-        if not _declared_counts_hold(RULE_BY_ID[rule_id], supplied.document, declaration):
+        counts_hold = (
+            _declared_cost_design_holds(supplied.document, declaration) if rule_id == COST_RULE
+            else _declared_counts_hold(RULE_BY_ID[rule_id], supplied.document, declaration)
+        )
+        if not counts_hold:
             raise StatisticsLedgerError("DECLARATION_COUNTS_MISMATCH", binding=True)
     return identities
 
@@ -464,7 +528,9 @@ def build_ledger(
     identities = _check_bindings(by_rule, declaration)
     entries = [_entry(rule, by_rule.get(rule.rule)) for rule in selected]
     ledger_schema = LEDGER_SCHEMA
-    if declaration.dependence is not None:
+    if declaration.clock_scope is not None:
+        ledger_schema = COST_LEDGER_SCHEMA
+    elif declaration.dependence is not None:
         ledger_schema = DESIGN_LEDGER_SCHEMA
     elif any(entry["result_schema"] == MC_REPORT_SCHEMA for entry in entries):
         ledger_schema = MC_LEDGER_SCHEMA
@@ -519,11 +585,7 @@ def check_ledger(ledger: Mapping[str, object], declaration: Declaration) -> None
     declared = _mapping(ledger["declaration"])
     selection = _mapping(ledger["selection"])
     table = _mapping(selection["decision_table"])
-    table_id, digest = (
-        (DECISION_TABLE_ID, DECISION_TABLE_DIGEST) if declaration.dependence is None
-        else (DECISION_TABLE_ID_V2, DECISION_TABLE_DIGEST_V2)
-    )
-    if table["id"] != table_id or table["digest"] != digest:
+    if table != table_identity(declaration):
         raise StatisticsLedgerError("DECISION_TABLE_MISMATCH", binding=True)
     if select_methods(declaration, cast(str, declared["identity"])) != selection:
         raise StatisticsLedgerError("LEDGER_SELECTION_MISMATCH", binding=True)
@@ -745,6 +807,9 @@ def _rate_finding(
 def _goal_finding(
     name: str, state: object, policy: SynthesisPolicy | None, methods: Mapping[str, MethodView]
 ) -> tuple[str | None, str, list[str]]:
+    if COST_RULE in methods:
+        cost = None if policy is None else policy.cost_time
+        return _cost_finding(state, methods[COST_RULE], cost)
     margin = None if policy is None else policy.harm_margin
     limit = None if policy is None else policy.max_violations
     criterion: str | None = None
@@ -770,6 +835,54 @@ def _goal_finding(
     return criterion, finding, codes
 
 
+def _cost_finding(
+    state: object, method: MethodView, criterion: CostCriterion | None,
+) -> tuple[str | None, str, list[str]]:
+    name = None if criterion is None else "cost_time"
+    if state == "no_method_selected":
+        return name, "no_method_selected", ["NO_METHOD_SELECTED"]
+    if criterion is None:
+        return name, "no_criterion", ["NO_HARM_CRITERION"]
+    if method.result_state != "measured" or method.values is None:
+        return name, "undetermined", ["METHOD_NOT_MEASURED"]
+    design, arms = map(_mapping, (method.values["design"], method.values["arms"]))
+    if design["clock_scope"] != criterion.clock_scope or criterion.arm not in arms:
+        return name, "undetermined", ["PRECONDITION_FAILED"]
+    arm = _mapping(arms[criterion.arm])
+    endpoint = _mapping(_mapping(arm["endpoints"])[criterion.endpoint])
+    # The reached-only median cannot resolve a claim about the full run cohort.
+    full_cohort = _mapping(endpoint["counts"])["reached"] == arm["planned_runs"]
+    elapsed_interval = endpoint["reached_median_interval_ms"] if full_cohort else None
+    limits = (
+        (criterion.max_median_elapsed_ms, elapsed_interval),
+        (criterion.max_human_touches, arm["human_touches_median_interval"]),
+    )
+    finding, reasons = _compare_cost_limits(limits)
+    return name, finding, reasons
+
+
+def _compare_cost_limits(limits: Sequence[tuple[int | None, object]]) -> tuple[str, list[str]]:
+    unresolved: list[str] = []
+    for limit, interval in limits:
+        if limit is None:
+            continue
+        if interval is None:
+            unresolved.append("METHOD_NOT_MEASURED")
+        elif _number(_mapping(interval)["low"]) > limit:
+            return "harm_established", ["HARM_COST_TIME_ABOVE_LIMIT"]
+        elif _number(_mapping(interval)["high"]) > limit:
+            unresolved.append("INTERVAL_CROSSES_MARGIN")
+    if unresolved:
+        return "undetermined", list(dict.fromkeys(unresolved))
+    return "no_harm_found", []
+
+
+def _cost_summary(result: Mapping[str, object]) -> tuple[str, object, dict[str, object]]:
+    return cast(str, result["state"]), result["reason"], {
+        key: result[key] for key in ("design", "counts", "arms", "paired", "next_actions")
+    }
+
+
 def _choice_view(ledger: Mapping[str, object], policy: SynthesisPolicy | None) -> ChoiceView:
     """Apply the fixed goal rules to one checked ledger."""
     selection = _mapping(ledger["selection"])
@@ -779,7 +892,10 @@ def _choice_view(ledger: Mapping[str, object], policy: SynthesisPolicy | None) -
         entry = _mapping(raw)
         rule_id = cast(str, entry["rule"])
         if entry["state"] == "recorded":
-            state, reason, values = _summary(rule_id, _mapping(entry["result"]))
+            result = _mapping(entry["result"])
+            state, reason, values = _cost_summary(result) if rule_id == COST_RULE else (
+                _summary(rule_id, result)
+            )
             method = MethodView("recorded", state, reason, values)
         else:
             method = MethodView(cast(str, entry["state"]), None, entry["reason"], None)
@@ -880,7 +996,10 @@ def _multiplicity(
 
 
 def _check_choices(ledgers: Sequence[tuple[Mapping[str, object], str]], choices: int) -> None:
-    design_ledgers = {item["schema"] == DESIGN_LEDGER_SCHEMA for item, _ in ledgers}
+    design_ledgers = {
+        item["schema"] if item["schema"] in (DESIGN_LEDGER_SCHEMA, COST_LEDGER_SCHEMA) else None
+        for item, _ in ledgers
+    }
     if len(ledgers) != choices or len(design_ledgers) != 1:
         raise StatisticsLedgerError("MULTIVERSE_CHOICES_MISMATCH", binding=True)
     goals = {
@@ -894,6 +1013,13 @@ def _check_choices(ledgers: Sequence[tuple[Mapping[str, object], str]], choices:
 def _policy_report(policy: SynthesisPolicy | None) -> dict[str, object] | None:
     if policy is None:
         return None
+    if policy.cost_time is not None:
+        cost = policy.cost_time
+        return {"file_sha256": policy.file_sha256, "cost_time": {
+            "arm": cost.arm, "endpoint": cost.endpoint, "clock_scope": cost.clock_scope,
+            "max_median_elapsed_ms": cost.max_median_elapsed_ms,
+            "max_human_touches": cost.max_human_touches,
+        }}
     return {
         "file_sha256": policy.file_sha256,
         "harm_margin": policy.harm_margin,
@@ -918,6 +1044,10 @@ def synthesize_choices(
     choices = (PRIMARY_CHOICE,) if policy is None else policy.choices
     primary_choice = PRIMARY_CHOICE if policy is None else policy.primary
     _check_choices(ledgers, len(choices))
+    ledger_schema = ledgers[0][0]["schema"]
+    cost_ledger = ledger_schema == COST_LEDGER_SCHEMA
+    if policy is not None and (policy.cost_time is not None) != cost_ledger:
+        raise StatisticsLedgerError("SYNTHESIS_POLICY_LEDGER_MISMATCH", binding=True)
     views = [_choice_view(ledger, policy) for ledger, _ in ledgers]
     primary = choices.index(primary_choice)
     primary_ledger, primary_identity = ledgers[primary]
@@ -951,8 +1081,8 @@ def synthesize_choices(
             ],
         }
     return {
-        "schema": SYNTHESIS_SCHEMA_V2
-        if primary_ledger["schema"] == DESIGN_LEDGER_SCHEMA else SYNTHESIS_SCHEMA,
+        "schema": COST_SYNTHESIS_SCHEMA if ledger_schema == COST_LEDGER_SCHEMA else
+        SYNTHESIS_SCHEMA_V2 if ledger_schema == DESIGN_LEDGER_SCHEMA else SYNTHESIS_SCHEMA,
         "ledger": {
             "identity": primary_identity,
             "input_identity": primary_ledger["input_identity"],

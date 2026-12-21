@@ -3,9 +3,26 @@ No configuration reads or implicit seed; callers distinguish missing estimates."
 
 from __future__ import annotations
 
+import itertools
 import math
+from collections.abc import Iterable
 from dataclasses import dataclass
 from fractions import Fraction
+
+
+def sign_flip_extremes(
+    differences: tuple[int, ...], signs: tuple[tuple[int, ...], ...] | None = None,
+) -> tuple[int, int]:
+    """Count two-sided absolute sums at least as extreme as the observed sum."""
+    vectors: Iterable[tuple[int, ...]] = (
+        itertools.product((-1, 1), repeat=len(differences)) if signs is None else signs
+    )
+    observed = abs(sum(differences))
+    extreme = sum(
+        abs(sum(sign * change for sign, change in zip(row, differences, strict=True))) >= observed
+        for row in vectors
+    )
+    return extreme, 2 ** len(differences) if signs is None else len(signs)
 
 MIN_BOOTSTRAP_ITERATIONS = 1000
 MAX_BOOTSTRAP_ITERATIONS = 10000

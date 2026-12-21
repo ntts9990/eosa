@@ -15,6 +15,7 @@ from eosa.instrument.evidence.common_paired import (
 from eosa.instrument.evidence.statistics_cluster_paired import (
     POLICY_SCHEMA as CLUSTER_POLICY_SCHEMA,
 )
+from eosa.instrument.evidence.statistics_cost import RULE as COST_RULE
 from eosa.instrument.evidence.statistics_selection import (
     CLUSTER_REPORT_SCHEMA,
     CLUSTER_RULE,
@@ -23,6 +24,7 @@ from eosa.instrument.evidence.statistics_selection import (
 )
 from eosa.instrument.evidence.statistics_synthesis import (
     BOUNDS_RULE,
+    COST_LEDGER_SCHEMA,
     DESIGN_LEDGER_SCHEMA,
     LEDGER_SCHEMA,
     MC_LEDGER_SCHEMA,
@@ -35,6 +37,7 @@ REASON_TEXT: Final = {
         "The paired interval and missingness bounds fall below the allowed difference."
     ),
     "HARM_VIOLATIONS_ABOVE_LIMIT": "Observed violations exceed the registered count limit.",
+    "HARM_COST_TIME_ABOVE_LIMIT": "A cost/time median interval exceeds the registered limit.",
     "NO_METHOD_SELECTED": "The declaration did not qualify for a registered method.",
     "PRECONDITION_FAILED": "A method precondition failed or remained unasserted.",
     "METHOD_NOT_MEASURED": "The criterion needs a result that was unavailable.",
@@ -274,7 +277,13 @@ def _render_synthesis(report: dict[str, object]) -> str:
         state = method["result_state"] or method["ledger_state"]
         reason = "" if method["result_reason"] is None else f" ({method['result_reason']})"
         lines.append(f"{method['command']}: {state}{reason}")
-        if method["values"] is not None:
+        if method["rule"] == COST_RULE and method["values"] is not None:
+            counts = _object(_object(method["values"])["counts"])
+            lines.append(
+                f"  Planned runs: {counts['planned_runs']}. "
+                f"Unavailable slots: {counts['unavailable_slots']}."
+            )
+        elif method["values"] is not None:
             lines.append(f"  {_method_values(method)}")
     lines.append("Reasons for the conclusion:")
     lines.extend(f"{code}: {REASON_TEXT[code]}" for code in cast(list[str], report["reasons"]))
@@ -282,7 +291,9 @@ def _render_synthesis(report: dict[str, object]) -> str:
 
 
 def render_ledger(report: dict[str, object]) -> str:
-    if report["schema"] in (LEDGER_SCHEMA, MC_LEDGER_SCHEMA, DESIGN_LEDGER_SCHEMA):
+    if report["schema"] in (
+        LEDGER_SCHEMA, MC_LEDGER_SCHEMA, DESIGN_LEDGER_SCHEMA, COST_LEDGER_SCHEMA
+    ):
         lines = ["Statistics ledger (recorded results are source claims)"]
         for entry in _rows(report["entries"]):
             reason = "" if entry["reason"] is None else f" ({entry['reason']})"

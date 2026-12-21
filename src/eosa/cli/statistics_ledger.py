@@ -21,6 +21,8 @@ from eosa.instrument.evidence.case_repeat_reliability import (
     evaluate_case_repeat,
 )
 from eosa.instrument.evidence.statistics_selection import (
+    COST_INPUT_SCHEMA,
+    COST_SELECTION_SCHEMA,
     INPUT_SCHEMA,
     INPUT_SCHEMA_V2,
     SelectionInputError,
@@ -31,6 +33,9 @@ from eosa.instrument.evidence.statistics_selection import (
 )
 from eosa.instrument.evidence.statistics_selection import RESULT_SCHEMA_V2 as SELECTION_SCHEMA_V2
 from eosa.instrument.evidence.statistics_synthesis import (
+    COST_LEDGER_SCHEMA,
+    COST_POLICY_SCHEMA,
+    COST_SYNTHESIS_SCHEMA,
     DESIGN_LEDGER_SCHEMA,
     LEDGER_SCHEMA,
     MC_LEDGER_SCHEMA,
@@ -115,20 +120,23 @@ def _assemble(args: argparse.Namespace) -> dict[str, object]:
 def _checked_ledger(path: Path, location: str) -> tuple[dict[str, object], str]:
     ledger, identity = decoded_object(path, location=location, maximum=LEDGER_MAX_BYTES)
     delivered_schema = ledger.get("schema")
-    grouped = delivered_schema == DESIGN_LEDGER_SCHEMA
-    known_schemas = (DESIGN_LEDGER_SCHEMA, MC_LEDGER_SCHEMA)
+    known_schemas = (DESIGN_LEDGER_SCHEMA, MC_LEDGER_SCHEMA, COST_LEDGER_SCHEMA)
     schema = cast(str, delivered_schema) if delivered_schema in known_schemas else LEDGER_SCHEMA
     validate(packaged_validator(schema), ledger, EvidenceError, "INVALID_INPUT", location)
     declared = cast(dict[str, object], ledger["declaration"])
+    declaration_schema, selection_schema = {
+        COST_LEDGER_SCHEMA: (COST_INPUT_SCHEMA, COST_SELECTION_SCHEMA),
+        DESIGN_LEDGER_SCHEMA: (INPUT_SCHEMA_V2, SELECTION_SCHEMA_V2),
+    }.get(schema, (INPUT_SCHEMA, SELECTION_SCHEMA))
     validate(
-        packaged_validator(INPUT_SCHEMA_V2 if grouped else INPUT_SCHEMA),
+        packaged_validator(declaration_schema),
         declared["document"],
         EvidenceError,
         "INVALID_INPUT",
         location,
     )
     validate(
-        packaged_validator(SELECTION_SCHEMA_V2 if grouped else SELECTION_SCHEMA),
+        packaged_validator(selection_schema),
         ledger["selection"],
         EvidenceError,
         "INVALID_INPUT",
@@ -167,9 +175,10 @@ def _synthesis(args: argparse.Namespace) -> dict[str, object]:
         document, policy_sha = decoded_object(
             cast(Path, args.policy), location="/policy", maximum=POLICY_MAX_BYTES
         )
-        validate(
-            packaged_validator(POLICY_SCHEMA), document, EvidenceError, "INVALID_INPUT", "/policy"
+        schema = (
+            COST_POLICY_SCHEMA if document.get("schema") == COST_POLICY_SCHEMA else POLICY_SCHEMA
         )
+        validate(packaged_validator(schema), document, EvidenceError, "INVALID_INPUT", "/policy")
         try:
             policy = parse_policy(document, policy_sha)
         except StatisticsLedgerError as exc:
@@ -210,10 +219,10 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
 
 def _output_schema(args: argparse.Namespace) -> OutputSchemas:
     if args.declaration is not None:
-        return LEDGER_SCHEMA, MC_LEDGER_SCHEMA, DESIGN_LEDGER_SCHEMA
+        return LEDGER_SCHEMA, MC_LEDGER_SCHEMA, DESIGN_LEDGER_SCHEMA, COST_LEDGER_SCHEMA
     if args.case_repeat is not None:
         return CASE_REPEAT_RESULT_SCHEMA
-    return (SYNTHESIS_SCHEMA, SYNTHESIS_SCHEMA_V2)
+    return (SYNTHESIS_SCHEMA, SYNTHESIS_SCHEMA_V2, COST_SYNTHESIS_SCHEMA)
 
 
 def main(argv: list[str]) -> int:
