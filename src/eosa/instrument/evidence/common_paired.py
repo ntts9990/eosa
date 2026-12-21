@@ -156,6 +156,11 @@ def _arm(value: object) -> ArmValue:
     raise CommonPairedError("INVALID_ARM")
 
 
+def parse_common_arm(value: object) -> ArmValue:
+    """Validate one existing common binary outcome for another input version."""
+    return _arm(value)
+
+
 def parse_common_input(document: object) -> CommonInput:
     """Validate the complete source claim before a statistic uses any slot."""
     data = _object(
@@ -282,6 +287,18 @@ def _policy_matrix(
             cells.append(cast(int, cell))
         parsed.append(tuple(cells))
     return tuple(parsed)
+
+
+def parse_bootstrap_indices(
+    value: object, *, units: int, replicates: int
+) -> tuple[tuple[int, ...], ...]:
+    """Apply the common matrix admission rules to a bootstrap-only contract."""
+    if type(units) is not int or not 1 <= units <= MAX_CASES:
+        raise CommonPairedError("INVALID_PLANNED_CASE_COUNT")
+    _policy_integer(replicates, MIN_REPLICATES, MAX_REPLICATES, "bootstrap_replicates")
+    if units * replicates > MAX_WORK:
+        raise CommonPairedError("COMPUTATION_LIMIT_EXCEEDED", "/bootstrap_indices")
+    return _policy_matrix(value, member="bootstrap_indices", rows=replicates, planned_cases=units)
 
 
 def parse_common_policy(document: object, planned_cases: int) -> CommonPolicy:

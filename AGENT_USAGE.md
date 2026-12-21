@@ -2253,3 +2253,17 @@ result is not provenance, equivalence, or permission to merge. A descriptive
 audit report is not a `read.v2`. Stop an unsupported path and report its typed
 error and next action.
 ```
+
+## Compare a sealed three-arm evaluation
+
+Run `eosa statistics-three-arm --input INPUT --declaration DECLARATION --partition PARTITION --sidecar SIDECAR --json`.
+
+The command reads local files and makes no model calls. It checks the sealed condition digest, the partition digest, and the full input digest. It reports candidate minus baseline and candidate minus control separately. It does not grant automatic approval. See [the three-arm contract](docs/contract/THREE_ARM_COMPARISON_V1.md) for the input rules and interpretation limits.
+
+If you retained the original input digest separately, pass `--expected-input-sha256 HEX`. A matching sidecar alone does not show that the input matches that original digest.
+
+If the declaration includes `budget_cap`, the report checks cumulative attempt duration and cost in each planned slot. The budget result separates reported excess, missing usage, and reported compliance. It does not authenticate actual usage. Without a cap, use the success-rate differences as descriptive statistics. Do not use them as evidence of an equal-budget comparison.
+
+The final comparison `decision` requires a confirm split and a reported budget comparison within the declared cap. The `statistical_decision` keeps the interval result visible when the final decision is withheld or exploratory.
+
+Run `eosa statistics-three-arm --validate-report REPORT --json` before using a saved result. This mode checks the installed schema and recalculates budget and decision fields. It does not authenticate the source execution.

@@ -1,0 +1,753 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eosa:contract:goppi_eosa.paired_binary_common_input.v2",
+  "title": "goppi_eosa.paired_binary_common_input.v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "condition_digest",
+    "cases"
+  ],
+  "properties": {
+    "schema": {
+      "const": "goppi_eosa.paired_binary_common_input.v2"
+    },
+    "condition_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "case_id",
+          "repeats"
+        ],
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "repeats": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1025,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "repeat_id"
+              ],
+              "properties": {
+                "repeat_id": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1024
+                },
+                "baseline": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "condition_digest",
+                    "outcome",
+                    "outcome_origin",
+                    "history",
+                    "attempts"
+                  ],
+                  "properties": {
+                    "condition_digest": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    },
+                    "outcome": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "status",
+                            "value"
+                          ],
+                          "properties": {
+                            "status": {
+                              "const": "observed"
+                            },
+                            "value": {
+                              "enum": [
+                                0,
+                                1
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "status",
+                            "reason"
+                          ],
+                          "properties": {
+                            "status": {
+                              "const": "missing"
+                            },
+                            "reason": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 128
+                            }
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "status",
+                            "reason"
+                          ],
+                          "properties": {
+                            "status": {
+                              "const": "endpoint_failure"
+                            },
+                            "reason": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 128
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "outcome_origin": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "history": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "reserved",
+                        "reservation_count",
+                        "max_infra_retries",
+                        "terminal_state",
+                        "outcome_origin"
+                      ],
+                      "properties": {
+                        "reserved": {
+                          "type": "boolean"
+                        },
+                        "reservation_count": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 16
+                        },
+                        "max_infra_retries": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 16
+                        },
+                        "terminal_state": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128
+                        },
+                        "outcome_origin": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128
+                        }
+                      }
+                    },
+                    "attempts": {
+                      "type": "array",
+                      "maxItems": 16,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "attempt_index",
+                          "reservation_sequence",
+                          "retry_reason",
+                          "attachment_sha256",
+                          "duration_ms",
+                          "duration_source",
+                          "cost_usd",
+                          "cost_source"
+                        ],
+                        "properties": {
+                          "attempt_index": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 15
+                          },
+                          "reservation_sequence": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          },
+                          "retry_reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "attachment_sha256": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "pattern": "^sha256:[0-9a-f]{64}$"
+                          },
+                          "duration_ms": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 0
+                          },
+                          "duration_source": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          },
+                          "cost_usd": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "minimum": 0
+                          },
+                          "cost_source": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          }
+                        }
+                      }
+                    },
+                    "observed_condition": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "observed_action": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "budget_state": {
+                      "enum": [
+                        "cap_absent",
+                        "usage_unreported",
+                        "reported_over_cap",
+                        "reported_within_cap"
+                      ]
+                    },
+                    "actual_compliance": {
+                      "const": "not_authenticated"
+                    },
+                    "unreported_attempts": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "duration_ms",
+                        "cost_usd"
+                      ],
+                      "properties": {
+                        "duration_ms": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 16
+                        },
+                        "cost_usd": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 16
+                        }
+                      }
+                    }
+                  }
+                },
+                "candidate": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "condition_digest",
+                    "outcome",
+                    "outcome_origin",
+                    "history",
+                    "attempts"
+                  ],
+                  "properties": {
+                    "condition_digest": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    },
+                    "outcome": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "status",
+                            "value"
+                          ],
+                          "properties": {
+                            "status": {
+                              "const": "observed"
+                            },
+                            "value": {
+                              "enum": [
+                                0,
+                                1
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "status",
+                            "reason"
+                          ],
+                          "properties": {
+                            "status": {
+                              "const": "missing"
+                            },
+                            "reason": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 128
+                            }
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "status",
+                            "reason"
+                          ],
+                          "properties": {
+                            "status": {
+                              "const": "endpoint_failure"
+                            },
+                            "reason": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 128
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "outcome_origin": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "history": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "reserved",
+                        "reservation_count",
+                        "max_infra_retries",
+                        "terminal_state",
+                        "outcome_origin"
+                      ],
+                      "properties": {
+                        "reserved": {
+                          "type": "boolean"
+                        },
+                        "reservation_count": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 16
+                        },
+                        "max_infra_retries": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 16
+                        },
+                        "terminal_state": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128
+                        },
+                        "outcome_origin": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128
+                        }
+                      }
+                    },
+                    "attempts": {
+                      "type": "array",
+                      "maxItems": 16,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "attempt_index",
+                          "reservation_sequence",
+                          "retry_reason",
+                          "attachment_sha256",
+                          "duration_ms",
+                          "duration_source",
+                          "cost_usd",
+                          "cost_source"
+                        ],
+                        "properties": {
+                          "attempt_index": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 15
+                          },
+                          "reservation_sequence": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          },
+                          "retry_reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "attachment_sha256": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "pattern": "^sha256:[0-9a-f]{64}$"
+                          },
+                          "duration_ms": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 0
+                          },
+                          "duration_source": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          },
+                          "cost_usd": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "minimum": 0
+                          },
+                          "cost_source": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          }
+                        }
+                      }
+                    },
+                    "observed_condition": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "observed_action": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "budget_state": {
+                      "enum": [
+                        "cap_absent",
+                        "usage_unreported",
+                        "reported_over_cap",
+                        "reported_within_cap"
+                      ]
+                    },
+                    "actual_compliance": {
+                      "const": "not_authenticated"
+                    },
+                    "unreported_attempts": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "duration_ms",
+                        "cost_usd"
+                      ],
+                      "properties": {
+                        "duration_ms": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 16
+                        },
+                        "cost_usd": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 16
+                        }
+                      }
+                    }
+                  }
+                },
+                "control": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "condition_digest",
+                    "outcome",
+                    "outcome_origin",
+                    "history",
+                    "attempts"
+                  ],
+                  "properties": {
+                    "condition_digest": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    },
+                    "outcome": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "status",
+                            "value"
+                          ],
+                          "properties": {
+                            "status": {
+                              "const": "observed"
+                            },
+                            "value": {
+                              "enum": [
+                                0,
+                                1
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "status",
+                            "reason"
+                          ],
+                          "properties": {
+                            "status": {
+                              "const": "missing"
+                            },
+                            "reason": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 128
+                            }
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "status",
+                            "reason"
+                          ],
+                          "properties": {
+                            "status": {
+                              "const": "endpoint_failure"
+                            },
+                            "reason": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 128
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "outcome_origin": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "history": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "reserved",
+                        "reservation_count",
+                        "max_infra_retries",
+                        "terminal_state",
+                        "outcome_origin"
+                      ],
+                      "properties": {
+                        "reserved": {
+                          "type": "boolean"
+                        },
+                        "reservation_count": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 16
+                        },
+                        "max_infra_retries": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 16
+                        },
+                        "terminal_state": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128
+                        },
+                        "outcome_origin": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128
+                        }
+                      }
+                    },
+                    "attempts": {
+                      "type": "array",
+                      "maxItems": 16,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "attempt_index",
+                          "reservation_sequence",
+                          "retry_reason",
+                          "attachment_sha256",
+                          "duration_ms",
+                          "duration_source",
+                          "cost_usd",
+                          "cost_source"
+                        ],
+                        "properties": {
+                          "attempt_index": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 15
+                          },
+                          "reservation_sequence": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          },
+                          "retry_reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "attachment_sha256": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "pattern": "^sha256:[0-9a-f]{64}$"
+                          },
+                          "duration_ms": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 0
+                          },
+                          "duration_source": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          },
+                          "cost_usd": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "minimum": 0
+                          },
+                          "cost_source": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          }
+                        }
+                      }
+                    },
+                    "observed_condition": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "observed_action": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "budget_state": {
+                      "enum": [
+                        "cap_absent",
+                        "usage_unreported",
+                        "reported_over_cap",
+                        "reported_within_cap"
+                      ]
+                    },
+                    "actual_compliance": {
+                      "const": "not_authenticated"
+                    },
+                    "unreported_attempts": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "duration_ms",
+                        "cost_usd"
+                      ],
+                      "properties": {
+                        "duration_ms": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 16
+                        },
+                        "cost_usd": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 16
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

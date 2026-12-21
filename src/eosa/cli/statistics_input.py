@@ -6,6 +6,8 @@ import hashlib
 from pathlib import Path
 from typing import cast
 
+from eosa_core.canonical import CanonicalizationError, canonical_bytes
+
 from eosa._json import DecodeError, decode_json
 from eosa.cli.evidence import EvidenceError
 from eosa.cli.local_json import read_source, validate
@@ -34,7 +36,9 @@ def _sha(raw: bytes) -> str:
     return "sha256:" + hashlib.sha256(raw).hexdigest()
 
 
-def decoded_object(path: Path, *, location: str, maximum: int) -> tuple[dict[str, object], str]:
+def decoded_object(
+    path: Path, *, location: str, maximum: int, canonical_line: bool = False
+) -> tuple[dict[str, object], str]:
     """Read one bounded JSON object and its file-byte identity before schema checks."""
     raw = read_source(path, maximum, location, "INVALID_INPUT", EvidenceError)
     try:
@@ -47,13 +51,22 @@ def decoded_object(path: Path, *, location: str, maximum: int) -> tuple[dict[str
         raise common_input_error("INVALID_JSON_INPUT", location) from None
     if type(decoded) is not dict:
         raise common_input_error("OBJECT_REQUIRED", location)
+    if canonical_line:
+        try:
+            expected = canonical_bytes(cast(dict[str, object], decoded)) + b"\n"
+        except CanonicalizationError as exc:
+            raise common_input_error("NONCANONICAL_JSON_INPUT", location) from exc
+        if raw != expected:
+            raise common_input_error("NONCANONICAL_JSON_INPUT", location)
     return cast(dict[str, object], decoded), _sha(raw)
 
 
 def validated_file(
-    path: Path, *, schema: str, location: str, maximum: int
+    path: Path, *, schema: str, location: str, maximum: int, canonical_line: bool = False
 ) -> tuple[dict[str, object], str]:
-    document, identity = decoded_object(path, location=location, maximum=maximum)
+    document, identity = decoded_object(
+        path, location=location, maximum=maximum, canonical_line=canonical_line
+    )
     validate(packaged_validator(schema), document, EvidenceError, "INVALID_INPUT", location)
     return document, identity
 
@@ -68,10 +81,9 @@ def read_declaration(path: Path, *, location: str = "/input") -> tuple[dict[str,
         raise common_input_error(exc.code, location, code="INPUT_LIMIT_EXCEEDED") from exc
     delivered = document.get("schema")
     schema = (
-        cast(str, delivered) if delivered in (COST_INPUT_SCHEMA, INPUT_SCHEMA_V2)
+        cast(str, delivered)
+        if delivered in (COST_INPUT_SCHEMA, INPUT_SCHEMA_V2)
         else DECLARATION_SCHEMA
     )
-    validate(
-        packaged_validator(schema), document, EvidenceError, "INVALID_INPUT", location
-    )
+    validate(packaged_validator(schema), document, EvidenceError, "INVALID_INPUT", location)
     return document, identity
