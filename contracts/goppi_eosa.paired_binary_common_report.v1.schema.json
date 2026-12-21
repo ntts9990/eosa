@@ -265,6 +265,15 @@
             },
             {
               "additionalProperties": false,
+              "dependentSchemas": {
+                "smallest_reachable_p": {
+                  "properties": {
+                    "mode": {
+                      "const": "supplied_monte_carlo"
+                    }
+                  }
+                }
+              },
               "properties": {
                 "alternative": {
                   "const": "two_sided"
@@ -286,6 +295,12 @@
                 "p_value": {
                   "maximum": 1,
                   "minimum": 0,
+                  "type": "number"
+                },
+                "smallest_reachable_p": {
+                  "description": "Resolution of the plus-one Monte Carlo calculation, 1 / (total + 1), determined solely by the number of sampled vectors.",
+                  "exclusiveMinimum": 0,
+                  "maximum": 1,
                   "type": "number"
                 },
                 "test_decision": {

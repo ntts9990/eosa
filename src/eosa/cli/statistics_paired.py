@@ -3,22 +3,33 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
+import re
 from pathlib import Path
 from typing import cast
 
-from eosa._json import DecodeError, decode_json
 from eosa.cli.audit_trajectory import trajectory_cli_error
-from eosa.cli.evidence import EvidenceError, run_cli, usage_error
-from eosa.cli.local_json import read_source, validate
+from eosa.cli.evidence import EvidenceError, ReportOutput, run_cli, usage_error
+from eosa.cli.local_json import validate
+from eosa.cli.statistics_input import (
+    common_input_error,
+    decoded_object,
+    read_declaration,
+    validated_file,
+)
+from eosa.cli.statistics_summary import configure_output, render_paired
 from eosa.instrument.evidence.common_paired import (
+    ASSUMPTIONS,
+    DEFAULT_REPLICATES,
     INPUT_SCHEMA,
     POLICY_SCHEMA,
+    SEED_BYTES,
     CommonPairedError,
     compute_common_paired,
+    generate_common_policy,
     parse_common_input,
     parse_common_policy,
 )
+from eosa.instrument.evidence.statistics_selection import SelectionInputError, parse_declaration
 from eosa.instrument.ingest.goppi_common_statistics import project_goppi_common_input
 from eosa.instrument.ingest.goppi_trajectory import TrajectoryInputError
 from eosa.instrument.ingest.goppi_verifier import VerifierError
@@ -28,8 +39,6 @@ from eosa.instrument.ingest.schema import packaged_validator
 REPORT_SCHEMA = "goppi_eosa.paired_binary_common_report.v1"
 INPUT_MAX_BYTES = 8_388_608
 POLICY_MAX_BYTES = 33_554_432
-# The shared contract numbers the root object at depth zero. The decoder counts it at one.
-JSON_DECODER_MAX_DEPTH = 17
 LIMITATIONS = [
     "source_authentication_not_independently_verified",
     "independence_not_verified",
@@ -38,19 +47,42 @@ LIMITATIONS = [
 ]
 
 
-def common_input_error(reason: str, location: str, *, code: str = "INVALID_INPUT") -> EvidenceError:
-    """Use one bounded error projection for the new statistics commands."""
-    return EvidenceError(code, reason, location)
-
-
 def configure(parser: argparse.ArgumentParser) -> None:
     parser.description = (
         "Compute the optional common paired statistic from one explicit input or one "
         "verified Goppi v2 stage. Results are advisory and require human review."
     )
     configure_source(parser)
-    parser.add_argument("--policy", type=Path, required=True, metavar="FILE")
-    parser.add_argument("--json", action="store_true")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--policy", type=Path, metavar="FILE")
+    mode.add_argument("--make-policy", action="store_true", help="Generate a policy from --input.")
+    seeds = parser.add_mutually_exclusive_group()
+    seeds.add_argument("--seed-hex", metavar="HEX", help="Seed as 64 hexadecimal digits.")
+    seeds.add_argument(
+        "--seed-from-declaration",
+        type=Path,
+        metavar="FILE",
+        help="Use the SHA-256 of a shape-only declaration with the same planned case count.",
+    )
+    parser.add_argument(
+        "--replicates", type=int, help=f"Bootstrap rows (default {DEFAULT_REPLICATES})."
+    )
+    parser.add_argument(
+        "--sign-iterations",
+        type=int,
+        help=f"Monte Carlo sign rows above 12 cases (default {DEFAULT_REPLICATES}).",
+    )
+    parser.add_argument("--alpha", type=float, help="Policy significance level (default 0.05).")
+    for name in ASSUMPTIONS:
+        parser.add_argument(
+            "--" + name.replace("_", "-"), action="store_true", help="Assert this assumption."
+        )
+    parser.add_argument(
+        "--include-mc-resolution",
+        action="store_true",
+        help="Include the smallest attainable p-value for measured Monte Carlo tests.",
+    )
+    configure_output(parser)
 
 
 def configure_source(parser: argparse.ArgumentParser) -> None:
@@ -61,34 +93,6 @@ def configure_source(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--stage", choices=("same_batch", "held_in", "held_out"))
     parser.add_argument("--split", choices=("explore", "confirm"))
     parser.add_argument("--goppi-executable", type=Path, metavar="PATH")
-
-
-def _sha(raw: bytes) -> str:
-    return "sha256:" + hashlib.sha256(raw).hexdigest()
-
-
-def decoded_object(path: Path, *, location: str, maximum: int) -> tuple[dict[str, object], str]:
-    """Read one bounded JSON object and its file-byte identity before schema checks."""
-    raw = read_source(path, maximum, location, "INVALID_INPUT", EvidenceError)
-    try:
-        decoded = decode_json(raw, JSON_DECODER_MAX_DEPTH)
-    except DecodeError as exc:
-        if exc.args == ("DEPTH_LIMIT_EXCEEDED",):
-            raise common_input_error(
-                "DEPTH_LIMIT_EXCEEDED", location, code="INPUT_LIMIT_EXCEEDED"
-            ) from None
-        raise common_input_error("INVALID_JSON_INPUT", location) from None
-    if type(decoded) is not dict:
-        raise common_input_error("OBJECT_REQUIRED", location)
-    return cast(dict[str, object], decoded), _sha(raw)
-
-
-def validated_file(
-    path: Path, *, schema: str, location: str, maximum: int
-) -> tuple[dict[str, object], str]:
-    document, identity = decoded_object(path, location=location, maximum=maximum)
-    validate(packaged_validator(schema), document, EvidenceError, "INVALID_INPUT", location)
-    return document, identity
 
 
 def read_common_input(args: argparse.Namespace) -> tuple[dict[str, object], dict[str, object]]:
@@ -128,20 +132,89 @@ def read_common_input(args: argparse.Namespace) -> tuple[dict[str, object], dict
     }
 
 
-def produce(args: argparse.Namespace) -> dict[str, object]:
-    document, source = read_common_input(args)
-    policy_doc, policy_sha = validated_file(
-        cast(Path, args.policy), schema=POLICY_SCHEMA, location="/policy", maximum=POLICY_MAX_BYTES
+def _policy_error(exc: CommonPairedError) -> EvidenceError:
+    code = (
+        "COMPUTATION_LIMIT_EXCEEDED"
+        if exc.code == "COMPUTATION_LIMIT_EXCEEDED"
+        else "INVALID_INPUT"
     )
+    return common_input_error(exc.code, "/policy" + exc.path, code=code)
+
+
+def _generation_seed(args: argparse.Namespace, planned_cases: int) -> bytes:
+    seed_hex = cast(str | None, args.seed_hex)
+    if seed_hex is not None:
+        if re.fullmatch(rf"[0-9a-fA-F]{{{2 * SEED_BYTES}}}", seed_hex) is None:
+            raise common_input_error("INVALID_RESAMPLING_SEED", "/seed")
+        return bytes.fromhex(seed_hex)
+    document, identity = read_declaration(
+        cast(Path, args.seed_from_declaration), location="/declaration"
+    )
+    try:
+        declaration = parse_declaration(document)
+    except SelectionInputError as exc:
+        raise common_input_error(exc.code, "/declaration") from exc
+    if declaration.planned_cases != planned_cases:
+        raise common_input_error(
+            "DECLARATION_COUNTS_MISMATCH",
+            "/declaration/counts/planned_cases",
+            code="INPUT_BINDING_MISMATCH",
+        )
+    return bytes.fromhex(identity.removeprefix("sha256:"))
+
+
+def produce(args: argparse.Namespace) -> dict[str, object]:
+    options = (
+        args.seed_hex,
+        args.seed_from_declaration,
+        args.replicates,
+        args.sign_iterations,
+        args.alpha,
+    )
+    asserted = frozenset(name for name in ASSUMPTIONS if getattr(args, name))
+    if args.make_policy:
+        if (
+            args.input is None
+            or (args.seed_hex is None and args.seed_from_declaration is None)
+            or args.include_mc_resolution
+        ):
+            raise usage_error()
+    elif any(option is not None for option in options) or asserted:
+        raise usage_error()
+    document, source = read_common_input(args)
     try:
         data = parse_common_input(document)
     except CommonPairedError as exc:
         raise common_input_error(exc.code, "/input") from exc
+    planned_cases = len(data.cases)
+    if args.make_policy:
+        seed = _generation_seed(args, planned_cases)
+        try:
+            return generate_common_policy(
+                planned_cases,
+                seed,
+                replicates=DEFAULT_REPLICATES
+                if args.replicates is None
+                else cast(int, args.replicates),
+                sign_iterations=cast(int | None, args.sign_iterations),
+                alpha=0.05 if args.alpha is None else cast(float, args.alpha),
+                asserted_assumptions=asserted,
+            )
+        except CommonPairedError as exc:
+            raise _policy_error(exc) from exc
+    policy_doc, policy_sha = decoded_object(
+        cast(Path, args.policy), location="/policy", maximum=POLICY_MAX_BYTES
+    )
     try:
-        policy = parse_common_policy(policy_doc, len(data.cases))
+        policy = parse_common_policy(policy_doc, planned_cases)
     except CommonPairedError as exc:
-        raise common_input_error(exc.code, "/policy") from exc
-    result = compute_common_paired(data, policy)
+        raise _policy_error(exc) from exc
+    validate(
+        packaged_validator(POLICY_SCHEMA), policy_doc, EvidenceError, "INVALID_INPUT", "/policy"
+    )
+    result = compute_common_paired(
+        data, policy, include_mc_resolution=cast(bool, args.include_mc_resolution)
+    )
     return {
         "schema": REPORT_SCHEMA,
         "source": source,
@@ -157,4 +230,14 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
 
 
 def main(argv: list[str]) -> int:
-    return run_cli("statistics-paired", argv, configure, produce, REPORT_SCHEMA)
+    return run_cli(
+        "statistics-paired",
+        argv,
+        configure,
+        produce,
+        ReportOutput(
+            lambda args: POLICY_SCHEMA if args.make_policy else REPORT_SCHEMA,
+            max_bytes=POLICY_MAX_BYTES,
+            summary=render_paired,
+        ),
+    )

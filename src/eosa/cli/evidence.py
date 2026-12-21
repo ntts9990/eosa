@@ -39,6 +39,7 @@ class ReportOutput:
     exit_status: Callable[[dict[str, object]], int] | None = None
     human: Callable[[dict[str, object]], str] | None = None
     json_encoder: Callable[[dict[str, object]], str] | None = None
+    summary: Callable[[dict[str, object]], str] | None = None
 
 
 def output_line_size(encoded: str | bytes) -> int:
@@ -255,6 +256,9 @@ def run_cli(
             assert isinstance(schema, str)
             validator = packaged_validator(schema)
         validate(validator, report, EvidenceError, "INTERNAL_ERROR")
+        human = specification.human
+        if specification.summary is not None and getattr(args, "view", None) == "summary":
+            human = specification.summary
         output = (
             (
                 specification.json_encoder(report)
@@ -262,8 +266,8 @@ def run_cli(
                 else canonical_bytes(report).decode("utf-8")
             )
             if args.json
-            else specification.human(report)
-            if specification.human is not None
+            else human(report)
+            if human is not None
             else "Completed evidence computation; no approval or independent provenance.\n"
             + json.dumps(report, ensure_ascii=True, sort_keys=True, indent=2)
         )

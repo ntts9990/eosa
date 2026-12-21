@@ -14,6 +14,7 @@ from typing import Final, cast
 
 from eosa_core.canonical import content_digest
 
+from eosa.instrument.evidence.common_paired import monte_carlo_resolution
 from eosa.instrument.evidence.multiplicity import holm_adjust
 from eosa.instrument.evidence.statistics_selection import (
     DECISION_TABLE_DIGEST,
@@ -273,6 +274,20 @@ def _case_repeat_sources_hold(document: Mapping[str, object]) -> bool:
 def _check_result_shape(rule: Rule, document: Mapping[str, object]) -> None:
     if rule.rule == RELIABILITY_RULE and not _case_repeat_sources_hold(document):
         raise StatisticsLedgerError("CASE_REPEAT_SOURCES_MISMATCH")
+    if rule.rule == PAIRED_RULE:
+        raw_test = _mapping(document["result"]).get("test")
+        test: Mapping[str, object] = (
+            cast(Mapping[str, object], raw_test) if isinstance(raw_test, Mapping) else {}
+        )
+        if "smallest_reachable_p" in test:
+            total = test.get("total")
+            if (
+                test.get("mode") != "supplied_monte_carlo"
+                or type(total) is not int
+                or total <= 0
+                or test["smallest_reachable_p"] != monte_carlo_resolution(total)
+            ):
+                raise StatisticsLedgerError("MONTE_CARLO_RESOLUTION_MISMATCH")
 
 
 def _results_by_rule(

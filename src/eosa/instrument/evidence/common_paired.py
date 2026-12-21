@@ -6,6 +6,7 @@ This method leaves the existing paired binary policy and producer gates alone.
 
 from __future__ import annotations
 
+import hashlib
 import itertools
 import math
 from collections import Counter
@@ -39,13 +40,36 @@ MAX_SAFE_INTEGER = 2**53 - 1
 EXACT_MAX_CASES = 12
 MIN_MEASURED_CASES = 2
 MAX_ALPHA = 0.5
+DEFAULT_REPLICATES = 5000
+SEED_BYTES = 32
+GENERATOR_ID = "eosa.resample_sha256_counter.v1"
+ASSUMPTIONS = (
+    "independent_units",
+    "sign_flip_invariance",
+    "fixed_sample",
+    "pre_outcome_uniform_sampling",
+)
+SIGN_MEMBERS = ("sign_flip_iterations", "sign_vectors")
+POLICY_MEMBERS = frozenset(
+    {
+        "schema",
+        "method",
+        "alpha",
+        "case_order",
+        *ASSUMPTIONS,
+        "bootstrap_replicates",
+        "bootstrap_indices",
+        "max_work",
+    }
+)
 
 
 class CommonPairedError(ValueError):
     """Invalid input, policy, or reserved work for the common method."""
 
-    def __init__(self, code: str) -> None:
+    def __init__(self, code: str, path: str = "") -> None:
         self.code = code
+        self.path = path
         super().__init__(code)
 
 
@@ -166,49 +190,36 @@ def parse_common_input(document: object) -> CommonInput:
     return CommonInput(stage, split, excluded, tuple(cases))
 
 
-def _matrix(
-    value: object, *, rows: int, columns: int, minimum: int, maximum: int
-) -> tuple[tuple[int, ...], ...]:
-    parsed: list[tuple[int, ...]] = []
-    for raw_row in _array(value, rows, rows):
-        parsed.append(
-            tuple(_integer(item, minimum, maximum) for item in _array(raw_row, columns, columns))
-        )
-    return tuple(parsed)
+def _policy_members(document: object, *, exact: bool) -> dict[str, object]:
+    if type(document) is not dict:
+        raise CommonPairedError("INVALID_SHAPE")
+    data = cast(dict[str, object], document)
+    for member in sorted(POLICY_MEMBERS - data.keys()):
+        raise CommonPairedError("POLICY_MEMBER_MISSING", f"/{member}")
+    for member in SIGN_MEMBERS:
+        if exact and member in data:
+            raise CommonPairedError("POLICY_SIGN_VECTORS_NOT_ALLOWED_AT_EXACT_LIMIT", f"/{member}")
+        if not exact and member not in data:
+            raise CommonPairedError("POLICY_SIGN_VECTORS_REQUIRED_ABOVE_EXACT_LIMIT", f"/{member}")
+    allowed = POLICY_MEMBERS if exact else POLICY_MEMBERS.union(SIGN_MEMBERS)
+    if any(type(member) is not str or member not in allowed for member in data):
+        raise CommonPairedError("POLICY_UNKNOWN_MEMBER")
+    return data
 
 
-def parse_common_policy(document: object, planned_cases: int) -> CommonPolicy:
-    """Validate explicit matrices and reserve all sign and bootstrap traversals."""
-    base = {
-        "schema",
-        "method",
-        "alpha",
-        "case_order",
-        "independent_units",
-        "sign_flip_invariance",
-        "fixed_sample",
-        "pre_outcome_uniform_sampling",
-        "bootstrap_replicates",
-        "bootstrap_indices",
-        "max_work",
-    }
-    extra: set[str] = (
-        {"sign_flip_iterations", "sign_vectors"} if planned_cases > EXACT_MAX_CASES else set()
-    )
-    data = _object(document, base | extra)
-    if (
-        data["schema"] != POLICY_SCHEMA
-        or data["method"] != METHOD
-        or data["case_order"] != CASE_ORDER
-    ):
-        raise CommonPairedError("UNSUPPORTED_POLICY_SCHEMA")
-    raw_alpha = data["alpha"]
+def _policy_integer(value: object, minimum: int, maximum: int, member: str) -> int:
+    if type(value) is not int or not minimum <= value <= maximum:
+        raise CommonPairedError("INVALID_INTEGER", f"/{member}")
+    return value
+
+
+def _policy_alpha(raw_alpha: object) -> float:
     if type(raw_alpha) not in (int, float):
-        raise CommonPairedError("INVALID_ALPHA")
+        raise CommonPairedError("INVALID_ALPHA", "/alpha")
     try:
         alpha = float(cast(float, raw_alpha))
     except OverflowError as exc:
-        raise CommonPairedError("INVALID_ALPHA") from exc
+        raise CommonPairedError("INVALID_ALPHA", "/alpha") from exc
     if (
         not math.isfinite(alpha)
         or not 0 < alpha < MAX_ALPHA
@@ -216,50 +227,196 @@ def parse_common_policy(document: object, planned_cases: int) -> CommonPolicy:
         or 1 - alpha / 2 == 1
         or 1 - alpha == 1
     ):
-        raise CommonPairedError("INVALID_ALPHA")
-    names = (
-        "independent_units",
-        "sign_flip_invariance",
-        "fixed_sample",
-        "pre_outcome_uniform_sampling",
+        raise CommonPairedError("INVALID_ALPHA", "/alpha")
+    return alpha
+
+
+def _sampling_plan(
+    planned_cases: int, replicates: object, sign_iterations: object, max_work: object
+) -> tuple[int, int, int]:
+    samples = _policy_integer(replicates, MIN_REPLICATES, MAX_REPLICATES, "bootstrap_replicates")
+    iterations = (
+        2**planned_cases
+        if planned_cases <= EXACT_MAX_CASES
+        else _policy_integer(
+            sign_iterations, MIN_REPLICATES, MAX_REPLICATES, "sign_flip_iterations"
+        )
     )
+    budget = _policy_integer(max_work, 1, MAX_WORK, "max_work")
+    if planned_cases * (samples + iterations) > budget:
+        raise CommonPairedError("COMPUTATION_LIMIT_EXCEEDED", "/max_work")
+    return samples, iterations, budget
+
+
+def _policy_matrix(
+    value: object, *, member: str, rows: int, planned_cases: int
+) -> tuple[tuple[int, ...], ...]:
+    path = f"/{member}"
+    if type(value) is not list or len(cast(list[object], value)) != rows:
+        raise CommonPairedError("POLICY_MATRIX_ROW_COUNT_MISMATCH", path)
+    bootstrap = member == "bootstrap_indices"
+    length_reason = (
+        "BOOTSTRAP_ROW_LENGTH_NOT_PLANNED_CASES"
+        if bootstrap
+        else "SIGN_ROW_LENGTH_NOT_PLANNED_CASES"
+    )
+    parsed: list[tuple[int, ...]] = []
+    for row_index, row in enumerate(cast(list[object], value)):
+        if type(row) is not list or len(cast(list[object], row)) != planned_cases:
+            raise CommonPairedError(length_reason, f"{path}/{row_index}")
+        cells: list[int] = []
+        for column, cell in enumerate(cast(list[object], row)):
+            valid = type(cell) is int and (
+                0 <= cell < planned_cases if bootstrap else cell in (-1, 1)
+            )
+            if not valid:
+                raise CommonPairedError(
+                    "INVALID_BOOTSTRAP_INDEX" if bootstrap else "INVALID_SIGN_VECTOR",
+                    f"{path}/{row_index}/{column}",
+                )
+            cells.append(cast(int, cell))
+        parsed.append(tuple(cells))
+    return tuple(parsed)
+
+
+def parse_common_policy(document: object, planned_cases: int) -> CommonPolicy:
+    """Validate explicit matrices and reserve all sign and bootstrap traversals."""
+    if type(planned_cases) is not int or not 1 <= planned_cases <= MAX_CASES:
+        raise CommonPairedError("INVALID_PLANNED_CASE_COUNT")
+    exact = planned_cases <= EXACT_MAX_CASES
+    data = _policy_members(document, exact=exact)
+    for member, expected in (
+        ("schema", POLICY_SCHEMA),
+        ("method", METHOD),
+        ("case_order", CASE_ORDER),
+    ):
+        if data[member] != expected:
+            raise CommonPairedError("UNSUPPORTED_POLICY_SCHEMA", f"/{member}")
+    alpha = _policy_alpha(data["alpha"])
     assumptions: list[tuple[str, bool]] = []
-    for name in names:
+    for name in ASSUMPTIONS:
         value = data[name]
         if type(value) is not bool:
-            raise CommonPairedError("INVALID_ASSUMPTION")
+            raise CommonPairedError("INVALID_ASSUMPTION", f"/{name}")
         assumptions.append((name, value))
-    replicates = _integer(data["bootstrap_replicates"], MIN_REPLICATES, MAX_REPLICATES)
-    max_work = _integer(data["max_work"], 1, MAX_WORK)
-    iterations = (
-        _integer(data["sign_flip_iterations"], MIN_REPLICATES, MAX_REPLICATES)
-        if extra
-        else 2**planned_cases
+    replicates, iterations, max_work = _sampling_plan(
+        planned_cases,
+        data["bootstrap_replicates"],
+        data.get("sign_flip_iterations"),
+        data["max_work"],
     )
-    work = planned_cases * (replicates + iterations)
-    if work > max_work:
-        raise CommonPairedError("COMPUTATION_LIMIT_EXCEEDED")
-    bootstrap = _matrix(
+    bootstrap = _policy_matrix(
         data["bootstrap_indices"],
+        member="bootstrap_indices",
         rows=replicates,
-        columns=planned_cases,
-        minimum=0,
-        maximum=planned_cases - 1,
+        planned_cases=planned_cases,
     )
     signs = (
-        _matrix(
+        None
+        if exact
+        else _policy_matrix(
             data["sign_vectors"],
+            member="sign_vectors",
             rows=iterations,
-            columns=planned_cases,
-            minimum=-1,
-            maximum=1,
+            planned_cases=planned_cases,
         )
-        if extra
-        else None
     )
-    if signs is not None and any(value == 0 for row in signs for value in row):
-        raise CommonPairedError("INVALID_SIGN_VECTOR")
     return CommonPolicy(alpha, tuple(assumptions), bootstrap, signs, max_work)
+
+
+def _frame(part: bytes) -> bytes:
+    return len(part).to_bytes(4, "big") + part
+
+
+def _sample_matrix(
+    seed: bytes,
+    member: str,
+    rows: int,
+    columns: int,
+    *,
+    population: Sequence[int],
+) -> list[list[int]]:
+    prefix = _frame(GENERATOR_ID.encode("ascii")) + _frame(seed) + _frame(member.encode("ascii"))
+    word_range = 1 << 64
+    bound = len(population)
+    limit = word_range - word_range % bound
+    matrix: list[list[int]] = []
+    for row_index in range(rows):
+        row: list[int] = []
+        row_prefix = prefix + _frame(str(row_index).encode("ascii"))
+        for column in range(columns):
+            cell_prefix = row_prefix + _frame(str(column).encode("ascii"))
+            for attempt in itertools.count():
+                word = int.from_bytes(
+                    hashlib.sha256(cell_prefix + _frame(str(attempt).encode("ascii"))).digest()[:8],
+                    "big",
+                )
+                if word < limit:
+                    row.append(population[word % bound])
+                    break
+        matrix.append(row)
+    return matrix
+
+
+def generate_common_policy(
+    planned_cases: int,
+    seed: bytes,
+    *,
+    replicates: int = DEFAULT_REPLICATES,
+    sign_iterations: int | None = None,
+    alpha: float = 0.05,
+    asserted_assumptions: frozenset[str] = frozenset(),
+) -> dict[str, object]:
+    """Make a reproducible v1 policy from a case count, explicit seed and assertions."""
+    if type(planned_cases) is not int or not 1 <= planned_cases <= MAX_CASES:
+        raise CommonPairedError("INVALID_PLANNED_CASE_COUNT")
+    if type(seed) is not bytes or len(seed) != SEED_BYTES:
+        raise CommonPairedError("INVALID_RESAMPLING_SEED")
+    if not asserted_assumptions.issubset(ASSUMPTIONS):
+        raise CommonPairedError("INVALID_ASSUMPTION")
+    alpha = _policy_alpha(alpha)
+    exact = planned_cases <= EXACT_MAX_CASES
+    if exact and sign_iterations is not None:
+        raise CommonPairedError(
+            "POLICY_SIGN_VECTORS_NOT_ALLOWED_AT_EXACT_LIMIT", "/sign_flip_iterations"
+        )
+    samples, iterations, max_work = _sampling_plan(
+        planned_cases,
+        replicates,
+        DEFAULT_REPLICATES if sign_iterations is None else sign_iterations,
+        MAX_WORK,
+    )
+    result: dict[str, object] = {
+        "schema": POLICY_SCHEMA,
+        "method": METHOD,
+        "case_order": CASE_ORDER,
+        "alpha": alpha,
+        "bootstrap_replicates": samples,
+        "bootstrap_indices": _sample_matrix(
+            seed,
+            "bootstrap_indices",
+            samples,
+            planned_cases,
+            population=range(planned_cases),
+        ),
+        "max_work": max_work,
+        **{name: name in asserted_assumptions for name in ASSUMPTIONS},
+    }
+    if not exact:
+        result["sign_flip_iterations"] = iterations
+        result["sign_vectors"] = _sample_matrix(
+            seed,
+            "sign_vectors",
+            iterations,
+            planned_cases,
+            population=(-1, 1),
+        )
+    return result
+
+
+def monte_carlo_resolution(total: int) -> float:
+    """Smallest attainable plus-one p-value for a positive Monte Carlo sample count."""
+    return 1 / (total + 1)
 
 
 def _rank(ordered: Sequence[float], probability: float) -> float:
@@ -322,7 +479,9 @@ def _inference(
     )
 
 
-def compute_common_paired(data: CommonInput, policy: CommonPolicy) -> dict[str, object]:
+def compute_common_paired(
+    data: CommonInput, policy: CommonPolicy, *, include_mc_resolution: bool = False
+) -> dict[str, object]:
     """Compute from validated, owned input and policy records."""
     transitions = {name: 0 for name in ("fail_fail", "fail_pass", "pass_fail", "pass_pass")}
     observed_zero = observed_one = missing_slots = endpoint_slots = 0
@@ -356,6 +515,8 @@ def compute_common_paired(data: CommonInput, policy: CommonPolicy) -> dict[str, 
     test: dict[str, object] | None = None
     if reason is None:
         effect, interval, test = _inference(tuple(differences), policy)
+        if include_mc_resolution and policy.sign_vectors is not None:
+            test["smallest_reachable_p"] = monte_carlo_resolution(len(policy.sign_vectors))
         numerator = transitions["fail_pass"] - transitions["pass_fail"]
         direction = "positive" if numerator > 0 else "negative" if numerator < 0 else "zero"
     return {
@@ -394,8 +555,10 @@ def compute_common_paired(data: CommonInput, policy: CommonPolicy) -> dict[str, 
     }
 
 
-def evaluate_common_paired(input_doc: object, policy_doc: object) -> dict[str, object]:
+def evaluate_common_paired(
+    input_doc: object, policy_doc: object, *, include_mc_resolution: bool = False
+) -> dict[str, object]:
     """Validate and compute the shared method without granting authority."""
     data = parse_common_input(input_doc)
     policy = parse_common_policy(policy_doc, len(data.cases))
-    return compute_common_paired(data, policy)
+    return compute_common_paired(data, policy, include_mc_resolution=include_mc_resolution)

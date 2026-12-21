@@ -8,8 +8,8 @@ from typing import cast
 
 from eosa.cli.evidence import EvidenceError, ReportOutput, run_cli, usage_error
 from eosa.cli.local_json import validate
-from eosa.cli.statistics_paired import common_input_error, decoded_object
-from eosa.cli.statistics_select import read_declaration
+from eosa.cli.statistics_input import common_input_error, decoded_object, read_declaration
+from eosa.cli.statistics_summary import configure_output, render_ledger
 from eosa.instrument.evidence.case_repeat_reliability import (
     INPUT_SCHEMA as CASE_REPEAT_INPUT_SCHEMA,
 )
@@ -65,7 +65,7 @@ def configure(parser: argparse.ArgumentParser) -> None:
     source.add_argument("--case-repeat", type=Path, metavar="FILE")
     parser.add_argument("--result", type=Path, action="append", default=[], metavar="FILE")
     parser.add_argument("--policy", type=Path, metavar="FILE")
-    parser.add_argument("--json", action="store_true")
+    configure_output(parser)
 
 
 def _ledger_error(exc: StatisticsLedgerError, location: str) -> EvidenceError:
@@ -218,5 +218,6 @@ def main(argv: list[str]) -> int:
         ReportOutput(
             _output_schema,
             LEDGER_MAX_BYTES,
+            summary=render_ledger,
         ),
     )

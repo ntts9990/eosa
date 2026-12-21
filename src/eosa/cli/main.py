@@ -639,6 +639,18 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 ("goppi_eosa.paired_binary_common_policy.v1",),
                 ("goppi_eosa.paired_binary_common_report.v1",),
             ),
+            profile(
+                "policy-generate",
+                ("make_policy", "input", "seed_hex"),
+                ("goppi_eosa.paired_binary_common_input.v1",),
+                ("goppi_eosa.paired_binary_common_policy.v1",),
+            ),
+            profile(
+                "policy-generate-from-declaration",
+                ("make_policy", "input", "seed_from_declaration"),
+                ("goppi_eosa.paired_binary_common_input.v1", "statistics_selection_input.v1"),
+                ("goppi_eosa.paired_binary_common_policy.v1",),
+            ),
         ),
         _standalone(statistics_paired.main),
     ),

@@ -7,13 +7,10 @@ import math
 from pathlib import Path
 from typing import cast
 
-from eosa.cli.evidence import run_cli
-from eosa.cli.statistics_paired import (
-    common_input_error,
-    configure_source,
-    read_common_input,
-    validated_file,
-)
+from eosa.cli.evidence import ReportOutput, run_cli
+from eosa.cli.statistics_input import common_input_error, validated_file
+from eosa.cli.statistics_paired import configure_source, read_common_input
+from eosa.cli.statistics_summary import configure_output, render_rare
 from eosa.instrument.evidence.common_paired import CommonPairedError, parse_common_input
 from eosa.instrument.evidence.paired_sensitivity import (
     PairedSensitivityError,
@@ -34,7 +31,7 @@ def configure(parser: argparse.ArgumentParser) -> None:
     )
     configure_source(parser)
     parser.add_argument("--policy", type=Path, required=True, metavar="FILE")
-    parser.add_argument("--json", action="store_true")
+    configure_output(parser)
 
 
 def _policy(document: dict[str, object]) -> tuple[str, int, float, bool]:
@@ -128,4 +125,10 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
 
 
 def main(argv: list[str]) -> int:
-    return run_cli("statistics-rare", argv, configure, produce, RESULT_SCHEMA)
+    return run_cli(
+        "statistics-rare",
+        argv,
+        configure,
+        produce,
+        ReportOutput(RESULT_SCHEMA, summary=render_rare),
+    )
