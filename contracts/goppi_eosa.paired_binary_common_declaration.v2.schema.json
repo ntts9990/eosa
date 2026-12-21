@@ -247,6 +247,29 @@
     },
     "runner": {
       "type": "object"
+    },
+    "budget_cap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scope",
+        "duration_ms",
+        "cost_usd"
+      ],
+      "properties": {
+        "scope": {
+          "const": "per_case_repeat_arm_cumulative_attempts"
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "cost_usd": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
     }
   }
 }

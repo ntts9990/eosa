@@ -2261,3 +2261,5 @@ Run `eosa statistics-three-arm --input INPUT --declaration DECLARATION --partiti
 The command reads local files and makes no model calls. It checks the sealed condition digest, the partition digest, and the full input digest. It reports candidate minus baseline and candidate minus control separately. It does not grant automatic approval. See [the three-arm contract](docs/contract/THREE_ARM_COMPARISON_V1.md) for the input rules and interpretation limits.
 
 If you retained the original input digest separately, pass `--expected-input-sha256 HEX`. A matching sidecar alone does not show that the input matches that original digest.
+
+If the declaration includes `budget_cap`, the report checks cumulative attempt duration and cost in each planned slot. The budget result separates reported excess, missing usage, and reported compliance. It does not authenticate actual usage. Without a cap, use the success-rate differences as descriptive statistics. Do not use them as evidence of an equal-budget comparison.

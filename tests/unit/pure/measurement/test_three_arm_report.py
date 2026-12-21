@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import random
 from copy import deepcopy
 from typing import Any, cast
 
@@ -100,6 +101,11 @@ def test_v2_report_reuses_cluster_partition_for_two_claims() -> None:
         assert pairs[name]["decision"] == "supported"
         assert pairs[name]["both_wrong"] == 0
     assert report["simultaneous_method"] == "bonferroni_two_comparisons"
+    budget = cast(dict[str, object], report["budget"])
+    assert (
+        cast(dict[str, dict[str, object]], budget["comparisons"])["candidate_vs_baseline"]["reason"]
+        == "cap_absent"
+    )
     assert report["population"] == {
         "planned_cases": 2,
         "planned_primary_slots": 6,
@@ -199,3 +205,117 @@ def test_held_out_reversal_is_reported_without_explore_generalization() -> None:
         "split": "confirm",
         "generalization": "limited_to_declared_partition",
     }
+
+
+def _with_budget(bundle: tuple[dict[str, Any], ...]) -> None:
+    bundle[1]["budget_cap"] = {
+        "scope": "per_case_repeat_arm_cumulative_attempts",
+        "duration_ms": 100,
+        "cost_usd": 0,
+    }
+    for case in bundle[0]["cases"]:
+        for repeat in case["repeats"]:
+            for arm in ("baseline", "candidate", "control"):
+                repeat[arm]["budget_state"] = "reported_within_cap"
+                repeat[arm]["actual_compliance"] = "not_authenticated"
+                repeat[arm]["unreported_attempts"] = {"duration_ms": 0, "cost_usd": 0}
+
+
+def _budget_claim(report: dict[str, object], name: str) -> dict[str, object]:
+    budget = cast(dict[str, object], report["budget"])
+    return cast(dict[str, dict[str, object]], budget["comparisons"])[name]
+
+
+def test_declared_budget_withholds_only_the_exceeded_comparison() -> None:
+    bundle = _bundle()
+    _with_budget(bundle)
+    accepted = _evaluate(bundle)
+    assert _budget_claim(accepted, "candidate_vs_baseline")["state"] == "reported_within_cap"
+    assert _budget_claim(accepted, "candidate_vs_control")["state"] == "reported_within_cap"
+    control = bundle[0]["cases"][0]["repeats"][0]["control"]
+    control["attempts"][0]["duration_ms"] = 101
+    control["budget_state"] = "reported_over_cap"
+    exceeded = _evaluate(bundle)
+    assert _budget_claim(exceeded, "candidate_vs_baseline")["state"] == "reported_within_cap"
+    assert _budget_claim(exceeded, "candidate_vs_control")["reason"] == "reported_over_cap"
+    assert (
+        cast(dict[str, dict[str, object]], exceeded["comparisons"])["candidate_vs_control"][
+            "effect"
+        ]
+        == 1
+    )
+
+
+def test_unreported_candidate_cost_withholds_both_budget_claims() -> None:
+    bundle = _bundle()
+    _with_budget(bundle)
+    candidate = bundle[0]["cases"][0]["repeats"][0]["candidate"]
+    attempt = candidate["attempts"][0]
+    attempt["cost_usd"] = None
+    attempt["cost_source"] = "unavailable"
+    candidate["budget_state"] = "usage_unreported"
+    candidate["unreported_attempts"]["cost_usd"] = 1
+    report = _evaluate(bundle)
+    assert _budget_claim(report, "candidate_vs_baseline")["reason"] == "usage_unreported"
+    assert _budget_claim(report, "candidate_vs_control")["reason"] == "usage_unreported"
+
+
+def test_budget_state_missing_or_contradictory_is_rejected() -> None:
+    bundle = _bundle()
+    _with_budget(bundle)
+    control = bundle[0]["cases"][0]["repeats"][0]["control"]
+    del control["budget_state"]
+    with pytest.raises(ThreeArmInputError, match="BUDGET_STATE_REQUIRED"):
+        _evaluate(bundle)
+    control["budget_state"] = "reported_within_cap"
+    control["attempts"][0]["duration_ms"] = 101
+    with pytest.raises(ThreeArmInputError, match="BUDGET_STATE_MISMATCH"):
+        _evaluate(bundle)
+
+
+def test_budget_compliance_spoof_and_unreported_count_mismatch_are_rejected() -> None:
+    bundle = _bundle()
+    _with_budget(bundle)
+    control = bundle[0]["cases"][0]["repeats"][0]["control"]
+    control["actual_compliance"] = "authenticated"
+    with pytest.raises(ThreeArmInputError, match="INVALID_ACTUAL_COMPLIANCE"):
+        _evaluate(bundle)
+    control["actual_compliance"] = "not_authenticated"
+    control["unreported_attempts"]["cost_usd"] = 1
+    with pytest.raises(ThreeArmInputError, match="UNREPORTED_ATTEMPT_COUNT_MISMATCH"):
+        _evaluate(bundle)
+
+
+def test_ten_independent_groups_support_gain_under_reported_cap() -> None:
+    bundle = _bundle()
+    template = bundle[0]["cases"][1]
+    declared = bundle[1]["cases"][1]
+    for index in range(3, 11):
+        case_id = f"c{index:02}"
+        case = deepcopy(template)
+        case["case_id"] = case_id
+        for repeat in case["repeats"]:
+            for arm in ("baseline", "candidate", "control"):
+                repeat[arm]["attempts"][0]["reservation_sequence"] += 6 * (index - 2)
+        bundle[0]["cases"].append(case)
+        label = deepcopy(declared)
+        label["case_id"] = case_id
+        bundle[1]["cases"].append(label)
+        bundle[1]["planned_slots"].extend(
+            {"case_id": case_id, "repeat_id": repeat, "arm": arm}
+            for repeat in (0, 1) for arm in ("baseline", "candidate", "control")
+        )
+        group = {"group_id": f"g{index:02}", "case_ids": [case_id]}
+        bundle[2]["clusters"].append(group)
+        bundle[3]["clusters"].append(deepcopy(group))
+    rng = random.Random(41)
+    bundle[1]["bootstrap"]["bootstrap_indices"] = [
+        [rng.randrange(10) for _ in range(10)] for _ in range(64)
+    ]
+    _with_budget(bundle)
+    report = _evaluate(bundle)
+    claim = cast(dict[str, dict[str, object]], report["comparisons"])["candidate_vs_control"]
+    assert claim["effect"] == 1
+    assert claim["decision"] == "supported"
+    assert _budget_claim(report, "candidate_vs_control")["state"] == "reported_within_cap"
+    assert cast(dict[str, object], report["budget"])["actual_compliance"] == "not_authenticated"

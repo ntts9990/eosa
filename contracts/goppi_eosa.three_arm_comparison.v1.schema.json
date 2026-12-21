@@ -14,7 +14,8 @@
     "repeat_agreement",
     "limitations",
     "external_input_identity_checked",
-    "population"
+    "population",
+    "budget"
   ],
   "properties": {
     "schema": {
@@ -92,6 +93,269 @@
         "groups": {
           "type": "integer",
           "minimum": 0
+        }
+      }
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cap",
+        "slots",
+        "arms",
+        "comparisons",
+        "actual_compliance"
+      ],
+      "properties": {
+        "cap": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "scope",
+                "duration_ms",
+                "cost_usd"
+              ],
+              "properties": {
+                "scope": {
+                  "const": "per_case_repeat_arm_cumulative_attempts"
+                },
+                "duration_ms": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "cost_usd": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            }
+          ]
+        },
+        "slots": {
+          "type": "array",
+          "maxItems": 30000,
+          "items": {
+            "$ref": "#/$defs/budget_slot"
+          }
+        },
+        "arms": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "baseline",
+            "candidate"
+          ],
+          "properties": {
+            "baseline": {
+              "$ref": "#/$defs/budget_arm"
+            },
+            "candidate": {
+              "$ref": "#/$defs/budget_arm"
+            },
+            "control": {
+              "$ref": "#/$defs/budget_arm"
+            }
+          }
+        },
+        "comparisons": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "candidate_vs_baseline",
+            "candidate_vs_control"
+          ],
+          "properties": {
+            "candidate_vs_baseline": {
+              "$ref": "#/$defs/budget_comparison"
+            },
+            "candidate_vs_control": {
+              "$ref": "#/$defs/budget_comparison"
+            }
+          }
+        },
+        "actual_compliance": {
+          "const": "not_authenticated"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "budget_slot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "case_id",
+        "repeat_id",
+        "arm",
+        "state",
+        "duration_ms_total",
+        "cost_usd_total",
+        "known_duration_ms",
+        "known_cost_usd",
+        "missing_duration_attempts",
+        "missing_cost_attempts",
+        "attempts"
+      ],
+      "properties": {
+        "case_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "repeat_id": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "arm": {
+          "enum": [
+            "baseline",
+            "candidate",
+            "control"
+          ]
+        },
+        "state": {
+          "enum": [
+            "cap_absent",
+            "usage_unreported",
+            "reported_over_cap",
+            "reported_within_cap"
+          ]
+        },
+        "duration_ms_total": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "cost_usd_total": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "known_duration_ms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "known_cost_usd": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "missing_duration_attempts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "missing_cost_attempts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "attempts": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "duration_ms",
+              "duration_source",
+              "cost_usd",
+              "cost_source",
+              "retry_reason"
+            ],
+            "properties": {
+              "duration_ms": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "duration_source": {
+                "type": "string",
+                "minLength": 1
+              },
+              "cost_usd": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "cost_source": {
+                "type": "string",
+                "minLength": 1
+              },
+              "retry_reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "budget_arm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "slots",
+        "states"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "cap_absent",
+            "usage_unreported",
+            "reported_over_cap",
+            "reported_within_cap"
+          ]
+        },
+        "slots": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "states": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "budget_comparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "reason"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "reported_within_cap",
+            "withheld",
+            "not_planned"
+          ]
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       }
     }

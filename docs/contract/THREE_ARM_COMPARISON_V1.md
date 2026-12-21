@@ -16,4 +16,12 @@ A missing, duplicate, or condition-mismatched control slot withholds only the co
 
 The action metrics use only observed primary actions. The unnecessary-action rate applies to cases whose expected action is `none`. The opposite-direction rate applies to cases with a declared opposite action. Each metric gives its numerator, denominator, and missing count. A zero denominator gives `not_measured`.
 
+The declaration can set one `budget_cap` for every planned case, repeat, and arm slot. The cap names the cumulative-attempt scope, a duration limit in milliseconds, and a cost limit in US dollars. The budget result sums all reported retries within each slot. It preserves each attempt's duration, cost, source, and retry reason. A reported value of zero is distinct from an unavailable value.
+
+The budget result reports cost totals as exact decimal strings. It compares the decimal values of the reported JSON numbers. It does not round to cents or use a comparison tolerance.
+
+Without a cap, the budget state is `cap_absent`. A missing required usage value gives `usage_unreported`. A known sum above either limit gives `reported_over_cap`, even when another value is missing. Complete sums within both limits give `reported_within_cap`. A slot with no attempts does not report zero usage. The result checks a source `budget_state` against the computed state when a cap exists.
+
+The budget result gives a separate status for each comparison. An uncertain or exceeded arm withholds only comparisons that use that arm. The success-rate effects remain descriptive when a budget comparison is withheld. `actual_compliance` stays `not_authenticated` because the reported usage is a source claim.
+
 The sidecar checks internal file consistency. The optional external digest checks the full input against a separately retained identity. This direct file command does not verify an exchange manifest. The source, group independence, registration time, and bootstrap generator claim are not independently verified. The sealed bootstrap rows are the numerical source. The report limits interpretation to the declared partition and split. It grants no automatic approval.

@@ -16,10 +16,12 @@ from eosa.instrument.evidence.common_paired import (
 )
 from eosa.instrument.evidence.statistics_case_groups import CaseGroupsError, bind_case_groups
 from eosa.instrument.evidence.statistics_cluster_paired import ClusterPolicy
+from eosa.instrument.evidence.three_arm_budget import BudgetCap, BudgetError, assess_budget
 from eosa.instrument.evidence.three_arm_comparison import compare_three_arms
 from eosa.instrument.evidence.three_arm_input import (
     INVALID_RECORD_CODE,
     ThreeArmInputError,
+    ThreeArmProjection,
     parse_three_arm_input,
 )
 
@@ -195,6 +197,45 @@ def _policy(value: object, clusters: int) -> tuple[ClusterPolicy, float]:
     ), cast(float, fields["confidence"])
 
 
+def _budget_cap(value: object) -> BudgetCap | None:
+    if value is None:
+        return None
+    fields = _record(value, {"scope", "duration_ms", "cost_usd"})
+    if set(fields) != {"scope", "duration_ms", "cost_usd"}:
+        raise ThreeArmInputError("INVALID_BUDGET_CAP")
+    return BudgetCap(
+        cast(str, fields["scope"]),
+        cast(int, fields["duration_ms"]),
+        cast(int | float, fields["cost_usd"]),
+    )
+
+
+def _budget_result(declaration: dict[str, object], source: ThreeArmProjection) -> dict[str, object]:
+    cap = _budget_cap(declaration.get("budget_cap"))
+    try:
+        budget = assess_budget(
+            cap,
+            source.budget_slots,
+            planned_arms=tuple(cast(list[str], declaration["planned_arms"])),
+        )
+    except BudgetError as exc:
+        raise ThreeArmInputError(str(exc)) from exc
+    budget_rows = {
+        (cast(str, row["case_id"]), cast(int, row["repeat_id"]), cast(str, row["arm"])): cast(
+            str, row["state"]
+        )
+        for row in cast(list[dict[str, object]], budget["slots"])
+    }
+    for key, claimed in source.budget_state_claims.items():
+        if cap is not None and claimed is None:
+            raise ThreeArmInputError("BUDGET_STATE_REQUIRED")
+        if cap is not None and not source.budget_metadata_claims[key]:
+            raise ThreeArmInputError("BUDGET_METADATA_REQUIRED")
+        if claimed is not None and claimed != budget_rows[key]:
+            raise ThreeArmInputError("BUDGET_STATE_MISMATCH")
+    return budget
+
+
 def evaluate_three_arm_v2(  # noqa: C901, PLR0912, PLR0913
     document: object,
     declaration_document: object,
@@ -294,6 +335,7 @@ def evaluate_three_arm_v2(  # noqa: C901, PLR0912, PLR0913
     except CaseGroupsError as exc:
         raise ThreeArmInputError(str(exc)) from exc
     policy, confidence = _policy(declaration["bootstrap"], len(groups.clusters))
+    budget = _budget_result(declaration, source)
     compared = compare_three_arms(groups, policy, source.controls, minimum_difference=minimum)
     comparisons = cast(dict[str, dict[str, object]], compared["comparisons"])
     for name, arms in (
@@ -338,6 +380,7 @@ def evaluate_three_arm_v2(  # noqa: C901, PLR0912, PLR0913
         },
         "slot_issues": source.slot_issues,
         "repeat_agreement": source.repeat_agreement,
+        "budget": budget,
         "unnecessary_action_rate": no_change,
         "opposite_direction_error_rate": opposite_direction,
         "scope": {

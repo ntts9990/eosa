@@ -123,6 +123,7 @@ def test_cli_accepts_legacy_ab_shape_in_v2_and_marks_missing(
     assert output["comparisons"]["candidate_vs_baseline"]["state"] == "not_measured"
     assert output["comparisons"]["candidate_vs_control"]["state"] == "not_planned"
     assert output["external_input_identity_checked"] is False
+    assert output["budget"]["comparisons"]["candidate_vs_baseline"]["reason"] == "cap_absent"
 
 
 def test_cli_rejects_noncanonical_input_bytes(

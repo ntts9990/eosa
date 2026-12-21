@@ -199,7 +199,10 @@
                             ]
                           },
                           "attachment_sha256": {
-                            "type": "string",
+                            "type": [
+                              "string",
+                              "null"
+                            ],
                             "pattern": "^sha256:[0-9a-f]{64}$"
                           },
                           "duration_ms": {
@@ -230,14 +233,51 @@
                       }
                     },
                     "observed_condition": {
-                      "type": "string",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
                       "minLength": 1,
                       "maxLength": 128
                     },
                     "observed_action": {
-                      "type": "string",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
                       "minLength": 1,
                       "maxLength": 128
+                    },
+                    "budget_state": {
+                      "enum": [
+                        "cap_absent",
+                        "usage_unreported",
+                        "reported_over_cap",
+                        "reported_within_cap"
+                      ]
+                    },
+                    "actual_compliance": {
+                      "const": "not_authenticated"
+                    },
+                    "unreported_attempts": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "duration_ms",
+                        "cost_usd"
+                      ],
+                      "properties": {
+                        "duration_ms": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 16
+                        },
+                        "cost_usd": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 16
+                        }
+                      }
                     }
                   }
                 },
@@ -390,7 +430,10 @@
                             ]
                           },
                           "attachment_sha256": {
-                            "type": "string",
+                            "type": [
+                              "string",
+                              "null"
+                            ],
                             "pattern": "^sha256:[0-9a-f]{64}$"
                           },
                           "duration_ms": {
@@ -421,14 +464,51 @@
                       }
                     },
                     "observed_condition": {
-                      "type": "string",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
                       "minLength": 1,
                       "maxLength": 128
                     },
                     "observed_action": {
-                      "type": "string",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
                       "minLength": 1,
                       "maxLength": 128
+                    },
+                    "budget_state": {
+                      "enum": [
+                        "cap_absent",
+                        "usage_unreported",
+                        "reported_over_cap",
+                        "reported_within_cap"
+                      ]
+                    },
+                    "actual_compliance": {
+                      "const": "not_authenticated"
+                    },
+                    "unreported_attempts": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "duration_ms",
+                        "cost_usd"
+                      ],
+                      "properties": {
+                        "duration_ms": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 16
+                        },
+                        "cost_usd": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 16
+                        }
+                      }
                     }
                   }
                 },
@@ -581,7 +661,10 @@
                             ]
                           },
                           "attachment_sha256": {
-                            "type": "string",
+                            "type": [
+                              "string",
+                              "null"
+                            ],
                             "pattern": "^sha256:[0-9a-f]{64}$"
                           },
                           "duration_ms": {
@@ -612,14 +695,51 @@
                       }
                     },
                     "observed_condition": {
-                      "type": "string",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
                       "minLength": 1,
                       "maxLength": 128
                     },
                     "observed_action": {
-                      "type": "string",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
                       "minLength": 1,
                       "maxLength": 128
+                    },
+                    "budget_state": {
+                      "enum": [
+                        "cap_absent",
+                        "usage_unreported",
+                        "reported_over_cap",
+                        "reported_within_cap"
+                      ]
+                    },
+                    "actual_compliance": {
+                      "const": "not_authenticated"
+                    },
+                    "unreported_attempts": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "duration_ms",
+                        "cost_usd"
+                      ],
+                      "properties": {
+                        "duration_ms": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 16
+                        },
+                        "cost_usd": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 16
+                        }
+                      }
                     }
                   }
                 }

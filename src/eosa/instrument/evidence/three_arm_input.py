@@ -16,6 +16,7 @@ from eosa.instrument.evidence.common_paired import (
     CommonPairedError,
     parse_common_arm,
 )
+from eosa.instrument.evidence.three_arm_budget import BudgetAttempt, BudgetSlot
 
 INPUT_SCHEMA = "goppi_eosa.paired_binary_common_input.v2"
 INVALID_RECORD_CODE = "INVALID_RECORD"
@@ -42,6 +43,9 @@ class ThreeArmProjection:
     slot_issues: dict[str, int]
     repeat_agreement: dict[str, dict[str, int]]
     primary_actions: dict[str, dict[str, str | None]]
+    budget_slots: tuple[BudgetSlot, ...]
+    budget_state_claims: dict[tuple[str, int, str], str | None]
+    budget_metadata_claims: dict[tuple[str, int, str], bool]
 
 
 def _record(
@@ -79,13 +83,16 @@ def _digest(value: object) -> str:
     return value
 
 
-def _attempts(value: object, reserved: int, retries: int) -> None:  # noqa: C901, PLR0912
+def _attempts(  # noqa: C901, PLR0912
+    value: object, reserved: int, retries: int
+) -> tuple[BudgetAttempt, ...]:
     if type(value) is not list:
         raise ThreeArmInputError("INVALID_ATTEMPTS")
     attempts = cast(list[object], value)
     if len(attempts) > MAX_ATTEMPTS or len(attempts) != reserved or reserved > retries + 1:
         raise ThreeArmInputError("RESERVATION_ATTEMPT_MISMATCH")
     previous_sequence = 0
+    parsed: list[BudgetAttempt] = []
     for index, item in enumerate(attempts):
         fields = _record(
             item,
@@ -114,7 +121,9 @@ def _attempts(value: object, reserved: int, retries: int) -> None:  # noqa: C901
         ):
             raise ThreeArmInputError("INVALID_RETRY_REASON")
         attachment = fields["attachment_sha256"]
-        if type(attachment) is not str or _ATTACHMENT.fullmatch(attachment) is None:
+        if attachment is not None and (
+            type(attachment) is not str or _ATTACHMENT.fullmatch(attachment) is None
+        ):
             raise ThreeArmInputError("INVALID_ATTACHMENT")
         duration = fields["duration_ms"]
         if duration is not None:
@@ -127,20 +136,63 @@ def _attempts(value: object, reserved: int, retries: int) -> None:  # noqa: C901
             if type(cost) not in (int, float):
                 raise ThreeArmInputError("INVALID_COST")
             numeric_cost = cast(int | float, cost)
-            if not math.isfinite(numeric_cost) or numeric_cost < 0:
+            try:
+                finite_cost = math.isfinite(numeric_cost)
+            except OverflowError as exc:
+                raise ThreeArmInputError("INVALID_COST") from exc
+            if not finite_cost or not 0 <= numeric_cost <= MAX_SAFE_INT:
                 raise ThreeArmInputError("INVALID_COST")
         cost_source = _name(fields["cost_source"], "INVALID_COST_SOURCE")
         if cost is None and cost_source != "unavailable":
             raise ThreeArmInputError("INVALID_COST_SOURCE")
+        parsed.append(
+            BudgetAttempt(
+                cast(int | None, duration),
+                duration_source,
+                cast(int | float | None, cost),
+                cost_source,
+                cast(str | None, retry_reason),
+            )
+        )
+    return tuple(parsed)
+
+
+def _budget_metadata(data: dict[str, object], attempts: tuple[BudgetAttempt, ...]) -> bool:
+    if "actual_compliance" in data and data["actual_compliance"] != "not_authenticated":
+        raise ThreeArmInputError("INVALID_ACTUAL_COMPLIANCE")
+    has_counts = "unreported_attempts" in data
+    if has_counts != ("actual_compliance" in data):
+        raise ThreeArmInputError("BUDGET_METADATA_INCOMPLETE")
+    if not has_counts:
+        return False
+    reported = _record(data["unreported_attempts"], {"duration_ms", "cost_usd"})
+    if set(reported) != {"duration_ms", "cost_usd"}:
+        raise ThreeArmInputError("INVALID_UNREPORTED_ATTEMPTS")
+    duration_missing = _integer(
+        reported["duration_ms"], 0, MAX_ATTEMPTS, "INVALID_UNREPORTED_ATTEMPTS"
+    )
+    cost_missing = _integer(reported["cost_usd"], 0, MAX_ATTEMPTS, "INVALID_UNREPORTED_ATTEMPTS")
+    if (duration_missing, cost_missing) != (
+        sum(attempt.duration_ms is None for attempt in attempts),
+        sum(attempt.cost_usd is None for attempt in attempts),
+    ):
+        raise ThreeArmInputError("UNREPORTED_ATTEMPT_COUNT_MISMATCH")
+    return True
 
 
 def _slot(
     value: object, expected_condition: str | None, expected_retries: int | None
-) -> tuple[str, ArmValue, bool, str | None]:
+) -> tuple[str, ArmValue, bool, str | None, tuple[BudgetAttempt, ...], str | None, bool]:
     data = _record(
         value,
         {"condition_digest", "outcome", "outcome_origin", "history", "attempts"},
-        {"observed_condition", "observed_action"},
+        {
+            "observed_condition",
+            "observed_action",
+            "budget_state",
+            "actual_compliance",
+            "unreported_attempts",
+        },
     )
     digest = _digest(data["condition_digest"])
     condition = data.get("observed_condition")
@@ -149,6 +201,13 @@ def _slot(
     action = data.get("observed_action")
     if action is not None:
         _name(action, "INVALID_OBSERVED_ACTION")
+    budget_state = data.get("budget_state")
+    if budget_state is not None and (
+        type(budget_state) is not str
+        or budget_state
+        not in ("cap_absent", "usage_unreported", "reported_over_cap", "reported_within_cap")
+    ):
+        raise ThreeArmInputError("INVALID_BUDGET_STATE")
     try:
         outcome = parse_common_arm(data["outcome"])
     except CommonPairedError as exc:
@@ -178,12 +237,18 @@ def _slot(
         raise ThreeArmInputError("RESERVATION_ATTEMPT_MISMATCH")
     if outcome.reason == "not_started" and (reserved or history["terminal_state"] != "not_started"):
         raise ThreeArmInputError("RESERVATION_ATTEMPT_MISMATCH")
-    _attempts(data["attempts"], count, retries)
+    attempts = _attempts(data["attempts"], count, retries)
+    has_counts = _budget_metadata(data, attempts)
     return (
         digest,
         outcome,
-        expected_condition is None or condition == expected_condition,
+        expected_condition is None
+        or condition == expected_condition
+        or (outcome.reason == "not_started" and condition is None),
         cast(str | None, action),
+        attempts,
+        cast(str | None, budget_state),
+        has_counts,
     )
 
 
@@ -228,6 +293,9 @@ def parse_three_arm_input(  # noqa: C901, PLR0912, PLR0913, PLR0915
         raise ThreeArmInputError("CASE_LIMIT_EXCEEDED")
     observed: dict[tuple[str, int, str], ArmValue] = {}
     actions: dict[tuple[str, int, str], str | None] = {}
+    usage: dict[tuple[str, int, str], tuple[BudgetAttempt, ...]] = {}
+    budget_states: dict[tuple[str, int, str], str | None] = {}
+    budget_metadata: dict[tuple[str, int, str], bool] = {}
     issues: Counter[str] = Counter()
     submitted: set[tuple[str, int, str]] = set()
     sequences: set[int] = set()
@@ -246,13 +314,16 @@ def parse_three_arm_input(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 if arm not in values:
                     continue
                 key = (case_id, repeat_id, arm)
-                digest, outcome, condition_matches, action = _slot(
-                    values[arm], expected_condition, expected_retries
+                digest, outcome, condition_matches, action, attempts, budget_state, metadata = (
+                    _slot(values[arm], expected_condition, expected_retries)
                 )
                 if key in submitted:
                     issues[f"{arm}:duplicate_slot"] += 1
                     observed[key] = _MISSING
                     actions.pop(key, None)
+                    usage.pop(key, None)
+                    budget_states.pop(key, None)
+                    budget_metadata.pop(key, None)
                     continue
                 submitted.add(key)
                 for attempt in cast(
@@ -270,6 +341,9 @@ def parse_three_arm_input(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 else:
                     observed[key] = outcome
                     actions[key] = action if outcome.value is not None else None
+                    usage[key] = attempts
+                    budget_states[key] = budget_state
+                    budget_metadata[key] = metadata
     for _case_id, _repeat_id, arm in plan - observed.keys():
         issues[f"{arm}:missing_planned_slot"] += 1
     planned_cases = sorted({case_id for case_id, _, _ in plan}, key=str.encode)
@@ -307,4 +381,10 @@ def parse_three_arm_input(  # noqa: C901, PLR0912, PLR0913, PLR0915
             case_id: {arm: actions.get((case_id, 0, arm)) for arm in ARMS}
             for case_id in planned_cases
         },
+        tuple(
+            BudgetSlot(case_id, repeat_id, arm, usage.get((case_id, repeat_id, arm), ()))
+            for case_id, repeat_id, arm in plan
+        ),
+        budget_states,
+        budget_metadata,
     )
