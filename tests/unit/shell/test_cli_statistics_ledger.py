@@ -533,6 +533,22 @@ def test_results_that_do_not_bind_are_refused(
     assert (error["reason"], error["code"]) == (reason, code)
 
 
+def test_rare_result_binds_missing_slots_of_one_arm_to_separate_cases(
+    run: Runner, tmp_path: Path
+) -> None:
+    source = json.loads((EXAMPLES / "common-input.json").read_text())
+    for case in source["cases"][:2]:
+        case["candidate"] = {"status": "missing", "reason": "infra"}
+    rare = _results(run, tmp_path, _write(tmp_path / "two-missing.json", source), "two")[2]
+    command = ["statistics-ledger", "--declaration"]
+    matching = _declaration(tmp_path, complete_cases=10, unavailable_slots=2)
+    assert run([*command, str(matching), "--result", str(rare), "--json"])[0] == 0
+    conflicting = _declaration(tmp_path, complete_cases=11, unavailable_slots=2)
+    code, out, err = run([*command, str(conflicting), "--result", str(rare), "--json"])
+    assert (code, out) == (ERROR_EXIT, "")
+    assert json.loads(err)["reason"] == "DECLARATION_COUNTS_MISMATCH"
+
+
 @pytest.mark.parametrize("schema", ([], {}, 1, None))
 def test_result_with_a_non_string_schema_is_refused(
     run: Runner, tmp_path: Path, schema: object
