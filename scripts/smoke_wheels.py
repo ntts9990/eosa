@@ -2350,6 +2350,16 @@ def _record_pilots(cli: Path, fixtures: Path, work: Path) -> None:
         installed_capabilities == json.loads(checkout_capabilities.stdout),
         "checkout and installed capabilities differ",
     )
+    v2_arguments = ["capabilities", "--schema-version", "v2"]
+    installed_v2 = _cli_json(cli, v2_arguments, work / "capabilities-v2.json", work)
+    checkout_v2 = wheel.success(
+        [sys.executable, "-m", "eosa.cli.main", *v2_arguments, "--json"], wheel.ROOT
+    )
+    wheel.require(
+        installed_v2["schema"] == "capabilities.v2"
+        and installed_v2 == json.loads(checkout_v2.stdout),
+        "checkout and installed capabilities v2 differ",
+    )
     for name, source_fixture in (
         (
             "bound-source-4.2.8",

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from dataclasses import replace
 from importlib.resources import files
 from pathlib import Path
 from typing import Any, Protocol, cast
@@ -80,6 +81,45 @@ def test_capability_command_validates_and_is_registration_derived(
         descriptor.command for descriptor in main.COMMAND_DESCRIPTORS
     )
     assert "package_version" not in report
+
+
+def test_capabilities_explicit_versions(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main.main(["capabilities", "--json"]) == 0
+    default = capsys.readouterr().out
+    assert main.main(["capabilities", "--schema-version", "v1", "--json"]) == 0
+    assert capsys.readouterr().out == default
+
+    assert main.main(["capabilities", "--schema-version", "v2", "--json"]) == 0
+    streams = capsys.readouterr()
+    assert streams.err == ""
+    catalog = json.loads(streams.out)
+    _validator("capabilities.v2").validate(catalog)
+    assert catalog == capabilities.report(main.COMMAND_DESCRIPTORS, schema_version="v2")
+    assert catalog["codecs"] == json.loads(default)["codecs"]
+    assert [row["command"] for row in catalog["commands"]] == sorted(
+        {descriptor.command for descriptor in main.COMMAND_DESCRIPTORS}
+    )
+    command = next(row for row in catalog["commands"] if row["command"] == "capabilities")
+    assert command["profiles"] == [
+        {"name": "default", "required_inputs": [], "input_schemas": [],
+         "output_schemas": ["capabilities.v1"]},
+        {"name": "v2", "required_inputs": ["schema_version"], "input_schemas": [],
+         "output_schemas": ["capabilities.v2"]},
+    ]
+
+
+def test_v2_can_publish_new_registration_without_changing_v1() -> None:
+    descriptors = main.COMMAND_DESCRIPTORS
+    legacy = capabilities.report(descriptors)
+    new_command = replace(descriptors[0], command="synthetic-command", aliases=(), v2_only=True)
+    expanded = (*descriptors, new_command)
+
+    assert capabilities.report(expanded) == legacy
+    v2 = capabilities.report(expanded, schema_version="v2")
+    _validator("capabilities.v2").validate(v2)
+    commands = cast(list[dict[str, object]], v2["commands"])
+    assert len(commands) == len(descriptors) + 1
+    assert [row["command"] for row in commands].count("synthetic-command") == 1
 
 
 def test_ingest_capabilities_include_body_transport_locator_clause(
