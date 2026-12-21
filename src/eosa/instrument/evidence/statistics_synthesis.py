@@ -17,9 +17,12 @@ from eosa_core.canonical import content_digest
 from eosa.instrument.evidence.common_paired import MC_REPORT_SCHEMA, monte_carlo_resolution
 from eosa.instrument.evidence.multiplicity import holm_adjust
 from eosa.instrument.evidence.statistics_selection import (
+    CLUSTER_RULE,
     DECISION_TABLE_DIGEST,
+    DECISION_TABLE_DIGEST_V2,
     DECISION_TABLE_ID,
-    RULES,
+    DECISION_TABLE_ID_V2,
+    RULES_V2,
     Declaration,
     Rule,
     select_methods,
@@ -27,7 +30,9 @@ from eosa.instrument.evidence.statistics_selection import (
 
 LEDGER_SCHEMA: Final = "statistics_ledger.v1"
 MC_LEDGER_SCHEMA: Final = "statistics_ledger.v2"
+DESIGN_LEDGER_SCHEMA: Final = "statistics_ledger.v3"
 SYNTHESIS_SCHEMA: Final = "statistics_synthesis.v1"
+SYNTHESIS_SCHEMA_V2: Final = "statistics_synthesis.v2"
 POLICY_SCHEMA: Final = "statistics_synthesis_policy.v1"
 
 PAIRED_RULE: Final = "compare_versions.paired_common.v1"
@@ -35,19 +40,22 @@ BOUNDS_RULE: Final = "compare_versions.missingness_bounds.v1"
 RARE_RULE: Final = "violation_rate.rare_upper.v1"
 RELIABILITY_RULE: Final = "judge_reliability.case_repeat_gtheory.v1"
 # These rules read the same paired input file and must share its identity.
-PAIRED_INPUT_RULES: Final = frozenset({PAIRED_RULE, BOUNDS_RULE, RARE_RULE})
-RULE_BY_ID: Final = {rule.rule: rule for rule in RULES}
-RULE_BY_SCHEMA: Final = {rule.result_schema: rule for rule in RULES} | {
+GROUP_BOUND_RULES: Final = frozenset({CLUSTER_RULE})
+PAIRED_INPUT_RULES: Final = frozenset({PAIRED_RULE, BOUNDS_RULE, RARE_RULE, CLUSTER_RULE})
+RULE_BY_ID: Final = {rule.rule: rule for rule in RULES_V2}
+RULE_BY_SCHEMA: Final = {rule.result_schema: rule for rule in RULES_V2} | {
     MC_REPORT_SCHEMA: RULE_BY_ID[PAIRED_RULE]
 }
 RANDOMNESS: Final = {
     PAIRED_RULE: "caller_supplied_resampling_indices",
+    CLUSTER_RULE: "caller_supplied_resampling_indices",
     BOUNDS_RULE: "none",
     RARE_RULE: "none",
     RELIABILITY_RULE: "none",
 }
 ESTIMANDS: Final = {
     PAIRED_RULE: "paired_difference_complete_cases",
+    CLUSTER_RULE: "paired_difference_grouped_cohort",
     BOUNDS_RULE: "paired_difference_planned_cohort_identification",
     RARE_RULE: "violation_rate_planned_opportunities",
     RELIABILITY_RULE: "case_repeat_variance_components",
@@ -60,6 +68,7 @@ CASE_REPEAT_SOURCES: Final = {
 PRECONDITION_REASONS: Final = frozenset(
     {
         "independent_units_unasserted",
+        "independent_clusters_unasserted",
         "sign_flip_invariance_unasserted",
         "fixed_sample_unasserted",
         "pre_outcome_uniform_sampling_unasserted",
@@ -231,6 +240,22 @@ def _declared_counts_hold(
             _int(counts["cases"]) == declaration.planned_cases
             and _int(counts["repeats"]) == declaration.runs
         )
+    if rule.rule == CLUSTER_RULE:
+        inner = _mapping(document["result"])
+        counts = _mapping(inner["counts"])
+        group_strata = tuple(
+            (row["stratum"], row["planned_cases"])
+            for row in map(_mapping, _sequence(_mapping(document["case_groups"])["strata"]))
+        )
+        return (
+            _int(counts["planned_cases"]) == declaration.planned_cases
+            and _int(counts["complete_cases"]) == declaration.complete_cases
+            and _int(counts["unavailable_slots"]) == declaration.unavailable_slots
+            and counts["clusters"] == declaration.clusters
+            and inner["cluster_unit"] == declaration.cluster_unit
+            and bool(group_strata) == declaration.strata_declared
+            and (not declaration.strata or declaration.strata == group_strata)
+        )
     if rule.rule == PAIRED_RULE:
         counts = _mapping(_mapping(document["result"])["counts"])
         unavailable = (
@@ -275,6 +300,13 @@ def _case_repeat_sources_hold(document: Mapping[str, object]) -> bool:
 
 
 def _check_result_shape(rule: Rule, document: Mapping[str, object]) -> None:
+    if rule.rule == CLUSTER_RULE:
+        inner = _mapping(document["result"])
+        if (
+            _mapping(inner["source"])["identity"] != _mapping(document["source"])["identity"]
+            or inner["selection"] != document["selection"]
+        ):
+            raise StatisticsLedgerError("RESULT_INPUT_IDENTITY_MISMATCH", binding=True)
     if rule.rule == RELIABILITY_RULE and not _case_repeat_sources_hold(document):
         raise StatisticsLedgerError("CASE_REPEAT_SOURCES_MISMATCH")
     if document.get("schema") == MC_REPORT_SCHEMA:
@@ -326,6 +358,13 @@ def _check_bindings(by_rule: Mapping[str, SuppliedResult], declaration: Declarat
         raise StatisticsLedgerError("RESULT_INPUT_IDENTITY_MISMATCH", binding=True)
     if len({content_digest(binding[1]) for binding in bindings}) > 1:
         raise StatisticsLedgerError("RESULT_SELECTION_MISMATCH", binding=True)
+    groups_digests = {
+        _mapping(supplied.document["case_groups"])["file_sha256"]
+        for rule_id, supplied in by_rule.items()
+        if rule_id in GROUP_BOUND_RULES
+    }
+    if len(groups_digests) > 1:
+        raise StatisticsLedgerError("RESULT_GROUPS_IDENTITY_MISMATCH", binding=True)
     for rule_id, supplied in by_rule.items():
         if not _declared_counts_hold(RULE_BY_ID[rule_id], supplied.document, declaration):
             raise StatisticsLedgerError("DECLARATION_COUNTS_MISMATCH", binding=True)
@@ -375,10 +414,13 @@ def build_ledger(
     by_rule = _results_by_rule(selected, results)
     identities = _check_bindings(by_rule, declaration)
     entries = [_entry(rule, by_rule.get(rule.rule)) for rule in selected]
+    ledger_schema = LEDGER_SCHEMA
+    if declaration.dependence is not None:
+        ledger_schema = DESIGN_LEDGER_SCHEMA
+    elif any(entry["result_schema"] == MC_REPORT_SCHEMA for entry in entries):
+        ledger_schema = MC_LEDGER_SCHEMA
     return {
-        "schema": MC_LEDGER_SCHEMA
-        if any(entry["result_schema"] == MC_REPORT_SCHEMA for entry in entries)
-        else LEDGER_SCHEMA,
+        "schema": ledger_schema,
         "declaration": {"identity": declaration_identity, "document": dict(declaration_document)},
         "selection": selection,
         "input_identity": next(iter(identities)) if identities else None,
@@ -386,14 +428,15 @@ def build_ledger(
         "human_review": "required",
         "merge_authorized": False,
         "execution_authorized": False,
-        "limitations": list(LEDGER_LIMITATIONS),
+        "limitations": list(LEDGER_LIMITATIONS) if declaration.dependence is None
+        else [*LEDGER_LIMITATIONS, "registration_time_not_verified"],
     }
 
 
-def _checked_entry_identity(
-    entry: Mapping[str, object], rule: Rule, declaration: Declaration
-) -> str | None:
-    """Check one entry against its rule and digest; return its input identity."""
+def _checked_entry(
+    entry: Mapping[str, object], rule: Rule
+) -> SuppliedResult | None:
+    """Check one entry against its rule and digest; return any supplied result."""
     if (
         entry["method"] != rule.method
         or entry["command"] != rule.command
@@ -419,9 +462,7 @@ def _checked_entry_identity(
     identity, _, policy_sha = _result_binding(rule, result)
     if identity != entry["input_identity"] or policy_sha != entry["policy_sha256"]:
         raise StatisticsLedgerError("LEDGER_ENTRIES_MISMATCH", binding=True)
-    if not _declared_counts_hold(rule, result, declaration):
-        raise StatisticsLedgerError("DECLARATION_COUNTS_MISMATCH", binding=True)
-    return identity
+    return SuppliedResult(schema, result, cast(str, entry["result_file_sha256"]))
 
 
 def check_ledger(ledger: Mapping[str, object], declaration: Declaration) -> None:
@@ -429,7 +470,11 @@ def check_ledger(ledger: Mapping[str, object], declaration: Declaration) -> None
     declared = _mapping(ledger["declaration"])
     selection = _mapping(ledger["selection"])
     table = _mapping(selection["decision_table"])
-    if table["id"] != DECISION_TABLE_ID or table["digest"] != DECISION_TABLE_DIGEST:
+    table_id, digest = (
+        (DECISION_TABLE_ID, DECISION_TABLE_DIGEST) if declaration.dependence is None
+        else (DECISION_TABLE_ID_V2, DECISION_TABLE_DIGEST_V2)
+    )
+    if table["id"] != table_id or table["digest"] != digest:
         raise StatisticsLedgerError("DECISION_TABLE_MISMATCH", binding=True)
     if select_methods(declaration, cast(str, declared["identity"])) != selection:
         raise StatisticsLedgerError("LEDGER_SELECTION_MISMATCH", binding=True)
@@ -437,12 +482,11 @@ def check_ledger(ledger: Mapping[str, object], declaration: Declaration) -> None
     entries = [_mapping(entry) for entry in _sequence(ledger["entries"])]
     if [entry["rule"] for entry in entries] != [rule.rule for rule in selected]:
         raise StatisticsLedgerError("LEDGER_ENTRIES_MISMATCH", binding=True)
-    identities = {
-        identity
-        for entry, rule in zip(entries, selected, strict=True)
-        if (identity := _checked_entry_identity(entry, rule, declaration)) is not None
-        and rule.rule in PAIRED_INPUT_RULES
+    supplied = {
+        rule.rule: result for entry, rule in zip(entries, selected, strict=True)
+        if (result := _checked_entry(entry, rule)) is not None
     }
+    identities = _check_bindings(supplied, declaration)
     expected_identity = next(iter(identities)) if len(identities) == 1 else None
     if len(identities) > 1 or ledger["input_identity"] != expected_identity:
         raise StatisticsLedgerError("RESULT_INPUT_IDENTITY_MISMATCH", binding=True)
@@ -450,6 +494,22 @@ def check_ledger(ledger: Mapping[str, object], declaration: Declaration) -> None
 
 def _summary(rule_id: str, result: Mapping[str, object]) -> tuple[str, object, dict[str, object]]:
     """Return the inner state, the inner reason, and the fixed per-method values."""
+    if rule_id == CLUSTER_RULE:
+        inner = _mapping(result["result"])
+        interval = inner["interval"]
+        test = inner["test"]
+        return (
+            cast(str, inner["state"]),
+            inner["reason"],
+            {
+                "effect": inner["effect"],
+                "clusters": _mapping(inner["counts"])["clusters"],
+                "interval_low": None if interval is None else _mapping(interval)["low"],
+                "interval_high": None if interval is None else _mapping(interval)["high"],
+                "interval_level": None if interval is None else _mapping(interval)["nominal_level"],
+                "p_value": None if test is None else _mapping(test)["p_value"],
+            },
+        )
     if rule_id == PAIRED_RULE:
         inner = _mapping(result["result"])
         interval = inner["interval"]
@@ -603,6 +663,10 @@ def _goal_finding(
         criterion = "max_violations"
     if state == "no_method_selected":
         return criterion, "no_method_selected", ["NO_METHOD_SELECTED"]
+    if name == "compare_versions" and CLUSTER_RULE in methods and margin is not None:
+        if methods[CLUSTER_RULE].ledger_state != "refused":
+            # The grouped percentile interval has no established calibration for this design.
+            return criterion, "undetermined", ["PRECONDITION_FAILED"]
     if name == "compare_versions":
         finding, codes = compare_versions_finding(
             margin, methods.get(PAIRED_RULE), methods.get(BOUNDS_RULE)
@@ -725,7 +789,8 @@ def _multiplicity(
 
 
 def _check_choices(ledgers: Sequence[tuple[Mapping[str, object], str]], choices: int) -> None:
-    if len(ledgers) != choices:
+    design_ledgers = {item["schema"] == DESIGN_LEDGER_SCHEMA for item, _ in ledgers}
+    if len(ledgers) != choices or len(design_ledgers) != 1:
         raise StatisticsLedgerError("MULTIVERSE_CHOICES_MISMATCH", binding=True)
     goals = {
         tuple(_mapping(goal)["goal"] for goal in _sequence(_mapping(ledger["selection"])["goals"]))
@@ -795,7 +860,8 @@ def synthesize_choices(
             ],
         }
     return {
-        "schema": SYNTHESIS_SCHEMA,
+        "schema": SYNTHESIS_SCHEMA_V2
+        if primary_ledger["schema"] == DESIGN_LEDGER_SCHEMA else SYNTHESIS_SCHEMA,
         "ledger": {
             "identity": primary_identity,
             "input_identity": primary_ledger["input_identity"],

@@ -12,8 +12,13 @@ from eosa.instrument.evidence.common_paired import (
     POLICY_SCHEMA,
     monte_carlo_resolution,
 )
+from eosa.instrument.evidence.statistics_cluster_paired import (
+    POLICY_SCHEMA as CLUSTER_POLICY_SCHEMA,
+)
+from eosa.instrument.evidence.statistics_selection import CLUSTER_REPORT_SCHEMA, CLUSTER_RULE
 from eosa.instrument.evidence.statistics_synthesis import (
     BOUNDS_RULE,
+    DESIGN_LEDGER_SCHEMA,
     LEDGER_SCHEMA,
     MC_LEDGER_SCHEMA,
     PAIRED_RULE,
@@ -78,7 +83,30 @@ def _range(low: object, high: object) -> str:
 
 
 def render_paired(report: dict[str, object]) -> str:
-    if report["schema"] == POLICY_SCHEMA:
+    if report["schema"] == CLUSTER_REPORT_SCHEMA:
+        result = _object(report["result"])
+        counts = _object(result["counts"])
+        interval = result["interval"]
+        test = result["test"]
+        lines = [
+            f"Grouped paired comparison: {result['state']}.",
+            f"Complete pairs: {counts['complete_cases']}/{counts['planned_cases']}. "
+            f"Clusters: {counts['clusters']}. Effect: {_percent(result['effect'])}.",
+        ]
+        if interval is None:
+            lines.append(f"Interval unavailable: {result['reason']}.")
+        else:
+            bounds = _object(interval)
+            lines.append(
+                f"Grouped bootstrap interval: {_range(bounds['low'], bounds['high'])}. "
+                "Coverage for this design is unestablished."
+            )
+        if test is not None:
+            lines.append(f"Sign-flip p = {_number(_object(test)['p_value'])}.")
+        else:
+            lines.append(f"Sign-flip test unavailable: {result['test_reason']}.")
+        return "\n".join([*lines, ADVISORY])
+    if report["schema"] in (POLICY_SCHEMA, CLUSTER_POLICY_SCHEMA):
         return (
             f"Paired policy generated with {report['bootstrap_replicates']} bootstrap rows.\n"
             "Use --json to save the policy. Assumptions reflect operator assertions."
@@ -168,6 +196,11 @@ def _reliability(values: dict[str, object]) -> str:
 
 def _method_values(method: dict[str, object]) -> str:
     values = _object(method["values"])
+    if method["rule"] == CLUSTER_RULE:
+        return (
+            f"Effect {_percent(values['effect'])} across {values['clusters']} clusters. "
+            f"Grouped bootstrap interval {_range(values['interval_low'], values['interval_high'])}."
+        )
     if method["rule"] == PAIRED_RULE:
         caveat = (
             f" For Monte Carlo tests, the smallest attainable p describes resolution. "
@@ -217,7 +250,7 @@ def _render_synthesis(report: dict[str, object]) -> str:
 
 
 def render_ledger(report: dict[str, object]) -> str:
-    if report["schema"] in (LEDGER_SCHEMA, MC_LEDGER_SCHEMA):
+    if report["schema"] in (LEDGER_SCHEMA, MC_LEDGER_SCHEMA, DESIGN_LEDGER_SCHEMA):
         lines = ["Statistics ledger (recorded results are source claims)"]
         for entry in _rows(report["entries"]):
             reason = "" if entry["reason"] is None else f" ({entry['reason']})"

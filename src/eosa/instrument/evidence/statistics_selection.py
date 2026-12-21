@@ -9,14 +9,23 @@ registered. A refused method keeps its refusal codes in the result.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final, cast
 
 from eosa_core.canonical import content_digest
 
+from eosa.instrument.evidence.statistics_case_groups import CLUSTER_UNITS
+from eosa.instrument.evidence.statistics_cluster_paired import METHOD as CLUSTER_METHOD
+
 INPUT_SCHEMA: Final = "statistics_selection_input.v1"
+INPUT_SCHEMA_V2: Final = "statistics_selection_input.v2"
 RESULT_SCHEMA: Final = "statistics_selection.v1"
+RESULT_SCHEMA_V2: Final = "statistics_selection.v2"
 DECISION_TABLE_ID: Final = "eosa.statistics_decision_table.v1"
+DECISION_TABLE_ID_V2: Final = "eosa.statistics_decision_table.v2"
+CLUSTER_RULE: Final = "compare_versions.paired_cluster.v1"
+CLUSTER_REPORT_SCHEMA: Final = "paired_binary_cluster_report.v1"
+DEPENDENCE: Final = ("independent", "clustered", "unknown")
 
 GOALS: Final = (
     "compare_versions",
@@ -97,6 +106,11 @@ class Declaration:
     judges: int
     dimensions: int
     agent_configs: int
+    dependence: str | None = None
+    cluster_unit: str | None = None
+    clusters: int | None = None
+    strata_declared: bool = False
+    strata: tuple[tuple[str, int], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -199,6 +213,24 @@ RULES: Final = (
     ),
 )
 
+CHECKS_V2: Final = (
+    *CHECKS,
+    Check("clustered_design", "NOT_CLUSTERED_DESIGN", lambda d: d.dependence == "clustered"),
+)
+_CHECK_BY_NAME_V2: Final = {check.name: check for check in CHECKS_V2}
+RULES_V2: Final = (
+    *RULES,
+    Rule(
+        CLUSTER_RULE,
+        "compare_versions",
+        CLUSTER_METHOD,
+        "statistics-paired",
+        CLUSTER_REPORT_SCHEMA,
+        ("binary_measurement", "two_paired_arms", "planned_inventory", "case_unit",
+         "clustered_design"),
+    ),
+)
+
 # One fixed next action per refusal code. Order follows NEXT_ACTIONS.
 _NEXT_ACTION_BY_CODE: Final = {
     "MEASUREMENT_TYPE_MISMATCH": "REVIEW_WITHOUT_REGISTERED_METHOD",
@@ -229,12 +261,17 @@ LIMITATIONS: Final = (
 )
 
 
-def decision_table() -> dict[str, object]:
+def decision_table(*, grouped: bool = False) -> dict[str, object]:
     """Return the table as data so its digest names the exact selection rules."""
+    checks = CHECKS_V2 if grouped else CHECKS
+    rules = RULES_V2 if grouped else RULES
+    actions = _NEXT_ACTION_BY_CODE | (
+        {"NOT_CLUSTERED_DESIGN": "REVIEW_UNIT_INDEPENDENCE"} if grouped else {}
+    )
     return {
-        "id": DECISION_TABLE_ID,
+        "id": DECISION_TABLE_ID_V2 if grouped else DECISION_TABLE_ID,
         "goals": list(GOALS),
-        "checks": [{"name": check.name, "code": check.code} for check in CHECKS],
+        "checks": [{"name": check.name, "code": check.code} for check in checks],
         "rules": [
             {
                 "rule": rule.rule,
@@ -244,16 +281,17 @@ def decision_table() -> dict[str, object]:
                 "result_schema": rule.result_schema,
                 "checks": list(rule.checks),
             }
-            for rule in RULES
+            for rule in rules
         ],
         "next_actions": [
             {"code": code, "next_action": action}
-            for code, action in sorted(_NEXT_ACTION_BY_CODE.items())
+            for code, action in sorted(actions.items())
         ],
     }
 
 
 DECISION_TABLE_DIGEST: Final = content_digest(decision_table())
+DECISION_TABLE_DIGEST_V2: Final = content_digest(decision_table(grouped=True))
 
 
 def result_value_keys_present(document: object) -> bool:
@@ -272,11 +310,13 @@ def result_value_keys_present(document: object) -> bool:
     return False
 
 
-def _object(value: object, keys: set[str]) -> Mapping[str, object]:
+def _object(
+    value: object, keys: set[str], optional: frozenset[str] = frozenset()
+) -> Mapping[str, object]:
     if not isinstance(value, dict):
         raise SelectionInputError("INVALID_DECLARATION")
     mapping = cast(dict[object, object], value)
-    if set(mapping) != keys:
+    if not keys <= mapping.keys() <= keys | optional:
         raise SelectionInputError("INVALID_DECLARATION")
     return cast(Mapping[str, object], mapping)
 
@@ -304,6 +344,12 @@ def parse_declaration(document: object) -> Declaration:
     if result_value_keys_present(document):
         raise SelectionInputError("RESULT_VALUES_NOT_ALLOWED")
     data = _object(document, {"schema", "goals", "measurement", "structure", "counts"})
+    if data["schema"] == INPUT_SCHEMA_V2:
+        return _parse_v2(data)
+    return _parse_v1(data)
+
+
+def _parse_v1(data: Mapping[str, object]) -> Declaration:
     if data["schema"] != INPUT_SCHEMA:
         raise SelectionInputError("INVALID_DECLARATION")
     raw_goals = data["goals"]
@@ -366,6 +412,66 @@ def parse_declaration(document: object) -> Declaration:
     )
 
 
+def _stratum_counts(raw: object, declared: bool, planned: int) -> tuple[tuple[str, int], ...]:
+    if raw is None:
+        return ()
+    if not declared or not isinstance(raw, list) or not raw:
+        raise SelectionInputError("STRATUM_COUNTS_INCONSISTENT")
+    counts: dict[str, int] = {}
+    for item in cast(list[object], raw):
+        row = _object(item, {"stratum", "planned_cases"})
+        name = row["stratum"]
+        if type(name) is not str or not 1 <= len(name) <= 128 or name in counts:  # noqa: PLR2004
+            raise SelectionInputError("STRATUM_COUNTS_INCONSISTENT")
+        counts[name] = _integer(row["planned_cases"], 1, MAX_COUNT)
+    if sum(counts.values()) != planned:
+        raise SelectionInputError("STRATUM_COUNTS_INCONSISTENT")
+    try:
+        return tuple(sorted(counts.items(), key=lambda item: item[0].encode("utf-8")))
+    except UnicodeError as exc:
+        raise SelectionInputError("STRATUM_COUNTS_INCONSISTENT") from exc
+
+
+def _parse_v2(data: Mapping[str, object]) -> Declaration:
+    structure = dict(_object(
+        data["structure"],
+        {"arms", "pairing", "unit_of_analysis", "dependence", "cluster_unit",
+         "strata_declared", "planned_inventory"},
+    ))
+    raw_counts = data["counts"]
+    keys = {
+        "planned_cases", "complete_cases", "unavailable_slots", "repeats", "clusters",
+        "judges", "dimensions", "agent_configs",
+    }
+    counts = dict(_object(raw_counts, keys, frozenset({"strata"})))
+    dependence = _choice(structure.pop("dependence"), DEPENDENCE)
+    cluster_unit = structure.pop("cluster_unit")
+    clusters = counts.pop("clusters")
+    strata_declared = _boolean(structure.pop("strata_declared"))
+    raw_strata = counts.pop("strata", None)
+    structure["independent_units"] = dependence == "independent"
+    counts["runs"] = counts.pop("repeats")
+    legacy = _parse_v1(
+        dict(data) | {"schema": INPUT_SCHEMA, "structure": structure, "counts": counts}
+    )
+    if dependence == "clustered":
+        if (
+            type(cluster_unit) is not str or cluster_unit not in CLUSTER_UNITS
+            or type(clusters) is not int or not 1 <= clusters <= legacy.planned_cases
+        ):
+            raise SelectionInputError("CLUSTER_DESIGN_INCONSISTENT")
+    elif cluster_unit is not None or clusters is not None:
+        raise SelectionInputError("CLUSTER_DESIGN_INCONSISTENT")
+    return replace(
+        legacy,
+        dependence=dependence,
+        cluster_unit=cast(str | None, cluster_unit),
+        clusters=clusters,
+        strata_declared=strata_declared,
+        strata=_stratum_counts(raw_strata, strata_declared, legacy.planned_cases),
+    )
+
+
 def _method(rule: Rule) -> dict[str, object]:
     return {
         "rule": rule.rule,
@@ -377,20 +483,23 @@ def _method(rule: Rule) -> dict[str, object]:
 
 def select_methods(declaration: Declaration, input_identity: str) -> dict[str, object]:
     """Apply every rule for every declared goal in fixed table order."""
+    grouped = declaration.dependence is not None
+    table_rules = RULES_V2 if grouped else RULES
+    checks = _CHECK_BY_NAME_V2 if grouped else _CHECK_BY_NAME
     codes_seen: set[str] = set()
     goal_reports: list[dict[str, object]] = []
     any_selected = False
     for goal in GOALS:
         if goal not in declaration.goals:
             continue
-        rules = [rule for rule in RULES if rule.goal == goal]
+        rules = [rule for rule in table_rules if rule.goal == goal]
         selected: list[dict[str, object]] = []
         refused: list[dict[str, object]] = []
         for rule in rules:
             failed = [
-                _CHECK_BY_NAME[name].code
+                checks[name].code
                 for name in rule.checks
-                if not _CHECK_BY_NAME[name].holds(declaration)
+                if not checks[name].holds(declaration)
             ]
             if failed:
                 refused.append(_method(rule) | {"codes": failed})
@@ -410,12 +519,18 @@ def select_methods(declaration: Declaration, input_identity: str) -> dict[str, o
                 "refused": refused,
             }
         )
-    actions = {_NEXT_ACTION_BY_CODE[code] for code in codes_seen}
+    actions_by_code = _NEXT_ACTION_BY_CODE | (
+        {"NOT_CLUSTERED_DESIGN": "REVIEW_UNIT_INDEPENDENCE"} if grouped else {}
+    )
+    actions = {actions_by_code[code] for code in codes_seen}
     if any_selected:
         actions.add("RUN_SELECTED_METHODS")
     return {
-        "schema": RESULT_SCHEMA,
-        "decision_table": {"id": DECISION_TABLE_ID, "digest": DECISION_TABLE_DIGEST},
+        "schema": RESULT_SCHEMA_V2 if grouped else RESULT_SCHEMA,
+        "decision_table": {
+            "id": DECISION_TABLE_ID_V2 if grouped else DECISION_TABLE_ID,
+            "digest": DECISION_TABLE_DIGEST_V2 if grouped else DECISION_TABLE_DIGEST,
+        },
         "input": {"identity": input_identity, "identity_scope": "input_file_bytes"},
         "result_values_read": False,
         "state": "methods_selected" if any_selected else "no_method_selected",
@@ -424,5 +539,6 @@ def select_methods(declaration: Declaration, input_identity: str) -> dict[str, o
         "human_review": "required",
         "merge_authorized": False,
         "execution_authorized": False,
-        "limitations": list(LIMITATIONS),
+        "limitations": [*LIMITATIONS, "registration_time_not_verified"]
+        if grouped else list(LIMITATIONS),
     }

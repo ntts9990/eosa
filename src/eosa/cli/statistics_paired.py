@@ -10,6 +10,7 @@ from typing import cast
 from eosa.cli.audit_trajectory import trajectory_cli_error
 from eosa.cli.evidence import EvidenceError, OutputSchemas, ReportOutput, run_cli, usage_error
 from eosa.cli.local_json import validate
+from eosa.cli.statistics_groups import read_groups
 from eosa.cli.statistics_input import (
     common_input_error,
     decoded_object,
@@ -32,7 +33,20 @@ from eosa.instrument.evidence.common_paired import (
     parse_common_input,
     parse_common_policy,
 )
-from eosa.instrument.evidence.statistics_selection import SelectionInputError, parse_declaration
+from eosa.instrument.evidence.statistics_case_groups import CaseGroups
+from eosa.instrument.evidence.statistics_cluster_paired import METHOD as CLUSTER_METHOD
+from eosa.instrument.evidence.statistics_cluster_paired import (
+    POLICY_SCHEMA as CLUSTER_POLICY_SCHEMA,
+)
+from eosa.instrument.evidence.statistics_cluster_paired import (
+    compute_cluster_paired,
+    parse_cluster_policy,
+)
+from eosa.instrument.evidence.statistics_selection import (
+    CLUSTER_REPORT_SCHEMA,
+    SelectionInputError,
+    parse_declaration,
+)
 from eosa.instrument.ingest.goppi_common_statistics import project_goppi_common_input
 from eosa.instrument.ingest.goppi_trajectory import TrajectoryInputError
 from eosa.instrument.ingest.goppi_verifier import VerifierError
@@ -55,6 +69,9 @@ def configure(parser: argparse.ArgumentParser) -> None:
         "verified Goppi v2 stage. Results are advisory and require human review."
     )
     configure_source(parser)
+    parser.add_argument("--groups", type=Path, metavar="FILE", help="Use whole-cluster resampling.")
+    parser.add_argument("--independent-clusters", action="store_true")
+    parser.add_argument("--cluster-sign-flip-invariance", action="store_true")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--policy", type=Path, metavar="FILE")
     mode.add_argument("--make-policy", action="store_true", help="Generate a policy from --input.")
@@ -143,7 +160,9 @@ def _policy_error(exc: CommonPairedError) -> EvidenceError:
     return common_input_error(exc.code, "/policy" + exc.path, code=code)
 
 
-def _generation_seed(args: argparse.Namespace, planned_cases: int) -> bytes:
+def _generation_seed(
+    args: argparse.Namespace, planned_cases: int, groups: CaseGroups | None
+) -> bytes:
     seed_hex = cast(str | None, args.seed_hex)
     if seed_hex is not None:
         if re.fullmatch(rf"[0-9a-fA-F]{{{2 * SEED_BYTES}}}", seed_hex) is None:
@@ -162,7 +181,68 @@ def _generation_seed(args: argparse.Namespace, planned_cases: int) -> bytes:
             "/declaration/counts/planned_cases",
             code="INPUT_BINDING_MISMATCH",
         )
+    if groups is not None:
+        actual_strata = tuple((row.name, len(row.case_ids)) for row in groups.strata)
+        if (
+            declaration.dependence != "clustered"
+            or declaration.clusters != len(groups.clusters)
+            or declaration.cluster_unit != groups.cluster_unit
+            or declaration.strata_declared != bool(groups.strata)
+            or (declaration.strata and declaration.strata != actual_strata)
+        ):
+            raise common_input_error(
+                "DECLARATION_CLUSTER_DESIGN_MISMATCH", "/declaration", code="INPUT_BINDING_MISMATCH"
+            )
+    elif declaration.dependence is not None and not declaration.independent_units:
+        raise common_input_error(
+            "DECLARATION_REQUIRES_INDEPENDENT_CASES", "/declaration", code="INPUT_BINDING_MISMATCH"
+        )
     return bytes.fromhex(identity.removeprefix("sha256:"))
+
+
+def _grouped_assumptions(
+    args: argparse.Namespace, asserted: frozenset[str]
+) -> frozenset[str]:
+    grouped = args.groups is not None
+    cluster_flags = args.independent_clusters or args.cluster_sign_flip_invariance
+    if not grouped:
+        if cluster_flags:
+            raise usage_error()
+        return asserted
+    if args.include_mc_resolution or {"independent_units", "sign_flip_invariance"} & asserted:
+        raise usage_error()
+    names = set(asserted)
+    if args.independent_clusters:
+        names.add("independent_units")
+    if args.cluster_sign_flip_invariance:
+        names.add("sign_flip_invariance")
+    return frozenset(names)
+
+
+def _make_policy(
+    args: argparse.Namespace, planned: int, groups: CaseGroups | None, asserted: frozenset[str]
+) -> dict[str, object]:
+    seed = _generation_seed(args, planned, groups)
+    count = planned if groups is None else len(groups.clusters)
+    replicates = DEFAULT_REPLICATES if args.replicates is None else cast(int, args.replicates)
+    try:
+        policy = generate_common_policy(
+            count,
+            seed,
+            replicates=replicates,
+            sign_iterations=cast(int | None, args.sign_iterations),
+            alpha=0.05 if args.alpha is None else cast(float, args.alpha),
+            asserted_assumptions=asserted,
+        )
+    except CommonPairedError as exc:
+        raise _policy_error(exc) from exc
+    if groups is not None:
+        policy["schema"] = CLUSTER_POLICY_SCHEMA
+        policy["method"] = CLUSTER_METHOD
+        policy["cluster_order"] = policy.pop("case_order")
+        policy["independent_clusters"] = policy.pop("independent_units")
+        policy["cluster_sign_flip_invariance"] = policy.pop("sign_flip_invariance")
+    return policy
 
 
 def produce(args: argparse.Namespace) -> dict[str, object]:
@@ -173,7 +253,9 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
         args.sign_iterations,
         args.alpha,
     )
-    asserted = frozenset(name for name in ASSUMPTIONS if getattr(args, name))
+    asserted = _grouped_assumptions(
+        args, frozenset(name for name in ASSUMPTIONS if getattr(args, name))
+    )
     if args.make_policy:
         if (
             args.input is None
@@ -189,24 +271,39 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
     except CommonPairedError as exc:
         raise common_input_error(exc.code, "/input") from exc
     planned_cases = len(data.cases)
+    bound = None if args.groups is None else read_groups(
+        cast(Path, args.groups), data, cast(str, source["identity"])
+    )
     if args.make_policy:
-        seed = _generation_seed(args, planned_cases)
-        try:
-            return generate_common_policy(
-                planned_cases,
-                seed,
-                replicates=DEFAULT_REPLICATES
-                if args.replicates is None
-                else cast(int, args.replicates),
-                sign_iterations=cast(int | None, args.sign_iterations),
-                alpha=0.05 if args.alpha is None else cast(float, args.alpha),
-                asserted_assumptions=asserted,
-            )
-        except CommonPairedError as exc:
-            raise _policy_error(exc) from exc
+        return _make_policy(args, planned_cases, None if bound is None else bound[0], asserted)
     policy_doc, policy_sha = decoded_object(
         cast(Path, args.policy), location="/policy", maximum=POLICY_MAX_BYTES
     )
+    if bound is not None:
+        groups, groups_sha = bound
+        validate(
+            packaged_validator(CLUSTER_POLICY_SCHEMA),
+            policy_doc, EvidenceError, "INVALID_INPUT", "/policy",
+        )
+        try:
+            grouped_policy = parse_cluster_policy(policy_doc, len(groups.clusters))
+            grouped = compute_cluster_paired(groups, grouped_policy)
+        except CommonPairedError as exc:
+            raise _policy_error(exc) from exc
+        return {
+            "schema": CLUSTER_REPORT_SCHEMA,
+            "source": source,
+            "selection": grouped["selection"],
+            "case_groups": {
+                "file_sha256": groups_sha,
+                "strata": [
+                    {"stratum": row.name, "planned_cases": len(row.case_ids)}
+                    for row in groups.strata
+                ],
+            },
+            "policy": {"file_sha256": policy_sha},
+            "result": grouped,
+        }
     try:
         policy = parse_common_policy(policy_doc, planned_cases)
     except CommonPairedError as exc:
@@ -232,6 +329,8 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
 
 
 def _output_schema(args: argparse.Namespace) -> OutputSchemas:
+    if args.groups is not None:
+        return CLUSTER_POLICY_SCHEMA if args.make_policy else CLUSTER_REPORT_SCHEMA
     if args.make_policy:
         return POLICY_SCHEMA
     return (REPORT_SCHEMA, MC_REPORT_SCHEMA) if args.include_mc_resolution else REPORT_SCHEMA

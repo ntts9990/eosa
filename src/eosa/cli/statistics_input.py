@@ -13,6 +13,7 @@ from eosa.instrument.evidence.statistics_selection import (
     INPUT_SCHEMA as DECLARATION_SCHEMA,
 )
 from eosa.instrument.evidence.statistics_selection import (
+    INPUT_SCHEMA_V2,
     SelectionInputError,
     result_value_keys_present,
 )
@@ -64,7 +65,8 @@ def read_declaration(path: Path, *, location: str = "/input") -> tuple[dict[str,
             raise common_input_error("RESULT_VALUES_NOT_ALLOWED", location)
     except SelectionInputError as exc:
         raise common_input_error(exc.code, location, code="INPUT_LIMIT_EXCEEDED") from exc
+    schema = INPUT_SCHEMA_V2 if document.get("schema") == INPUT_SCHEMA_V2 else DECLARATION_SCHEMA
     validate(
-        packaged_validator(DECLARATION_SCHEMA), document, EvidenceError, "INVALID_INPUT", location
+        packaged_validator(schema), document, EvidenceError, "INVALID_INPUT", location
     )
     return document, identity

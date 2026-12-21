@@ -22,18 +22,22 @@ from eosa.instrument.evidence.case_repeat_reliability import (
 )
 from eosa.instrument.evidence.statistics_selection import (
     INPUT_SCHEMA,
+    INPUT_SCHEMA_V2,
     SelectionInputError,
     parse_declaration,
 )
 from eosa.instrument.evidence.statistics_selection import (
     RESULT_SCHEMA as SELECTION_SCHEMA,
 )
+from eosa.instrument.evidence.statistics_selection import RESULT_SCHEMA_V2 as SELECTION_SCHEMA_V2
 from eosa.instrument.evidence.statistics_synthesis import (
+    DESIGN_LEDGER_SCHEMA,
     LEDGER_SCHEMA,
     MC_LEDGER_SCHEMA,
     POLICY_SCHEMA,
     RULE_BY_SCHEMA,
     SYNTHESIS_SCHEMA,
+    SYNTHESIS_SCHEMA_V2,
     StatisticsLedgerError,
     SuppliedResult,
     build_ledger,
@@ -110,18 +114,21 @@ def _assemble(args: argparse.Namespace) -> dict[str, object]:
 
 def _checked_ledger(path: Path, location: str) -> tuple[dict[str, object], str]:
     ledger, identity = decoded_object(path, location=location, maximum=LEDGER_MAX_BYTES)
-    schema = MC_LEDGER_SCHEMA if ledger.get("schema") == MC_LEDGER_SCHEMA else LEDGER_SCHEMA
+    delivered_schema = ledger.get("schema")
+    grouped = delivered_schema == DESIGN_LEDGER_SCHEMA
+    known_schemas = (DESIGN_LEDGER_SCHEMA, MC_LEDGER_SCHEMA)
+    schema = cast(str, delivered_schema) if delivered_schema in known_schemas else LEDGER_SCHEMA
     validate(packaged_validator(schema), ledger, EvidenceError, "INVALID_INPUT", location)
     declared = cast(dict[str, object], ledger["declaration"])
     validate(
-        packaged_validator(INPUT_SCHEMA),
+        packaged_validator(INPUT_SCHEMA_V2 if grouped else INPUT_SCHEMA),
         declared["document"],
         EvidenceError,
         "INVALID_INPUT",
         location,
     )
     validate(
-        packaged_validator(SELECTION_SCHEMA),
+        packaged_validator(SELECTION_SCHEMA_V2 if grouped else SELECTION_SCHEMA),
         ledger["selection"],
         EvidenceError,
         "INVALID_INPUT",
@@ -203,10 +210,10 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
 
 def _output_schema(args: argparse.Namespace) -> OutputSchemas:
     if args.declaration is not None:
-        return LEDGER_SCHEMA, MC_LEDGER_SCHEMA
+        return LEDGER_SCHEMA, MC_LEDGER_SCHEMA, DESIGN_LEDGER_SCHEMA
     if args.case_repeat is not None:
         return CASE_REPEAT_RESULT_SCHEMA
-    return SYNTHESIS_SCHEMA
+    return (SYNTHESIS_SCHEMA, SYNTHESIS_SCHEMA_V2)
 
 
 def main(argv: list[str]) -> int:
