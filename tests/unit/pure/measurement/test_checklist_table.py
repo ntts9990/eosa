@@ -102,3 +102,18 @@ def test_single_arm_inventory_has_zero_one_or_missing_run_verdict() -> None:
     assert first["outcome"] == 1
     assert second["missing_reason"] == "unknown"
     assert third["outcome"] == 0
+
+
+def test_a_run_that_never_started_stays_missing_in_every_projection() -> None:
+    document = checklist()
+    document["units"][-1]["items"] = []
+    result = cast(dict[str, Any], project_checklist(document, TABLE_SHA))
+    items = result["evidence"][-1]["evidence_result"]["items"]
+    assert len(items) == len(document["planned_items"])
+    assert {(item["availability"], item["value"], item["reason"]) for item in items} == {
+        ("missing", None, "SOURCE_MISSING")
+    }
+    cells = [case["candidate"] for case in result["paired_input"]["cases"][-len(items) :]]
+    assert cells == [{"status": "missing", "reason": "unknown"}] * len(items)
+    record = result["binary_run_inventory"]["groups"][0]["records"][-1]
+    assert record["missing_reason"] == "unknown" and "outcome" not in record
