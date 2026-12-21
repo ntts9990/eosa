@@ -464,16 +464,16 @@ def test_semantic_result_verifier_recomputes_numeric_fields() -> None:
         validate_three_arm_result(bad_statistic)
 
 
-@pytest.mark.parametrize("retries,reservations", [(0, 1), (1, 1), (1, 2)])
+@pytest.mark.parametrize("retries,reservations", [(0, 1), (1, 1), (1, 2), (3, 3), (3, 4)])
 def test_unattached_control_preserves_ab_and_withholds_bc(retries: int, reservations: int) -> None:
     bundle = _bundle()
     _with_budget(bundle)
-    if retries == 0:
-        bundle[1]["policy"]["max_infra_retries"] = 0
+    if retries != 1:
+        bundle[1]["policy"]["max_infra_retries"] = retries
         for case in bundle[0]["cases"]:
             for repeat in case["repeats"]:
                 for arm in ("baseline", "candidate", "control"):
-                    repeat[arm]["history"]["max_infra_retries"] = 0
+                    repeat[arm]["history"]["max_infra_retries"] = retries
     slot = unattached_control(
         bundle[0], retries=retries, reservations=reservations, second_sequence=13
     )
@@ -499,3 +499,36 @@ def test_unattached_control_preserves_ab_and_withholds_bc(retries: int, reservat
     assert control["state"] == "usage_unreported"
     assert control["missing_duration_attempts"] == reservations
     assert control["missing_cost_attempts"] == reservations
+
+
+@pytest.mark.parametrize("excluded", [False, True])
+def test_attached_unavailable_control_preserves_ab_and_withholds_bc(excluded: bool) -> None:
+    bundle = _bundle()
+    _with_budget(bundle)
+    slot = bundle[0]["cases"][0]["repeats"][0]["control"]
+    if excluded:
+        slot["outcome"] = {"status": "missing", "reason": "unknown"}
+        slot["observed_condition"] = "another-budget"
+    else:
+        slot["outcome"] = {"status": "missing", "reason": "verifier"}
+        slot["outcome_origin"] = slot["history"]["outcome_origin"] = "not_evaluated"
+        slot["history"]["terminal_state"] = "graded_missing"
+    report = _evaluate(bundle)
+    comparisons = cast(dict[str, dict[str, object]], report["comparisons"])
+    assert comparisons["candidate_vs_baseline"]["decision"] == "supported"
+    control = comparisons["candidate_vs_control"]
+    assert (control["state"], control["decision"]) == ("not_measured", "withheld")
+    assert control["reason"] == ("condition_mismatch" if excluded else "primary_unavailable")
+    assert report["slot_issues"] == ({"control:condition_mismatch": 1} if excluded else {})
+    budget = cast(dict[str, Any], report["budget"])
+    assert budget["comparisons"]["candidate_vs_baseline"]["state"] == "reported_within_cap"
+
+
+@pytest.mark.parametrize("retries", [4, 16])
+def test_declared_retry_limit_above_three_is_rejected_without_slots(retries: int) -> None:
+    bundle = _bundle()
+    bundle[0]["cases"] = []
+    assert _evaluate(bundle)["state"] == "not_measured"
+    bundle[1]["policy"]["max_infra_retries"] = retries
+    with pytest.raises(ThreeArmInputError, match="INVALID_RETRY_LIMIT"):
+        _evaluate(bundle)

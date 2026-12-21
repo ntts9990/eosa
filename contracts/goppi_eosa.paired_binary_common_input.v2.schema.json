@@ -147,12 +147,12 @@
                         "reservation_count": {
                           "type": "integer",
                           "minimum": 0,
-                          "maximum": 16
+                          "maximum": 4
                         },
                         "max_infra_retries": {
                           "type": "integer",
                           "minimum": 0,
-                          "maximum": 16
+                          "maximum": 3
                         },
                         "terminal_state": {
                           "enum": [
@@ -175,7 +175,7 @@
                     },
                     "attempts": {
                       "type": "array",
-                      "maxItems": 16,
+                      "maxItems": 4,
                       "items": {
                         "type": "object",
                         "additionalProperties": false,
@@ -193,7 +193,7 @@
                           "attempt_index": {
                             "type": "integer",
                             "minimum": 0,
-                            "maximum": 15
+                            "maximum": 3
                           },
                           "reservation_sequence": {
                             "type": "integer",
@@ -278,12 +278,12 @@
                         "duration_ms": {
                           "type": "integer",
                           "minimum": 0,
-                          "maximum": 16
+                          "maximum": 4
                         },
                         "cost_usd": {
                           "type": "integer",
                           "minimum": 0,
-                          "maximum": 16
+                          "maximum": 4
                         }
                       }
                     }
@@ -386,12 +386,12 @@
                         "reservation_count": {
                           "type": "integer",
                           "minimum": 0,
-                          "maximum": 16
+                          "maximum": 4
                         },
                         "max_infra_retries": {
                           "type": "integer",
                           "minimum": 0,
-                          "maximum": 16
+                          "maximum": 3
                         },
                         "terminal_state": {
                           "enum": [
@@ -414,7 +414,7 @@
                     },
                     "attempts": {
                       "type": "array",
-                      "maxItems": 16,
+                      "maxItems": 4,
                       "items": {
                         "type": "object",
                         "additionalProperties": false,
@@ -432,7 +432,7 @@
                           "attempt_index": {
                             "type": "integer",
                             "minimum": 0,
-                            "maximum": 15
+                            "maximum": 3
                           },
                           "reservation_sequence": {
                             "type": "integer",
@@ -517,12 +517,12 @@
                         "duration_ms": {
                           "type": "integer",
                           "minimum": 0,
-                          "maximum": 16
+                          "maximum": 4
                         },
                         "cost_usd": {
                           "type": "integer",
                           "minimum": 0,
-                          "maximum": 16
+                          "maximum": 4
                         }
                       }
                     }
@@ -625,12 +625,12 @@
                         "reservation_count": {
                           "type": "integer",
                           "minimum": 0,
-                          "maximum": 16
+                          "maximum": 4
                         },
                         "max_infra_retries": {
                           "type": "integer",
                           "minimum": 0,
-                          "maximum": 16
+                          "maximum": 3
                         },
                         "terminal_state": {
                           "enum": [
@@ -653,7 +653,7 @@
                     },
                     "attempts": {
                       "type": "array",
-                      "maxItems": 16,
+                      "maxItems": 4,
                       "items": {
                         "type": "object",
                         "additionalProperties": false,
@@ -671,7 +671,7 @@
                           "attempt_index": {
                             "type": "integer",
                             "minimum": 0,
-                            "maximum": 15
+                            "maximum": 3
                           },
                           "reservation_sequence": {
                             "type": "integer",
@@ -756,12 +756,12 @@
                         "duration_ms": {
                           "type": "integer",
                           "minimum": 0,
-                          "maximum": 16
+                          "maximum": 4
                         },
                         "cost_usd": {
                           "type": "integer",
                           "minimum": 0,
-                          "maximum": 16
+                          "maximum": 4
                         }
                       }
                     }

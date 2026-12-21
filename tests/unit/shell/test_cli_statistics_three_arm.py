@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Callable
+from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
@@ -12,9 +13,15 @@ from eosa_core.canonical import canonical_bytes
 from eosa.cli.evidence import EvidenceError
 from eosa.cli.local_json import validate
 from eosa.cli.statistics_three_arm import main
+from eosa.instrument.evidence.three_arm_budget import MAX_ATTEMPTS
+from eosa.instrument.evidence.three_arm_result import (
+    ResultConsistencyError,
+    validate_three_arm_result,
+)
 from eosa.instrument.ingest.schema import packaged_validator
 
 EXPECTED_BINDING_EXIT = 2
+RESERVATION_LIMIT = 4
 
 
 def _result_valid(value: dict[str, Any]) -> bool:
@@ -190,6 +197,158 @@ def test_noncanonical_decimal_cap_is_rejected_before_comparison(
     error = json.loads(capsys.readouterr().err)
     assert error["reason"] == "NONCANONICAL_JSON_INPUT"
     assert error["location"] == "/declaration"
+
+
+def _rebind(args: list[str], *, retries: int, candidate: dict[str, object]) -> None:
+    """Declare a retry limit, replace one candidate slot, and reseal the four files."""
+    source_path, declaration_path, sidecar_path = Path(args[1]), Path(args[3]), Path(args[7])
+    declaration = json.loads(declaration_path.read_bytes())
+    declaration["policy"]["max_infra_retries"] = retries
+    declaration_raw = canonical_bytes(declaration) + b"\n"
+    declaration_path.write_bytes(declaration_raw)
+    source = json.loads(source_path.read_bytes())
+    source["condition_digest"] = _sha(declaration_raw)
+    source["cases"][0]["repeats"][0]["candidate"] = candidate
+    for case in source["cases"]:
+        for arm in ("baseline", "candidate"):
+            slot = case["repeats"][0][arm]
+            slot["condition_digest"] = _sha(declaration_raw)
+            slot["history"]["max_infra_retries"] = retries
+    source_raw = canonical_bytes(source) + b"\n"
+    source_path.write_bytes(source_raw)
+    sidecar = json.loads(sidecar_path.read_bytes())
+    sidecar["input_identity"] = _sha(source_raw)
+    sidecar_path.write_bytes(canonical_bytes(sidecar) + b"\n")
+
+
+def _unattached(reservations: int, terminal: str) -> dict[str, object]:
+    return {
+        "observed_condition": None,
+        "observed_action": None,
+        "outcome": {"status": "missing", "reason": "unknown"},
+        "outcome_origin": "not_evaluated",
+        "history": {
+            "reserved": True,
+            "reservation_count": reservations,
+            "terminal_state": terminal,
+            "outcome_origin": "not_evaluated",
+        },
+        "attempts": [
+            {
+                "attempt_index": index,
+                "reservation_sequence": index + 1,
+                "retry_reason": "runner_crashed" if index else None,
+                "attachment_sha256": None,
+                "duration_ms": None,
+                "duration_source": "unavailable",
+                "cost_usd": None,
+                "cost_source": "unavailable",
+            }
+            for index in range(reservations)
+        ],
+    }
+
+
+@pytest.mark.parametrize(
+    ("retries", "reservations", "terminal"),
+    [
+        (0, 1, "abandoned_retry_limit"),
+        (1, 1, "abandoned"),
+        (1, 2, "abandoned_retry_limit"),
+        (3, 3, "abandoned"),
+        (3, 4, "abandoned_retry_limit"),
+    ],
+)
+def test_cli_accepts_each_reservation_boundary(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    retries: int,
+    reservations: int,
+    terminal: str,
+) -> None:
+    args = _files(tmp_path, canonical_input=True)
+    _rebind(args, retries=retries, candidate=_unattached(reservations, terminal))
+    assert main([*args, "--json"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    slot = next(
+        row
+        for row in report["budget"]["slots"]
+        if (row["case_id"], row["arm"]) == ("c01", "candidate")
+    )
+    assert len(slot["attempts"]) == slot["missing_duration_attempts"] == reservations
+    assert report["slot_issues"] == {}
+
+    _rebind(args, retries=retries, candidate=_unattached(reservations, "missing"))
+    assert main([*args, "--json"]) == EXPECTED_BINDING_EXIT
+    error = json.loads(capsys.readouterr().err)
+    assert error["reason"] == "OUTCOME_HISTORY_INCONSISTENT"
+
+
+@pytest.mark.parametrize(("retries", "reservations"), [(3, 5), (4, 1), (16, 17)])
+def test_cli_rejects_inputs_beyond_the_retry_bound(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], retries: int, reservations: int
+) -> None:
+    args = _files(tmp_path, canonical_input=True)
+    _rebind(args, retries=retries, candidate=_unattached(reservations, "abandoned_retry_limit"))
+    assert main([*args, "--json"]) == EXPECTED_BINDING_EXIT
+    error = json.loads(capsys.readouterr().err)
+    assert (error["reason"], error["location"]) == ("SCHEMA_VALIDATION_FAILED", "/input")
+
+
+@pytest.mark.parametrize("retries", [4, 16])
+def test_cli_rejects_a_declared_retry_limit_above_three(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], retries: int
+) -> None:
+    args = _files(tmp_path, canonical_input=True)
+    path = Path(args[3])
+    declaration = json.loads(path.read_bytes())
+    declaration["policy"]["max_infra_retries"] = retries
+    path.write_bytes(canonical_bytes(declaration) + b"\n")
+    assert main([*args, "--json"]) == EXPECTED_BINDING_EXIT
+    error = json.loads(capsys.readouterr().err)
+    assert (error["reason"], error["location"]) == ("SCHEMA_VALIDATION_FAILED", "/declaration")
+
+
+def test_saved_report_rejects_a_fifth_attempt(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    args = _files(tmp_path, canonical_input=True)
+    _rebind(args, retries=3, candidate=_unattached(4, "abandoned_retry_limit"))
+    assert main([*args, "--json"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    path = tmp_path / "report.json"
+    path.write_text(json.dumps(report))
+    assert main(["--validate-report", str(path), "--json"]) == 0
+    capsys.readouterr()
+    slot = next(row for row in report["budget"]["slots"] if row["attempts"])
+    slot["attempts"].append(deepcopy(slot["attempts"][-1]))
+    slot["missing_duration_attempts"] = slot["missing_cost_attempts"] = RESERVATION_LIMIT + 1
+    path.write_text(json.dumps(report))
+    assert main(["--validate-report", str(path), "--json"]) == EXPECTED_BINDING_EXIT
+    assert json.loads(capsys.readouterr().err)["reason"] == "SCHEMA_VALIDATION_FAILED"
+    with pytest.raises(ResultConsistencyError, match="INVALID_BUDGET_REPORT"):
+        validate_three_arm_result(report)
+
+
+def test_packaged_contracts_share_the_parser_retry_bound() -> None:
+    assert MAX_ATTEMPTS == RESERVATION_LIMIT
+    declaration: Any = packaged_validator("goppi_eosa.paired_binary_common_declaration.v2").schema
+    source: Any = packaged_validator("goppi_eosa.paired_binary_common_input.v2").schema
+    result: Any = packaged_validator("goppi_eosa.three_arm_comparison.v1").schema
+    policy = declaration["properties"]["policy"]["properties"]
+    assert policy["max_infra_retries"]["maximum"] == MAX_ATTEMPTS - 1
+    repeat = source["properties"]["cases"]["items"]["properties"]["repeats"]["items"]
+    for arm in ("baseline", "candidate", "control"):
+        slot = repeat["properties"][arm]["properties"]
+        history = slot["history"]["properties"]
+        assert history["max_infra_retries"]["maximum"] == MAX_ATTEMPTS - 1
+        assert history["reservation_count"]["maximum"] == MAX_ATTEMPTS
+        assert slot["attempts"]["maxItems"] == MAX_ATTEMPTS
+        index = slot["attempts"]["items"]["properties"]["attempt_index"]
+        assert index["maximum"] == MAX_ATTEMPTS - 1
+        for field in ("duration_ms", "cost_usd"):
+            assert slot["unreported_attempts"]["properties"][field]["maximum"] == MAX_ATTEMPTS
+    assert result["$defs"]["budget_slot"]["properties"]["attempts"]["maxItems"] == MAX_ATTEMPTS
 
 
 def test_result_contract_rejects_empty_claims_and_missing_metrics(

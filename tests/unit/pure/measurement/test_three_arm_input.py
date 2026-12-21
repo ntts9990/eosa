@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from itertools import product
 from typing import Any, cast
 
 import pytest
 
+from eosa.instrument.evidence.common_paired import ENDPOINT_REASONS, MISSING_REASONS
 from eosa.instrument.evidence.three_arm_input import (
     MAX_CASES,
     ThreeArmInputError,
@@ -13,7 +15,25 @@ from eosa.instrument.evidence.three_arm_input import (
 
 DIGEST = "a" * 64
 ATTACHMENT = "sha256:" + "b" * 64
-SECOND_RESERVATION = 2
+CONDITION = "same-task-information-budget"
+GRADED, UNGRADED = "goppi_verifier_recomputed", "not_evaluated"
+ORIGINS = (GRADED, UNGRADED)
+TERMINALS = (
+    "graded_observed",
+    "not_started",
+    "graded_missing",
+    "missing",
+    "endpoint_failure",
+    "abandoned",
+    "abandoned_retry_limit",
+)
+State = tuple[tuple[str, object], str, str]
+OUTCOMES: tuple[tuple[str, object], ...] = (
+    ("observed", 0),
+    ("observed", 1),
+    *(("missing", reason) for reason in sorted(MISSING_REASONS)),
+    *(("endpoint_failure", reason) for reason in sorted(ENDPOINT_REASONS)),
+)
 
 
 def _slot(value: int | None, *, digest: str = DIGEST, sequence: int = 1) -> dict[str, object]:
@@ -201,20 +221,26 @@ def unattached_control(
         cost_usd=None,
         cost_source="unavailable",
     )
-    if reservations == SECOND_RESERVATION:
-        second = deepcopy(first)
-        second.update(
-            attempt_index=1,
-            reservation_sequence=second_sequence,
+    for index in range(1, reservations):
+        later = deepcopy(first)
+        later.update(
+            attempt_index=index,
+            reservation_sequence=second_sequence + index - 1,
             retry_reason="runner_crashed",
         )
-        slot["attempts"].append(second)
+        slot["attempts"].append(later)
     return slot
 
 
 @pytest.mark.parametrize(
     ("retries", "reservations", "terminal"),
-    [(0, 1, "abandoned_retry_limit"), (1, 1, "abandoned"), (1, 2, "abandoned_retry_limit")],
+    [
+        (0, 1, "abandoned_retry_limit"),
+        (1, 1, "abandoned"),
+        (1, 2, "abandoned_retry_limit"),
+        (3, 3, "abandoned"),
+        (3, 4, "abandoned_retry_limit"),
+    ],
 )
 def test_reserved_unattached_control_uses_retry_boundary(
     retries: int, reservations: int, terminal: str
@@ -230,7 +256,15 @@ def test_reserved_unattached_control_uses_retry_boundary(
 
 @pytest.mark.parametrize(
     ("retries", "reservations", "wrong_terminal"),
-    [(0, 1, "abandoned"), (1, 1, "abandoned_retry_limit"), (1, 2, "abandoned")],
+    [
+        (0, 1, "abandoned"),
+        (1, 1, "abandoned_retry_limit"),
+        (1, 2, "abandoned"),
+        (1, 1, "missing"),
+        (1, 2, "missing"),
+        (3, 3, "missing"),
+        (3, 4, "missing"),
+    ],
 )
 def test_unattached_terminal_must_match_retry_boundary(
     retries: int, reservations: int, wrong_terminal: str
@@ -260,3 +294,176 @@ def test_unattached_reservation_rejects_conflicting_claims(mutation: str) -> Non
         slot["history"]["reservation_count"] = 2
     with pytest.raises(ThreeArmInputError):
         parse_three_arm_input(data, _plan(), expected_digest=DIGEST)
+
+
+def _accepted(
+    state: State,
+    attached: tuple[bool, ...],
+    *,
+    retries: int = 1,
+    action: str | None = None,
+    condition: str | None = None,
+) -> bool:
+    """Submit one control slot and return whether the parser admits it."""
+    data = cast(dict[str, Any], input_document())
+    slot = data["cases"][0]["repeats"][0]["control"]
+    (status, detail), terminal, origin = state
+    slot["outcome"] = {"status": status, "value" if status == "observed" else "reason": detail}
+    slot["outcome_origin"] = origin
+    slot["observed_action"] = action
+    slot["observed_condition"] = condition
+    slot["history"] = {
+        "reserved": bool(attached),
+        "reservation_count": len(attached),
+        "max_infra_retries": retries,
+        "terminal_state": terminal,
+        "outcome_origin": origin,
+    }
+    template = slot["attempts"][0]
+    slot["attempts"] = [
+        {
+            **template,
+            "attempt_index": index,
+            "reservation_sequence": 7 + index,
+            "retry_reason": "runner_crashed" if index else None,
+            "attachment_sha256": ATTACHMENT if present else None,
+        }
+        for index, present in enumerate(attached)
+    ]
+    try:
+        result = parse_three_arm_input(
+            data, _plan(), expected_digest=DIGEST, expected_condition=CONDITION
+        )
+    except ThreeArmInputError:
+        return False
+    primary = result.primary.cases[0]
+    assert (primary.baseline.value, primary.candidate.value) == (0, 1)
+    return True
+
+
+@pytest.mark.parametrize(
+    ("retries", "reservations"),
+    [(retries, count) for retries in range(4) for count in range(retries + 2)],
+)
+def test_unattached_reservation_count_permits_exactly_one_state(
+    retries: int, reservations: int
+) -> None:
+    accepted = {
+        state
+        for state in product(OUTCOMES, TERMINALS, ORIGINS)
+        if _accepted(state, (False,) * reservations, retries=retries)
+    }
+    if reservations == 0:
+        expected = (("missing", "not_started"), "not_started", UNGRADED)
+    elif reservations <= retries:
+        expected = (("missing", "unknown"), "abandoned", UNGRADED)
+    else:
+        expected = (("missing", "unknown"), "abandoned_retry_limit", UNGRADED)
+    assert accepted == {expected}
+
+
+def test_attached_result_permits_only_declared_states() -> None:
+    accepted = {
+        state
+        for state in product(OUTCOMES, TERMINALS, ORIGINS)
+        if _accepted(state, (True,), action="reserve", condition=CONDITION)
+    }
+    reported_missing = [("missing", reason) for reason in MISSING_REASONS - {"not_started"}]
+    assert accepted == {
+        *((("observed", value), "graded_observed", GRADED) for value in (0, 1)),
+        (("missing", "verifier"), "graded_missing", UNGRADED),
+        *((outcome, "graded_missing", GRADED) for outcome in reported_missing),
+        *((outcome, "missing", UNGRADED) for outcome in reported_missing),
+        *(
+            (("endpoint_failure", reason), "endpoint_failure", UNGRADED)
+            for reason in ENDPOINT_REASONS
+        ),
+    }
+
+
+@pytest.mark.parametrize(
+    ("terminal", "origin"), [("graded_observed", GRADED), ("graded_missing", UNGRADED)]
+)
+def test_excluded_result_requires_a_different_observed_condition(
+    terminal: str, origin: str
+) -> None:
+    state = (("missing", "unknown"), terminal, origin)
+    assert _accepted(state, (True,), action="reserve", condition="another-budget")
+    for condition in (CONDITION, None):
+        assert not _accepted(state, (True,), action="reserve", condition=condition)
+
+
+@pytest.mark.parametrize(
+    "state",
+    [
+        (("observed", 1), "graded_observed", GRADED),
+        (("missing", "verifier"), "graded_missing", UNGRADED),
+        (("missing", "unknown"), "missing", UNGRADED),
+        (("missing", "unknown"), "abandoned_retry_limit", UNGRADED),
+    ],
+)
+@pytest.mark.parametrize("attached", [(True, False), (True, True)])
+def test_retry_after_an_attachment_is_rejected(state: State, attached: tuple[bool, ...]) -> None:
+    assert not _accepted(state, attached, action="reserve", condition=CONDITION)
+    assert not _accepted(state, attached)
+
+
+def test_attached_final_retry_keeps_an_observed_result() -> None:
+    state = (("observed", 1), "graded_observed", GRADED)
+    assert _accepted(state, (False, True), action="reserve", condition=CONDITION)
+
+
+def test_unattached_slot_rejects_an_observed_action() -> None:
+    not_started: State = (("missing", "not_started"), "not_started", UNGRADED)
+    abandoned: State = (("missing", "unknown"), "abandoned", UNGRADED)
+    attached: tuple[bool, ...]
+    for state, attached in ((not_started, ()), (abandoned, (False,))):
+        assert _accepted(state, attached)
+        assert not _accepted(state, attached, action="reserve")
+    assert not _accepted(abandoned, (False,), condition=CONDITION)
+
+
+def test_not_started_slot_keeps_the_existing_condition_claim() -> None:
+    state = (("missing", "not_started"), "not_started", UNGRADED)
+    assert _accepted(state, (), condition=CONDITION)
+
+
+def test_attached_verifier_missing_remains_distinct_from_abandonment() -> None:
+    data = cast(dict[str, Any], input_document())
+    slot = data["cases"][0]["repeats"][0]["control"]
+    slot["outcome"] = {"status": "missing", "reason": "verifier"}
+    slot["outcome_origin"] = slot["history"]["outcome_origin"] = UNGRADED
+    slot["history"]["terminal_state"] = "graded_missing"
+    result = parse_three_arm_input(
+        data, _plan(), expected_digest=DIGEST, expected_condition=CONDITION
+    )
+    assert result.controls is not None
+    assert (result.controls["c01"].value, result.controls["c01"].reason) == (None, "verifier")
+    assert result.slot_issues == {}
+
+
+@pytest.mark.parametrize(
+    ("retries", "reservations", "code"),
+    [
+        (3, 5, "INVALID_RESERVATION"),
+        (4, 1, "INVALID_RETRY_LIMIT"),
+        (4, 5, "INVALID_RESERVATION"),
+        (16, 1, "INVALID_RETRY_LIMIT"),
+        (16, 17, "INVALID_RESERVATION"),
+    ],
+)
+def test_retry_bound_rejects_a_fifth_reservation_and_a_fourth_retry(
+    retries: int, reservations: int, code: str
+) -> None:
+    data = cast(dict[str, Any], input_document())
+    unattached_control(data, retries=retries, reservations=reservations)
+    with pytest.raises(ThreeArmInputError, match=code):
+        parse_three_arm_input(data, _plan(), expected_digest=DIGEST)
+
+
+def test_declared_retry_bound_is_checked_without_any_submitted_slot() -> None:
+    data = cast(dict[str, Any], input_document())
+    data["cases"] = []
+    parse_three_arm_input(data, _plan(), expected_digest=DIGEST, expected_retries=3)
+    with pytest.raises(ThreeArmInputError, match="INVALID_RETRY_LIMIT"):
+        parse_three_arm_input(data, _plan(), expected_digest=DIGEST, expected_retries=4)

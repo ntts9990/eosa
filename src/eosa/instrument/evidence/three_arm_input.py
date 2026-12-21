@@ -16,7 +16,7 @@ from eosa.instrument.evidence.common_paired import (
     CommonPairedError,
     parse_common_arm,
 )
-from eosa.instrument.evidence.three_arm_budget import BudgetAttempt, BudgetSlot
+from eosa.instrument.evidence.three_arm_budget import MAX_ATTEMPTS, BudgetAttempt, BudgetSlot
 
 INPUT_SCHEMA = "goppi_eosa.paired_binary_common_input.v2"
 INVALID_RECORD_CODE = "INVALID_RECORD"
@@ -24,12 +24,22 @@ ARMS = ("baseline", "candidate", "control")
 MAX_CASES = 10_000
 MAX_REPEAT_ID = 1024
 MAX_SLOTS = 30_000
-MAX_ATTEMPTS = 16
+MAX_INFRA_RETRIES = MAX_ATTEMPTS - 1
 MAX_SAFE_INT = 2**53 - 1
 MAX_NAME_LENGTH = 128
 _DIGEST = re.compile(r"[0-9a-f]{64}")
 _ATTACHMENT = re.compile(r"sha256:[0-9a-f]{64}")
 _MISSING = ArmValue("missing", None, "unknown")
+_GRADED_ORIGIN = "goppi_verifier_recomputed"
+_UNGRADED_ORIGIN = "not_evaluated"
+_ATTACHED_STATES = frozenset(
+    {
+        ("observed", "graded_observed", _GRADED_ORIGIN),
+        ("missing", "graded_missing", _GRADED_ORIGIN),
+        ("missing", "missing", _UNGRADED_ORIGIN),
+        ("endpoint_failure", "endpoint_failure", _UNGRADED_ORIGIN),
+    }
+)
 
 
 class ThreeArmInputError(ValueError):
@@ -180,42 +190,60 @@ def _budget_metadata(data: dict[str, object], attempts: tuple[BudgetAttempt, ...
     return True
 
 
-def _history_consistent(  # noqa: C901
-    outcome: ArmValue,
-    terminal: str,
-    origin: str,
-    count: int,
-    retries: int,
-    data: dict[str, object],
-) -> None:
-    if outcome.status == "observed":
-        valid = (terminal, origin) == ("graded_observed", "goppi_verifier_recomputed")
-    elif outcome.reason == "not_started":
-        valid = (terminal, origin, count) == ("not_started", "not_evaluated", 0)
-    elif terminal in ("abandoned", "abandoned_retry_limit"):
-        expected_terminal = "abandoned" if count <= retries else "abandoned_retry_limit"
-        valid = (
-            outcome.status == "missing"
-            and outcome.reason == "unknown"
-            and origin == "not_evaluated"
-            and count > 0
-            and terminal == expected_terminal
-            and "observed_action" in data
-            and data["observed_action"] is None
-            and data.get("observed_condition") is None
-            and all(
-                cast(dict[str, object], attempt)["attachment_sha256"] is None
-                for attempt in cast(list[object], data["attempts"])
-            )
-        )
-    elif outcome.status == "missing":
-        valid = (terminal, origin) in (
-            ("graded_missing", "goppi_verifier_recomputed"),
-            ("missing", "not_evaluated"),
-        )
+def _unattached_consistent(data: dict[str, object], outcome: ArmValue) -> bool:
+    """Admit only the state that the reservation count gives without a result file."""
+    history = cast(dict[str, object], data["history"])
+    count = cast(int, history["reservation_count"])
+    if count == 0:
+        reason, terminal = "not_started", "not_started"
     else:
-        valid = (terminal, origin) == ("endpoint_failure", "not_evaluated")
-    if not valid:
+        retries = cast(int, history["max_infra_retries"])
+        reason, terminal = "unknown", "abandoned" if count <= retries else "abandoned_retry_limit"
+        if "observed_action" not in data or data.get("observed_condition") is not None:
+            return False
+    return (
+        (outcome.status, outcome.reason) == ("missing", reason)
+        and (history["terminal_state"], data["outcome_origin"]) == (terminal, _UNGRADED_ORIGIN)
+        and data.get("observed_action") is None
+    )
+
+
+def _attached_consistent(
+    data: dict[str, object], outcome: ArmValue, expected_condition: str | None
+) -> bool:
+    """Admit a graded result, a verifier without a verdict, or an excluded condition."""
+    terminal = cast(dict[str, object], data["history"])["terminal_state"]
+    origin = data["outcome_origin"]
+    if outcome.reason == "not_started":
+        return False
+    if (outcome.status, terminal, origin) in _ATTACHED_STATES:
+        return True
+    if (outcome.status, outcome.reason) == ("missing", "verifier"):
+        return (terminal, origin) == ("graded_missing", _UNGRADED_ORIGIN)
+    condition = data.get("observed_condition")
+    return (
+        (outcome.status, outcome.reason) == ("missing", "unknown")
+        and (terminal, origin)
+        in (("graded_observed", _GRADED_ORIGIN), ("graded_missing", _UNGRADED_ORIGIN))
+        and None not in (condition, expected_condition)
+        and condition != expected_condition
+    )
+
+
+def _check_history(
+    data: dict[str, object], outcome: ArmValue, expected_condition: str | None
+) -> None:
+    """Bind the claimed state to the result files in the validated attempts."""
+    attached = [
+        attempt["attachment_sha256"] is not None
+        for attempt in cast(list[dict[str, object]], data["attempts"])
+    ]
+    consistent = (
+        _attached_consistent(data, outcome, expected_condition)
+        if any(attached)
+        else _unattached_consistent(data, outcome)
+    )
+    if any(attached[:-1]) or not consistent:
         raise ThreeArmInputError("OUTCOME_HISTORY_INCONSISTENT")
 
 
@@ -268,7 +296,7 @@ def _slot(
     if type(reserved) is not bool:
         raise ThreeArmInputError("INVALID_RESERVATION")
     count = _integer(history["reservation_count"], 0, MAX_ATTEMPTS, "INVALID_RESERVATION")
-    retries = _integer(history["max_infra_retries"], 0, MAX_ATTEMPTS, "INVALID_RETRY_LIMIT")
+    retries = _integer(history["max_infra_retries"], 0, MAX_INFRA_RETRIES, "INVALID_RETRY_LIMIT")
     if expected_retries is not None and retries != expected_retries:
         raise ThreeArmInputError("RETRY_POLICY_MISMATCH")
     terminal = _name(history["terminal_state"], "INVALID_TERMINAL_STATE")
@@ -276,8 +304,8 @@ def _slot(
         raise ThreeArmInputError("RESERVATION_ATTEMPT_MISMATCH")
     if outcome.reason == "not_started" and (reserved or history["terminal_state"] != "not_started"):
         raise ThreeArmInputError("RESERVATION_ATTEMPT_MISMATCH")
-    _history_consistent(outcome, terminal, origin, count, retries, data)
     attempts = _attempts(data["attempts"], count, retries)
+    _check_history(data, outcome, expected_condition)
     has_counts = _budget_metadata(data, attempts)
     return (
         digest,
@@ -311,6 +339,8 @@ def parse_three_arm_input(  # noqa: C901, PLR0912, PLR0913, PLR0915
         ("held_out", "confirm"),
     ):
         raise ThreeArmInputError("INVALID_STAGE_SPLIT")
+    if expected_retries is not None:
+        _integer(expected_retries, 0, MAX_INFRA_RETRIES, "INVALID_RETRY_LIMIT")
     root = _record(document, {"schema", "condition_digest", "cases"})
     if root["schema"] != INPUT_SCHEMA or _digest(root["condition_digest"]) != expected:
         raise ThreeArmInputError("CONDITION_BINDING_MISMATCH")

@@ -13,7 +13,7 @@ ARMS = ("baseline", "candidate", "control")
 SCOPE = "per_case_repeat_arm_cumulative_attempts"
 MAX_SAFE_INT = 2**53 - 1
 MAX_SLOTS = 30_000
-MAX_ATTEMPTS = 16
+MAX_ATTEMPTS = 4
 
 
 class BudgetError(ValueError):

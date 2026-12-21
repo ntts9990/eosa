@@ -164,7 +164,7 @@
         "max_infra_retries": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 16
+          "maximum": 3
         }
       }
     },

@@ -1273,7 +1273,7 @@
         },
         "attempts": {
           "type": "array",
-          "maxItems": 16,
+          "maxItems": 4,
           "items": {
             "type": "object",
             "additionalProperties": false,
