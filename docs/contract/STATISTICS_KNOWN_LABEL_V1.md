@@ -16,12 +16,15 @@ cohort. The case violation rate and the prevalence of clusters with one or
 more violations each retain their own counts and intervals. The independent-case
 upper endpoint for a grouped population is a reference calculation under
 case independence. The independent-cluster endpoint estimates the prevalence
-of any violation across clusters. Both exact endpoints use binomial sampling
-models with a common event probability for their declared units. Independence
-alone does not give a common probability. Clusters that differ in size or
-content can have different probabilities of any violation. Both results record
-this premise as
-`exact_endpoints_assume_common_event_probability_across_planned_units`.
+of any violation across clusters. Both exact endpoints need independent units.
+Their target is the average event probability over the planned units, so the
+units can have different probabilities. The binomial model is exact when all
+units have one probability. For a confidence of at least 0.75, different
+probabilities can raise the one-sided error `a = 1 - confidence` only when
+almost every unit is nearly certain to have the event, and it then stays below
+`-ln(1 - a)`: 0.0513 for a = 0.05. The endpoint does not describe a single
+unit or units outside the plan. Both results record this limit as
+`exact_endpoints_require_independent_units_and_target_their_mean_event_probability`.
 The cluster population is the set of planned clusters with at least one case
 in the selected stratum. Missing as a violation is a sensitivity calculation.
 

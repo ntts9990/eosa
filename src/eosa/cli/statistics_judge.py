@@ -107,7 +107,7 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
             "label_representativeness_not_verified",
             "independence_and_registration_time_not_verified",
             "bootstrap_coverage_not_established_for_design",
-            "exact_endpoints_assume_common_event_probability_across_planned_units",
+            "exact_endpoints_require_independent_units_and_target_their_mean_event_probability",
             "no_approval_authority",
         ],
         "human_review": "required",

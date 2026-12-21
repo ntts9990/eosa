@@ -20,7 +20,9 @@ from eosa.instrument.evidence.statistics_synthesis import (
     build_ledger,
 )
 
-EXACT_PREMISE = "exact_endpoints_assume_common_event_probability_across_planned_units"
+EXACT_PREMISE = (
+    "exact_endpoints_require_independent_units_and_target_their_mean_event_probability"
+)
 
 
 def _write(path: Path, document: object) -> str:
@@ -226,7 +228,10 @@ def test_case_rate_and_cluster_prevalence_are_separate_targets(
     assert main(["statistics-rare", *argv]) == 0
     human = capsys.readouterr().out
     assert "across 2 planned clusters" in human
-    assert "assumes the same event probability in each planned cluster" in human
+    assert (
+        "It needs independent clusters and bounds the average probability of a violation "
+        "over the planned clusters."
+    ) in human
     assert result["case_rate"]["estimate"] == pytest.approx(1 / 3)
     assert result["cluster_prevalence"]["estimate"] == pytest.approx(1 / 2)
 
