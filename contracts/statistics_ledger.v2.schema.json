@@ -1,0 +1,278 @@
+{
+  "$defs": {
+    "digest": {
+      "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])",
+      "type": "string"
+    },
+    "entry": {
+      "additionalProperties": false,
+      "else": {
+        "properties": {
+          "input_identity": {
+            "type": "null"
+          },
+          "policy_sha256": {
+            "type": "null"
+          },
+          "reason": {
+            "const": "result_not_supplied"
+          },
+          "result": {
+            "type": "null"
+          },
+          "result_digest": {
+            "type": "null"
+          },
+          "result_file_sha256": {
+            "type": "null"
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "state": {
+            "const": "recorded"
+          }
+        }
+      },
+      "properties": {
+        "command": {
+          "enum": [
+            "statistics-paired",
+            "statistics-bounds",
+            "statistics-rare",
+            "statistics-ledger"
+          ]
+        },
+        "goal": {
+          "enum": [
+            "compare_versions",
+            "violation_rate",
+            "judge_reliability"
+          ]
+        },
+        "input_identity": {
+          "$ref": "#/$defs/nullable_digest"
+        },
+        "method": {
+          "enum": [
+            "paired_case_mean_percentile_sign_flip.v1",
+            "planned_paired_binary_identification_bounds.v1",
+            "clopper_pearson_one_sided_upper.v1",
+            "balanced_case_repeat_expected_mean_squares.v1"
+          ]
+        },
+        "policy_sha256": {
+          "$ref": "#/$defs/nullable_digest"
+        },
+        "randomness": {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "caller_supplied_resampling_indices",
+                "none"
+              ]
+            },
+            "seed": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "kind",
+            "seed"
+          ],
+          "type": "object"
+        },
+        "reason": {
+          "enum": [
+            null,
+            "result_not_supplied"
+          ]
+        },
+        "result": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object"
+            }
+          ]
+        },
+        "result_digest": {
+          "$ref": "#/$defs/nullable_digest"
+        },
+        "result_file_sha256": {
+          "$ref": "#/$defs/nullable_digest"
+        },
+        "result_schema": {
+          "enum": [
+            "goppi_eosa.paired_binary_common_report.v1",
+            "paired_missingness_bounds.v1",
+            "rare_violation_upper.v1",
+            "statistics_case_repeat_reliability.v1",
+            "goppi_eosa.paired_binary_common_report.v2"
+          ]
+        },
+        "rule": {
+          "enum": [
+            "compare_versions.paired_common.v1",
+            "compare_versions.missingness_bounds.v1",
+            "violation_rate.rare_upper.v1",
+            "judge_reliability.case_repeat_gtheory.v1"
+          ]
+        },
+        "state": {
+          "enum": [
+            "recorded",
+            "not_measured"
+          ]
+        }
+      },
+      "required": [
+        "rule",
+        "goal",
+        "method",
+        "command",
+        "result_schema",
+        "randomness",
+        "state",
+        "reason",
+        "input_identity",
+        "policy_sha256",
+        "result_file_sha256",
+        "result_digest",
+        "result"
+      ],
+      "then": {
+        "properties": {
+          "input_identity": {
+            "$ref": "#/$defs/digest"
+          },
+          "reason": {
+            "type": "null"
+          },
+          "result": {
+            "type": "object"
+          },
+          "result_digest": {
+            "$ref": "#/$defs/digest"
+          },
+          "result_file_sha256": {
+            "$ref": "#/$defs/digest"
+          }
+        }
+      },
+      "type": "object"
+    },
+    "nullable_digest": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/digest"
+        }
+      ]
+    }
+  },
+  "$id": "urn:eosa:contract:statistics_ledger.v2",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One entry per selected statistics method. Each recorded entry holds the result that the method's own command produced, its input identity, its method version, and its randomness. The declaration document meets statistics_selection_input.v1, the selection meets statistics_selection.v1, and each result meets its result_schema; eosa checks these contracts separately. A ledger grants no approval.",
+  "properties": {
+    "declaration": {
+      "additionalProperties": false,
+      "properties": {
+        "document": {
+          "type": "object"
+        },
+        "identity": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "required": [
+        "identity",
+        "document"
+      ],
+      "type": "object"
+    },
+    "entries": {
+      "contains": {
+        "properties": {
+          "result_schema": {
+            "const": "goppi_eosa.paired_binary_common_report.v2"
+          },
+          "state": {
+            "const": "recorded"
+          }
+        },
+        "required": [
+          "result_schema",
+          "state"
+        ]
+      },
+      "items": {
+        "$ref": "#/$defs/entry"
+      },
+      "maxItems": 8,
+      "type": "array"
+    },
+    "execution_authorized": {
+      "const": false
+    },
+    "human_review": {
+      "const": "required"
+    },
+    "input_identity": {
+      "description": "The input identity that the paired-input results (statistics-paired, statistics-bounds, statistics-rare) share, or null when the ledger has none. A case-by-repeat entry keeps its own input identity.",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/digest"
+        }
+      ]
+    },
+    "limitations": {
+      "const": [
+        "results_are_source_claims",
+        "independent_execution_not_verified",
+        "ledger_not_authenticated",
+        "no_approval_authority"
+      ]
+    },
+    "merge_authorized": {
+      "const": false
+    },
+    "schema": {
+      "const": "statistics_ledger.v2"
+    },
+    "selection": {
+      "properties": {
+        "schema": {
+          "const": "statistics_selection.v1"
+        }
+      },
+      "required": [
+        "schema"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema",
+    "declaration",
+    "selection",
+    "input_identity",
+    "entries",
+    "human_review",
+    "merge_authorized",
+    "execution_authorized",
+    "limitations"
+  ],
+  "title": "statistics_ledger.v2",
+  "type": "object"
+}

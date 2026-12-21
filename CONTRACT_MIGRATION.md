@@ -70,6 +70,14 @@ emit `instrument_error.v2`. Saved record diagnostics keep `evidence_error.v1`
 without the new details. The v1 contracts and the record contracts that embed
 `evidence_error.v1` keep their earlier bytes.
 
+Paired statistics resolution update. `--include-mc-resolution` emits a v2 common
+report and embedded v2 result for measured Monte Carlo tests. The existing
+report and result v1 schemas have closed shapes and keep their bytes. Consumers
+must update to read the opt-in report. A ledger that records such a report
+uses `statistics_ledger.v2` to bind its exact schema and content digest. An
+updated synthesis reads both ledger versions and still emits the synthesis v1
+contract. Default CLI paths keep their existing versions and output bytes.
+
 Scope: development changes across the entire repository. eosa 0.0.3 to 0.0.5
 release them. Published 0.2.0 remains unchanged. [Milestone #2](https://github.com/ntts9990/eosa/milestone/2)
 tracks checkpoint delivery and final verification. Package versions and publication

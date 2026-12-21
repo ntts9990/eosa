@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import subprocess
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, cast
@@ -16,8 +19,11 @@ from jsonschema import Draft202012Validator
 from eosa.cli.evidence import EvidenceError
 from eosa.cli.local_json import validate
 from eosa.cli.main import main
+from eosa.cli.statistics_summary import REASON_TEXT
 from eosa.instrument.evidence.statistics_selection import parse_declaration
 from eosa.instrument.evidence.statistics_synthesis import (
+    REJECT_REASONS,
+    REVIEW_REASONS,
     StatisticsLedgerError,
     SuppliedResult,
     build_ledger,
@@ -105,7 +111,7 @@ def _ledger(run: Runner, tmp_path: Path, declaration: Path, results: list[Path])
     code, out, err = run([*argv, "--json"])
     assert (code, err) == (0, ""), err
     ledger = cast(dict[str, Any], json.loads(out))
-    validate(packaged_validator("statistics_ledger.v1"), ledger, EvidenceError, "INVALID_INPUT")
+    validate(packaged_validator(ledger["schema"]), ledger, EvidenceError, "INVALID_INPUT")
     path = tmp_path / "ledger.json"
     path.write_text(out)
     return path
@@ -176,6 +182,183 @@ def test_existing_statistics_commands_keep_their_output_bytes(
     code, out, err = run([*argv, "--json"])
     assert (code, err) == (0, "")
     assert hashlib.sha256(out.encode()).hexdigest() == EXISTING_OUTPUT_SHA256[name]
+
+
+def test_statistics_human_alias_summary_and_json_are_compatible(
+    run: Runner, tmp_path: Path
+) -> None:
+    source = EXAMPLES / "common-input.json"
+    declaration = _declaration(tmp_path, planned_cases=12, complete_cases=12, unavailable_slots=0)
+    results = _results(run, tmp_path, source, "summary")
+    recorded = _ledger(run, tmp_path, declaration, results)
+    commands = (
+        (
+            [
+                "statistics-paired",
+                "--input",
+                str(source),
+                "--policy",
+                str(EXAMPLES / "common-policy.json"),
+            ],
+            "Sign-flip p =",
+        ),
+        (["statistics-bounds", "--input", str(source)], "Missingness identification bounds"),
+        (
+            [
+                "statistics-rare",
+                "--input",
+                str(source),
+                "--policy",
+                str(EXAMPLES / "rare-violation-policy.json"),
+            ],
+            "Observed violations",
+        ),
+        (["statistics-select", "--input", str(declaration)], "Method selection"),
+        (["statistics-ledger", "--declaration", str(declaration)], "Statistics ledger"),
+        (["statistics-ledger", "--ledger", str(recorded)], "HUMAN_DECISION_REQUIRED"),
+        (
+            ["statistics-ledger", "--case-repeat", str(EXAMPLES / "case-repeat-input.json")],
+            "Decision repeats",
+        ),
+    )
+    for command, heading in commands:
+        full = run(command)
+        assert full[0] == 0 and full[2] == ""
+        assert run([*command, "--human"]) == full
+        status, out, err = run([*command, "--human", "--view", "summary"])
+        assert (status, err) == (0, "")
+        assert heading in out and out != full[1] and str(tmp_path) not in out
+        assert run([*command, "--json", "--view", "summary"]) == run([*command, "--json"])
+        status, out, err = run([*command, "--human", "--json"])
+        assert (status, out) == (ERROR_EXIT, "")
+        assert json.loads(err)["code"] == "USAGE_ERROR"
+
+
+def test_synthesis_reason_dictionary_covers_the_actual_conclusion_rules() -> None:
+    assert REASON_TEXT.keys() == set(REVIEW_REASONS) | set(REJECT_REASONS)
+    assert all(REASON_TEXT.values())
+
+
+@pytest.mark.parametrize(
+    "destination_name",
+    (
+        "closed_pipe",
+        pytest.param(
+            "dev_full",
+            marks=pytest.mark.skipif(sys.platform != "linux", reason="/dev/full is a Linux device"),
+        ),
+    ),
+)
+def test_statistics_summaries_report_destination_failure_without_shutdown_error(
+    destination_name: str,
+) -> None:
+    source = str(EXAMPLES / "common-input.json")
+    commands = (
+        ["statistics-paired", "--input", source, "--policy", str(EXAMPLES / "common-policy.json")],
+        ["statistics-bounds", "--input", source],
+        [
+            "statistics-rare",
+            "--input",
+            source,
+            "--policy",
+            str(EXAMPLES / "rare-violation-policy.json"),
+        ],
+        ["statistics-select", "--input", str(EXAMPLES / "selection-input.json")],
+        ["statistics-ledger", "--case-repeat", str(EXAMPLES / "case-repeat-input.json")],
+    )
+    for command in commands:
+        if destination_name == "closed_pipe":
+            reader, writer = os.pipe()
+            os.close(reader)
+            destination = os.fdopen(writer, "wb")
+        else:
+            destination = Path("/dev/full").open("wb")
+        with destination:
+            refused = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "eosa.cli.main",
+                    *command,
+                    "--view",
+                    "summary",
+                    "--human",
+                ],
+                stdout=destination,
+                stderr=subprocess.PIPE,
+                text=True,
+                check=False,
+            )
+        assert refused.returncode == ERROR_EXIT
+        (line,) = refused.stderr.splitlines()
+        assert (
+            json.loads(line.removeprefix("Evidence command could not complete: "))["reason"]
+            == "OUTPUT_WRITE_FAILED"
+        )
+
+
+def test_ledger_checks_optional_resolution_and_preserves_result_digest(
+    run: Runner, tmp_path: Path
+) -> None:
+    fixture = json.loads((FIXTURES / "common-13-v1.json").read_text())
+    source = _write(tmp_path / "source.json", fixture["input"])
+    policy = _write(tmp_path / "paired-policy.json", fixture["policy"])
+    declaration = _declaration(tmp_path, planned_cases=13, complete_cases=13, unavailable_slots=0)
+    code, out, err = run(
+        [
+            "statistics-paired",
+            "--input",
+            str(source),
+            "--policy",
+            str(policy),
+            "--include-mc-resolution",
+            "--json",
+        ]
+    )
+    assert (code, err) == (0, "")
+    document = json.loads(out)
+    assert document["schema"] == "goppi_eosa.paired_binary_common_report.v2"
+    assert document["result"]["schema"] == "goppi_eosa.paired_binary_common_result.v2"
+    with pytest.raises(EvidenceError, match="SCHEMA_VALIDATION_FAILED"):
+        validate(
+            packaged_validator("goppi_eosa.paired_binary_common_report.v1"),
+            document,
+            EvidenceError,
+            "INVALID_INPUT",
+        )
+    result_path = tmp_path / "paired.json"
+    result_path.write_text(out)
+    recorded = _ledger(run, tmp_path, declaration, [result_path])
+    ledger = json.loads(recorded.read_text())
+    assert ledger["schema"] == "statistics_ledger.v2"
+    with pytest.raises(EvidenceError, match="SCHEMA_VALIDATION_FAILED"):
+        validate(packaged_validator("statistics_ledger.v1"), ledger, EvidenceError, "INVALID_INPUT")
+    entry = ledger["entries"][0]
+    assert entry["result_schema"] == document["schema"]
+    assert entry["result"] == document
+    assert entry["result_digest"] == content_digest(document)
+    assert entry["result_file_sha256"] == "sha256:" + hashlib.sha256(out.encode()).hexdigest()
+    _synthesis(run, recorded)
+    status, summary, stderr = run(
+        ["statistics-ledger", "--ledger", str(recorded), "--view", "summary"]
+    )
+    assert (status, stderr) == (0, "")
+    assert "gives no upper bound on the underlying p-value" in summary
+
+    document["result"]["test"]["smallest_reachable_p"] = 0.9
+    _write(result_path, document)
+    status, out, err = run(
+        [
+            "statistics-ledger",
+            "--declaration",
+            str(declaration),
+            "--result",
+            str(result_path),
+            "--json",
+        ]
+    )
+    assert (status, out) == (ERROR_EXIT, "")
+    assert json.loads(err)["reason"] == "MONTE_CARLO_RESOLUTION_MISMATCH"
 
 
 def test_ledger_wraps_each_existing_result_with_identity_and_version(

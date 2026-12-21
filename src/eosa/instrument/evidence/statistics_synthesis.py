@@ -14,6 +14,7 @@ from typing import Final, cast
 
 from eosa_core.canonical import content_digest
 
+from eosa.instrument.evidence.common_paired import MC_REPORT_SCHEMA, monte_carlo_resolution
 from eosa.instrument.evidence.multiplicity import holm_adjust
 from eosa.instrument.evidence.statistics_selection import (
     DECISION_TABLE_DIGEST,
@@ -25,6 +26,7 @@ from eosa.instrument.evidence.statistics_selection import (
 )
 
 LEDGER_SCHEMA: Final = "statistics_ledger.v1"
+MC_LEDGER_SCHEMA: Final = "statistics_ledger.v2"
 SYNTHESIS_SCHEMA: Final = "statistics_synthesis.v1"
 POLICY_SCHEMA: Final = "statistics_synthesis_policy.v1"
 
@@ -34,8 +36,10 @@ RARE_RULE: Final = "violation_rate.rare_upper.v1"
 RELIABILITY_RULE: Final = "judge_reliability.case_repeat_gtheory.v1"
 # These rules read the same paired input file and must share its identity.
 PAIRED_INPUT_RULES: Final = frozenset({PAIRED_RULE, BOUNDS_RULE, RARE_RULE})
-RULE_BY_SCHEMA: Final = {rule.result_schema: rule for rule in RULES}
 RULE_BY_ID: Final = {rule.rule: rule for rule in RULES}
+RULE_BY_SCHEMA: Final = {rule.result_schema: rule for rule in RULES} | {
+    MC_REPORT_SCHEMA: RULE_BY_ID[PAIRED_RULE]
+}
 RANDOMNESS: Final = {
     PAIRED_RULE: "caller_supplied_resampling_indices",
     BOUNDS_RULE: "none",
@@ -273,6 +277,19 @@ def _case_repeat_sources_hold(document: Mapping[str, object]) -> bool:
 def _check_result_shape(rule: Rule, document: Mapping[str, object]) -> None:
     if rule.rule == RELIABILITY_RULE and not _case_repeat_sources_hold(document):
         raise StatisticsLedgerError("CASE_REPEAT_SOURCES_MISMATCH")
+    if document.get("schema") == MC_REPORT_SCHEMA:
+        raw_test = _mapping(document["result"]).get("test")
+        test: Mapping[str, object] = (
+            cast(Mapping[str, object], raw_test) if isinstance(raw_test, Mapping) else {}
+        )
+        total = test.get("total")
+        if (
+            test.get("mode") != "supplied_monte_carlo"
+            or type(total) is not int
+            or total <= 0
+            or test.get("smallest_reachable_p") != monte_carlo_resolution(total)
+        ):
+            raise StatisticsLedgerError("MONTE_CARLO_RESOLUTION_MISMATCH")
 
 
 def _results_by_rule(
@@ -283,6 +300,8 @@ def _results_by_rule(
         rule = RULE_BY_SCHEMA.get(supplied.schema)
         if rule is None:
             raise StatisticsLedgerError("UNSUPPORTED_RESULT_SCHEMA")
+        if supplied.schema != supplied.document.get("schema"):
+            raise StatisticsLedgerError("RESULT_SCHEMA_MISMATCH", binding=True)
         if rule not in selected:
             raise StatisticsLedgerError("METHOD_NOT_SELECTED", binding=True)
         if rule.rule in by_rule:
@@ -319,7 +338,7 @@ def _entry(rule: Rule, supplied: SuppliedResult | None) -> dict[str, object]:
         "goal": rule.goal,
         "method": rule.method,
         "command": rule.command,
-        "result_schema": rule.result_schema,
+        "result_schema": rule.result_schema if supplied is None else supplied.schema,
         "randomness": {"kind": RANDOMNESS[rule.rule], "seed": None},
     }
     if supplied is None:
@@ -357,7 +376,9 @@ def build_ledger(
     identities = _check_bindings(by_rule, declaration)
     entries = [_entry(rule, by_rule.get(rule.rule)) for rule in selected]
     return {
-        "schema": LEDGER_SCHEMA,
+        "schema": MC_LEDGER_SCHEMA
+        if any(entry["result_schema"] == MC_REPORT_SCHEMA for entry in entries)
+        else LEDGER_SCHEMA,
         "declaration": {"identity": declaration_identity, "document": dict(declaration_document)},
         "selection": selection,
         "input_identity": next(iter(identities)) if identities else None,
@@ -376,14 +397,22 @@ def _checked_entry_identity(
     if (
         entry["method"] != rule.method
         or entry["command"] != rule.command
-        or entry["result_schema"] != rule.result_schema
         or entry["goal"] != rule.goal
         or entry["randomness"] != {"kind": RANDOMNESS[rule.rule], "seed": None}
     ):
         raise StatisticsLedgerError("LEDGER_ENTRIES_MISMATCH", binding=True)
     if entry["state"] != "recorded":
+        if entry["result_schema"] != rule.result_schema:
+            raise StatisticsLedgerError("LEDGER_ENTRIES_MISMATCH", binding=True)
         return None
     result = _mapping(entry["result"])
+    schema = entry["result_schema"]
+    if (
+        type(schema) is not str
+        or RULE_BY_SCHEMA.get(schema) != rule
+        or result.get("schema") != schema
+    ):
+        raise StatisticsLedgerError("LEDGER_ENTRIES_MISMATCH", binding=True)
     if content_digest(dict(result)) != entry["result_digest"]:
         raise StatisticsLedgerError("LEDGER_ENTRY_DIGEST_MISMATCH", binding=True)
     _check_result_shape(rule, result)

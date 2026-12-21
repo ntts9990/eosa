@@ -6,10 +6,10 @@ import argparse
 from pathlib import Path
 from typing import cast
 
-from eosa.cli.evidence import EvidenceError, ReportOutput, run_cli, usage_error
+from eosa.cli.evidence import EvidenceError, OutputSchemas, ReportOutput, run_cli, usage_error
 from eosa.cli.local_json import validate
-from eosa.cli.statistics_paired import common_input_error, decoded_object
-from eosa.cli.statistics_select import read_declaration
+from eosa.cli.statistics_input import common_input_error, decoded_object, read_declaration
+from eosa.cli.statistics_summary import configure_output, render_ledger
 from eosa.instrument.evidence.case_repeat_reliability import (
     INPUT_SCHEMA as CASE_REPEAT_INPUT_SCHEMA,
 )
@@ -30,8 +30,8 @@ from eosa.instrument.evidence.statistics_selection import (
 )
 from eosa.instrument.evidence.statistics_synthesis import (
     LEDGER_SCHEMA,
+    MC_LEDGER_SCHEMA,
     POLICY_SCHEMA,
-    RULE_BY_ID,
     RULE_BY_SCHEMA,
     SYNTHESIS_SCHEMA,
     StatisticsLedgerError,
@@ -65,7 +65,7 @@ def configure(parser: argparse.ArgumentParser) -> None:
     source.add_argument("--case-repeat", type=Path, metavar="FILE")
     parser.add_argument("--result", type=Path, action="append", default=[], metavar="FILE")
     parser.add_argument("--policy", type=Path, metavar="FILE")
-    parser.add_argument("--json", action="store_true")
+    configure_output(parser)
 
 
 def _ledger_error(exc: StatisticsLedgerError, location: str) -> EvidenceError:
@@ -83,13 +83,13 @@ def _results(paths: list[Path]) -> list[SuppliedResult]:
         if rule is None:
             raise common_input_error("UNSUPPORTED_RESULT_SCHEMA", location)
         validate(
-            packaged_validator(rule.result_schema),
+            packaged_validator(cast(str, schema)),
             document,
             EvidenceError,
             "INVALID_INPUT",
             location,
         )
-        results.append(SuppliedResult(rule.result_schema, document, identity))
+        results.append(SuppliedResult(cast(str, schema), document, identity))
     return results
 
 
@@ -110,7 +110,8 @@ def _assemble(args: argparse.Namespace) -> dict[str, object]:
 
 def _checked_ledger(path: Path, location: str) -> tuple[dict[str, object], str]:
     ledger, identity = decoded_object(path, location=location, maximum=LEDGER_MAX_BYTES)
-    validate(packaged_validator(LEDGER_SCHEMA), ledger, EvidenceError, "INVALID_INPUT", location)
+    schema = MC_LEDGER_SCHEMA if ledger.get("schema") == MC_LEDGER_SCHEMA else LEDGER_SCHEMA
+    validate(packaged_validator(schema), ledger, EvidenceError, "INVALID_INPUT", location)
     declared = cast(dict[str, object], ledger["declaration"])
     validate(
         packaged_validator(INPUT_SCHEMA),
@@ -128,9 +129,8 @@ def _checked_ledger(path: Path, location: str) -> tuple[dict[str, object], str]:
     )
     for entry in cast(list[dict[str, object]], ledger["entries"]):
         if entry["state"] == "recorded":
-            rule = RULE_BY_ID[cast(str, entry["rule"])]
             validate(
-                packaged_validator(rule.result_schema),
+                packaged_validator(cast(str, entry["result_schema"])),
                 entry["result"],
                 EvidenceError,
                 "INVALID_INPUT",
@@ -201,9 +201,9 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
     return _synthesis(args)
 
 
-def _output_schema(args: argparse.Namespace) -> str:
+def _output_schema(args: argparse.Namespace) -> OutputSchemas:
     if args.declaration is not None:
-        return LEDGER_SCHEMA
+        return LEDGER_SCHEMA, MC_LEDGER_SCHEMA
     if args.case_repeat is not None:
         return CASE_REPEAT_RESULT_SCHEMA
     return SYNTHESIS_SCHEMA
@@ -218,5 +218,6 @@ def main(argv: list[str]) -> int:
         ReportOutput(
             _output_schema,
             LEDGER_MAX_BYTES,
+            summary=render_ledger,
         ),
     )

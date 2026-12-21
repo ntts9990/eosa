@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, NoReturn, cast
+from typing import Any, NoReturn, TextIO, cast
 
 from eosa_core.canonical import canonical_bytes
 from jsonschema.exceptions import ValidationError
@@ -39,6 +40,7 @@ class ReportOutput:
     exit_status: Callable[[dict[str, object]], int] | None = None
     human: Callable[[dict[str, object]], str] | None = None
     json_encoder: Callable[[dict[str, object]], str] | None = None
+    summary: Callable[[dict[str, object]], str] | None = None
 
 
 def output_line_size(encoded: str | bytes) -> int:
@@ -207,12 +209,37 @@ def read_validated(
     return document, digest
 
 
+def _write_line(stream: TextIO, output: str) -> bool:
+    line = output + "\n"
+    try:
+        if stream.write(line) != len(line):
+            raise OSError("short output write")
+        stream.flush()
+    except (OSError, ValueError):
+        # CPython retries flushing the original streams at exit. Detach a failed
+        # process stream so that retry cannot emit a second error or change the exit status.
+        if stream is sys.__stdout__ or stream is sys.__stderr__:
+            try:
+                with open(os.devnull, "wb") as sink:
+                    os.dup2(sink.fileno(), stream.fileno())
+            except (OSError, ValueError):
+                pass
+        return False
+    return True
+
+
 def emit_error(error: EvidenceError, *, as_json: bool) -> int:
     """Emit one fixed diagnostic without caller-controlled error details."""
     encoded = canonical_bytes(error.payload).decode("utf-8")
     output = encoded if as_json else "Evidence command could not complete: " + encoded
-    print(output, file=sys.stderr)
+    _write_line(sys.stderr, output)
     return error.exit_code
+
+
+def _emit_report(output: str, exit_code: int, *, as_json: bool) -> int:
+    if _write_line(sys.stdout, output):
+        return exit_code
+    return emit_error(EvidenceError("INTERNAL_ERROR", "OUTPUT_WRITE_FAILED"), as_json=as_json)
 
 
 def run_cli(
@@ -255,6 +282,9 @@ def run_cli(
             assert isinstance(schema, str)
             validator = packaged_validator(schema)
         validate(validator, report, EvidenceError, "INTERNAL_ERROR")
+        human = specification.human
+        if specification.summary is not None and getattr(args, "view", None) == "summary":
+            human = specification.summary
         output = (
             (
                 specification.json_encoder(report)
@@ -262,8 +292,8 @@ def run_cli(
                 else canonical_bytes(report).decode("utf-8")
             )
             if args.json
-            else specification.human(report)
-            if specification.human is not None
+            else human(report)
+            if human is not None
             else "Completed evidence computation; no approval or independent provenance.\n"
             + json.dumps(report, ensure_ascii=True, sort_keys=True, indent=2)
         )
@@ -283,5 +313,4 @@ def run_cli(
         return emit_error(
             EvidenceError("INTERNAL_ERROR", "INTERNAL_ERROR"), as_json="--json" in argv
         )
-    print(output)
-    return exit_code
+    return _emit_report(output, exit_code, as_json=args.json)

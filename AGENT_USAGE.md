@@ -1364,6 +1364,109 @@ An unavailable primary outcome yields `not_measured` with null inference.
 `endpoint_failure` stays unavailable in this method. Goppi's existing gate may
 score that endpoint as false under its separate method.
 
+Generate a reproducible policy for the planned case count with an explicit seed.
+This shell example writes beside the destination. It syncs the temporary policy
+and checks it by running `statistics-paired --policy` before replacing the
+destination. Exit and HUP, INT, or TERM handlers remove the temporary
+file. An abrupt kill can leave the temporary file behind.
+Direct stdout writes can leave partial bytes after a destination failure. The
+temporary-file pattern protects the existing policy in that case as well.
+
+```sh
+(
+  policy=./generated-policy.json
+  input=${EOSA_PAIRED_INPUT:-fixtures/examples/statistics/common-input.json}
+  temporary=
+  trap 'if [ -n "$temporary" ]; then rm -f "$temporary"; fi' 0
+  trap 'exit 129' HUP
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  temporary=$(mktemp "$policy.XXXXXXXX") || exit
+  set --
+  if [ -n "${EOSA_PAIRED_SIGN_ITERATIONS:-}" ]; then
+    set -- --sign-iterations "$EOSA_PAIRED_SIGN_ITERATIONS"
+  fi
+  eosa statistics-paired --make-policy \
+    --input "$input" \
+    --seed-hex 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef \
+    --replicates "${EOSA_PAIRED_REPLICATES:-64}" "$@" --json > "$temporary" &&
+    python3 -c '
+import os
+import sys
+
+try:
+    with open(sys.argv[1], "r+b") as policy_file:
+        os.fsync(policy_file.fileno())
+except OSError:
+    sys.exit("Could not sync the temporary policy.")
+' "$temporary" &&
+    eosa statistics-paired --input "$input" --policy "$temporary" --json > /dev/null &&
+    python3 -c '
+import os
+import sys
+
+try:
+    os.replace(sys.argv[1], sys.argv[2])
+except OSError:
+    sys.exit("Could not replace the policy file.")
+' "$temporary" "$policy"
+)
+```
+
+Use `--seed-from-declaration FILE` to derive the seed from the SHA-256 of the
+shape-only declaration file's exact bytes. Its planned case count must agree
+with the input. The timing of the declaration and seed choice stays unverified.
+Keep the seed source and options with your analysis to reproduce the matrices.
+
+Policy generation uses the input case count for sampling. The assertions
+default to false. Set `--independent-units`, `--sign-flip-invariance`,
+`--fixed-sample`, and `--pre-outcome-uniform-sampling` individually when you
+have evidence for them. Cases sharing a run can be dependent. Leave an
+unsupported assumption unasserted so inference remains `not_measured`.
+The application owns the outcome definition and which fixed conditions its
+checklist covers. eosa measures the supplied outcomes and declarations.
+
+`--replicates` and, for more than 12 cases, `--sign-iterations` each default
+to 5,000 and accept 64 through 10,000. `--alpha` defaults to 0.05. The work
+limit is 1,000,000 matrix cells, counting `N × (B + M)` above 12 cases and
+`N × (B + 2^N)` at or below 12. For a Monte Carlo policy, the sum of B and M
+must be at most `floor(1,000,000 / N)`. An exact policy omits sign vectors.
+Generation emits the complete policy on stdout after validation. The matrices
+use `eosa.resample_sha256_counter.v1`. Each cell hashes six length-prefixed
+fields in order: the generator ID, 32 raw seed bytes, the policy member name
+(`bootstrap_indices` or `sign_vectors`), then the zero-based row, column, and
+attempt as decimal ASCII. Prefix each field with its four-byte big-endian
+length. Read the first eight SHA-256 bytes as an unsigned big-endian word.
+Reject words at or above `2^64 - (2^64 mod k)`, with `k = N` for indices
+and `k = 2` for signs. Use the remainder modulo `k` as the index or to select
+from `[-1, 1]`. Each cell starts at attempt zero.
+
+For a measured Monte Carlo test, `--include-mc-resolution --json` adds
+`result.test.smallest_reachable_p`, which equals `1 / (M + 1)`. When no
+sampled vector reaches the observed statistic, the reported plus-one p-value
+equals that floor. The floor describes the reporting grid of the calculation
+and gives no upper bound on the underlying p-value.
+
+The extended result uses `goppi_eosa.paired_binary_common_result.v2` inside
+`goppi_eosa.paired_binary_common_report.v2`. An updated `statistics-ledger`
+can record it in `statistics_ledger.v2` and synthesize ledgers of either
+version. Earlier ledger readers and validators need an update for these v2
+documents. Use plain `--json` for the existing v1 contracts and byte-compatible
+results. Exact tests and unmeasured results still emit v1 when the flag is set.
+
+Paired policy checks give a reason and a location made of known fields and
+array positions. `evidence_error.v2` allows `schema_failure` only for its listed
+reasons. The paired policy reasons identify checks that can depend on the input
+case count and carry their field guidance in `reason` and `location`. For a
+schema refusal that includes `schema_failure`, `keyword` is required and
+`expected` is optional contract-side detail.
+
+Use `--view summary` on `statistics-paired`, `statistics-bounds`,
+`statistics-rare`, `statistics-select`, or `statistics-ledger` to read the
+main figures, states, and reasons. `--human` selects the usual human output
+and can be combined with `--view summary`. `--human` and `--json` conflict.
+`--view summary --json` still emits the full JSON contract.
+
 For a complete Goppi v2 exchange, select one evaluated stage and split:
 
 ```sh

@@ -16,7 +16,7 @@ from eosa.cli.evidence import EvidenceError
 from eosa.cli.local_json import validate
 from eosa.instrument.evidence.common_paired import evaluate_common_paired
 from eosa.instrument.ingest.schema import packaged_validator
-from scripts.build_common_statistics_report_contract import build
+from scripts.build_common_statistics_report_contract import build, build_mc_ledger, build_mc_result
 
 ROOT = repo_root(Path(__file__).resolve())
 FIXTURES = ROOT / "fixtures/conformance/statistics-common-v1"
@@ -51,6 +51,35 @@ def test_shared_fixture_bytes_are_pinned(name: str, expected: str) -> None:
 def test_report_contract_embeds_the_authored_result_contract() -> None:
     path = ROOT / "contracts/goppi_eosa.paired_binary_common_report.v1.schema.json"
     assert json.loads(path.read_text()) == build()
+
+
+def test_resolution_contracts_match_composed_documents() -> None:
+    for stem, document in (
+        ("goppi_eosa.paired_binary_common_report.v2", build(mc=True)),
+        ("goppi_eosa.paired_binary_common_result.v2", build_mc_result()),
+        ("statistics_ledger.v2", build_mc_ledger()),
+    ):
+        path = ROOT / "contracts" / f"{stem}.schema.json"
+        assert json.loads(path.read_text()) == document
+
+
+def test_v1_contract_bytes_are_pinned() -> None:
+    for stem, digest in (
+        (
+            "goppi_eosa.paired_binary_common_result.v1",
+            "a5dc696454b729a1cea46ccd2eb859227db5a9663c6ce34f67ad747656d8df86",
+        ),
+        (
+            "goppi_eosa.paired_binary_common_report.v1",
+            "c60206995cd9e6cc27aab4aa08c6d2d057c853bbf662d5e335e71d48ca444cfa",
+        ),
+        (
+            "statistics_ledger.v1",
+            "d55ab224882ebeb4f0cf5ffeb60451c17f9aae34d126ea58802ba5f01146c3a6",
+        ),
+    ):
+        path = ROOT / "contracts" / f"{stem}.schema.json"
+        assert hashlib.sha256(path.read_bytes()).hexdigest() == digest
 
 
 def test_documented_matrix_replay_runs_from_this_repository() -> None:

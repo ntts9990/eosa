@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import argparse
 
-from eosa.cli.evidence import run_cli
-from eosa.cli.statistics_paired import common_input_error, configure_source, read_common_input
+from eosa.cli.evidence import ReportOutput, run_cli
+from eosa.cli.statistics_input import common_input_error
+from eosa.cli.statistics_paired import configure_source, read_common_input
+from eosa.cli.statistics_summary import configure_output, render_bounds
 from eosa.instrument.evidence.common_paired import CommonPairedError, parse_common_input
 from eosa.instrument.evidence.paired_sensitivity import (
     PairedSensitivityError,
@@ -22,7 +24,7 @@ def configure(parser: argparse.ArgumentParser) -> None:
         "This is not a confidence interval or an approval."
     )
     configure_source(parser)
-    parser.add_argument("--json", action="store_true")
+    configure_output(parser)
 
 
 def produce(args: argparse.Namespace) -> dict[str, object]:
@@ -71,4 +73,10 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
 
 
 def main(argv: list[str]) -> int:
-    return run_cli("statistics-bounds", argv, configure, produce, RESULT_SCHEMA)
+    return run_cli(
+        "statistics-bounds",
+        argv,
+        configure,
+        produce,
+        ReportOutput(RESULT_SCHEMA, summary=render_bounds),
+    )

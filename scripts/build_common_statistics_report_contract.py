@@ -1,4 +1,4 @@
-"""Embed the authored common result contract in its strict CLI report contract."""
+"""Compose the common statistics reports and the opt-in resolution contracts."""
 
 from __future__ import annotations
 
@@ -9,6 +9,10 @@ from typing import Any, cast
 ROOT = Path(__file__).resolve().parents[1]
 RESULT = ROOT / "contracts/goppi_eosa.paired_binary_common_result.v1.schema.json"
 REPORT = ROOT / "contracts/goppi_eosa.paired_binary_common_report.v1.schema.json"
+LEDGER = ROOT / "contracts/statistics_ledger.v1.schema.json"
+MC_RESULT = "goppi_eosa.paired_binary_common_result.v2"
+MC_REPORT = "goppi_eosa.paired_binary_common_report.v2"
+MC_LEDGER = "statistics_ledger.v2"
 SHA = "^sha256:[0-9a-f]{64}$"
 LIMITATIONS = [
     "source_authentication_not_independently_verified",
@@ -18,18 +22,55 @@ LIMITATIONS = [
 ]
 
 
-def build() -> dict[str, Any]:
-    result = cast(dict[str, Any], json.loads(RESULT.read_text(encoding="utf-8")))
+def _read(path: Path) -> dict[str, Any]:
+    return cast(dict[str, Any], json.loads(path.read_text(encoding="utf-8")))
+
+
+def build_mc_result() -> dict[str, Any]:
+    result = _read(RESULT)
+    result.update({"$id": f"urn:eosa:contract:{MC_RESULT}", "title": MC_RESULT})
+    properties = result["properties"]
+    properties["schema"] = {"const": MC_RESULT}
+    properties["state"] = {"const": "measured"}
+    test = properties["test"]["oneOf"][1]
+    test["required"].append("smallest_reachable_p")
+    test["properties"]["mode"] = {"const": "supplied_monte_carlo"}
+    test["properties"]["smallest_reachable_p"] = {
+        "description": "Resolution of the plus-one Monte Carlo calculation, 1 / (total + 1).",
+        "type": "number",
+        "exclusiveMinimum": 0,
+        "maximum": 1,
+    }
+    properties["test"] = test
+    return result
+
+
+def build_mc_ledger() -> dict[str, Any]:
+    ledger = _read(LEDGER)
+    ledger.update({"$id": f"urn:eosa:contract:{MC_LEDGER}", "title": MC_LEDGER})
+    properties = ledger["properties"]
+    properties["schema"] = {"const": MC_LEDGER}
+    properties["entries"]["contains"] = {
+        "required": ["result_schema", "state"],
+        "properties": {"result_schema": {"const": MC_REPORT}, "state": {"const": "recorded"}},
+    }
+    ledger["$defs"]["entry"]["properties"]["result_schema"]["enum"].append(MC_REPORT)
+    return ledger
+
+
+def build(*, mc: bool = False) -> dict[str, Any]:
+    result = build_mc_result() if mc else _read(RESULT)
+    name = MC_REPORT if mc else "goppi_eosa.paired_binary_common_report.v1"
     nested = {key: value for key, value in result.items() if key not in {"$schema", "$id", "title"}}
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "urn:eosa:contract:goppi_eosa.paired_binary_common_report.v1",
-        "title": "goppi_eosa.paired_binary_common_report.v1",
+        "$id": f"urn:eosa:contract:{name}",
+        "title": name,
         "type": "object",
         "additionalProperties": False,
         "required": ["schema", "source", "policy", "selection", "limitations", "result"],
         "properties": {
-            "schema": {"const": "goppi_eosa.paired_binary_common_report.v1"},
+            "schema": {"const": name},
             "source": {
                 "type": "object",
                 "additionalProperties": False,
@@ -91,7 +132,13 @@ def build() -> dict[str, Any]:
 
 
 def main() -> None:
-    REPORT.write_text(json.dumps(build(), indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    for path, document in (
+        (REPORT, build()),
+        (RESULT.with_name(f"{MC_RESULT}.schema.json"), build_mc_result()),
+        (REPORT.with_name(f"{MC_REPORT}.schema.json"), build(mc=True)),
+        (LEDGER.with_name(f"{MC_LEDGER}.schema.json"), build_mc_ledger()),
+    ):
+        path.write_text(json.dumps(document, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

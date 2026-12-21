@@ -6,20 +6,15 @@ import argparse
 from pathlib import Path
 from typing import cast
 
-from eosa.cli.evidence import EvidenceError, run_cli
-from eosa.cli.local_json import validate
-from eosa.cli.statistics_paired import common_input_error, decoded_object
+from eosa.cli.evidence import ReportOutput, run_cli
+from eosa.cli.statistics_input import common_input_error, read_declaration
+from eosa.cli.statistics_summary import configure_output, render_selection
 from eosa.instrument.evidence.statistics_selection import (
-    INPUT_SCHEMA,
     RESULT_SCHEMA,
     SelectionInputError,
     parse_declaration,
-    result_value_keys_present,
     select_methods,
 )
-from eosa.instrument.ingest.schema import packaged_validator
-
-INPUT_MAX_BYTES = 64 * 1024
 
 
 def configure(parser: argparse.ArgumentParser) -> None:
@@ -28,19 +23,7 @@ def configure(parser: argparse.ArgumentParser) -> None:
         "The declaration holds no result values. The selection is not a result or an approval."
     )
     parser.add_argument("--input", type=Path, required=True, metavar="FILE")
-    parser.add_argument("--json", action="store_true")
-
-
-def read_declaration(path: Path) -> tuple[dict[str, object], str]:
-    """Refuse result values first, then apply the closed declaration schema."""
-    document, identity = decoded_object(path, location="/input", maximum=INPUT_MAX_BYTES)
-    try:
-        if result_value_keys_present(document):
-            raise common_input_error("RESULT_VALUES_NOT_ALLOWED", "/input")
-    except SelectionInputError as exc:
-        raise common_input_error(exc.code, "/input", code="INPUT_LIMIT_EXCEEDED") from exc
-    validate(packaged_validator(INPUT_SCHEMA), document, EvidenceError, "INVALID_INPUT", "/input")
-    return document, identity
+    configure_output(parser)
 
 
 def produce(args: argparse.Namespace) -> dict[str, object]:
@@ -53,4 +36,10 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
 
 
 def main(argv: list[str]) -> int:
-    return run_cli("statistics-select", argv, configure, produce, RESULT_SCHEMA)
+    return run_cli(
+        "statistics-select",
+        argv,
+        configure,
+        produce,
+        ReportOutput(RESULT_SCHEMA, summary=render_selection),
+    )
