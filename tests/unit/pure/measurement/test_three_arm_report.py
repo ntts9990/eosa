@@ -5,7 +5,7 @@ from copy import deepcopy
 from typing import Any, cast
 
 import pytest
-from test_three_arm_input import DIGEST, input_document
+from test_three_arm_input import DIGEST, input_document, unattached_control
 
 from eosa.instrument.evidence.three_arm_input import ThreeArmInputError
 from eosa.instrument.evidence.three_arm_report import evaluate_three_arm_v2
@@ -462,3 +462,40 @@ def test_semantic_result_verifier_recomputes_numeric_fields() -> None:
     comparison["statistical_decision"] = "not_supported"
     with pytest.raises(ResultConsistencyError, match="DECISION_REPORT_MISMATCH"):
         validate_three_arm_result(bad_statistic)
+
+
+@pytest.mark.parametrize("retries,reservations", [(0, 1), (1, 1), (1, 2)])
+def test_unattached_control_preserves_ab_and_withholds_bc(retries: int, reservations: int) -> None:
+    bundle = _bundle()
+    _with_budget(bundle)
+    if retries == 0:
+        bundle[1]["policy"]["max_infra_retries"] = 0
+        for case in bundle[0]["cases"]:
+            for repeat in case["repeats"]:
+                for arm in ("baseline", "candidate", "control"):
+                    repeat[arm]["history"]["max_infra_retries"] = 0
+    slot = unattached_control(
+        bundle[0], retries=retries, reservations=reservations, second_sequence=13
+    )
+    slot["budget_state"] = "usage_unreported"
+    slot["unreported_attempts"] = {
+        "duration_ms": reservations,
+        "cost_usd": reservations,
+    }
+    report = _evaluate(bundle)
+    comparisons = cast(dict[str, dict[str, object]], report["comparisons"])
+    assert comparisons["candidate_vs_baseline"]["decision"] == "supported"
+    assert comparisons["candidate_vs_control"]["state"] == "not_measured"
+    assert comparisons["candidate_vs_control"]["reason"] == "primary_unavailable"
+    assert comparisons["candidate_vs_control"]["effect"] is None
+    budget = cast(dict[str, Any], report["budget"])
+    assert budget["comparisons"]["candidate_vs_baseline"]["state"] == "reported_within_cap"
+    assert budget["comparisons"]["candidate_vs_control"]["reason"] == "usage_unreported"
+    control = next(
+        row
+        for row in budget["slots"]
+        if row["case_id"] == "c01" and row["repeat_id"] == 0 and row["arm"] == "control"
+    )
+    assert control["state"] == "usage_unreported"
+    assert control["missing_duration_attempts"] == reservations
+    assert control["missing_cost_attempts"] == reservations

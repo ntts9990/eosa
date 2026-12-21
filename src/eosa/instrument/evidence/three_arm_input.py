@@ -180,11 +180,34 @@ def _budget_metadata(data: dict[str, object], attempts: tuple[BudgetAttempt, ...
     return True
 
 
-def _history_consistent(outcome: ArmValue, terminal: str, origin: str, count: int) -> None:
+def _history_consistent(  # noqa: C901
+    outcome: ArmValue,
+    terminal: str,
+    origin: str,
+    count: int,
+    retries: int,
+    data: dict[str, object],
+) -> None:
     if outcome.status == "observed":
         valid = (terminal, origin) == ("graded_observed", "goppi_verifier_recomputed")
     elif outcome.reason == "not_started":
         valid = (terminal, origin, count) == ("not_started", "not_evaluated", 0)
+    elif terminal in ("abandoned", "abandoned_retry_limit"):
+        expected_terminal = "abandoned" if count <= retries else "abandoned_retry_limit"
+        valid = (
+            outcome.status == "missing"
+            and outcome.reason == "unknown"
+            and origin == "not_evaluated"
+            and count > 0
+            and terminal == expected_terminal
+            and "observed_action" in data
+            and data["observed_action"] is None
+            and data.get("observed_condition") is None
+            and all(
+                cast(dict[str, object], attempt)["attachment_sha256"] is None
+                for attempt in cast(list[object], data["attempts"])
+            )
+        )
     elif outcome.status == "missing":
         valid = (terminal, origin) in (
             ("graded_missing", "goppi_verifier_recomputed"),
@@ -253,7 +276,7 @@ def _slot(
         raise ThreeArmInputError("RESERVATION_ATTEMPT_MISMATCH")
     if outcome.reason == "not_started" and (reserved or history["terminal_state"] != "not_started"):
         raise ThreeArmInputError("RESERVATION_ATTEMPT_MISMATCH")
-    _history_consistent(outcome, terminal, origin, count)
+    _history_consistent(outcome, terminal, origin, count, retries, data)
     attempts = _attempts(data["attempts"], count, retries)
     has_counts = _budget_metadata(data, attempts)
     return (
@@ -261,7 +284,8 @@ def _slot(
         outcome,
         expected_condition is None
         or condition == expected_condition
-        or (outcome.reason == "not_started" and condition is None),
+        or (outcome.reason == "not_started" and condition is None)
+        or (terminal in ("abandoned", "abandoned_retry_limit") and condition is None),
         cast(str | None, action),
         attempts,
         cast(str | None, budget_state),

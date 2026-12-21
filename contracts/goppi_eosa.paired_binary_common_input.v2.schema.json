@@ -125,9 +125,10 @@
                       ]
                     },
                     "outcome_origin": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 128
+                      "enum": [
+                        "goppi_verifier_recomputed",
+                        "not_evaluated"
+                      ]
                     },
                     "history": {
                       "type": "object",
@@ -154,14 +155,21 @@
                           "maximum": 16
                         },
                         "terminal_state": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 128
+                          "enum": [
+                            "graded_observed",
+                            "not_started",
+                            "graded_missing",
+                            "missing",
+                            "endpoint_failure",
+                            "abandoned",
+                            "abandoned_retry_limit"
+                          ]
                         },
                         "outcome_origin": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 128
+                          "enum": [
+                            "goppi_verifier_recomputed",
+                            "not_evaluated"
+                          ]
                         }
                       }
                     },
@@ -356,9 +364,10 @@
                       ]
                     },
                     "outcome_origin": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 128
+                      "enum": [
+                        "goppi_verifier_recomputed",
+                        "not_evaluated"
+                      ]
                     },
                     "history": {
                       "type": "object",
@@ -385,14 +394,21 @@
                           "maximum": 16
                         },
                         "terminal_state": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 128
+                          "enum": [
+                            "graded_observed",
+                            "not_started",
+                            "graded_missing",
+                            "missing",
+                            "endpoint_failure",
+                            "abandoned",
+                            "abandoned_retry_limit"
+                          ]
                         },
                         "outcome_origin": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 128
+                          "enum": [
+                            "goppi_verifier_recomputed",
+                            "not_evaluated"
+                          ]
                         }
                       }
                     },
@@ -587,9 +603,10 @@
                       ]
                     },
                     "outcome_origin": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 128
+                      "enum": [
+                        "goppi_verifier_recomputed",
+                        "not_evaluated"
+                      ]
                     },
                     "history": {
                       "type": "object",
@@ -616,14 +633,21 @@
                           "maximum": 16
                         },
                         "terminal_state": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 128
+                          "enum": [
+                            "graded_observed",
+                            "not_started",
+                            "graded_missing",
+                            "missing",
+                            "endpoint_failure",
+                            "abandoned",
+                            "abandoned_retry_limit"
+                          ]
                         },
                         "outcome_origin": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 128
+                          "enum": [
+                            "goppi_verifier_recomputed",
+                            "not_evaluated"
+                          ]
                         }
                       }
                     },

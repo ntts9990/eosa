@@ -30,4 +30,6 @@ JSON Schema checks field types, states, and declarative relationships. JSON Sche
 
 An observed success requires a graded observed history and a recomputed verifier origin. A `not_started` outcome requires a not-started history and a not-evaluated origin. Other missing or endpoint outcomes use their declared terminal and origin combinations. Inconsistent outcome and history claims are rejected before measurement.
 
+A reserved slot without an attachment has a missing `unknown` outcome and a `not_evaluated` origin. It has no observed action or condition. Every reserved attempt has a null attachment digest. If `r` is the retry limit and `n` is the reservation count, `1 ≤ n ≤ r` gives `abandoned`. At `n = r + 1`, the state is `abandoned_retry_limit`. Zero reservations use `not_started`.
+
 The sidecar checks internal file consistency. The optional external digest checks the full input against a separately retained identity. This direct file command does not verify an exchange manifest. The source, group independence, registration time, and bootstrap generator claim are not independently verified. The sealed bootstrap rows are the numerical source. The report limits interpretation to the declared partition and split. It grants no automatic approval.

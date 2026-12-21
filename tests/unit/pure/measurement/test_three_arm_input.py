@@ -13,6 +13,7 @@ from eosa.instrument.evidence.three_arm_input import (
 
 DIGEST = "a" * 64
 ATTACHMENT = "sha256:" + "b" * 64
+SECOND_RESERVATION = 2
 
 
 def _slot(value: int | None, *, digest: str = DIGEST, sequence: int = 1) -> dict[str, object]:
@@ -175,3 +176,87 @@ def test_observed_and_missing_history_origin_combinations_are_checked() -> None:
     slot["outcome_origin"] = "goppi_verifier_recomputed"
     with pytest.raises(ThreeArmInputError, match="OUTCOME_HISTORY_INCONSISTENT"):
         parse_three_arm_input(missing, _plan(), expected_digest=DIGEST)
+
+
+def unattached_control(
+    data: dict[str, Any], *, retries: int, reservations: int, second_sequence: int = 7
+) -> dict[str, Any]:
+    slot = data["cases"][0]["repeats"][0]["control"]
+    slot["outcome"] = {"status": "missing", "reason": "unknown"}
+    slot["outcome_origin"] = "not_evaluated"
+    slot["observed_condition"] = None
+    slot["observed_action"] = None
+    slot["history"].update(
+        reserved=True,
+        reservation_count=reservations,
+        max_infra_retries=retries,
+        terminal_state="abandoned" if reservations <= retries else "abandoned_retry_limit",
+        outcome_origin="not_evaluated",
+    )
+    first = slot["attempts"][0]
+    first.update(
+        attachment_sha256=None,
+        duration_ms=None,
+        duration_source="unavailable",
+        cost_usd=None,
+        cost_source="unavailable",
+    )
+    if reservations == SECOND_RESERVATION:
+        second = deepcopy(first)
+        second.update(
+            attempt_index=1,
+            reservation_sequence=second_sequence,
+            retry_reason="runner_crashed",
+        )
+        slot["attempts"].append(second)
+    return slot
+
+
+@pytest.mark.parametrize(
+    ("retries", "reservations", "terminal"),
+    [(0, 1, "abandoned_retry_limit"), (1, 1, "abandoned"), (1, 2, "abandoned_retry_limit")],
+)
+def test_reserved_unattached_control_uses_retry_boundary(
+    retries: int, reservations: int, terminal: str
+) -> None:
+    data = cast(dict[str, Any], input_document())
+    slot = unattached_control(data, retries=retries, reservations=reservations)
+    result = parse_three_arm_input(data, _plan(), expected_digest=DIGEST)
+    assert slot["history"]["terminal_state"] == terminal
+    assert result.primary.cases[0].candidate.value == 1
+    assert result.controls is not None and result.controls["c01"].value is None
+    assert result.slot_issues == {}
+
+
+@pytest.mark.parametrize(
+    ("retries", "reservations", "wrong_terminal"),
+    [(0, 1, "abandoned"), (1, 1, "abandoned_retry_limit"), (1, 2, "abandoned")],
+)
+def test_unattached_terminal_must_match_retry_boundary(
+    retries: int, reservations: int, wrong_terminal: str
+) -> None:
+    data = cast(dict[str, Any], input_document())
+    slot = unattached_control(data, retries=retries, reservations=reservations)
+    slot["history"]["terminal_state"] = wrong_terminal
+    with pytest.raises(ThreeArmInputError, match="OUTCOME_HISTORY_INCONSISTENT"):
+        parse_three_arm_input(data, _plan(), expected_digest=DIGEST)
+
+
+@pytest.mark.parametrize(
+    "mutation", ["success", "attachment", "action", "action_omitted", "attempt_count"]
+)
+def test_unattached_reservation_rejects_conflicting_claims(mutation: str) -> None:
+    data = cast(dict[str, Any], input_document())
+    slot = unattached_control(data, retries=1, reservations=1)
+    if mutation == "success":
+        slot["outcome"] = {"status": "observed", "value": 1}
+    elif mutation == "attachment":
+        slot["attempts"][0]["attachment_sha256"] = ATTACHMENT
+    elif mutation == "action":
+        slot["observed_action"] = "reserve"
+    elif mutation == "action_omitted":
+        del slot["observed_action"]
+    else:
+        slot["history"]["reservation_count"] = 2
+    with pytest.raises(ThreeArmInputError):
+        parse_three_arm_input(data, _plan(), expected_digest=DIGEST)
