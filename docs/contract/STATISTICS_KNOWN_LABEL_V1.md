@@ -30,6 +30,9 @@ designed labels to other populations are unverified.
 
 Use a v2 declaration with planned stratum counts when recording a selected
 stratum result in `statistics-ledger`. A known-label selection requires both
-known strata. Results that describe the same paired input also bind to the same
-groups file when they use one. Synthesis preserves the stratum-specific rates
-and label counts for human review.
+known strata. The declared `unavailable_slots` must match the unavailable
+slots of both arms in the two known strata. Slots beyond that count must fit
+in the cases of other declared strata. Otherwise the ledger refuses the result
+with `DECLARATION_COUNTS_MISMATCH`. Results that describe the same paired
+input also bind to the same groups file when they use one. Synthesis preserves
+the stratum-specific rates and label counts for human review.

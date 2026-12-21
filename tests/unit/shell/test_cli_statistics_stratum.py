@@ -13,6 +13,12 @@ from eosa.cli.main import main
 
 def _write(path: Path, document: object) -> str:
     path.write_text(json.dumps(document))
+from eosa.instrument.evidence.statistics_selection import parse_declaration
+from eosa.instrument.evidence.statistics_synthesis import (
+    StatisticsLedgerError,
+    SuppliedResult,
+    build_ledger,
+)
     return str(path)
 
 
@@ -224,3 +230,73 @@ def test_select_does_not_infer_known_labels_from_a_strata_flag(
     assert result["state"] == "no_method_selected"
     assert result["goals"][0]["refused"][0]["codes"] == ["NO_DECLARED_STRATA"]
     assert "DECLARE_KNOWN_LABEL_STRATA" in result["next_actions"]
+
+
+def _judge_result(
+    root: Path, capsys: pytest.CaptureFixture[str], *, unavailable: bool = False
+) -> dict[str, Any]:
+    input_file, groups = _artifacts(root, unavailable=unavailable)
+    policy = _write(root / "judge-policy.json", {
+        "schema": "judge_validity_policy.v1", "known_good_expected": 1, "known_bad_expected": 0,
+        "confidence": 0.95, "dependence": "clustered", "independent_clusters": True,
+    })
+    return _run("statistics-judge", input_file, groups, policy, capsys)
+
+
+def _judge_declaration(complete: int, unavailable: int) -> dict[str, Any]:
+    source = declaration_document()
+    source["goals"] = ["judge_validity"]
+    source["counts"].update(complete_cases=complete, unavailable_slots=unavailable)
+    return source
+
+
+@pytest.mark.parametrize("missing_in_result", [True, False])
+def test_known_label_missingness_binds_to_the_declaration(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], missing_in_result: bool
+) -> None:
+    result = _judge_result(tmp_path, capsys, unavailable=missing_in_result)
+    result_file = _write(tmp_path / "judge.json", result)
+    matching = _judge_declaration(*((2, 1) if missing_in_result else (3, 0)))
+    conflicting = _judge_declaration(*((3, 0) if missing_in_result else (2, 1)))
+    declaration = _write(tmp_path / "declaration.json", matching)
+    command = [
+        "statistics-ledger", "--declaration", declaration, "--result", result_file, "--json",
+    ]
+    assert main(command) == 0
+    ledger = json.loads(capsys.readouterr().out)
+    _write(Path(declaration), conflicting)
+    refused = 2
+    assert main(command) == refused
+    assert json.loads(capsys.readouterr().err)["reason"] == "DECLARATION_COUNTS_MISMATCH"
+
+    ledger["declaration"]["document"] = conflicting
+    ledger_file = _write(tmp_path / "ledger.json", ledger)
+    assert main(["statistics-ledger", "--ledger", ledger_file, "--json"]) == refused
+    assert json.loads(capsys.readouterr().err)["reason"] == "DECLARATION_COUNTS_MISMATCH"
+
+
+@pytest.mark.parametrize(
+    "complete, unavailable, accepted",
+    [(4, 0, False), (3, 1, True), (2, 2, True), (2, 3, True), (2, 4, False)],
+)
+def test_known_label_missingness_allows_only_slots_outside_both_strata(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    complete: int,
+    unavailable: int,
+    accepted: bool,
+) -> None:
+    """One known-label slot is missing. One case with two slots is in another stratum."""
+    result = _judge_result(tmp_path, capsys, unavailable=True)
+    other = {"stratum": "unlabelled", "planned_cases": 1}
+    result["case_groups"]["strata"].append(other | {"label_source": "operator_declared"})
+    source = _judge_declaration(complete, unavailable)
+    source["counts"]["planned_cases"] = 4
+    source["counts"]["strata"].append(other)
+    supplied = SuppliedResult(result["schema"], result, "sha256:" + "1" * 64)
+    arguments = (source, parse_declaration(source), "sha256:" + "2" * 64, [supplied])
+    if accepted:
+        assert build_ledger(*arguments)["entries"]
+    else:
+        with pytest.raises(StatisticsLedgerError, match="DECLARATION_COUNTS_MISMATCH"):
+            build_ledger(*arguments)

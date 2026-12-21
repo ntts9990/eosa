@@ -290,6 +290,23 @@ def _declared_groups_hold(document: Mapping[str, object], declaration: Declarati
     )
 
 
+def _known_label_counts_hold(document: Mapping[str, object], declaration: Declaration) -> bool:
+    """Bind both labelled strata; any other declared slot must fit in the remaining cases."""
+    strata = [_mapping(row) for row in _sequence(document["strata"])]
+    if any(
+        dict(declaration.strata).get(cast(str, row["stratum"])) != row["planned_cases"]
+        for row in strata
+    ):
+        return False
+    unavailable = sum(
+        _int(_mapping(_mapping(arm)["counts"])["unavailable"])
+        for row in strata
+        for arm in _mapping(row["arms"]).values()
+    )
+    outside = declaration.planned_cases - sum(_int(row["planned_cases"]) for row in strata)
+    return 0 <= declaration.unavailable_slots - unavailable <= outside * declaration.arms
+
+
 def _declared_stratum_counts_hold(
     rule_id: str, document: Mapping[str, object], declaration: Declaration
 ) -> bool:
@@ -298,10 +315,7 @@ def _declared_stratum_counts_hold(
     if not _declared_groups_hold(document, declaration):
         return False
     if rule_id == JUDGE_VALIDITY_RULE:
-        return all(
-            dict(declaration.strata).get(cast(str, row["stratum"])) == row["planned_cases"]
-            for row in map(_mapping, _sequence(document["strata"]))
-        )
+        return _known_label_counts_hold(document, declaration)
     policy = _mapping(document["policy"])
     counts = _mapping(document["counts"])
     stratum = cast(str | None, policy["stratum"])
