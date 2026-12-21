@@ -15,7 +15,12 @@ from eosa.instrument.evidence.common_paired import (
 from eosa.instrument.evidence.statistics_cluster_paired import (
     POLICY_SCHEMA as CLUSTER_POLICY_SCHEMA,
 )
-from eosa.instrument.evidence.statistics_selection import CLUSTER_REPORT_SCHEMA, CLUSTER_RULE
+from eosa.instrument.evidence.statistics_selection import (
+    CLUSTER_REPORT_SCHEMA,
+    CLUSTER_RULE,
+    JUDGE_VALIDITY_RULE,
+    STRATUM_RATE_RULE,
+)
 from eosa.instrument.evidence.statistics_synthesis import (
     BOUNDS_RULE,
     DESIGN_LEDGER_SCHEMA,
@@ -155,6 +160,15 @@ def render_bounds(report: dict[str, object]) -> str:
 
 
 def render_rare(report: dict[str, object]) -> str:
+    if report["schema"] == "rare_violation_upper.v2":
+        case_block = _object(report["case_rate"])
+        cluster_block = _object(report["cluster_prevalence"])
+        return (
+            f"Case violation rate: {_percent(case_block['estimate'])}. "
+            f"Clusters with a violation: {_percent(cluster_block['estimate'])}.\n"
+            f"Cluster-prevalence upper endpoint: {_percent(cluster_block['exact_upper'])}. "
+            + ADVISORY
+        )
     counts = _object(report["counts"])
     policy = _object(report["policy"])
     reason = "" if report["reason"] is None else f" ({report['reason']})"
@@ -194,6 +208,22 @@ def _reliability(values: dict[str, object]) -> str:
     )
 
 
+def _stratum_method_values(rule: object, values: dict[str, object]) -> str:
+    if rule == STRATUM_RATE_RULE:
+        case_block = _object(values["case_rate"])
+        cluster_block = _object(values["cluster_prevalence"])
+        return (
+            f"Case violation rate {_percent(case_block['estimate'])}. "
+            f"Clusters with a violation {_percent(cluster_block['estimate'])}."
+        )
+    else:
+        return " ".join(
+            f"{row['estimand']}: baseline {_percent(row['baseline'])}, "
+            f"candidate {_percent(row['candidate'])}, both wrong {row['both_wrong']}."
+            for row in _rows(values["strata"])
+        )
+
+
 def _method_values(method: dict[str, object]) -> str:
     values = _object(method["values"])
     if method["rule"] == CLUSTER_RULE:
@@ -223,6 +253,8 @@ def _method_values(method: dict[str, object]) -> str:
             "Upper limit counting missing as violations: "
             f"{_percent(values['upper_missing_as_violation'])}."
         )
+    if method["rule"] in (STRATUM_RATE_RULE, JUDGE_VALIDITY_RULE):
+        return _stratum_method_values(method["rule"], values)
     return _reliability(values)
 
 

@@ -10,7 +10,7 @@ from typing import cast
 from eosa.cli.audit_trajectory import trajectory_cli_error
 from eosa.cli.evidence import EvidenceError, OutputSchemas, ReportOutput, run_cli, usage_error
 from eosa.cli.local_json import validate
-from eosa.cli.statistics_groups import read_groups
+from eosa.cli.statistics_groups import group_binding, read_groups
 from eosa.cli.statistics_input import (
     common_input_error,
     decoded_object,
@@ -149,6 +149,18 @@ def read_common_input(args: argparse.Namespace) -> tuple[dict[str, object], dict
         "portable_content_verified": True,
         "authentication": "not_independently_verified",
     }
+
+
+def read_grouped_input(
+    args: argparse.Namespace,
+) -> tuple[CaseGroups, str, dict[str, object]]:
+    document, source = read_common_input(args)
+    try:
+        data = parse_common_input(document)
+    except CommonPairedError as exc:
+        raise common_input_error(exc.code, "/input") from exc
+    groups, group_hash = read_groups(cast(Path, args.groups), data, cast(str, source["identity"]))
+    return groups, group_hash, source
 
 
 def _policy_error(exc: CommonPairedError) -> EvidenceError:
@@ -294,13 +306,7 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
             "schema": CLUSTER_REPORT_SCHEMA,
             "source": source,
             "selection": grouped["selection"],
-            "case_groups": {
-                "file_sha256": groups_sha,
-                "strata": [
-                    {"stratum": row.name, "planned_cases": len(row.case_ids)}
-                    for row in groups.strata
-                ],
-            },
+            "case_groups": group_binding(groups, groups_sha),
             "policy": {"file_sha256": policy_sha},
             "result": grouped,
         }

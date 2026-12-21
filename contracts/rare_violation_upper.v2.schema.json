@@ -1,0 +1,473 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eosa:contract:rare_violation_upper.v2",
+  "title": "rare_violation_upper.v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "method",
+    "state",
+    "reason",
+    "policy",
+    "counts",
+    "case_rate",
+    "cluster_prevalence",
+    "limitations",
+    "source",
+    "case_groups",
+    "selection",
+    "human_review",
+    "merge_authorized",
+    "execution_authorized"
+  ],
+  "properties": {
+    "schema": {
+      "const": "rare_violation_upper.v2"
+    },
+    "method": {
+      "const": "rare_violation_case_and_cluster_rates.v1"
+    },
+    "state": {
+      "enum": [
+        "measured",
+        "not_measured"
+      ]
+    },
+    "reason": {
+      "enum": [
+        null,
+        "unavailable_opportunities",
+        "independence_unasserted"
+      ]
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "arm",
+        "violation_value",
+        "stratum",
+        "confidence",
+        "dependence",
+        "independent_clusters",
+        "file_sha256",
+        "resampling_file_sha256"
+      ],
+      "properties": {
+        "schema": {
+          "const": "rare_violation_policy.v2"
+        },
+        "arm": {
+          "enum": [
+            "baseline",
+            "candidate"
+          ]
+        },
+        "violation_value": {
+          "type": "integer",
+          "enum": [
+            0,
+            1
+          ]
+        },
+        "stratum": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 1
+        },
+        "dependence": {
+          "enum": [
+            "independent",
+            "clustered",
+            "unknown"
+          ]
+        },
+        "independent_clusters": {
+          "type": "boolean"
+        },
+        "file_sha256": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "resampling_file_sha256": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+            }
+          ]
+        }
+      },
+      "if": {
+        "properties": {
+          "dependence": {
+            "const": "clustered"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "independent_clusters": {
+            "const": false
+          }
+        }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "planned_opportunities",
+        "observed_opportunities",
+        "unavailable_opportunities",
+        "observed_violations",
+        "worst_case_violations"
+      ],
+      "properties": {
+        "planned_opportunities": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "observed_opportunities": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "unavailable_opportunities": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "observed_violations": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "worst_case_violations": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        }
+      }
+    },
+    "case_rate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "estimate",
+        "exact_upper",
+        "independent_case_reference_upper",
+        "cluster_bootstrap_upper",
+        "upper_missing_as_violation"
+      ],
+      "properties": {
+        "estimate": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          ]
+        },
+        "exact_upper": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          ]
+        },
+        "independent_case_reference_upper": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          ]
+        },
+        "cluster_bootstrap_upper": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          ]
+        },
+        "upper_missing_as_violation": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          ]
+        }
+      }
+    },
+    "cluster_prevalence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "planned_clusters",
+        "clusters_with_events",
+        "clusters_with_unavailable",
+        "clusters_with_possible_events",
+        "estimate",
+        "exact_upper",
+        "upper_missing_as_violation"
+      ],
+      "properties": {
+        "planned_clusters": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "clusters_with_events": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "clusters_with_unavailable": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "clusters_with_possible_events": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "estimate": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          ]
+        },
+        "exact_upper": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          ]
+        },
+        "upper_missing_as_violation": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          ]
+        }
+      }
+    },
+    "limitations": {
+      "const": [
+        "case_rate_and_cluster_prevalence_have_distinct_targets",
+        "independence_and_registration_time_not_verified",
+        "bootstrap_coverage_not_established_for_design",
+        "no_approval_authority"
+      ]
+    },
+    "source": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "operator_supplied"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "identity_scope": {
+                "const": "input_file_bytes"
+              },
+              "portable_content_verified": {
+                "const": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "verified_goppi_exchange"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "identity_scope": {
+                "const": "paired_manifest_content"
+              },
+              "portable_content_verified": {
+                "const": true
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "authentication": {
+          "const": "not_independently_verified"
+        },
+        "identity": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "identity_scope": {
+          "enum": [
+            "input_file_bytes",
+            "paired_manifest_content"
+          ]
+        },
+        "kind": {
+          "enum": [
+            "operator_supplied",
+            "verified_goppi_exchange"
+          ]
+        },
+        "portable_content_verified": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "identity",
+        "identity_scope",
+        "portable_content_verified",
+        "authentication"
+      ],
+      "type": "object"
+    },
+    "case_groups": {
+      "additionalProperties": false,
+      "properties": {
+        "file_sha256": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "strata": {
+          "type": "array",
+          "maxItems": 10000,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "stratum",
+              "planned_cases"
+            ],
+            "properties": {
+              "stratum": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "planned_cases": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10000
+              }
+            }
+          }
+        }
+      },
+      "required": [
+        "file_sha256",
+        "strata"
+      ],
+      "type": "object"
+    },
+    "selection": {
+      "additionalProperties": false,
+      "properties": {
+        "primary_repeat_index": {
+          "const": 0
+        },
+        "split": {
+          "enum": [
+            "explore",
+            "confirm"
+          ]
+        },
+        "stage": {
+          "enum": [
+            "same_batch",
+            "held_in",
+            "held_out"
+          ]
+        }
+      },
+      "required": [
+        "stage",
+        "split",
+        "primary_repeat_index"
+      ],
+      "type": "object"
+    },
+    "human_review": {
+      "const": "required"
+    },
+    "merge_authorized": {
+      "const": false
+    },
+    "execution_authorized": {
+      "const": false
+    }
+  }
+}

@@ -25,6 +25,8 @@ DECISION_TABLE_ID: Final = "eosa.statistics_decision_table.v1"
 DECISION_TABLE_ID_V2: Final = "eosa.statistics_decision_table.v2"
 CLUSTER_RULE: Final = "compare_versions.paired_cluster.v1"
 CLUSTER_REPORT_SCHEMA: Final = "paired_binary_cluster_report.v1"
+STRATUM_RATE_RULE: Final = "violation_rate.rare_stratum.v2"
+JUDGE_VALIDITY_RULE: Final = "judge_validity.known_label_confusion.v1"
 DEPENDENCE: Final = ("independent", "clustered", "unknown")
 
 GOALS: Final = (
@@ -216,10 +218,27 @@ RULES: Final = (
 CHECKS_V2: Final = (
     *CHECKS,
     Check("clustered_design", "NOT_CLUSTERED_DESIGN", lambda d: d.dependence == "clustered"),
+    Check("without_strata", "STRATUM_METHOD_REQUIRED", lambda d: not d.strata_declared),
+    Check(
+        "cluster_or_stratum", "NO_CLUSTER_OR_STRATUM",
+        lambda d: d.dependence == "clustered" or d.strata_declared,
+    ),
+    Check(
+        "declared_dependence", "DEPENDENCE_UNKNOWN",
+        lambda d: d.dependence in ("independent", "clustered"),
+    ),
+    Check(
+        "known_label_strata", "NO_DECLARED_STRATA",
+        lambda d: d.strata_declared and {"known_good", "known_bad"} <= dict(d.strata).keys(),
+    ),
 )
 _CHECK_BY_NAME_V2: Final = {check.name: check for check in CHECKS_V2}
 RULES_V2: Final = (
-    *RULES,
+    *(
+        replace(rule, checks=(*rule.checks, "without_strata"))
+        if rule.rule == "violation_rate.rare_upper.v1" else rule
+        for rule in RULES
+    ),
     Rule(
         CLUSTER_RULE,
         "compare_versions",
@@ -228,6 +247,24 @@ RULES_V2: Final = (
         CLUSTER_REPORT_SCHEMA,
         ("binary_measurement", "two_paired_arms", "planned_inventory", "case_unit",
          "clustered_design"),
+    ),
+    Rule(
+        STRATUM_RATE_RULE,
+        "violation_rate",
+        "rare_violation_case_and_cluster_rates.v1",
+        "statistics-rare",
+        "rare_violation_upper.v2",
+        ("binary_measurement", "two_paired_arms", "planned_inventory", "case_unit",
+         "cluster_or_stratum", "declared_dependence"),
+    ),
+    Rule(
+        JUDGE_VALIDITY_RULE,
+        "judge_validity",
+        "known_label_confusion.v1",
+        "statistics-judge",
+        "judge_validity_known_label.v1",
+        ("binary_measurement", "two_paired_arms", "planned_inventory", "case_unit",
+         "known_label_strata"),
     ),
 )
 
@@ -243,6 +280,14 @@ _NEXT_ACTION_BY_CODE: Final = {
     "INSUFFICIENT_CASES": "COLLECT_MORE_CASES",
     "NO_REGISTERED_METHOD": "REVIEW_WITHOUT_REGISTERED_METHOD",
 }
+_V2_ACTIONS_BY_CODE: Final = _NEXT_ACTION_BY_CODE | {
+    "NOT_CLUSTERED_DESIGN": "REVIEW_UNIT_INDEPENDENCE",
+    "STRATUM_METHOD_REQUIRED": "RUN_SELECTED_METHODS",
+    "NO_CLUSTER_OR_STRATUM": "REVIEW_UNIT_INDEPENDENCE",
+    "DEPENDENCE_UNKNOWN": "REVIEW_UNIT_INDEPENDENCE",
+    "NO_DECLARED_STRATA": "DECLARE_KNOWN_LABEL_STRATA",
+}
+
 NEXT_ACTIONS: Final = (
     "RUN_SELECTED_METHODS",
     "DECLARE_PLANNED_CASE_INVENTORY",
@@ -265,9 +310,7 @@ def decision_table(*, grouped: bool = False) -> dict[str, object]:
     """Return the table as data so its digest names the exact selection rules."""
     checks = CHECKS_V2 if grouped else CHECKS
     rules = RULES_V2 if grouped else RULES
-    actions = _NEXT_ACTION_BY_CODE | (
-        {"NOT_CLUSTERED_DESIGN": "REVIEW_UNIT_INDEPENDENCE"} if grouped else {}
-    )
+    actions = _V2_ACTIONS_BY_CODE if grouped else _NEXT_ACTION_BY_CODE
     return {
         "id": DECISION_TABLE_ID_V2 if grouped else DECISION_TABLE_ID,
         "goals": list(GOALS),
@@ -519,12 +562,13 @@ def select_methods(declaration: Declaration, input_identity: str) -> dict[str, o
                 "refused": refused,
             }
         )
-    actions_by_code = _NEXT_ACTION_BY_CODE | (
-        {"NOT_CLUSTERED_DESIGN": "REVIEW_UNIT_INDEPENDENCE"} if grouped else {}
-    )
+    actions_by_code = _V2_ACTIONS_BY_CODE if grouped else _NEXT_ACTION_BY_CODE
     actions = {actions_by_code[code] for code in codes_seen}
     if any_selected:
         actions.add("RUN_SELECTED_METHODS")
+    else:
+        actions.discard("RUN_SELECTED_METHODS")
+    action_order = (*NEXT_ACTIONS, "DECLARE_KNOWN_LABEL_STRATA") if grouped else NEXT_ACTIONS
     return {
         "schema": RESULT_SCHEMA_V2 if grouped else RESULT_SCHEMA,
         "decision_table": {
@@ -535,7 +579,7 @@ def select_methods(declaration: Declaration, input_identity: str) -> dict[str, o
         "result_values_read": False,
         "state": "methods_selected" if any_selected else "no_method_selected",
         "goals": goal_reports,
-        "next_actions": [action for action in NEXT_ACTIONS if action in actions],
+        "next_actions": [action for action in action_order if action in actions],
         "human_review": "required",
         "merge_authorized": False,
         "execution_authorized": False,

@@ -76,7 +76,7 @@ def test_grouped_cli_policy_result_and_ledger_share_identity(
     result_file = tmp_path / "result.json"
     ledger_file = tmp_path / "ledger.json"
 
-    base = _paired_document()
+    base = paired_document()
     raw = json.dumps(base).encode()
     input_file.write_bytes(raw)
     groups_file.write_text(json.dumps({
@@ -136,7 +136,7 @@ def test_grouped_cli_policy_result_and_ledger_share_identity(
     assert "Grouped bootstrap interval" in capsys.readouterr().out
 
 
-def _paired_document() -> dict[str, object]:
+def paired_document() -> dict[str, object]:
     return {
         "schema": "goppi_eosa.paired_binary_common_input.v1",
         "stage": "held_out",

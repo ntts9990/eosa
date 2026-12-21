@@ -133,7 +133,11 @@
                       "INSUFFICIENT_PAIRS",
                       "INSUFFICIENT_RUNS",
                       "INSUFFICIENT_CASES",
-                      "NOT_CLUSTERED_DESIGN"
+                      "NOT_CLUSTERED_DESIGN",
+                      "STRATUM_METHOD_REQUIRED",
+                      "NO_CLUSTER_OR_STRATUM",
+                      "DEPENDENCE_UNKNOWN",
+                      "NO_DECLARED_STRATA"
                     ]
                   },
                   "uniqueItems": true
@@ -147,7 +151,7 @@
     },
     "next_actions": {
       "type": "array",
-      "maxItems": 8,
+      "maxItems": 9,
       "items": {
         "enum": [
           "RUN_SELECTED_METHODS",
@@ -157,7 +161,8 @@
           "COLLECT_MORE_COMPLETE_PAIRS",
           "COLLECT_MORE_CASES",
           "COLLECT_MORE_RUNS",
-          "REVIEW_WITHOUT_REGISTERED_METHOD"
+          "REVIEW_WITHOUT_REGISTERED_METHOD",
+          "DECLARE_KNOWN_LABEL_STRATA"
         ]
       },
       "uniqueItems": true
@@ -213,7 +218,9 @@
             "compare_versions.missingness_bounds.v1",
             "violation_rate.rare_upper.v1",
             "judge_reliability.case_repeat_gtheory.v1",
-            "compare_versions.paired_cluster.v1"
+            "compare_versions.paired_cluster.v1",
+            "violation_rate.rare_stratum.v2",
+            "judge_validity.known_label_confusion.v1"
           ]
         },
         "method": {
@@ -222,7 +229,9 @@
             "planned_paired_binary_identification_bounds.v1",
             "clopper_pearson_one_sided_upper.v1",
             "balanced_case_repeat_expected_mean_squares.v1",
-            "paired_cluster_ratio_percentile_sign_flip.v1"
+            "paired_cluster_ratio_percentile_sign_flip.v1",
+            "rare_violation_case_and_cluster_rates.v1",
+            "known_label_confusion.v1"
           ]
         },
         "command": {
@@ -230,7 +239,8 @@
             "statistics-paired",
             "statistics-bounds",
             "statistics-rare",
-            "statistics-ledger"
+            "statistics-ledger",
+            "statistics-judge"
           ]
         },
         "result_schema": {
@@ -239,7 +249,9 @@
             "paired_missingness_bounds.v1",
             "rare_violation_upper.v1",
             "statistics_case_repeat_reliability.v1",
-            "paired_binary_cluster_report.v1"
+            "paired_binary_cluster_report.v1",
+            "rare_violation_upper.v2",
+            "judge_validity_known_label.v1"
           ]
         }
       }

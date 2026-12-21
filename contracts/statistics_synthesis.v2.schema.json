@@ -261,7 +261,11 @@
                 "INSUFFICIENT_PAIRS",
                 "INSUFFICIENT_RUNS",
                 "INSUFFICIENT_CASES",
-                "NOT_CLUSTERED_DESIGN"
+                "NOT_CLUSTERED_DESIGN",
+                "STRATUM_METHOD_REQUIRED",
+                "NO_CLUSTER_OR_STRATUM",
+                "DEPENDENCE_UNKNOWN",
+                "NO_DECLARED_STRATA"
               ]
             },
             "uniqueItems": true
@@ -453,7 +457,9 @@
         "compare_versions.missingness_bounds.v1",
         "violation_rate.rare_upper.v1",
         "judge_reliability.case_repeat_gtheory.v1",
-        "compare_versions.paired_cluster.v1"
+        "compare_versions.paired_cluster.v1",
+        "violation_rate.rare_stratum.v2",
+        "judge_validity.known_label_confusion.v1"
       ]
     },
     "reject_reason": {
@@ -557,7 +563,8 @@
             "statistics-paired",
             "statistics-bounds",
             "statistics-rare",
-            "statistics-ledger"
+            "statistics-ledger",
+            "statistics-judge"
           ]
         },
         "estimand": {
@@ -566,7 +573,9 @@
             "paired_difference_planned_cohort_identification",
             "violation_rate_planned_opportunities",
             "case_repeat_variance_components",
-            "paired_difference_grouped_cohort"
+            "paired_difference_grouped_cohort",
+            "case_violation_and_any_violation_cluster_prevalence",
+            "known_label_sensitivity_and_specificity"
           ]
         },
         "ledger_state": {
@@ -595,7 +604,8 @@
             "unavailable_opportunities",
             "result_not_supplied",
             "independent_clusters_unasserted",
-            "no_between_cluster_resampling"
+            "no_between_cluster_resampling",
+            "independence_unasserted"
           ]
         },
         "values": {
@@ -865,6 +875,269 @@
                   "type": "integer",
                   "minimum": 1,
                   "maximum": 10000
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "planned_opportunities",
+                "observed_opportunities",
+                "unavailable_opportunities",
+                "observed_violations",
+                "worst_case_violations",
+                "stratum",
+                "case_rate",
+                "cluster_prevalence"
+              ],
+              "properties": {
+                "planned_opportunities": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000
+                },
+                "observed_opportunities": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10000
+                },
+                "unavailable_opportunities": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10000
+                },
+                "observed_violations": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10000
+                },
+                "worst_case_violations": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10000
+                },
+                "stratum": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  ]
+                },
+                "case_rate": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "estimate",
+                    "exact_upper",
+                    "independent_case_reference_upper",
+                    "cluster_bootstrap_upper",
+                    "upper_missing_as_violation"
+                  ],
+                  "properties": {
+                    "estimate": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      ]
+                    },
+                    "exact_upper": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      ]
+                    },
+                    "independent_case_reference_upper": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      ]
+                    },
+                    "cluster_bootstrap_upper": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      ]
+                    },
+                    "upper_missing_as_violation": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      ]
+                    }
+                  }
+                },
+                "cluster_prevalence": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "planned_clusters",
+                    "clusters_with_events",
+                    "clusters_with_unavailable",
+                    "clusters_with_possible_events",
+                    "estimate",
+                    "exact_upper",
+                    "upper_missing_as_violation"
+                  ],
+                  "properties": {
+                    "planned_clusters": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 10000
+                    },
+                    "clusters_with_events": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10000
+                    },
+                    "clusters_with_unavailable": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10000
+                    },
+                    "clusters_with_possible_events": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10000
+                    },
+                    "estimate": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      ]
+                    },
+                    "exact_upper": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      ]
+                    },
+                    "upper_missing_as_violation": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "strata"
+              ],
+              "properties": {
+                "strata": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "stratum",
+                      "estimand",
+                      "planned_cases",
+                      "both_wrong",
+                      "baseline",
+                      "candidate"
+                    ],
+                    "properties": {
+                      "stratum": {
+                        "enum": [
+                          "known_good",
+                          "known_bad"
+                        ]
+                      },
+                      "estimand": {
+                        "enum": [
+                          "specificity",
+                          "sensitivity"
+                        ]
+                      },
+                      "planned_cases": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10000
+                      },
+                      "both_wrong": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 10000
+                      },
+                      "baseline": {
+                        "type": [
+                          "null",
+                          "number"
+                        ],
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "candidate": {
+                        "type": [
+                          "null",
+                          "number"
+                        ],
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    }
+                  }
                 }
               }
             }

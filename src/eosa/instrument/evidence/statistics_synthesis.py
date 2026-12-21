@@ -22,7 +22,9 @@ from eosa.instrument.evidence.statistics_selection import (
     DECISION_TABLE_DIGEST_V2,
     DECISION_TABLE_ID,
     DECISION_TABLE_ID_V2,
+    JUDGE_VALIDITY_RULE,
     RULES_V2,
+    STRATUM_RATE_RULE,
     Declaration,
     Rule,
     select_methods,
@@ -40,8 +42,8 @@ BOUNDS_RULE: Final = "compare_versions.missingness_bounds.v1"
 RARE_RULE: Final = "violation_rate.rare_upper.v1"
 RELIABILITY_RULE: Final = "judge_reliability.case_repeat_gtheory.v1"
 # These rules read the same paired input file and must share its identity.
-GROUP_BOUND_RULES: Final = frozenset({CLUSTER_RULE})
-PAIRED_INPUT_RULES: Final = frozenset({PAIRED_RULE, BOUNDS_RULE, RARE_RULE, CLUSTER_RULE})
+GROUP_BOUND_RULES: Final = frozenset({CLUSTER_RULE, STRATUM_RATE_RULE, JUDGE_VALIDITY_RULE})
+PAIRED_INPUT_RULES: Final = GROUP_BOUND_RULES | {PAIRED_RULE, BOUNDS_RULE, RARE_RULE}
 RULE_BY_ID: Final = {rule.rule: rule for rule in RULES_V2}
 RULE_BY_SCHEMA: Final = {rule.result_schema: rule for rule in RULES_V2} | {
     MC_REPORT_SCHEMA: RULE_BY_ID[PAIRED_RULE]
@@ -51,6 +53,8 @@ RANDOMNESS: Final = {
     CLUSTER_RULE: "caller_supplied_resampling_indices",
     BOUNDS_RULE: "none",
     RARE_RULE: "none",
+    STRATUM_RATE_RULE: "none",
+    JUDGE_VALIDITY_RULE: "none",
     RELIABILITY_RULE: "none",
 }
 ESTIMANDS: Final = {
@@ -58,6 +62,8 @@ ESTIMANDS: Final = {
     CLUSTER_RULE: "paired_difference_grouped_cohort",
     BOUNDS_RULE: "paired_difference_planned_cohort_identification",
     RARE_RULE: "violation_rate_planned_opportunities",
+    STRATUM_RATE_RULE: "case_violation_and_any_violation_cluster_prevalence",
+    JUDGE_VALIDITY_RULE: "known_label_sensitivity_and_specificity",
     RELIABILITY_RULE: "case_repeat_variance_components",
 }
 # The case-by-repeat result lists each source once, in this order, for its design.
@@ -69,6 +75,7 @@ PRECONDITION_REASONS: Final = frozenset(
     {
         "independent_units_unasserted",
         "independent_clusters_unasserted",
+        "independence_unasserted",
         "sign_flip_invariance_unasserted",
         "fixed_sample_unasserted",
         "pre_outcome_uniform_sampling_unasserted",
@@ -230,6 +237,40 @@ def _result_binding(rule: Rule, document: Mapping[str, object]) -> tuple[str, ob
     return cast(str, source["identity"]), document["selection"], policy_sha
 
 
+def _declared_groups_hold(document: Mapping[str, object], declaration: Declaration) -> bool:
+    actual = tuple(
+        (row["stratum"], row["planned_cases"])
+        for row in map(_mapping, _sequence(_mapping(document["case_groups"])["strata"]))
+    )
+    return bool(actual) == declaration.strata_declared and (
+        not declaration.strata or declaration.strata == actual
+    )
+
+
+def _declared_stratum_counts_hold(
+    rule_id: str, document: Mapping[str, object], declaration: Declaration
+) -> bool:
+    if _mapping(document["policy"])["dependence"] != declaration.dependence:
+        return False
+    if not _declared_groups_hold(document, declaration):
+        return False
+    if rule_id == JUDGE_VALIDITY_RULE:
+        return all(
+            dict(declaration.strata).get(cast(str, row["stratum"])) == row["planned_cases"]
+            for row in map(_mapping, _sequence(document["strata"]))
+        )
+    policy = _mapping(document["policy"])
+    counts = _mapping(document["counts"])
+    stratum = cast(str | None, policy["stratum"])
+    expected = (
+        declaration.planned_cases if stratum is None else dict(declaration.strata).get(stratum)
+    )
+    return (
+        counts["planned_opportunities"] == expected
+        and _int(counts["unavailable_opportunities"]) <= declaration.unavailable_slots
+    )
+
+
 def _declared_counts_hold(
     rule: Rule, document: Mapping[str, object], declaration: Declaration
 ) -> bool:
@@ -243,19 +284,16 @@ def _declared_counts_hold(
     if rule.rule == CLUSTER_RULE:
         inner = _mapping(document["result"])
         counts = _mapping(inner["counts"])
-        group_strata = tuple(
-            (row["stratum"], row["planned_cases"])
-            for row in map(_mapping, _sequence(_mapping(document["case_groups"])["strata"]))
-        )
         return (
             _int(counts["planned_cases"]) == declaration.planned_cases
             and _int(counts["complete_cases"]) == declaration.complete_cases
             and _int(counts["unavailable_slots"]) == declaration.unavailable_slots
             and counts["clusters"] == declaration.clusters
             and inner["cluster_unit"] == declaration.cluster_unit
-            and bool(group_strata) == declaration.strata_declared
-            and (not declaration.strata or declaration.strata == group_strata)
+            and _declared_groups_hold(document, declaration)
         )
+    if rule.rule in (JUDGE_VALIDITY_RULE, STRATUM_RATE_RULE):
+        return _declared_stratum_counts_hold(rule.rule, document, declaration)
     if rule.rule == PAIRED_RULE:
         counts = _mapping(_mapping(document["result"])["counts"])
         unavailable = (
@@ -371,6 +409,17 @@ def _check_bindings(by_rule: Mapping[str, SuppliedResult], declaration: Declarat
     return identities
 
 
+def _randomness(rule: Rule, document: Mapping[str, object] | None) -> dict[str, object]:
+    kind = RANDOMNESS[rule.rule]
+    if (
+        document is not None
+        and rule.rule in (STRATUM_RATE_RULE, JUDGE_VALIDITY_RULE)
+        and _mapping(document["policy"])["resampling_file_sha256"] is not None
+    ):
+        kind = "caller_supplied_resampling_indices"
+    return {"kind": kind, "seed": None}
+
+
 def _entry(rule: Rule, supplied: SuppliedResult | None) -> dict[str, object]:
     entry: dict[str, object] = {
         "rule": rule.rule,
@@ -378,7 +427,7 @@ def _entry(rule: Rule, supplied: SuppliedResult | None) -> dict[str, object]:
         "method": rule.method,
         "command": rule.command,
         "result_schema": rule.result_schema if supplied is None else supplied.schema,
-        "randomness": {"kind": RANDOMNESS[rule.rule], "seed": None},
+        "randomness": _randomness(rule, None if supplied is None else supplied.document),
     }
     if supplied is None:
         return entry | {
@@ -437,18 +486,18 @@ def _checked_entry(
     entry: Mapping[str, object], rule: Rule
 ) -> SuppliedResult | None:
     """Check one entry against its rule and digest; return any supplied result."""
+    result = _mapping(entry["result"]) if entry["state"] == "recorded" else None
     if (
         entry["method"] != rule.method
         or entry["command"] != rule.command
         or entry["goal"] != rule.goal
-        or entry["randomness"] != {"kind": RANDOMNESS[rule.rule], "seed": None}
+        or entry["randomness"] != _randomness(rule, result)
     ):
         raise StatisticsLedgerError("LEDGER_ENTRIES_MISMATCH", binding=True)
-    if entry["state"] != "recorded":
+    if result is None:
         if entry["result_schema"] != rule.result_schema:
             raise StatisticsLedgerError("LEDGER_ENTRIES_MISMATCH", binding=True)
         return None
-    result = _mapping(entry["result"])
     schema = entry["result_schema"]
     if (
         type(schema) is not str
@@ -492,8 +541,39 @@ def check_ledger(ledger: Mapping[str, object], declaration: Declaration) -> None
         raise StatisticsLedgerError("RESULT_INPUT_IDENTITY_MISMATCH", binding=True)
 
 
+def _stratum_summary(
+    rule_id: str, result: Mapping[str, object]
+) -> tuple[str, object, dict[str, object]]:
+    if rule_id == JUDGE_VALIDITY_RULE:
+        values: list[dict[str, object]] = []
+        for row in map(_mapping, _sequence(result["strata"])):
+            arms = _mapping(row["arms"])
+            values.append({
+                "stratum": row["stratum"],
+                "estimand": row["estimand"],
+                "planned_cases": row["planned_cases"],
+                "both_wrong": row["both_wrong"],
+                "baseline": _mapping(arms["baseline"])["estimate"],
+                "candidate": _mapping(arms["candidate"])["estimate"],
+            })
+        return cast(str, result["state"]), result["reason"], {"strata": values}
+    counts = _mapping(result["counts"])
+    return (
+        cast(str, result["state"]),
+        result["reason"],
+        {
+            **dict(counts),
+            "stratum": _mapping(result["policy"])["stratum"],
+            "case_rate": result["case_rate"],
+            "cluster_prevalence": result["cluster_prevalence"],
+        },
+    )
+
+
 def _summary(rule_id: str, result: Mapping[str, object]) -> tuple[str, object, dict[str, object]]:
     """Return the inner state, the inner reason, and the fixed per-method values."""
+    if rule_id in (JUDGE_VALIDITY_RULE, STRATUM_RATE_RULE):
+        return _stratum_summary(rule_id, result)
     if rule_id == CLUSTER_RULE:
         inner = _mapping(result["result"])
         interval = inner["interval"]
@@ -651,6 +731,17 @@ class ChoiceView:
     refused: list[dict[str, object]]
 
 
+def _rate_finding(
+    limit: int | None, methods: Mapping[str, MethodView]
+) -> tuple[str, list[str]]:
+    grouped = methods.get(STRATUM_RATE_RULE)
+    if grouped is None or grouped.ledger_state == "refused":
+        return violation_rate_finding(limit, methods.get(RARE_RULE))
+    if limit is not None and grouped.values is not None and grouped.values["stratum"] is not None:
+        return "undetermined", ["PRECONDITION_FAILED"]
+    return violation_rate_finding(limit, grouped)
+
+
 def _goal_finding(
     name: str, state: object, policy: SynthesisPolicy | None, methods: Mapping[str, MethodView]
 ) -> tuple[str | None, str, list[str]]:
@@ -672,7 +763,7 @@ def _goal_finding(
             margin, methods.get(PAIRED_RULE), methods.get(BOUNDS_RULE)
         )
     elif name == "violation_rate":
-        finding, codes = violation_rate_finding(limit, methods.get(RARE_RULE))
+        finding, codes = _rate_finding(limit, methods)
     else:
         # A reliability result describes the measurement. No harm criterion exists for it.
         finding, codes = "no_criterion", ["NO_HARM_CRITERION"]
