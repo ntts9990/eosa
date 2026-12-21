@@ -262,7 +262,7 @@ def parse_common_policy(document: object, planned_cases: int) -> CommonPolicy:
     return CommonPolicy(alpha, tuple(assumptions), bootstrap, signs, max_work)
 
 
-def _rank(ordered: Sequence[float], probability: float) -> float:
+def sorted_linear_percentile(ordered: Sequence[float], probability: float) -> float:
     position = (len(ordered) - 1) * probability
     low = math.floor(position)
     high = math.ceil(position)
@@ -289,8 +289,8 @@ def _inference(
     samples = sorted(
         sum(differences[index] for index in row) / n for row in policy.bootstrap_indices
     )
-    lower = _rank(samples, policy.alpha / 2)
-    upper = _rank(samples, 1 - policy.alpha / 2)
+    lower = sorted_linear_percentile(samples, policy.alpha / 2)
+    upper = sorted_linear_percentile(samples, 1 - policy.alpha / 2)
     observed = abs(sum(differences))
     signs = policy.sign_vectors
     vectors = itertools.product((-1, 1), repeat=n) if signs is None else signs

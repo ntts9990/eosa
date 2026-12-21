@@ -1,0 +1,375 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eosa:contract:paired_binary_cluster_result.v1",
+  "title": "paired_binary_cluster_result.v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "method",
+    "state",
+    "reason",
+    "source",
+    "case_groups",
+    "policy",
+    "selection",
+    "counts",
+    "cluster_unit",
+    "cluster_sizes",
+    "effect",
+    "interval",
+    "test",
+    "test_reason",
+    "limitations",
+    "human_review",
+    "merge_authorized",
+    "execution_authorized"
+  ],
+  "properties": {
+    "schema": {
+      "const": "paired_binary_cluster_result.v1"
+    },
+    "method": {
+      "const": "paired_cluster_ratio_percentile_sign_flip.v1"
+    },
+    "state": {
+      "enum": [
+        "measured",
+        "not_measured"
+      ]
+    },
+    "reason": {
+      "enum": [
+        null,
+        "primary_unavailable",
+        "no_between_cluster_resampling",
+        "independent_clusters_unasserted",
+        "fixed_sample_unasserted",
+        "pre_outcome_uniform_sampling_unasserted"
+      ]
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "identity"
+      ],
+      "properties": {
+        "identity": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+        }
+      }
+    },
+    "case_groups": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "content_digest"
+      ],
+      "properties": {
+        "content_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+        }
+      }
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "content_digest"
+      ],
+      "properties": {
+        "content_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+        }
+      }
+    },
+    "selection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stage",
+        "split",
+        "primary_repeat_index"
+      ],
+      "properties": {
+        "stage": {
+          "enum": [
+            "same_batch",
+            "held_in",
+            "held_out"
+          ]
+        },
+        "split": {
+          "enum": [
+            "explore",
+            "confirm"
+          ]
+        },
+        "primary_repeat_index": {
+          "const": 0
+        }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "planned_cases",
+        "complete_cases",
+        "unavailable_slots",
+        "clusters",
+        "additional_repeat_slots_excluded"
+      ],
+      "properties": {
+        "planned_cases": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "complete_cases": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unavailable_slots": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "clusters": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "additional_repeat_slots_excluded": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "cluster_unit": {
+      "enum": [
+        "producer_run",
+        "conversation",
+        "document",
+        "operator_declared"
+      ]
+    },
+    "cluster_sizes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "min",
+        "max"
+      ],
+      "properties": {
+        "min": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "effect": {
+      "oneOf": [
+        {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "interval": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "nominal_level",
+            "low",
+            "high",
+            "replicates"
+          ],
+          "properties": {
+            "nominal_level": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "low": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            },
+            "high": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            },
+            "replicates": {
+              "type": "integer",
+              "minimum": 64
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "test": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "mode",
+            "total",
+            "extreme",
+            "p_value",
+            "smallest_reachable_p"
+          ],
+          "properties": {
+            "mode": {
+              "enum": [
+                "exact",
+                "supplied_monte_carlo"
+              ]
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "extreme": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "p_value": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "smallest_reachable_p": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "test_reason": {
+      "enum": [
+        null,
+        "primary_unavailable",
+        "no_between_cluster_resampling",
+        "independent_clusters_unasserted",
+        "fixed_sample_unasserted",
+        "pre_outcome_uniform_sampling_unasserted",
+        "cluster_sign_flip_invariance_unasserted"
+      ]
+    },
+    "limitations": {
+      "const": [
+        "groups_and_assumptions_operator_declared",
+        "registration_time_not_verified",
+        "interval_coverage_not_established_for_design",
+        "no_approval_authority"
+      ]
+    },
+    "human_review": {
+      "const": "required"
+    },
+    "merge_authorized": {
+      "const": false
+    },
+    "execution_authorized": {
+      "const": false
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "state": {
+            "const": "measured"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "reason": {
+            "const": null
+          },
+          "interval": {
+            "type": "object"
+          },
+          "effect": {
+            "type": "number"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "interval": {
+            "type": "null"
+          },
+          "test": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "test": {
+            "type": "object"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "test_reason": {
+            "const": null
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "test_reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "reason": {
+            "const": "primary_unavailable"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "effect": {
+            "const": null
+          }
+        }
+      }
+    }
+  ]
+}
