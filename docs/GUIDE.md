@@ -6,6 +6,9 @@ This guide holds the details behind the [README](../README.md): install options,
 the full quickstart result, supported profiles, local records and what each result
 means. It targets `eosa==0.0.5`. Run `eosa capabilities --json` on the executable you
 use to confirm its routes; the package version alone does not identify them.
+When its help lists `--schema-version`, use `eosa capabilities --schema-version v2 --json`
+for the full installed catalog. The default and explicit `v1` selection return the
+compatibility catalog.
 
 ## Install
 
