@@ -234,3 +234,71 @@ def test_result_contract_rejects_empty_claims_and_missing_metrics(
     baseline["decision"] = "supported"
     baseline["decision_reason"] = None
     assert not _result_valid(measured)
+
+
+def test_result_contract_binds_budget_cap_arms_and_final_decision(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main([*_files(tmp_path, canonical_input=True), "--json"]) == 0
+    result: dict[str, Any] = json.loads(capsys.readouterr().out)
+    assert _result_valid(result)
+
+    absent_within = json.loads(json.dumps(result))
+    absent_within["budget"]["comparisons"]["candidate_vs_baseline"] = {
+        "state": "reported_within_cap",
+        "reason": None,
+    }
+    assert not _result_valid(absent_within)
+
+    false_support = json.loads(json.dumps(absent_within))
+    false_support["state"] = "measured"
+    baseline = false_support["comparisons"]["candidate_vs_baseline"]
+    baseline.update(
+        state="measured",
+        reason=None,
+        effect=1,
+        interval_95={"nominal_level": 0.95, "low": 1, "high": 1, "replicates": 64},
+        simultaneous_interval={"nominal_level": 0.95, "low": 1, "high": 1, "replicates": 64},
+        statistical_decision="supported",
+        decision="supported",
+        decision_reason=None,
+    )
+    baseline["counts"].update(complete_cases=2, unavailable_slots=0)
+    assert not _result_valid(false_support)
+
+    cap_with_absent_arms = json.loads(json.dumps(result))
+    cap_with_absent_arms["budget"]["cap"] = {
+        "scope": "per_case_repeat_arm_cumulative_attempts",
+        "duration_ms": 100,
+        "cost_usd": 0,
+    }
+    assert not _result_valid(cap_with_absent_arms)
+
+    absent_with_within_arm = json.loads(json.dumps(result))
+    absent_with_within_arm["budget"]["arms"]["baseline"]["state"] = "reported_within_cap"
+    assert not _result_valid(absent_with_within_arm)
+
+    capped = json.loads(json.dumps(cap_with_absent_arms))
+    for slot in capped["budget"]["slots"]:
+        slot["state"] = "usage_unreported"
+    for arm in ("baseline", "candidate"):
+        capped["budget"]["arms"][arm]["state"] = "usage_unreported"
+        capped["budget"]["arms"][arm]["states"] = {"usage_unreported": 2}
+    capped["budget"]["comparisons"]["candidate_vs_baseline"] = {
+        "state": "withheld",
+        "reason": "usage_unreported",
+    }
+    assert _result_valid(capped)
+
+    capped_with_false_within = json.loads(json.dumps(capped))
+    capped_with_false_within["budget"]["comparisons"]["candidate_vs_baseline"] = {
+        "state": "reported_within_cap",
+        "reason": None,
+    }
+    assert not _result_valid(capped_with_false_within)
+
+    capped_with_false_withheld = json.loads(json.dumps(capped))
+    for arm in ("baseline", "candidate"):
+        capped_with_false_withheld["budget"]["arms"][arm]["state"] = "reported_within_cap"
+        capped_with_false_withheld["budget"]["arms"][arm]["states"] = {"reported_within_cap": 2}
+    assert not _result_valid(capped_with_false_withheld)

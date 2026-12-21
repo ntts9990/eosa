@@ -214,7 +214,889 @@
         "actual_compliance": {
           "const": "not_authenticated"
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "cap": {
+                "const": null
+              }
+            }
+          },
+          "then": {
+            "allOf": [
+              {
+                "properties": {
+                  "slots": {
+                    "items": {
+                      "properties": {
+                        "state": {
+                          "const": "cap_absent"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "arms": {
+                    "properties": {
+                      "baseline": {
+                        "properties": {
+                          "state": {
+                            "const": "cap_absent"
+                          },
+                          "states": {
+                            "type": "object",
+                            "required": [
+                              "cap_absent"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "cap_absent": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "candidate": {
+                        "properties": {
+                          "state": {
+                            "const": "cap_absent"
+                          },
+                          "states": {
+                            "type": "object",
+                            "required": [
+                              "cap_absent"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "cap_absent": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "control": {
+                        "properties": {
+                          "state": {
+                            "const": "cap_absent"
+                          },
+                          "states": {
+                            "type": "object",
+                            "required": [
+                              "cap_absent"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "cap_absent": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "comparisons": {
+                    "properties": {
+                      "candidate_vs_baseline": {
+                        "properties": {
+                          "state": {
+                            "const": "withheld"
+                          },
+                          "reason": {
+                            "const": "cap_absent"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "arms": {
+                      "required": [
+                        "control"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "comparisons": {
+                      "properties": {
+                        "candidate_vs_control": {
+                          "properties": {
+                            "state": {
+                              "const": "withheld"
+                            },
+                            "reason": {
+                              "const": "cap_absent"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "else": {
+                  "properties": {
+                    "comparisons": {
+                      "properties": {
+                        "candidate_vs_control": {
+                          "properties": {
+                            "state": {
+                              "const": "not_planned"
+                            },
+                            "reason": {
+                              "const": "control_not_planned"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "else": {
+            "allOf": [
+              {
+                "properties": {
+                  "slots": {
+                    "items": {
+                      "properties": {
+                        "state": {
+                          "enum": [
+                            "reported_within_cap",
+                            "reported_over_cap",
+                            "usage_unreported"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "arms": {
+                    "properties": {
+                      "baseline": {
+                        "properties": {
+                          "state": {
+                            "enum": [
+                              "reported_within_cap",
+                              "reported_over_cap",
+                              "usage_unreported"
+                            ]
+                          },
+                          "states": {
+                            "type": "object",
+                            "propertyNames": {
+                              "enum": [
+                                "reported_within_cap",
+                                "reported_over_cap",
+                                "usage_unreported"
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      "candidate": {
+                        "properties": {
+                          "state": {
+                            "enum": [
+                              "reported_within_cap",
+                              "reported_over_cap",
+                              "usage_unreported"
+                            ]
+                          },
+                          "states": {
+                            "type": "object",
+                            "propertyNames": {
+                              "enum": [
+                                "reported_within_cap",
+                                "reported_over_cap",
+                                "usage_unreported"
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      "control": {
+                        "properties": {
+                          "state": {
+                            "enum": [
+                              "reported_within_cap",
+                              "reported_over_cap",
+                              "usage_unreported"
+                            ]
+                          },
+                          "states": {
+                            "type": "object",
+                            "propertyNames": {
+                              "enum": [
+                                "reported_within_cap",
+                                "reported_over_cap",
+                                "usage_unreported"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "comparisons": {
+                    "properties": {
+                      "candidate_vs_baseline": {
+                        "properties": {
+                          "state": {
+                            "enum": [
+                              "reported_within_cap",
+                              "withheld"
+                            ]
+                          },
+                          "reason": {
+                            "enum": [
+                              null,
+                              "reported_over_cap",
+                              "usage_unreported"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "arms": {
+                      "required": [
+                        "control"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "comparisons": {
+                      "properties": {
+                        "candidate_vs_control": {
+                          "properties": {
+                            "state": {
+                              "enum": [
+                                "reported_within_cap",
+                                "withheld"
+                              ]
+                            },
+                            "reason": {
+                              "enum": [
+                                null,
+                                "reported_over_cap",
+                                "usage_unreported"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "else": {
+                  "properties": {
+                    "comparisons": {
+                      "properties": {
+                        "candidate_vs_control": {
+                          "properties": {
+                            "state": {
+                              "const": "not_planned"
+                            },
+                            "reason": {
+                              "const": "control_not_planned"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "allOf": [
+              {
+                "properties": {
+                  "arms": {
+                    "properties": {
+                      "baseline": {
+                        "properties": {
+                          "state": {
+                            "const": "reported_within_cap"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "arms": {
+                    "properties": {
+                      "candidate": {
+                        "properties": {
+                          "state": {
+                            "const": "reported_within_cap"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_baseline": {
+                    "properties": {
+                      "state": {
+                        "const": "reported_within_cap"
+                      },
+                      "reason": {
+                        "type": "null"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "arms": {
+                        "properties": {
+                          "baseline": {
+                            "properties": {
+                              "state": {
+                                "const": "reported_over_cap"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "arms": {
+                        "properties": {
+                          "candidate": {
+                            "properties": {
+                              "state": {
+                                "const": "reported_over_cap"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_baseline": {
+                    "properties": {
+                      "state": {
+                        "const": "withheld"
+                      },
+                      "reason": {
+                        "const": "reported_over_cap"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "arms": {
+                        "properties": {
+                          "baseline": {
+                            "properties": {
+                              "state": {
+                                "const": "usage_unreported"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "arms": {
+                        "properties": {
+                          "candidate": {
+                            "properties": {
+                              "state": {
+                                "const": "usage_unreported"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "arms": {
+                          "properties": {
+                            "baseline": {
+                              "properties": {
+                                "state": {
+                                  "const": "reported_over_cap"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "arms": {
+                          "properties": {
+                            "candidate": {
+                              "properties": {
+                                "state": {
+                                  "const": "reported_over_cap"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_baseline": {
+                    "properties": {
+                      "state": {
+                        "const": "withheld"
+                      },
+                      "reason": {
+                        "const": "usage_unreported"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_baseline": {
+                    "properties": {
+                      "state": {
+                        "const": "reported_within_cap"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "allOf": [
+              {
+                "properties": {
+                  "arms": {
+                    "properties": {
+                      "baseline": {
+                        "properties": {
+                          "state": {
+                            "const": "reported_within_cap"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "arms": {
+                    "properties": {
+                      "candidate": {
+                        "properties": {
+                          "state": {
+                            "const": "reported_within_cap"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "allOf": [
+              {
+                "properties": {
+                  "arms": {
+                    "properties": {
+                      "control": {
+                        "properties": {
+                          "state": {
+                            "const": "reported_within_cap"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "arms": {
+                    "properties": {
+                      "candidate": {
+                        "properties": {
+                          "state": {
+                            "const": "reported_within_cap"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "arms": {
+                    "required": [
+                      "control"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_control": {
+                    "properties": {
+                      "state": {
+                        "const": "reported_within_cap"
+                      },
+                      "reason": {
+                        "type": "null"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "arms": {
+                        "properties": {
+                          "control": {
+                            "properties": {
+                              "state": {
+                                "const": "reported_over_cap"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "arms": {
+                        "properties": {
+                          "candidate": {
+                            "properties": {
+                              "state": {
+                                "const": "reported_over_cap"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "properties": {
+                  "arms": {
+                    "required": [
+                      "control"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_control": {
+                    "properties": {
+                      "state": {
+                        "const": "withheld"
+                      },
+                      "reason": {
+                        "const": "reported_over_cap"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "arms": {
+                        "properties": {
+                          "control": {
+                            "properties": {
+                              "state": {
+                                "const": "usage_unreported"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "arms": {
+                        "properties": {
+                          "candidate": {
+                            "properties": {
+                              "state": {
+                                "const": "usage_unreported"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "arms": {
+                          "properties": {
+                            "control": {
+                              "properties": {
+                                "state": {
+                                  "const": "reported_over_cap"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "arms": {
+                          "properties": {
+                            "candidate": {
+                              "properties": {
+                                "state": {
+                                  "const": "reported_over_cap"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "properties": {
+                  "arms": {
+                    "required": [
+                      "control"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_control": {
+                    "properties": {
+                      "state": {
+                        "const": "withheld"
+                      },
+                      "reason": {
+                        "const": "usage_unreported"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_control": {
+                    "properties": {
+                      "state": {
+                        "const": "reported_within_cap"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "allOf": [
+              {
+                "properties": {
+                  "arms": {
+                    "properties": {
+                      "control": {
+                        "properties": {
+                          "state": {
+                            "const": "reported_within_cap"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "arms": {
+                    "properties": {
+                      "candidate": {
+                        "properties": {
+                          "state": {
+                            "const": "reported_within_cap"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "arms": {
+                    "required": [
+                      "control"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
     },
     "unnecessary_action_rate": {
       "$ref": "#/$defs/arm_action_metrics"
@@ -1638,6 +2520,59 @@
             "const": "bonferroni_two_comparisons"
           }
         }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "budget": {
+            "properties": {
+              "cap": {
+                "const": null
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "allOf": [
+          {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_baseline": {
+                    "properties": {
+                      "decision": {
+                        "enum": [
+                          "withheld",
+                          "exploratory"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_control": {
+                    "properties": {
+                      "decision": {
+                        "enum": [
+                          "withheld",
+                          "exploratory"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     }
   ]
