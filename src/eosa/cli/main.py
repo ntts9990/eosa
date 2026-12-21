@@ -867,7 +867,10 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
         "capabilities",
         "List installed command and codec capabilities.",
         capabilities.configure,
-        (profile("default", (), (), ("capabilities.v1",)),),
+        (
+            profile("default", (), (), ("capabilities.v1",)),
+            profile("v2", ("schema_version",), (), ("capabilities.v2",), v2_only=True),
+        ),
         _standalone(capabilities.main),
     ),
 )
