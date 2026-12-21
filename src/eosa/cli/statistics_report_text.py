@@ -304,7 +304,11 @@ def _refusals(synthesis: Document, ledger: Document) -> list[str]:
             lines.append(f"Other goals in the same declaration: {other_goals}.")
     for method in rows_at(synthesis["methods"]):
         if method["values"] is None or method["result_state"] == "not_measured":
-            lines.append(f"{method['rule']}: {NOT_MEASURED}")
+            reason = method["result_reason"]
+            lines.append(
+                f"{method['rule']}: {NOT_MEASURED}"
+                + (f" Reason: {reason}." if reason is not None else "")
+            )
     return lines
 
 

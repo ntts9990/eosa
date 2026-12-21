@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from test_cli_statistics_design import report_from_ledger
 
 from eosa.cli.main import main
 
@@ -220,3 +221,50 @@ def test_invalid_cost_population_rejected(
     path = _write(tmp_path / "input.json", data)
     assert main(["statistics-cost", "--input", path, "--json"]) == ERROR_EXIT
     assert json.loads(capsys.readouterr().err)["reason"] == reason
+
+
+@pytest.mark.parametrize(
+    "touches, elapsed_cap, finding, codes",
+    [
+        (10, None, "harm_established", ["HARM_COST_TIME_ABOVE_LIMIT"]),
+        (1, None, "no_harm_found", []),
+        (10, 100, "harm_established", ["HARM_COST_TIME_ABOVE_LIMIT"]),
+        (1, 100, "undetermined", ["METHOD_NOT_MEASURED"]),
+        (None, None, "undetermined", ["METHOD_NOT_MEASURED"]),
+    ],
+)
+def test_touch_cap_is_evaluated_when_endpoint_outcomes_are_missing(  # noqa: PLR0913
+    touches: int | None,
+    elapsed_cap: int | None,
+    finding: str,
+    codes: list[str],
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    data = _inventory()
+    for row in data["runs"]:
+        missing = _endpoint("missing", None)
+        row.update(completion=missing, acceptance=missing, human_touches=touches)
+    result = _run("statistics-cost", ["--input", _write(tmp_path / "in.json", data)], capsys)
+    assert (result["state"], result["reason"]) == ("not_measured", "all_endpoint_outcomes_missing")
+    source = _declaration()
+    source["counts"].update(complete_cases=0, unavailable_slots=6)
+    ledger = _run("statistics-ledger", [
+        "--declaration", _write(tmp_path / "declaration.json", source),
+        "--result", _write(tmp_path / "result.json", result),
+    ], capsys)
+    policy = _write(tmp_path / "policy.json", {
+        "schema": "statistics_synthesis_policy.v2",
+        "cost_time": {
+            "arm": "candidate", "endpoint": "completion", "clock_scope": "start_to_endpoint",
+            "max_median_elapsed_ms": elapsed_cap, "max_human_touches": 1,
+        },
+    })
+    synthesis, text = report_from_ledger(
+        _write(tmp_path / "ledger.json", ledger), capsys, "--policy", policy
+    )
+    assert (synthesis["goals"][0]["finding"], synthesis["goals"][0]["codes"]) == (finding, codes)
+    assert synthesis["conclusion"] == (
+        "reject" if finding == "harm_established" else "needs_human_review"
+    )
+    assert "Not measured. Reason: all_endpoint_outcomes_missing." in text

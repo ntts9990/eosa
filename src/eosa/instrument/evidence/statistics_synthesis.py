@@ -916,7 +916,8 @@ def _cost_finding(
         return name, "no_method_selected", ["NO_METHOD_SELECTED"]
     if criterion is None:
         return name, "no_criterion", ["NO_HARM_CRITERION"]
-    if method.result_state != "measured" or method.values is None:
+    # A not_measured result lacks endpoint outcomes only. Each cap checks its own interval below.
+    if method.values is None or method.result_state == "descriptive_only":
         return name, "undetermined", ["METHOD_NOT_MEASURED"]
     design, arms = map(_mapping, (method.values["design"], method.values["arms"]))
     if design["clock_scope"] != criterion.clock_scope or criterion.arm not in arms:

@@ -30,6 +30,30 @@ def declaration_document() -> dict[str, Any]:
     }
 
 
+def report_from_ledger(
+    ledger_file: str | Path,
+    capsys: pytest.CaptureFixture[str],
+    *options: str,
+    render_options: tuple[str, ...] = (),
+) -> tuple[dict[str, Any], str]:
+    """Synthesize one ledger, then return that synthesis and its Markdown report."""
+    from eosa.cli.main import main as cli
+
+    ledger = Path(ledger_file)
+    selection = ledger.with_name("report-selection.json")
+    selection.write_text(json.dumps(json.loads(ledger.read_text())["selection"]))
+    command = ["statistics-ledger", "--ledger", str(ledger), *options, "--report-ready", "--json"]
+    assert cli(command) == 0
+    synthesis_text = capsys.readouterr().out
+    synthesis = ledger.with_name("report-synthesis.json")
+    synthesis.write_text(synthesis_text)
+    assert cli([
+        "render-report", "--selection", str(selection), "--synthesis", str(synthesis),
+        "--ledger", str(ledger), "--format", "md", *render_options,
+    ]) == 0
+    return json.loads(synthesis_text), capsys.readouterr().out
+
+
 def test_shape_only_cluster_route_and_unverified_timing(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
