@@ -58,6 +58,7 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
         schema=DECLARATION_SCHEMA,
         location="/declaration",
         maximum=DECLARATION_MAX_BYTES,
+        canonical_line=True,
     )
     partition, partition_sha = decoded_object(
         args.partition, location="/partition", maximum=PARTITION_MAX_BYTES

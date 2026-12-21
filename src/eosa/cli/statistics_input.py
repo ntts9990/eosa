@@ -62,9 +62,11 @@ def decoded_object(
 
 
 def validated_file(
-    path: Path, *, schema: str, location: str, maximum: int
+    path: Path, *, schema: str, location: str, maximum: int, canonical_line: bool = False
 ) -> tuple[dict[str, object], str]:
-    document, identity = decoded_object(path, location=location, maximum=maximum)
+    document, identity = decoded_object(
+        path, location=location, maximum=maximum, canonical_line=canonical_line
+    )
     validate(packaged_validator(schema), document, EvidenceError, "INVALID_INPUT", location)
     return document, identity
 

@@ -15,7 +15,17 @@
     "limitations",
     "external_input_identity_checked",
     "population",
-    "budget"
+    "budget",
+    "policy_digest",
+    "minimum_difference",
+    "nominal_confidence",
+    "simultaneous_method",
+    "resampling_unit",
+    "case_weight",
+    "primary_repeat_index",
+    "unnecessary_action_rate",
+    "opposite_direction_error_rate",
+    "scope"
   ],
   "properties": {
     "schema": {
@@ -41,12 +51,18 @@
     },
     "comparisons": {
       "type": "object",
+      "additionalProperties": false,
       "required": [
         "candidate_vs_baseline",
         "candidate_vs_control"
       ],
-      "additionalProperties": {
-        "type": "object"
+      "properties": {
+        "candidate_vs_baseline": {
+          "$ref": "#/$defs/comparison"
+        },
+        "candidate_vs_control": {
+          "$ref": "#/$defs/comparison"
+        }
       }
     },
     "slot_issues": {
@@ -57,7 +73,24 @@
       }
     },
     "repeat_agreement": {
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "baseline",
+        "candidate",
+        "control"
+      ],
+      "properties": {
+        "baseline": {
+          "$ref": "#/$defs/repeat_metric"
+        },
+        "candidate": {
+          "$ref": "#/$defs/repeat_metric"
+        },
+        "control": {
+          "$ref": "#/$defs/repeat_metric"
+        }
+      }
     },
     "limitations": {
       "type": "array",
@@ -182,6 +215,103 @@
           "const": "not_authenticated"
         }
       }
+    },
+    "unnecessary_action_rate": {
+      "$ref": "#/$defs/arm_action_metrics"
+    },
+    "opposite_direction_error_rate": {
+      "$ref": "#/$defs/arm_action_metrics"
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stage",
+        "split",
+        "generalization"
+      ],
+      "properties": {
+        "stage": {
+          "enum": [
+            "same_batch",
+            "held_in",
+            "held_out"
+          ]
+        },
+        "split": {
+          "enum": [
+            "explore",
+            "confirm"
+          ]
+        },
+        "generalization": {
+          "const": "limited_to_declared_partition"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "stage": {
+                "const": "held_out"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "split": {
+                "const": "confirm"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "stage": {
+                "enum": [
+                  "same_batch",
+                  "held_in"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "split": {
+                "const": "explore"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "policy_digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "minimum_difference": {
+      "type": "number",
+      "minimum": 0,
+      "exclusiveMaximum": 1
+    },
+    "nominal_confidence": {
+      "const": 0.95
+    },
+    "simultaneous_method": {
+      "enum": [
+        "single_comparison",
+        "bonferroni_two_comparisons"
+      ]
+    },
+    "resampling_unit": {
+      "const": "case_group"
+    },
+    "case_weight": {
+      "const": "equal_per_case"
+    },
+    "primary_repeat_index": {
+      "const": 0
     }
   },
   "$defs": {
@@ -358,6 +488,1157 @@
           ]
         }
       }
+    },
+    "interval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "nominal_level",
+        "low",
+        "high",
+        "replicates"
+      ],
+      "properties": {
+        "nominal_level": {
+          "enum": [
+            0.95,
+            0.975
+          ]
+        },
+        "low": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1
+        },
+        "high": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1
+        },
+        "replicates": {
+          "type": "integer",
+          "minimum": 64,
+          "maximum": 10000
+        }
+      }
+    },
+    "comparison_counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "planned_cases",
+        "complete_cases",
+        "unavailable_slots",
+        "clusters",
+        "additional_repeat_slots_excluded"
+      ],
+      "properties": {
+        "planned_cases": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "complete_cases": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unavailable_slots": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "clusters": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "additional_repeat_slots_excluded": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "comparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "reason",
+        "effect",
+        "interval_95",
+        "simultaneous_interval",
+        "decision",
+        "decision_reason",
+        "statistical_decision",
+        "equivalent",
+        "counts",
+        "both_wrong"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "measured",
+            "not_measured",
+            "not_planned"
+          ]
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "effect": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": -1,
+          "maximum": 1
+        },
+        "interval_95": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/interval"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "simultaneous_interval": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/interval"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "decision": {
+          "enum": [
+            "supported",
+            "not_supported",
+            "withheld",
+            "exploratory"
+          ]
+        },
+        "decision_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "statistical_decision": {
+          "enum": [
+            "supported",
+            "not_supported",
+            "withheld"
+          ]
+        },
+        "equivalent": {
+          "const": false
+        },
+        "counts": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/comparison_counts"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "both_wrong": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "measured"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "type": "null"
+              },
+              "effect": {
+                "type": "number",
+                "minimum": -1,
+                "maximum": 1
+              },
+              "interval_95": {
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/interval"
+                  },
+                  {
+                    "properties": {
+                      "nominal_level": {
+                        "const": 0.95
+                      }
+                    }
+                  }
+                ]
+              },
+              "simultaneous_interval": {
+                "$ref": "#/$defs/interval"
+              },
+              "counts": {
+                "$ref": "#/$defs/comparison_counts"
+              },
+              "both_wrong": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "statistical_decision": {
+                "enum": [
+                  "supported",
+                  "not_supported"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "not_measured"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              },
+              "interval_95": {
+                "type": "null"
+              },
+              "simultaneous_interval": {
+                "type": "null"
+              },
+              "decision": {
+                "const": "withheld"
+              },
+              "decision_reason": {
+                "type": "string",
+                "minLength": 1
+              },
+              "statistical_decision": {
+                "const": "withheld"
+              },
+              "counts": {
+                "$ref": "#/$defs/comparison_counts"
+              },
+              "both_wrong": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "not_planned"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "const": "control_not_planned"
+              },
+              "effect": {
+                "type": "null"
+              },
+              "interval_95": {
+                "type": "null"
+              },
+              "simultaneous_interval": {
+                "type": "null"
+              },
+              "decision": {
+                "const": "withheld"
+              },
+              "decision_reason": {
+                "const": "control_not_planned"
+              },
+              "statistical_decision": {
+                "const": "withheld"
+              },
+              "counts": {
+                "type": "null"
+              },
+              "both_wrong": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "decision": {
+                "const": "supported"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "statistical_decision": {
+                "const": "supported"
+              },
+              "decision_reason": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "decision": {
+                "const": "not_supported"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "statistical_decision": {
+                "const": "not_supported"
+              },
+              "decision_reason": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "decision": {
+                "const": "exploratory"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "decision_reason": {
+                "const": "exploratory_split"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "decision": {
+                "const": "withheld"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "decision_reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "action_metric": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "reason",
+        "numerator",
+        "denominator",
+        "missing",
+        "rate"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "measured",
+            "not_measured"
+          ]
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "numerator": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "denominator": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "missing": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rate": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "measured"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "type": "null"
+              },
+              "denominator": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "rate": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "not_measured"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              },
+              "denominator": {
+                "const": 0
+              },
+              "rate": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "arm_action_metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "baseline",
+        "candidate"
+      ],
+      "properties": {
+        "baseline": {
+          "$ref": "#/$defs/action_metric"
+        },
+        "candidate": {
+          "$ref": "#/$defs/action_metric"
+        },
+        "control": {
+          "$ref": "#/$defs/action_metric"
+        }
+      }
+    },
+    "repeat_metric": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "agree",
+        "observed_pairs"
+      ],
+      "properties": {
+        "agree": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "observed_pairs": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
     }
-  }
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "state": {
+            "const": "measured"
+          }
+        }
+      },
+      "then": {
+        "anyOf": [
+          {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_baseline": {
+                    "properties": {
+                      "state": {
+                        "const": "measured"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_control": {
+                    "properties": {
+                      "state": {
+                        "const": "measured"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "state": {
+            "const": "not_measured"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "comparisons": {
+            "properties": {
+              "candidate_vs_baseline": {
+                "properties": {
+                  "state": {
+                    "const": "not_measured"
+                  }
+                }
+              },
+              "candidate_vs_control": {
+                "properties": {
+                  "state": {
+                    "enum": [
+                      "not_measured",
+                      "not_planned"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "budget": {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_baseline": {
+                    "properties": {
+                      "state": {
+                        "enum": [
+                          "withheld",
+                          "not_planned"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "comparisons": {
+            "properties": {
+              "candidate_vs_baseline": {
+                "properties": {
+                  "decision": {
+                    "enum": [
+                      "withheld",
+                      "exploratory"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "comparisons": {
+            "properties": {
+              "candidate_vs_baseline": {
+                "properties": {
+                  "decision": {
+                    "enum": [
+                      "supported",
+                      "not_supported"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "allOf": [
+          {
+            "properties": {
+              "budget": {
+                "properties": {
+                  "comparisons": {
+                    "properties": {
+                      "candidate_vs_baseline": {
+                        "properties": {
+                          "state": {
+                            "const": "reported_within_cap"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "scope": {
+                "properties": {
+                  "split": {
+                    "const": "confirm"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "budget": {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_control": {
+                    "properties": {
+                      "state": {
+                        "enum": [
+                          "withheld",
+                          "not_planned"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "comparisons": {
+            "properties": {
+              "candidate_vs_control": {
+                "properties": {
+                  "decision": {
+                    "enum": [
+                      "withheld",
+                      "exploratory"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "comparisons": {
+            "properties": {
+              "candidate_vs_control": {
+                "properties": {
+                  "decision": {
+                    "enum": [
+                      "supported",
+                      "not_supported"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "allOf": [
+          {
+            "properties": {
+              "budget": {
+                "properties": {
+                  "comparisons": {
+                    "properties": {
+                      "candidate_vs_control": {
+                        "properties": {
+                          "state": {
+                            "const": "reported_within_cap"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "scope": {
+                "properties": {
+                  "split": {
+                    "const": "confirm"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "scope": {
+            "properties": {
+              "split": {
+                "const": "explore"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "comparisons": {
+            "properties": {
+              "candidate_vs_baseline": {
+                "properties": {
+                  "decision": {
+                    "enum": [
+                      "withheld",
+                      "exploratory"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "scope": {
+            "properties": {
+              "split": {
+                "const": "explore"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "comparisons": {
+            "properties": {
+              "candidate_vs_control": {
+                "properties": {
+                  "decision": {
+                    "enum": [
+                      "withheld",
+                      "exploratory"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "simultaneous_method": {
+                "const": "single_comparison"
+              }
+            }
+          },
+          {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_baseline": {
+                    "properties": {
+                      "state": {
+                        "const": "measured"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "comparisons": {
+            "properties": {
+              "candidate_vs_baseline": {
+                "properties": {
+                  "simultaneous_interval": {
+                    "properties": {
+                      "nominal_level": {
+                        "const": 0.95
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "simultaneous_method": {
+                "const": "bonferroni_two_comparisons"
+              }
+            }
+          },
+          {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_baseline": {
+                    "properties": {
+                      "state": {
+                        "const": "measured"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "comparisons": {
+            "properties": {
+              "candidate_vs_baseline": {
+                "properties": {
+                  "simultaneous_interval": {
+                    "properties": {
+                      "nominal_level": {
+                        "const": 0.975
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "scope": {
+                "properties": {
+                  "split": {
+                    "const": "explore"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_baseline": {
+                    "properties": {
+                      "state": {
+                        "const": "measured"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "comparisons": {
+            "properties": {
+              "candidate_vs_baseline": {
+                "properties": {
+                  "decision": {
+                    "const": "exploratory"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "simultaneous_method": {
+                "const": "single_comparison"
+              }
+            }
+          },
+          {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_control": {
+                    "properties": {
+                      "state": {
+                        "const": "measured"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "comparisons": {
+            "properties": {
+              "candidate_vs_control": {
+                "properties": {
+                  "simultaneous_interval": {
+                    "properties": {
+                      "nominal_level": {
+                        "const": 0.95
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "simultaneous_method": {
+                "const": "bonferroni_two_comparisons"
+              }
+            }
+          },
+          {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_control": {
+                    "properties": {
+                      "state": {
+                        "const": "measured"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "comparisons": {
+            "properties": {
+              "candidate_vs_control": {
+                "properties": {
+                  "simultaneous_interval": {
+                    "properties": {
+                      "nominal_level": {
+                        "const": 0.975
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "scope": {
+                "properties": {
+                  "split": {
+                    "const": "explore"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_control": {
+                    "properties": {
+                      "state": {
+                        "const": "measured"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "comparisons": {
+            "properties": {
+              "candidate_vs_control": {
+                "properties": {
+                  "decision": {
+                    "const": "exploratory"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "comparisons": {
+            "properties": {
+              "candidate_vs_control": {
+                "properties": {
+                  "state": {
+                    "const": "not_planned"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "simultaneous_method": {
+            "const": "single_comparison"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "simultaneous_method": {
+            "const": "bonferroni_two_comparisons"
+          }
+        }
+      }
+    }
+  ]
 }

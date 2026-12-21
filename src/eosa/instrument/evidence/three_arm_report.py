@@ -236,6 +236,36 @@ def _budget_result(declaration: dict[str, object], source: ThreeArmProjection) -
     return budget
 
 
+def _resolve_decisions(
+    comparisons: dict[str, dict[str, object]],
+    budget: dict[str, object],
+    source: ThreeArmProjection,
+) -> None:
+    budget_claims = cast(dict[str, dict[str, object]], budget["comparisons"])
+    for name, arms in (
+        ("candidate_vs_baseline", ("baseline", "candidate")),
+        ("candidate_vs_control", ("control", "candidate")),
+    ):
+        comparison = comparisons[name]
+        for issue in ("duplicate_slot", "condition_mismatch", "missing_planned_slot"):
+            if comparison["state"] == "not_measured" and any(
+                source.slot_issues.get(f"{arm}:{issue}", 0) for arm in arms
+            ):
+                comparison["reason"] = issue
+                break
+        comparison["statistical_decision"] = comparison["decision"]
+        if comparison["state"] != "measured":
+            comparison["decision_reason"] = comparison["reason"]
+        elif source.primary.split != "confirm":
+            comparison["decision"] = "exploratory"
+            comparison["decision_reason"] = "exploratory_split"
+        elif budget_claims[name]["state"] != "reported_within_cap":
+            comparison["decision"] = "withheld"
+            comparison["decision_reason"] = budget_claims[name]["reason"]
+        else:
+            comparison["decision_reason"] = None
+
+
 def evaluate_three_arm_v2(  # noqa: C901, PLR0912, PLR0913
     document: object,
     declaration_document: object,
@@ -338,17 +368,7 @@ def evaluate_three_arm_v2(  # noqa: C901, PLR0912, PLR0913
     budget = _budget_result(declaration, source)
     compared = compare_three_arms(groups, policy, source.controls, minimum_difference=minimum)
     comparisons = cast(dict[str, dict[str, object]], compared["comparisons"])
-    for name, arms in (
-        ("candidate_vs_baseline", ("baseline", "candidate")),
-        ("candidate_vs_control", ("control", "candidate")),
-    ):
-        comparison = comparisons[name]
-        for issue in ("duplicate_slot", "condition_mismatch", "missing_planned_slot"):
-            if comparison["state"] == "not_measured" and any(
-                source.slot_issues.get(f"{arm}:{issue}", 0) for arm in arms
-            ):
-                comparison["reason"] = issue
-                break
+    _resolve_decisions(comparisons, budget, source)
     no_change, opposite_direction = _action_rates(
         declaration.get("cases"),
         source.primary_actions,

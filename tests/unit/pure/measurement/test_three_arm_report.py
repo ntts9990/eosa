@@ -98,7 +98,10 @@ def test_v2_report_reuses_cluster_partition_for_two_claims() -> None:
     pairs = cast(dict[str, dict[str, object]], report["comparisons"])
     for name in ("candidate_vs_baseline", "candidate_vs_control"):
         assert pairs[name]["effect"] == 1
-        assert pairs[name]["decision"] == "supported"
+        assert pairs[name]["statistical_decision"] == "supported"
+        assert pairs[name]["decision"] == "withheld"
+        assert pairs[name]["decision_reason"] == "cap_absent"
+        assert pairs[name]["simultaneous_interval"] is not None
         assert pairs[name]["both_wrong"] == 0
     assert report["simultaneous_method"] == "bonferroni_two_comparisons"
     budget = cast(dict[str, object], report["budget"])
@@ -119,6 +122,7 @@ def test_v2_report_reuses_cluster_partition_for_two_claims() -> None:
 
 def test_missing_control_withholds_only_control_claim() -> None:
     bundle = _bundle()
+    _with_budget(bundle)
     del bundle[0]["cases"][0]["repeats"][0]["control"]
     report = _evaluate(bundle)
     pairs = cast(dict[str, dict[str, object]], report["comparisons"])
@@ -188,10 +192,11 @@ def test_held_out_reversal_is_reported_without_explore_generalization() -> None:
         cast(dict[str, dict[str, object]], explore_report["comparisons"])["candidate_vs_control"][
             "decision"
         ]
-        == "supported"
+        == "exploratory"
     )
 
     held_out = _bundle()
+    _with_budget(held_out)
     for case in held_out[0]["cases"]:
         for repeat in case["repeats"]:
             repeat["candidate"]["outcome"]["value"] = 0
@@ -238,6 +243,11 @@ def test_declared_budget_withholds_only_the_exceeded_comparison() -> None:
     exceeded = _evaluate(bundle)
     assert _budget_claim(exceeded, "candidate_vs_baseline")["state"] == "reported_within_cap"
     assert _budget_claim(exceeded, "candidate_vs_control")["reason"] == "reported_over_cap"
+    comparisons = cast(dict[str, dict[str, object]], exceeded["comparisons"])
+    assert comparisons["candidate_vs_baseline"]["decision"] == "supported"
+    assert comparisons["candidate_vs_control"]["decision"] == "withheld"
+    assert comparisons["candidate_vs_control"]["statistical_decision"] == "supported"
+    assert comparisons["candidate_vs_control"]["simultaneous_interval"] is not None
     assert (
         cast(dict[str, dict[str, object]], exceeded["comparisons"])["candidate_vs_control"][
             "effect"
@@ -258,6 +268,9 @@ def test_unreported_candidate_cost_withholds_both_budget_claims() -> None:
     report = _evaluate(bundle)
     assert _budget_claim(report, "candidate_vs_baseline")["reason"] == "usage_unreported"
     assert _budget_claim(report, "candidate_vs_control")["reason"] == "usage_unreported"
+    comparisons = cast(dict[str, dict[str, object]], report["comparisons"])
+    assert comparisons["candidate_vs_baseline"]["decision"] == "withheld"
+    assert comparisons["candidate_vs_control"]["decision"] == "withheld"
 
 
 def test_budget_state_missing_or_contradictory_is_rejected() -> None:
@@ -303,7 +316,8 @@ def test_ten_independent_groups_support_gain_under_reported_cap() -> None:
         bundle[1]["cases"].append(label)
         bundle[1]["planned_slots"].extend(
             {"case_id": case_id, "repeat_id": repeat, "arm": arm}
-            for repeat in (0, 1) for arm in ("baseline", "candidate", "control")
+            for repeat in (0, 1)
+            for arm in ("baseline", "candidate", "control")
         )
         group = {"group_id": f"g{index:02}", "case_ids": [case_id]}
         bundle[2]["clusters"].append(group)

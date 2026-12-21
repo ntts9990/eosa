@@ -180,6 +180,22 @@ def _budget_metadata(data: dict[str, object], attempts: tuple[BudgetAttempt, ...
     return True
 
 
+def _history_consistent(outcome: ArmValue, terminal: str, origin: str, count: int) -> None:
+    if outcome.status == "observed":
+        valid = (terminal, origin) == ("graded_observed", "goppi_verifier_recomputed")
+    elif outcome.reason == "not_started":
+        valid = (terminal, origin, count) == ("not_started", "not_evaluated", 0)
+    elif outcome.status == "missing":
+        valid = (terminal, origin) in (
+            ("graded_missing", "goppi_verifier_recomputed"),
+            ("missing", "not_evaluated"),
+        )
+    else:
+        valid = (terminal, origin) == ("endpoint_failure", "not_evaluated")
+    if not valid:
+        raise ThreeArmInputError("OUTCOME_HISTORY_INCONSISTENT")
+
+
 def _slot(
     value: object, expected_condition: str | None, expected_retries: int | None
 ) -> tuple[str, ArmValue, bool, str | None, tuple[BudgetAttempt, ...], str | None, bool]:
@@ -232,11 +248,12 @@ def _slot(
     retries = _integer(history["max_infra_retries"], 0, MAX_ATTEMPTS, "INVALID_RETRY_LIMIT")
     if expected_retries is not None and retries != expected_retries:
         raise ThreeArmInputError("RETRY_POLICY_MISMATCH")
-    _name(history["terminal_state"], "INVALID_TERMINAL_STATE")
+    terminal = _name(history["terminal_state"], "INVALID_TERMINAL_STATE")
     if reserved != (count > 0) or (outcome.status == "observed" and not reserved):
         raise ThreeArmInputError("RESERVATION_ATTEMPT_MISMATCH")
     if outcome.reason == "not_started" and (reserved or history["terminal_state"] != "not_started"):
         raise ThreeArmInputError("RESERVATION_ATTEMPT_MISMATCH")
+    _history_consistent(outcome, terminal, origin, count)
     attempts = _attempts(data["attempts"], count, retries)
     has_counts = _budget_metadata(data, attempts)
     return (

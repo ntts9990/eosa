@@ -2,14 +2,33 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 from eosa_core.canonical import canonical_bytes
 
+from eosa.cli.evidence import EvidenceError
+from eosa.cli.local_json import validate
 from eosa.cli.statistics_three_arm import main
+from eosa.instrument.ingest.schema import packaged_validator
 
 EXPECTED_BINDING_EXIT = 2
+
+
+def _result_valid(value: dict[str, Any]) -> bool:
+    try:
+        validate(
+            packaged_validator("goppi_eosa.three_arm_comparison.v1"),
+            value,
+            EvidenceError,
+            "INVALID_INPUT",
+            "/result",
+        )
+    except EvidenceError:
+        return False
+    return True
 
 
 def _sha(raw: bytes) -> str:
@@ -68,7 +87,7 @@ def _files(directory: Path, *, canonical_input: bool) -> list[str]:
             "bootstrap_indices": [[0, 1]] * 64,
         },
     }
-    declaration_raw = (json.dumps(declaration, separators=(",", ":")) + "\n").encode()
+    declaration_raw = canonical_bytes(declaration) + b"\n"
     digest = _sha(declaration_raw)
     slot: dict[str, object] = {
         "condition_digest": digest,
@@ -151,3 +170,67 @@ def test_external_input_pin_rejects_rebound_tamper_before_measurement(
     assert main([*args, "--expected-input-sha256", original_sha, "--json"]) == EXPECTED_BINDING_EXIT
     error = json.loads(capsys.readouterr().err)
     assert error["reason"] == "INPUT_IDENTITY_MISMATCH"
+
+
+def test_noncanonical_decimal_cap_is_rejected_before_comparison(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    args = _files(tmp_path, canonical_input=True)
+    path = Path(args[3])
+    declaration = json.loads(path.read_bytes())
+    declaration["budget_cap"] = {
+        "scope": "per_case_repeat_arm_cumulative_attempts",
+        "duration_ms": 100,
+        "cost_usd": 0.3,
+    }
+    canonical = canonical_bytes(declaration) + b"\n"
+    assert b'"cost_usd":0.3' in canonical
+    path.write_bytes(canonical.replace(b'"cost_usd":0.3', b'"cost_usd":0.29999999999999999'))
+    assert main([*args, "--json"]) == EXPECTED_BINDING_EXIT
+    error = json.loads(capsys.readouterr().err)
+    assert error["reason"] == "NONCANONICAL_JSON_INPUT"
+    assert error["location"] == "/declaration"
+
+
+def test_result_contract_rejects_empty_claims_and_missing_metrics(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main([*_files(tmp_path, canonical_input=True), "--json"]) == 0
+    result: dict[str, Any] = json.loads(capsys.readouterr().out)
+    assert _result_valid(result)
+    mutations: tuple[Callable[[dict[str, Any]], object], ...] = (
+        lambda row: row["comparisons"].update(candidate_vs_baseline={}),
+        lambda row: row.pop("unnecessary_action_rate"),
+        lambda row: row.pop("scope"),
+        lambda row: row["unnecessary_action_rate"]["baseline"].update(rate=2),
+        lambda row: row["scope"].update(stage="held_out", split="explore"),
+        lambda row: row["comparisons"]["candidate_vs_baseline"].update(
+            state="not_measured", reason=None
+        ),
+        lambda row: row["comparisons"]["candidate_vs_baseline"].update(
+            state="measured", decision="supported", interval_95=None
+        ),
+    )
+    for mutation in mutations:
+        changed = json.loads(json.dumps(result))
+        mutation(changed)
+        assert not _result_valid(changed)
+
+    measured = json.loads(json.dumps(result))
+    measured["state"] = "measured"
+    baseline = measured["comparisons"]["candidate_vs_baseline"]
+    baseline.update(
+        state="measured",
+        reason=None,
+        effect=1,
+        interval_95={"nominal_level": 0.95, "low": 1, "high": 1, "replicates": 64},
+        simultaneous_interval={"nominal_level": 0.95, "low": 1, "high": 1, "replicates": 64},
+        statistical_decision="supported",
+        decision="withheld",
+        decision_reason="cap_absent",
+    )
+    baseline["counts"].update(complete_cases=2, unavailable_slots=0)
+    assert _result_valid(measured)
+    baseline["decision"] = "supported"
+    baseline["decision_reason"] = None
+    assert not _result_valid(measured)

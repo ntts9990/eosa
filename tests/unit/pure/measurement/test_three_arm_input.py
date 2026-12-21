@@ -144,3 +144,34 @@ def test_slot_history_source_and_limit_are_checked() -> None:
     oversized["cases"] = [oversized["cases"][0]] * (MAX_CASES + 1)  # type: ignore[index]
     with pytest.raises(ThreeArmInputError, match="CASE_LIMIT_EXCEEDED"):
         parse_three_arm_input(oversized, _plan(), expected_digest=DIGEST)
+
+
+def test_not_started_history_cannot_supply_success() -> None:
+    data = input_document()
+    slot = data["cases"][0]["repeats"][0]["candidate"]  # type: ignore[index]
+    slot["history"]["terminal_state"] = "not_started"
+    slot["history"]["outcome_origin"] = "not_evaluated"
+    slot["outcome_origin"] = "not_evaluated"
+    with pytest.raises(ThreeArmInputError, match="OUTCOME_HISTORY_INCONSISTENT"):
+        parse_three_arm_input(data, _plan(), expected_digest=DIGEST)
+
+
+def test_observed_and_missing_history_origin_combinations_are_checked() -> None:
+    observed = input_document()
+    slot = observed["cases"][0]["repeats"][0]["candidate"]  # type: ignore[index]
+    slot["history"]["outcome_origin"] = "not_evaluated"
+    slot["outcome_origin"] = "not_evaluated"
+    with pytest.raises(ThreeArmInputError, match="OUTCOME_HISTORY_INCONSISTENT"):
+        parse_three_arm_input(observed, _plan(), expected_digest=DIGEST)
+
+    missing = input_document()
+    slot = missing["cases"][0]["repeats"][0]["candidate"]  # type: ignore[index]
+    slot["outcome"] = {"status": "missing", "reason": "not_started"}
+    slot["history"]["reserved"] = False
+    slot["history"]["reservation_count"] = 0
+    slot["history"]["terminal_state"] = "not_started"
+    slot["attempts"] = []
+    slot["history"]["outcome_origin"] = "goppi_verifier_recomputed"
+    slot["outcome_origin"] = "goppi_verifier_recomputed"
+    with pytest.raises(ThreeArmInputError, match="OUTCOME_HISTORY_INCONSISTENT"):
+        parse_three_arm_input(missing, _plan(), expected_digest=DIGEST)
