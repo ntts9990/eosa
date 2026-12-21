@@ -59,6 +59,44 @@
     "schema": {
       "const": "statistics_synthesis.v2"
     },
+    "report_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ledgers", "pair_binary", "content_digest"],
+      "properties": {
+        "content_digest": {"$ref": "#/$defs/digest"},
+        "ledgers": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["ledger_identity", "declaration_identity", "declaration_digest",
+                         "input_identity", "selection_digest"],
+            "properties": {
+              "ledger_identity": {"$ref": "#/$defs/digest"},
+              "declaration_identity": {"$ref": "#/$defs/digest"},
+              "declaration_digest": {"$ref": "#/$defs/digest"},
+              "input_identity": {
+                "oneOf": [{"type": "null"}, {"$ref": "#/$defs/digest"}]
+              },
+              "selection_digest": {"$ref": "#/$defs/digest"}
+            }
+          }
+        },
+        "pair_binary": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["identity", "input_digest", "policy_digest"],
+          "properties": {
+            "identity": {"$ref": "#/$defs/digest"},
+            "input_digest": {"$ref": "#/$defs/digest"},
+            "policy_digest": {"$ref": "#/$defs/digest"}
+          }
+        }
+      }
+    },
     "ledger": {
       "type": "object",
       "additionalProperties": false,

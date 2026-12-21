@@ -2137,6 +2137,39 @@ def _statistics_common_pilot(cli: Path, work: Path) -> None:
         )
 
 
+def _statistics_report_pilot(cli: Path, work: Path) -> None:
+    """Run selection, synthesis, and both render formats from installed wheels."""
+    fixture = wheel.ROOT / "fixtures/examples/statistics"
+    declaration = str(fixture / "report-declaration.json")
+    selection = work / "report-selection.json"
+    _cli_json(cli, ["statistics-select", "--input", declaration], selection, work)
+    ledger = work / "report-ledger.json"
+    _cli_json(cli, ["statistics-ledger", "--declaration", declaration], ledger, work)
+    synthesis = work / "report-synthesis.json"
+    report = _cli_json(
+        cli, ["statistics-ledger", "--ledger", str(ledger), "--report-ready",
+              "--policy", str(fixture / "report-synthesis-policy.json")], synthesis, work,
+    )
+    wheel.require("report_binding" in report, "installed synthesis did not bind report inputs")
+    base = [str(cli), "render-report", "--selection", str(selection), "--synthesis",
+            str(synthesis), "--ledger", str(ledger), "--format"]
+    for fmt in ("md", "html"):
+        result = wheel.command([*base, fmt], work)
+        wheel.require(
+            result.returncode == 0 and not result.stderr and "INSUFFICIENT_CASES" in result.stdout
+            and ("<!doctype html>" in result.stdout) == (fmt == "html")
+            and "merge_authorized: false" in result.stdout and str(work) not in result.stdout,
+            f"installed statistics report failed its {fmt} projection",
+        )
+    ledger.write_bytes(ledger.read_bytes() + b"\n")
+    error = wheel.command([*base, "md"], work)
+    wheel.require(
+        error.returncode == EVIDENCE_ERROR_EXIT and not error.stdout
+        and "INPUT_BINDING_MISMATCH" in error.stderr and str(work) not in error.stderr,
+        "installed statistics report did not refuse changed ledger file bytes",
+    )
+
+
 def _bound_deepeval_record_pilot(
     cli: Path, work: Path, capabilities: dict[str, object], *, source_fixture: Path
 ) -> None:
@@ -5081,6 +5114,7 @@ def _smoke(dist: Path) -> None:
         _pin_cli_pilot(cli, work)
         _evidence_pilots(cli, fixtures, work)
         _statistics_common_pilot(cli, work)
+        _statistics_report_pilot(cli, work)
         _record_pilots(cli, fixtures, work)
         _deepeval_pilot(cli, work)
         _deepeval_flaky_fields_pilot(cli, work)

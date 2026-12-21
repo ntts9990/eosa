@@ -123,6 +123,19 @@ def test_cost_endpoint_harm_is_bound_to_arm_clock_and_strict_limit(
     synthesis = _run("statistics-ledger", options, capsys)
     assert synthesis["conclusion"] == "reject"
     assert synthesis["reasons"] == ["HARM_COST_TIME_ABOVE_LIMIT"]
+    selection_path = _write(tmp_path / "selection.json", selection)
+    sealed = _run("statistics-ledger", [*options, "--report-ready"], capsys)
+    synthesis_path = _write(tmp_path / "synthesis.json", sealed)
+    assert main([
+        "render-report", "--selection", selection_path, "--synthesis", synthesis_path,
+        "--ledger", ledger_path, "--format", "md",
+    ]) == 0
+    text = capsys.readouterr().out
+    assert "Declared complete cases: 6" in text and "Declared complete pairs" not in text
+    assert "Declared repetitions: 1" in text
+    assert "candidate start to completion: reached-only median 20 ms" in text
+    assert "candidate start to acceptance: reached-only median 30 ms" in text
+    assert "start_to_endpoint" not in text
     changed = _declaration()
     changed["measurement"]["clock_scope"] = "different_origin"
     _write(tmp_path / "declaration.json", changed)

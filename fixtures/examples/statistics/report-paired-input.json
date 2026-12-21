@@ -1,0 +1,75 @@
+{
+  "additional_repeat_slots_excluded": 12,
+  "cases": [
+    {
+      "baseline": {
+        "status": "observed",
+        "value": 0
+      },
+      "candidate": {
+        "status": "observed",
+        "value": 0
+      },
+      "case_id": "case-01"
+    },
+    {
+      "baseline": {
+        "status": "observed",
+        "value": 0
+      },
+      "candidate": {
+        "status": "observed",
+        "value": 0
+      },
+      "case_id": "case-02"
+    },
+    {
+      "baseline": {
+        "status": "observed",
+        "value": 0
+      },
+      "candidate": {
+        "status": "observed",
+        "value": 0
+      },
+      "case_id": "case-03"
+    },
+    {
+      "baseline": {
+        "status": "observed",
+        "value": 0
+      },
+      "candidate": {
+        "status": "observed",
+        "value": 0
+      },
+      "case_id": "case-04"
+    },
+    {
+      "baseline": {
+        "status": "observed",
+        "value": 0
+      },
+      "candidate": {
+        "status": "observed",
+        "value": 1
+      },
+      "case_id": "case-05"
+    },
+    {
+      "baseline": {
+        "status": "observed",
+        "value": 0
+      },
+      "candidate": {
+        "status": "observed",
+        "value": 1
+      },
+      "case_id": "case-06"
+    }
+  ],
+  "primary_repeat_index": 0,
+  "schema": "goppi_eosa.paired_binary_common_input.v1",
+  "split": "explore",
+  "stage": "held_in"
+}

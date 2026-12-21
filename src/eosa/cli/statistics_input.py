@@ -9,6 +9,8 @@ from typing import cast
 from eosa._json import DecodeError, decode_json
 from eosa.cli.evidence import EvidenceError
 from eosa.cli.local_json import read_source, validate
+from eosa.instrument.evidence.paired_binary import OUTPUT_MAX_BYTES
+from eosa.instrument.evidence.statistics_report_binding import Artifact
 from eosa.instrument.evidence.statistics_selection import (
     COST_INPUT_SCHEMA,
     INPUT_SCHEMA_V2,
@@ -56,6 +58,17 @@ def validated_file(
     document, identity = decoded_object(path, location=location, maximum=maximum)
     validate(packaged_validator(schema), document, EvidenceError, "INVALID_INPUT", location)
     return document, identity
+
+
+def read_report_pair(path: Path | None) -> Artifact | None:
+    """Read optional paired accounting and bind the selected file bytes."""
+    if path is None:
+        return None
+    document, identity = validated_file(
+        path, schema="paired_binary_evidence.v1", location="/pair_binary",
+        maximum=OUTPUT_MAX_BYTES,
+    )
+    return Artifact(document, identity)
 
 
 def read_declaration(path: Path, *, location: str = "/input") -> tuple[dict[str, object], str]:

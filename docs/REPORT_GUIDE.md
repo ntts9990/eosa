@@ -162,3 +162,56 @@ digest는 읽은 바이트의 식별자다. 생산자 인증이나 실행의 진
 | 거부의 현재값, 기준, 다음 행동 및 다른 목표 | 8, 11 |
 | 해석 범위와 사람의 판단 권한 | 9, 10, 11 |
 | 출처 구분, 근거 식별자, 집계 방식 및 용어 | 12 |
+
+## 합성 견본 렌더링
+
+보고서 렌더러는 저장된 종합 결과의 판정과 권한을 표시한다. 다음 견본은
+사례 6개에 두 판과 반복 2회를 선언한다. 짝 분석에는 사례별 주 결과만
+사용한다. 판 비교와 위반 목표는 방법을 고를 수 있고, 반복 일관성은
+계획 사례 수 기준에서 거부된다.
+
+저장소 루트에서 Python 3.12와 uv로 실행한다.
+
+~~~sh
+uv sync --frozen
+sample=fixtures/examples/statistics
+work=$(mktemp -d)
+uv run --frozen eosa statistics-select --input "$sample/report-declaration.json" --json > "$work/selection.json"
+uv run --frozen eosa statistics-paired --input "$sample/report-paired-input.json" \
+  --make-policy --seed-from-declaration "$sample/report-declaration.json" \
+  --independent-units --sign-flip-invariance --fixed-sample --pre-outcome-uniform-sampling \
+  --json > "$work/paired-policy.json"
+uv run --frozen eosa statistics-paired --input "$sample/report-paired-input.json" \
+  --policy "$work/paired-policy.json" --json > "$work/paired.json"
+uv run --frozen eosa statistics-bounds --input "$sample/report-paired-input.json" \
+  --json > "$work/bounds.json"
+uv run --frozen eosa statistics-rare --input "$sample/report-paired-input.json" \
+  --policy "$sample/rare-violation-policy.json" --json > "$work/rare.json"
+uv run --frozen eosa statistics-ledger --declaration "$sample/report-declaration.json" \
+  --result "$work/paired.json" --result "$work/bounds.json" --result "$work/rare.json" \
+  --json > "$work/ledger.json"
+uv run --frozen eosa statistics-ledger --ledger "$work/ledger.json" \
+  --policy "$sample/report-synthesis-policy.json" --report-ready --json > "$work/synthesis.json"
+uv run --frozen eosa render-report --selection "$work/selection.json" \
+  --synthesis "$work/synthesis.json" --ledger "$work/ledger.json" --format html > "$work/report.html"
+~~~
+
+- Markdown을 쓰려면 `--format md`를 고른다. 같은 파일과 형식의 출력은 매번 같다.
+- 여러 원장을 쓰면 종합 때 지정한 선택 순서로 `--ledger`를 반복한다.
+  `--selection`에는 종합의 주 선택이 사용한 선택 결과를 전달한다.
+- 독립 `pair-binary`의 흐름도 수치를 추가하려면 `--report-ready`에
+  `--pair-binary FILE`을 함께 전달하고 렌더링할 때도 같은 파일을
+  전달한다. 두 출처의 주 모집단과 제공된 주 전이 집계를 대조한다.
+  사례 식별자의 일대일 대응까지 확인할 근거는 이 결과들에 없다.
+- 공유 모드는 기본값이다. 이름표를 표시하려면 `--local --labels FILE`를
+  명시하고, JSON 객체에서 `sha256:<64 hex>` 형식의 digest를 이름에 연결한다.
+- 신뢰할 수 있는 곳에서 별도로 보관한 종합 파일 digest가 있으면
+  `--synthesis-sha256 sha256:<64 hex>`으로 고정한다. 이전 방식으로 생성한 종합에는 이 값이
+  필요하며, 별도 짝 결과를 연결하려면 `--report-ready`로 새로 생성한다.
+
+필수 입력의 스키마와 원장의 선택·선언·결정표·결과 연결을 검사한다. 종합에
+들어 있는 원장 바이트 digest와 선택·선언의 내용 digest를 모두 대조한다.
+원장이 기록한 원본 선언과 결과의 파일 digest는 그 파일들이 제공된 시점의
+식별자이며, 렌더러는 포함된 내용과 종합의 연결을 확인한다. 자체 digest는
+편집을 검출한다. 전체 묶음의 출처나 생성 시점을 검증해야 하면 독립적으로
+보관한 digest 및 생산자 기록을 함께 확인한다.

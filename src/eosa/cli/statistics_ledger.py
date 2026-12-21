@@ -9,7 +9,12 @@ from typing import cast
 from eosa.cli.evidence import EvidenceError, OutputSchemas, ReportOutput, run_cli, usage_error
 from eosa.cli.local_json import validate
 from eosa.cli.project_checklist import read_checklist
-from eosa.cli.statistics_input import common_input_error, decoded_object, read_declaration
+from eosa.cli.statistics_input import (
+    common_input_error,
+    decoded_object,
+    read_declaration,
+    read_report_pair,
+)
 from eosa.cli.statistics_summary import configure_output, render_ledger
 from eosa.instrument.evidence.case_repeat_reliability import (
     INPUT_SCHEMA as CASE_REPEAT_INPUT_SCHEMA,
@@ -22,6 +27,7 @@ from eosa.instrument.evidence.case_repeat_reliability import (
     evaluate_case_repeat,
 )
 from eosa.instrument.evidence.checklist_table import ChecklistError, checklist_binding
+from eosa.instrument.evidence.statistics_report_binding import Artifact, bind_report
 from eosa.instrument.evidence.statistics_selection import (
     COST_INPUT_SCHEMA,
     COST_SELECTION_SCHEMA,
@@ -80,6 +86,10 @@ def configure(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--checklist", type=Path, metavar="FILE", help=(
         "Bind or recheck a paired checklist table with a versioned statistics ledger."
     ))
+    parser.add_argument("--report-ready", action="store_true",
+                        help="Bind the synthesis and selected artifacts for render-report.")
+    parser.add_argument("--pair-binary", type=Path, metavar="FILE",
+                        help="Commit separate paired accounting with --report-ready.")
     configure_output(parser)
 
 
@@ -136,8 +146,9 @@ def _assemble(args: argparse.Namespace) -> dict[str, object]:
         raise _ledger_error(exc, "/result") from exc
 
 
-def _checked_ledger(
+def checked_ledger(
     path: Path, location: str, checklist: dict[str, object] | None,
+    *, require_checklist: bool = True,
 ) -> tuple[dict[str, object], str]:
     ledger, identity = decoded_object(path, location=location, maximum=LEDGER_MAX_BYTES)
     delivered_schema = ledger.get("schema")
@@ -146,9 +157,11 @@ def _checked_ledger(
     )
     schema = cast(str, delivered_schema) if delivered_schema in known_schemas else LEDGER_SCHEMA
     validate(packaged_validator(schema), ledger, EvidenceError, "INVALID_INPUT", location)
-    if schema == CHECKLIST_LEDGER_SCHEMA and checklist is None:
+    if schema == CHECKLIST_LEDGER_SCHEMA and checklist is None and require_checklist:
         raise common_input_error("CHECKLIST_REQUIRED_FOR_LEDGER_REPLAY", "/checklist")
-    if checklist != ledger.get("checklist_binding"):
+    if (require_checklist or checklist is not None) and (
+        checklist != ledger.get("checklist_binding")
+    ):
         raise common_input_error(
             "CHECKLIST_LEDGER_IDENTITY_MISMATCH", "/checklist", code="INPUT_BINDING_MISMATCH",
         )
@@ -198,7 +211,7 @@ def _synthesis(args: argparse.Namespace) -> dict[str, object]:
         raise usage_error()
     checklist = _checklist(cast(Path | None, args.checklist))
     ledgers = [
-        _checked_ledger(path, "/ledger" if len(paths) == 1 else f"/ledger/{index}", checklist)
+        checked_ledger(path, "/ledger" if len(paths) == 1 else f"/ledger/{index}", checklist)
         for index, path in enumerate(paths)
     ]
     policy = None
@@ -215,7 +228,11 @@ def _synthesis(args: argparse.Namespace) -> dict[str, object]:
         except StatisticsLedgerError as exc:
             raise _ledger_error(exc, "/policy") from exc
     try:
-        return synthesize_choices(ledgers, policy)
+        result = synthesize_choices(ledgers, policy)
+        if not args.report_ready:
+            return result
+        pair = read_report_pair(cast(Path | None, args.pair_binary))
+        return bind_report(result, [Artifact(*item) for item in ledgers], pair)
     except StatisticsLedgerError as exc:
         raise _ledger_error(exc, "/ledger") from exc
 
@@ -241,6 +258,9 @@ def _case_repeat(args: argparse.Namespace) -> dict[str, object]:
 
 
 def produce(args: argparse.Namespace) -> dict[str, object]:
+    if ((args.report_ready or args.pair_binary is not None) and args.ledger is None
+            or args.pair_binary is not None and not args.report_ready):
+        raise usage_error()
     if args.declaration is not None:
         return _assemble(args)
     if args.case_repeat is not None:

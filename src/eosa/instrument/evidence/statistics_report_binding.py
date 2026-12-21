@@ -1,0 +1,215 @@
+"""Check identities used by a statistics report without applying verdict rules."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from typing import cast
+
+from eosa_core.canonical import content_digest
+
+from eosa.instrument.evidence.statistics_synthesis import (
+    CHECKLIST_LEDGER_SCHEMA,
+    COST_LEDGER_SCHEMA,
+    COST_SYNTHESIS_SCHEMA,
+    DESIGN_LEDGER_SCHEMA,
+    PAIRED_RULE,
+    SYNTHESIS_SCHEMA,
+    SYNTHESIS_SCHEMA_V2,
+    StatisticsLedgerError,
+)
+
+type Document = Mapping[str, object]
+
+PAIR_ARM_COUNT = 2
+
+
+@dataclass(frozen=True, slots=True)
+class Artifact:
+    """A schema-checked document and the digest of its selected file bytes."""
+
+    document: Document
+    identity: str
+
+
+def object_at(value: object) -> Document:
+    return cast(Document, value)
+
+
+def rows_at(value: object) -> Sequence[Document]:
+    return cast(Sequence[Document], value)
+
+
+def require(condition: bool, code: str) -> None:
+    if not condition:
+        raise StatisticsLedgerError(code, binding=True)
+
+
+def _ledger_references(ledgers: Sequence[Artifact]) -> list[dict[str, object]]:
+    return [
+        {
+            "ledger_identity": ledger.identity,
+            "declaration_identity": object_at(ledger.document["declaration"])["identity"],
+            "declaration_digest": content_digest(
+                object_at(ledger.document["declaration"])["document"]
+            ),
+            "input_identity": ledger.document["input_identity"],
+            "selection_digest": content_digest(ledger.document["selection"]),
+        }
+        for ledger in ledgers
+    ]
+
+
+def primary_index(synthesis: Document, ledgers: Sequence[Artifact]) -> int:
+    """Check the exact choice, declaration, input and decision-table references."""
+    multiverse = synthesis["multiverse"]
+    primary = object_at(synthesis["ledger"])
+    if multiverse is None:
+        require(len(ledgers) == 1, "REPORT_LEDGER_COUNT_MISMATCH")
+        index = 0
+    else:
+        require(synthesis["policy"] is not None, "REPORT_LEDGER_CHOICE_MISMATCH")
+        block = object_at(multiverse)
+        choices = rows_at(block["choices"])
+        require(len(choices) == len(ledgers), "REPORT_LEDGER_COUNT_MISMATCH")
+        for choice, ledger in zip(choices, ledgers, strict=True):
+            require(
+                choice["ledger_identity"] == ledger.identity
+                and choice["input_identity"] == ledger.document["input_identity"]
+                and choice["declaration_identity"]
+                == object_at(ledger.document["declaration"])["identity"],
+                "REPORT_LEDGER_CHOICE_MISMATCH",
+            )
+        policy = object_at(synthesis["policy"])
+        require(policy.get("multiverse") is not None, "REPORT_LEDGER_CHOICE_MISMATCH")
+        policy_choices = object_at(policy["multiverse"])
+        names = [choice["choice"] for choice in choices]
+        require(
+            names == policy_choices["choices"]
+            and len(set(names)) == len(names)
+            and block["primary"] == policy_choices["primary"]
+            and block["primary"] in names,
+            "REPORT_LEDGER_CHOICE_MISMATCH",
+        )
+        index = names.index(block["primary"])
+    selected = ledgers[index]
+    expected_schema = {
+        COST_LEDGER_SCHEMA: COST_SYNTHESIS_SCHEMA,
+        DESIGN_LEDGER_SCHEMA: SYNTHESIS_SCHEMA_V2,
+        CHECKLIST_LEDGER_SCHEMA: SYNTHESIS_SCHEMA_V2,
+    }.get(cast(str, selected.document["schema"]), SYNTHESIS_SCHEMA)
+    require(
+        primary["identity"] == selected.identity
+        and primary["input_identity"] == selected.document["input_identity"]
+        and synthesis["schema"] == expected_schema,
+        "REPORT_PRIMARY_LEDGER_MISMATCH",
+    )
+    require(
+        all(
+            synthesis["decision_table"] == object_at(item.document["selection"])["decision_table"]
+            for item in ledgers
+        ),
+        "REPORT_DECISION_TABLE_MISMATCH",
+    )
+    return index
+
+
+def _pair_reference(pair: Artifact | None, ledger: Artifact) -> dict[str, object] | None:
+    if pair is None:
+        return None
+    declared = object_at(object_at(ledger.document["declaration"])["document"])
+    counts = object_at(declared["counts"])
+    structure = object_at(declared["structure"])
+    accounting = object_at(pair.document["accounting"])
+    transitions = accounting.get("primary_transitions")
+    require(
+        pair.document["schema"] == "paired_binary_evidence.v1"
+        and object_at(declared["measurement"])["kind"] == "binary"
+        and structure["pairing"] == "paired_by_case"
+        and structure["arms"] == PAIR_ARM_COUNT
+        and structure["planned_inventory"] is True
+        and accounting["primary_case_count"] is not None
+        and accounting["primary_case_count"] == counts.get("planned_cases")
+        and object_at(accounting["primary_repeat_zero"])["planned"] is not None
+        and transitions is not None
+        and object_at(transitions)["complete_pair_count"] == counts.get("complete_cases"),
+        "REPORT_PAIR_POPULATION_MISMATCH",
+    )
+    primary_slots = object_at(accounting["primary_repeat_zero"])
+    planned, observed_one, observed_zero = (
+        cast(int, primary_slots[key]) for key in ("planned", "observed_one", "observed_zero")
+    )
+    require(
+        planned == PAIR_ARM_COUNT * cast(int, counts["planned_cases"])
+        and planned - observed_one - observed_zero == counts.get("unavailable_slots"),
+        "REPORT_PAIR_POPULATION_MISMATCH",
+    )
+    _check_primary_transitions(ledger.document, object_at(transitions))
+    return {
+        "identity": pair.identity,
+        "input_digest": pair.document["input_digest"],
+        "policy_digest": pair.document["policy_digest"],
+    }
+
+
+def _check_primary_transitions(ledger: Document, transitions: Document) -> None:
+    for entry in rows_at(ledger["entries"]):
+        if entry["rule"] == PAIRED_RULE and entry["state"] == "recorded":
+            result = object_at(object_at(entry["result"])["result"])
+            measured = object_at(result["transitions"])
+            names = ("fail_fail", "fail_pass", "pass_fail", "pass_pass")
+            standalone = ("zero_to_zero", "zero_to_one", "one_to_zero", "one_to_one")
+            require(
+                all(
+                    measured[left] == transitions[right]
+                    for left, right in zip(names, standalone, strict=True)
+                ),
+                "REPORT_PAIR_TRANSITIONS_MISMATCH",
+            )
+
+
+def bind_report(
+    synthesis: Document, ledgers: Sequence[Artifact], pair: Artifact | None
+) -> dict[str, object]:
+    """Commit the projected synthesis and selected input references at generation."""
+    main = ledgers[primary_index(synthesis, ledgers)]
+    binding = {
+        "ledgers": _ledger_references(ledgers),
+        "pair_binary": _pair_reference(pair, main),
+    }
+    payload = dict(synthesis) | {"report_binding": binding}
+    return dict(synthesis) | {
+        "report_binding": binding | {"content_digest": content_digest(payload)}
+    }
+
+
+def verify_report(
+    synthesis: Document,
+    ledgers: Sequence[Artifact],
+    selection: Document,
+    pair: Artifact | None,
+    *,
+    pinned: bool,
+) -> int:
+    """Verify a projection commitment and joins. The recorded findings stay opaque."""
+    index = primary_index(synthesis, ledgers)
+    main = ledgers[index]
+    require(selection == main.document["selection"], "REPORT_SELECTION_MISMATCH")
+    seal = synthesis.get("report_binding")
+    if seal is None:
+        require(pinned and pair is None, "REPORT_SYNTHESIS_BINDING_REQUIRED")
+        return index
+    binding = object_at(seal)
+    bare = {key: value for key, value in binding.items() if key != "content_digest"}
+    payload = dict(synthesis) | {"report_binding": bare}
+    require(
+        content_digest(payload) == binding["content_digest"],
+        "REPORT_SYNTHESIS_DIGEST_MISMATCH",
+    )
+    require(binding["ledgers"] == _ledger_references(ledgers), "REPORT_LEDGER_DIGEST_MISMATCH")
+    if pair is not None:
+        require(
+            binding["pair_binary"] == _pair_reference(pair, main),
+            "REPORT_PAIR_IDENTITY_MISMATCH",
+        )
+    return index

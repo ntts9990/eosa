@@ -51,6 +51,7 @@ from eosa.cli import (
     statistics_ledger,
     statistics_paired,
     statistics_rare,
+    statistics_report,
     statistics_select,
 )
 from eosa.cli.capabilities import CommandDescriptor, Handler, profile
@@ -924,8 +925,33 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 ("statistics_ledger.v4", "statistics_synthesis_policy.v2"),
                 ("statistics_synthesis.v3",), v2_only=True,
             ),
+            profile(
+                "report-ready-synthesis",
+                ("ledger", "report_ready"),
+                ("statistics_ledger.v1", "statistics_ledger.v2", "statistics_ledger.v3",
+                 "statistics_ledger.v4", "statistics_ledger.v5", "paired_binary_evidence.v1"),
+                statistics_report.SYNTHESIS_SCHEMAS,
+                v2_only=True,
+            ),
         ),
         _standalone(statistics_ledger.main),
+    ),
+    CommandDescriptor(
+        "render-report",
+        "Render a verified statistics projection in Markdown or HTML.",
+        statistics_report.configure,
+        (
+            profile(
+                "statistics-report",
+                ("selection", "synthesis", "ledger", "format"),
+                (*statistics_report.SELECTION_SCHEMAS, *statistics_report.SYNTHESIS_SCHEMAS,
+                 "statistics_ledger.v1", "statistics_ledger.v2", "statistics_ledger.v3",
+                 "statistics_ledger.v4", "statistics_ledger.v5", "paired_binary_evidence.v1"),
+                (),
+            ),
+        ),
+        _standalone(statistics_report.main),
+        v2_only=True,
     ),
     CommandDescriptor(
         "review-pair",
