@@ -52,6 +52,7 @@ from eosa.cli import (
     statistics_paired,
     statistics_rare,
     statistics_select,
+    statistics_three_arm,
 )
 from eosa.cli.capabilities import CommandDescriptor, Handler, profile
 from eosa.cli.evidence import EvidenceArgumentParser, EvidenceError, emit_error
@@ -703,6 +704,26 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
             ),
         ),
         _standalone(statistics_paired.main),
+    ),
+    CommandDescriptor(
+        "statistics-three-arm",
+        "Compare preregistered candidate outcomes with baseline and a control.",
+        statistics_three_arm.configure,
+        (
+            profile(
+                "sealed-three-arm",
+                ("input", "declaration", "partition", "sidecar"),
+                (
+                    "goppi_eosa.paired_binary_common_input.v2",
+                    "goppi_eosa.paired_binary_common_declaration.v2",
+                    "goppi_eosa.paired_binary_partition.v2",
+                ),
+                ("goppi_eosa.three_arm_comparison.v1",),
+                v2_only=True,
+            ),
+        ),
+        _standalone(statistics_three_arm.main),
+        v2_only=True,
     ),
     CommandDescriptor(
         "statistics-bounds",

@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eosa:contract:goppi_eosa.three_arm_comparison.v1",
+  "title": "goppi_eosa.three_arm_comparison.v1",
+  "type": "object",
+  "required": [
+    "schema",
+    "state",
+    "input_identity",
+    "condition_digest",
+    "partition_digest",
+    "comparisons",
+    "slot_issues",
+    "repeat_agreement",
+    "limitations",
+    "external_input_identity_checked",
+    "population"
+  ],
+  "properties": {
+    "schema": {
+      "const": "goppi_eosa.three_arm_comparison.v1"
+    },
+    "state": {
+      "enum": [
+        "measured",
+        "not_measured"
+      ]
+    },
+    "input_identity": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "condition_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "partition_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "comparisons": {
+      "type": "object",
+      "required": [
+        "candidate_vs_baseline",
+        "candidate_vs_control"
+      ],
+      "additionalProperties": {
+        "type": "object"
+      }
+    },
+    "slot_issues": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "repeat_agreement": {
+      "type": "object"
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "external_input_identity_checked": {
+      "type": "boolean"
+    },
+    "population": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "planned_cases",
+        "planned_primary_slots",
+        "planned_slots",
+        "groups"
+      ],
+      "properties": {
+        "planned_cases": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "planned_primary_slots": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "planned_slots": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "groups": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

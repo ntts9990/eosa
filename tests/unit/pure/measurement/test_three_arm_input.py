@@ -1,0 +1,146 @@
+from __future__ import annotations
+
+from copy import deepcopy
+from typing import Any, cast
+
+import pytest
+
+from eosa.instrument.evidence.three_arm_input import (
+    MAX_CASES,
+    ThreeArmInputError,
+    parse_three_arm_input,
+)
+
+DIGEST = "a" * 64
+ATTACHMENT = "sha256:" + "b" * 64
+
+
+def _slot(value: int | None, *, digest: str = DIGEST, sequence: int = 1) -> dict[str, object]:
+    observed = value is not None
+    origin = "goppi_verifier_recomputed" if observed else "not_evaluated"
+    return {
+        "condition_digest": digest,
+        "observed_condition": "same-task-information-budget",
+        "observed_action": "reserve" if value == 1 else "cancel" if value == 0 else None,
+        "outcome": (
+            {"status": "observed", "value": value}
+            if observed
+            else {"status": "missing", "reason": "not_started"}
+        ),
+        "outcome_origin": origin,
+        "history": {
+            "reserved": observed,
+            "reservation_count": int(observed),
+            "max_infra_retries": 1,
+            "terminal_state": "graded_observed" if observed else "not_started",
+            "outcome_origin": origin,
+        },
+        "attempts": (
+            [
+                {
+                    "attempt_index": 0,
+                    "reservation_sequence": sequence,
+                    "retry_reason": None,
+                    "attachment_sha256": ATTACHMENT,
+                    "duration_ms": 25,
+                    "duration_source": "operator_declared_unverified",
+                    "cost_usd": 0,
+                    "cost_source": "operator_declared_unverified",
+                }
+            ]
+            if observed
+            else []
+        ),
+    }
+
+
+def input_document() -> dict[str, object]:
+    return {
+        "schema": "goppi_eosa.paired_binary_common_input.v2",
+        "condition_digest": DIGEST,
+        "cases": [
+            {
+                "case_id": "c01",
+                "repeats": [
+                    {
+                        "repeat_id": 0,
+                        "baseline": _slot(0, sequence=1),
+                        "candidate": _slot(1, sequence=2),
+                        "control": _slot(0, sequence=3),
+                    },
+                    {
+                        "repeat_id": 1,
+                        "baseline": _slot(0, sequence=4),
+                        "candidate": _slot(1, sequence=5),
+                        "control": _slot(0, sequence=6),
+                    },
+                ],
+            }
+        ],
+    }
+
+
+def _plan() -> list[tuple[str, int, str]]:
+    return [
+        ("c01", repeat, arm) for repeat in (0, 1) for arm in ("baseline", "candidate", "control")
+    ]
+
+
+def test_v2_primary_projection_retains_repeat_as_secondary_evidence() -> None:
+    result = parse_three_arm_input(input_document(), _plan(), expected_digest=DIGEST)
+    assert result.primary.cases[0].baseline.value == 0
+    assert result.primary.cases[0].candidate.value == 1
+    assert result.controls is not None and result.controls["c01"].value == 0
+    assert result.repeat_agreement["candidate"] == {"agree": 1, "observed_pairs": 1}
+    assert result.slot_issues == {}
+
+
+def test_missing_or_condition_mismatched_control_preserves_ab() -> None:
+    missing = input_document()
+    del missing["cases"][0]["repeats"][0]["control"]  # type: ignore[index]
+    result = parse_three_arm_input(missing, _plan(), expected_digest=DIGEST)
+    assert result.primary.cases[0].candidate.value == 1
+    assert result.controls is not None and result.controls["c01"].value is None
+    assert result.slot_issues == {"control:missing_planned_slot": 1}
+    mismatch = input_document()
+    mismatch["cases"][0]["repeats"][0]["control"]["condition_digest"] = "c" * 64  # type: ignore[index]
+    result = parse_three_arm_input(mismatch, _plan(), expected_digest=DIGEST)
+    assert result.primary.cases[0].candidate.value == 1
+    assert result.controls is not None and result.controls["c01"].value is None
+    assert result.slot_issues == {"control:condition_mismatch": 1}
+
+
+def test_duplicate_control_quarantines_only_control_and_out_of_plan_is_reported() -> None:
+    duplicate = cast(dict[str, Any], input_document())
+    duplicate["cases"].append(
+        {
+            "case_id": "c01",
+            "repeats": [
+                {
+                    "repeat_id": 0,
+                    "control": deepcopy(duplicate["cases"][0]["repeats"][0]["control"]),
+                }
+            ],
+        }
+    )  # type: ignore[union-attr,index]
+    result = parse_three_arm_input(duplicate, _plan(), expected_digest=DIGEST)
+    assert result.primary.cases[0].candidate.value == 1
+    assert result.controls is not None and result.controls["c01"].value is None
+    assert result.slot_issues == {"control:duplicate_slot": 1}
+    unplanned = input_document()
+    result = parse_three_arm_input(
+        unplanned, [item for item in _plan() if item[2] != "control"], expected_digest=DIGEST
+    )
+    assert result.controls is None
+    assert result.slot_issues == {"control:unplanned_slot": 2}
+
+
+def test_slot_history_source_and_limit_are_checked() -> None:
+    bad = input_document()
+    bad["cases"][0]["repeats"][0]["candidate"]["history"]["outcome_origin"] = "not_evaluated"  # type: ignore[index]
+    with pytest.raises(ThreeArmInputError, match="OUTCOME_ORIGIN_MISMATCH"):
+        parse_three_arm_input(bad, _plan(), expected_digest=DIGEST)
+    oversized = input_document()
+    oversized["cases"] = [oversized["cases"][0]] * (MAX_CASES + 1)  # type: ignore[index]
+    with pytest.raises(ThreeArmInputError, match="CASE_LIMIT_EXCEEDED"):
+        parse_three_arm_input(oversized, _plan(), expected_digest=DIGEST)

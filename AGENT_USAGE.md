@@ -2253,3 +2253,11 @@ result is not provenance, equivalence, or permission to merge. A descriptive
 audit report is not a `read.v2`. Stop an unsupported path and report its typed
 error and next action.
 ```
+
+## Compare a sealed three-arm evaluation
+
+Run `eosa statistics-three-arm --input INPUT --declaration DECLARATION --partition PARTITION --sidecar SIDECAR --json`.
+
+The command reads local files and makes no model calls. It checks the sealed condition digest, the partition digest, and the full input digest. It reports candidate minus baseline and candidate minus control separately. It does not grant automatic approval. See [the three-arm contract](docs/contract/THREE_ARM_COMPARISON_V1.md) for the input rules and interpretation limits.
+
+If you retained the original input digest separately, pass `--expected-input-sha256 HEX`. A matching sidecar alone does not show that the input matches that original digest.

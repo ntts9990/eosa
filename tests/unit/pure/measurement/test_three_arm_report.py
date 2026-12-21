@@ -1,0 +1,201 @@
+from __future__ import annotations
+
+from copy import deepcopy
+from typing import Any, cast
+
+import pytest
+from test_three_arm_input import DIGEST, input_document
+
+from eosa.instrument.evidence.three_arm_input import ThreeArmInputError
+from eosa.instrument.evidence.three_arm_report import evaluate_three_arm_v2
+
+PARTITION_DIGEST = "b" * 64
+INPUT_IDENTITY = "c" * 64
+
+
+def _bundle() -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], dict[str, Any]]:
+    source = cast(dict[str, Any], input_document())
+    second = deepcopy(source["cases"][0])
+    second["case_id"] = "c02"
+    for repeat in second["repeats"]:
+        for arm in ("baseline", "candidate", "control"):
+            repeat[arm]["attempts"][0]["reservation_sequence"] += 6
+    source["cases"].append(second)
+    partition = {
+        "clusters": [
+            {"group_id": "g01", "case_ids": ["c01"]},
+            {"group_id": "g02", "case_ids": ["c02"]},
+        ]
+    }
+    sidecar = {
+        "schema": "goppi_eosa.paired_binary_partition.v2",
+        "partition_digest": PARTITION_DIGEST,
+        "input_identity": INPUT_IDENTITY,
+        "clusters": deepcopy(partition["clusters"]),
+    }
+    declaration = {
+        "schema": "goppi_eosa.paired_binary_common_declaration.v2",
+        "planned_arms": ["baseline", "candidate", "control"],
+        "primary_repeat_index": 0,
+        "cases": [
+            {
+                "case_id": case_id,
+                "expected_action": "reserve",
+                "opposite_action": "cancel",
+                "answer_digest": "sha256:" + "a" * 64,
+                "instruction_digest": "sha256:" + "b" * 64,
+                "verifier_digest": "sha256:" + "c" * 64,
+            }
+            for case_id in ("c01", "c02")
+        ],
+        "planned_slots": [
+            {"case_id": case_id, "repeat_id": repeat, "arm": arm}
+            for case_id in ("c01", "c02")
+            for repeat in (0, 1)
+            for arm in ("baseline", "candidate", "control")
+        ],
+        "partition_digest": PARTITION_DIGEST,
+        "minimum_difference": 0.03,
+        "policy": {"invariant_expected": "same-task-information-budget", "max_infra_retries": 1},
+        "arm_identities": {
+            arm: {"kind": "opaque_label", "value": arm}
+            for arm in ("baseline", "candidate", "control")
+        },
+        "control_rule": {"rule_id": "simple", "version": "1", "rule_source": "fixed"},
+        "multiple_comparison": "bonferroni_for_joint_claim",
+        "stage": "held_out",
+        "split": "confirm",
+        "runner": {},
+        "verifier_profile": "fixed",
+        "bootstrap": {
+            "seed": 41,
+            "resamples": 64,
+            "confidence": 0.95,
+            "simultaneous_method": "bonferroni",
+            "group_order": "utf8_bytewise_ascending",
+            "generator": "cpython312_random_mt19937_randrange_v1",
+            "independent_clusters": True,
+            "fixed_sample": True,
+            "pre_outcome_uniform_sampling": True,
+            "bootstrap_indices": [[0, 0], [0, 1], [1, 0], [1, 1]] * 16,
+        },
+    }
+    return source, declaration, partition, sidecar
+
+
+def _evaluate(bundle: tuple[dict[str, Any], ...]) -> dict[str, object]:
+    return evaluate_three_arm_v2(
+        *bundle,
+        input_identity=INPUT_IDENTITY,
+        declaration_digest=DIGEST,
+        partition_digest=PARTITION_DIGEST,
+    )
+
+
+def test_v2_report_reuses_cluster_partition_for_two_claims() -> None:
+    report = _evaluate(_bundle())
+    pairs = cast(dict[str, dict[str, object]], report["comparisons"])
+    for name in ("candidate_vs_baseline", "candidate_vs_control"):
+        assert pairs[name]["effect"] == 1
+        assert pairs[name]["decision"] == "supported"
+        assert pairs[name]["both_wrong"] == 0
+    assert report["simultaneous_method"] == "bonferroni_two_comparisons"
+    assert report["population"] == {
+        "planned_cases": 2,
+        "planned_primary_slots": 6,
+        "planned_slots": 12,
+        "groups": 2,
+    }
+    assert report["repeat_agreement"] == {
+        arm: {"agree": 2, "observed_pairs": 2} for arm in ("baseline", "candidate", "control")
+    }
+
+
+def test_missing_control_withholds_only_control_claim() -> None:
+    bundle = _bundle()
+    del bundle[0]["cases"][0]["repeats"][0]["control"]
+    report = _evaluate(bundle)
+    pairs = cast(dict[str, dict[str, object]], report["comparisons"])
+    assert pairs["candidate_vs_baseline"]["decision"] == "supported"
+    assert pairs["candidate_vs_control"]["reason"] == "missing_planned_slot"
+    assert pairs["candidate_vs_control"]["decision"] == "withheld"
+
+
+def test_unasserted_independence_and_bad_binding_withhold_or_reject() -> None:
+    bundle = _bundle()
+    bundle[1]["bootstrap"]["independent_clusters"] = False
+    report = _evaluate(bundle)
+    assert (
+        cast(dict[str, dict[str, object]], report["comparisons"])["candidate_vs_baseline"]["reason"]
+        == "independent_clusters_unasserted"
+    )
+    bundle = _bundle()
+    bundle[3]["partition_digest"] = "d" * 64
+    with pytest.raises(ThreeArmInputError, match="SIDECAR_BINDING_MISMATCH"):
+        _evaluate(bundle)
+
+
+def test_bad_bootstrap_width_and_count_are_rejected() -> None:
+    bundle = _bundle()
+    bundle[1]["bootstrap"]["bootstrap_indices"][0] = [0]
+    with pytest.raises(ThreeArmInputError, match="BOOTSTRAP_ROW_LENGTH"):
+        _evaluate(bundle)
+    bundle = _bundle()
+    bundle[1]["bootstrap"]["resamples"] = 65
+    with pytest.raises(ThreeArmInputError, match="POLICY_MATRIX_ROW_COUNT_MISMATCH"):
+        _evaluate(bundle)
+
+
+def test_action_rates_keep_no_change_and_missing_action_separate() -> None:
+    bundle = _bundle()
+    bundle[1]["cases"][1]["expected_action"] = "none"
+    bundle[1]["cases"][1]["opposite_action"] = None
+    second = bundle[0]["cases"][1]["repeats"][0]
+    second["baseline"]["observed_action"] = "none"
+    second["candidate"]["observed_action"] = "reserve"
+    second["control"]["observed_action"] = "none"
+    report = _evaluate(bundle)
+    no_change = cast(dict[str, dict[str, object]], report["unnecessary_action_rate"])
+    assert no_change["candidate"] == {
+        "state": "measured",
+        "reason": None,
+        "numerator": 1,
+        "denominator": 1,
+        "missing": 0,
+        "rate": 1.0,
+    }
+    assert no_change["baseline"]["numerator"] == 0
+    assert no_change["control"]["numerator"] == 0
+    del second["candidate"]["observed_action"]
+    missing = _evaluate(bundle)
+    metric = cast(dict[str, dict[str, object]], missing["unnecessary_action_rate"])["candidate"]
+    assert metric["state"] == "not_measured"
+    assert metric["denominator"] == 0 and metric["missing"] == 1
+
+
+def test_held_out_reversal_is_reported_without_explore_generalization() -> None:
+    explore = _bundle()
+    explore[1]["stage"] = "held_in"
+    explore[1]["split"] = "explore"
+    explore_report = _evaluate(explore)
+    assert (
+        cast(dict[str, dict[str, object]], explore_report["comparisons"])["candidate_vs_control"][
+            "decision"
+        ]
+        == "supported"
+    )
+
+    held_out = _bundle()
+    for case in held_out[0]["cases"]:
+        for repeat in case["repeats"]:
+            repeat["candidate"]["outcome"]["value"] = 0
+            repeat["control"]["outcome"]["value"] = 1
+    report = _evaluate(held_out)
+    control = cast(dict[str, dict[str, object]], report["comparisons"])["candidate_vs_control"]
+    assert control["effect"] == -1
+    assert control["decision"] == "not_supported"
+    assert report["scope"] == {
+        "stage": "held_out",
+        "split": "confirm",
+        "generalization": "limited_to_declared_partition",
+    }
