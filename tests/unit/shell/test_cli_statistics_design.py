@@ -165,6 +165,9 @@ def test_grouped_cli_policy_result_and_ledger_share_identity(
     )[:2]
     assert "-100.000000%, 100.000000%" in interval_line and "Nominal level: 95" in interval_line
     assert "interval_coverage_not_established_for_design" in coverage_line
+    # The grouped result stores no slot count, so the report gives only the stored exclusion.
+    assert "Primary-result slots" not in text
+    assert "Additional repeat slots excluded from the primary result: 0." in text
 
 
 def paired_document() -> dict[str, object]:

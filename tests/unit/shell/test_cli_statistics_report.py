@@ -172,6 +172,8 @@ def test_report_determinism_privacy_and_authority(run: Runner, tmp_path: Path) -
             "merge_authorized: false",
             "execution_authorized: false",
             "6/6 planned cases",
+            "Primary-result slots in the paired analysis: 12.",
+            "Additional repeat slots excluded from the primary result: 12.",
             "Allowed violation count: 2",
             "Paired harm baseline: -10.000000%",
             "INSUFFICIENT_CASES",
@@ -305,6 +307,8 @@ def test_report_binds_pair_bytes_and_preserves_missing_slots(run: Runner, tmp_pa
     assert (code, err) == (0, ""), err
     assert "Planned slots (all repeats): 24" in out
     assert "Reported slots (all repeats): 22" in out
+    assert "Primary-result slots in the paired analysis: 12." in out
+    assert "Additional repeat slots excluded from the primary result: 12." in out
     assert "complete pairs: 5" in out
     assert "private-" not in out
     pair.write_text(pair.read_text() + "\n")

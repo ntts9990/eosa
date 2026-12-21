@@ -267,7 +267,24 @@ def _primary_transitions(ledger: Document, pair: Artifact | None) -> list[str]:
     ]
 
 
-def _flows(declaration: Document, pair: Artifact | None) -> tuple[list[str], list[str]]:
+def _primary_slots(ledger: Document) -> list[str]:
+    """Show the slot counts that the recorded paired results store for the primary result."""
+    stored: dict[str, object] = {}
+    for rule in (*PAIR_METHODS, BOUNDS_RULE):
+        result = _method_result(ledger, rule)
+        stored = {**object_at(object_at(result.get("result", result)).get("counts", {})), **stored}
+    wording = {
+        "planned_slots": "Primary-result slots in the paired analysis",
+        "additional_repeat_slots_excluded": (
+            "Additional repeat slots excluded from the primary result"
+        ),
+    }
+    return [f"{text}: {_number(stored[key])}." for key, text in wording.items() if key in stored]
+
+
+def _flows(
+    declaration: Document, ledger: Document, pair: Artifact | None
+) -> tuple[list[str], list[str]]:
     counts = object_at(declaration.get("counts", {}))
     structure = object_at(declaration["structure"])
     measurement = object_at(declaration["measurement"])
@@ -280,6 +297,7 @@ def _flows(declaration: Document, pair: Artifact | None) -> tuple[list[str], lis
         f"Declared planned cases: {_number(counts.get('planned_cases'))}. "
         f"Declared complete {population}: {_number(counts.get('complete_cases'))}. "
         f"Declared unavailable slots: {_number(counts.get('unavailable_slots'))}.",
+        *_primary_slots(ledger),
         f"Execution attempts and retries: {NOT_MEASURED}",
     ]
     health: list[str] = []
@@ -463,7 +481,7 @@ def _section_lines(
     table = object_at(result["decision_table"])
     declaration = object_at(object_at(main["declaration"])["document"])
     counts = object_at(declaration["counts"])
-    flow, health = _flows(declaration, pair)
+    flow, health = _flows(declaration, main, pair)
     return [
         [
             _identity("Synthesis file", synthesis.identity, labels),
