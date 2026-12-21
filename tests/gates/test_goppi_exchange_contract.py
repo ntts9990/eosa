@@ -58,17 +58,20 @@ def _documents(member: str, example: Path) -> Iterator[Any]:
         yield _pointer(_load(example), member[1:])
         return
     path = example / member
-    if path.is_file():
-        if path.suffix == ".jsonl":
-            yield from map(json.loads, path.read_bytes().splitlines())
-        else:
-            yield _load(path)
+    if path.suffix == ".jsonl":
+        yield from map(json.loads, path.read_bytes().splitlines())
+    else:
+        yield _load(path)
 
 
 def schema_problems(entry: Json, example: Path, copy: Path = COPY) -> list[str]:
-    """List each document that its contract schema refuses."""
+    """List each missing member and each document that its contract schema refuses."""
     problems: list[str] = []
     for member, rule in entry["members"].items():
+        if not member.startswith("#") and not (example / member).is_file():
+            if not rule.get("optional"):
+                problems.append(f"{member}: missing")
+            continue
         if "copy_of" in rule:
             if (example / member).read_bytes() != (copy / rule["copy_of"]).read_bytes():
                 problems.append(f"{member}: schema bytes differ")
@@ -293,9 +296,11 @@ def test_a_goppi_format_change_needs_a_new_import(tmp_path: Path) -> None:
     importer.import_contract(fixtures.parent, digest, "0" * 40, target)
     assert importer.copy_problems(target) == []
     example = target / entry["examples"][0]["path"]
+    (example / "scope.json").unlink()
     assert schema_problems(entry, example, target) == [
         "export.json: refused by "
-        "exchange-contract/schemas/goppi.baseline_case_exchange.v2.schema.json#/$defs/export"
+        "exchange-contract/schemas/goppi.baseline_case_exchange.v2.schema.json#/$defs/export",
+        "scope.json: missing",
     ]
     assert main(["audit-baseline", "--exchange", str(example), "--json"]) == ERROR_EXIT
 

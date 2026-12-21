@@ -535,11 +535,13 @@
         },
         "evalset-approval.json": {
           "schema": "exchange-contract/schemas/goppi.evalset_authoring_exchange.v1.schema.json",
-          "pointer": "/$defs/evalset-approval"
+          "pointer": "/$defs/evalset-approval",
+          "optional": true
         },
         "generation.json": {
           "schema": "exchange-contract/schemas/goppi.evalset_authoring_exchange.v1.schema.json",
-          "pointer": "/$defs/generation"
+          "pointer": "/$defs/generation",
+          "optional": true
         },
         "manifest.json": {
           "schema": "exchange-contract/schemas/goppi.evalset_authoring_exchange.v1.schema.json",
