@@ -312,6 +312,33 @@ def test_report_binds_pair_bytes_and_preserves_missing_slots(run: Runner, tmp_pa
     assert code == ERROR_EXIT and not out and "REPORT_PAIR_IDENTITY_MISMATCH" in err
 
 
+def _section(report: str, number: int) -> str:
+    return report.split(f"\n## {number} ")[1].split("\n## ")[0]
+
+
+def test_report_says_when_the_bound_pair_file_is_not_given(run: Runner, tmp_path: Path) -> None:
+    selection, ledger, common = _ledger(run, tmp_path / "inputs", missing=True)
+    pair = _standalone_pair(run, tmp_path, common)
+    base = ("render-report", "--selection", selection, "--ledger", ledger, "--format", "md")
+    notice = "paired accounting file bound to this synthesis was not given"
+
+    bound = _synth(run, tmp_path, ledger, "--pair-binary", pair)
+    code, out, err = run(*base, "--synthesis", bound)
+    assert (code, err) == (0, ""), err
+    assert [number for number in range(13) if notice in _section(out, number)] == [3, 4, 7]
+    code, html, err = run(*base[:-1], "html", "--synthesis", bound)
+    assert (code, err) == (0, ""), err
+    assert html.count(notice) == out.count(notice)
+    code, out, err = run(*base, "--synthesis", bound, "--pair-binary", pair)
+    assert (code, err) == (0, ""), err
+    assert notice not in out
+
+    unbound = _synth(run, tmp_path, ledger)
+    code, out, err = run(*base, "--synthesis", unbound)
+    assert (code, err) == (0, ""), err
+    assert notice not in out
+
+
 def test_render_does_not_derive_a_new_finding(
     run: Runner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

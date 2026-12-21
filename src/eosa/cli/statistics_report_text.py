@@ -213,6 +213,18 @@ def _primary_transitions(ledger: Document, pair: Artifact | None) -> list[str]:
     ]
 
 
+def _pair_not_given(synthesis: Document, pair: Artifact | None) -> list[str]:
+    """Disclose a pair file that the synthesis commits to and the caller left out."""
+    if pair is not None or "report_binding" not in synthesis:
+        return []
+    if object_at(synthesis["report_binding"])["pair_binary"] is None:
+        return []
+    return [
+        "The standalone paired accounting file bound to this synthesis was not given. "
+        "Its values are not shown here."
+    ]
+
+
 def _flows(declaration: Document, pair: Artifact | None) -> tuple[list[str], list[str]]:
     counts = object_at(declaration.get("counts", {}))
     structure = object_at(declaration["structure"])
@@ -383,6 +395,7 @@ def _section_lines(
     labels: Mapping[str, str],
 ) -> list[list[str]]:
     result = synthesis.document
+    absent = _pair_not_given(result, pair)
     main = ledgers[primary].document
     table = object_at(result["decision_table"])
     declaration = object_at(object_at(main["declaration"])["document"])
@@ -404,11 +417,11 @@ def _section_lines(
             + ".",
             _identity("Selection file", selection.identity, labels),
         ],
-        flow,
-        [*_analysis(result, main, ledgers), *_primary_transitions(main, pair)],
+        [*flow, *absent],
+        [*_analysis(result, main, ledgers), *_primary_transitions(main, pair), *absent],
         [],
         _cost(main),
-        health,
+        [*health, *absent],
         _refusals(result, main),
         _limits(result, selection.document, main, pair),
         ["eosa displays the stored selection and synthesis."],
