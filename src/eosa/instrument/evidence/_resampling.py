@@ -58,6 +58,11 @@ def _endpoint(samples: list[float], rank: float) -> float:
     return result
 
 
+def sorted_linear_percentile(samples: list[float], probability: float) -> float:
+    """Interpolate one endpoint from a nonempty ordered sample and a unit probability."""
+    return _endpoint(samples, (len(samples) - 1) * probability)
+
+
 def percentile_interval(
     samples: list[float] | tuple[float, ...], *, confidence: float
 ) -> tuple[float, float]:
