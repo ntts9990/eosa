@@ -12,15 +12,19 @@ The partition file contains one `clusters` array. Each planned case belongs to e
 
 The primary comparison uses repeat `0`. Extra repeats contribute to the separate agreement count. Retries remain inside one planned slot. Each case has equal weight. Each bootstrap row samples complete groups with replacement. Both comparisons use the same rows.
 
-The report gives the candidate minus baseline and candidate minus control success-rate differences. Each comparison has a 95% interval. When control is planned, the report also gives a 97.5% Bonferroni interval for each of the two claims. The `statistical_decision` records the interval result. The final `decision` can support improvement only on the confirm split with a reported budget comparison within the declared cap. Other measured effects remain descriptive or exploratory. An unresolved interval does not establish equivalence.
+The report gives the candidate minus baseline and candidate minus control success-rate differences. Each comparison has a 95% interval. When control is planned, the report also gives a 97.5% Bonferroni interval for each of the two claims. The `statistical_decision` records the interval result. The final `decision` can support improvement only on the confirm split, without transcribed judgments, and with a reported budget comparison within the declared cap. Other measured effects remain descriptive or exploratory. An unresolved interval does not establish equivalence.
 
-A missing, duplicate, or condition-mismatched control slot withholds only the control claim when baseline and candidate remain valid. The report gives the reason and issue count. An unplanned control produces `not_planned` for the control comparison. A missing action does not count as `none`.
+A missing, duplicate, condition-mismatched, or condition-unreported control slot withholds only the control claim when baseline and candidate remain valid. The report gives the reason and issue count. An unplanned control produces `not_planned` for the control comparison. A missing action does not count as `none`.
+
+The reason `condition_mismatch` means that an observed condition differs from the declared condition, or that a slot names another declaration digest. The reason `condition_unreported` means that an attached slot reports no observed condition. The report counts either slot as missing and does not use its value or usage.
+
+An outcome origin of `external_judgment_transcribed` means that the source copied a judgment and did not recompute it. The report keeps the counts, differences, and intervals as descriptive statistics. On the confirm split, a measured comparison that uses an arm with such a slot has the decision `withheld` and the decision reason `external_judgment_transcribed`. A slot in any repeat has this effect. This reason comes before a budget reason, and the budget result still gives its own reason. A comparison between two other arms keeps its decision. An explore result stays `exploratory`. `slot_issues` gives the number of transcribed values for each arm on both splits.
 
 The action metrics use only observed primary actions. The unnecessary-action rate applies to cases whose expected action is `none`. The opposite-direction rate applies to cases with a declared opposite action. Each metric gives its numerator, denominator, and missing count. A zero denominator gives `not_measured`.
 
 The declaration can set one `budget_cap` for every planned case, repeat, and arm slot. The cap names the cumulative-attempt scope, a duration limit in milliseconds, and a cost limit in US dollars. The budget result sums all reported retries within each slot. It preserves each attempt's duration, cost, source, and retry reason. A reported value of zero is distinct from an unavailable value.
 
-The budget result reports cost totals as exact decimal strings. It compares the decimal values of the reported JSON numbers. It does not round to cents or use a comparison tolerance.
+An attempt duration is a finite nonnegative number and can have a fractional part. The declared duration limit is an integer. The budget result reports duration and cost totals as exact decimal strings. It adds and compares the decimal values of the reported JSON numbers. It does not round a total or use a comparison tolerance.
 
 Without a cap, the budget state is `cap_absent`. A missing required usage value gives `usage_unreported`. A known sum above either limit gives `reported_over_cap`, even when another value is missing. Complete sums within both limits give `reported_within_cap`. A slot with no attempts does not report zero usage. The result checks a source `budget_state` against the computed state when a cap exists.
 
@@ -44,13 +48,17 @@ An attached slot has one of these states:
 
 | Outcome | Terminal state | Outcome origin |
 | --- | --- | --- |
-| `observed` | `graded_observed` | `goppi_verifier_recomputed` |
+| `observed` | `graded_observed` | `goppi_verifier_recomputed` or `external_judgment_transcribed` |
 | `missing` with `verifier` | `graded_missing` | `not_evaluated` |
-| `missing` with `unknown`, and an observed condition that differs from the declared condition | `graded_observed` | `goppi_verifier_recomputed` |
-| `missing` with `unknown`, and an observed condition that differs from the declared condition | `graded_missing` | `not_evaluated` |
+| `missing` with `unknown`, for an excluded slot | `graded_observed` | `goppi_verifier_recomputed` or `external_judgment_transcribed` |
+| `missing` with `unknown`, for an excluded slot | `graded_missing` | `not_evaluated` |
 | `missing` with a reason other than `not_started` | `graded_missing` | `goppi_verifier_recomputed` |
 | `missing` with a reason other than `not_started` | `missing` | `not_evaluated` |
 | `endpoint_failure` | `endpoint_failure` | `not_evaluated` |
+
+A slot is excluded when the declaration sets `invariant_mismatch` to `exclude`, the slot belongs to repeat `0`, and its observed condition is absent or differs from the declared condition. If the condition is absent under this rule, an `observed` outcome is rejected. If the declaration omits `invariant_mismatch` or sets it to `record`, no slot is excluded. An `observed` outcome without a condition is then counted as missing with `condition_unreported`. The same applies to a later repeat under `exclude`.
+
+This reader also accepts four states that the producer does not write: `not_started` with an observed condition, an attached slot with `missing` and `not_evaluated`, an attached slot with `graded_missing` and `goppi_verifier_recomputed`, and an attached slot with `endpoint_failure`. Each one counts only as missing and supplies no value.
 
 An attached slot can report an observed action. The action metrics use this action only when the outcome is observed.
 

@@ -19,7 +19,7 @@ OVER_CAP_DURATION = 110
 CAP = BudgetCap("per_case_repeat_arm_cumulative_attempts", duration_ms=CAP_DURATION, cost_usd=0)
 
 
-def _slot(arm: str, *usage: tuple[int | None, int | float | None]) -> BudgetSlot:
+def _slot(arm: str, *usage: tuple[int | float | None, int | float | None]) -> BudgetSlot:
     return BudgetSlot(
         "case-001",
         0,
@@ -63,7 +63,7 @@ def test_reported_within_cap_includes_the_boundary_without_certification() -> No
     assert _claim(result, "candidate_vs_control")["state"] == "reported_within_cap"
     assert result["actual_compliance"] == "not_authenticated"
     candidate = cast(list[dict[str, object]], result["slots"])[1]
-    assert candidate["duration_ms_total"] == CAP_DURATION
+    assert candidate["duration_ms_total"] == str(CAP_DURATION)
     assert candidate["attempts"] == [
         {
             "duration_ms": 60,
@@ -113,7 +113,7 @@ def test_confirmed_excess_takes_priority_over_other_missing_usage() -> None:
         _slot("control", (60, None), (50, 0)),
     )
     control = cast(list[dict[str, object]], result["slots"])[2]
-    assert control["duration_ms_total"] == OVER_CAP_DURATION
+    assert control["duration_ms_total"] == str(OVER_CAP_DURATION)
     assert control["cost_usd_total"] is None
     assert control["missing_cost_attempts"] == 1
     assert control["state"] == "reported_over_cap"
@@ -158,8 +158,10 @@ def test_decimal_usd_boundary_uses_reported_numeric_values(
     second = json.loads(canonical_bytes({"cost_usd": second}))["cost_usd"]
     cap = BudgetCap(CAP.scope, CAP_DURATION, 0.3)
     result = _assessment(
-        cap, _slot("baseline", (10, 0)),
-        _slot("candidate", (10, 0.1), (10, second)), None,
+        cap,
+        _slot("baseline", (10, 0)),
+        _slot("candidate", (10, 0.1), (10, second)),
+        None,
     )
     candidate = cast(list[dict[str, object]], result["slots"])[1]
     assert candidate["cost_usd_total"] == expected_total
@@ -170,19 +172,86 @@ def test_decimal_usd_boundary_uses_reported_numeric_values(
 def test_small_exponent_cost_and_zero_remain_distinct_from_missing() -> None:
     cap = BudgetCap(CAP.scope, CAP_DURATION, 3e-7)
     within = _assessment(
-        cap, _slot("baseline", (10, 0)),
-        _slot("candidate", (10, 1e-7), (10, 2e-7)), None,
+        cap,
+        _slot("baseline", (10, 0)),
+        _slot("candidate", (10, 1e-7), (10, 2e-7)),
+        None,
     )
     candidate = cast(list[dict[str, object]], within["slots"])[1]
     assert candidate["state"] == "reported_within_cap"
     assert candidate["cost_usd_total"] == "3E-7"
     cap_zero = BudgetCap(CAP.scope, CAP_DURATION, 0)
     partial = _assessment(
-        cap_zero, _slot("baseline", (10, 0)),
-        _slot("candidate", (10, None), (10, 1e-7)), None,
+        cap_zero,
+        _slot("baseline", (10, 0)),
+        _slot("candidate", (10, None), (10, 1e-7)),
+        None,
     )
     candidate = cast(list[dict[str, object]], partial["slots"])[1]
     assert candidate["state"] == "reported_over_cap"
     assert candidate["missing_cost_attempts"] == 1
     assert candidate["cost_usd_total"] is None
     assert candidate["known_cost_usd"] == "1E-7"
+
+
+@pytest.mark.parametrize(
+    ("cap_duration", "durations", "expected_state", "expected_total"),
+    [
+        (11, (10.5,), "reported_within_cap", "10.5"),
+        (10, (10.5,), "reported_over_cap", "10.5"),
+        (1, (0.1, 0.2), "reported_within_cap", "0.3"),
+        (0, (0.1, 0.2), "reported_over_cap", "0.3"),
+        (3, (1.1, 1.9), "reported_within_cap", "3.0"),
+        (7, (2.1, 2.2, 2.7), "reported_within_cap", "7.0"),
+        (100, (100, 1e-20), "reported_over_cap", "100.00000000000000000001"),
+        (2**53 - 1, (2**53 - 1, 1e-15), "reported_over_cap", "9007199254740991.000000000000001"),
+        (0, (0, 5e-324), "reported_over_cap", "5E-324"),
+    ],
+)
+def test_fractional_duration_is_added_and_compared_without_rounding(
+    cap_duration: int,
+    durations: tuple[int | float, ...],
+    expected_state: str,
+    expected_total: str,
+) -> None:
+    result = _assessment(
+        BudgetCap(CAP.scope, cap_duration, 0),
+        _slot("baseline", (0, 0)),
+        _slot("candidate", *((duration, 0) for duration in durations)),
+        None,
+    )
+    candidate = cast(list[dict[str, object]], result["slots"])[1]
+    assert candidate["state"] == expected_state
+    assert candidate["duration_ms_total"] == candidate["known_duration_ms"] == expected_total
+    attempts = cast(list[dict[str, object]], candidate["attempts"])
+    assert tuple(attempt["duration_ms"] for attempt in attempts) == durations
+
+
+def test_binary_float_addition_would_misjudge_the_equal_duration_case() -> None:
+    boundary = 7
+    assert 2.1 + 2.2 + 2.7 > boundary
+    assert 100 + 1e-20 == CAP_DURATION
+
+
+def test_cost_total_keeps_digits_beyond_the_default_decimal_precision() -> None:
+    result = _assessment(
+        BudgetCap(CAP.scope, CAP_DURATION, 2**53 - 1),
+        _slot("baseline", (0, 0)),
+        _slot("candidate", (0, 2**53 - 1), (0, 1e-15)),
+        None,
+    )
+    candidate = cast(list[dict[str, object]], result["slots"])[1]
+    assert candidate["cost_usd_total"] == "9007199254740991.000000000000001"
+    assert candidate["state"] == "reported_over_cap"
+
+
+@pytest.mark.parametrize("duration", [-0.5, float("nan"), float("inf"), 2.0**53, 10**1000, True])
+def test_invalid_reported_duration_is_rejected(duration: float) -> None:
+    with pytest.raises(BudgetError, match="INVALID_DURATION_AMOUNT"):
+        _assessment(CAP, _slot("baseline", (duration, 0)), _slot("candidate", (1, 0)), None)
+
+
+def test_duration_cap_stays_an_integer() -> None:
+    cap = BudgetCap(CAP.scope, cast(int, 10.5), 0)
+    with pytest.raises(BudgetError, match="INVALID_BUDGET_CAP"):
+        _assessment(cap, _slot("baseline", (1, 0)), _slot("candidate", (1, 0)), None)

@@ -2264,6 +2264,6 @@ If you retained the original input digest separately, pass `--expected-input-sha
 
 If the declaration includes `budget_cap`, the report checks cumulative attempt duration and cost in each planned slot. The budget result separates reported excess, missing usage, and reported compliance. It does not authenticate actual usage. Without a cap, use the success-rate differences as descriptive statistics. Do not use them as evidence of an equal-budget comparison.
 
-The final comparison `decision` requires a confirm split and a reported budget comparison within the declared cap. The `statistical_decision` keeps the interval result visible when the final decision is withheld or exploratory.
+The final comparison `decision` requires a confirm split and a reported budget comparison within the declared cap. It is also withheld when an arm reports judgments with the origin `external_judgment_transcribed`. The `statistical_decision` keeps the interval result visible when the final decision is withheld or exploratory.
 
 Run `eosa statistics-three-arm --validate-report REPORT --json` before using a saved result. This mode checks the installed schema and recalculates budget and decision fields. It does not authenticate the source execution.

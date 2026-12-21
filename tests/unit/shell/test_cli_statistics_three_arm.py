@@ -22,6 +22,9 @@ from eosa.instrument.ingest.schema import packaged_validator
 
 EXPECTED_BINDING_EXIT = 2
 RESERVATION_LIMIT = 4
+ARMS = ("baseline", "candidate", "control")
+TRANSCRIBED = "external_judgment_transcribed"
+Exchange = tuple[dict[str, Any], dict[str, Any]]
 
 
 def _result_valid(value: dict[str, Any]) -> bool:
@@ -295,8 +298,8 @@ def test_cli_rejects_inputs_beyond_the_retry_bound(
     assert (error["reason"], error["location"]) == ("SCHEMA_VALIDATION_FAILED", "/input")
 
 
-@pytest.mark.parametrize("retries", [4, 16])
-def test_cli_rejects_a_declared_retry_limit_above_three(
+@pytest.mark.parametrize("retries", [-1, 4, 16])
+def test_cli_rejects_a_declared_retry_limit_outside_zero_to_three(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], retries: int
 ) -> None:
     args = _files(tmp_path, canonical_input=True)
@@ -474,7 +477,7 @@ def test_public_report_validation_recomputes_budget_after_schema_admission(
     assert json.loads(capsys.readouterr().out) == report
 
     changed = json.loads(json.dumps(report))
-    changed["budget"]["slots"][0]["known_duration_ms"] = 1
+    changed["budget"]["slots"][0]["known_duration_ms"] = "1"
     assert _result_valid(changed)
     path.write_bytes(canonical_bytes(changed) + b"\n")
     assert main(["--validate-report", str(path), "--json"]) == EXPECTED_BINDING_EXIT
@@ -509,9 +512,9 @@ def test_result_schema_keeps_confirm_decision_when_cap_is_reported_within(
     for slot in budget["slots"]:
         slot.update(
             state="reported_within_cap",
-            duration_ms_total=1,
+            duration_ms_total="1",
             cost_usd_total="0",
-            known_duration_ms=1,
+            known_duration_ms="1",
             known_cost_usd="0",
             attempts=[
                 {
@@ -539,7 +542,7 @@ def test_result_schema_keeps_confirm_decision_when_cap_is_reported_within(
     slot_over = json.loads(json.dumps(report))
     slot = next(row for row in slot_over["budget"]["slots"] if row["arm"] == "candidate")
     slot["attempts"][0]["duration_ms"] = 101
-    slot["known_duration_ms"] = slot["duration_ms_total"] = 101
+    slot["known_duration_ms"] = slot["duration_ms_total"] = "101"
     slot["state"] = "reported_over_cap"
     assert _result_valid(slot_over)
     path.write_bytes(canonical_bytes(slot_over) + b"\n")
@@ -557,3 +560,286 @@ def test_result_schema_keeps_confirm_decision_when_cap_is_reported_within(
         decision="withheld", decision_reason="usage_unreported"
     )
     assert not _result_valid(withheld)
+
+
+def _graded(case_index: int, arm: str) -> dict[str, Any]:
+    return {
+        "observed_condition": "same-task-information-budget",
+        "observed_action": "reserve",
+        "outcome": {"status": "observed", "value": int(arm == "candidate")},
+        "outcome_origin": "goppi_verifier_recomputed",
+        "history": {
+            "reserved": True,
+            "reservation_count": 1,
+            "max_infra_retries": 3,
+            "terminal_state": "graded_observed",
+            "outcome_origin": "goppi_verifier_recomputed",
+        },
+        "attempts": [
+            {
+                "attempt_index": 0,
+                "reservation_sequence": 1 + 10 * (3 * case_index + ARMS.index(arm)),
+                "retry_reason": None,
+                "attachment_sha256": "sha256:" + "d" * 64,
+                "duration_ms": 1,
+                "duration_source": "operator_declared_unverified",
+                "cost_usd": 0,
+                "cost_source": "operator_declared_unverified",
+            }
+        ],
+        "budget_state": "reported_within_cap",
+        "actual_compliance": "not_authenticated",
+        "unreported_attempts": {"duration_ms": 0, "cost_usd": 0},
+    }
+
+
+def _three_arms(directory: Path, change: Callable[[Exchange], object]) -> list[str]:
+    """Grade every slot of three capped arms, apply one change, and reseal the files."""
+    args = _files(directory, canonical_input=True)
+    source_path, declaration_path, sidecar_path = Path(args[1]), Path(args[3]), Path(args[7])
+    declaration = json.loads(declaration_path.read_bytes())
+    declaration["policy"].update(max_infra_retries=3, invariant_mismatch="exclude")
+    declaration.update(
+        planned_arms=list(ARMS),
+        planned_slots=[
+            {"case_id": case, "repeat_id": 0, "arm": arm} for case in ("c01", "c02") for arm in ARMS
+        ],
+        arm_identities={arm: {"kind": "opaque_label", "value": arm} for arm in ARMS},
+        control_rule={"rule_id": "simple", "version": "1", "rule_source": "fixed"},
+        budget_cap={
+            "scope": "per_case_repeat_arm_cumulative_attempts",
+            "duration_ms": 100,
+            "cost_usd": 0,
+        },
+    )
+    source = json.loads(source_path.read_bytes())
+    source["cases"] = [
+        {
+            "case_id": case,
+            "repeats": [{"repeat_id": 0, **{arm: _graded(index, arm) for arm in ARMS}}],
+        }
+        for index, case in enumerate(("c01", "c02"))
+    ]
+    change((declaration, source))
+    declaration_raw = canonical_bytes(declaration) + b"\n"
+    declaration_path.write_bytes(declaration_raw)
+    source["condition_digest"] = _sha(declaration_raw)
+    for case in source["cases"]:
+        for arm in ARMS:
+            case["repeats"][0][arm]["condition_digest"] = _sha(declaration_raw)
+    source_raw = canonical_bytes(source) + b"\n"
+    source_path.write_bytes(source_raw)
+    sidecar = json.loads(sidecar_path.read_bytes())
+    sidecar["input_identity"] = _sha(source_raw)
+    sidecar_path.write_bytes(canonical_bytes(sidecar) + b"\n")
+    return args
+
+
+def _slot_of(exchange: Exchange, arm: str) -> dict[str, Any]:
+    slot: dict[str, Any] = exchange[1]["cases"][0]["repeats"][0][arm]
+    return slot
+
+
+def _report(args: list[str], capsys: pytest.CaptureFixture[str]) -> dict[str, Any]:
+    """Measure one exchange, then submit the printed result to the saved-report check."""
+    assert main([*args, "--json"]) == 0
+    report: dict[str, Any] = json.loads(capsys.readouterr().out)
+    path = Path(args[1]).with_name("report.json")
+    path.write_bytes(canonical_bytes(report) + b"\n")
+    assert main(["--validate-report", str(path), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out) == report
+    return report
+
+
+def _error(args: list[str], capsys: pytest.CaptureFixture[str]) -> tuple[str, str]:
+    assert main([*args, "--json"]) == EXPECTED_BINDING_EXIT
+    error = json.loads(capsys.readouterr().err)
+    return error["reason"], error["location"]
+
+
+@pytest.mark.parametrize("arm", ARMS)
+def test_cli_counts_an_excluded_slot_without_a_condition_as_missing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], arm: str
+) -> None:
+    reference = _report(_three_arms(tmp_path, lambda _: None), capsys)
+    for comparison in reference["comparisons"].values():
+        assert comparison["decision"] == "supported"
+
+    def exclude(exchange: Exchange) -> None:
+        _slot_of(exchange, arm).update(
+            observed_condition=None, outcome={"status": "missing", "reason": "unknown"}
+        )
+
+    report = _report(_three_arms(tmp_path, exclude), capsys)
+    assert report["slot_issues"] == {f"{arm}:condition_unreported": 1}
+    unaffected = {"baseline": "candidate_vs_control", "control": "candidate_vs_baseline"}.get(arm)
+    for name, comparison in report["comparisons"].items():
+        if name == unaffected:
+            assert comparison == reference["comparisons"][name]
+        else:
+            assert comparison["reason"] == comparison["decision_reason"] == "condition_unreported"
+    changed = [
+        (row["case_id"], row["arm"])
+        for row, before in zip(report["budget"]["slots"], reference["budget"]["slots"], strict=True)
+        if row != before
+    ]
+    assert changed == [("c01", arm)]
+
+
+@pytest.mark.parametrize("arm", ARMS)
+@pytest.mark.parametrize("value", [0, 1])
+def test_cli_rejects_a_result_without_a_condition_under_exclusion(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], arm: str, value: int
+) -> None:
+    def claim(exchange: Exchange) -> None:
+        _slot_of(exchange, arm).update(
+            observed_condition=None, outcome={"status": "observed", "value": value}
+        )
+
+    assert _error(_three_arms(tmp_path, claim), capsys) == (
+        "OUTCOME_HISTORY_INCONSISTENT",
+        "/input",
+    )
+
+
+def test_cli_rejects_an_unknown_mismatch_rule(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    args = _three_arms(
+        tmp_path, lambda exchange: exchange[0]["policy"].update(invariant_mismatch="ignore")
+    )
+    assert _error(args, capsys) == ("SCHEMA_VALIDATION_FAILED", "/declaration")
+
+
+@pytest.mark.parametrize(
+    ("durations", "state", "total"),
+    [
+        ((10.5,), "reported_within_cap", "10.5"),
+        ((0.1, 0.2), "reported_within_cap", "0.3"),
+        ((32.1, 32.2, 35.7), "reported_within_cap", "100.0"),
+        ((99.9, 0.10000000000000002), "reported_over_cap", "100.00000000000000002"),
+    ],
+)
+def test_cli_adds_fractional_durations_exactly(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    durations: tuple[float, ...],
+    state: str,
+    total: str,
+) -> None:
+    def retry(exchange: Exchange) -> None:
+        slot = _slot_of(exchange, "control")
+        final = slot["attempts"][0]
+        slot["attempts"] = [
+            {
+                **final,
+                "attempt_index": index,
+                "reservation_sequence": final["reservation_sequence"] + index,
+                "retry_reason": "runner_crashed" if index else None,
+                "attachment_sha256": final["attachment_sha256"]
+                if index == len(durations) - 1
+                else None,
+                "duration_ms": duration,
+            }
+            for index, duration in enumerate(durations)
+        ]
+        slot["history"]["reservation_count"] = len(durations)
+        slot["budget_state"] = state
+
+    report = _report(_three_arms(tmp_path, retry), capsys)
+    row = next(
+        row
+        for row in report["budget"]["slots"]
+        if (row["case_id"], row["arm"]) == ("c01", "control")
+    )
+    assert (row["state"], row["duration_ms_total"]) == (state, total)
+    assert [attempt["duration_ms"] for attempt in row["attempts"]] == list(durations)
+
+
+def test_cli_rejects_a_fractional_duration_cap(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    args = _three_arms(
+        tmp_path, lambda exchange: exchange[0]["budget_cap"].update(duration_ms=10.5)
+    )
+    assert _error(args, capsys) == ("SCHEMA_VALIDATION_FAILED", "/declaration")
+
+
+def _transcribe(exchange: Exchange, arms: tuple[str, ...], *, capped: bool) -> None:
+    if not capped:
+        del exchange[0]["budget_cap"]
+    for case in exchange[1]["cases"]:
+        for arm in ARMS:
+            slot = case["repeats"][0][arm]
+            if not capped:
+                for key in ("budget_state", "actual_compliance", "unreported_attempts"):
+                    del slot[key]
+            if arm in arms:
+                slot["outcome_origin"] = slot["history"]["outcome_origin"] = TRANSCRIBED
+
+
+@pytest.mark.parametrize("arms", [("control",), ("baseline",), ("candidate",), ARMS])
+@pytest.mark.parametrize("capped", [True, False])
+def test_cli_withholds_the_conclusion_for_transcribed_judgments(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], arms: tuple[str, ...], capped: bool
+) -> None:
+    args = _three_arms(tmp_path, lambda exchange: _transcribe(exchange, arms, capped=capped))
+    report = _report(args, capsys)
+    assert report["slot_issues"] == {f"{arm}:{TRANSCRIBED}": 2 for arm in arms}
+    for name, pair in (
+        ("candidate_vs_baseline", {"baseline", "candidate"}),
+        ("candidate_vs_control", {"control", "candidate"}),
+    ):
+        comparison = report["comparisons"][name]
+        assert (comparison["state"], comparison["effect"]) == ("measured", 1)
+        assert comparison["counts"]["complete_cases"] == comparison["counts"]["planned_cases"]
+        assert comparison["statistical_decision"] == "supported"
+        expected = ("supported", None) if capped else ("withheld", "cap_absent")
+        if pair & set(arms):
+            expected = ("withheld", TRANSCRIBED)
+        assert (comparison["decision"], comparison["decision_reason"]) == expected
+
+
+@pytest.mark.parametrize("capped", [True, False])
+def test_result_contract_binds_the_transcribed_reason_to_its_slot_count(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], capped: bool
+) -> None:
+    args = _three_arms(
+        tmp_path, lambda exchange: _transcribe(exchange, ("control",), capped=capped)
+    )
+    report = _report(args, capsys)
+
+    def valid(name: str, decision: str, reason: str | None) -> bool:
+        changed = deepcopy(report)
+        changed["comparisons"][name].update(decision=decision, decision_reason=reason)
+        return _result_valid(changed)
+
+    assert valid("candidate_vs_control", "withheld", TRANSCRIBED)
+    assert not valid("candidate_vs_control", "supported", None)
+    assert not valid("candidate_vs_control", "withheld", "cap_absent")
+    assert not valid("candidate_vs_control", "exploratory", "exploratory_split")
+    assert not valid("candidate_vs_baseline", "withheld", TRANSCRIBED)
+    for issues in ({}, {f"control:{TRANSCRIBED}": 0}, {f"baseline:{TRANSCRIBED}": 2}):
+        changed = deepcopy(report)
+        changed["slot_issues"] = issues
+        assert not _result_valid(changed)
+
+
+def test_packaged_contracts_share_the_judgment_and_duration_fields() -> None:
+    declaration: Any = packaged_validator("goppi_eosa.paired_binary_common_declaration.v2").schema
+    source: Any = packaged_validator("goppi_eosa.paired_binary_common_input.v2").schema
+    result: Any = packaged_validator("goppi_eosa.three_arm_comparison.v1").schema
+    policy = declaration["properties"]["policy"]
+    assert policy["properties"]["invariant_mismatch"] == {"enum": ["record", "exclude"]}
+    assert "invariant_mismatch" not in policy["required"]
+    assert declaration["properties"]["budget_cap"]["properties"]["duration_ms"]["type"] == "integer"
+    repeat = source["properties"]["cases"]["items"]["properties"]["repeats"]["items"]
+    for arm in ARMS:
+        slot = repeat["properties"][arm]["properties"]
+        origins = {"goppi_verifier_recomputed", TRANSCRIBED, "not_evaluated"}
+        assert set(slot["outcome_origin"]["enum"]) == origins
+        assert set(slot["history"]["properties"]["outcome_origin"]["enum"]) == origins
+        assert slot["attempts"]["items"]["properties"]["duration_ms"]["type"] == ["number", "null"]
+    budget_slot = result["$defs"]["budget_slot"]["properties"]
+    for field in ("duration_ms_total", "known_duration_ms", "cost_usd_total", "known_cost_usd"):
+        assert budget_slot[field] == {"type": ["string", "null"]}

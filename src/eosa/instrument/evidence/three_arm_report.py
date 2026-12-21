@@ -18,8 +18,10 @@ from eosa.instrument.evidence.statistics_case_groups import CaseGroupsError, bin
 from eosa.instrument.evidence.statistics_cluster_paired import ClusterPolicy
 from eosa.instrument.evidence.three_arm_budget import BudgetCap, BudgetError, assess_budget
 from eosa.instrument.evidence.three_arm_comparison import (
+    COMPARISON_ARMS,
     compare_three_arms,
     resolve_final_decision,
+    uses_transcribed_judgment,
 )
 from eosa.instrument.evidence.three_arm_input import (
     INVALID_RECORD_CODE,
@@ -245,12 +247,14 @@ def _resolve_decisions(
     source: ThreeArmProjection,
 ) -> None:
     budget_claims = cast(dict[str, dict[str, object]], budget["comparisons"])
-    for name, arms in (
-        ("candidate_vs_baseline", ("baseline", "candidate")),
-        ("candidate_vs_control", ("control", "candidate")),
-    ):
+    for name, arms in COMPARISON_ARMS.items():
         comparison = comparisons[name]
-        for issue in ("duplicate_slot", "condition_mismatch", "missing_planned_slot"):
+        for issue in (
+            "duplicate_slot",
+            "condition_mismatch",
+            "condition_unreported",
+            "missing_planned_slot",
+        ):
             if comparison["state"] == "not_measured" and any(
                 source.slot_issues.get(f"{arm}:{issue}", 0) for arm in arms
             ):
@@ -262,8 +266,8 @@ def _resolve_decisions(
             cast(str | None, comparison["reason"]),
             cast(str, comparison["statistical_decision"]),
             source.primary.split,
-            cast(str, budget_claims[name]["state"]),
-            cast(str | None, budget_claims[name]["reason"]),
+            budget_claims[name],
+            transcribed=uses_transcribed_judgment(name, source.slot_issues),
         )
 
 
@@ -313,6 +317,9 @@ def evaluate_three_arm_v2(  # noqa: C901, PLR0912, PLR0913
     retry_limit = policy_claim.get("max_infra_retries")
     if type(retry_limit) is not int:
         raise ThreeArmInputError("INVALID_DECLARED_RETRY_LIMIT")
+    mismatch_rule = policy_claim.get("invariant_mismatch", "record")
+    if mismatch_rule not in ("record", "exclude"):
+        raise ThreeArmInputError("INVALID_DECLARED_MISMATCH_RULE")
     identities = _record(
         declaration["arm_identities"], set(cast(list[str], declaration["planned_arms"]))
     )
@@ -332,6 +339,7 @@ def evaluate_three_arm_v2(  # noqa: C901, PLR0912, PLR0913
         expected_digest=declaration_digest,
         expected_condition=expected_condition,
         expected_retries=retry_limit,
+        exclude_mismatch=mismatch_rule == "exclude",
         stage=cast(str, declaration.get("stage", "held_out")),
         split=cast(str, declaration.get("split", "confirm")),
     )

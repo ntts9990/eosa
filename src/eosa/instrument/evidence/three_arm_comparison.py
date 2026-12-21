@@ -14,6 +14,19 @@ from eosa.instrument.evidence.statistics_cluster_paired import (
 )
 
 NOMINAL_ALPHA = 0.05
+TRANSCRIBED_JUDGMENT = "external_judgment_transcribed"
+COMPARISON_ARMS = {
+    "candidate_vs_baseline": ("baseline", "candidate"),
+    "candidate_vs_control": ("control", "candidate"),
+}
+
+
+def uses_transcribed_judgment(name: str, slot_issues: Mapping[str, object]) -> bool:
+    """Return whether an arm of one comparison reports a judgment made elsewhere."""
+    return any(
+        cast(int, slot_issues.get(f"{arm}:{TRANSCRIBED_JUDGMENT}", 0)) > 0
+        for arm in COMPARISON_ARMS[name]
+    )
 
 
 def resolve_final_decision(
@@ -21,16 +34,19 @@ def resolve_final_decision(
     reason: str | None,
     statistical_decision: str,
     split: str,
-    budget_state: str,
-    budget_reason: str | None,
+    budget_claim: Mapping[str, object],
+    *,
+    transcribed: bool,
 ) -> tuple[str, str | None]:
     """Apply one decision table to emitted and independently read reports."""
     if state != "measured":
         return "withheld", reason
     if split != "confirm":
         return "exploratory", "exploratory_split"
-    if budget_state != "reported_within_cap":
-        return "withheld", budget_reason
+    if transcribed:
+        return "withheld", TRANSCRIBED_JUDGMENT
+    if budget_claim["state"] != "reported_within_cap":
+        return "withheld", cast(str | None, budget_claim["reason"])
     return statistical_decision, None
 
 

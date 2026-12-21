@@ -1239,10 +1239,9 @@
         },
         "duration_ms_total": {
           "type": [
-            "integer",
+            "string",
             "null"
-          ],
-          "minimum": 0
+          ]
         },
         "cost_usd_total": {
           "type": [
@@ -1252,10 +1251,9 @@
         },
         "known_duration_ms": {
           "type": [
-            "integer",
+            "string",
             "null"
-          ],
-          "minimum": 0
+          ]
         },
         "known_cost_usd": {
           "type": [
@@ -1287,7 +1285,7 @@
             "properties": {
               "duration_ms": {
                 "type": [
-                  "integer",
+                  "number",
                   "null"
                 ],
                 "minimum": 0
@@ -1874,6 +1872,70 @@
           "minimum": 0
         }
       }
+    },
+    "candidate_vs_baseline_transcribed": {
+      "anyOf": [
+        {
+          "properties": {
+            "slot_issues": {
+              "required": [
+                "baseline:external_judgment_transcribed"
+              ],
+              "properties": {
+                "baseline:external_judgment_transcribed": {
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "slot_issues": {
+              "required": [
+                "candidate:external_judgment_transcribed"
+              ],
+              "properties": {
+                "candidate:external_judgment_transcribed": {
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "candidate_vs_control_transcribed": {
+      "anyOf": [
+        {
+          "properties": {
+            "slot_issues": {
+              "required": [
+                "control:external_judgment_transcribed"
+              ],
+              "properties": {
+                "control:external_judgment_transcribed": {
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "slot_issues": {
+              "required": [
+                "candidate:external_judgment_transcribed"
+              ],
+              "properties": {
+                "candidate:external_judgment_transcribed": {
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        }
+      ]
     }
   },
   "additionalProperties": false,
@@ -2637,6 +2699,11 @@
                 }
               }
             }
+          },
+          {
+            "not": {
+              "$ref": "#/$defs/candidate_vs_baseline_transcribed"
+            }
           }
         ]
       },
@@ -2736,6 +2803,11 @@
                   }
                 }
               }
+            }
+          },
+          {
+            "not": {
+              "$ref": "#/$defs/candidate_vs_baseline_transcribed"
             }
           }
         ]
@@ -2907,6 +2979,11 @@
                 }
               }
             }
+          },
+          {
+            "not": {
+              "$ref": "#/$defs/candidate_vs_baseline_transcribed"
+            }
           }
         ]
       },
@@ -2991,6 +3068,11 @@
                   }
                 }
               }
+            }
+          },
+          {
+            "not": {
+              "$ref": "#/$defs/candidate_vs_baseline_transcribed"
             }
           }
         ]
@@ -3077,6 +3159,11 @@
                 }
               }
             }
+          },
+          {
+            "not": {
+              "$ref": "#/$defs/candidate_vs_baseline_transcribed"
+            }
           }
         ]
       },
@@ -3157,6 +3244,11 @@
                   }
                 }
               }
+            }
+          },
+          {
+            "not": {
+              "$ref": "#/$defs/candidate_vs_control_transcribed"
             }
           }
         ]
@@ -3257,6 +3349,11 @@
                   }
                 }
               }
+            }
+          },
+          {
+            "not": {
+              "$ref": "#/$defs/candidate_vs_control_transcribed"
             }
           }
         ]
@@ -3428,6 +3525,11 @@
                 }
               }
             }
+          },
+          {
+            "not": {
+              "$ref": "#/$defs/candidate_vs_control_transcribed"
+            }
           }
         ]
       },
@@ -3512,6 +3614,11 @@
                   }
                 }
               }
+            }
+          },
+          {
+            "not": {
+              "$ref": "#/$defs/candidate_vs_control_transcribed"
             }
           }
         ]
@@ -3598,6 +3705,11 @@
                 }
               }
             }
+          },
+          {
+            "not": {
+              "$ref": "#/$defs/candidate_vs_control_transcribed"
+            }
           }
         ]
       },
@@ -3615,6 +3727,152 @@
             }
           }
         }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "scope": {
+                "properties": {
+                  "split": {
+                    "const": "confirm"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_baseline": {
+                    "properties": {
+                      "state": {
+                        "const": "measured"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "$ref": "#/$defs/candidate_vs_baseline_transcribed"
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "comparisons": {
+            "properties": {
+              "candidate_vs_baseline": {
+                "properties": {
+                  "decision": {
+                    "const": "withheld"
+                  },
+                  "decision_reason": {
+                    "const": "external_judgment_transcribed"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "comparisons": {
+            "properties": {
+              "candidate_vs_baseline": {
+                "properties": {
+                  "decision_reason": {
+                    "const": "external_judgment_transcribed"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "$ref": "#/$defs/candidate_vs_baseline_transcribed"
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "scope": {
+                "properties": {
+                  "split": {
+                    "const": "confirm"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "comparisons": {
+                "properties": {
+                  "candidate_vs_control": {
+                    "properties": {
+                      "state": {
+                        "const": "measured"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "$ref": "#/$defs/candidate_vs_control_transcribed"
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "comparisons": {
+            "properties": {
+              "candidate_vs_control": {
+                "properties": {
+                  "decision": {
+                    "const": "withheld"
+                  },
+                  "decision_reason": {
+                    "const": "external_judgment_transcribed"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "comparisons": {
+            "properties": {
+              "candidate_vs_control": {
+                "properties": {
+                  "decision_reason": {
+                    "const": "external_judgment_transcribed"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "$ref": "#/$defs/candidate_vs_control_transcribed"
       }
     }
   ]

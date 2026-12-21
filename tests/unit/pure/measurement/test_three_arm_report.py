@@ -14,6 +14,8 @@ from eosa.instrument.evidence.three_arm_result import (
     validate_three_arm_result,
 )
 
+TRANSCRIBED = "external_judgment_transcribed"
+ARMS = ("baseline", "candidate", "control")
 PARTITION_DIGEST = "b" * 64
 INPUT_IDENTITY = "c" * 64
 
@@ -349,7 +351,7 @@ def test_semantic_result_verifier_rejects_slot_arm_disagreement_both_ways() -> N
     budget = cast(dict[str, Any], slot_over["budget"])
     slot = next(row for row in budget["slots"] if row["arm"] == "control")
     slot["attempts"][0]["duration_ms"] = 101
-    slot["known_duration_ms"] = slot["duration_ms_total"] = 101
+    slot["known_duration_ms"] = slot["duration_ms_total"] = "101"
     slot["state"] = "reported_over_cap"
     with pytest.raises(ResultConsistencyError, match="BUDGET_REPORT_MISMATCH"):
         validate_three_arm_result(slot_over)
@@ -507,6 +509,7 @@ def test_attached_unavailable_control_preserves_ab_and_withholds_bc(excluded: bo
     _with_budget(bundle)
     slot = bundle[0]["cases"][0]["repeats"][0]["control"]
     if excluded:
+        bundle[1]["policy"]["invariant_mismatch"] = "exclude"
         slot["outcome"] = {"status": "missing", "reason": "unknown"}
         slot["observed_condition"] = "another-budget"
     else:
@@ -524,7 +527,7 @@ def test_attached_unavailable_control_preserves_ab_and_withholds_bc(excluded: bo
     assert budget["comparisons"]["candidate_vs_baseline"]["state"] == "reported_within_cap"
 
 
-@pytest.mark.parametrize("retries", [4, 16])
+@pytest.mark.parametrize("retries", [-1, 4, 16])
 def test_declared_retry_limit_above_three_is_rejected_without_slots(retries: int) -> None:
     bundle = _bundle()
     bundle[0]["cases"] = []
@@ -532,3 +535,231 @@ def test_declared_retry_limit_above_three_is_rejected_without_slots(retries: int
     bundle[1]["policy"]["max_infra_retries"] = retries
     with pytest.raises(ThreeArmInputError, match="INVALID_RETRY_LIMIT"):
         _evaluate(bundle)
+
+
+def _comparisons(report: dict[str, object]) -> dict[str, dict[str, object]]:
+    return cast(dict[str, dict[str, object]], report["comparisons"])
+
+
+def _rows(report: dict[str, object], arm: str) -> list[dict[str, object]]:
+    slots = cast(list[dict[str, object]], cast(dict[str, object], report["budget"])["slots"])
+    return [row for row in slots if row["arm"] == arm]
+
+
+@pytest.mark.parametrize("arm", ARMS)
+@pytest.mark.parametrize(
+    ("terminal", "origin"),
+    [
+        ("graded_observed", "goppi_verifier_recomputed"),
+        ("graded_observed", TRANSCRIBED),
+        ("graded_missing", "not_evaluated"),
+    ],
+)
+def test_excluded_slot_without_a_condition_keeps_the_other_comparison(
+    arm: str, terminal: str, origin: str
+) -> None:
+    bundle = _bundle()
+    _with_budget(bundle)
+    bundle[1]["policy"]["invariant_mismatch"] = "exclude"
+    reference = _evaluate(bundle)
+    slot = bundle[0]["cases"][0]["repeats"][0][arm]
+    slot["outcome"] = {"status": "missing", "reason": "unknown"}
+    slot["observed_condition"] = None
+    slot["history"]["terminal_state"] = terminal
+    slot["outcome_origin"] = slot["history"]["outcome_origin"] = origin
+    report = _evaluate(bundle)
+    validate_three_arm_result(report)
+    assert report["slot_issues"] == {f"{arm}:condition_unreported": 1}
+    for name, pair in (
+        ("candidate_vs_baseline", ("baseline", "candidate")),
+        ("candidate_vs_control", ("control", "candidate")),
+    ):
+        comparison = _comparisons(report)[name]
+        if arm not in pair:
+            assert comparison == _comparisons(reference)[name]
+            assert _budget_claim(report, name) == _budget_claim(reference, name)
+            continue
+        assert (comparison["state"], comparison["decision"]) == ("not_measured", "withheld")
+        assert comparison["reason"] == comparison["decision_reason"] == "condition_unreported"
+        counts = cast(dict[str, int], comparison["counts"])
+        assert (counts["planned_cases"], counts["complete_cases"]) == (2, 1)
+    for other in ARMS:
+        if other != arm:
+            assert _rows(report, other) == _rows(reference, other)
+            for metric in (
+                "unnecessary_action_rate",
+                "opposite_direction_error_rate",
+                "repeat_agreement",
+            ):
+                rates = cast(dict[str, object], report[metric])
+                assert rates[other] == cast(dict[str, object], reference[metric])[other]
+
+
+@pytest.mark.parametrize("value", [0, 1])
+def test_result_without_a_condition_is_rejected_under_exclusion(value: int) -> None:
+    bundle = _bundle()
+    slot = bundle[0]["cases"][0]["repeats"][0]["control"]
+    slot["outcome"]["value"] = value
+    slot["observed_condition"] = None
+    for rule in (None, "record"):
+        if rule is not None:
+            bundle[1]["policy"]["invariant_mismatch"] = rule
+        assert _evaluate(bundle)["slot_issues"] == {"control:condition_unreported": 1}
+    bundle[1]["policy"]["invariant_mismatch"] = "exclude"
+    with pytest.raises(ThreeArmInputError, match="OUTCOME_HISTORY_INCONSISTENT"):
+        _evaluate(bundle)
+
+
+@pytest.mark.parametrize("rule", [None, "", "ignore", True, ["exclude"]])
+def test_unknown_mismatch_rule_is_rejected(rule: object) -> None:
+    bundle = _bundle()
+    bundle[1]["policy"]["invariant_mismatch"] = rule
+    with pytest.raises(ThreeArmInputError, match="INVALID_DECLARED_MISMATCH_RULE"):
+        _evaluate(bundle)
+
+
+def _transcribe(bundle: tuple[dict[str, Any], ...], arms: tuple[str, ...]) -> None:
+    for case in bundle[0]["cases"]:
+        for repeat in case["repeats"]:
+            for arm in arms:
+                slot = repeat[arm]
+                slot["outcome_origin"] = slot["history"]["outcome_origin"] = TRANSCRIBED
+
+
+@pytest.mark.parametrize(
+    ("arms", "withheld"),
+    [
+        (("control",), {"candidate_vs_control"}),
+        (("baseline",), {"candidate_vs_baseline"}),
+        (("candidate",), {"candidate_vs_baseline", "candidate_vs_control"}),
+        (("baseline", "control"), {"candidate_vs_baseline", "candidate_vs_control"}),
+        (ARMS, {"candidate_vs_baseline", "candidate_vs_control"}),
+    ],
+)
+def test_transcribed_judgment_withholds_only_the_conclusion(
+    arms: tuple[str, ...], withheld: set[str]
+) -> None:
+    bundle = _bundle()
+    _with_budget(bundle)
+    reference = _evaluate(bundle)
+    _transcribe(bundle, arms)
+    report = _evaluate(bundle)
+    validate_three_arm_result(report)
+    assert report["slot_issues"] == {f"{arm}:{TRANSCRIBED}": 4 for arm in arms}
+    for name, comparison in _comparisons(report).items():
+        expected = dict(_comparisons(reference)[name])
+        assert expected["decision"] == expected["statistical_decision"] == "supported"
+        if name in withheld:
+            expected.update(decision="withheld", decision_reason=TRANSCRIBED)
+        assert comparison == expected
+    unchanged = report.keys() - {"slot_issues", "comparisons"}
+    assert {key: report[key] for key in unchanged} == {key: reference[key] for key in unchanged}
+
+
+def test_one_transcribed_slot_withholds_the_conclusion() -> None:
+    bundle = _bundle()
+    _with_budget(bundle)
+    slot = bundle[0]["cases"][1]["repeats"][0]["control"]
+    slot["outcome_origin"] = slot["history"]["outcome_origin"] = TRANSCRIBED
+    report = _evaluate(bundle)
+    assert report["slot_issues"] == {f"control:{TRANSCRIBED}": 1}
+    comparisons = _comparisons(report)
+    assert comparisons["candidate_vs_baseline"]["decision"] == "supported"
+    assert comparisons["candidate_vs_control"]["decision_reason"] == TRANSCRIBED
+
+
+def test_transcribed_reason_precedes_budget_and_follows_unmeasured_and_exploratory() -> None:
+    uncapped = _bundle()
+    _transcribe(uncapped, ("control",))
+    report = _evaluate(uncapped)
+    validate_three_arm_result(report)
+    comparisons = _comparisons(report)
+    assert comparisons["candidate_vs_baseline"]["decision_reason"] == "cap_absent"
+    assert comparisons["candidate_vs_control"]["decision_reason"] == TRANSCRIBED
+    assert _budget_claim(report, "candidate_vs_control")["reason"] == "cap_absent"
+
+    exploratory = _bundle()
+    _transcribe(exploratory, ARMS)
+    exploratory[1].update(stage="held_in", split="explore")
+    report = _evaluate(exploratory)
+    validate_three_arm_result(report)
+    for comparison in _comparisons(report).values():
+        assert (comparison["decision"], comparison["decision_reason"]) == (
+            "exploratory",
+            "exploratory_split",
+        )
+    assert report["slot_issues"] == {f"{arm}:{TRANSCRIBED}": 4 for arm in ARMS}
+
+    unmeasured = _bundle()
+    _transcribe(unmeasured, ARMS)
+    del unmeasured[0]["cases"][0]["repeats"][0]["control"]
+    report = _evaluate(unmeasured)
+    validate_three_arm_result(report)
+    assert _comparisons(report)["candidate_vs_control"]["reason"] == "missing_planned_slot"
+    assert _comparisons(report)["candidate_vs_control"]["decision_reason"] == "missing_planned_slot"
+
+
+@pytest.mark.parametrize(
+    ("decision", "reason"), [("supported", None), ("withheld", "cap_absent"), ("withheld", None)]
+)
+def test_semantic_result_verifier_keeps_the_transcribed_withholding(
+    decision: str, reason: str | None
+) -> None:
+    bundle = _bundle()
+    _with_budget(bundle)
+    _transcribe(bundle, ("control",))
+    report = _evaluate(bundle)
+    _comparisons(report)["candidate_vs_control"].update(decision=decision, decision_reason=reason)
+    with pytest.raises(ResultConsistencyError, match="DECISION_REPORT_MISMATCH"):
+        validate_three_arm_result(report)
+
+
+@pytest.mark.parametrize(
+    ("durations", "state", "total"),
+    [
+        ((10.5,), "reported_within_cap", "10.5"),
+        ((0.1, 0.2), "reported_within_cap", "0.3"),
+        ((32.1, 32.2, 35.7), "reported_within_cap", "100.0"),
+        ((99.9, 0.10000000000000002), "reported_over_cap", "100.00000000000000002"),
+    ],
+)
+def test_fractional_durations_reach_the_budget_claim(
+    durations: tuple[float, ...], state: str, total: str
+) -> None:
+    bundle = _bundle()
+    _with_budget(bundle)
+    bundle[1]["policy"]["max_infra_retries"] = 3
+    for case in bundle[0]["cases"]:
+        for repeat in case["repeats"]:
+            for arm in ARMS:
+                repeat[arm]["history"]["max_infra_retries"] = 3
+    slot = bundle[0]["cases"][0]["repeats"][0]["control"]
+    final = slot["attempts"][0]
+    slot["attempts"] = [
+        {
+            **final,
+            "attempt_index": index,
+            "reservation_sequence": 13 + index,
+            "retry_reason": "runner_crashed" if index else None,
+            "attachment_sha256": final["attachment_sha256"]
+            if index == len(durations) - 1
+            else None,
+            "duration_ms": duration,
+        }
+        for index, duration in enumerate(durations)
+    ]
+    slot["history"]["reservation_count"] = len(durations)
+    slot["budget_state"] = state
+    report = _evaluate(bundle)
+    validate_three_arm_result(report)
+    row = next(
+        row for row in _rows(report, "control") if (row["case_id"], row["repeat_id"]) == ("c01", 0)
+    )
+    assert (row["state"], row["duration_ms_total"], row["known_duration_ms"]) == (
+        state,
+        total,
+        total,
+    )
+    assert _comparisons(report)["candidate_vs_control"]["decision"] == (
+        "supported" if state == "reported_within_cap" else "withheld"
+    )

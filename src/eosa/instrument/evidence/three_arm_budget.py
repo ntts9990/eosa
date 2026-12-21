@@ -6,7 +6,7 @@ import math
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import Context, Decimal, Inexact, localcontext
 from typing import cast
 
 ARMS = ("baseline", "candidate", "control")
@@ -14,6 +14,8 @@ SCOPE = "per_case_repeat_arm_cumulative_attempts"
 MAX_SAFE_INT = 2**53 - 1
 MAX_SLOTS = 30_000
 MAX_ATTEMPTS = 4
+# A sum of accepted JSON numbers spans fewer than 400 decimal digits.
+_EXACT = Context(prec=400, traps=[Inexact])
 
 
 class BudgetError(ValueError):
@@ -29,7 +31,7 @@ class BudgetCap:
 
 @dataclass(frozen=True, slots=True)
 class BudgetAttempt:
-    duration_ms: int | None
+    duration_ms: int | float | None
     duration_source: str
     cost_usd: int | float | None
     cost_source: str
@@ -44,17 +46,31 @@ class BudgetSlot:
     attempts: tuple[BudgetAttempt, ...]
 
 
-def _cost(value: object) -> Decimal:
+def _amount(value: object, code: str) -> Decimal:
     if type(value) not in (int, float):
-        raise BudgetError("INVALID_COST_AMOUNT")
+        raise BudgetError(code)
     numeric = cast(int | float, value)
     try:
         finite = math.isfinite(numeric)
     except OverflowError as exc:
-        raise BudgetError("INVALID_COST_AMOUNT") from exc
+        raise BudgetError(code) from exc
     if not finite or numeric < 0 or numeric > MAX_SAFE_INT:
-        raise BudgetError("INVALID_COST_AMOUNT")
+        raise BudgetError(code)
     return Decimal(str(numeric))
+
+
+def _cost(value: object) -> Decimal:
+    return _amount(value, "INVALID_COST_AMOUNT")
+
+
+def _duration(value: object) -> Decimal:
+    return _amount(value, "INVALID_DURATION_AMOUNT")
+
+
+def _total(amounts: list[Decimal]) -> Decimal:
+    """Add decimal amounts without rounding."""
+    with localcontext(_EXACT):
+        return sum(amounts, Decimal(0))
 
 
 def _cap(cap: BudgetCap | None) -> Decimal | None:
@@ -74,8 +90,8 @@ def _attempt(attempt: BudgetAttempt) -> None:
     if type(attempt) is not BudgetAttempt:
         raise BudgetError("INVALID_BUDGET_ATTEMPT")
     duration = attempt.duration_ms
-    if duration is not None and (type(duration) is not int or not 0 <= duration <= MAX_SAFE_INT):
-        raise BudgetError("INVALID_DURATION_AMOUNT")
+    if duration is not None:
+        _duration(duration)
     if duration is None and attempt.duration_source != "unavailable":
         raise BudgetError("INVALID_DURATION_SOURCE")
     if duration is not None and attempt.duration_source != "operator_declared_unverified":
@@ -108,12 +124,15 @@ def _slot(slot: BudgetSlot, cap: BudgetCap | None, cost_cap: Decimal | None) -> 
         _attempt(attempt)
     missing_duration = sum(attempt.duration_ms is None for attempt in slot.attempts)
     missing_cost = sum(attempt.cost_usd is None for attempt in slot.attempts)
-    duration_known = sum(
-        attempt.duration_ms for attempt in slot.attempts if attempt.duration_ms is not None
+    duration_known = _total(
+        [
+            _duration(attempt.duration_ms)
+            for attempt in slot.attempts
+            if attempt.duration_ms is not None
+        ]
     )
-    cost_known = sum(
-        (_cost(attempt.cost_usd) for attempt in slot.attempts if attempt.cost_usd is not None),
-        Decimal(0),
+    cost_known = _total(
+        [_cost(attempt.cost_usd) for attempt in slot.attempts if attempt.cost_usd is not None]
     )
     if cap is None:
         state = "cap_absent"
@@ -128,9 +147,11 @@ def _slot(slot: BudgetSlot, cap: BudgetCap | None, cost_cap: Decimal | None) -> 
         "repeat_id": slot.repeat_id,
         "arm": slot.arm,
         "state": state,
-        "duration_ms_total": duration_known if slot.attempts and not missing_duration else None,
+        "duration_ms_total": str(duration_known)
+        if slot.attempts and not missing_duration
+        else None,
         "cost_usd_total": str(cost_known) if slot.attempts and not missing_cost else None,
-        "known_duration_ms": duration_known if slot.attempts else None,
+        "known_duration_ms": str(duration_known) if slot.attempts else None,
         "known_cost_usd": str(cost_known) if slot.attempts else None,
         "missing_duration_attempts": missing_duration,
         "missing_cost_attempts": missing_cost,

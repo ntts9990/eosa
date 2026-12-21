@@ -10,6 +10,7 @@ from eosa.instrument.evidence.common_paired import ENDPOINT_REASONS, MISSING_REA
 from eosa.instrument.evidence.three_arm_input import (
     MAX_CASES,
     ThreeArmInputError,
+    ThreeArmProjection,
     parse_three_arm_input,
 )
 
@@ -17,7 +18,8 @@ DIGEST = "a" * 64
 ATTACHMENT = "sha256:" + "b" * 64
 CONDITION = "same-task-information-budget"
 GRADED, UNGRADED = "goppi_verifier_recomputed", "not_evaluated"
-ORIGINS = (GRADED, UNGRADED)
+TRANSCRIBED = "external_judgment_transcribed"
+ORIGINS = (GRADED, UNGRADED, TRANSCRIBED)
 TERMINALS = (
     "graded_observed",
     "not_started",
@@ -303,6 +305,7 @@ def _accepted(
     retries: int = 1,
     action: str | None = None,
     condition: str | None = None,
+    exclude: bool = False,
 ) -> bool:
     """Submit one control slot and return whether the parser admits it."""
     data = cast(dict[str, Any], input_document())
@@ -332,7 +335,11 @@ def _accepted(
     ]
     try:
         result = parse_three_arm_input(
-            data, _plan(), expected_digest=DIGEST, expected_condition=CONDITION
+            data,
+            _plan(),
+            expected_digest=DIGEST,
+            expected_condition=CONDITION,
+            exclude_mismatch=exclude,
         )
     except ThreeArmInputError:
         return False
@@ -362,15 +369,28 @@ def test_unattached_reservation_count_permits_exactly_one_state(
     assert accepted == {expected}
 
 
-def test_attached_result_permits_only_declared_states() -> None:
+@pytest.mark.parametrize("exclude", [False, True])
+@pytest.mark.parametrize("condition", [CONDITION, "another-budget", None])
+def test_attached_result_permits_only_declared_states(exclude: bool, condition: str | None) -> None:
     accepted = {
         state
         for state in product(OUTCOMES, TERMINALS, ORIGINS)
-        if _accepted(state, (True,), action="reserve", condition=CONDITION)
+        if _accepted(state, (True,), action="reserve", condition=condition, exclude=exclude)
     }
     reported_missing = [("missing", reason) for reason in MISSING_REASONS - {"not_started"}]
+    observed = {
+        (("observed", value), "graded_observed", origin)
+        for value in (0, 1)
+        for origin in (GRADED, TRANSCRIBED)
+    }
+    excluded = {
+        (("missing", "unknown"), "graded_observed", GRADED),
+        (("missing", "unknown"), "graded_observed", TRANSCRIBED),
+        (("missing", "unknown"), "graded_missing", UNGRADED),
+    }
     assert accepted == {
-        *((("observed", value), "graded_observed", GRADED) for value in (0, 1)),
+        *(set() if exclude and condition is None else observed),
+        *(excluded if exclude and condition != CONDITION else set()),
         (("missing", "verifier"), "graded_missing", UNGRADED),
         *((outcome, "graded_missing", GRADED) for outcome in reported_missing),
         *((outcome, "missing", UNGRADED) for outcome in reported_missing),
@@ -381,16 +401,118 @@ def test_attached_result_permits_only_declared_states() -> None:
     }
 
 
-@pytest.mark.parametrize(
-    ("terminal", "origin"), [("graded_observed", GRADED), ("graded_missing", UNGRADED)]
-)
-def test_excluded_result_requires_a_different_observed_condition(
-    terminal: str, origin: str
+def _excluded_slot(data: dict[str, Any], arm: str, *, repeat: int = 0) -> dict[str, Any]:
+    """Drop one graded result whose observed condition was not reported."""
+    slot = data["cases"][0]["repeats"][repeat][arm]
+    slot["outcome"] = {"status": "missing", "reason": "unknown"}
+    slot["observed_condition"] = None
+    return slot
+
+
+def _parse(data: dict[str, Any], *, exclude: bool) -> ThreeArmProjection:
+    return parse_three_arm_input(
+        data,
+        _plan(),
+        expected_digest=DIGEST,
+        expected_condition=CONDITION,
+        exclude_mismatch=exclude,
+    )
+
+
+@pytest.mark.parametrize("arm", ["baseline", "candidate", "control"])
+def test_attached_slot_without_a_condition_is_the_only_missing_slot(arm: str) -> None:
+    data = cast(dict[str, Any], input_document())
+    _excluded_slot(data, arm)
+    result = _parse(data, exclude=True)
+    primary = result.primary.cases[0]
+    assert result.controls is not None
+    values = {
+        "baseline": primary.baseline.value,
+        "candidate": primary.candidate.value,
+        "control": result.controls["c01"].value,
+    }
+    assert values == {"baseline": 0, "candidate": 1, "control": 0, arm: None}
+    assert result.slot_issues == {f"{arm}:condition_unreported": 1}
+
+
+def test_exclusion_applies_only_to_the_primary_repeat() -> None:
+    data = cast(dict[str, Any], input_document())
+    _excluded_slot(data, "control", repeat=1)
+    with pytest.raises(ThreeArmInputError, match="OUTCOME_HISTORY_INCONSISTENT"):
+        _parse(data, exclude=True)
+
+    data = cast(dict[str, Any], input_document())
+    data["cases"][0]["repeats"][1]["control"]["observed_condition"] = None
+    result = _parse(data, exclude=True)
+    assert result.controls is not None and result.controls["c01"].value == 0
+    assert result.slot_issues == {"control:condition_unreported": 1}
+    assert result.repeat_agreement["control"] == {"agree": 0, "observed_pairs": 0}
+
+
+@pytest.mark.parametrize("value", [0, 1])
+@pytest.mark.parametrize("arm", ["baseline", "candidate", "control"])
+def test_result_without_a_condition_is_rejected_when_mismatches_are_excluded(
+    arm: str, value: int
 ) -> None:
-    state = (("missing", "unknown"), terminal, origin)
-    assert _accepted(state, (True,), action="reserve", condition="another-budget")
-    for condition in (CONDITION, None):
-        assert not _accepted(state, (True,), action="reserve", condition=condition)
+    data = cast(dict[str, Any], input_document())
+    slot = data["cases"][0]["repeats"][0][arm]
+    slot["outcome"] = {"status": "observed", "value": value}
+    slot["observed_condition"] = None
+    with pytest.raises(ThreeArmInputError, match="OUTCOME_HISTORY_INCONSISTENT"):
+        _parse(data, exclude=True)
+    recorded = _parse(data, exclude=False)
+    assert recorded.slot_issues == {f"{arm}:condition_unreported": 1}
+    del slot["observed_condition"]
+    with pytest.raises(ThreeArmInputError, match="OUTCOME_HISTORY_INCONSISTENT"):
+        _parse(data, exclude=True)
+
+
+def test_transcribed_judgments_are_counted_only_for_admitted_values() -> None:
+    data = cast(dict[str, Any], input_document())
+    for repeat in data["cases"][0]["repeats"]:
+        slot = repeat["control"]
+        slot["outcome_origin"] = slot["history"]["outcome_origin"] = TRANSCRIBED
+    result = _parse(data, exclude=True)
+    assert result.controls is not None and result.controls["c01"].value == 0
+    assert result.slot_issues == {f"control:{TRANSCRIBED}": 2}
+
+    excluded = deepcopy(data)
+    _excluded_slot(excluded, "control")
+    assert _parse(excluded, exclude=True).slot_issues == {
+        "control:condition_unreported": 1,
+        f"control:{TRANSCRIBED}": 1,
+    }
+
+    duplicate = deepcopy(data)
+    primary = duplicate["cases"][0]["repeats"][0]
+    duplicate["cases"].append(
+        {"case_id": "c01", "repeats": [{"repeat_id": 0, "control": deepcopy(primary["control"])}]}
+    )
+    assert _parse(duplicate, exclude=True).slot_issues == {
+        "control:duplicate_slot": 1,
+        f"control:{TRANSCRIBED}": 1,
+    }
+
+
+@pytest.mark.parametrize("duration", [0, 10.5, 1e-7, 2**53 - 1])
+def test_reported_duration_accepts_a_finite_nonnegative_number(duration: int | float) -> None:
+    data = cast(dict[str, Any], input_document())
+    data["cases"][0]["repeats"][0]["control"]["attempts"][0]["duration_ms"] = duration
+    result = _parse(data, exclude=False)
+    slot = next(
+        slot for slot in result.budget_slots if (slot.repeat_id, slot.arm) == (0, "control")
+    )
+    assert slot.attempts[0].duration_ms == duration
+
+
+@pytest.mark.parametrize(
+    "duration", [-0.5, float("nan"), float("inf"), 2.0**53, 10**1000, True, "10.5"]
+)
+def test_reported_duration_rejects_other_values(duration: object) -> None:
+    data = cast(dict[str, Any], input_document())
+    data["cases"][0]["repeats"][0]["control"]["attempts"][0]["duration_ms"] = duration
+    with pytest.raises(ThreeArmInputError, match="INVALID_DURATION"):
+        _parse(data, exclude=False)
 
 
 @pytest.mark.parametrize(
@@ -445,6 +567,7 @@ def test_attached_verifier_missing_remains_distinct_from_abandonment() -> None:
 @pytest.mark.parametrize(
     ("retries", "reservations", "code"),
     [
+        (-1, 1, "INVALID_RETRY_LIMIT"),
         (3, 5, "INVALID_RESERVATION"),
         (4, 1, "INVALID_RETRY_LIMIT"),
         (4, 5, "INVALID_RESERVATION"),
@@ -464,6 +587,8 @@ def test_retry_bound_rejects_a_fifth_reservation_and_a_fourth_retry(
 def test_declared_retry_bound_is_checked_without_any_submitted_slot() -> None:
     data = cast(dict[str, Any], input_document())
     data["cases"] = []
-    parse_three_arm_input(data, _plan(), expected_digest=DIGEST, expected_retries=3)
-    with pytest.raises(ThreeArmInputError, match="INVALID_RETRY_LIMIT"):
-        parse_three_arm_input(data, _plan(), expected_digest=DIGEST, expected_retries=4)
+    for retries in (0, 3):
+        parse_three_arm_input(data, _plan(), expected_digest=DIGEST, expected_retries=retries)
+    for retries in (-1, 4):
+        with pytest.raises(ThreeArmInputError, match="INVALID_RETRY_LIMIT"):
+            parse_three_arm_input(data, _plan(), expected_digest=DIGEST, expected_retries=retries)

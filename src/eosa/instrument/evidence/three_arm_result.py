@@ -12,7 +12,10 @@ from eosa.instrument.evidence.three_arm_budget import (
     BudgetSlot,
     assess_budget,
 )
-from eosa.instrument.evidence.three_arm_comparison import resolve_final_decision
+from eosa.instrument.evidence.three_arm_comparison import (
+    resolve_final_decision,
+    uses_transcribed_judgment,
+)
 
 COMPARISONS = ("candidate_vs_baseline", "candidate_vs_control")
 ARMS = ("baseline", "candidate", "control")
@@ -54,7 +57,7 @@ def _budget(value: object) -> dict[str, object]:
             slot = _object(raw_slot)
             attempts = tuple(
                 BudgetAttempt(
-                    cast(int | None, _object(raw)["duration_ms"]),
+                    cast(int | float | None, _object(raw)["duration_ms"]),
                     cast(str, _object(raw)["duration_source"]),
                     cast(int | float | None, _object(raw)["cost_usd"]),
                     cast(str, _object(raw)["cost_source"]),
@@ -90,10 +93,9 @@ def _finite_number(value: object) -> float:
     return number
 
 
-def _comparison(
-    name: str, value: object, budget: dict[str, object], split: str, minimum: float
-) -> None:
-    row = _object(value)
+def _comparison(name: str, report: dict[str, object], split: str, minimum: float) -> None:
+    row = _object(_object(report["comparisons"])[name])
+    budget = _object(report["budget"])
     state = cast(str, row["state"])
     if state == "measured":
         nominal = _object(row["interval_95"])
@@ -112,8 +114,8 @@ def _comparison(
         cast(str | None, row["reason"]),
         statistical,
         split,
-        cast(str, claim["state"]),
-        cast(str | None, claim["reason"]),
+        claim,
+        transcribed=uses_transcribed_judgment(name, _object(report["slot_issues"])),
     )
     if (row["decision"], row["decision_reason"]) != (final, reason):
         raise ResultConsistencyError("DECISION_REPORT_MISMATCH")
@@ -153,7 +155,7 @@ def validate_three_arm_result(value: object) -> None:
         split = cast(str, scope["split"])
         minimum = _finite_number(report["minimum_difference"])
         for name in COMPARISONS:
-            _comparison(name, comparisons[name], budget, split, minimum)
+            _comparison(name, report, split, minimum)
         measured = any(_object(comparisons[name])["state"] == "measured" for name in COMPARISONS)
         if report["state"] != ("measured" if measured else "not_measured"):
             raise ResultConsistencyError("RESULT_INVARIANT_MISMATCH")

@@ -127,6 +127,7 @@
                     "outcome_origin": {
                       "enum": [
                         "goppi_verifier_recomputed",
+                        "external_judgment_transcribed",
                         "not_evaluated"
                       ]
                     },
@@ -168,6 +169,7 @@
                         "outcome_origin": {
                           "enum": [
                             "goppi_verifier_recomputed",
+                            "external_judgment_transcribed",
                             "not_evaluated"
                           ]
                         }
@@ -215,7 +217,7 @@
                           },
                           "duration_ms": {
                             "type": [
-                              "integer",
+                              "number",
                               "null"
                             ],
                             "minimum": 0
@@ -366,6 +368,7 @@
                     "outcome_origin": {
                       "enum": [
                         "goppi_verifier_recomputed",
+                        "external_judgment_transcribed",
                         "not_evaluated"
                       ]
                     },
@@ -407,6 +410,7 @@
                         "outcome_origin": {
                           "enum": [
                             "goppi_verifier_recomputed",
+                            "external_judgment_transcribed",
                             "not_evaluated"
                           ]
                         }
@@ -454,7 +458,7 @@
                           },
                           "duration_ms": {
                             "type": [
-                              "integer",
+                              "number",
                               "null"
                             ],
                             "minimum": 0
@@ -605,6 +609,7 @@
                     "outcome_origin": {
                       "enum": [
                         "goppi_verifier_recomputed",
+                        "external_judgment_transcribed",
                         "not_evaluated"
                       ]
                     },
@@ -646,6 +651,7 @@
                         "outcome_origin": {
                           "enum": [
                             "goppi_verifier_recomputed",
+                            "external_judgment_transcribed",
                             "not_evaluated"
                           ]
                         }
@@ -693,7 +699,7 @@
                           },
                           "duration_ms": {
                             "type": [
-                              "integer",
+                              "number",
                               "null"
                             ],
                             "minimum": 0

@@ -17,6 +17,7 @@ from eosa.instrument.evidence.common_paired import (
     parse_common_arm,
 )
 from eosa.instrument.evidence.three_arm_budget import MAX_ATTEMPTS, BudgetAttempt, BudgetSlot
+from eosa.instrument.evidence.three_arm_comparison import TRANSCRIBED_JUDGMENT
 
 INPUT_SCHEMA = "goppi_eosa.paired_binary_common_input.v2"
 INVALID_RECORD_CODE = "INVALID_RECORD"
@@ -35,9 +36,17 @@ _UNGRADED_ORIGIN = "not_evaluated"
 _ATTACHED_STATES = frozenset(
     {
         ("observed", "graded_observed", _GRADED_ORIGIN),
+        ("observed", "graded_observed", TRANSCRIBED_JUDGMENT),
         ("missing", "graded_missing", _GRADED_ORIGIN),
         ("missing", "missing", _UNGRADED_ORIGIN),
         ("endpoint_failure", "endpoint_failure", _UNGRADED_ORIGIN),
+    }
+)
+_EXCLUDED_STATES = frozenset(
+    {
+        ("graded_observed", _GRADED_ORIGIN),
+        ("graded_observed", TRANSCRIBED_JUDGMENT),
+        ("graded_missing", _UNGRADED_ORIGIN),
     }
 )
 
@@ -56,6 +65,26 @@ class ThreeArmProjection:
     budget_slots: tuple[BudgetSlot, ...]
     budget_state_claims: dict[tuple[str, int, str], str | None]
     budget_metadata_claims: dict[tuple[str, int, str], bool]
+
+
+@dataclass(frozen=True, slots=True)
+class _ConditionRule:
+    """The declared condition, and whether a different one excludes the result."""
+
+    expected: str | None
+    excludes: bool
+
+
+@dataclass(frozen=True, slots=True)
+class _Slot:
+    digest: str
+    outcome: ArmValue
+    condition_issue: str | None
+    transcribed: bool
+    action: str | None
+    attempts: tuple[BudgetAttempt, ...]
+    budget_state: str | None
+    has_counts: bool
 
 
 def _record(
@@ -93,7 +122,23 @@ def _digest(value: object) -> str:
     return value
 
 
-def _attempts(  # noqa: C901, PLR0912
+def _amount(value: object, code: str) -> int | float | None:
+    """Admit an unavailable value or a finite nonnegative JSON number."""
+    if value is None:
+        return None
+    if type(value) not in (int, float):
+        raise ThreeArmInputError(code)
+    numeric = cast(int | float, value)
+    try:
+        finite = math.isfinite(numeric)
+    except OverflowError as exc:
+        raise ThreeArmInputError(code) from exc
+    if not finite or not 0 <= numeric <= MAX_SAFE_INT:
+        raise ThreeArmInputError(code)
+    return numeric
+
+
+def _attempts(  # noqa: C901
     value: object, reserved: int, retries: int
 ) -> tuple[BudgetAttempt, ...]:
     if type(value) is not list:
@@ -135,31 +180,19 @@ def _attempts(  # noqa: C901, PLR0912
             type(attachment) is not str or _ATTACHMENT.fullmatch(attachment) is None
         ):
             raise ThreeArmInputError("INVALID_ATTACHMENT")
-        duration = fields["duration_ms"]
-        if duration is not None:
-            _integer(duration, 0, MAX_SAFE_INT, "INVALID_DURATION")
+        duration = _amount(fields["duration_ms"], "INVALID_DURATION")
         duration_source = _name(fields["duration_source"], "INVALID_DURATION_SOURCE")
         if duration is None and duration_source != "unavailable":
             raise ThreeArmInputError("INVALID_DURATION_SOURCE")
-        cost = fields["cost_usd"]
-        if cost is not None:
-            if type(cost) not in (int, float):
-                raise ThreeArmInputError("INVALID_COST")
-            numeric_cost = cast(int | float, cost)
-            try:
-                finite_cost = math.isfinite(numeric_cost)
-            except OverflowError as exc:
-                raise ThreeArmInputError("INVALID_COST") from exc
-            if not finite_cost or not 0 <= numeric_cost <= MAX_SAFE_INT:
-                raise ThreeArmInputError("INVALID_COST")
+        cost = _amount(fields["cost_usd"], "INVALID_COST")
         cost_source = _name(fields["cost_source"], "INVALID_COST_SOURCE")
         if cost is None and cost_source != "unavailable":
             raise ThreeArmInputError("INVALID_COST_SOURCE")
         parsed.append(
             BudgetAttempt(
-                cast(int | None, duration),
+                duration,
                 duration_source,
-                cast(int | float | None, cost),
+                cost,
                 cost_source,
                 cast(str | None, retry_reason),
             )
@@ -208,48 +241,49 @@ def _unattached_consistent(data: dict[str, object], outcome: ArmValue) -> bool:
     )
 
 
-def _attached_consistent(
-    data: dict[str, object], outcome: ArmValue, expected_condition: str | None
-) -> bool:
+def _attached_consistent(data: dict[str, object], outcome: ArmValue, rule: _ConditionRule) -> bool:
     """Admit a graded result, a verifier without a verdict, or an excluded condition."""
     terminal = cast(dict[str, object], data["history"])["terminal_state"]
     origin = data["outcome_origin"]
-    if outcome.reason == "not_started":
+    condition = data.get("observed_condition")
+    if outcome.reason == "not_started" or (
+        rule.excludes and condition is None and outcome.status == "observed"
+    ):
         return False
     if (outcome.status, terminal, origin) in _ATTACHED_STATES:
         return True
     if (outcome.status, outcome.reason) == ("missing", "verifier"):
         return (terminal, origin) == ("graded_missing", _UNGRADED_ORIGIN)
-    condition = data.get("observed_condition")
     return (
-        (outcome.status, outcome.reason) == ("missing", "unknown")
-        and (terminal, origin)
-        in (("graded_observed", _GRADED_ORIGIN), ("graded_missing", _UNGRADED_ORIGIN))
-        and None not in (condition, expected_condition)
-        and condition != expected_condition
+        rule.excludes
+        and condition != rule.expected
+        and (outcome.status, outcome.reason) == ("missing", "unknown")
+        and (terminal, origin) in _EXCLUDED_STATES
     )
 
 
-def _check_history(
-    data: dict[str, object], outcome: ArmValue, expected_condition: str | None
-) -> None:
-    """Bind the claimed state to the result files in the validated attempts."""
+def _check_history(data: dict[str, object], outcome: ArmValue, rule: _ConditionRule) -> str | None:
+    """Bind the claimed state to the result files and name a condition problem."""
     attached = [
         attempt["attachment_sha256"] is not None
         for attempt in cast(list[dict[str, object]], data["attempts"])
     ]
     consistent = (
-        _attached_consistent(data, outcome, expected_condition)
+        _attached_consistent(data, outcome, rule)
         if any(attached)
         else _unattached_consistent(data, outcome)
     )
     if any(attached[:-1]) or not consistent:
         raise ThreeArmInputError("OUTCOME_HISTORY_INCONSISTENT")
+    condition = data.get("observed_condition")
+    if rule.expected is None or condition == rule.expected:
+        return None
+    if condition is None:
+        return "condition_unreported" if any(attached) else None
+    return "condition_mismatch"
 
 
-def _slot(
-    value: object, expected_condition: str | None, expected_retries: int | None
-) -> tuple[str, ArmValue, bool, str | None, tuple[BudgetAttempt, ...], str | None, bool]:
+def _slot(value: object, rule: _ConditionRule, expected_retries: int | None) -> _Slot:
     data = _record(
         value,
         {"condition_digest", "outcome", "outcome_origin", "history", "attempts"},
@@ -299,21 +333,19 @@ def _slot(
     retries = _integer(history["max_infra_retries"], 0, MAX_INFRA_RETRIES, "INVALID_RETRY_LIMIT")
     if expected_retries is not None and retries != expected_retries:
         raise ThreeArmInputError("RETRY_POLICY_MISMATCH")
-    terminal = _name(history["terminal_state"], "INVALID_TERMINAL_STATE")
+    _name(history["terminal_state"], "INVALID_TERMINAL_STATE")
     if reserved != (count > 0) or (outcome.status == "observed" and not reserved):
         raise ThreeArmInputError("RESERVATION_ATTEMPT_MISMATCH")
     if outcome.reason == "not_started" and (reserved or history["terminal_state"] != "not_started"):
         raise ThreeArmInputError("RESERVATION_ATTEMPT_MISMATCH")
     attempts = _attempts(data["attempts"], count, retries)
-    _check_history(data, outcome, expected_condition)
+    condition_issue = _check_history(data, outcome, rule)
     has_counts = _budget_metadata(data, attempts)
-    return (
+    return _Slot(
         digest,
         outcome,
-        expected_condition is None
-        or condition == expected_condition
-        or (outcome.reason == "not_started" and condition is None)
-        or (terminal in ("abandoned", "abandoned_retry_limit") and condition is None),
+        condition_issue,
+        origin == TRANSCRIBED_JUDGMENT and outcome.value is not None,
         cast(str | None, action),
         attempts,
         cast(str | None, budget_state),
@@ -328,10 +360,15 @@ def parse_three_arm_input(  # noqa: C901, PLR0912, PLR0913, PLR0915
     expected_digest: str,
     expected_condition: str | None = None,
     expected_retries: int | None = None,
+    exclude_mismatch: bool = False,
     stage: str = "held_out",
     split: str = "confirm",
 ) -> ThreeArmProjection:
-    """Quarantine bad arm bindings without removing a valid other contrast."""
+    """Quarantine bad arm bindings without removing a valid other contrast.
+
+    `exclude_mismatch` states that the source drops a primary result whose observed
+    condition is absent or differs from `expected_condition`.
+    """
     expected = _digest(expected_digest)
     if (stage, split) not in (
         ("same_batch", "explore"),
@@ -367,6 +404,7 @@ def parse_three_arm_input(  # noqa: C901, PLR0912, PLR0913, PLR0915
     usage: dict[tuple[str, int, str], tuple[BudgetAttempt, ...]] = {}
     budget_states: dict[tuple[str, int, str], str | None] = {}
     budget_metadata: dict[tuple[str, int, str], bool] = {}
+    transcribed: set[tuple[str, int, str]] = set()
     issues: Counter[str] = Counter()
     submitted: set[tuple[str, int, str]] = set()
     sequences: set[int] = set()
@@ -381,13 +419,16 @@ def parse_three_arm_input(  # noqa: C901, PLR0912, PLR0913, PLR0915
         for entry in cast(list[object], repeats):
             values = _record(entry, {"repeat_id"}, set(ARMS))
             repeat_id = _integer(values["repeat_id"], 0, MAX_REPEAT_ID, "INVALID_REPEAT_ID")
+            rule = _ConditionRule(
+                expected_condition,
+                exclude_mismatch and expected_condition is not None and repeat_id == 0,
+            )
             for arm in ARMS:
                 if arm not in values:
                     continue
                 key = (case_id, repeat_id, arm)
-                digest, outcome, condition_matches, action, attempts, budget_state, metadata = (
-                    _slot(values[arm], expected_condition, expected_retries)
-                )
+                slot = _slot(values[arm], rule, expected_retries)
+                issue = "condition_mismatch" if slot.digest != expected else slot.condition_issue
                 if key in submitted:
                     issues[f"{arm}:duplicate_slot"] += 1
                     observed[key] = _MISSING
@@ -395,6 +436,7 @@ def parse_three_arm_input(  # noqa: C901, PLR0912, PLR0913, PLR0915
                     usage.pop(key, None)
                     budget_states.pop(key, None)
                     budget_metadata.pop(key, None)
+                    transcribed.discard(key)
                     continue
                 submitted.add(key)
                 for attempt in cast(
@@ -406,17 +448,21 @@ def parse_three_arm_input(  # noqa: C901, PLR0912, PLR0913, PLR0915
                     sequences.add(sequence)
                 if key not in plan:
                     issues[f"{arm}:unplanned_slot"] += 1
-                elif digest != expected or not condition_matches:
-                    issues[f"{arm}:condition_mismatch"] += 1
+                elif issue is not None:
+                    issues[f"{arm}:{issue}"] += 1
                     observed[key] = _MISSING
                 else:
-                    observed[key] = outcome
-                    actions[key] = action if outcome.value is not None else None
-                    usage[key] = attempts
-                    budget_states[key] = budget_state
-                    budget_metadata[key] = metadata
+                    observed[key] = slot.outcome
+                    actions[key] = slot.action if slot.outcome.value is not None else None
+                    usage[key] = slot.attempts
+                    budget_states[key] = slot.budget_state
+                    budget_metadata[key] = slot.has_counts
+                    if slot.transcribed:
+                        transcribed.add(key)
     for _case_id, _repeat_id, arm in plan - observed.keys():
         issues[f"{arm}:missing_planned_slot"] += 1
+    for _case_id, _repeat_id, arm in transcribed:
+        issues[f"{arm}:{TRANSCRIBED_JUDGMENT}"] += 1
     planned_cases = sorted({case_id for case_id, _, _ in plan}, key=str.encode)
     if not planned_cases or len(planned_cases) > MAX_CASES:
         raise ThreeArmInputError("INVALID_PLANNED_CASES")
