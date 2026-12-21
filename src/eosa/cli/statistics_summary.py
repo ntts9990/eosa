@@ -167,11 +167,16 @@ def render_rare(report: dict[str, object]) -> str:
     if report["schema"] == "rare_violation_upper.v2":
         case_block = _object(report["case_rate"])
         cluster_block = _object(report["cluster_prevalence"])
+        premise = (
+            ""
+            if cluster_block["exact_upper"] is None
+            else "It assumes the same event probability in each planned cluster. "
+        )
         return (
             f"Case violation rate: {_percent(case_block['estimate'])}. "
             f"Clusters with a violation: {_percent(cluster_block['estimate'])}.\n"
-            f"Cluster-prevalence upper endpoint: {_percent(cluster_block['exact_upper'])}. "
-            + ADVISORY
+            f"Cluster-prevalence upper endpoint: {_percent(cluster_block['exact_upper'])} "
+            f"across {cluster_block['planned_clusters']} planned clusters. {premise}{ADVISORY}"
         )
     counts = _object(report["counts"])
     policy = _object(report["policy"])

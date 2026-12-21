@@ -17,8 +17,13 @@ more violations each retain their own counts and intervals. The independent-case
 upper endpoint for a grouped population is a reference calculation under
 case independence. The independent-cluster endpoint estimates the prevalence
 of any violation across clusters. Both exact endpoints use binomial sampling
-models with a common event probability for their declared units. Missing as a violation is a sensitivity
-calculation.
+models with a common event probability for their declared units. Independence
+alone does not give a common probability. Clusters that differ in size or
+content can have different probabilities of any violation. Both results record
+this premise as
+`exact_endpoints_assume_common_event_probability_across_planned_units`.
+The cluster population is the set of planned clusters with at least one case
+in the selected stratum. Missing as a violation is a sensitivity calculation.
 
 Both policies declare the dependence, confidence level and whether cluster
 independence is asserted. Supply `--cluster-policy FILE` for grouped percentile

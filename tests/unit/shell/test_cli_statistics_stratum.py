@@ -20,6 +20,8 @@ from eosa.instrument.evidence.statistics_synthesis import (
     build_ledger,
 )
 
+EXACT_PREMISE = "exact_endpoints_assume_common_event_probability_across_planned_units"
+
 
 def _write(path: Path, document: object) -> str:
     path.write_text(json.dumps(document))
@@ -144,6 +146,7 @@ def test_two_stratum_results_share_one_v2_ledger(
     assert main(["statistics-ledger", "--ledger", ledger_file, "--view", "summary"]) == 0
     summary = capsys.readouterr().out
     assert "both wrong 1" in summary
+    assert EXACT_PREMISE in judge["limitations"] and EXACT_PREMISE in rare["limitations"]
     assert "Clusters with a violation" in summary
 
     _, text = report_from_ledger(ledger_file, capsys)
@@ -155,6 +158,7 @@ def test_two_stratum_results_share_one_v2_ledger(
         "known_bad sensitivity, candidate: 0 correct, 1 incorrect, 0 unavailable of 1 planned "
         "cases. Estimate: 0.000000%.",
         "known_bad cases where both arms were wrong: 1.",
+        EXACT_PREMISE,
         "known_labels_operator_declared",
         "label_representativeness_not_verified",
     ):
@@ -218,6 +222,11 @@ def test_case_rate_and_cluster_prevalence_are_separate_targets(
         "stratum": None,
     })
     result = _run("statistics-rare", input_file, groups, policy, capsys)
+    argv = ["--input", input_file, "--groups", groups, "--policy", policy, "--view", "summary"]
+    assert main(["statistics-rare", *argv]) == 0
+    human = capsys.readouterr().out
+    assert "across 2 planned clusters" in human
+    assert "assumes the same event probability in each planned cluster" in human
     assert result["case_rate"]["estimate"] == pytest.approx(1 / 3)
     assert result["cluster_prevalence"]["estimate"] == pytest.approx(1 / 2)
 
