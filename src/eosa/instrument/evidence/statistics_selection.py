@@ -303,6 +303,11 @@ _V2_ACTIONS_BY_CODE: Final = _NEXT_ACTION_BY_CODE | {
     "NO_DECLARED_STRATA": "DECLARE_KNOWN_LABEL_STRATA",
 }
 
+def refusal_next_action(code: str, *, grouped: bool) -> str:
+    """Project the registered action for one refusal code."""
+    return (_V2_ACTIONS_BY_CODE if grouped else _NEXT_ACTION_BY_CODE)[code]
+
+
 NEXT_ACTIONS: Final = (
     "RUN_SELECTED_METHODS",
     "DECLARE_PLANNED_CASE_INVENTORY",
@@ -598,8 +603,7 @@ def select_methods(declaration: Declaration, input_identity: str) -> dict[str, o
                 "refused": refused,
             }
         )
-    actions_by_code = _V2_ACTIONS_BY_CODE if grouped else _NEXT_ACTION_BY_CODE
-    actions = {actions_by_code[code] for code in codes_seen}
+    actions = {refusal_next_action(code, grouped=grouped) for code in codes_seen}
     if any_selected:
         actions.add("RUN_SELECTED_METHODS")
     else:

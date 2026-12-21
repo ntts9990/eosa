@@ -8,6 +8,8 @@ from typing import cast
 
 from eosa_core.canonical import content_digest
 
+from eosa.instrument.evidence.statistics_refusals import refusal_details
+from eosa.instrument.evidence.statistics_selection import parse_declaration
 from eosa.instrument.evidence.statistics_synthesis import (
     CHECKLIST_LEDGER_SCHEMA,
     COST_LEDGER_SCHEMA,
@@ -168,6 +170,11 @@ def _check_primary_transitions(ledger: Document, transitions: Document) -> None:
             )
 
 
+def explain_primary_refusals(ledger: Document) -> list[dict[str, object]]:
+    declaration = parse_declaration(object_at(ledger["declaration"])["document"])
+    return refusal_details(declaration, object_at(ledger["selection"]))
+
+
 def bind_report(
     synthesis: Document, ledgers: Sequence[Artifact], pair: Artifact | None
 ) -> dict[str, object]:
@@ -195,6 +202,11 @@ def verify_report(
     index = primary_index(synthesis, ledgers)
     main = ledgers[index]
     require(selection == main.document["selection"], "REPORT_SELECTION_MISMATCH")
+    if "refusal_details" in synthesis:
+        require(
+            synthesis["refusal_details"] == explain_primary_refusals(main.document),
+            "REPORT_REFUSAL_DETAILS_MISMATCH",
+        )
     seal = synthesis.get("report_binding")
     if seal is None:
         require(pinned and pair is None, "REPORT_SYNTHESIS_BINDING_REQUIRED")

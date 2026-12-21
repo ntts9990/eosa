@@ -209,6 +209,12 @@ uv run --frozen eosa render-report --selection "$work/selection.json" \
   `--synthesis-sha256 sha256:<64 hex>`으로 고정한다. 이전 방식으로 생성한 종합에는 이 값이
   필요하며, 별도 짝 결과를 연결하려면 `--report-ready`로 새로 생성한다.
 
+종합에 포함된 거부 설명을 JSON으로 쓰려면 `--explain-refusals`을 사용한다.
+`--report-ready`도 같은 `refusal_details`를 포함한다. 조건마다 실패 코드와
+현재값, 요구값, 해당 목표의 다음 행동을 담는다. 같은 선언의 다른 목표와
+그 선택 상태도 표시한다. 방법 자체가 등록되지 않은 경우 현재값과 요구값은
+`null`이다.
+
 필수 입력의 스키마와 원장의 선택·선언·결정표·결과 연결을 검사한다. 종합에
 들어 있는 원장 바이트 digest와 선택·선언의 내용 digest를 모두 대조한다.
 원장이 기록한 원본 선언과 결과의 파일 digest는 그 파일들이 제공된 시점의

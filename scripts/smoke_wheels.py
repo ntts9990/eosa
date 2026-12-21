@@ -2151,6 +2151,13 @@ def _statistics_report_pilot(cli: Path, work: Path) -> None:
               "--policy", str(fixture / "report-synthesis-policy.json")], synthesis, work,
     )
     wheel.require("report_binding" in report, "installed synthesis did not bind report inputs")
+    details = cast(list[dict[str, object]], report["refusal_details"])
+    wheel.require(
+        len(details) == 1 and details[0]["goal"] == "judge_reliability"
+        and cast(list[dict[str, object]], details[0]["conditions"])[0]["next_action"]
+        == "COLLECT_MORE_CASES",
+        "installed synthesis did not link the per-goal refusal",
+    )
     base = [str(cli), "render-report", "--selection", str(selection), "--synthesis",
             str(synthesis), "--ledger", str(ledger), "--format"]
     for fmt in ("md", "html"):

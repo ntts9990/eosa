@@ -271,6 +271,105 @@
         "$ref": "#/$defs/method_report"
       }
     },
+    "refusal_details": {
+      "description": "Goal-local explanation of the primary selection's refusals.",
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "goal",
+          "state",
+          "rule",
+          "conditions",
+          "other_goals"
+        ],
+        "properties": {
+          "goal": {
+            "$ref": "#/$defs/goal_report/properties/goal"
+          },
+          "state": {
+            "enum": [
+              "no_method_selected",
+              "methods_selected"
+            ]
+          },
+          "rule": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/$defs/rule"
+              }
+            ]
+          },
+          "conditions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "code",
+                "check",
+                "current",
+                "required",
+                "next_action"
+              ],
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "pattern": "^[A-Z_]{1,64}$"
+                },
+                "check": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^[a-z_]{1,48}$"
+                },
+                "current": {
+                  "$ref": "#/$defs/refusal_value"
+                },
+                "required": {
+                  "$ref": "#/$defs/refusal_value"
+                },
+                "next_action": {
+                  "type": "string",
+                  "pattern": "^[A-Z_]{1,64}$"
+                }
+              }
+            }
+          },
+          "other_goals": {
+            "type": "array",
+            "maxItems": 7,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "goal",
+                "state"
+              ],
+              "properties": {
+                "goal": {
+                  "$ref": "#/$defs/goal_report/properties/goal"
+                },
+                "state": {
+                  "enum": [
+                    "no_method_selected",
+                    "methods_selected"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "refused_methods": {
       "type": "array",
       "maxItems": 8,
@@ -473,6 +572,82 @@
     }
   },
   "$defs": {
+    "refusal_value": {
+      "oneOf": [
+        {
+          "type": [
+            "null",
+            "string",
+            "integer",
+            "boolean"
+          ],
+          "maxLength": 48
+        },
+        {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "type": "string",
+            "maxLength": 48
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "arms": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "pairing": {
+              "type": "string",
+              "maxLength": 48
+            },
+            "minimum": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "dependence": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "strata_declared": {
+              "type": "boolean"
+            },
+            "declared": {
+              "type": "boolean"
+            },
+            "known_good": {
+              "type": "boolean"
+            },
+            "known_bad": {
+              "type": "boolean"
+            },
+            "any_of": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "dependence": {
+                    "const": "clustered"
+                  },
+                  "strata_declared": {
+                    "const": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
     "digest": {
       "type": "string",
       "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"

@@ -334,3 +334,62 @@ def test_render_does_not_derive_a_new_finding(
         "md",
     )
     assert (code, err) == (0, ""), err
+
+
+@pytest.mark.parametrize(
+    "runs,expected_codes",
+    [
+        (2, {"INSUFFICIENT_CASES"}),
+        (1, {"INSUFFICIENT_CASES", "INSUFFICIENT_RUNS"}),
+    ],
+)
+def test_synthesis_explains_only_goal_local_refusal_conditions(
+    run: Runner, tmp_path: Path, runs: int, expected_codes: set[str]
+) -> None:
+    selection, ledger, _ = _ledger(run, tmp_path / "inputs", runs=runs)
+    legacy = _load(_synth(run, tmp_path, ledger, ready=False))
+    assert "refusal_details" not in legacy
+    explained = _load(_synth(run, tmp_path, ledger, "--explain-refusals", ready=False))
+    assert legacy["decision_table"] == explained["decision_table"]
+    assert legacy["goals"] == explained["goals"]
+    assert legacy["refused_methods"] == explained["refused_methods"]
+    details = explained["refusal_details"]
+    assert len(details) == 1
+    refusal = details[0]
+    assert refusal["goal"] == "judge_reliability"
+    assert refusal["state"] == "no_method_selected"
+    assert {other["goal"]: other["state"] for other in refusal["other_goals"]} == {
+        "compare_versions": "methods_selected",
+        "violation_rate": "methods_selected",
+    }
+    conditions = {condition["code"]: condition for condition in refusal["conditions"]}
+    assert set(conditions) == expected_codes
+    assert conditions["INSUFFICIENT_CASES"] == {
+        "code": "INSUFFICIENT_CASES",
+        "check": "twelve_planned_cases",
+        "current": 6,
+        "required": {"minimum": 12},
+        "next_action": "COLLECT_MORE_CASES",
+    }
+    assert all(
+        item["next_action"] in ("COLLECT_MORE_CASES", "COLLECT_MORE_RUNS")
+        for item in conditions.values()
+    )
+    if runs == 1:
+        assert conditions["INSUFFICIENT_RUNS"]["current"] == 1
+        assert conditions["INSUFFICIENT_RUNS"]["required"] == {"minimum": 2}
+    sealed = _synth(run, tmp_path, ledger)
+    assert _load(sealed)["refusal_details"] == details
+    code, out, err = run(
+        "render-report",
+        "--selection",
+        selection,
+        "--synthesis",
+        sealed,
+        "--ledger",
+        ledger,
+        "--format",
+        "html",
+    )
+    assert (code, err) == (0, ""), err
+    assert "Current: 6" in out and "COLLECT_MORE_CASES" in out

@@ -926,6 +926,14 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 ("statistics_synthesis.v3",), v2_only=True,
             ),
             profile(
+                "synthesis-with-refusal-details",
+                ("ledger", "explain_refusals"),
+                ("statistics_ledger.v1", "statistics_ledger.v2", "statistics_ledger.v3",
+                 "statistics_ledger.v4", "statistics_ledger.v5"),
+                statistics_report.SYNTHESIS_SCHEMAS,
+                v2_only=True,
+            ),
+            profile(
                 "report-ready-synthesis",
                 ("ledger", "report_ready"),
                 ("statistics_ledger.v1", "statistics_ledger.v2", "statistics_ledger.v3",

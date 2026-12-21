@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from html import escape
+from json import dumps
 from typing import cast
 
 from eosa.cli.statistics_summary import FINDING_TEXT, REASON_TEXT
@@ -12,6 +13,7 @@ from eosa.instrument.evidence.statistics_cost import RULE as COST_RULE
 from eosa.instrument.evidence.statistics_report_binding import (
     Artifact,
     Document,
+    explain_primary_refusals,
     object_at,
     rows_at,
 )
@@ -278,13 +280,28 @@ def _cost(ledger: Document) -> list[str]:
     return out
 
 
-def _refusals(selection: Document, synthesis: Document) -> list[str]:
+def _refusals(synthesis: Document, ledger: Document) -> list[str]:
     lines: list[str] = []
-    for goal in rows_at(selection["goals"]):
-        if goal["goal_refusal"] is not None:
-            lines.append(f"{goal['goal']}: {REFUSAL_TEXT['NO_REGISTERED_METHOD']}.")
-        for row in rows_at(goal["refused"]):
-            lines.append(f"{goal['goal']} / {row['rule']}: {_tokens(row['codes'], REFUSAL_TEXT)}.")
+    rows = (
+        rows_at(synthesis["refusal_details"])
+        if "refusal_details" in synthesis
+        else explain_primary_refusals(ledger)
+    )
+    for row in rows:
+        name = f"{row['goal']} / {row['rule']}" if row["rule"] is not None else str(row["goal"])
+        for condition in rows_at(row["conditions"]):
+            code = cast(str, condition["code"])
+            lines.append(
+                f"{name}: {REFUSAL_TEXT[code]} ({code}). "
+                f"Current: {dumps(condition['current'], sort_keys=True)}. "
+                f"Required: {dumps(condition['required'], sort_keys=True)}. "
+                f"Next action: {condition['next_action']}."
+            )
+        other_goals = ", ".join(
+            f"{other['goal']} ({other['state']})" for other in rows_at(row["other_goals"])
+        )
+        if other_goals:
+            lines.append(f"Other goals in the same declaration: {other_goals}.")
     for method in rows_at(synthesis["methods"]):
         if method["values"] is None or method["result_state"] == "not_measured":
             lines.append(f"{method['rule']}: {NOT_MEASURED}")
@@ -392,7 +409,7 @@ def _section_lines(
         [],
         _cost(main),
         health,
-        _refusals(selection.document, result),
+        _refusals(result, main),
         _limits(result, selection.document, main, pair),
         ["eosa displays the stored selection and synthesis."],
         [

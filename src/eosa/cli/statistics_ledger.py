@@ -27,7 +27,12 @@ from eosa.instrument.evidence.case_repeat_reliability import (
     evaluate_case_repeat,
 )
 from eosa.instrument.evidence.checklist_table import ChecklistError, checklist_binding
-from eosa.instrument.evidence.statistics_report_binding import Artifact, bind_report
+from eosa.instrument.evidence.statistics_report_binding import (
+    Artifact,
+    bind_report,
+    explain_primary_refusals,
+    primary_index,
+)
 from eosa.instrument.evidence.statistics_selection import (
     COST_INPUT_SCHEMA,
     COST_SELECTION_SCHEMA,
@@ -90,6 +95,8 @@ def configure(parser: argparse.ArgumentParser) -> None:
                         help="Bind the synthesis and selected artifacts for render-report.")
     parser.add_argument("--pair-binary", type=Path, metavar="FILE",
                         help="Commit separate paired accounting with --report-ready.")
+    parser.add_argument("--explain-refusals", action="store_true",
+                        help="Include goal-local refusal details in the synthesis JSON.")
     configure_output(parser)
 
 
@@ -229,10 +236,14 @@ def _synthesis(args: argparse.Namespace) -> dict[str, object]:
             raise _ledger_error(exc, "/policy") from exc
     try:
         result = synthesize_choices(ledgers, policy)
+        artifacts = [Artifact(*item) for item in ledgers]
+        if args.explain_refusals or args.report_ready:
+            primary = artifacts[primary_index(result, artifacts)]
+            result["refusal_details"] = explain_primary_refusals(primary.document)
         if not args.report_ready:
             return result
         pair = read_report_pair(cast(Path | None, args.pair_binary))
-        return bind_report(result, [Artifact(*item) for item in ledgers], pair)
+        return bind_report(result, artifacts, pair)
     except StatisticsLedgerError as exc:
         raise _ledger_error(exc, "/ledger") from exc
 
@@ -258,7 +269,8 @@ def _case_repeat(args: argparse.Namespace) -> dict[str, object]:
 
 
 def produce(args: argparse.Namespace) -> dict[str, object]:
-    if ((args.report_ready or args.pair_binary is not None) and args.ledger is None
+    if ((args.report_ready or args.explain_refusals or args.pair_binary is not None)
+         and args.ledger is None
             or args.pair_binary is not None and not args.report_ready):
         raise usage_error()
     if args.declaration is not None:
