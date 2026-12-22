@@ -47,26 +47,35 @@ the commands with the paths of the user.
   version, correct the installation, not the export. If it prints a version after `GOPPI_VERIFIER_REFUSED`,
   the installed goppi can be older than the goppi that made the export. Install `@ntts9990/goppi@latest` and try
   again. If `eosa` still refuses the export, it can be damaged. Get a new export, and do not repair the old one.
-- Run `audit-trajectory` from a directory outside the export. `eosa` refuses an export that has an added file,
-  and `> eosa-result.json` writes a file to the current directory. After an error, this file is empty. Look at the
-  exit code before you read it.
+- Run `audit-trajectory` from a directory outside the export. `eosa` refuses an export that has an added file
+  (`TRAJECTORY_COMPLETE_HANDOFF_REQUIRED`), and `> eosa-result.json` writes a file to the current directory. After
+  an error, this file is empty. Look at the exit code before you read it.
 - The output of `audit-trajectory` is one line. It is about 94 kB for the goppi example. Do not print all of
-  it. Read `populations`, `cycle`, `stages`, `authority` and `interpretation_limits`. The outcomes of each pair
-  are in `comparisons`.
+  it. Read `populations`, `cycle`, `stages` and `interpretation_limits`. The outcomes of each pair are in
+  `comparisons`. `authority` has the same values in each output. It tells you that a person must decide, and
+  nothing about this change.
 - This output is not the decision of goppi about the change. To get the decision, run
   `goppi gate --run YOUR_RUN` in the goppi project. `rejected` with exit code 3 is a decision, not an error. If
   the user has only the export, say that you cannot give this decision. You can report the outcomes, and the
-  `classification` of a stage, as records of goppi.
+  `classification` of a stage, as records of goppi. `screened` is not a pass, and `indeterminate` is not a failure.
+  A stage in which the change was worse can have `screened`. The last stage of a run in which goppi observed an
+  improvement can have `indeterminate`.
 - In `cycle`, the `status` `stopped` is usual. goppi gives it to each finished run that is not `confirmed`. It
   does not tell you if a problem ended the run. Read `stages` and `comparisons` for that. If
   `interpretation_limits` has `stopped_cycle_stop_reason_not_exported`, the export does not say why the run
   stopped.
 - In `comparisons`, read `outcome` of `baseline` and of `candidate`. The `scored_value` `true` is a pass, and
   `false` is a failure. If the `status` is `missing`, this version has no result for the case. This is not a pass
-  and not a failure. `endpoint_failure` means that the agent did not finish in its time or budget, or gave an
-  answer that the grader could not accept. `reason` gives the cause, for example `infra` or `agent_timeout`. The
-  counts in `populations` include all these pairs. Tell the user how many of them there are for each version. An
-  entry with the `primary_inference` `false` is a repeat, and not one more case.
+  and not a failure. The comparison is then not complete, also if each stage is `evaluated`. Compare the two
+  versions only in the cases that have a result for both. `endpoint_failure` means that the agent did not finish in
+  its time or budget, or gave an answer that the grader could not accept. goppi counts it as a failure. `reason`
+  gives the cause, for example `infra` or `agent_timeout`. The counts in `populations` include all these pairs.
+  Tell the user how many of them there are for each version.
+- Each entry in `comparisons` is one pair, and not always one more case. If `primary_inference` in `baseline` and
+  in `candidate` is `false`, the entry is a repeat. The same case can also be in more than one stage.
+  `unique_source_case_ids` in `populations` gives the number of cases.
+- If the `state` in `comparability` of a pair is not `comparable`, `reasons` gives the fields that are different in
+  the two versions, or that the export does not have. Tell the user.
 - A stage with the `execution_status` `closed` has no results in the export, so the comparison is not complete.
   Do not give a conclusion about the change, also if the `classification` of this stage is `rejected`. If an
   earlier stage is `evaluated`, give its outcomes, and say that they are only from the part that ran. If cases
@@ -78,8 +87,8 @@ the commands with the paths of the user.
   command in eosa 0.0.6 and later. `eosa capabilities --json` does not list it. See
   [Checklist, known-label, cost, and report commands](#checklist-known-label-cost-and-report-commands).
 - If no row agrees with the file, tell the user. Do not change the file to make it agree.
-- For `--exchange`, use a path without symbolic links. On macOS, `/tmp` is a symbolic link. `pwd -P` gives
-  the real path of the current directory.
+- For `--exchange`, use a path without symbolic links. If not, `eosa` stops with `CAPTURE_ROOT_SYMLINK_REJECTED`.
+  On macOS, `/tmp` is a symbolic link. `pwd -P` gives the real path of the current directory.
 
 **Read the result.** Exit code 0 means that `eosa` made a report. It is not an approval, and it does not
 mean that the evaluation passed. Exit code 2 means that there is no report. Read `code` and `reason` on stderr.
