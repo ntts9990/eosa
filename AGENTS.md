@@ -27,8 +27,9 @@ Run planned slices through the
 defect or review finding to its failed invariant and owner before editing, fix
 every entry point sharing that cause at the owner, and keep refactoring continuous
 under the [structure program](docs/plan/STRUCTURE_PROGRAM.ko.md). The loop also
-defines high-risk changes and how they are reviewed, who merges a PR and when,
-and which decisions stay with the maintainer.
+defines high-risk changes and how they are reviewed, the four parts to complete in
+the PR body before a review, when repeated rejections stop the work, who merges a PR
+and when, and which decisions stay with the maintainer.
 
 Decide product ownership before implementation reuse. eosa's distinct work
 is cross-producer evidence meaning, comparability, missingness, and next
@@ -55,7 +56,8 @@ loop start time and checkpoint evidence in the existing continuity record.
 This authorization also covers necessary follow-up work discovered during
 implementation, verification, refactoring, or review. Complete it through the
 same delivery loop without another permission handoff, within the user's existing
-scope and version/release constraints.
+scope and version/release constraints. The decisions that the loop leaves to the
+maintainer still need the maintainer.
 Do not invent features or repeat checks merely to keep the loop busy; stop only
 on user direction, a genuine external blocker, or an evidence-backed finding that
 no meaningful authorized next task remains.
@@ -84,4 +86,5 @@ Run `uv run --frozen --no-sync python scripts/preflight.py` after the final edit
 the runner owns local and CI check selection. Use `--mode full` for releases.
 Do not treat a plan, stale report, skipped check, or failed run as validation.
 A passing run covers subsequent commit/push of the unchanged files.
-Add dependencies only when necessary. Do not add scheduled CI workflows.
+Add dependencies only when necessary and after the maintainer approves them. Do not
+add scheduled CI workflows.
