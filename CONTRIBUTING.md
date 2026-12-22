@@ -220,9 +220,10 @@ uv run --frozen --no-sync python scripts/check_goppi_installed_pair.py \
 Give `--node` a standalone binary, such as one from nodejs.org. The checker runs a copy
 of it, and a copy of Homebrew's `node` does not start. The report must have
 `"status":"passed"`. If the check stops with `EOSA_CANDIDATE_V2_CONTRACT_DRIFT`, look
-for `verifier_infra` in `$FIXTURE/paired-exchange-v2/paired/rows.jsonl`. If it is there,
-the grader failed in some rows. Delete the fixture directory and make the fixture again
-from the start when the computer is not busy.
+for rows with `"status":"missing"` in `$FIXTURE/paired-exchange-v2/paired/rows.jsonl`. If
+there are any, those rows have no outcome, and `reason` in the same `result` says why, for
+example `verifier_infra` or `not_started`. Delete the fixture directory and make the
+fixture again from the start when the computer is not busy.
 
 For a new fixture, the report must also have `"matches_export_build_digest":true` in both
 places under `package_tree`: `tarball` and `installed`. The checker compares the hash of
