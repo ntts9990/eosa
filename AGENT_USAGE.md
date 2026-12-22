@@ -1631,8 +1631,10 @@ eosa render-report --selection "$work/selection.json" \
 This ledger has no method results, so the report shows those methods as not
 measured. The command refuses a selection or a ledger that does not match the
 synthesis with `INPUT_BINDING_MISMATCH`. It cannot see by itself that another valid
-synthesis of the same ledger replaced the synthesis file. To refuse such a file, give
-the digest of the file that you trust in `--synthesis-sha256`.
+synthesis of the same ledger replaced the synthesis file. Without the trusted digest,
+eosa also accepts a synthesis that somebody changed, if its digest was calculated
+again. To refuse such a file, give the digest of the file that you trust in
+`--synthesis-sha256`. Section 9 of the report says if a trusted digest was given.
 Repeat `--ledger` in choice order when the synthesis has more than one analysis
 choice. A synthesis made without `--report-ready` needs its trusted file digest in
 `--synthesis-sha256`.

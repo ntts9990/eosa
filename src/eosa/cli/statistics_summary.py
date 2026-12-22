@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import argparse
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Final, cast
 
 from eosa.instrument.evidence.case_repeat_reliability import (
@@ -245,6 +245,24 @@ def violation_definition(values: Mapping[str, object]) -> str:
     return f"Violation arm: {values['arm']}. Violation value: {values['violation_value']}."
 
 
+def stratum_scope(name: str) -> str:
+    """Say that a rate of one stratum is not the rate of the planned cohort."""
+    return f"Counted stratum: {name}. This number does not describe all planned cases."
+
+
+def rate_upper_limits(values: Mapping[str, object], shown: Callable[[object], str]) -> str:
+    """Give the upper limits of a rate with the independence that they need."""
+    block, subject, unit = _object(values["case_rate"]), "case violation rate", "cases"
+    if block["upper_missing_as_violation"] is None:
+        # Only a design with independent cases has limits for the case rate.
+        block = _object(values["cluster_prevalence"])
+        subject, unit = "any-violation cluster prevalence", "clusters"
+    return (
+        f"Upper limit of the {subject}: {shown(block['exact_upper'])} (needs independent {unit}). "
+        f"With missing as violations: {shown(block['upper_missing_as_violation'])}."
+    )
+
+
 def decision_interval(goal: Mapping[str, object], margin: object) -> str | None:
     """Describe the interval that decided a paired goal, when one exists."""
     if goal.get("decision_interval") is None:
@@ -323,10 +341,14 @@ def _stratum_method_values(rule: object, values: dict[str, object]) -> str:
     if rule == STRATUM_RATE_RULE:
         case_block = _object(values["case_rate"])
         cluster_block = _object(values["cluster_prevalence"])
+        name = cast(str | None, values["stratum"])
+        # The name is operator text. A name with control characters could imitate a line.
+        scope = "" if name is None else stratum_scope(name if name.isprintable() else ascii(name))
         return (
-            f"{violation_definition(values)} "
+            f"{violation_definition(values)} {scope}{' ' if scope else ''}"
             f"Case violation rate {_percent(case_block['estimate'])}. "
-            f"Clusters with a violation {_percent(cluster_block['estimate'])}."
+            f"Clusters with a violation {_percent(cluster_block['estimate'])}. "
+            f"{rate_upper_limits(values, _percent)}"
         )
     else:
         return " ".join(
