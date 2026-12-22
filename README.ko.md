@@ -12,9 +12,14 @@ eosa는 완료된 평가 파일을 읽고, 그 파일로 확인된 사실, 파�
 [![CI](https://github.com/ntts9990/eosa/actions/workflows/ci.yml/badge.svg)](https://github.com/ntts9990/eosa/actions/workflows/ci.yml)
 [![라이선스: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](https://github.com/ntts9990/eosa/blob/main/LICENSE)
 
-사람용: [goppi 설치](https://github.com/ntts9990/eosa/blob/main/README.ko.md#goppi-설치). 에이전트에게 맡기려면 부탁할 말과 함께 아래 주소를 주세요.
+사람용: [goppi 설치](https://github.com/ntts9990/eosa/blob/main/README.ko.md#goppi-설치). 에이전트에게 맡겨도 됩니다. 안내 주소와 부탁할 말을 이렇게 보내세요.
 
-에이전트용: 먼저 <https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md>를 읽으세요. 일마다 쓸 명령과 결과를 읽는 방법이 있습니다.
+```text
+https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md
+eosa 설치해서 내 결과 파일을 봐 줘.
+```
+
+에이전트용: [AGENT_USAGE.md](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md)를 먼저 읽으세요. 일마다 쓸 명령과, 결과를 읽는 방법이 있습니다.
 
 [**빠른 시작**](#빠른-시작) · [**지원 형식**](#지원-형식) · [**에이전트·MCP**](#에이전트와-mcp에서-쓰기) · [**문서**](#문서)
 
