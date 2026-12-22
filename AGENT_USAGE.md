@@ -1682,7 +1682,7 @@ finding, conclusion, reason, or exit code. The synthesis has it in
 `run_statements`. If the codes contain `CHANGED_CODE_DID_NOT_RUN`, the results say
 nothing about the effect of the change, also with `criteria_met`. If they contain
 `PLAN_NOT_FOLLOWED` and the deviation changed which cases ran or when the run
-stopped, the stated coverage and error limits do not apply. The ledger, the JSON
+stopped, the stated coverage and error limits may not apply. The ledger, the JSON
 output, and the human views always contain the texts of the operator. The report
 shows them only with `--local`. Read them before you share a file. See
 [run statement](docs/contract/STATISTICS_RUN_STATEMENT_V1.md).

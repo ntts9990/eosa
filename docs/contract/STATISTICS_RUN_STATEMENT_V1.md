@@ -93,19 +93,20 @@ The summary shows the statement directly after the first line. The default view 
 Synthesis: needs_human_review. The evidence does not decide at least one registered criterion.
 Stated by the operator. eosa did not check it.
   Changed code executions: 0 of 6. The changed code did not run. These results say nothing about the effect of the change.
-  Plan followed: no. If the deviation changed which cases ran or when the run stopped, the stated coverage and error limits do not apply. Plan deviations: 1.
+  Plan followed: no. If the deviation changed which cases ran or when the run stopped, the stated coverage and error limits may not apply. Plan deviations: 1.
   Plan deviation 1: The run did not stop after the third failure, as the plan said.
   The statement does not name the declaration of this run.
 ```
 
 A count that is `null` gives `Changed code executions: not stated.` An answer that is `null` gives `Plan followed: not stated.`
-After `Plan followed: no.` the text says: "If the deviation changed which cases ran or when the run stopped, the stated coverage and error limits do not apply." See [Limits after a deviation](#limits-after-a-deviation).
+After `Plan followed: no.` the text says: "If the deviation changed which cases ran or when the run stopped, the stated coverage and error limits may not apply." See [Limits after a deviation](#limits-after-a-deviation).
 A number of executions above 0 is only shown. eosa does not say if it is enough.
 With more than one analysis choice, each line starts with the name of its choice. If only some choices have a statement, each other choice has the line `No statement.` If no choice has one, the text has no such line. The counts and answers of all choices come before the texts.
 
 ### Limits after a deviation
 
-If the deviation changed which cases ran or when the run stopped, the stated coverage and error limits do not apply.
+If the deviation changed which cases ran or when the run stopped, the stated coverage and error limits may not apply.
+This is also true if the plan itself lets the results decide when to stop, for example "stop after the third failure". Then the limits may not apply even if the operator followed the plan, and the text for `Plan followed: yes.` does not say so.
 
 The rule for `compare_versions` needs a number of independent pairs that does not depend on the results. Then the probability of each wrong finding is 2.5% or less. This example shows what can occur without a fixed number:
 
@@ -113,7 +114,7 @@ The rule for `compare_versions` needs a number of independent pairs that does no
 - The candidate is worse by 10.1 percentage points: each pair changes from pass to fail with a probability of 10.1%, and no pair changes from fail to pass. So `no_harm_found` is a wrong finding.
 - The operator looks at the finding after every pair and stops at the first `no_harm_found`.
 
-The probability of this wrong finding is 2.6% if the operator looks at up to 100 pairs, and 8.0% for up to 1,000 pairs. The limit is 2.5%. With a number of pairs that is fixed before the run, the probability in this example is not more than 1.1% for each number up to 1,000.
+The probability of this wrong finding is 2.6% if the operator looks at up to 100 pairs, and 8.0% for up to 1,000 pairs. The limit is 2.5%. With a number of pairs that is fixed before the run, the probability in this example is not more than 1.2% for each number up to 1,000. The largest value is at 42 pairs.
 These are the values for this example only. A different deviation can have a larger or a smaller effect, or none. eosa does not calculate the effect of a stated deviation.
 
 ## Report

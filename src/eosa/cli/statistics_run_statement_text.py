@@ -18,7 +18,7 @@ DID_NOT_RUN_TEXT: Final = (
 )
 DEVIATION_TEXT: Final = (
     "If the deviation changed which cases ran or when the run stopped, "
-    "the stated coverage and error limits do not apply."
+    "the stated coverage and error limits may not apply."
 )
 NOT_STATED: Final = "not stated"
 NO_STATEMENT_TEXT: Final = "No statement."

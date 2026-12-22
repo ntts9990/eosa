@@ -341,6 +341,8 @@ def test_a_cohort_without_a_finding_gets_no_limit_but_the_needed_numbers(
     assert "No limit is given." in summary and "not worse by more than" not in summary
     assert "86 for 5, 42 for 10, 20 for 20, 13 for 30." in summary
     assert (zero["state"] == "available") == (complete == cases)
+    # The synthesis counts all planned cases, also those without an outcome.
+    assert zero["limit_cannot_be_exceeded_from"] == cases
 
 
 def test_the_paired_method_measures_the_largest_previewed_size_and_no_larger_one() -> None:

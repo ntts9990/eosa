@@ -330,7 +330,7 @@ compare_versions: evidence leaves the finding undetermined (harm_margin)
 Synthesis: needs_human_review. The evidence does not decide at least one registered criterion.
 Stated by the operator. eosa did not check it.
   Changed code executions: 0 of 6. The changed code did not run. These results say nothing about the effect of the change.
-  Plan followed: no. If the deviation changed which cases ran or when the run stopped, the stated coverage and error limits do not apply. Plan deviations: 1.
+  Plan followed: no. If the deviation changed which cases ran or when the run stopped, the stated coverage and error limits may not apply. Plan deviations: 1.
   Plan deviation 1: The run did not stop after the third failure, as the plan said.
   The statement does not name the declaration of this run.
 ```
