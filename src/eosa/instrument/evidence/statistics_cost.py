@@ -294,7 +294,8 @@ def _amount_summary(values: Sequence[int | float]) -> dict[str, int | float | No
     """Take the median of the shortest decimal texts. The arithmetic on them is exact."""
 
     def number(amount: Fraction) -> int | float:
-        return amount.numerator if amount.denominator == 1 else float(amount)
+        value = float(amount)
+        return int(value) if value.is_integer() else value
 
     amounts = [Fraction(str(value)) for value in values]
     return {

@@ -24,7 +24,8 @@ for missing and zero for a recorded zero.
 
 ## Cost amount
 
-`cost_amount` is a decimal amount in the declared `currency`, as a JSON number.
+`cost_amount` is the total cost of the run until it finished or stopped, also for a
+failed run. It is a decimal amount in the declared `currency`, as a JSON number.
 With `currency: "USD"`, `0.0042` is 0.42 cents and `4` is four dollars. Do not
 convert the amount to cents. An amount needs a declared currency.
 
@@ -32,6 +33,9 @@ convert the amount to cents. An amount needs a declared currency.
 - An amount above 1,000,000,000,000 is refused. It is not cut to the limit.
 - Negative zero (`-0` or `-0.0`) is equal to zero, so it is a recorded zero. The
   result shows `0`.
+- An amount keeps about 15 significant digits. More digits are rounded when the
+  file is read, before the other checks. An amount that is too small for a double
+  becomes 0.
 
 The result has the same name, `cost_amount`, with the count of recorded amounts,
 the median, and the maximum. `design.cost_unit` is `currency_unit`: the amounts
@@ -65,7 +69,9 @@ repeat 0. Only repeat 0 is used, also when repeat 0 failed or has no record. No
 other repeat replaces it. `additional_repeat_slots_excluded` is the number of the
 other repeat slots that the input leaves out, as in
 `goppi_eosa.paired_binary_common_input.v1`. It is a required integer from 0 to
-9007199254740991; give 0 if there are no other repeats. The result repeats this
+9007199254740991; give 0 if there are no other repeats. One slot is one case, one
+arm, and one repeat. For example, 10 paired cases with 3 repeats have 60 slots. The
+input uses 20 of them, so the value is 40. The result repeats this
 declared number in `counts`. It changes no other value.
 
 ## Method

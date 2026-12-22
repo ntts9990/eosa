@@ -143,6 +143,8 @@ def test_censoring_changes_median_and_ties_keep_censors_in_risk_set() -> None:
         ([1, 2], 2, "1.5", "2"),
         ([4, 4.0], 2, "4", "4"),
         ([10**12, 1e12], 2, "1000000000000", "1000000000000"),
+        # The exact median has more digits than a double can hold and rounds to a whole number.
+        ([10**12, 1e-7], 2, "500000000000", "1000000000000"),
         ([0, 0.0], 2, "0", "0"),
         ([-0.0], 1, "0", "0"),
         ([None], 0, "None", "None"),

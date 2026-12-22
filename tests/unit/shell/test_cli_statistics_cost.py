@@ -374,6 +374,7 @@ def _with_amounts(amounts: list[object], currency: str | None = "USD") -> dict[s
         ([1e-7] * 6, 1e-7, "0.0000001 for 6/6"),
         ([4, 4.0, 4, 4, 4, 4], 4, "4 for 6/6"),
         ([1000000000000] * 6, 10**12, "1000000000000 for 6/6"),
+        ([10**12, 1e-7, None, None, None, None], 5 * 10**11, "500000000000 for 2/6"),
         ([0] * 6, 0, "0 for 6/6"),
         ([None] * 6, None, "not measured for 0/6"),
     ],
@@ -396,7 +397,7 @@ def test_cost_amount_is_readable_from_the_input_to_the_report(
     assert result["arms"]["candidate"]["cost_amount"]["median"] == median
     assert main(["statistics-cost", "--input", source]) == 0
     text = capsys.readouterr().out
-    assert f'"median": {"null" if median is None else shown.split()[0]}' in text
+    assert f'"median": {"null" if median is None else shown.split()[0]},' in text
     assert re.search(r"[0-9]e[-+]?[0-9]", text.split('"source"')[0]) is None
     assert json.loads(text.split("\n", 1)[1]) == result
 
@@ -413,17 +414,29 @@ def test_cost_amount_is_readable_from_the_input_to_the_report(
     assert "minor" not in report
 
 
-def test_report_claims_no_currency_when_none_is_declared(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize(
+    "currency, amount, line",
+    [
+        ("KRW", 1500, "cost in KRW: 1500 for 6/6"),
+        (None, None, "cost (no declared currency): not measured for 0/6"),
+    ],
+)
+def test_report_names_only_the_declared_currency(
+    currency: str | None,
+    amount: int | None,
+    line: str,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    data = _with_amounts([None] * 6, currency=None)
+    data = _with_amounts([amount] * 6, currency=currency)
     result = _run("statistics-cost", ["--input", _write(tmp_path / "in.json", data)], capsys)
     ledger = _run("statistics-ledger", [
         "--declaration", _write(tmp_path / "declaration.json", cost_declaration()),
         "--result", _write(tmp_path / "result.json", result),
     ], capsys)
     _, report = report_from_ledger(_write(tmp_path / "ledger.json", ledger), capsys)
-    assert "candidate median cost (no declared currency): not measured for 0/6" in report
+    assert f"candidate median {line} planned runs." in report
+    assert "USD" not in report
 
 
 @pytest.mark.parametrize(
@@ -450,6 +463,20 @@ def test_negative_zero_is_a_recorded_zero(
     path.write_text(text.replace('"cost_amount": 5', f'"cost_amount": {amount}'))
     assert main(["statistics-cost", "--input", str(path), "--json"]) == 0
     assert '"cost_amount":{"max":0,"median":0,"recorded":1}' in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "name", ["cost_amount", "run_elapsed_ms", "additional_repeat_slots_excluded"]
+)
+def test_the_contract_requires_each_new_member(
+    name: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    data = cost_inventory(1)
+    del (data if name in data else data["runs"][0])[name]
+    path = _write(tmp_path / "in.json", data)
+    assert main(["statistics-cost", "--input", path, "--json"]) == ERROR_EXIT
+    # The parser would give INVALID_COST_TIME_INPUT.
+    assert json.loads(capsys.readouterr().err)["reason"] == "SCHEMA_VALIDATION_FAILED"
 
 
 def test_old_cost_field_is_refused_by_the_contract(
