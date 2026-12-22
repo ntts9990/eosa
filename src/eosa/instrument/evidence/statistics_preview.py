@@ -11,6 +11,7 @@ from collections.abc import Mapping, Sequence
 from decimal import ROUND_CEILING, Decimal
 from typing import Final, cast
 
+from eosa.instrument.evidence.common_paired import MAX_MEASURED_CASES
 from eosa.instrument.evidence.paired_decision import (
     DECISION_ERROR,
     DECISION_LEVEL,
@@ -71,12 +72,15 @@ def _dependence_reason(declaration: Declaration) -> str:
     )
 
 
-def _incomplete_reason(declaration: Declaration) -> str | None:
-    return (
-        "incomplete_cases_declared"
-        if declaration.complete_cases < declaration.planned_cases
-        else None
-    )
+def _no_finding_reason(declaration: Declaration, codes: set[str], *, grouped: bool) -> str | None:
+    """Name the design property for which the paired method gives no measured result."""
+    if declaration.complete_cases < declaration.planned_cases:
+        return "incomplete_cases_declared"
+    if "INSUFFICIENT_PAIRS" in codes:
+        return "too_few_complete_pairs"
+    if not grouped and declaration.planned_cases > MAX_MEASURED_CASES:
+        return "too_many_pairs"
+    return None
 
 
 def no_change_preview(
@@ -84,9 +88,9 @@ def no_change_preview(
 ) -> dict[str, object]:
     """Give the smallest margin that the decision rule can support when no pair changes.
 
-    Without declared independence there is no unit to count, so there is no number. An
-    incomplete cohort and a single pair get no finding from the synthesis. Then only the
-    numbers of units for each margin stay.
+    Without declared independence there is no unit to count, so there is no number. If the
+    paired method cannot give a measured result, only the numbers of units for each margin
+    stay. For groups, the numbers show the rule only: the synthesis does not apply it yet.
     """
     grouped = declaration.dependence == "clustered"
     codes = _refusal_codes(goal, CLUSTER_RULE if grouped else PAIRED_RULE) or set()
@@ -111,11 +115,12 @@ def no_change_preview(
     decisions = [
         (margin, unchanged_decision(sizes, margin, exact_upper)) for margin in PREVIEW_MARGINS
     ]
-    reason = _incomplete_reason(declaration) or (
-        "too_few_complete_pairs" if "INSUFFICIENT_PAIRS" in codes else None
-    )
+    reason = _no_finding_reason(declaration, codes, grouped=grouped)
+    state = "unavailable" if reason else "rule_only" if grouped else "available"
+    # One group, or one case in each group, leaves only one possible size.
+    assumed = grouped and 1 < len(sizes) < cases
     return row | {
-        "state": "available" if reason is None else "unavailable",
+        "state": state,
         "reason": reason,
         "unit": "group" if grouped else "case",
         "independent_units": len(sizes),
@@ -128,7 +133,7 @@ def no_change_preview(
             {"harm_margin": margin, "minimum_units": decision.minimum_units_no_change}
             for margin, decision in decisions
         ],
-        "limitations": [SIZES_ASSUMED, NO_GROUPED_FINDING] if grouped else [],
+        "limitations": [SIZES_ASSUMED] * assumed + [NO_GROUPED_FINDING] * grouped,
     }
 
 
@@ -152,10 +157,10 @@ def zero_count_preview(
         else:
             reason = "groups_or_strata_declared"
         return row | {"reason": reason}
-    planned, incomplete = declaration.planned_cases, _incomplete_reason(declaration)
+    planned = declaration.planned_cases
     row |= {"independent_units": planned}
-    if incomplete is not None:
-        return row | {"reason": incomplete}
+    if declaration.complete_cases < planned:
+        return row | {"reason": "incomplete_cases_declared"}
     limit = exact_upper(0, planned, confidence=DECISION_LEVEL)
     return row | {"state": "available", "largest_possible_rate": round_up(limit)}
 

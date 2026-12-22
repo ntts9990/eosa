@@ -293,6 +293,7 @@
       ],
       "properties": {
         "state": {
+          "description": "available: the synthesis can give this statement. unavailable: no limit, and reason says why.",
           "enum": [
             "available",
             "unavailable"
@@ -305,14 +306,14 @@
             "independence_not_declared",
             "dependence_unknown",
             "incomplete_cases_declared",
-            "too_few_complete_pairs"
+            "too_few_complete_pairs",
+            "too_many_pairs"
           ]
         },
         "unit": {
           "enum": [
             null,
-            "case",
-            "group"
+            "case"
           ]
         },
         "independent_units": {
@@ -378,19 +379,25 @@
                 ],
                 "minimum": 1
               }
+            },
+            "if": {
+              "properties": {
+                "harm_margin": {
+                  "const": 0
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "minimum_units": {
+                  "const": null
+                }
+              }
             }
           }
         },
         "limitations": {
-          "type": "array",
-          "maxItems": 2,
-          "items": {
-            "enum": [
-              "group_sizes_assumed_as_equal_as_possible",
-              "grouped_result_gives_no_finding"
-            ]
-          },
-          "uniqueItems": true
+          "const": []
         }
       },
       "allOf": [
@@ -398,11 +405,21 @@
           "if": {
             "properties": {
               "state": {
-                "const": "available"
+                "const": "unavailable"
               }
             }
           },
           "then": {
+            "properties": {
+              "reason": {
+                "type": "string"
+              },
+              "largest_possible_regression": {
+                "const": null
+              }
+            }
+          },
+          "else": {
             "properties": {
               "reason": {
                 "const": null
@@ -410,18 +427,20 @@
               "largest_possible_regression": {
                 "type": "number"
               },
-              "independent_units": {
-                "type": "integer"
-              }
-            }
-          },
-          "else": {
-            "properties": {
-              "reason": {
+              "unit": {
                 "type": "string"
               },
-              "largest_possible_regression": {
-                "const": null
+              "independent_units": {
+                "type": "integer"
+              },
+              "smallest_unit_cases": {
+                "type": "integer"
+              },
+              "largest_unit_cases": {
+                "type": "integer"
+              },
+              "minimum_unchanged_units": {
+                "type": "array"
               }
             }
           }

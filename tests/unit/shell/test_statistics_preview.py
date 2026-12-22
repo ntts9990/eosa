@@ -13,13 +13,22 @@ import pytest
 from _repo_paths import repo_root
 from test_statistics_decision_rules import SEED, Bench
 
+from eosa.cli.evidence import EvidenceError
+from eosa.cli.local_json import validate
 from eosa.cli.main import main
+from eosa.instrument.evidence.common_paired import (
+    MAX_MEASURED_CASES,
+    MIN_REPLICATES,
+    CommonPairedError,
+    generate_common_policy,
+)
 from eosa.instrument.evidence.paired_decision import (
     DECISION_ERROR,
     PairedDecision,
     PairedUnit,
     decide_paired_difference,
 )
+from eosa.instrument.ingest.schema import packaged_validator
 from eosa.instrument.service.rare_violation import exact_upper_limit
 
 GOALS = ("compare_versions", "violation_rate")
@@ -99,7 +108,7 @@ def _check_limit(sizes: Sequence[int], shown: str, limit: float) -> None:
 
 @pytest.mark.parametrize(
     "cases, shown",
-    ((2, "89"), (6, "52"), (12, "31"), (20, "20"), (42, "10"), (86, "5"), (10_000, "0.044")),
+    ((2, "89"), (6, "52"), (12, "31"), (20, "20"), (42, "10"), (86, "5"), (7_812, "0.057")),
 )
 def test_the_shown_limit_is_the_smallest_margin_that_the_rule_supports(
     bench: Bench, cases: int, shown: str
@@ -152,7 +161,7 @@ def test_the_guide_shows_the_real_output(bench: Bench, guide: str) -> None:
 
 
 def test_no_number_of_unchanged_pairs_gives_a_margin_of_zero(bench: Bench) -> None:
-    _, _, summary = _select(bench, _declare(bench, 10_000))
+    _, _, summary = _select(bench, _declare(bench, MAX_MEASURED_CASES))
     assert "For a margin of 0, no number of unchanged pairs is enough." in summary
     assert _unchanged([1] * 10_000, 0.0).state == "withheld"
 
@@ -183,7 +192,12 @@ def test_groups_count_as_units_and_their_sizes_change_the_limit(
 ) -> None:
     declaration = _declare(bench, cases, dependence="clustered", clusters=clusters)
     preview, zero, summary = _select(bench, declaration)
-    assert (preview["unit"], preview["independent_units"]) == ("group", clusters)
+    assert (preview["state"], preview["unit"]) == ("rule_only", "group")
+    assert preview["independent_units"] == clusters
+    assumed = 1 < clusters < cases
+    assert ("group_sizes_assumed_as_equal_as_possible" in preview["limitations"]) == assumed
+    assert ("The declaration does not give the group sizes." in summary) == assumed
+    assert "harm_margin" not in summary
     assert (preview["smallest_unit_cases"], preview["largest_unit_cases"]) == (
         min(sizes), max(sizes)
     )
@@ -192,11 +206,20 @@ def test_groups_count_as_units_and_their_sizes_change_the_limit(
     for row in preview["minimum_unchanged_units"]:
         expected = _unchanged(sizes, float(row["harm_margin"])).minimum_units_no_change
         assert row["minimum_units"] == expected
-    assert "The declaration does not give the group sizes. These numbers assume" in summary
     assert zero["reason"] == "groups_or_strata_declared"
 
 
-def test_sizes_that_differ_more_make_the_limit_larger_as_the_text_says() -> None:
+def test_two_groups_that_can_show_nothing_say_so(bench: Bench) -> None:
+    declaration = _declare(bench, 3, dependence="clustered", clusters=2)
+    preview, _, summary = _select(bench, declaration)
+    assert preview["largest_possible_regression"] == 1
+    assert "a regression of up to 100 percentage points stays possible." in summary
+    assert "makes it larger" not in summary and "not worse by more than" not in summary
+
+
+def test_a_larger_group_makes_the_limit_larger_as_the_text_says() -> None:
+    # The largest group alone changes the limit for the same numbers of cases and groups.
+    assert _unchanged([4, 4, 3, 3, 3, 3], 0.5).lower == _unchanged([4, 4, 4, 4, 3, 1], 0.5).lower
     limits = [
         _unchanged(sizes, 0.5).lower
         for sizes in ([6] * 6, [7, 7, 7, 5, 5, 5], [16, 16, 1, 1, 1, 1], [31, 1, 1, 1, 1, 1])
@@ -249,6 +272,7 @@ def test_a_declaration_without_independent_units_gives_no_number(bench: Bench) -
         assert preview["largest_possible_regression"] is zero["largest_possible_rate"] is None
         assert words in summary
         assert "percentage points" not in summary and "percent " not in summary
+        assert "harm_margin" not in summary
 
 
 def test_a_design_without_the_paired_method_gives_no_number(bench: Bench) -> None:
@@ -266,7 +290,9 @@ def test_a_design_without_the_paired_method_gives_no_number(bench: Bench) -> Non
 @pytest.mark.parametrize(
     "cases, complete, reason",
     ((1, 1, "too_few_complete_pairs"), (12, 11, "incomplete_cases_declared"),
-     (12, 0, "incomplete_cases_declared"), (1, 0, "incomplete_cases_declared")),
+     (12, 0, "incomplete_cases_declared"), (1, 0, "incomplete_cases_declared"),
+     (MAX_MEASURED_CASES + 1, MAX_MEASURED_CASES + 1, "too_many_pairs"),
+     (10_000, 10_000, "too_many_pairs")),
 )
 def test_a_cohort_without_a_finding_gets_no_limit_but_the_needed_numbers(
     bench: Bench, cases: int, complete: int, reason: str
@@ -277,6 +303,36 @@ def test_a_cohort_without_a_finding_gets_no_limit_but_the_needed_numbers(
     assert "No limit is given." in summary and "not worse by more than" not in summary
     assert "86 for 5, 42 for 10, 20 for 20, 13 for 30." in summary
     assert (zero["state"] == "available") == (complete == cases)
+
+
+def test_the_paired_method_measures_the_largest_previewed_size_and_no_larger_one() -> None:
+    def policy(cases: int) -> dict[str, object]:
+        return generate_common_policy(
+            cases, bytes(32), replicates=MIN_REPLICATES, sign_iterations=MIN_REPLICATES
+        )
+
+    assert policy(MAX_MEASURED_CASES)["case_order"]
+    with pytest.raises(CommonPairedError, match="COMPUTATION_LIMIT_EXCEEDED"):
+        policy(MAX_MEASURED_CASES + 1)
+
+
+@pytest.mark.parametrize("change", (
+    {"unit": None}, {"minimum_unchanged_units": None}, {"reason": "too_many_pairs"},
+    {"largest_possible_regression": None}, {"state": "unavailable"}, {"state": "rule_only"},
+    {"minimum_unchanged_units": [{"harm_margin": 0, "minimum_units": 1}]},
+))
+def test_the_contract_refuses_a_preview_that_contradicts_itself(
+    bench: Bench, change: dict[str, object]
+) -> None:
+    for dependence in (None, "independent"):
+        declaration = _declare(bench, 6, dependence=dependence)
+        path = bench.run("selection.json", "statistics-select", "--input", declaration)
+        report = bench.load(path)
+        validator = packaged_validator(report["schema"])
+        validate(validator, report, EvidenceError, "INVALID_INPUT")
+        report["goals"][0]["no_change_preview"].update(change)
+        with pytest.raises(EvidenceError):
+            validate(validator, report, EvidenceError, "INVALID_INPUT")
 
 
 def test_missing_outcomes_get_no_finding_as_the_preview_says(bench: Bench) -> None:

@@ -278,12 +278,12 @@ last lines of its output are:
 
 ```text
 Before the run, compare_versions (information only):
-  Independent pairs: 6.
+  Declared independent pairs: 6.
   If no pair changes, eosa can say at most: not worse by more than 52 percentage points.
-  Each pair that changes from pass to fail makes this limit larger.
+  This limit is rounded up. Each pair that changes from pass to fail makes it larger.
   Smallest number of pairs for a margin in percentage points, if no pair changes: 86 for 5, 42 for 10, 20 for 20, 13 for 30.
   For a margin of 0, no number of unchanged pairs is enough.
-  This command does not read the margin. Register it before the run as compare_versions.harm_margin in the policy for statistics-ledger.
+  The margin is the loss that you accept. Do not take it from this limit. Register it before the run as compare_versions.harm_margin in the policy for statistics-ledger.
 ```
 
 The numbers come from the rule that decides the comparison after the run. They are

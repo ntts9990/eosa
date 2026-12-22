@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Final, cast
 
+from eosa.instrument.evidence.common_paired import MAX_MEASURED_CASES
 from eosa.instrument.evidence.statistics_preview import (
     NO_CHANGE,
     NO_GROUPED_FINDING,
@@ -27,6 +28,10 @@ REASON_TEXT: Final = {
         "The declaration has incomplete cases. This limit needs all outcomes."
     ),
     "too_few_complete_pairs": "The paired method needs 2 or more complete pairs.",
+    "too_many_pairs": (
+        f"The paired method can calculate {MAX_MEASURED_CASES} pairs or less, "
+        "so eosa gives no finding for this number of pairs."
+    ),
     "groups_or_strata_declared": (
         "The declaration has groups or strata. "
         "The policy of statistics-rare selects the population."
@@ -41,16 +46,17 @@ def points(share: float) -> str:
     return str(_FULL_SCALE) if share == 1 else format(value, ".2g")
 
 
-def _limit_text(preview: Mapping[str, object]) -> str:
+def _limit_text(preview: Mapping[str, object]) -> list[str]:
     limit = cast(float, preview["largest_possible_regression"])
     grouped = preview["unit"] == "group"
     if limit == 1:
-        return "If no pair changes, a regression of up to 100 percentage points stays possible."
+        return ["If no pair changes, a regression of up to 100 percentage points stays possible."]
     speaker = "the decision rule" if grouped else "eosa"
-    return (
+    return [
         f"If no pair changes, {speaker} can say at most: "
-        f"not worse by more than {points(limit)} percentage points."
-    )
+        f"not worse by more than {points(limit)} percentage points.",
+        "This limit is rounded up. Each pair that changes from pass to fail makes it larger.",
+    ]
 
 
 def _margin_text(preview: Mapping[str, object]) -> list[str]:
@@ -79,12 +85,11 @@ def _no_change(preview: Mapping[str, object]) -> list[str]:
     lines: list[str] = []
     limitations = cast(Sequence[str], preview["limitations"])
     if preview["unit"] == "group":
-        lines.append(f"Independent groups: {preview['independent_units']}.")
+        lines.append(f"Declared independent groups: {preview['independent_units']}.")
     elif preview["unit"] == "case":
-        lines.append(f"Independent pairs: {preview['independent_units']}.")
+        lines.append(f"Declared independent pairs: {preview['independent_units']}.")
     if preview["reason"] is None:
-        lines.append(_limit_text(preview))
-        lines.append("Each pair that changes from pass to fail makes this limit larger.")
+        lines.extend(_limit_text(preview))
     else:
         lines.append(f"No limit is given. {REASON_TEXT[cast(str, preview['reason'])]}")
     if preview["minimum_unchanged_units"] is not None:
@@ -94,18 +99,20 @@ def _no_change(preview: Mapping[str, object]) -> list[str]:
         sizes = f"{largest}" if smallest == largest else f"{smallest} or {largest}"
         lines.append(
             f"The declaration does not give the group sizes. These numbers assume {sizes} "
-            "cases in each group. "
-            "If the sizes differ more, the limit is larger and a margin needs more groups."
+            f"cases in each group. If a group has more than {largest} cases, "
+            "a margin needs more groups."
         )
     if NO_GROUPED_FINDING in limitations:
         lines.append(
             "eosa does not apply the rule to a grouped result now, because the result does not "
             "record the change of each group. The finding stays undetermined."
         )
-    lines.append(
-        "This command does not read the margin. Register it before the run as "
-        "compare_versions.harm_margin in the policy for statistics-ledger."
-    )
+    elif preview["minimum_unchanged_units"] is not None:
+        warning = "Do not take it from this limit. " if preview["reason"] is None else ""
+        lines.append(
+            f"The margin is the loss that you accept. {warning}Register it before the run as "
+            "compare_versions.harm_margin in the policy for statistics-ledger."
+        )
     return lines
 
 
@@ -113,7 +120,7 @@ def _zero_count(preview: Mapping[str, object]) -> list[str]:
     if preview["reason"] is not None:
         return [f"No limit is given. {REASON_TEXT[cast(str, preview['reason'])]}"]
     return [
-        f"Independent cases in each version: {preview['independent_units']}.",
+        f"Declared independent cases in each version: {preview['independent_units']}.",
         "If eosa counts no violation in one version, its violation rate can still be up to "
         f"{points(cast(float, preview['largest_possible_rate']))} percent "
         f"(one-sided upper limit at {points(cast(float, preview['confidence']))} percent "

@@ -107,7 +107,7 @@ The preview runs the [paired decision rule](PAIRED_DECISION_V1.md) of the synthe
 
 | Field | Meaning |
 | --- | --- |
-| `state`, `reason` | `available` with the reason `null`, or `unavailable` with a reason. |
+| `state`, `reason` | `available` with the reason `null`, or `unavailable` with a reason. `rule_only` is for [groups](STATISTICS_DESIGN_V2.md#preview-for-groups). |
 | `unit`, `independent_units` | `case` or `group`, and the number of independent units. |
 | `smallest_unit_cases`, `largest_unit_cases` | The number of cases in the smallest and in the largest unit of the calculation. |
 | `error_per_direction` | The error of the decision rule. The value is always `0.025`. |
@@ -118,6 +118,7 @@ The preview runs the [paired decision rule](PAIRED_DECISION_V1.md) of the synthe
 `largest_possible_regression` has two significant digits and is always rounded up. Thus it is never smaller than the limit of the rule.
 For example, the limit for 12 pairs is 30.63 percentage points, and the preview shows 31.
 The value 1 means that a regression of each possible size stays possible.
+The limit is not a recommended margin. The margin is the loss that you accept, and you choose it before the run without this number.
 
 | Reason | Condition |
 | --- | --- |
@@ -126,8 +127,9 @@ The value 1 means that a regression of each possible size stays possible.
 | `dependence_unknown` | A v2 declaration has the dependence `unknown`. |
 | `incomplete_cases_declared` | `complete_cases` is less than `planned_cases`. The synthesis gives no finding for an incomplete comparison. |
 | `too_few_complete_pairs` | The declaration has one pair. The paired method needs two. |
+| `too_many_pairs` | The declaration has more than 7812 pairs. The [common policy](STATISTICS_COMMON_POLICY_V1.md) limits the work of the paired method, so the method cannot calculate them and the synthesis gives no finding. |
 
-For the last two reasons, `minimum_unchanged_units` keeps its numbers. For the first three reasons, the preview has no number.
+For the last three reasons, `minimum_unchanged_units` keeps its numbers. For the first three reasons, the preview has no number.
 
 This command does not read a margin. Register the margin before the run as `compare_versions.harm_margin` in
 `statistics_synthesis_policy.v1`. `statistics-ledger --policy` reads that file.

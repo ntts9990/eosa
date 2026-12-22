@@ -41,6 +41,8 @@ MAX_CASES = 10_000
 MIN_REPLICATES = 64
 MAX_REPLICATES = 10_000
 MAX_WORK = 1_000_000
+# Above 12 cases, each case needs the smallest number of bootstrap rows and of sign rows.
+MAX_MEASURED_CASES = min(MAX_CASES, MAX_WORK // (2 * MIN_REPLICATES))
 MAX_SAFE_INTEGER = 2**53 - 1
 EXACT_MAX_CASES = 12
 MIN_MEASURED_CASES = 2
