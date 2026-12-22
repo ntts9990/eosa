@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import subprocess
 import sys
+from decimal import localcontext
 from pathlib import Path
+from types import ModuleType
 from typing import Any, cast
 
 import pytest
@@ -14,6 +17,7 @@ from _repo_paths import repo_root
 from eosa.instrument.evidence import paired_decision
 from eosa.instrument.evidence.paired_decision import (
     OUTWARD,
+    SMALLEST_ERROR,
     PairedDecision,
     PairedUnit,
     decide_paired_difference,
@@ -81,6 +85,61 @@ def test_rounding_after_the_scale_changes_an_edge_state(monkeypatch: pytest.Monk
     unrounded = _decide(sample).lower
     assert unrounded is not None
     assert unrounded - 2 * OUTWARD >= sample["input"]["threshold"]
+
+
+def _reference() -> ModuleType:
+    path = ROOT / DOCUMENT["reference"]["script"]
+    spec = importlib.util.spec_from_file_location("paired_decision_reference", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+SMALL_ERROR_ROWS: dict[str, list[tuple[int, int, int, int]]] = {
+    "two-cases": [(1, 1, 1, 1), (1, 1, 0, 0)],
+    "few-cases": [(1, 1, 1, 1), (1, 1, -1, -1), (15, 1, 0, 0)],
+    "many-cases": [(150, 1, 1, 1), (70, 1, -1, -1), (780, 1, 0, 0)],
+    "few-groups": [(2, 3, 2, 2), (1, 3, -1, -1), (3, 3, 0, 1)],
+    "many-groups": [(300, 10, 4, 4), (100, 10, -7, -7), (600, 10, 0, 0)],
+    "sizes-differ": [(400, 1, 1, 1), (20, 50, -10, 5), (5, 200, 60, 60)],
+}
+
+
+@pytest.mark.parametrize("error", (SMALLEST_ERROR, 1.0416871084040815e-06, 2e-6, 1e-4))
+@pytest.mark.parametrize("name", SMALL_ERROR_ROWS)
+def test_small_errors_keep_the_bounds_within_the_tolerance(name: str, error: float) -> None:
+    """The rounding of `1 - error` has its largest effect at the smallest permitted error."""
+    reference, rows = _reference(), SMALL_ERROR_ROWS[name]
+    with localcontext() as context:
+        context.prec = reference.DIGITS
+        expected = [float(bound) for bound in reference.Rule(rows, error).bounds(rows)]
+    result = decide_paired_difference(
+        [PairedUnit(*row[1:]) for row in rows for _ in range(row[0])],
+        independence_declared=True, threshold=0.0, error_per_direction=error,
+        exact_upper=exact_upper_limit,
+    )
+    assert [result.lower, result.upper] == pytest.approx(
+        expected, rel=0, abs=DOCUMENT["tolerance"]["absolute"]
+    )
+
+
+def test_no_sample_threshold_is_within_the_tolerance_of_a_bound() -> None:
+    """Two correct implementations can differ there, so such a sample would prove nothing."""
+    closest = 1.0
+    for sample in SAMPLES:
+        given, threshold = sample["input"], sample["input"]["threshold"]
+        rows = given["units"]
+        for ends in (None, 1, -1):
+            changed = rows if ends is None else [
+                row | {"lowest": ends * row["cases"], "highest": ends * row["cases"]}
+                for row in rows
+            ]
+            result = _decide({"input": given | {"units": changed, "independence_declared": True}})
+            assert result.lower is not None and result.upper is not None
+            closest = min(closest, abs(result.lower - threshold), abs(result.upper - threshold))
+    assert closest > DOCUMENT["tolerance"]["absolute"]
+    assert closest == pytest.approx(OUTWARD, rel=1e-3)
 
 
 def test_the_reference_script_gives_the_committed_file() -> None:

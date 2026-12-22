@@ -218,7 +218,7 @@ Other comparisons in this repository can call `decide_paired_difference` in `eos
 | `units` | One `PairedUnit(cases, lowest, highest)` for each planned independent unit. `cases` is the planned size. `lowest` and `highest` are the smallest and largest possible values of the net change: fail-to-pass cases minus pass-to-fail cases. They differ only if an outcome is missing. A unit with no outcome has `-cases` and `cases`. |
 | `independence_declared` | `True` only if the operator declared independent units. If not, the decision is withheld. |
 | `threshold` | The value to compare with the expected change. It is `-m` for the harm margin. Another comparison can register a positive minimum difference. |
-| `error_per_direction` | The permitted probability of each wrong state, 0.025 or less. A family of comparisons divides it by a fixed rule. It must not come from a measured input. |
+| `error_per_direction` | The permitted probability of each wrong state, from 0.000001 to 0.025. A family of comparisons divides it by a fixed rule. It must not come from a measured input. |
 | `exact_upper` | `exact_upper_limit` from `eosa.instrument.service.rare_violation`. |
 
 The `state` is `at_or_above`, `below`, or `withheld`. It gives only the position of the expected difference against the registered threshold. `at_or_above` does not say that the candidate is better, also with a positive threshold.

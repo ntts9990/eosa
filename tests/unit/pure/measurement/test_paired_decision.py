@@ -15,6 +15,7 @@ from eosa.instrument.evidence.paired_decision import (
     DECISION_LEVEL,
     GROUP_METHOD,
     OUTWARD,
+    SMALLEST_ERROR,
     PairedDecision,
     PairedDecisionError,
     PairedUnit,
@@ -382,6 +383,11 @@ def test_impossible_units_are_refused(cases: int, lowest: int, highest: int) -> 
         PairedUnit(cases, lowest, highest)
 
 
+def test_the_smallest_permitted_error_gives_a_decision() -> None:
+    result = decide(fixed([1] * UNIT_COUNT, [1] * UNIT_COUNT), error=SMALLEST_ERROR)
+    assert (result.state, result.error_per_direction) == ("at_or_above", SMALLEST_ERROR)
+
+
 @pytest.mark.parametrize(
     "units, threshold, error, code",
     (
@@ -390,6 +396,7 @@ def test_impossible_units_are_refused(cases: int, lowest: int, highest: int) -> 
         (2, math.nan, 0.025, "INVALID_DECISION_THRESHOLD"),
         (2, 0.0, 0.03, "INVALID_DECISION_ERROR"),
         (2, 0.0, 0.0, "INVALID_DECISION_ERROR"),
+        (2, 0.0, math.nextafter(SMALLEST_ERROR, 0), "INVALID_DECISION_ERROR"),
         (2, 0.0, math.nan, "INVALID_DECISION_ERROR"),
     ),
 )
