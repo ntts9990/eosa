@@ -211,6 +211,7 @@ The bootstrap interval in the method row only describes the sample. No finding u
 ### Paired decision function
 
 Other comparisons in this repository can call `decide_paired_difference` in `eosa.instrument.evidence.paired_decision`. The function is pure. It is not a public API of the package.
+[Paired decision rule v1](PAIRED_DECISION_V1.md) gives the full calculation and the shared samples for a second implementation.
 
 | Argument | Meaning |
 | --- | --- |
