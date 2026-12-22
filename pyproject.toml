@@ -74,6 +74,7 @@ source-include = [
     "contracts/baseline_record.v2.schema.json",
     "contracts/goppi_baseline_usage.v1.schema.json",
     "contracts/measurement_replay.v1.schema.json",
+    "contracts/measurement_replay.v2.schema.json",
     "contracts/observation.v1.schema.json",
     "contracts/artifact_case.v1.schema.json",
     "contracts/artifact_inspection.v1.schema.json",

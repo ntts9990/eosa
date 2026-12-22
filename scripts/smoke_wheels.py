@@ -4576,10 +4576,21 @@ def _measurement_replay_pilot(cli: Path, work: Path) -> None:
         work / "measurement-replay.json",
         work,
     )
-    wheel.require(replay.get("schema") == "measurement_replay.v1", "replay schema mismatch")
+    wheel.require(replay.get("schema") == "measurement_replay.v2", "replay schema mismatch")
     wheel.require(
         replay["comparison"]
-        == {"state": "match", "scope": "canonical_outcome_kind_and_full_document"},
+        == {
+            "state": "match",
+            "scope": "canonical_outcome_kind_and_full_document",
+            "rule": "tolerant_numbers_agree_within_relative_tolerance_and_all_else_is_equal",
+            "tolerant_numbers": [
+                "directional.e_upper",
+                "directional.e_lower",
+                "diagnostics.brier.value",
+            ],
+            "relative_tolerance": 1e-9,
+            "canonical_bytes_equal": True,
+        },
         "saved measurement did not recalculate after originals disappeared",
     )
     _native_refusal(
