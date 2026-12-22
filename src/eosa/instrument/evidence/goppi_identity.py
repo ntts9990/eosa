@@ -5,9 +5,17 @@ Goppi UTF-8 decimal-length-framed identities, distinct from eosa tags.
 
 import json
 from collections.abc import Iterable
+from decimal import Decimal
 from typing import cast
 
-from eosa_core.canonical import CanonicalizationError, canonical_bytes, digest_bytes
+from eosa_core.canonical import (
+    SAFE_INT_MAX,
+    CanonicalizationError,
+    canonical_bytes,
+    digest_bytes,
+)
+
+_PLAIN_DIGITS_LIMIT = 1e21
 
 
 def length_prefixed_digest(parts: Iterable[str]) -> str:
@@ -19,22 +27,38 @@ def length_prefixed_digest(parts: Iterable[str]) -> str:
     return digest_bytes(framed)
 
 
-def goppi_canonical_bytes(value: object) -> bytes:
-    """Encode Goppi canonicalJson, including non-NFC public text."""
-    return _goppi_json(value).encode("utf-8")
+def goppi_canonical_bytes(value: object, *, large_integers: bool = False) -> bytes:
+    """Encode Goppi canonicalJson, including non-NFC public text.
+
+    ``large_integers`` writes an integer above 2**53 as ECMAScript writes the nearest double.
+    Without it, such an integer is refused.
+    """
+    return _goppi_json(value, large_integers).encode("utf-8")
 
 
 def _goppi_string(value: str) -> str:
     return json.dumps(value, ensure_ascii=False).encode("utf-8", "backslashreplace").decode("utf-8")
 
 
-def _goppi_json(value: object) -> str:
+def _large_integer(value: int) -> str:
+    """ECMAScript Number::toString uses plain digits below 10**21."""
+    try:
+        number = float(value)
+    except OverflowError:
+        raise CanonicalizationError("INT_OUT_OF_SAFE_RANGE") from None
+    return format(Decimal(repr(number)), "f" if abs(number) < _PLAIN_DIGITS_LIMIT else "e")
+
+
+def _goppi_json(value: object, large_integers: bool) -> str:
+    if large_integers and type(value) is int and abs(value) > SAFE_INT_MAX:
+        return _large_integer(value)
     if value is None or type(value) in (bool, int, float):
         return canonical_bytes(value).decode("utf-8")
     if type(value) is str:
         return _goppi_string(value)
     if type(value) is list:
-        return "[" + ",".join(_goppi_json(item) for item in cast(list[object], value)) + "]"
+        items = cast(list[object], value)
+        return "[" + ",".join(_goppi_json(item, large_integers) for item in items) + "]"
     if type(value) is dict:
         fields = cast(dict[object, object], value)
         if any(type(key) is not str for key in fields):
@@ -43,7 +67,7 @@ def _goppi_json(value: object) -> str:
         return (
             "{"
             + ",".join(
-                _goppi_string(key) + ":" + _goppi_json(mapping[key])
+                _goppi_string(key) + ":" + _goppi_json(mapping[key], large_integers)
                 for key in sorted(
                     mapping, key=lambda item: item.encode("utf-16-be", "surrogatepass")
                 )
