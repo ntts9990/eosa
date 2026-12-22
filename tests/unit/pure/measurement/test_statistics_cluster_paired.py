@@ -6,8 +6,11 @@ import pytest
 from test_statistics_case_groups import IDENTITY, groups_document, paired_input
 
 from eosa.instrument.evidence.common_paired import (
+    MAX_CASES,
+    MAX_WORK,
     CommonPairedError,
     evaluate_common_paired,
+    parse_bootstrap_indices,
     parse_common_input,
 )
 from eosa.instrument.evidence.statistics_case_groups import bind_case_groups
@@ -161,3 +164,17 @@ def test_degenerate_monte_carlo_test_reports_resolution_separately() -> None:
     assert result["p_value"] == 1
     assert result["smallest_reachable_p"] is None
     assert result["monte_carlo_resolution_floor"] == pytest.approx(1 / 65)
+
+
+def test_bootstrap_work_limit_names_the_matrix_and_keeps_the_boundary() -> None:
+    units = MAX_CASES
+    boundary = MAX_WORK // units
+    with pytest.raises(CommonPairedError) as error:
+        parse_bootstrap_indices([], units=units, replicates=boundary + 1)
+    assert (error.value.code, error.value.path) == (
+        "COMPUTATION_LIMIT_EXCEEDED",
+        "/bootstrap_indices",
+    )
+    with pytest.raises(CommonPairedError) as error:
+        parse_bootstrap_indices([], units=units, replicates=boundary)
+    assert error.value.code == "POLICY_MATRIX_ROW_COUNT_MISMATCH"

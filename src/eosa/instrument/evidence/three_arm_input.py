@@ -31,6 +31,7 @@ MAX_NAME_LENGTH = 128
 _DIGEST = re.compile(r"[0-9a-f]{64}")
 _ATTACHMENT = re.compile(r"sha256:[0-9a-f]{64}")
 _MISSING = ArmValue("missing", None, "unknown")
+EXACT_MATCH_PROFILE = "goppi_exact_match_v1"
 _GRADED_ORIGIN = "goppi_verifier_recomputed"
 _UNGRADED_ORIGIN = "not_evaluated"
 _ATTACHED_STATES = frozenset(
@@ -68,11 +69,12 @@ class ThreeArmProjection:
 
 
 @dataclass(frozen=True, slots=True)
-class _ConditionRule:
-    """The declared condition, and whether a different one excludes the result."""
+class _SlotRule:
+    """What the declaration fixes for one slot."""
 
-    expected: str | None
+    condition: str | None
     excludes: bool
+    graded_origin: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -241,7 +243,7 @@ def _unattached_consistent(data: dict[str, object], outcome: ArmValue) -> bool:
     )
 
 
-def _attached_consistent(data: dict[str, object], outcome: ArmValue, rule: _ConditionRule) -> bool:
+def _attached_consistent(data: dict[str, object], outcome: ArmValue, rule: _SlotRule) -> bool:
     """Admit a graded result, a verifier without a verdict, or an excluded condition."""
     terminal = cast(dict[str, object], data["history"])["terminal_state"]
     origin = data["outcome_origin"]
@@ -256,13 +258,13 @@ def _attached_consistent(data: dict[str, object], outcome: ArmValue, rule: _Cond
         return (terminal, origin) == ("graded_missing", _UNGRADED_ORIGIN)
     return (
         rule.excludes
-        and condition != rule.expected
+        and condition != rule.condition
         and (outcome.status, outcome.reason) == ("missing", "unknown")
         and (terminal, origin) in _EXCLUDED_STATES
     )
 
 
-def _check_history(data: dict[str, object], outcome: ArmValue, rule: _ConditionRule) -> str | None:
+def _check_history(data: dict[str, object], outcome: ArmValue, rule: _SlotRule) -> str | None:
     """Bind the claimed state to the result files and name a condition problem."""
     attached = [
         attempt["attachment_sha256"] is not None
@@ -275,15 +277,18 @@ def _check_history(data: dict[str, object], outcome: ArmValue, rule: _ConditionR
     )
     if any(attached[:-1]) or not consistent:
         raise ThreeArmInputError("OUTCOME_HISTORY_INCONSISTENT")
+    graded = cast(dict[str, object], data["history"])["terminal_state"] == "graded_observed"
+    if graded and data["outcome_origin"] != rule.graded_origin:
+        raise ThreeArmInputError("VERIFIER_PROFILE_MISMATCH")
     condition = data.get("observed_condition")
-    if rule.expected is None or condition == rule.expected:
+    if rule.condition is None or condition == rule.condition:
         return None
     if condition is None:
         return "condition_unreported" if any(attached) else None
     return "condition_mismatch"
 
 
-def _slot(value: object, rule: _ConditionRule, expected_retries: int | None) -> _Slot:
+def _slot(value: object, rule: _SlotRule, expected_retries: int | None) -> _Slot:
     data = _record(
         value,
         {"condition_digest", "outcome", "outcome_origin", "history", "attempts"},
@@ -358,6 +363,7 @@ def parse_three_arm_input(  # noqa: C901, PLR0912, PLR0913, PLR0915
     planned_slots: Sequence[tuple[str, int, str]],
     *,
     expected_digest: str,
+    verifier_profile: str,
     expected_condition: str | None = None,
     expected_retries: int | None = None,
     exclude_mismatch: bool = False,
@@ -366,10 +372,13 @@ def parse_three_arm_input(  # noqa: C901, PLR0912, PLR0913, PLR0915
 ) -> ThreeArmProjection:
     """Quarantine bad arm bindings without removing a valid other contrast.
 
+    `verifier_profile` fixes the outcome origin of every `graded_observed` slot.
     `exclude_mismatch` states that the source drops a primary result whose observed
     condition is absent or differs from `expected_condition`.
     """
     expected = _digest(expected_digest)
+    profile = _name(verifier_profile, "INVALID_VERIFIER_PROFILE")
+    graded_origin = _GRADED_ORIGIN if profile == EXACT_MATCH_PROFILE else TRANSCRIBED_JUDGMENT
     if (stage, split) not in (
         ("same_batch", "explore"),
         ("held_in", "explore"),
@@ -419,9 +428,10 @@ def parse_three_arm_input(  # noqa: C901, PLR0912, PLR0913, PLR0915
         for entry in cast(list[object], repeats):
             values = _record(entry, {"repeat_id"}, set(ARMS))
             repeat_id = _integer(values["repeat_id"], 0, MAX_REPEAT_ID, "INVALID_REPEAT_ID")
-            rule = _ConditionRule(
+            rule = _SlotRule(
                 expected_condition,
                 exclude_mismatch and expected_condition is not None and repeat_id == 0,
+                graded_origin,
             )
             for arm in ARMS:
                 if arm not in values:

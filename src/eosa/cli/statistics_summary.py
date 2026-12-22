@@ -55,6 +55,68 @@ FINDING_TEXT: Final = {
     "no_criterion": "no harm criterion registered",
     "no_method_selected": "no method selected",
 }
+THREE_ARM_REASON_TEXT: Final = {
+    "cap_absent": (
+        "The declaration has no budget cap.",
+        "Declare a budget cap before the next run.",
+    ),
+    "usage_unreported": (
+        "The reported usage of a compared arm is incomplete.",
+        "Find the slots without usage in the full report.",
+    ),
+    "reported_over_cap": (
+        "A compared arm reports usage above the declared cap.",
+        "Find the slots above the cap in the full report.",
+    ),
+    "external_judgment_transcribed": (
+        "The source copied the judgments of a compared arm and did not recompute them.",
+        "Declare a verifier that the source can recompute before the next run.",
+    ),
+    "exploratory_split": (
+        "An explore split does not support a conclusion.",
+        "Test the difference on a held-out confirm split.",
+    ),
+    "duplicate_slot": (
+        "The input repeats a planned slot of a compared arm.",
+        "Find the repeated slot in the source export.",
+    ),
+    "condition_mismatch": (
+        "A slot of a compared arm names another condition or declaration.",
+        "Check the condition of the affected slot in the source.",
+    ),
+    "condition_unreported": (
+        "An attached slot of a compared arm reports no observed condition.",
+        "Find out why the affected slot has no condition value.",
+    ),
+    "missing_planned_slot": (
+        "The input has no row for a planned slot of a compared arm.",
+        "Find the missing slot in the source export.",
+    ),
+    "primary_unavailable": (
+        "A primary slot of a compared arm has no observed outcome.",
+        "Find out why the outcome is missing in the source.",
+    ),
+    "no_between_cluster_resampling": (
+        "One group cannot give an interval.",
+        "Plan more independent groups before the next run.",
+    ),
+    "independent_clusters_unasserted": (
+        "The declaration does not assert independent groups.",
+        "Check group independence before the next declaration.",
+    ),
+    "fixed_sample_unasserted": (
+        "The declaration does not assert a fixed sample.",
+        "Fix the sample before the next declaration.",
+    ),
+    "pre_outcome_uniform_sampling_unasserted": (
+        "The declaration does not assert that bootstrap rows were drawn before the outcomes.",
+        "Draw the bootstrap rows before the next outcomes.",
+    ),
+    "control_not_planned": (
+        "The declaration has no control arm.",
+        "Plan a control arm if you need this comparison.",
+    ),
+}
 ADVISORY = "Human review required. This report grants no approval."
 MC_RESOLUTION_LIMIT = "This resolution gives no upper bound on the underlying p-value."
 
@@ -149,6 +211,57 @@ def render_paired(report: dict[str, object]) -> str:
                 lines.append(
                     "The reported p is at this floor. Zero sampled vectors were as extreme."
                 )
+    return "\n".join([*lines, ADVISORY])
+
+
+def _three_arm_comparison(title: str, row: dict[str, object]) -> tuple[list[str], str]:
+    """Describe one comparison and give the next step that its decision needs."""
+    lines = [f"{title}: {row['decision']}."]
+    interval = row["simultaneous_interval"]
+    if interval is None:
+        lines.append(f"  Difference: {_percent(row['effect'])}. Interval unavailable.")
+    else:
+        bounds = _object(interval)
+        lines.append(
+            f"  Difference: {_percent(row['effect'])}. {_percent(bounds['nominal_level'])} "
+            f"interval: {_range(bounds['low'], bounds['high'])}."
+        )
+    if row["counts"] is not None:
+        counts = _object(row["counts"])
+        planned = 2 * cast(int, counts["planned_cases"])
+        lines.append(f"  Missing primary slots: {counts['unavailable_slots']}/{planned}.")
+    code = cast(str | None, row["decision_reason"])
+    if code is None:
+        return lines, (
+            "Review the evidence and its limits before a decision."
+            if row["decision"] == "supported"
+            else "Treat the difference as unresolved, not as equivalence."
+        )
+    reason, action = THREE_ARM_REASON_TEXT.get(
+        code, ("The full report gives this reason.", "Read the full report.")
+    )
+    lines.append(f"  Reason: {reason} ({code})")
+    return lines, action
+
+
+def render_three_arm(report: dict[str, object]) -> str:
+    comparisons = _object(report["comparisons"])
+    scope = _object(report["scope"])
+    lines = [f"Three-arm comparison: {report['state']}. Split: {scope['split']}."]
+    actions: list[str] = []
+    for name, title in (
+        ("candidate_vs_baseline", "Candidate minus baseline"),
+        ("candidate_vs_control", "Candidate minus control"),
+    ):
+        described, action = _three_arm_comparison(title, _object(comparisons[name]))
+        lines.extend(described)
+        if action not in actions:
+            actions.append(action)
+    issues = _object(report["slot_issues"])
+    if issues:
+        found = ", ".join(f"{name} {count}" for name, count in sorted(issues.items()))
+        lines.append(f"Slot counts by reason: {found}.")
+    lines.extend(f"Next: {action}" for action in actions)
     return "\n".join([*lines, ADVISORY])
 
 

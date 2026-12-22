@@ -1,0 +1,1 @@
+{"clusters":[{"case_ids":["booking-001"],"group_id":"booking"}],"input_identity":"4167d053560dd1c2fde4a9c00c400ba97f7900aba49c1aec8fd87c503a74f9d8","partition_digest":"a8f2204c03287758a9b9a0e2f1cae15b2af3416de012e1935729640a31500ad0","schema":"goppi_eosa.paired_binary_partition.v2"}

@@ -289,7 +289,52 @@
                         }
                       }
                     }
-                  }
+                  },
+                  "allOf": [
+                    {
+                      "if": {
+                        "properties": {
+                          "history": {
+                            "properties": {
+                              "terminal_state": {
+                                "const": "graded_observed"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "outcome_origin": {
+                            "enum": [
+                              "goppi_verifier_recomputed",
+                              "external_judgment_transcribed"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "outcome_origin": {
+                            "const": "external_judgment_transcribed"
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "history": {
+                            "properties": {
+                              "terminal_state": {
+                                "const": "graded_observed"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
                 },
                 "candidate": {
                   "type": "object",
@@ -530,7 +575,52 @@
                         }
                       }
                     }
-                  }
+                  },
+                  "allOf": [
+                    {
+                      "if": {
+                        "properties": {
+                          "history": {
+                            "properties": {
+                              "terminal_state": {
+                                "const": "graded_observed"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "outcome_origin": {
+                            "enum": [
+                              "goppi_verifier_recomputed",
+                              "external_judgment_transcribed"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "outcome_origin": {
+                            "const": "external_judgment_transcribed"
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "history": {
+                            "properties": {
+                              "terminal_state": {
+                                "const": "graded_observed"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
                 },
                 "control": {
                   "type": "object",
@@ -771,7 +861,52 @@
                         }
                       }
                     }
-                  }
+                  },
+                  "allOf": [
+                    {
+                      "if": {
+                        "properties": {
+                          "history": {
+                            "properties": {
+                              "terminal_state": {
+                                "const": "graded_observed"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "outcome_origin": {
+                            "enum": [
+                              "goppi_verifier_recomputed",
+                              "external_judgment_transcribed"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "outcome_origin": {
+                            "const": "external_judgment_transcribed"
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "history": {
+                            "properties": {
+                              "terminal_state": {
+                                "const": "graded_observed"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }

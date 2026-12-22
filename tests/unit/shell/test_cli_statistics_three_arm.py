@@ -8,10 +8,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from _repo_paths import repo_root
 from eosa_core.canonical import canonical_bytes
 
+from eosa.cli import statistics_three_arm
 from eosa.cli.evidence import EvidenceError
 from eosa.cli.local_json import validate
+from eosa.cli.statistics_summary import THREE_ARM_REASON_TEXT
 from eosa.cli.statistics_three_arm import main
 from eosa.instrument.evidence.three_arm_budget import MAX_ATTEMPTS
 from eosa.instrument.evidence.three_arm_result import (
@@ -23,7 +26,18 @@ from eosa.instrument.ingest.schema import packaged_validator
 EXPECTED_BINDING_EXIT = 2
 RESERVATION_LIMIT = 4
 ARMS = ("baseline", "candidate", "control")
-TRANSCRIBED = "external_judgment_transcribed"
+GRADED, TRANSCRIBED = "goppi_verifier_recomputed", "external_judgment_transcribed"
+COPIED_PROFILE = "operator_json_stdio_v1"
+MISSING_CONDITION = (
+    repo_root(Path(__file__).resolve()) / "fixtures/conformance/three-arm-missing-condition-v1"
+)
+MISSING_CONDITION_SHA256 = {
+    "input": "4167d053560dd1c2fde4a9c00c400ba97f7900aba49c1aec8fd87c503a74f9d8",
+    "manifest": "0a6e7de4e755e739c3d998c25594cd00723e2ba0c5b095b11a27abc7634e58f4",
+    "declaration": "e2df470de1554e1fc614adf1bf7c880578462d05fd60884d5d31c7cef4b320ad",
+    "partition": "a8f2204c03287758a9b9a0e2f1cae15b2af3416de012e1935729640a31500ad0",
+    "sidecar": "472f05a04bb624d9226f286017fb00f9442232d33e21e7f6c7f45a1af20b9a66",
+}
 Exchange = tuple[dict[str, Any], dict[str, Any]]
 
 
@@ -83,7 +97,7 @@ def _files(directory: Path, *, canonical_input: bool) -> list[str]:
         "stage": "held_out",
         "split": "confirm",
         "runner": {},
-        "verifier_profile": "fixed",
+        "verifier_profile": "goppi_exact_match_v1",
         "bootstrap": {
             "seed": 41,
             "resamples": 64,
@@ -765,64 +779,153 @@ def test_cli_rejects_a_fractional_duration_cap(
     assert _error(args, capsys) == ("SCHEMA_VALIDATION_FAILED", "/declaration")
 
 
-def _transcribe(exchange: Exchange, arms: tuple[str, ...], *, capped: bool) -> None:
+def _transcribe(exchange: Exchange, *, capped: bool = True) -> None:
+    """Declare copied judgments and give every graded slot the matching origin."""
+    exchange[0]["verifier_profile"] = COPIED_PROFILE
     if not capped:
         del exchange[0]["budget_cap"]
     for case in exchange[1]["cases"]:
         for arm in ARMS:
             slot = case["repeats"][0][arm]
+            slot["outcome_origin"] = slot["history"]["outcome_origin"] = TRANSCRIBED
             if not capped:
                 for key in ("budget_state", "actual_compliance", "unreported_attempts"):
                     del slot[key]
-            if arm in arms:
-                slot["outcome_origin"] = slot["history"]["outcome_origin"] = TRANSCRIBED
 
 
-@pytest.mark.parametrize("arms", [("control",), ("baseline",), ("candidate",), ARMS])
 @pytest.mark.parametrize("capped", [True, False])
-def test_cli_withholds_the_conclusion_for_transcribed_judgments(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str], arms: tuple[str, ...], capped: bool
+def test_cli_accepts_copied_judgments_and_withholds_the_conclusion(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], capped: bool
 ) -> None:
-    args = _three_arms(tmp_path, lambda exchange: _transcribe(exchange, arms, capped=capped))
+    args = _three_arms(tmp_path, lambda exchange: _transcribe(exchange, capped=capped))
     report = _report(args, capsys)
-    assert report["slot_issues"] == {f"{arm}:{TRANSCRIBED}": 2 for arm in arms}
-    for name, pair in (
-        ("candidate_vs_baseline", {"baseline", "candidate"}),
-        ("candidate_vs_control", {"control", "candidate"}),
-    ):
-        comparison = report["comparisons"][name]
+    assert report["slot_issues"] == {f"{arm}:{TRANSCRIBED}": 2 for arm in ARMS}
+    for comparison in report["comparisons"].values():
         assert (comparison["state"], comparison["effect"]) == ("measured", 1)
         assert comparison["counts"]["complete_cases"] == comparison["counts"]["planned_cases"]
         assert comparison["statistical_decision"] == "supported"
-        expected = ("supported", None) if capped else ("withheld", "cap_absent")
-        if pair & set(arms):
-            expected = ("withheld", TRANSCRIBED)
-        assert (comparison["decision"], comparison["decision_reason"]) == expected
+        assert (comparison["decision"], comparison["decision_reason"]) == ("withheld", TRANSCRIBED)
+
+
+@pytest.mark.parametrize("arm", ARMS)
+@pytest.mark.parametrize("excluded", [False, True])
+@pytest.mark.parametrize("copied", [False, True])
+def test_cli_rejects_a_graded_origin_outside_the_declared_profile(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    arm: str,
+    excluded: bool,
+    copied: bool,
+) -> None:
+    def mislabel(exchange: Exchange) -> None:
+        if copied:
+            _transcribe(exchange)
+        slot = _slot_of(exchange, arm)
+        origin = GRADED if copied else TRANSCRIBED
+        slot["outcome_origin"] = slot["history"]["outcome_origin"] = origin
+        if excluded:
+            slot["observed_condition"] = None
+            slot["outcome"] = {"status": "missing", "reason": "unknown"}
+
+    assert _error(_three_arms(tmp_path, mislabel), capsys) == (
+        "VERIFIER_PROFILE_MISMATCH",
+        "/input",
+    )
+
+
+def test_cli_rejects_recomputed_origins_under_a_copied_profile(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    args = _three_arms(
+        tmp_path, lambda exchange: exchange[0].update(verifier_profile=COPIED_PROFILE)
+    )
+    assert _error(args, capsys) == ("VERIFIER_PROFILE_MISMATCH", "/input")
+
+
+@pytest.mark.parametrize(
+    ("terminal", "origin"), [("graded_observed", "not_evaluated"), ("graded_missing", TRANSCRIBED)]
+)
+def test_input_contract_binds_a_graded_result_to_a_judgment_origin(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], terminal: str, origin: str
+) -> None:
+    def mislabel(exchange: Exchange) -> None:
+        slot = _slot_of(exchange, "control")
+        slot["outcome"] = {"status": "missing", "reason": "unknown"}
+        slot["outcome_origin"] = slot["history"]["outcome_origin"] = origin
+        slot["history"]["terminal_state"] = terminal
+
+    assert _error(_three_arms(tmp_path, mislabel), capsys) == (
+        "SCHEMA_VALIDATION_FAILED",
+        "/input",
+    )
+
+
+def _with_decision(
+    report: dict[str, Any], name: str, decision: str, reason: str | None
+) -> dict[str, Any]:
+    changed = deepcopy(report)
+    changed["comparisons"][name].update(decision=decision, decision_reason=reason)
+    return changed
 
 
 @pytest.mark.parametrize("capped", [True, False])
+@pytest.mark.parametrize("name", ["candidate_vs_baseline", "candidate_vs_control"])
 def test_result_contract_binds_the_transcribed_reason_to_its_slot_count(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str], capped: bool
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], capped: bool, name: str
 ) -> None:
-    args = _three_arms(
-        tmp_path, lambda exchange: _transcribe(exchange, ("control",), capped=capped)
-    )
+    args = _three_arms(tmp_path, lambda exchange: _transcribe(exchange, capped=capped))
     report = _report(args, capsys)
+    for decision, reason in (
+        ("supported", None),
+        ("withheld", "cap_absent"),
+        ("exploratory", "exploratory_split"),
+    ):
+        assert not _result_valid(_with_decision(report, name, decision, reason))
+    for issues in ({}, {f"{arm}:{TRANSCRIBED}": 0 for arm in ARMS}):
+        assert not _result_valid({**deepcopy(report), "slot_issues": issues})
 
-    def valid(name: str, decision: str, reason: str | None) -> bool:
-        changed = deepcopy(report)
-        changed["comparisons"][name].update(decision=decision, decision_reason=reason)
-        return _result_valid(changed)
 
-    assert valid("candidate_vs_control", "withheld", TRANSCRIBED)
-    assert not valid("candidate_vs_control", "supported", None)
-    assert not valid("candidate_vs_control", "withheld", "cap_absent")
-    assert not valid("candidate_vs_control", "exploratory", "exploratory_split")
-    assert not valid("candidate_vs_baseline", "withheld", TRANSCRIBED)
-    for issues in ({}, {f"control:{TRANSCRIBED}": 0}, {f"baseline:{TRANSCRIBED}": 2}):
-        changed = deepcopy(report)
-        changed["slot_issues"] = issues
-        assert not _result_valid(changed)
+@pytest.mark.parametrize("name", ["candidate_vs_baseline", "candidate_vs_control"])
+def test_result_contract_rejects_a_transcribed_reason_without_copied_judgments(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], name: str
+) -> None:
+    report = _report(_three_arms(tmp_path, lambda _: None), capsys)
+    assert not _result_valid(_with_decision(report, name, "withheld", TRANSCRIBED))
+
+
+def test_cli_reads_the_pinned_exchange_with_an_unreported_condition(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    for name, digest in MISSING_CONDITION_SHA256.items():
+        assert _sha((MISSING_CONDITION / f"{name}.json").read_bytes()) == digest
+    manifest = json.loads((MISSING_CONDITION / "manifest.json").read_bytes())
+    assert {row["path"]: row["sha256"] for row in manifest["files"]} == {
+        f"{name}.json": digest
+        for name, digest in MISSING_CONDITION_SHA256.items()
+        if name != "manifest"
+    }
+    files = ("input", "declaration", "partition", "sidecar")
+    args = [
+        part for name in files for part in (f"--{name}", str(MISSING_CONDITION / f"{name}.json"))
+    ]
+    expected = ["--expected-input-sha256", MISSING_CONDITION_SHA256["input"]]
+    assert main([*args, *expected, "--json"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert _result_valid(report)
+    validate_three_arm_result(report)
+    assert report["slot_issues"] == {"control:condition_unreported": 1}
+
+    baseline = report["comparisons"]["candidate_vs_baseline"]
+    assert (baseline["effect"], baseline["counts"]["complete_cases"]) == (1, 1)
+    assert baseline["counts"]["unavailable_slots"] == 0
+    assert baseline["reason"] == "no_between_cluster_resampling"
+    assert (
+        report["budget"]["comparisons"]["candidate_vs_baseline"]["state"] == "reported_within_cap"
+    )
+    control = report["comparisons"]["candidate_vs_control"]
+    assert (control["state"], control["decision"]) == ("not_measured", "withheld")
+    assert control["reason"] == control["decision_reason"] == "condition_unreported"
+    assert control["counts"]["complete_cases"] == 0
 
 
 def test_packaged_contracts_share_the_judgment_and_duration_fields() -> None:
@@ -832,6 +935,8 @@ def test_packaged_contracts_share_the_judgment_and_duration_fields() -> None:
     policy = declaration["properties"]["policy"]
     assert policy["properties"]["invariant_mismatch"] == {"enum": ["record", "exclude"]}
     assert "invariant_mismatch" not in policy["required"]
+    profile = declaration["properties"]["verifier_profile"]
+    assert "goppi_exact_match_v1" in profile["description"] and "enum" not in profile
     assert declaration["properties"]["budget_cap"]["properties"]["duration_ms"]["type"] == "integer"
     repeat = source["properties"]["cases"]["items"]["properties"]["repeats"]["items"]
     for arm in ARMS:
@@ -843,3 +948,170 @@ def test_packaged_contracts_share_the_judgment_and_duration_fields() -> None:
     budget_slot = result["$defs"]["budget_slot"]["properties"]
     for field in ("duration_ms_total", "known_duration_ms", "cost_usd_total", "known_cost_usd"):
         assert budget_slot[field] == {"type": ["string", "null"]}
+
+
+def test_cli_accepts_whole_numbers_in_every_numeric_field(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def whole(exchange: Exchange) -> None:
+        exchange[0]["minimum_difference"] = 0
+        exchange[0]["budget_cap"].update(duration_ms=2, cost_usd=3)
+        for case in exchange[1]["cases"]:
+            for arm in ARMS:
+                case["repeats"][0][arm]["attempts"][0].update(duration_ms=2, cost_usd=3)
+
+    args = _three_arms(tmp_path, whole)
+    assert b'"minimum_difference":0,' in Path(args[3]).read_bytes()
+    report = _report(args, capsys)
+    assert report["minimum_difference"] == 0
+    for comparison in report["comparisons"].values():
+        assert comparison["decision"] == "supported"
+    for slot in report["budget"]["slots"]:
+        assert (slot["state"], slot["duration_ms_total"], slot["cost_usd_total"]) == (
+            "reported_within_cap",
+            "2",
+            "3",
+        )
+
+
+def test_cli_adds_whole_and_fractional_amounts_in_one_report(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def mixed(exchange: Exchange) -> None:
+        exchange[0]["budget_cap"].update(cost_usd=0.5)
+        _slot_of(exchange, "control")["attempts"][0].update(duration_ms=0, cost_usd=0.5)
+
+    report = _report(_three_arms(tmp_path, mixed), capsys)
+    row = next(
+        row
+        for row in report["budget"]["slots"]
+        if (row["case_id"], row["arm"]) == ("c01", "control")
+    )
+    assert (row["duration_ms_total"], row["cost_usd_total"]) == ("0", "0.5")
+
+
+@pytest.mark.parametrize("minimum", [True, False, 1, -1])
+def test_cli_rejects_a_minimum_difference_outside_the_contract(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], minimum: object
+) -> None:
+    args = _three_arms(tmp_path, lambda exchange: exchange[0].update(minimum_difference=minimum))
+    assert _error(args, capsys) == ("SCHEMA_VALIDATION_FAILED", "/declaration")
+
+
+@pytest.mark.parametrize("field", ["duration_ms", "cost_usd"])
+@pytest.mark.parametrize("place", ["cap", "attempt"])
+def test_cli_rejects_a_boolean_amount(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], field: str, place: str
+) -> None:
+    def change(exchange: Exchange) -> None:
+        if place == "cap":
+            exchange[0]["budget_cap"][field] = False
+        else:
+            _slot_of(exchange, "control")["attempts"][0][field] = False
+
+    location = "/declaration" if place == "cap" else "/input"
+    assert _error(_three_arms(tmp_path, change), capsys) == ("SCHEMA_VALIDATION_FAILED", location)
+
+
+def test_an_inconsistent_emitted_result_is_an_internal_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(_: object) -> None:
+        raise ResultConsistencyError("BUDGET_REPORT_MISMATCH")
+
+    args = _three_arms(tmp_path, lambda _: None)
+    monkeypatch.setattr(statistics_three_arm, "validate_three_arm_result", refuse)
+    assert main([*args, "--json"]) != 0
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert json.loads(captured.err)["code"] == "INTERNAL_ERROR"
+
+
+def _summary(args: list[str], capsys: pytest.CaptureFixture[str]) -> str:
+    """Read the text for one exchange and confirm that a saved result gives the same text."""
+    report = _report(args, capsys)
+    assert main([*args, "--view", "summary"]) == 0
+    text = capsys.readouterr().out
+    saved = Path(args[1]).with_name("report.json")
+    assert main(["--validate-report", str(saved), "--view", "summary"]) == 0
+    assert capsys.readouterr().out == text
+    assert main([*args, "--view", "summary", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out) == report
+    return text
+
+
+def test_summary_view_gives_both_supported_decisions(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    text = _summary(_three_arms(tmp_path, lambda _: None), capsys)
+    interval = "Difference: 100.0000%. 97.5000% interval: [100.0000%, 100.0000%]."
+    assert text.splitlines() == [
+        "Three-arm comparison: measured. Split: confirm.",
+        "Candidate minus baseline: supported.",
+        f"  {interval}",
+        "  Missing primary slots: 0/4.",
+        "Candidate minus control: supported.",
+        f"  {interval}",
+        "  Missing primary slots: 0/4.",
+        "Next: Review the evidence and its limits before a decision.",
+        "Human review required. This report grants no approval.",
+    ]
+
+
+def test_summary_view_gives_the_withheld_reason_missing_count_and_next_step(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def exclude(exchange: Exchange) -> None:
+        _slot_of(exchange, "control").update(
+            observed_condition=None, outcome={"status": "missing", "reason": "unknown"}
+        )
+
+    text = _summary(_three_arms(tmp_path, exclude), capsys)
+    assert "Candidate minus baseline: supported." in text
+    assert text.split("Candidate minus control: ")[1].splitlines() == [
+        "withheld.",
+        "  Difference: unavailable. Interval unavailable.",
+        "  Missing primary slots: 1/4.",
+        "  Reason: An attached slot of a compared arm reports no observed condition. "
+        "(condition_unreported)",
+        "Slot counts by reason: control:condition_unreported 1.",
+        "Next: Review the evidence and its limits before a decision.",
+        "Next: Find out why the affected slot has no condition value.",
+        "Human review required. This report grants no approval.",
+    ]
+
+
+def test_summary_view_covers_copied_judgments_and_an_absent_control(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    text = _summary(_three_arms(tmp_path, _transcribe), capsys)
+    assert text.count("Difference: 100.0000%.") == text.count(f"({TRANSCRIBED})") == len(ARMS) - 1
+    assert text.count("Next: ") == 1
+
+    args = _files(tmp_path, canonical_input=True)
+    assert main([*args, "--view", "summary"]) == 0
+    text = capsys.readouterr().out
+    assert "Missing primary slots: 4/4." in text
+    assert text.count("Missing primary slots") == 1
+    assert "(control_not_planned)" in text
+
+
+def test_summary_view_explains_every_reason_that_can_withhold_a_decision() -> None:
+    assert THREE_ARM_REASON_TEXT.keys() == {
+        "cap_absent",
+        "usage_unreported",
+        "reported_over_cap",
+        TRANSCRIBED,
+        "exploratory_split",
+        "duplicate_slot",
+        "condition_mismatch",
+        "condition_unreported",
+        "missing_planned_slot",
+        "primary_unavailable",
+        "no_between_cluster_resampling",
+        "independent_clusters_unasserted",
+        "fixed_sample_unasserted",
+        "pre_outcome_uniform_sampling_unasserted",
+        "control_not_planned",
+    }
+    assert all(reason and action for reason, action in THREE_ARM_REASON_TEXT.values())

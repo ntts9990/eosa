@@ -19,6 +19,7 @@ ATTACHMENT = "sha256:" + "b" * 64
 CONDITION = "same-task-information-budget"
 GRADED, UNGRADED = "goppi_verifier_recomputed", "not_evaluated"
 TRANSCRIBED = "external_judgment_transcribed"
+PROFILE, COPIED_PROFILE = "goppi_exact_match_v1", "operator_json_stdio_v1"
 ORIGINS = (GRADED, UNGRADED, TRANSCRIBED)
 TERMINALS = (
     "graded_observed",
@@ -110,7 +111,9 @@ def _plan() -> list[tuple[str, int, str]]:
 
 
 def test_v2_primary_projection_retains_repeat_as_secondary_evidence() -> None:
-    result = parse_three_arm_input(input_document(), _plan(), expected_digest=DIGEST)
+    result = parse_three_arm_input(
+        input_document(), _plan(), expected_digest=DIGEST, verifier_profile=PROFILE
+    )
     assert result.primary.cases[0].baseline.value == 0
     assert result.primary.cases[0].candidate.value == 1
     assert result.controls is not None and result.controls["c01"].value == 0
@@ -121,13 +124,17 @@ def test_v2_primary_projection_retains_repeat_as_secondary_evidence() -> None:
 def test_missing_or_condition_mismatched_control_preserves_ab() -> None:
     missing = input_document()
     del missing["cases"][0]["repeats"][0]["control"]  # type: ignore[index]
-    result = parse_three_arm_input(missing, _plan(), expected_digest=DIGEST)
+    result = parse_three_arm_input(
+        missing, _plan(), expected_digest=DIGEST, verifier_profile=PROFILE
+    )
     assert result.primary.cases[0].candidate.value == 1
     assert result.controls is not None and result.controls["c01"].value is None
     assert result.slot_issues == {"control:missing_planned_slot": 1}
     mismatch = input_document()
     mismatch["cases"][0]["repeats"][0]["control"]["condition_digest"] = "c" * 64  # type: ignore[index]
-    result = parse_three_arm_input(mismatch, _plan(), expected_digest=DIGEST)
+    result = parse_three_arm_input(
+        mismatch, _plan(), expected_digest=DIGEST, verifier_profile=PROFILE
+    )
     assert result.primary.cases[0].candidate.value == 1
     assert result.controls is not None and result.controls["c01"].value is None
     assert result.slot_issues == {"control:condition_mismatch": 1}
@@ -146,13 +153,18 @@ def test_duplicate_control_quarantines_only_control_and_out_of_plan_is_reported(
             ],
         }
     )  # type: ignore[union-attr,index]
-    result = parse_three_arm_input(duplicate, _plan(), expected_digest=DIGEST)
+    result = parse_three_arm_input(
+        duplicate, _plan(), expected_digest=DIGEST, verifier_profile=PROFILE
+    )
     assert result.primary.cases[0].candidate.value == 1
     assert result.controls is not None and result.controls["c01"].value is None
     assert result.slot_issues == {"control:duplicate_slot": 1}
     unplanned = input_document()
     result = parse_three_arm_input(
-        unplanned, [item for item in _plan() if item[2] != "control"], expected_digest=DIGEST
+        unplanned,
+        [item for item in _plan() if item[2] != "control"],
+        expected_digest=DIGEST,
+        verifier_profile=PROFILE,
     )
     assert result.controls is None
     assert result.slot_issues == {"control:unplanned_slot": 2}
@@ -162,11 +174,11 @@ def test_slot_history_source_and_limit_are_checked() -> None:
     bad = input_document()
     bad["cases"][0]["repeats"][0]["candidate"]["history"]["outcome_origin"] = "not_evaluated"  # type: ignore[index]
     with pytest.raises(ThreeArmInputError, match="OUTCOME_ORIGIN_MISMATCH"):
-        parse_three_arm_input(bad, _plan(), expected_digest=DIGEST)
+        parse_three_arm_input(bad, _plan(), expected_digest=DIGEST, verifier_profile=PROFILE)
     oversized = input_document()
     oversized["cases"] = [oversized["cases"][0]] * (MAX_CASES + 1)  # type: ignore[index]
     with pytest.raises(ThreeArmInputError, match="CASE_LIMIT_EXCEEDED"):
-        parse_three_arm_input(oversized, _plan(), expected_digest=DIGEST)
+        parse_three_arm_input(oversized, _plan(), expected_digest=DIGEST, verifier_profile=PROFILE)
 
 
 def test_not_started_history_cannot_supply_success() -> None:
@@ -176,7 +188,7 @@ def test_not_started_history_cannot_supply_success() -> None:
     slot["history"]["outcome_origin"] = "not_evaluated"
     slot["outcome_origin"] = "not_evaluated"
     with pytest.raises(ThreeArmInputError, match="OUTCOME_HISTORY_INCONSISTENT"):
-        parse_three_arm_input(data, _plan(), expected_digest=DIGEST)
+        parse_three_arm_input(data, _plan(), expected_digest=DIGEST, verifier_profile=PROFILE)
 
 
 def test_observed_and_missing_history_origin_combinations_are_checked() -> None:
@@ -185,7 +197,7 @@ def test_observed_and_missing_history_origin_combinations_are_checked() -> None:
     slot["history"]["outcome_origin"] = "not_evaluated"
     slot["outcome_origin"] = "not_evaluated"
     with pytest.raises(ThreeArmInputError, match="OUTCOME_HISTORY_INCONSISTENT"):
-        parse_three_arm_input(observed, _plan(), expected_digest=DIGEST)
+        parse_three_arm_input(observed, _plan(), expected_digest=DIGEST, verifier_profile=PROFILE)
 
     missing = input_document()
     slot = missing["cases"][0]["repeats"][0]["candidate"]  # type: ignore[index]
@@ -197,7 +209,7 @@ def test_observed_and_missing_history_origin_combinations_are_checked() -> None:
     slot["history"]["outcome_origin"] = "goppi_verifier_recomputed"
     slot["outcome_origin"] = "goppi_verifier_recomputed"
     with pytest.raises(ThreeArmInputError, match="OUTCOME_HISTORY_INCONSISTENT"):
-        parse_three_arm_input(missing, _plan(), expected_digest=DIGEST)
+        parse_three_arm_input(missing, _plan(), expected_digest=DIGEST, verifier_profile=PROFILE)
 
 
 def unattached_control(
@@ -249,7 +261,7 @@ def test_reserved_unattached_control_uses_retry_boundary(
 ) -> None:
     data = cast(dict[str, Any], input_document())
     slot = unattached_control(data, retries=retries, reservations=reservations)
-    result = parse_three_arm_input(data, _plan(), expected_digest=DIGEST)
+    result = parse_three_arm_input(data, _plan(), expected_digest=DIGEST, verifier_profile=PROFILE)
     assert slot["history"]["terminal_state"] == terminal
     assert result.primary.cases[0].candidate.value == 1
     assert result.controls is not None and result.controls["c01"].value is None
@@ -275,7 +287,7 @@ def test_unattached_terminal_must_match_retry_boundary(
     slot = unattached_control(data, retries=retries, reservations=reservations)
     slot["history"]["terminal_state"] = wrong_terminal
     with pytest.raises(ThreeArmInputError, match="OUTCOME_HISTORY_INCONSISTENT"):
-        parse_three_arm_input(data, _plan(), expected_digest=DIGEST)
+        parse_three_arm_input(data, _plan(), expected_digest=DIGEST, verifier_profile=PROFILE)
 
 
 @pytest.mark.parametrize(
@@ -295,10 +307,19 @@ def test_unattached_reservation_rejects_conflicting_claims(mutation: str) -> Non
     else:
         slot["history"]["reservation_count"] = 2
     with pytest.raises(ThreeArmInputError):
-        parse_three_arm_input(data, _plan(), expected_digest=DIGEST)
+        parse_three_arm_input(data, _plan(), expected_digest=DIGEST, verifier_profile=PROFILE)
 
 
-def _accepted(
+def _transcribed_document() -> dict[str, Any]:
+    data = cast(dict[str, Any], input_document())
+    for repeat in data["cases"][0]["repeats"]:
+        for arm in ("baseline", "candidate", "control"):
+            slot = repeat[arm]
+            slot["outcome_origin"] = slot["history"]["outcome_origin"] = TRANSCRIBED
+    return data
+
+
+def _accepted(  # noqa: PLR0913
     state: State,
     attached: tuple[bool, ...],
     *,
@@ -306,9 +327,10 @@ def _accepted(
     action: str | None = None,
     condition: str | None = None,
     exclude: bool = False,
+    profile: str = PROFILE,
 ) -> bool:
     """Submit one control slot and return whether the parser admits it."""
-    data = cast(dict[str, Any], input_document())
+    data = cast(dict[str, Any], input_document()) if profile == PROFILE else _transcribed_document()
     slot = data["cases"][0]["repeats"][0]["control"]
     (status, detail), terminal, origin = state
     slot["outcome"] = {"status": status, "value" if status == "observed" else "reason": detail}
@@ -338,6 +360,7 @@ def _accepted(
             data,
             _plan(),
             expected_digest=DIGEST,
+            verifier_profile=profile,
             expected_condition=CONDITION,
             exclude_mismatch=exclude,
         )
@@ -369,23 +392,35 @@ def test_unattached_reservation_count_permits_exactly_one_state(
     assert accepted == {expected}
 
 
+@pytest.mark.parametrize(
+    ("profile", "graded"),
+    [
+        (PROFILE, GRADED),
+        (COPIED_PROFILE, TRANSCRIBED),
+        (PROFILE + " ", TRANSCRIBED),
+    ],
+)
 @pytest.mark.parametrize("exclude", [False, True])
 @pytest.mark.parametrize("condition", [CONDITION, "another-budget", None])
-def test_attached_result_permits_only_declared_states(exclude: bool, condition: str | None) -> None:
+def test_attached_result_permits_only_declared_states(
+    exclude: bool, condition: str | None, profile: str, graded: str
+) -> None:
     accepted = {
         state
         for state in product(OUTCOMES, TERMINALS, ORIGINS)
-        if _accepted(state, (True,), action="reserve", condition=condition, exclude=exclude)
+        if _accepted(
+            state,
+            (True,),
+            action="reserve",
+            condition=condition,
+            exclude=exclude,
+            profile=profile,
+        )
     }
     reported_missing = [("missing", reason) for reason in MISSING_REASONS - {"not_started"}]
-    observed = {
-        (("observed", value), "graded_observed", origin)
-        for value in (0, 1)
-        for origin in (GRADED, TRANSCRIBED)
-    }
+    observed = {(("observed", value), "graded_observed", graded) for value in (0, 1)}
     excluded = {
-        (("missing", "unknown"), "graded_observed", GRADED),
-        (("missing", "unknown"), "graded_observed", TRANSCRIBED),
+        (("missing", "unknown"), "graded_observed", graded),
         (("missing", "unknown"), "graded_missing", UNGRADED),
     }
     assert accepted == {
@@ -409,11 +444,12 @@ def _excluded_slot(data: dict[str, Any], arm: str, *, repeat: int = 0) -> dict[s
     return slot
 
 
-def _parse(data: dict[str, Any], *, exclude: bool) -> ThreeArmProjection:
+def _parse(data: dict[str, Any], *, exclude: bool, profile: str = PROFILE) -> ThreeArmProjection:
     return parse_three_arm_input(
         data,
         _plan(),
         expected_digest=DIGEST,
+        verifier_profile=profile,
         expected_condition=CONDITION,
         exclude_mismatch=exclude,
     )
@@ -468,17 +504,16 @@ def test_result_without_a_condition_is_rejected_when_mismatches_are_excluded(
 
 
 def test_transcribed_judgments_are_counted_only_for_admitted_values() -> None:
-    data = cast(dict[str, Any], input_document())
-    for repeat in data["cases"][0]["repeats"]:
-        slot = repeat["control"]
-        slot["outcome_origin"] = slot["history"]["outcome_origin"] = TRANSCRIBED
-    result = _parse(data, exclude=True)
+    data = _transcribed_document()
+    result = _parse(data, exclude=True, profile=COPIED_PROFILE)
     assert result.controls is not None and result.controls["c01"].value == 0
-    assert result.slot_issues == {f"control:{TRANSCRIBED}": 2}
+    others = {f"baseline:{TRANSCRIBED}": 2, f"candidate:{TRANSCRIBED}": 2}
+    assert result.slot_issues == {**others, f"control:{TRANSCRIBED}": 2}
 
     excluded = deepcopy(data)
     _excluded_slot(excluded, "control")
-    assert _parse(excluded, exclude=True).slot_issues == {
+    assert _parse(excluded, exclude=True, profile=COPIED_PROFILE).slot_issues == {
+        **others,
         "control:condition_unreported": 1,
         f"control:{TRANSCRIBED}": 1,
     }
@@ -488,10 +523,39 @@ def test_transcribed_judgments_are_counted_only_for_admitted_values() -> None:
     duplicate["cases"].append(
         {"case_id": "c01", "repeats": [{"repeat_id": 0, "control": deepcopy(primary["control"])}]}
     )
-    assert _parse(duplicate, exclude=True).slot_issues == {
+    assert _parse(duplicate, exclude=True, profile=COPIED_PROFILE).slot_issues == {
+        **others,
         "control:duplicate_slot": 1,
         f"control:{TRANSCRIBED}": 1,
     }
+
+
+@pytest.mark.parametrize("arm", ["baseline", "candidate", "control"])
+@pytest.mark.parametrize("repeat", [0, 1])
+@pytest.mark.parametrize(
+    ("profile", "wrong_origin"), [(PROFILE, TRANSCRIBED), (COPIED_PROFILE, GRADED)]
+)
+def test_one_graded_origin_outside_the_declared_profile_rejects_the_exchange(
+    arm: str, repeat: int, profile: str, wrong_origin: str
+) -> None:
+    data = _transcribed_document() if profile == COPIED_PROFILE else input_document()
+    document = cast(dict[str, Any], data)
+    _parse(document, exclude=True, profile=profile)
+    slot = document["cases"][0]["repeats"][repeat][arm]
+    slot["outcome_origin"] = slot["history"]["outcome_origin"] = wrong_origin
+    with pytest.raises(ThreeArmInputError, match="VERIFIER_PROFILE_MISMATCH"):
+        _parse(document, exclude=True, profile=profile)
+    if repeat == 0:
+        _excluded_slot(document, arm)
+        with pytest.raises(ThreeArmInputError, match="VERIFIER_PROFILE_MISMATCH"):
+            _parse(document, exclude=True, profile=profile)
+
+
+@pytest.mark.parametrize("profile", ["", None, True, "x" * 129])
+def test_invalid_verifier_profile_is_rejected(profile: object) -> None:
+    data = cast(dict[str, Any], input_document())
+    with pytest.raises(ThreeArmInputError, match="INVALID_VERIFIER_PROFILE"):
+        _parse(data, exclude=True, profile=cast(str, profile))
 
 
 @pytest.mark.parametrize("duration", [0, 10.5, 1e-7, 2**53 - 1])
@@ -557,7 +621,11 @@ def test_attached_verifier_missing_remains_distinct_from_abandonment() -> None:
     slot["outcome_origin"] = slot["history"]["outcome_origin"] = UNGRADED
     slot["history"]["terminal_state"] = "graded_missing"
     result = parse_three_arm_input(
-        data, _plan(), expected_digest=DIGEST, expected_condition=CONDITION
+        data,
+        _plan(),
+        expected_digest=DIGEST,
+        verifier_profile=PROFILE,
+        expected_condition=CONDITION,
     )
     assert result.controls is not None
     assert (result.controls["c01"].value, result.controls["c01"].reason) == (None, "verifier")
@@ -581,14 +649,26 @@ def test_retry_bound_rejects_a_fifth_reservation_and_a_fourth_retry(
     data = cast(dict[str, Any], input_document())
     unattached_control(data, retries=retries, reservations=reservations)
     with pytest.raises(ThreeArmInputError, match=code):
-        parse_three_arm_input(data, _plan(), expected_digest=DIGEST)
+        parse_three_arm_input(data, _plan(), expected_digest=DIGEST, verifier_profile=PROFILE)
 
 
 def test_declared_retry_bound_is_checked_without_any_submitted_slot() -> None:
     data = cast(dict[str, Any], input_document())
     data["cases"] = []
     for retries in (0, 3):
-        parse_three_arm_input(data, _plan(), expected_digest=DIGEST, expected_retries=retries)
+        parse_three_arm_input(
+            data,
+            _plan(),
+            expected_digest=DIGEST,
+            verifier_profile=PROFILE,
+            expected_retries=retries,
+        )
     for retries in (-1, 4):
         with pytest.raises(ThreeArmInputError, match="INVALID_RETRY_LIMIT"):
-            parse_three_arm_input(data, _plan(), expected_digest=DIGEST, expected_retries=retries)
+            parse_three_arm_input(
+                data,
+                _plan(),
+                expected_digest=DIGEST,
+                verifier_profile=PROFILE,
+                expected_retries=retries,
+            )

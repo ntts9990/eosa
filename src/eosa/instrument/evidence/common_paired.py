@@ -241,6 +241,11 @@ def _policy_alpha(raw_alpha: object) -> float:
     return alpha
 
 
+def _require_work(work: int, maximum: int, path: str) -> None:
+    if work > maximum:
+        raise CommonPairedError("COMPUTATION_LIMIT_EXCEEDED", path)
+
+
 def _sampling_plan(
     planned_cases: int, replicates: object, sign_iterations: object, max_work: object
 ) -> tuple[int, int, int]:
@@ -253,8 +258,7 @@ def _sampling_plan(
         )
     )
     budget = _policy_integer(max_work, 1, MAX_WORK, "max_work")
-    if planned_cases * (samples + iterations) > budget:
-        raise CommonPairedError("COMPUTATION_LIMIT_EXCEEDED", "/max_work")
+    _require_work(planned_cases * (samples + iterations), budget, "/max_work")
     return samples, iterations, budget
 
 
@@ -296,8 +300,7 @@ def parse_bootstrap_indices(
     if type(units) is not int or not 1 <= units <= MAX_CASES:
         raise CommonPairedError("INVALID_PLANNED_CASE_COUNT")
     _policy_integer(replicates, MIN_REPLICATES, MAX_REPLICATES, "bootstrap_replicates")
-    if units * replicates > MAX_WORK:
-        raise CommonPairedError("COMPUTATION_LIMIT_EXCEEDED", "/bootstrap_indices")
+    _require_work(units * replicates, MAX_WORK, "/bootstrap_indices")
     return _policy_matrix(value, member="bootstrap_indices", rows=replicates, planned_cases=units)
 
 

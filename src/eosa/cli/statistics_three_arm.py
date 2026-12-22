@@ -9,7 +9,7 @@ from pathlib import Path
 from eosa.cli.evidence import EvidenceError, ReportOutput, run_cli, usage_error
 from eosa.cli.local_json import validate
 from eosa.cli.statistics_input import common_input_error, decoded_object, validated_file
-from eosa.cli.statistics_summary import configure_output
+from eosa.cli.statistics_summary import configure_output, render_three_arm
 from eosa.instrument.evidence.three_arm_input import ThreeArmInputError
 from eosa.instrument.evidence.three_arm_report import (
     DECLARATION_SCHEMA,
@@ -112,13 +112,12 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
             declaration_digest=declaration_sha.removeprefix("sha256:"),
             partition_digest=partition_sha.removeprefix("sha256:"),
         )
-        report["external_input_identity_checked"] = expected is not None
-        validate_three_arm_result(report)
-        return report
     except ThreeArmInputError as exc:
         raise common_input_error(str(exc), "/input") from exc
-    except ResultConsistencyError as exc:
-        raise EvidenceError("INTERNAL_ERROR", "RESULT_CONSISTENCY_FAILED") from exc
+    report["external_input_identity_checked"] = expected is not None
+    # The shared runner reports a failure here as INTERNAL_ERROR, not as an input error.
+    validate_three_arm_result(report)
+    return report
 
 
 def main(argv: list[str]) -> int:
@@ -127,5 +126,5 @@ def main(argv: list[str]) -> int:
         argv,
         configure,
         produce,
-        ReportOutput(RESULT_SCHEMA, max_bytes=REPORT_MAX_BYTES),
+        ReportOutput(RESULT_SCHEMA, max_bytes=REPORT_MAX_BYTES, summary=render_three_arm),
     )

@@ -308,8 +308,9 @@ def evaluate_three_arm_v2(  # noqa: C901, PLR0912, PLR0913
         raise ThreeArmInputError("PARTITION_BINDING_MISMATCH")
     planned = _planned(declaration)
     minimum = declaration["minimum_difference"]
-    if type(minimum) is not float or not 0 <= minimum < 1:
+    if type(minimum) not in (int, float) or not 0 <= cast(float, minimum) < 1:
         raise ThreeArmInputError("INVALID_MINIMUM_DIFFERENCE")
+    minimum = float(cast(float, minimum))
     policy_claim = _record(declaration.get("policy", {}), {"invariant_expected"})
     expected_condition = policy_claim["invariant_expected"]
     if type(expected_condition) is not str:
@@ -337,6 +338,7 @@ def evaluate_three_arm_v2(  # noqa: C901, PLR0912, PLR0913
         document,
         planned,
         expected_digest=declaration_digest,
+        verifier_profile=cast(str, declaration["verifier_profile"]),
         expected_condition=expected_condition,
         expected_retries=retry_limit,
         exclude_mismatch=mismatch_rule == "exclude",

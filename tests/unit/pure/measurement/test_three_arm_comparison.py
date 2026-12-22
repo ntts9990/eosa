@@ -137,3 +137,18 @@ def test_repeatedly_wrong_population_is_not_an_improvement() -> None:
         assert comparison["both_wrong"] == CASE_COUNT
         assert comparison["effect"] == 0
         assert comparison["decision"] == "not_supported"
+
+
+@pytest.mark.parametrize("minimum", [0, 0.0])
+def test_minimum_difference_accepts_a_whole_zero(minimum: float) -> None:
+    gain = _family([0] * 100, [1] * 100, [0] * 100, minimum=minimum)
+    same = _family([0] * 100, [0] * 100, [0] * 100, minimum=minimum)
+    for name in ("candidate_vs_baseline", "candidate_vs_control"):
+        assert _comparison(gain, name)["decision"] == "supported"
+        assert _comparison(same, name)["decision"] == "not_supported"
+
+
+@pytest.mark.parametrize("minimum", [True, False, 1, -1, 1.0, float("nan"), "0", None])
+def test_minimum_difference_rejects_other_values(minimum: object) -> None:
+    with pytest.raises(ValueError, match="INVALID_MINIMUM_DIFFERENCE"):
+        _family([0] * 100, [1] * 100, None, minimum=cast(float, minimum))

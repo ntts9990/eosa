@@ -108,7 +108,7 @@ def compare_three_arms(
     A planned control uses a two-comparison Bonferroni family even if one contrast
     is unavailable. Repeats never enter this primary-repeat calculation.
     """
-    if type(minimum_difference) is not float or not 0 <= minimum_difference < 1:
+    if type(minimum_difference) not in (int, float) or not 0 <= minimum_difference < 1:
         raise ValueError("INVALID_MINIMUM_DIFFERENCE")
     if policy.resampling.alpha != NOMINAL_ALPHA:
         raise ValueError("EXPECTED_95_PERCENT_POLICY")

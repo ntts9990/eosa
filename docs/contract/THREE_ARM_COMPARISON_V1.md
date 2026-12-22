@@ -4,9 +4,11 @@ Run `eosa statistics-three-arm --input INPUT --declaration DECLARATION --partiti
 
 Run `eosa statistics-three-arm --validate-report REPORT --json` to check a saved result. This mode checks the installed JSON Schema and recomputes report consistency. It returns the checked result.
 
+Add `--view summary` without `--json` for a short text. The text gives the decision, difference, interval, missing slot count, and reason of each comparison, followed by the next step. JSON output always contains the full result.
+
 If an independently retained input digest exists, add `--expected-input-sha256 HEX`. The command rejects a different input before it measures outcomes. The result records whether the external digest was checked.
 
-The declaration fixes the planned arms, slots, case answers, actions, group partition, minimum difference, and bootstrap rows. The declaration file has no self-hash. It must use canonical JSON followed by one line feed. Each input slot names the SHA-256 digest of those exact bytes. Noncanonical numeric declarations are rejected before comparison.
+The declaration fixes the planned arms, slots, case answers, actions, group partition, minimum difference, and bootstrap rows. The declaration file has no self-hash. It must use canonical JSON followed by one line feed. Each input slot names the SHA-256 digest of those exact bytes. Noncanonical numeric declarations are rejected before comparison. Canonical JSON writes a whole number without a decimal point, so the integer `0` is a valid minimum difference.
 
 The partition file contains one `clusters` array. Each planned case belongs to exactly one group. The declaration binds the raw partition file digest. The sidecar binds the same partition and the full input file digest. The input file must equal canonical JSON followed by one line feed.
 
@@ -17,6 +19,8 @@ The report gives the candidate minus baseline and candidate minus control succes
 A missing, duplicate, condition-mismatched, or condition-unreported control slot withholds only the control claim when baseline and candidate remain valid. The report gives the reason and issue count. An unplanned control produces `not_planned` for the control comparison. A missing action does not count as `none`.
 
 The reason `condition_mismatch` means that an observed condition differs from the declared condition, or that a slot names another declaration digest. The reason `condition_unreported` means that an attached slot reports no observed condition. The report counts either slot as missing and does not use its value or usage.
+
+The declared `verifier_profile` fixes the outcome origin of every `graded_observed` slot, including an excluded slot. The profile `goppi_exact_match_v1` permits only `goppi_verifier_recomputed`. Every other profile name permits only `external_judgment_transcribed`. One slot with a different origin rejects the whole exchange with `VERIFIER_PROFILE_MISMATCH`. JSON Schema cannot compare the two files, so the reader checks this rule.
 
 An outcome origin of `external_judgment_transcribed` means that the source copied a judgment and did not recompute it. The report keeps the counts, differences, and intervals as descriptive statistics. On the confirm split, a measured comparison that uses an arm with such a slot has the decision `withheld` and the decision reason `external_judgment_transcribed`. A slot in any repeat has this effect. This reason comes before a budget reason, and the budget result still gives its own reason. A comparison between two other arms keeps its decision. An explore result stays `exploratory`. `slot_issues` gives the number of transcribed values for each arm on both splits.
 
@@ -48,9 +52,9 @@ An attached slot has one of these states:
 
 | Outcome | Terminal state | Outcome origin |
 | --- | --- | --- |
-| `observed` | `graded_observed` | `goppi_verifier_recomputed` or `external_judgment_transcribed` |
+| `observed` | `graded_observed` | the origin that the declared profile permits |
 | `missing` with `verifier` | `graded_missing` | `not_evaluated` |
-| `missing` with `unknown`, for an excluded slot | `graded_observed` | `goppi_verifier_recomputed` or `external_judgment_transcribed` |
+| `missing` with `unknown`, for an excluded slot | `graded_observed` | the origin that the declared profile permits |
 | `missing` with `unknown`, for an excluded slot | `graded_missing` | `not_evaluated` |
 | `missing` with a reason other than `not_started` | `graded_missing` | `goppi_verifier_recomputed` |
 | `missing` with a reason other than `not_started` | `missing` | `not_evaluated` |

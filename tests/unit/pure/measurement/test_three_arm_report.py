@@ -7,6 +7,7 @@ from typing import Any, cast
 import pytest
 from test_three_arm_input import DIGEST, input_document, unattached_control
 
+from eosa.instrument.evidence.three_arm_comparison import uses_transcribed_judgment
 from eosa.instrument.evidence.three_arm_input import ThreeArmInputError
 from eosa.instrument.evidence.three_arm_report import evaluate_three_arm_v2
 from eosa.instrument.evidence.three_arm_result import (
@@ -14,7 +15,8 @@ from eosa.instrument.evidence.three_arm_result import (
     validate_three_arm_result,
 )
 
-TRANSCRIBED = "external_judgment_transcribed"
+GRADED, TRANSCRIBED = "goppi_verifier_recomputed", "external_judgment_transcribed"
+COPIED_PROFILE = "operator_json_stdio_v1"
 ARMS = ("baseline", "candidate", "control")
 PARTITION_DIGEST = "b" * 64
 INPUT_IDENTITY = "c" * 64
@@ -73,7 +75,7 @@ def _bundle() -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], dict[str,
         "stage": "held_out",
         "split": "confirm",
         "runner": {},
-        "verifier_profile": "fixed",
+        "verifier_profile": "goppi_exact_match_v1",
         "bootstrap": {
             "seed": 41,
             "resamples": 64,
@@ -550,8 +552,7 @@ def _rows(report: dict[str, object], arm: str) -> list[dict[str, object]]:
 @pytest.mark.parametrize(
     ("terminal", "origin"),
     [
-        ("graded_observed", "goppi_verifier_recomputed"),
-        ("graded_observed", TRANSCRIBED),
+        ("graded_observed", GRADED),
         ("graded_missing", "not_evaluated"),
     ],
 )
@@ -618,68 +619,131 @@ def test_unknown_mismatch_rule_is_rejected(rule: object) -> None:
         _evaluate(bundle)
 
 
-def _transcribe(bundle: tuple[dict[str, Any], ...], arms: tuple[str, ...]) -> None:
+def _transcribe(bundle: tuple[dict[str, Any], ...]) -> None:
+    """Declare copied judgments and give each graded slot the matching origin."""
+    bundle[1]["verifier_profile"] = COPIED_PROFILE
     for case in bundle[0]["cases"]:
         for repeat in case["repeats"]:
-            for arm in arms:
+            for arm in ARMS:
                 slot = repeat[arm]
                 slot["outcome_origin"] = slot["history"]["outcome_origin"] = TRANSCRIBED
 
 
-@pytest.mark.parametrize(
-    ("arms", "withheld"),
-    [
-        (("control",), {"candidate_vs_control"}),
-        (("baseline",), {"candidate_vs_baseline"}),
-        (("candidate",), {"candidate_vs_baseline", "candidate_vs_control"}),
-        (("baseline", "control"), {"candidate_vs_baseline", "candidate_vs_control"}),
-        (ARMS, {"candidate_vs_baseline", "candidate_vs_control"}),
-    ],
-)
-def test_transcribed_judgment_withholds_only_the_conclusion(
-    arms: tuple[str, ...], withheld: set[str]
-) -> None:
+def _ungrade(slot: dict[str, Any]) -> None:
+    slot["outcome"] = {"status": "missing", "reason": "verifier"}
+    slot["outcome_origin"] = slot["history"]["outcome_origin"] = "not_evaluated"
+    slot["history"]["terminal_state"] = "graded_missing"
+
+
+def test_transcribed_judgment_withholds_only_the_conclusion() -> None:
     bundle = _bundle()
     _with_budget(bundle)
     reference = _evaluate(bundle)
-    _transcribe(bundle, arms)
+    _transcribe(bundle)
     report = _evaluate(bundle)
     validate_three_arm_result(report)
-    assert report["slot_issues"] == {f"{arm}:{TRANSCRIBED}": 4 for arm in arms}
+    assert report["slot_issues"] == {f"{arm}:{TRANSCRIBED}": 4 for arm in ARMS}
     for name, comparison in _comparisons(report).items():
         expected = dict(_comparisons(reference)[name])
         assert expected["decision"] == expected["statistical_decision"] == "supported"
-        if name in withheld:
-            expected.update(decision="withheld", decision_reason=TRANSCRIBED)
+        expected.update(decision="withheld", decision_reason=TRANSCRIBED)
         assert comparison == expected
     unchanged = report.keys() - {"slot_issues", "comparisons"}
     assert {key: report[key] for key in unchanged} == {key: reference[key] for key in unchanged}
 
 
-def test_one_transcribed_slot_withholds_the_conclusion() -> None:
+def test_transcribed_judgments_in_two_arms_leave_an_ungraded_control_unmeasured() -> None:
     bundle = _bundle()
     _with_budget(bundle)
-    slot = bundle[0]["cases"][1]["repeats"][0]["control"]
-    slot["outcome_origin"] = slot["history"]["outcome_origin"] = TRANSCRIBED
+    _transcribe(bundle)
+    for case in bundle[0]["cases"]:
+        for repeat in case["repeats"]:
+            _ungrade(repeat["control"])
     report = _evaluate(bundle)
-    assert report["slot_issues"] == {f"control:{TRANSCRIBED}": 1}
+    validate_three_arm_result(report)
+    assert report["slot_issues"] == {
+        f"baseline:{TRANSCRIBED}": 4,
+        f"candidate:{TRANSCRIBED}": 4,
+    }
     comparisons = _comparisons(report)
-    assert comparisons["candidate_vs_baseline"]["decision"] == "supported"
-    assert comparisons["candidate_vs_control"]["decision_reason"] == TRANSCRIBED
+    assert comparisons["candidate_vs_baseline"]["effect"] == 1
+    assert comparisons["candidate_vs_baseline"]["decision_reason"] == TRANSCRIBED
+    assert comparisons["candidate_vs_control"]["decision_reason"] == "primary_unavailable"
+
+
+def test_excluded_transcribed_slot_keeps_both_reasons() -> None:
+    bundle = _bundle()
+    _with_budget(bundle)
+    _transcribe(bundle)
+    bundle[1]["policy"]["invariant_mismatch"] = "exclude"
+    slot = bundle[0]["cases"][0]["repeats"][0]["control"]
+    slot["outcome"] = {"status": "missing", "reason": "unknown"}
+    slot["observed_condition"] = None
+    report = _evaluate(bundle)
+    validate_three_arm_result(report)
+    assert report["slot_issues"] == {
+        f"baseline:{TRANSCRIBED}": 4,
+        f"candidate:{TRANSCRIBED}": 4,
+        "control:condition_unreported": 1,
+        f"control:{TRANSCRIBED}": 3,
+    }
+    comparisons = _comparisons(report)
+    assert comparisons["candidate_vs_baseline"]["decision_reason"] == TRANSCRIBED
+    assert comparisons["candidate_vs_control"]["decision_reason"] == "condition_unreported"
+
+
+@pytest.mark.parametrize("arm", ARMS)
+@pytest.mark.parametrize("copied", [False, True])
+def test_graded_origin_outside_the_declared_profile_rejects_the_exchange(
+    arm: str, copied: bool
+) -> None:
+    bundle = _bundle()
+    _with_budget(bundle)
+    if copied:
+        _transcribe(bundle)
+    _evaluate(bundle)
+    slot = bundle[0]["cases"][1]["repeats"][0][arm]
+    slot["outcome_origin"] = slot["history"]["outcome_origin"] = GRADED if copied else TRANSCRIBED
+    with pytest.raises(ThreeArmInputError, match="VERIFIER_PROFILE_MISMATCH"):
+        _evaluate(bundle)
+
+
+def test_copied_profile_cannot_claim_recomputed_judgments() -> None:
+    bundle = _bundle()
+    _with_budget(bundle)
+    for comparison in _comparisons(_evaluate(bundle)).values():
+        assert comparison["decision"] == "supported"
+    bundle[1]["verifier_profile"] = COPIED_PROFILE
+    with pytest.raises(ThreeArmInputError, match="VERIFIER_PROFILE_MISMATCH"):
+        _evaluate(bundle)
+
+
+@pytest.mark.parametrize(
+    ("arm", "affected"),
+    [
+        ("baseline", {"candidate_vs_baseline"}),
+        ("control", {"candidate_vs_control"}),
+        ("candidate", {"candidate_vs_baseline", "candidate_vs_control"}),
+    ],
+)
+def test_transcribed_arm_affects_only_its_own_comparisons(arm: str, affected: set[str]) -> None:
+    for count, expected in ((0, set[str]()), (1, affected)):
+        issues = {f"{arm}:{TRANSCRIBED}": count}
+        names = ("candidate_vs_baseline", "candidate_vs_control")
+        assert {name for name in names if uses_transcribed_judgment(name, issues)} == expected
 
 
 def test_transcribed_reason_precedes_budget_and_follows_unmeasured_and_exploratory() -> None:
     uncapped = _bundle()
-    _transcribe(uncapped, ("control",))
+    _transcribe(uncapped)
     report = _evaluate(uncapped)
     validate_three_arm_result(report)
-    comparisons = _comparisons(report)
-    assert comparisons["candidate_vs_baseline"]["decision_reason"] == "cap_absent"
-    assert comparisons["candidate_vs_control"]["decision_reason"] == TRANSCRIBED
-    assert _budget_claim(report, "candidate_vs_control")["reason"] == "cap_absent"
+    for name, comparison in _comparisons(report).items():
+        assert comparison["decision_reason"] == TRANSCRIBED
+        assert _budget_claim(report, name)["reason"] == "cap_absent"
 
     exploratory = _bundle()
-    _transcribe(exploratory, ARMS)
+    _transcribe(exploratory)
     exploratory[1].update(stage="held_in", split="explore")
     report = _evaluate(exploratory)
     validate_three_arm_result(report)
@@ -691,12 +755,12 @@ def test_transcribed_reason_precedes_budget_and_follows_unmeasured_and_explorato
     assert report["slot_issues"] == {f"{arm}:{TRANSCRIBED}": 4 for arm in ARMS}
 
     unmeasured = _bundle()
-    _transcribe(unmeasured, ARMS)
+    _transcribe(unmeasured)
     del unmeasured[0]["cases"][0]["repeats"][0]["control"]
     report = _evaluate(unmeasured)
     validate_three_arm_result(report)
-    assert _comparisons(report)["candidate_vs_control"]["reason"] == "missing_planned_slot"
-    assert _comparisons(report)["candidate_vs_control"]["decision_reason"] == "missing_planned_slot"
+    control = _comparisons(report)["candidate_vs_control"]
+    assert control["reason"] == control["decision_reason"] == "missing_planned_slot"
 
 
 @pytest.mark.parametrize(
@@ -707,7 +771,7 @@ def test_semantic_result_verifier_keeps_the_transcribed_withholding(
 ) -> None:
     bundle = _bundle()
     _with_budget(bundle)
-    _transcribe(bundle, ("control",))
+    _transcribe(bundle)
     report = _evaluate(bundle)
     _comparisons(report)["candidate_vs_control"].update(decision=decision, decision_reason=reason)
     with pytest.raises(ResultConsistencyError, match="DECISION_REPORT_MISMATCH"):
@@ -763,3 +827,23 @@ def test_fractional_durations_reach_the_budget_claim(
     assert _comparisons(report)["candidate_vs_control"]["decision"] == (
         "supported" if state == "reported_within_cap" else "withheld"
     )
+
+
+@pytest.mark.parametrize("minimum", [0, 0.0])
+def test_whole_zero_minimum_difference_reaches_the_report(minimum: float) -> None:
+    bundle = _bundle()
+    _with_budget(bundle)
+    bundle[1]["minimum_difference"] = minimum
+    report = _evaluate(bundle)
+    validate_three_arm_result(report)
+    assert report["minimum_difference"] == 0
+    for comparison in _comparisons(report).values():
+        assert comparison["decision"] == "supported"
+
+
+@pytest.mark.parametrize("minimum", [True, False, 1, -1, "0", None, 10**400])
+def test_other_minimum_difference_values_are_rejected(minimum: object) -> None:
+    bundle = _bundle()
+    bundle[1]["minimum_difference"] = minimum
+    with pytest.raises(ThreeArmInputError, match="INVALID_MINIMUM_DIFFERENCE"):
+        _evaluate(bundle)

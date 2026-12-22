@@ -2266,4 +2266,6 @@ If the declaration includes `budget_cap`, the report checks cumulative attempt d
 
 The final comparison `decision` requires a confirm split and a reported budget comparison within the declared cap. It is also withheld when an arm reports judgments with the origin `external_judgment_transcribed`. The `statistical_decision` keeps the interval result visible when the final decision is withheld or exploratory.
 
+Use `--view summary` without `--json` to read the decision, difference, reason, missing slot count, and next step of each comparison.
+
 Run `eosa statistics-three-arm --validate-report REPORT --json` before using a saved result. This mode checks the installed schema and recalculates budget and decision fields. It does not authenticate the source execution.
