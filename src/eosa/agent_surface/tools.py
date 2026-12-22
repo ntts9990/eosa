@@ -34,9 +34,10 @@ def _description(value: str) -> str:
 
 
 def _capabilities_tool(descriptor: CommandDescriptor) -> dict[str, object]:
-    if len(descriptor.profiles) != 1:
+    profiles = descriptor.profiles_for("v1")
+    if len(profiles) != 1:
         raise ValueError("CAPABILITIES_TOOL_PROFILE_MISMATCH")
-    profile = descriptor.profiles[0]
+    profile = profiles[0]
     if (
         profile.name != "default"
         or profile.required_inputs

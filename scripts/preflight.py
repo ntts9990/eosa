@@ -197,7 +197,7 @@ def steps_for(mode: Literal["docs", "full"], dist: str) -> tuple[Step, ...]:
         Step("lint_imports", (*uv, "lint-imports"), 300),
         Step("deptry", (*uv, "deptry", "."), 300),
         # Hosted macOS reached 94% when the 900-second pytest budget expired.
-        Step("pytest", (*uv, "python", "-m", "pytest", "-n", "2", "--dist", "loadfile"), 1200),
+        Step("pytest", (*uv, "python", "-m", "pytest", "-n", "3", "--dist", "loadfile"), 1200),
         build,
         smoke,
         Step("pure_sync", ("uv", "sync", "--frozen", "--only-group", "pure"), 600, True),
