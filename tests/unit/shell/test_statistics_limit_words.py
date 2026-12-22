@@ -696,6 +696,8 @@ def test_a_limit_that_no_count_can_exceed_is_not_met(
     assert views.shows(
         "Register a limit below the number of planned cases before the next test."
     )
+    # One ledger has one analysis choice, so the words for several choices do not apply.
+    assert views.hides("In at least one analysis choice")
 
 
 ROUTES = ("stratified", "grouped")

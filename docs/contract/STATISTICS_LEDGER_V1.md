@@ -444,7 +444,7 @@ The report has these limits:
 - `ledger_not_authenticated`: the hashes show byte identity, not the producer.
 - `no_approval_authority`: the report does not approve a change.
 
-The same ledger gives the same finding on each platform, but the last digits of an interval can differ. In a comparison of the same commands on Linux and macOS, 1,811 of 1,864 outputs had the same bytes. The other 53 differed only in the last digits of an interval limit, by at most 6.7e-16. No finding, code, or conclusion differed.
+In one comparison of the same commands on Linux and macOS, no finding, code, or conclusion differed. The last digits of an interval can differ, so compare the findings and not the digits.
 Thus two synthesis files from the same ledger can have different digests. If the files come from different computers, compare the findings, not the digests.
 
 The methods measure different estimands. Thus the report does not compare methods for agreement, and it does not combine their test values.
