@@ -1,6 +1,6 @@
 # Goppi and eosa exchange contract
 
-Source commit: `ad4900c5a8a6a26d6bbea2c63cbdc151f59d8b35`
+Source commit: `2c7892f80ef1b528243afd224e771ad2395bc84b`
 
 This directory is a byte-for-byte copy of the exchange contract that Goppi keeps. The contract has
 the formats that the two programs exchange, with their schemas, examples and expected facts.

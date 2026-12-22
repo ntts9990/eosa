@@ -59,6 +59,44 @@
     "schema": {
       "const": "statistics_synthesis.v1"
     },
+    "report_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ledgers", "pair_binary", "content_digest"],
+      "properties": {
+        "content_digest": {"$ref": "#/$defs/digest"},
+        "ledgers": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["ledger_identity", "declaration_identity", "declaration_digest",
+                         "input_identity", "selection_digest"],
+            "properties": {
+              "ledger_identity": {"$ref": "#/$defs/digest"},
+              "declaration_identity": {"$ref": "#/$defs/digest"},
+              "declaration_digest": {"$ref": "#/$defs/digest"},
+              "input_identity": {
+                "oneOf": [{"type": "null"}, {"$ref": "#/$defs/digest"}]
+              },
+              "selection_digest": {"$ref": "#/$defs/digest"}
+            }
+          }
+        },
+        "pair_binary": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["identity", "input_digest", "policy_digest"],
+          "properties": {
+            "identity": {"$ref": "#/$defs/digest"},
+            "input_digest": {"$ref": "#/$defs/digest"},
+            "policy_digest": {"$ref": "#/$defs/digest"}
+          }
+        }
+      }
+    },
     "ledger": {
       "type": "object",
       "additionalProperties": false,
@@ -208,7 +246,9 @@
           "HARM_VIOLATIONS_ABOVE_LIMIT",
           "NO_METHOD_SELECTED",
           "PRECONDITION_FAILED",
+          "VIOLATION_ARM_NOT_CANDIDATE",
           "METHOD_NOT_MEASURED",
+          "INSUFFICIENT_INDEPENDENT_UNITS",
           "INTERVAL_CROSSES_MARGIN",
           "MISSINGNESS_CAN_FLIP",
           "MULTIVERSE_UNSTABLE",
@@ -231,6 +271,105 @@
       "maxItems": 8,
       "items": {
         "$ref": "#/$defs/method_report"
+      }
+    },
+    "refusal_details": {
+      "description": "Goal-local explanation of the primary selection's refusals.",
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "goal",
+          "state",
+          "rule",
+          "conditions",
+          "other_goals"
+        ],
+        "properties": {
+          "goal": {
+            "$ref": "#/$defs/goal_report/properties/goal"
+          },
+          "state": {
+            "enum": [
+              "no_method_selected",
+              "methods_selected"
+            ]
+          },
+          "rule": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/$defs/rule"
+              }
+            ]
+          },
+          "conditions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "code",
+                "check",
+                "current",
+                "required",
+                "next_action"
+              ],
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "pattern": "^[A-Z_]{1,64}$"
+                },
+                "check": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^[a-z_]{1,48}$"
+                },
+                "current": {
+                  "$ref": "#/$defs/refusal_value"
+                },
+                "required": {
+                  "$ref": "#/$defs/refusal_value"
+                },
+                "next_action": {
+                  "type": "string",
+                  "pattern": "^[A-Z_]{1,64}$"
+                }
+              }
+            }
+          },
+          "other_goals": {
+            "type": "array",
+            "maxItems": 7,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "goal",
+                "state"
+              ],
+              "properties": {
+                "goal": {
+                  "$ref": "#/$defs/goal_report/properties/goal"
+                },
+                "state": {
+                  "enum": [
+                    "no_method_selected",
+                    "methods_selected"
+                  ]
+                }
+              }
+            }
+          }
+        }
       }
     },
     "refused_methods": {
@@ -430,6 +569,82 @@
     }
   },
   "$defs": {
+    "refusal_value": {
+      "oneOf": [
+        {
+          "type": [
+            "null",
+            "string",
+            "integer",
+            "boolean"
+          ],
+          "maxLength": 48
+        },
+        {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "type": "string",
+            "maxLength": 48
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "arms": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "pairing": {
+              "type": "string",
+              "maxLength": 48
+            },
+            "minimum": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "dependence": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "strata_declared": {
+              "type": "boolean"
+            },
+            "declared": {
+              "type": "boolean"
+            },
+            "known_good": {
+              "type": "boolean"
+            },
+            "known_bad": {
+              "type": "boolean"
+            },
+            "any_of": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "dependence": {
+                    "const": "clustered"
+                  },
+                  "strata_declared": {
+                    "const": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
     "digest": {
       "type": "string",
       "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
@@ -464,7 +679,9 @@
       "enum": [
         "NO_METHOD_SELECTED",
         "PRECONDITION_FAILED",
+        "VIOLATION_ARM_NOT_CANDIDATE",
         "METHOD_NOT_MEASURED",
+        "INSUFFICIENT_INDEPENDENT_UNITS",
         "INTERVAL_CROSSES_MARGIN",
         "MISSINGNESS_CAN_FLIP",
         "MULTIVERSE_UNSTABLE",
@@ -476,6 +693,66 @@
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]{0,31}(?![\\s\\S])"
     },
+    "decision_interval": {
+      "description": "Bounds on the expected paired difference that hold at any number of independent units. Only these bounds decide a compare_versions finding.",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "level",
+            "low",
+            "high",
+            "independent_units",
+            "minimum_units_no_harm",
+            "minimum_units_harm",
+            "minimum_units_no_harm_unchanged"
+          ],
+          "properties": {
+            "method": {
+              "const": "clopper_pearson_paired_union.v1"
+            },
+            "level": {
+              "const": 0.95
+            },
+            "low": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            },
+            "high": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            },
+            "independent_units": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 10000
+            },
+            "minimum_units_no_harm": {
+              "description": "Smallest unit count that gives no_harm_found if every case changes from fail to pass. Other outcomes need more units. Null when no practical count does.",
+              "type": ["integer", "null"],
+              "minimum": 1
+            },
+            "minimum_units_harm": {
+              "description": "Smallest unit count that gives harm_established if every case changes from pass to fail. Other outcomes need more units. Null when no practical count does.",
+              "type": ["integer", "null"],
+              "minimum": 1
+            },
+            "minimum_units_no_harm_unchanged": {
+              "description": "Smallest unit count that gives no_harm_found if no case changes. Null when no practical count does, as for a margin of zero.",
+              "type": ["integer", "null"],
+              "minimum": 1
+            }
+          }
+        }
+      ]
+    },
     "goal_report": {
       "type": "object",
       "additionalProperties": false,
@@ -483,8 +760,29 @@
         "goal",
         "criterion",
         "finding",
-        "codes"
+        "codes",
+        "decision_interval"
       ],
+      "if": {
+        "properties": {
+          "goal": {
+            "const": "compare_versions"
+          },
+          "finding": {
+            "enum": [
+              "harm_established",
+              "no_harm_found"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "decision_interval": {
+            "type": "object"
+          }
+        }
+      },
       "properties": {
         "goal": {
           "enum": [
@@ -523,7 +821,9 @@
               "HARM_VIOLATIONS_ABOVE_LIMIT",
               "NO_METHOD_SELECTED",
               "PRECONDITION_FAILED",
+              "VIOLATION_ARM_NOT_CANDIDATE",
               "METHOD_NOT_MEASURED",
+              "INSUFFICIENT_INDEPENDENT_UNITS",
               "INTERVAL_CROSSES_MARGIN",
               "MISSINGNESS_CAN_FLIP",
               "NO_HARM_CRITERION",
@@ -531,6 +831,9 @@
             ]
           },
           "uniqueItems": true
+        },
+        "decision_interval": {
+          "$ref": "#/$defs/decision_interval"
         }
       }
     },
@@ -604,9 +907,13 @@
               "required": [
                 "effect",
                 "direction",
+                "planned_cases",
+                "fail_pass_cases",
+                "pass_fail_cases",
                 "interval_low",
                 "interval_high",
                 "interval_level",
+                "interval_coverage",
                 "p_value"
               ],
               "properties": {
@@ -621,11 +928,33 @@
                     "negative"
                   ]
                 },
+                "planned_cases": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000
+                },
+                "fail_pass_cases": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10000
+                },
+                "pass_fail_cases": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10000
+                },
                 "interval_low": {
                   "$ref": "#/$defs/nullable_unit"
                 },
                 "interval_high": {
                   "$ref": "#/$defs/nullable_unit"
+                },
+                "interval_coverage": {
+                  "description": "The bootstrap interval is descriptive and decides no finding.",
+                  "enum": [
+                    null,
+                    "not_established_for_small_samples"
+                  ]
                 },
                 "interval_level": {
                   "oneOf": [
@@ -673,6 +1002,8 @@
               "type": "object",
               "additionalProperties": false,
               "required": [
+                "arm",
+                "violation_value",
                 "observed_violations",
                 "worst_case_violations",
                 "planned_opportunities",
@@ -680,6 +1011,18 @@
                 "upper_missing_as_violation"
               ],
               "properties": {
+                "arm": {
+                  "enum": [
+                    "baseline",
+                    "candidate"
+                  ]
+                },
+                "violation_value": {
+                  "enum": [
+                    0,
+                    1
+                  ]
+                },
                 "observed_violations": {
                   "type": "integer",
                   "minimum": 0,

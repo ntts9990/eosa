@@ -33,6 +33,7 @@ class SyntheticBaselineExchange:
     export: dict[str, Any]
     scope: dict[str, Any]
     rows: list[dict[str, Any]]
+    schema: bytes = b'{"synthetic_schema":"not_executed"}\n'
 
     def files(self) -> dict[str, bytes]:
         """Rebind scope and byte identities after deliberate fixture mutations."""
@@ -42,7 +43,7 @@ class SyntheticBaselineExchange:
         result = {
             "export.json": canonical_bytes(self.export) + b"\n",
             "rows.jsonl": b"".join(canonical_bytes(row) + b"\n" for row in self.rows),
-            "schema.json": b'{"synthetic_schema":"not_executed"}\n',
+            "schema.json": self.schema,
             "scope.json": canonical_bytes(self.scope) + b"\n",
         }
         self.manifest["files"] = [
@@ -264,3 +265,15 @@ def build_pi13_v2_exchange() -> SyntheticBaselineExchange:
         source="pi_reported_runner_usage",
     )
     return exchange
+
+
+def set_first_usage(exchange: SyntheticBaselineExchange, **changes: object) -> None:
+    """Change the usage of the first case, and the cost total that Goppi writes with it."""
+    usage = exchange.rows[0]["usage"]
+    usage.update(changes)
+    unknown = usage["status"] == "unknown"
+    exchange.export["aggregate_cost"].update(
+        status="unknown" if unknown else "reported_estimate",
+        value=None if unknown else usage["reported_cost"] or 0,
+        lower_bound=usage["lower_bound"],
+    )

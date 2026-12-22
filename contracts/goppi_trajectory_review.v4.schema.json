@@ -480,6 +480,238 @@
           "stopped_cycle_absent_stages_may_be_unrecorded",
           "stopped_cycle_stop_reason_not_exported",
           "evaluated_stage_verdicts_are_digest_only"
+        ],
+        [
+          "source_outcomes_are_producer_claims",
+          "content_identity_is_not_independent_provenance",
+          "source_authentication_and_private_projection_not_independently_verified",
+          "tool_frequencies_do_not_align_individual_calls",
+          "call_relationships_not_captured",
+          "causality_and_retry_effects_not_established",
+          "repeated_rows_are_not_independent_cases",
+          "metadata_may_identify_sources_not_anonymized",
+          "snapshot_checks_do_not_establish_original_directory_privacy",
+          "cycle_status_stage_verdicts_and_runner_are_producer_claims",
+          "thinking_level_not_sent_by_goppi_model_reasoning_unknown"
+        ],
+        [
+          "source_outcomes_are_producer_claims",
+          "content_identity_is_not_independent_provenance",
+          "source_authentication_and_private_projection_not_independently_verified",
+          "tool_frequencies_do_not_align_individual_calls",
+          "call_relationships_not_captured",
+          "causality_and_retry_effects_not_established",
+          "repeated_rows_are_not_independent_cases",
+          "metadata_may_identify_sources_not_anonymized",
+          "snapshot_checks_do_not_establish_original_directory_privacy",
+          "cycle_status_stage_verdicts_and_runner_are_producer_claims",
+          "evaluated_stage_verdicts_are_digest_only",
+          "thinking_level_not_sent_by_goppi_model_reasoning_unknown"
+        ],
+        [
+          "source_outcomes_are_producer_claims",
+          "content_identity_is_not_independent_provenance",
+          "source_authentication_and_private_projection_not_independently_verified",
+          "tool_frequencies_do_not_align_individual_calls",
+          "call_relationships_not_captured",
+          "causality_and_retry_effects_not_established",
+          "repeated_rows_are_not_independent_cases",
+          "metadata_may_identify_sources_not_anonymized",
+          "snapshot_checks_do_not_establish_original_directory_privacy",
+          "cycle_status_stage_verdicts_and_runner_are_producer_claims",
+          "stopped_cycle_stop_reason_not_exported",
+          "thinking_level_not_sent_by_goppi_model_reasoning_unknown"
+        ],
+        [
+          "source_outcomes_are_producer_claims",
+          "content_identity_is_not_independent_provenance",
+          "source_authentication_and_private_projection_not_independently_verified",
+          "tool_frequencies_do_not_align_individual_calls",
+          "call_relationships_not_captured",
+          "causality_and_retry_effects_not_established",
+          "repeated_rows_are_not_independent_cases",
+          "metadata_may_identify_sources_not_anonymized",
+          "snapshot_checks_do_not_establish_original_directory_privacy",
+          "cycle_status_stage_verdicts_and_runner_are_producer_claims",
+          "stopped_cycle_stop_reason_not_exported",
+          "evaluated_stage_verdicts_are_digest_only",
+          "thinking_level_not_sent_by_goppi_model_reasoning_unknown"
+        ],
+        [
+          "source_outcomes_are_producer_claims",
+          "content_identity_is_not_independent_provenance",
+          "source_authentication_and_private_projection_not_independently_verified",
+          "tool_frequencies_do_not_align_individual_calls",
+          "call_relationships_not_captured",
+          "causality_and_retry_effects_not_established",
+          "repeated_rows_are_not_independent_cases",
+          "metadata_may_identify_sources_not_anonymized",
+          "snapshot_checks_do_not_establish_original_directory_privacy",
+          "cycle_status_stage_verdicts_and_runner_are_producer_claims",
+          "stopped_cycle_absent_stages_may_be_unrecorded",
+          "thinking_level_not_sent_by_goppi_model_reasoning_unknown"
+        ],
+        [
+          "source_outcomes_are_producer_claims",
+          "content_identity_is_not_independent_provenance",
+          "source_authentication_and_private_projection_not_independently_verified",
+          "tool_frequencies_do_not_align_individual_calls",
+          "call_relationships_not_captured",
+          "causality_and_retry_effects_not_established",
+          "repeated_rows_are_not_independent_cases",
+          "metadata_may_identify_sources_not_anonymized",
+          "snapshot_checks_do_not_establish_original_directory_privacy",
+          "cycle_status_stage_verdicts_and_runner_are_producer_claims",
+          "stopped_cycle_absent_stages_may_be_unrecorded",
+          "evaluated_stage_verdicts_are_digest_only",
+          "thinking_level_not_sent_by_goppi_model_reasoning_unknown"
+        ],
+        [
+          "source_outcomes_are_producer_claims",
+          "content_identity_is_not_independent_provenance",
+          "source_authentication_and_private_projection_not_independently_verified",
+          "tool_frequencies_do_not_align_individual_calls",
+          "call_relationships_not_captured",
+          "causality_and_retry_effects_not_established",
+          "repeated_rows_are_not_independent_cases",
+          "metadata_may_identify_sources_not_anonymized",
+          "snapshot_checks_do_not_establish_original_directory_privacy",
+          "cycle_status_stage_verdicts_and_runner_are_producer_claims",
+          "stopped_cycle_absent_stages_may_be_unrecorded",
+          "stopped_cycle_stop_reason_not_exported",
+          "thinking_level_not_sent_by_goppi_model_reasoning_unknown"
+        ],
+        [
+          "source_outcomes_are_producer_claims",
+          "content_identity_is_not_independent_provenance",
+          "source_authentication_and_private_projection_not_independently_verified",
+          "tool_frequencies_do_not_align_individual_calls",
+          "call_relationships_not_captured",
+          "causality_and_retry_effects_not_established",
+          "repeated_rows_are_not_independent_cases",
+          "metadata_may_identify_sources_not_anonymized",
+          "snapshot_checks_do_not_establish_original_directory_privacy",
+          "cycle_status_stage_verdicts_and_runner_are_producer_claims",
+          "stopped_cycle_absent_stages_may_be_unrecorded",
+          "stopped_cycle_stop_reason_not_exported",
+          "evaluated_stage_verdicts_are_digest_only",
+          "thinking_level_not_sent_by_goppi_model_reasoning_unknown"
+        ],
+        [
+          "source_outcomes_are_producer_claims",
+          "content_identity_is_not_independent_provenance",
+          "source_authentication_and_private_projection_not_independently_verified",
+          "tool_frequencies_do_not_align_individual_calls",
+          "call_relationships_not_captured",
+          "causality_and_retry_effects_not_established",
+          "repeated_rows_are_not_independent_cases",
+          "metadata_may_identify_sources_not_anonymized",
+          "snapshot_checks_do_not_establish_original_directory_privacy",
+          "cycle_status_stage_verdicts_and_runner_are_producer_claims",
+          "declared_thinking_level_not_sent_by_goppi"
+        ],
+        [
+          "source_outcomes_are_producer_claims",
+          "content_identity_is_not_independent_provenance",
+          "source_authentication_and_private_projection_not_independently_verified",
+          "tool_frequencies_do_not_align_individual_calls",
+          "call_relationships_not_captured",
+          "causality_and_retry_effects_not_established",
+          "repeated_rows_are_not_independent_cases",
+          "metadata_may_identify_sources_not_anonymized",
+          "snapshot_checks_do_not_establish_original_directory_privacy",
+          "cycle_status_stage_verdicts_and_runner_are_producer_claims",
+          "evaluated_stage_verdicts_are_digest_only",
+          "declared_thinking_level_not_sent_by_goppi"
+        ],
+        [
+          "source_outcomes_are_producer_claims",
+          "content_identity_is_not_independent_provenance",
+          "source_authentication_and_private_projection_not_independently_verified",
+          "tool_frequencies_do_not_align_individual_calls",
+          "call_relationships_not_captured",
+          "causality_and_retry_effects_not_established",
+          "repeated_rows_are_not_independent_cases",
+          "metadata_may_identify_sources_not_anonymized",
+          "snapshot_checks_do_not_establish_original_directory_privacy",
+          "cycle_status_stage_verdicts_and_runner_are_producer_claims",
+          "stopped_cycle_stop_reason_not_exported",
+          "declared_thinking_level_not_sent_by_goppi"
+        ],
+        [
+          "source_outcomes_are_producer_claims",
+          "content_identity_is_not_independent_provenance",
+          "source_authentication_and_private_projection_not_independently_verified",
+          "tool_frequencies_do_not_align_individual_calls",
+          "call_relationships_not_captured",
+          "causality_and_retry_effects_not_established",
+          "repeated_rows_are_not_independent_cases",
+          "metadata_may_identify_sources_not_anonymized",
+          "snapshot_checks_do_not_establish_original_directory_privacy",
+          "cycle_status_stage_verdicts_and_runner_are_producer_claims",
+          "stopped_cycle_stop_reason_not_exported",
+          "evaluated_stage_verdicts_are_digest_only",
+          "declared_thinking_level_not_sent_by_goppi"
+        ],
+        [
+          "source_outcomes_are_producer_claims",
+          "content_identity_is_not_independent_provenance",
+          "source_authentication_and_private_projection_not_independently_verified",
+          "tool_frequencies_do_not_align_individual_calls",
+          "call_relationships_not_captured",
+          "causality_and_retry_effects_not_established",
+          "repeated_rows_are_not_independent_cases",
+          "metadata_may_identify_sources_not_anonymized",
+          "snapshot_checks_do_not_establish_original_directory_privacy",
+          "cycle_status_stage_verdicts_and_runner_are_producer_claims",
+          "stopped_cycle_absent_stages_may_be_unrecorded",
+          "declared_thinking_level_not_sent_by_goppi"
+        ],
+        [
+          "source_outcomes_are_producer_claims",
+          "content_identity_is_not_independent_provenance",
+          "source_authentication_and_private_projection_not_independently_verified",
+          "tool_frequencies_do_not_align_individual_calls",
+          "call_relationships_not_captured",
+          "causality_and_retry_effects_not_established",
+          "repeated_rows_are_not_independent_cases",
+          "metadata_may_identify_sources_not_anonymized",
+          "snapshot_checks_do_not_establish_original_directory_privacy",
+          "cycle_status_stage_verdicts_and_runner_are_producer_claims",
+          "stopped_cycle_absent_stages_may_be_unrecorded",
+          "evaluated_stage_verdicts_are_digest_only",
+          "declared_thinking_level_not_sent_by_goppi"
+        ],
+        [
+          "source_outcomes_are_producer_claims",
+          "content_identity_is_not_independent_provenance",
+          "source_authentication_and_private_projection_not_independently_verified",
+          "tool_frequencies_do_not_align_individual_calls",
+          "call_relationships_not_captured",
+          "causality_and_retry_effects_not_established",
+          "repeated_rows_are_not_independent_cases",
+          "metadata_may_identify_sources_not_anonymized",
+          "snapshot_checks_do_not_establish_original_directory_privacy",
+          "cycle_status_stage_verdicts_and_runner_are_producer_claims",
+          "stopped_cycle_absent_stages_may_be_unrecorded",
+          "stopped_cycle_stop_reason_not_exported",
+          "declared_thinking_level_not_sent_by_goppi"
+        ],
+        [
+          "source_outcomes_are_producer_claims",
+          "content_identity_is_not_independent_provenance",
+          "source_authentication_and_private_projection_not_independently_verified",
+          "tool_frequencies_do_not_align_individual_calls",
+          "call_relationships_not_captured",
+          "causality_and_retry_effects_not_established",
+          "repeated_rows_are_not_independent_cases",
+          "metadata_may_identify_sources_not_anonymized",
+          "snapshot_checks_do_not_establish_original_directory_privacy",
+          "cycle_status_stage_verdicts_and_runner_are_producer_claims",
+          "stopped_cycle_absent_stages_may_be_unrecorded",
+          "stopped_cycle_stop_reason_not_exported",
+          "evaluated_stage_verdicts_are_digest_only",
+          "declared_thinking_level_not_sent_by_goppi"
         ]
       ]
     },
@@ -2193,6 +2425,75 @@
             "properties": {
               "profile": {
                 "const": "claude_code_2_1_341_native"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "producer_declarations": {
+            "properties": {
+              "runner": {
+                "properties": {
+                  "thinking_level_source": {
+                    "const": "not_sent"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "interpretation_limits": {
+            "contains": {
+              "const": "thinking_level_not_sent_by_goppi_model_reasoning_unknown"
+            }
+          }
+        }
+      },
+      "else": {
+        "not": {
+          "properties": {
+            "interpretation_limits": {
+              "contains": {
+                "const": "thinking_level_not_sent_by_goppi_model_reasoning_unknown"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "interpretation_limits": {
+            "contains": {
+              "const": "declared_thinking_level_not_sent_by_goppi"
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "producer_declarations": {
+            "properties": {
+              "runner": {
+                "properties": {
+                  "provider": {
+                    "const": "openai_compatible"
+                  },
+                  "thinking_level_source": {
+                    "enum": [
+                      "plan",
+                      "runner_default"
+                    ]
+                  }
+                }
               }
             }
           }
@@ -4261,7 +4562,8 @@
                 {
                   "enum": [
                     "plan",
-                    "runner_default"
+                    "runner_default",
+                    "not_sent"
                   ]
                 }
               ]
@@ -4345,16 +4647,35 @@
                     "minLength": 1,
                     "maxLength": 128
                   },
-                  "thinking_level": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 128
-                  },
                   "thinking_level_source": {
                     "enum": [
                       "plan",
-                      "runner_default"
+                      "runner_default",
+                      "not_sent"
                     ]
+                  }
+                },
+                "if": {
+                  "properties": {
+                    "thinking_level_source": {
+                      "const": "not_sent"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "thinking_level": {
+                      "const": null
+                    }
+                  }
+                },
+                "else": {
+                  "properties": {
+                    "thinking_level": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
                   }
                 }
               }

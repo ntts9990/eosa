@@ -14,9 +14,11 @@ from eosa.instrument.evidence.goppi_baseline import (
     FILES,
     MAX_CASES,
     RESULT_SCHEMA,
+    USAGE_SCHEMA,
     BaselineDocuments,
     BaselineProjectionError,
     project_baseline_result,
+    project_baseline_usage,
 )
 from eosa.instrument.ingest.local_capture import (
     CapturedBytes,
@@ -94,9 +96,19 @@ def capture_baseline_documents(exchange: Path) -> BaselineDocuments:
 
 def audit_baseline_exchange(exchange: Path) -> dict[str, object]:
     """Capture a completed exchange once and return its validated descriptive result."""
-    result = project_baseline_result(capture_baseline_documents(exchange))
+    return _validated(
+        project_baseline_result(capture_baseline_documents(exchange)), RESULT_SCHEMA
+    )
+
+
+def audit_baseline_usage(exchange: Path) -> dict[str, object]:
+    """Capture a completed exchange once and return its validated tokens and costs."""
+    return _validated(project_baseline_usage(capture_baseline_documents(exchange)), USAGE_SCHEMA)
+
+
+def _validated(result: dict[str, object], schema: str) -> dict[str, object]:
     try:
-        validator = packaged_validator(RESULT_SCHEMA)
+        validator = packaged_validator(schema)
         validator.validate(result)  # pyright: ignore[reportUnknownMemberType]
     except ValidationError:
         raise BaselineProjectionError(

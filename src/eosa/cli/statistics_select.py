@@ -10,7 +10,9 @@ from eosa.cli.evidence import ReportOutput, run_cli
 from eosa.cli.statistics_input import common_input_error, read_declaration
 from eosa.cli.statistics_summary import configure_output, render_selection
 from eosa.instrument.evidence.statistics_selection import (
+    COST_SELECTION_SCHEMA,
     RESULT_SCHEMA,
+    RESULT_SCHEMA_V2,
     SelectionInputError,
     parse_declaration,
     select_methods,
@@ -41,5 +43,7 @@ def main(argv: list[str]) -> int:
         argv,
         configure,
         produce,
-        ReportOutput(RESULT_SCHEMA, summary=render_selection),
+        ReportOutput(
+            (RESULT_SCHEMA, RESULT_SCHEMA_V2, COST_SELECTION_SCHEMA), summary=render_selection
+        ),
     )
