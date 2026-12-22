@@ -33,14 +33,35 @@
 
 | `finding` | 결론 문장 |
 | --- | --- |
-| `harm_established` | 정한 해로움 기준을 넘었다고 판단했다. 판 비교는 판단 구간(`decision_interval`, 포함률 95% 이상)과 독립 단위 수를 쓴다. 위반 목표는 후보 판의 관측 건수가 허용 건수를 넘은 모집단을 밝힌다. |
-| `no_harm_found` | 이 측정에서 해로움 기준을 넘지 않았다고 판단했다. 판 비교는 판단 구간(`decision_interval`, 포함률 95% 이상)과 독립 단위 수를 쓴다. 위반 목표는 후보 판의 관측 건수와 결측 최악 건수가 해당 모집단의 허용 건수 안에 있음을 쓴다. 이 결과에는 개선 판단 권한이 없다. |
+| `harm_established` | 후보 판이 정한 해로움 기준을 넘어 나빠졌다고 판단했다. 두 판을 비교하는 목표에만 쓴다. 판단 구간(`decision_interval`, 포함률 95% 이상)과 독립 단위 수를 쓴다. |
+| `no_harm_found` | 이 측정에서 해로움 기준을 넘지 않았다고 판단했다. 두 판을 비교하는 목표에만 쓴다. 판단 구간(`decision_interval`, 포함률 95% 이상)과 독립 단위 수를 쓴다. 이 결과에는 개선 판단 권한이 없다. |
+| `limit_exceeded` | 등록한 한도를 넘었다. 위반 목표는 후보 판의 관측 건수, 기준 판의 건수, 등록한 허용 건수, 계획 사례 수를 함께 쓴다. 비용·시간 목표는 중앙값의 구간이 한도보다 위에 있다고 쓴다. "해로움"이라는 말은 쓰지 않는다. |
+| `limit_not_exceeded` | 등록한 한도를 넘지 않았다. 위반 목표는 결측을 모두 위반으로 세어도 후보 판의 건수가 허용 건수 안에 있다는 뜻이다. 위반율이 낮다는 뜻이 아니다. 안전하다고 쓰지 않는다. |
 | `undetermined` | 이 측정으로는 판단할 수 없다. 해당 까닭을 함께 적는다. |
 | `no_method_selected` | 이 목표에 맞는 통계 방법이 선택되지 않았다. 8절에서 이유를 확인한다. |
-| `no_criterion` | 이 목표에는 해로움 기준이 없거나 선언되지 않아 결론을 내리지 않았다. |
+| `no_criterion` | 이 목표에는 등록한 기준이 없어 결론을 내리지 않았다. |
 
 `needs_human_review`는 도구의 종합 결과다. 판단 권한과 제한 및 사람에게
 남긴 검토를 원래 결과에 따라 함께 표시한다.
+
+`needs_human_review`가 나오는 까닭은 하나가 아니다. 종합의 `evidence_state`가 그 까닭을
+나눈다. 보고서 1절의 `Recorded conclusion` 줄은 결론 뒤에 다음 문장 가운데 하나를 쓴다.
+
+| `evidence_state` | 보고서의 문장 | 뜻 |
+| --- | --- | --- |
+| `criteria_not_met` | At least one registered criterion is not met. | 등록한 기준 중 하나 이상을 지키지 못했다. 결론은 `reject`다. |
+| `evidence_insufficient` | The evidence does not decide at least one registered criterion. | 등록한 기준 중 하나 이상을 이 근거로는 정할 수 없다. |
+| `criteria_met` | Every registered criterion is met. A person makes the decision now. | 등록한 기준을 모두 지켰다. 승인이 아니다. 사람이 결정한다. |
+| `no_criterion_registered` | No goal has a registered criterion, so eosa makes no finding. | 기준을 등록한 목표가 없어 도구는 판단하지 않는다. |
+
+`reject`일 때는 같은 줄에 지키지 못한 목표와 그 판단의 말을 쓴다. 그래서 나빠진 것과
+한도를 넘은 것이 첫 줄에서 다른 말로 보인다. 두 판 비교는
+`Failed: compare_versions (harm found under the registered criterion).`이고, 한도는
+`Failed: violation_rate (above the limit).`이다.
+기준이 없는 목표는 이 값을 정하지 않는다. 그런 목표가 있으면 같은 줄에
+`Goals without a registered criterion: 1 of 3.`처럼 그 수를 쓴다.
+정책에 기준이 있는데 선언에 그 목표가 없으면, 그 기준은 정해지지 않은 것이다. 이때 값은
+`evidence_insufficient`이고 까닭은 `CRITERION_WITHOUT_GOAL`이다.
 
 **R2. 모든 비율에 분모와 탈락 단계를 쓴다.** 계획 칸, 시도, 재시도,
 완전쌍, 분석에 쓰인 짝을 따로 센다. 재시도는 시도 이력에, 완전쌍은
@@ -60,10 +81,22 @@
 한다. 부트스트랩 구간은 표본을 서술하는 값이다. 그 수준 옆에 작은 표본에서는
 포함률이 확인되지 않았다고 적는다. 두 판의 주변 통과율은
 그 뒤에 둔다. 반복 횟수는 독립 사례 분모에 더하지 않는다.
-`max_violations`는 등록된 허용 건수다. 관측 건수에는 관측 기회를,
+`max_violations`는 등록된 허용 건수다. 후보 판에서 관측한 위반 건수의 한도다.
+위반율의 한도가 아니며, 이 판단에서 eosa는 위반율을 검정하지 않는다.
+`limit_not_exceeded`는 결측을 모두 위반으로 세어도 후보 판의 위반이 허용 건수 이하라는
+뜻일 뿐이다. 위반율이 낮다는 뜻이 아니다. 허용 건수가 1일 때 2건 중 1건 위반도
+`limit_not_exceeded`이고, 이때 위반율의 상한은 97.5%다.
+관측 건수에는 관측 기회를,
 결측을 모두 위반으로 넣은 최악 건수에는 계획 기회를 붙인다. 어느 판을 세었는지와
 위반으로 센 값도 함께 쓴다. 위반율과
 통계 상한을 별도 값으로 표시한다.
+기준 판의 건수는 읽는 사람이 견주어 보라고 옆에 쓴다. eosa는 두 건수의 차이를 검정하지
+않는다. 그 일은 두 판을 비교하는 목표가 한다. 후보 판의 위반이 허용 건수보다 많으면
+기준 판의 건수가 같거나 더 많아도 결론은 `reject`다. 원장에 기준 판의 건수를 셀 근거가
+없으면 보고서는 `Baseline: not in the ledger`라고 쓴다.
+짝 결과에는 바뀐 사례 수 옆에 두 판에서 모두 실패한 사례 수와 모두 통과한 사례 수를
+쓴다. 보고서의 문장은 `Fail to pass: 2. Pass to fail: 0. Both failed: 4. Both passed: 0.`과
+같다. 측정되지 않은 짝 결과에는 이 수를 쓰지 않는다.
 
 **R6. 거부는 목표 단위로, 가능한 후속 작업과 함께 쓴다.**
 
@@ -94,7 +127,8 @@
 | 코드 | 뜻 |
 | --- | --- |
 | `HARM_PAIRED_DIFFERENCE_BELOW_MARGIN` | 짝 차이가 해로움 기준선보다 나쁘다. |
-| `HARM_VIOLATIONS_ABOVE_LIMIT` | 드문 위반이 허용 한도를 넘었다. |
+| `VIOLATIONS_ABOVE_LIMIT` | 후보 판에서 관측한 위반 건수가 등록한 허용 건수보다 많다. |
+| `COST_TIME_ABOVE_LIMIT` | 비용 또는 시간 중앙값의 구간이 등록한 한도보다 위에 있다. |
 | `NO_METHOD_SELECTED` | 이 목표에 고를 수 있는 통계 방법이 없었다. |
 | `PRECONDITION_FAILED` | 방법이 거부됐거나 방법의 전제를 확인할 수 없었다. |
 | `VIOLATION_ARM_NOT_CANDIDATE` | 위반 건수가 후보 판의 것이 아니어서 판단할 수 없다. |
@@ -103,9 +137,11 @@
 | `INTERVAL_LEVEL_BELOW_DECISION_LEVEL` | 기록된 구간의 수준이 고정 판단 수준보다 낮다. 비용·시간 한도가 하나면 95%, 둘이면 각각 97.5%가 필요하다. |
 | `METHOD_NOT_MEASURED` | 결론에 필요한 측정 결과가 없거나 미측정이다. |
 | `INTERVAL_CROSSES_MARGIN` | 구간이 기준선에 걸쳐 있어 판단할 수 없다. |
+| `INTERVAL_CROSSES_LIMIT` | 비용 또는 시간 중앙값의 구간 안에 등록한 한도가 있어 판단할 수 없다. |
 | `MISSINGNESS_CAN_FLIP` | 누락값에 따라 결론이 달라질 수 있다. |
 | `MULTIVERSE_UNSTABLE` | 분석 선택에 따라 결론이 달라진다. |
-| `NO_HARM_CRITERION` | 해로움 기준을 확인할 수 없다. |
+| `NO_CRITERION_REGISTERED` | 이 목표에는 등록한 기준이 없다. |
+| `CRITERION_WITHOUT_GOAL` | 정책에 기준이 있는데 선언에 그 목표가 없다. 그 기준은 정해지지 않았다. |
 | `HUMAN_DECISION_REQUIRED` | 사람이 판단한다. |
 | `INSUFFICIENT_PAIRS`, `INSUFFICIENT_RUNS`, `INSUFFICIENT_CASES` | 각각 짝, 반복, 사례 수가 최소에 못 미친다. |
 | `NOT_INDEPENDENT_UNITS` | 비교 단위의 독립 조건이 충족되지 않는다. |
@@ -180,6 +216,16 @@ digest는 읽은 바이트의 식별자다. 생산자 인증이나 실행의 진
 바뀌고 4개는 그대로다. 그래서 후보 판이 기준선 0.1을 넘어 나빠졌는지 정해지지 않는다.
 이 설명은 이 견본의 결과에만 해당한다. 사례 6개가 모두 실패에서 통과로 바뀌면
 판단은 `no_harm_found`다. 바뀐 사례가 없으면 42개가 필요하다.
+
+이 견본의 위반 목표는 `limit_exceeded`이고 까닭은 `VIOLATIONS_ABOVE_LIMIT`다. 등록한
+허용 건수는 2건이고 후보 판의 위반은 4건이다. 그래서 종합 결론은 `reject`다.
+기준 판의 위반은 6건으로 더 많지만 결론은 같다. Markdown 보고서의 1절에는 다음 두
+줄이 있다.
+
+~~~text
+- Recorded conclusion: reject. At least one registered criterion is not met. Failed: violation_rate (above the limit). Goals without a registered criterion: 1 of 3.
+- violation_rate: Limit exceeded. Candidate: 4. Baseline: 6. Registered limit: 2. Planned cases: 6. This is a limit on the count, not evidence about the rate. eosa does not test the difference of the two counts. 95.0000% one-sided upper limit of the candidate violation rate: 93.7150%. (limit_exceeded) The observed violations of the candidate are above the limit that was registered. (VIOLATIONS_ABOVE_LIMIT).
+~~~
 
 저장소 루트에서 Python 3.12와 uv로 실행한다.
 

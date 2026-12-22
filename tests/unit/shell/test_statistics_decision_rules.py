@@ -444,10 +444,10 @@ def _cost_report(
          ["INTERVAL_LEVEL_BELOW_DECISION_LEVEL"]),
         (0.3, (100, 200, 1100, 1200, 6000, 7000), "undetermined",
          ["INTERVAL_LEVEL_BELOW_DECISION_LEVEL"]),
-        (0.95, (100, 200, 900, 950, 6000, 7000), "undetermined", ["INTERVAL_CROSSES_MARGIN"]),
-        (0.95, (100, 200, 300, 400, 500, 600), "no_harm_found", []),
+        (0.95, (100, 200, 900, 950, 6000, 7000), "undetermined", ["INTERVAL_CROSSES_LIMIT"]),
+        (0.95, (100, 200, 300, 400, 500, 600), "limit_not_exceeded", []),
         # The achieved coverage of this interval is 0.96875, the same as at 0.95.
-        (0.9, (100, 200, 300, 400, 500, 600), "no_harm_found", []),
+        (0.9, (100, 200, 300, 400, 500, 600), "limit_not_exceeded", []),
     ),
 )
 def test_a_cost_finding_needs_an_interval_at_the_decision_level(
@@ -462,7 +462,7 @@ def test_a_cost_finding_needs_an_interval_at_the_decision_level(
     assert _outcome(report) == (REVIEW, finding, codes)
 
 
-@pytest.mark.parametrize("touches, decided", ((0, "no_harm_found"), (10, "harm_established")))
+@pytest.mark.parametrize("touches, decided", ((0, "limit_not_exceeded"), (10, "limit_exceeded")))
 def test_two_cost_limits_share_the_error_of_one_decision(
     bench: Bench, touches: int, decided: str
 ) -> None:
@@ -481,11 +481,11 @@ def test_two_cost_limits_share_the_error_of_one_decision(
     # One registered limit has the whole error, so 95% is enough.
     inventory["confidence"] = 0.95
     alone, _ = _cost_report(bench, inventory, None)
-    assert _outcome(alone)[1] == "no_harm_found"
+    assert _outcome(alone)[1] == "limit_not_exceeded"
 
 
 WRONG_ARM = "VIOLATION_ARM_NOT_CANDIDATE"
-EXCEEDED = ("reject", "harm_established", ["HARM_VIOLATIONS_ABOVE_LIMIT"])
+EXCEEDED = ("reject", "limit_exceeded", ["VIOLATIONS_ABOVE_LIMIT"])
 
 
 @pytest.mark.parametrize("path", ("cases", "stratified", "grouped"))

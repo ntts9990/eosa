@@ -225,6 +225,26 @@ The answer has a finding and a conclusion. For this comparison, the findings are
 
 No conclusion approves a change. A person decides.
 
+`needs_human_review` has more than one cause. The field `evidence_state` separates
+them, and the first line of the output shows its sentence:
+
+| `evidence_state` | Sentence in the first line | Conclusion |
+| --- | --- | --- |
+| `criteria_not_met` | At least one registered criterion is not met. | `reject` |
+| `evidence_insufficient` | The evidence does not decide at least one registered criterion. | `needs_human_review` |
+| `criteria_met` | Every registered criterion is met. A person makes the decision now. | `needs_human_review` |
+| `no_criterion_registered` | No goal has a registered criterion, so eosa makes no finding. | `needs_human_review` |
+
+`criteria_met` is not an approval. For `reject`, the line also names each failed goal, for
+example `Failed: violation_rate (above the limit).`
+
+A goal can also have a limit that you register before the test, such as the largest
+number of violations (`max_violations`). Its findings are `limit_exceeded` and
+`limit_not_exceeded`. A candidate with more violations than the limit gets `reject`,
+also if the baseline has the same number or more. The output shows the count of each
+version next to the limit. `limit_not_exceeded` says only that the count is within the
+limit. It does not say that the violation rate is low.
+
 **You need enough independent cases.** Repeated runs of one case are not more cases.
 If no case changes between the two versions, `no_harm_found` needs 86 cases for a
 margin of 0.05, 42 cases for 0.1, and 20 cases for 0.2. If no case changes, fewer
@@ -278,7 +298,7 @@ This does not decide the question of the margin, so the finding is `undetermined
 the code `INSUFFICIENT_INDEPENDENT_UNITS`. The output of the last command starts with:
 
 ```text
-Synthesis: needs_human_review
+Synthesis: needs_human_review. The evidence does not decide at least one registered criterion.
 compare_versions: evidence leaves the finding undetermined (harm_margin)
 ```
 
