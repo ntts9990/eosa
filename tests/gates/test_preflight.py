@@ -10,12 +10,15 @@ import time
 from pathlib import Path
 
 import pytest
+import yaml
 from _child_limit import CHILD_LIMIT_SECONDS
 
 from scripts import preflight
 
 FAILED_STEP_EXIT = 7
 INTERRUPTED_EXIT = 130
+# The other steps of a job took up to 15 minutes in the hosted runs of December 2026.
+OTHER_STEPS_SECONDS = 900
 
 
 def _git(root: Path, *args: str) -> str:
@@ -251,3 +254,41 @@ def test_interrupted_step_is_reported_as_nonpass(
     assert preflight.run_steps(tmp_path, report_path, report, steps) == INTERRUPTED_EXIT
     saved = json.loads(report_path.read_text())
     assert saved["status"] == saved["steps"][0]["status"] == "interrupted"
+
+
+@pytest.mark.parametrize("code, limit, reason", (
+    ("import time; time.sleep(600)", 1, "step slow failed: time limit of 1 seconds reached"),
+    (f"raise SystemExit({FAILED_STEP_EXIT})", CHILD_LIMIT_SECONDS,
+     f"step slow failed: exit code {FAILED_STEP_EXIT}"),
+    (None, CHILD_LIMIT_SECONDS, "step slow failed: the command did not start"),
+))
+def test_the_last_line_names_the_step_and_the_reason(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str],
+    code: str | None, limit: int, reason: str,
+) -> None:
+    argv = (str(tmp_path / "missing"),) if code is None else (sys.executable, "-c", code)
+    steps = (preflight.Step("slow", argv, limit), preflight.Step("later", ("true",), 10))
+    monkeypatch.setattr(preflight, "REPORT", tmp_path / "preflight.json")
+
+    def planned(mode: str, dist: str) -> tuple[preflight.Step, ...]:
+        return steps
+
+    monkeypatch.setattr(preflight, "steps_for", planned)
+    assert preflight.main(["--mode", "full"]) == 1
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[-2].startswith("preflight: failed (full); report: ")
+    assert lines[-1] == f"preflight: {reason}"
+
+
+@pytest.mark.parametrize("workflow, job", (("ci.yml", "platform"), ("publish.yml", "build")))
+def test_a_hosted_job_does_not_end_before_the_test_step_reaches_its_limit(
+    workflow: str, job: str
+) -> None:
+    """If the job limit came first, the log would not name the step and its limit."""
+    path = preflight.ROOT / ".github/workflows" / workflow
+    minutes = int(yaml.safe_load(path.read_text())["jobs"][job]["timeout-minutes"])
+    (limit,) = (
+        step.timeout_seconds for step in preflight.steps_for("full", "dist")
+        if step.name == "pytest"
+    )
+    assert minutes * 60 >= limit + OTHER_STEPS_SECONDS
