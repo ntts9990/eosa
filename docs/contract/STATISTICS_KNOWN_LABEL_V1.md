@@ -9,6 +9,10 @@ already exports whether a decision matches its known label, set both to 1.
 The result reports specificity and sensitivity for each arm, and counts
 complete pairs where both arms were wrong. Missing slots remain unavailable.
 Each cluster row uses its zero-based index in the canonical cluster order.
+The state `measured` says that every planned known-label outcome is available.
+It does not say that an interval exists. With `dependence: unknown`, the result
+has point estimates, no interval, and a null `reason`. For the same declaration,
+`statistics-rare` reports `not_measured` with `independence_unasserted`.
 
 Use `statistics-rare --input INPUT --groups GROUPS --policy POLICY --json`
 with `rare_violation_policy.v2` to select one stratum or the whole planned
@@ -40,4 +44,6 @@ slots of both arms in the two known strata. Slots beyond that count must fit
 in the cases of other declared strata. Otherwise the ledger refuses the result
 with `DECLARATION_COUNTS_MISMATCH`. Results that describe the same paired
 input also bind to the same groups file when they use one. Synthesis preserves
-the stratum-specific rates and label counts for human review.
+the stratum-specific rates and label counts for human review. A violation
+finding needs the whole planned cohort of the candidate arm. Another arm gives
+`VIOLATION_ARM_NOT_CANDIDATE`, and one stratum gives `PRECONDITION_FAILED`.

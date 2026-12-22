@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Mapping
 from typing import Final, cast
 
 from eosa.instrument.evidence.case_repeat_reliability import (
@@ -35,14 +36,29 @@ from eosa.instrument.evidence.statistics_synthesis import (
 
 REASON_TEXT: Final = {
     "HARM_PAIRED_DIFFERENCE_BELOW_MARGIN": (
-        "The paired interval and missingness bounds fall below the allowed difference."
+        "The exact paired decision interval falls below the allowed difference."
     ),
     "HARM_VIOLATIONS_ABOVE_LIMIT": "Observed violations exceed the registered count limit.",
     "HARM_COST_TIME_ABOVE_LIMIT": "A cost/time median interval exceeds the registered limit.",
     "NO_METHOD_SELECTED": "The declaration did not qualify for a registered method.",
     "PRECONDITION_FAILED": "A method precondition failed or remained unasserted.",
+    "VIOLATION_ARM_NOT_CANDIDATE": (
+        "The recorded violation counts describe an arm other than the candidate."
+    ),
+    "GROUP_OUTCOMES_NOT_RECORDED": (
+        "The grouped result does not record the change of each group that a decision needs."
+    ),
     "METHOD_NOT_MEASURED": "The criterion needs a result that was unavailable.",
-    "INTERVAL_CROSSES_MARGIN": "The paired interval does not resolve the harm threshold.",
+    "INSUFFICIENT_INDEPENDENT_UNITS": (
+        "With this many independent units, at least one of the two findings is out of reach. "
+        "This is neither evidence of harm nor evidence of no harm."
+    ),
+    "INTERVAL_LEVEL_BELOW_DECISION_LEVEL": (
+        "A recorded interval has a level below the fixed decision level. "
+        "Register an input confidence of 0.95 for one cost/time limit, "
+        "or 0.975 if the policy has two limits."
+    ),
+    "INTERVAL_CROSSES_MARGIN": "The decision interval does not resolve the harm threshold.",
     "MISSINGNESS_CAN_FLIP": "The available outcomes leave room for a different finding.",
     "MULTIVERSE_UNSTABLE": "At least one goal finding differs across the analysis choices.",
     "NO_HARM_CRITERION": "A goal has no registered harm criterion.",
@@ -56,6 +72,7 @@ FINDING_TEXT: Final = {
     "no_method_selected": "no method selected",
 }
 ADVISORY = "Human review required. This report grants no approval."
+BOOTSTRAP_LIMIT = "Coverage at this level is not established for small samples."
 MC_RESOLUTION_LIMIT = "This resolution gives no upper bound on the underlying p-value."
 
 
@@ -136,7 +153,7 @@ def render_paired(report: dict[str, object]) -> str:
         lines.append(
             f"Candidate minus baseline: {_percent(result['effect'])}. "
             f"{_percent(interval['level'])} bootstrap interval "
-            f"{_range(interval['low'], interval['high'])}. "
+            f"{_range(interval['low'], interval['high'])}. {BOOTSTRAP_LIMIT} "
             f"Sign-flip p = {_number(test['p_value'])} ({test['mode']}, {test['total']} vectors)."
         )
         if test["mode"] == "supplied_monte_carlo":
@@ -173,6 +190,7 @@ def render_rare(report: dict[str, object]) -> str:
             else "It assumes the same event probability in each planned cluster. "
         )
         return (
+            f"Violation arm: {_object(report['policy'])['arm']}. "
             f"Case violation rate: {_percent(case_block['estimate'])}. "
             f"Clusters with a violation: {_percent(cluster_block['estimate'])}.\n"
             f"Cluster-prevalence upper endpoint: {_percent(cluster_block['exact_upper'])} "
@@ -217,11 +235,30 @@ def _reliability(values: dict[str, object]) -> str:
     )
 
 
+def violation_definition(values: Mapping[str, object]) -> str:
+    """Name the counted arm and the value that counted as a violation."""
+    return f"Violation arm: {values['arm']}. Violation value: {values['violation_value']}."
+
+
+def decision_interval(goal: Mapping[str, object]) -> str | None:
+    """Describe the exact interval that decided a paired goal, when one exists."""
+    if goal.get("decision_interval") is None:
+        return None
+    row = _object(goal["decision_interval"])
+    return (
+        f"Exact paired decision interval at {_percent(row['level'])}: "
+        f"{_range(row['low'], row['high'])} from {row['independent_units']} independent units. "
+        f"Fewest units that could give no harm found: {row['minimum_units_no_harm'] or 'none'}. "
+        f"Fewest that could establish harm: {row['minimum_units_harm'] or 'none'}."
+    )
+
+
 def _stratum_method_values(rule: object, values: dict[str, object]) -> str:
     if rule == STRATUM_RATE_RULE:
         case_block = _object(values["case_rate"])
         cluster_block = _object(values["cluster_prevalence"])
         return (
+            f"{violation_definition(values)} "
             f"Case violation rate {_percent(case_block['estimate'])}. "
             f"Clusters with a violation {_percent(cluster_block['estimate'])}."
         )
@@ -248,14 +285,18 @@ def _method_values(method: dict[str, object]) -> str:
             else ""
         )
         return (
-            f"Effect {_percent(values['effect'])}, bootstrap interval "
+            f"Effect {_percent(values['effect'])}, "
+            f"{_percent(values['interval_level'])} bootstrap interval "
             f"{_range(values['interval_low'], values['interval_high'])}, "
-            f"p = {_number(values['p_value'])}.{caveat}"
+            f"p = {_number(values['p_value'])}."
+            + ("" if values["interval_level"] is None else f" {BOOTSTRAP_LIMIT}")
+            + caveat
         )
     if method["rule"] == BOUNDS_RULE:
         return f"Missingness bounds {_range(values['lower'], values['upper'])}."
     if method["rule"] == RARE_RULE:
         return (
+            f"{violation_definition(values)} "
             f"{values['observed_violations']} observed violations in "
             f"{values['planned_opportunities']} planned opportunities. "
             f"Complete-cohort upper limit: {_percent(values['exact_upper_complete'])}. "
@@ -273,6 +314,9 @@ def _render_synthesis(report: dict[str, object]) -> str:
         finding = FINDING_TEXT[cast(str, goal["finding"])]
         criterion = "" if goal["criterion"] is None else f" ({goal['criterion']})"
         lines.append(f"{goal['goal']}: {finding}{criterion}")
+        interval = decision_interval(goal)
+        if interval is not None:
+            lines.append(f"  {interval}")
     if report["multiverse"] is not None:
         multiverse = _object(report["multiverse"])
         lines.append(

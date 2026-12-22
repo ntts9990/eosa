@@ -246,7 +246,9 @@
           "HARM_VIOLATIONS_ABOVE_LIMIT",
           "NO_METHOD_SELECTED",
           "PRECONDITION_FAILED",
+          "VIOLATION_ARM_NOT_CANDIDATE",
           "METHOD_NOT_MEASURED",
+          "INSUFFICIENT_INDEPENDENT_UNITS",
           "INTERVAL_CROSSES_MARGIN",
           "MISSINGNESS_CAN_FLIP",
           "MULTIVERSE_UNSTABLE",
@@ -677,7 +679,9 @@
       "enum": [
         "NO_METHOD_SELECTED",
         "PRECONDITION_FAILED",
+        "VIOLATION_ARM_NOT_CANDIDATE",
         "METHOD_NOT_MEASURED",
+        "INSUFFICIENT_INDEPENDENT_UNITS",
         "INTERVAL_CROSSES_MARGIN",
         "MISSINGNESS_CAN_FLIP",
         "MULTIVERSE_UNSTABLE",
@@ -689,6 +693,60 @@
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]{0,31}(?![\\s\\S])"
     },
+    "decision_interval": {
+      "description": "Bounds on the expected paired difference that hold at any number of independent units. Only these bounds decide a compare_versions finding.",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "level",
+            "low",
+            "high",
+            "independent_units",
+            "minimum_units_no_harm",
+            "minimum_units_harm"
+          ],
+          "properties": {
+            "method": {
+              "const": "clopper_pearson_paired_union.v1"
+            },
+            "level": {
+              "const": 0.95
+            },
+            "low": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            },
+            "high": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            },
+            "independent_units": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 10000
+            },
+            "minimum_units_no_harm": {
+              "description": "Smallest unit count whose best possible outcome gives no_harm_found. Null when no practical count does.",
+              "type": ["integer", "null"],
+              "minimum": 1
+            },
+            "minimum_units_harm": {
+              "description": "Smallest unit count whose worst possible outcome gives harm_established. Null when no practical count does.",
+              "type": ["integer", "null"],
+              "minimum": 1
+            }
+          }
+        }
+      ]
+    },
     "goal_report": {
       "type": "object",
       "additionalProperties": false,
@@ -696,8 +754,29 @@
         "goal",
         "criterion",
         "finding",
-        "codes"
+        "codes",
+        "decision_interval"
       ],
+      "if": {
+        "properties": {
+          "goal": {
+            "const": "compare_versions"
+          },
+          "finding": {
+            "enum": [
+              "harm_established",
+              "no_harm_found"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "decision_interval": {
+            "type": "object"
+          }
+        }
+      },
       "properties": {
         "goal": {
           "enum": [
@@ -736,7 +815,9 @@
               "HARM_VIOLATIONS_ABOVE_LIMIT",
               "NO_METHOD_SELECTED",
               "PRECONDITION_FAILED",
+              "VIOLATION_ARM_NOT_CANDIDATE",
               "METHOD_NOT_MEASURED",
+              "INSUFFICIENT_INDEPENDENT_UNITS",
               "INTERVAL_CROSSES_MARGIN",
               "MISSINGNESS_CAN_FLIP",
               "NO_HARM_CRITERION",
@@ -744,6 +825,9 @@
             ]
           },
           "uniqueItems": true
+        },
+        "decision_interval": {
+          "$ref": "#/$defs/decision_interval"
         }
       }
     },
@@ -817,9 +901,13 @@
               "required": [
                 "effect",
                 "direction",
+                "planned_cases",
+                "fail_pass_cases",
+                "pass_fail_cases",
                 "interval_low",
                 "interval_high",
                 "interval_level",
+                "interval_coverage",
                 "p_value"
               ],
               "properties": {
@@ -834,11 +922,33 @@
                     "negative"
                   ]
                 },
+                "planned_cases": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000
+                },
+                "fail_pass_cases": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10000
+                },
+                "pass_fail_cases": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10000
+                },
                 "interval_low": {
                   "$ref": "#/$defs/nullable_unit"
                 },
                 "interval_high": {
                   "$ref": "#/$defs/nullable_unit"
+                },
+                "interval_coverage": {
+                  "description": "The bootstrap interval is descriptive and decides no finding.",
+                  "enum": [
+                    null,
+                    "not_established_for_small_samples"
+                  ]
                 },
                 "interval_level": {
                   "oneOf": [
@@ -886,6 +996,8 @@
               "type": "object",
               "additionalProperties": false,
               "required": [
+                "arm",
+                "violation_value",
                 "observed_violations",
                 "worst_case_violations",
                 "planned_opportunities",
@@ -893,6 +1005,18 @@
                 "upper_missing_as_violation"
               ],
               "properties": {
+                "arm": {
+                  "enum": [
+                    "baseline",
+                    "candidate"
+                  ]
+                },
+                "violation_value": {
+                  "enum": [
+                    0,
+                    1
+                  ]
+                },
                 "observed_violations": {
                   "type": "integer",
                   "minimum": 0,

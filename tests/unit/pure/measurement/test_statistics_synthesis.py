@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 from _repo_paths import repo_root
+from test_paired_decision import exact_upper
 
 from eosa.instrument.evidence.statistics_synthesis import (
     REJECT_REASONS,
@@ -24,19 +25,30 @@ MARGIN = 0.1
 NO_CODES: list[str] = []
 HARM = ("harm_established", ["HARM_PAIRED_DIFFERENCE_BELOW_MARGIN"])
 CROSSES = ("undetermined", ["INTERVAL_CROSSES_MARGIN"])
-FLIP = ("undetermined", ["MISSINGNESS_CAN_FLIP"])
+FEW = ("undetermined", ["INSUFFICIENT_INDEPENDENT_UNITS"])
+NOT_SUPPLIED = MethodView("not_measured", None, "result_not_supplied", None)
+REFUSED = MethodView("refused", None, None, None)
 
 
-def _paired(low: float, high: float) -> MethodView:
-    return MethodView("recorded", "measured", None, {"interval_low": low, "interval_high": high})
+def _paired(planned: int, improved: int, regressed: int) -> MethodView:
+    # The descriptive interval always contradicts the counts, so a rule that reads it fails.
+    end = 1.0 if regressed > improved else -1.0
+    return MethodView("recorded", "measured", None, {
+        "interval_low": end, "interval_high": end,
+        "planned_cases": planned, "fail_pass_cases": improved, "pass_fail_cases": regressed,
+    })
 
 
 def _bounds(lower: float, upper: float) -> MethodView:
     return MethodView("recorded", "bounded", None, {"lower": lower, "upper": upper})
 
 
-def _rare(observed: int, worst: int, *, reason: str | None = None) -> MethodView:
-    values: dict[str, object] = {"observed_violations": observed, "worst_case_violations": worst}
+def _rare(
+    observed: int, worst: int, *, reason: str | None = None, arm: str = "candidate"
+) -> MethodView:
+    values: dict[str, object] = {
+        "arm": arm, "observed_violations": observed, "worst_case_violations": worst,
+    }
     return MethodView("recorded", "measured", reason, values)
 
 
@@ -48,19 +60,19 @@ def test_no_rule_can_produce_an_approval() -> None:
 @pytest.mark.parametrize(
     "paired,bounds,expected",
     (
-        (_paired(-0.5, -0.2), _bounds(-0.4, -0.3), HARM),
-        # The interval must lie strictly below -margin.
-        (_paired(-0.5, -MARGIN), _bounds(-0.4, -0.3), CROSSES),
-        (_paired(-0.5, 0.2), _bounds(-0.4, -0.3), CROSSES),
-        # The best case for missing outcomes must also show harm.
-        (_paired(-0.5, -0.2), _bounds(-0.4, -MARGIN), FLIP),
-        (_paired(-0.05, 0.3), _bounds(-0.2, 0.3), FLIP),
-        (_paired(-0.05, 0.3), _bounds(0.0, 0.2), ("no_harm_found", NO_CODES)),
-        (_paired(-0.5, -0.2), None, ("undetermined", ["METHOD_NOT_MEASURED"])),
+        (_paired(12, 0, 12), _bounds(-1, -1), HARM),
+        (_paired(42, 0, 0), _bounds(0, 0), ("no_harm_found", NO_CODES)),
+        (_paired(41, 0, 0), _bounds(0, 0), CROSSES),
+        (_paired(20, 0, 8), _bounds(-0.4, -0.4), CROSSES),
+        (_paired(7, 0, 7), _bounds(-1, -1), FEW),
+        # One code for one cause, and a needed method that is absent gives no finding.
+        (_paired(12, 0, 12), None, ("undetermined", ["METHOD_NOT_MEASURED"])),
+        (_paired(42, 0, 0), NOT_SUPPLIED, ("undetermined", ["METHOD_NOT_MEASURED"])),
+        (NOT_SUPPLIED, NOT_SUPPLIED, ("undetermined", ["METHOD_NOT_MEASURED"])),
+        (_paired(12, 0, 12), REFUSED, ("undetermined", ["PRECONDITION_FAILED"])),
         (
-            _paired(-0.5, -0.2),
-            MethodView("refused", None, None, None),
-            ("undetermined", ["PRECONDITION_FAILED"]),
+            REFUSED, NOT_SUPPLIED,
+            ("undetermined", ["PRECONDITION_FAILED", "METHOD_NOT_MEASURED"]),
         ),
         (
             MethodView("recorded", "not_measured", "fixed_sample_unasserted", None),
@@ -72,41 +84,27 @@ def test_no_rule_can_produce_an_approval() -> None:
             _bounds(0.0, 0.2),
             ("undetermined", ["METHOD_NOT_MEASURED"]),
         ),
-        # No harm in the paired interval does not remove the need for bounds.
-        (_paired(-0.05, 0.3), None, ("undetermined", ["METHOD_NOT_MEASURED"])),
         (
-            _paired(-0.05, 0.3),
-            MethodView("not_measured", None, "result_not_supplied", None),
-            ("undetermined", ["METHOD_NOT_MEASURED"]),
-        ),
-        (
-            _paired(-0.05, 0.3),
-            MethodView("refused", None, None, None),
-            ("undetermined", ["PRECONDITION_FAILED"]),
-        ),
-        (
-            _paired(-0.5, 0.2),
-            None,
-            ("undetermined", ["INTERVAL_CROSSES_MARGIN", "METHOD_NOT_MEASURED"]),
-        ),
-        # One code for one cause, when both methods have no result.
-        (
-            MethodView("not_measured", None, "result_not_supplied", None),
-            MethodView("not_measured", None, "result_not_supplied", None),
-            ("undetermined", ["METHOD_NOT_MEASURED"]),
+            MethodView("recorded", "not_measured", "primary_unavailable", None),
+            _bounds(-0.2, 0.2),
+            ("undetermined", ["METHOD_NOT_MEASURED", "MISSINGNESS_CAN_FLIP"]),
         ),
     ),
 )
 def test_compare_versions_rule(
     paired: MethodView, bounds: MethodView | None, expected: tuple[str, list[str]]
 ) -> None:
-    assert compare_versions_finding(MARGIN, paired, bounds) == expected
+    finding, codes, interval = compare_versions_finding(MARGIN, paired, bounds, exact_upper)
+    assert (finding, codes) == expected
+    usable = bounds is not None and bounds.result_state == "bounded"
+    assert (interval is not None) == (usable and paired.result_state == "measured")
 
 
 def test_compare_versions_without_margin_registers_no_criterion() -> None:
-    assert compare_versions_finding(None, _paired(-1, -1), _bounds(-1, -1)) == (
+    assert compare_versions_finding(None, _paired(12, 0, 12), _bounds(-1, -1), exact_upper) == (
         "no_criterion",
         ["NO_HARM_CRITERION"],
+        None,
     )
 
 
@@ -124,6 +122,8 @@ def test_compare_versions_without_margin_registers_no_criterion() -> None:
             _rare(1, 2, reason="unavailable_opportunities"),
             ("harm_established", ["HARM_VIOLATIONS_ABOVE_LIMIT"]),
         ),
+        (_rare(3, 3, arm="baseline"), ("undetermined", ["VIOLATION_ARM_NOT_CANDIDATE"])),
+        (_rare(0, 0, arm="baseline"), ("undetermined", ["VIOLATION_ARM_NOT_CANDIDATE"])),
         (None, ("undetermined", ["METHOD_NOT_MEASURED"])),
     ),
 )

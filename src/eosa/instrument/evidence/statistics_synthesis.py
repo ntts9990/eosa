@@ -16,6 +16,13 @@ from eosa_core.canonical import content_digest
 
 from eosa.instrument.evidence.common_paired import MC_REPORT_SCHEMA, monte_carlo_resolution
 from eosa.instrument.evidence.multiplicity import holm_adjust
+from eosa.instrument.evidence.paired_decision import (
+    DECISION_ERROR,
+    DECISION_LEVEL,
+    ExactUpper,
+    PairedUnit,
+    decide_paired_difference,
+)
 from eosa.instrument.evidence.statistics_cost import ARMS, ENDPOINTS, LIMIT
 from eosa.instrument.evidence.statistics_cost import RULE as COST_RULE
 from eosa.instrument.evidence.statistics_selection import (
@@ -95,13 +102,21 @@ REJECT_REASONS: Final = (
 REVIEW_REASONS: Final = (
     "NO_METHOD_SELECTED",
     "PRECONDITION_FAILED",
+    "VIOLATION_ARM_NOT_CANDIDATE",
+    "GROUP_OUTCOMES_NOT_RECORDED",
     "METHOD_NOT_MEASURED",
+    "INSUFFICIENT_INDEPENDENT_UNITS",
+    "INTERVAL_LEVEL_BELOW_DECISION_LEVEL",
     "INTERVAL_CROSSES_MARGIN",
     "MISSINGNESS_CAN_FLIP",
     "MULTIVERSE_UNSTABLE",
     "NO_HARM_CRITERION",
     "HUMAN_DECISION_REQUIRED",
 )
+# The harm criteria describe the candidate. Counts from another arm cannot meet or clear them.
+DECISION_ARM: Final = "candidate"
+# The percentile bootstrap interval describes the sample. No finding reads it.
+BOOTSTRAP_COVERAGE: Final = "not_established_for_small_samples"
 PRIMARY_CHOICE: Final = "primary"
 HOLM_METHOD: Final = "holm_step_down"
 LEDGER_LIMITATIONS: Final = (
@@ -456,6 +471,26 @@ def _results_by_rule(
     return by_rule
 
 
+def _check_paired_counts(paired: Mapping[str, object], bounds: Mapping[str, object]) -> None:
+    """Require the paired transitions and the missingness numerators to agree.
+
+    A decision reads the transitions. Each unavailable slot moves one numerator by one case.
+    """
+    inner, limits = _mapping(paired["result"]), _mapping(bounds["bounds"])
+    counts, transitions = _mapping(inner["counts"]), _mapping(inner["transitions"])
+    planned, complete = _int(counts["planned_cases"]), _int(counts["complete_cases"])
+    net = _int(transitions["fail_pass"]) - _int(transitions["pass_fail"])
+    lower, upper = _int(limits["lower_numerator"]), _int(limits["upper_numerator"])
+    if (
+        sum(map(_int, transitions.values())) != complete
+        or (inner["state"] == "measured" and complete != planned)
+        or _int(limits["denominator"]) != planned
+        or upper - lower != _int(_mapping(bounds["counts"])["unavailable_slots"])
+        or not lower <= net <= upper
+    ):
+        raise StatisticsLedgerError("PAIRED_COUNTS_MISMATCH", binding=True)
+
+
 def _check_bindings(by_rule: Mapping[str, SuppliedResult], declaration: Declaration) -> set[str]:
     """Require one paired input identity, one stage and split, and the declared counts.
 
@@ -485,6 +520,8 @@ def _check_bindings(by_rule: Mapping[str, SuppliedResult], declaration: Declarat
         )
         if not counts_hold:
             raise StatisticsLedgerError("DECLARATION_COUNTS_MISMATCH", binding=True)
+    if PAIRED_RULE in by_rule and BOUNDS_RULE in by_rule:
+        _check_paired_counts(by_rule[PAIRED_RULE].document, by_rule[BOUNDS_RULE].document)
     return identities
 
 
@@ -692,13 +729,15 @@ def _stratum_summary(
                 "candidate": _mapping(arms["candidate"])["estimate"],
             })
         return cast(str, result["state"]), result["reason"], {"strata": values}
-    counts = _mapping(result["counts"])
+    counts, policy = _mapping(result["counts"]), _mapping(result["policy"])
     return (
         cast(str, result["state"]),
         result["reason"],
         {
             **dict(counts),
-            "stratum": _mapping(result["policy"])["stratum"],
+            "arm": policy["arm"],
+            "violation_value": policy["violation_value"],
+            "stratum": policy["stratum"],
             "case_rate": result["case_rate"],
             "cluster_prevalence": result["cluster_prevalence"],
         },
@@ -735,9 +774,13 @@ def _summary(rule_id: str, result: Mapping[str, object]) -> tuple[str, object, d
             {
                 "effect": inner["effect"],
                 "direction": inner["direction"],
+                "planned_cases": _mapping(inner["counts"])["planned_cases"],
+                "fail_pass_cases": _mapping(inner["transitions"])["fail_pass"],
+                "pass_fail_cases": _mapping(inner["transitions"])["pass_fail"],
                 "interval_low": None if interval is None else _mapping(interval)["low"],
                 "interval_high": None if interval is None else _mapping(interval)["high"],
                 "interval_level": None if interval is None else _mapping(interval)["level"],
+                "interval_coverage": None if interval is None else BOOTSTRAP_COVERAGE,
                 "p_value": None if test is None else _mapping(test)["p_value"],
             },
         )
@@ -771,11 +814,13 @@ def _summary(rule_id: str, result: Mapping[str, object]) -> tuple[str, object, d
             None,
             {"lower": bounds["lower"], "upper": bounds["upper"]},
         )
-    counts = _mapping(result["counts"])
+    counts, policy = _mapping(result["counts"]), _mapping(result["policy"])
     return (
         cast(str, result["state"]),
         result["reason"],
         {
+            "arm": policy["arm"],
+            "violation_value": policy["violation_value"],
             "observed_violations": counts["observed_violations"],
             "worst_case_violations": counts["worst_case_violations"],
             "planned_opportunities": counts["planned_opportunities"],
@@ -804,51 +849,78 @@ def _unusable(method: MethodView | None) -> str | None:
     return None
 
 
-def _paired_harm(margin: float, paired: MethodView | None) -> tuple[bool, list[str]]:
+def _unmeasured(paired: MethodView | None) -> str | None:
     problem = _unusable(paired)
-    if problem is not None:
-        return False, [problem]
-    if paired is None or paired.result_state != "measured" or paired.values is None:
-        return False, ["METHOD_NOT_MEASURED"]
-    low = _number(paired.values["interval_low"])
-    high = _number(paired.values["interval_high"])
-    if high < -margin:
-        return True, []
-    return False, ["INTERVAL_CROSSES_MARGIN"] if low < -margin else []
+    if problem is None and paired is not None and paired.result_state != "measured":
+        return "METHOD_NOT_MEASURED"
+    return problem
 
 
 def compare_versions_finding(
-    margin: float | None, paired: MethodView | None, bounds: MethodView | None
-) -> tuple[str, list[str]]:
-    """Harm needs the paired interval and the best missing case below -margin.
+    margin: float | None,
+    paired: MethodView | None,
+    bounds: MethodView | None,
+    exact_upper: ExactUpper,
+) -> tuple[str, list[str], dict[str, object] | None]:
+    """Decide the recorded paired counts against -margin at the fixed error rate.
 
-    Both methods are needed. Without usable bounds, a complete-case result can
-    neither establish harm nor show that missing outcomes cannot flip it.
+    Both methods are needed. An incomplete cohort gives no finding: its paired result
+    states the missing outcomes in place of any assumption that was left unasserted.
     """
     if margin is None:
-        return "no_criterion", ["NO_HARM_CRITERION"]
-    harm, codes = _paired_harm(margin, paired)
-    bounds_problem = _unusable(bounds)
-    if bounds_problem is not None or bounds is None or bounds.values is None:
-        problem = bounds_problem or "METHOD_NOT_MEASURED"
-        if problem not in codes:
-            codes.append(problem)
-        harm = False
-    else:
-        lower = _number(bounds.values["lower"])
-        upper = _number(bounds.values["upper"])
-        if (harm and upper >= -margin) or (not harm and lower < -margin <= upper):
-            codes.append("MISSINGNESS_CAN_FLIP")
-            harm = False
-    if harm:
-        return "harm_established", ["HARM_PAIRED_DIFFERENCE_BELOW_MARGIN"]
-    return ("undetermined" if codes else "no_harm_found"), codes
+        return "no_criterion", ["NO_HARM_CRITERION"], None
+    problems = (_unmeasured(paired), _unusable(bounds))
+    codes = [code for code in dict.fromkeys(problems) if code is not None]
+    if (
+        codes
+        and bounds is not None
+        and bounds.values is not None
+        and _number(bounds.values["lower"]) < -margin <= _number(bounds.values["upper"])
+    ):
+        codes.append("MISSINGNESS_CAN_FLIP")
+    if codes or paired is None or paired.values is None:
+        return "undetermined", codes or ["METHOD_NOT_MEASURED"], None
+    improved, regressed, planned = (
+        _int(paired.values[name])
+        for name in ("fail_pass_cases", "pass_fail_cases", "planned_cases")
+    )
+    # The rule for this method is selected only when the declaration states independent
+    # cases, and a measured result has the assertion too. So each case is one unit.
+    changes = [1] * improved + [-1] * regressed + [0] * (planned - improved - regressed)
+    decision = decide_paired_difference(
+        [PairedUnit(1, change, change) for change in changes],
+        independence_declared=True,
+        threshold=-margin,
+        error_per_direction=DECISION_ERROR,
+        exact_upper=exact_upper,
+    )
+    interval: dict[str, object] = {
+        "method": decision.method,
+        "level": DECISION_LEVEL,
+        "low": decision.lower,
+        "high": decision.upper,
+        "independent_units": decision.independent_units,
+        "minimum_units_no_harm": decision.minimum_units_at_or_above,
+        "minimum_units_harm": decision.minimum_units_below,
+    }
+    if decision.state == "below":
+        return "harm_established", ["HARM_PAIRED_DIFFERENCE_BELOW_MARGIN"], interval
+    if decision.state == "at_or_above":
+        return "no_harm_found", [], interval
+    few = decision.reason == "too_few_independent_units"
+    return (
+        "undetermined",
+        ["INSUFFICIENT_INDEPENDENT_UNITS" if few else "INTERVAL_CROSSES_MARGIN"],
+        interval,
+    )
 
 
 def violation_rate_finding(limit: int | None, rare: MethodView | None) -> tuple[str, list[str]]:
-    """Missing outcomes only add violations, so an observed excess is robust harm."""
+    """Missing outcomes only add violations, so an observed candidate excess is robust harm."""
     if limit is None:
         return "no_criterion", ["NO_HARM_CRITERION"]
+    if rare is not None and rare.values is not None and rare.values["arm"] != DECISION_ARM:
+        return "undetermined", ["VIOLATION_ARM_NOT_CANDIDATE"]
     problem = _unusable(rare)
     if problem is not None or rare is None or rare.values is None:
         return "undetermined", [problem or "METHOD_NOT_MEASURED"]
@@ -872,40 +944,57 @@ def _rate_finding(
     grouped = methods.get(STRATUM_RATE_RULE)
     if grouped is None or grouped.ledger_state == "refused":
         return violation_rate_finding(limit, methods.get(RARE_RULE))
+    finding, codes = violation_rate_finding(limit, grouped)
     if limit is not None and grouped.values is not None and grouped.values["stratum"] is not None:
-        return "undetermined", ["PRECONDITION_FAILED"]
-    return violation_rate_finding(limit, grouped)
+        # One stratum cannot answer for the planned cohort, whichever arm it counts.
+        other_arm = [code for code in codes if code == "VIOLATION_ARM_NOT_CANDIDATE"]
+        return "undetermined", ["PRECONDITION_FAILED", *other_arm]
+    return finding, codes
 
 
 def _goal_finding(
-    name: str, state: object, policy: SynthesisPolicy | None, methods: Mapping[str, MethodView]
-) -> tuple[str | None, str, list[str]]:
+    goal: Mapping[str, object],
+    policy: SynthesisPolicy | None,
+    methods: Mapping[str, MethodView],
+    exact_upper: ExactUpper,
+) -> dict[str, object]:
+    """Return one goal row. A binary goal also gives the interval that decided it."""
+    name, state = cast(str, goal["goal"]), goal["state"]
     if COST_RULE in methods:
         cost = None if policy is None else policy.cost_time
-        return _cost_finding(state, methods[COST_RULE], cost)
+        criterion, finding, codes = _cost_finding(state, methods[COST_RULE], cost)
+        return {"goal": name, "criterion": criterion, "finding": finding, "codes": codes}
     margin = None if policy is None else policy.harm_margin
     limit = None if policy is None else policy.max_violations
-    criterion: str | None = None
+    interval: dict[str, object] | None = None
+    criterion = None
     if name == "compare_versions" and margin is not None:
         criterion = "harm_margin"
     elif name == "violation_rate" and limit is not None:
         criterion = "max_violations"
+    grouped = methods.get(CLUSTER_RULE)
     if state == "no_method_selected":
-        return criterion, "no_method_selected", ["NO_METHOD_SELECTED"]
-    if name == "compare_versions" and CLUSTER_RULE in methods and margin is not None:
-        if methods[CLUSTER_RULE].ledger_state != "refused":
-            # The grouped percentile interval has no established calibration for this design.
-            return criterion, "undetermined", ["PRECONDITION_FAILED"]
-    if name == "compare_versions":
-        finding, codes = compare_versions_finding(
-            margin, methods.get(PAIRED_RULE), methods.get(BOUNDS_RULE)
-        )
+        finding, codes = "no_method_selected", ["NO_METHOD_SELECTED"]
+    elif name == "compare_versions":
+        if margin is not None and grouped is not None and grouped.ledger_state != "refused":
+            # A decision needs the net change of each group. The grouped result records only
+            # their total, and its percentile interval has no established coverage.
+            problem = _unmeasured(grouped)
+            finding = "undetermined"
+            codes = [*([problem] if problem else []), "GROUP_OUTCOMES_NOT_RECORDED"]
+        else:
+            finding, codes, interval = compare_versions_finding(
+                margin, methods.get(PAIRED_RULE), methods.get(BOUNDS_RULE), exact_upper
+            )
     elif name == "violation_rate":
         finding, codes = _rate_finding(limit, methods)
     else:
         # A reliability result describes the measurement. No harm criterion exists for it.
         finding, codes = "no_criterion", ["NO_HARM_CRITERION"]
-    return criterion, finding, codes
+    return {
+        "goal": name, "criterion": criterion, "finding": finding, "codes": codes,
+        "decision_interval": interval,
+    }
 
 
 def _cost_finding(
@@ -936,12 +1025,17 @@ def _cost_finding(
 
 
 def _compare_cost_limits(limits: Sequence[tuple[int | None, object]]) -> tuple[str, list[str]]:
+    # One interval above its cap is harm, so the registered caps share the error.
+    caps = sum(limit is not None for limit, _ in limits)
+    required = 1 - 2 * DECISION_ERROR / max(caps, 1)
     unresolved: list[str] = []
     for limit, interval in limits:
         if limit is None:
             continue
         if interval is None:
             unresolved.append("METHOD_NOT_MEASURED")
+        elif _number(_mapping(interval)["coverage"]) < required:
+            unresolved.append("INTERVAL_LEVEL_BELOW_DECISION_LEVEL")
         elif _number(_mapping(interval)["low"]) > limit:
             return "harm_established", ["HARM_COST_TIME_ABOVE_LIMIT"]
         elif _number(_mapping(interval)["high"]) > limit:
@@ -957,7 +1051,9 @@ def _cost_summary(result: Mapping[str, object]) -> tuple[str, object, dict[str, 
     }
 
 
-def _choice_view(ledger: Mapping[str, object], policy: SynthesisPolicy | None) -> ChoiceView:
+def _choice_view(
+    ledger: Mapping[str, object], policy: SynthesisPolicy | None, exact_upper: ExactUpper
+) -> ChoiceView:
     """Apply the fixed goal rules to one checked ledger."""
     selection = _mapping(ledger["selection"])
     methods: dict[str, MethodView] = {}
@@ -994,14 +1090,10 @@ def _choice_view(ledger: Mapping[str, object], policy: SynthesisPolicy | None) -
     ]
     for item in refused:
         methods[cast(str, item["rule"])] = MethodView("refused", None, None, None)
-    goal_reports: list[dict[str, object]] = []
-    for raw_goal in _sequence(selection["goals"]):
-        goal = _mapping(raw_goal)
-        name = cast(str, goal["goal"])
-        criterion, finding, codes = _goal_finding(name, goal["state"], policy, methods)
-        goal_reports.append(
-            {"goal": name, "criterion": criterion, "finding": finding, "codes": codes}
-        )
+    goal_reports = [
+        _goal_finding(_mapping(goal), policy, methods, exact_upper)
+        for goal in _sequence(selection["goals"])
+    ]
     return ChoiceView(goal_reports, method_reports, refused)
 
 
@@ -1018,14 +1110,7 @@ def _combined_goals(views: Sequence[ChoiceView], primary: int) -> list[dict[str,
             finding = "undetermined"
             codes = [code for code in codes if code not in REJECT_REASONS]
             codes.append("MULTIVERSE_UNSTABLE")
-        combined.append(
-            {
-                "goal": goal["goal"],
-                "criterion": goal["criterion"],
-                "finding": finding,
-                "codes": codes,
-            }
-        )
+        combined.append({**goal, "finding": finding, "codes": codes})
     return combined
 
 
@@ -1110,7 +1195,9 @@ def _policy_report(policy: SynthesisPolicy | None) -> dict[str, object] | None:
 
 
 def synthesize_choices(
-    ledgers: Sequence[tuple[Mapping[str, object], str]], policy: SynthesisPolicy | None
+    ledgers: Sequence[tuple[Mapping[str, object], str]],
+    policy: SynthesisPolicy | None,
+    exact_upper: ExactUpper,
 ) -> dict[str, object]:
     """Apply the fixed conclusion rules to checked ledgers, one for each declared choice.
 
@@ -1124,7 +1211,7 @@ def synthesize_choices(
     cost_ledger = ledger_schema == COST_LEDGER_SCHEMA
     if policy is not None and (policy.cost_time is not None) != cost_ledger:
         raise StatisticsLedgerError("SYNTHESIS_POLICY_LEDGER_MISMATCH", binding=True)
-    views = [_choice_view(ledger, policy) for ledger, _ in ledgers]
+    views = [_choice_view(ledger, policy, exact_upper) for ledger, _ in ledgers]
     primary = choices.index(primary_choice)
     primary_ledger, primary_identity = ledgers[primary]
     goal_reports = _combined_goals(views, primary) if len(views) > 1 else views[primary].goals
@@ -1181,7 +1268,10 @@ def synthesize_choices(
 
 
 def synthesize(
-    ledger: Mapping[str, object], ledger_identity: str, policy: SynthesisPolicy | None
+    ledger: Mapping[str, object],
+    ledger_identity: str,
+    policy: SynthesisPolicy | None,
+    exact_upper: ExactUpper,
 ) -> dict[str, object]:
     """Apply the fixed conclusion rules to one checked ledger."""
-    return synthesize_choices([(ledger, ledger_identity)], policy)
+    return synthesize_choices([(ledger, ledger_identity)], policy, exact_upper)
