@@ -214,21 +214,24 @@ eosa는 이 질문에 답할 수 있습니다. 후보가 기준보다 허용한 
 | --- | --- | --- |
 | `harm_established` | 후보가 허용한 값을 넘어 나빠졌다는 근거가 있습니다. | `reject` |
 | `no_harm_found` | 손실이 허용한 값을 넘지 않는다는 근거가 있습니다. 후보가 더 좋다는 뜻은 아닙니다. | `needs_human_review` |
-| `undetermined` | 근거로 판단할 수 없습니다. 나빠졌다는 근거도, 나빠지지 않았다는 근거도 아닙니다. | `needs_human_review` |
+| `undetermined` | 후보가 허용한 값을 넘어 나빠졌는지 이 근거로는 정해지지 않습니다. | `needs_human_review` |
 
 어떤 결론도 변경을 승인하지 않습니다. 결정은 사람이 합니다.
 
 **서로 독립인 사례가 충분히 필요합니다.** 한 사례를 여러 번 실행해도 사례 수는 늘지 않습니다. 두
 버전에서 결과가 바뀐 사례가 하나도 없을 때, `no_harm_found`에는 허용값 0.05에서 86개, 0.1에서
-42개, 0.2에서 20개의 사례가 필요합니다. 나빠진 사례가 있으면 그만큼 더 필요합니다. 이때 사례가 모자라면
-판단은 `undetermined`입니다.
+42개, 0.2에서 20개의 사례가 필요합니다. 바뀐 사례가 하나도 없을 때 사례가 이보다 적으면 판단은
+`undetermined`입니다. 나빠진 사례가 하나라도 있으면 더 많이 필요합니다. 한 사례가 통과에서
+실패로 바뀌고 실패에서 통과로 바뀐 사례가 없으면, `no_harm_found`에는 허용값 0.05에서 126개, 0.1에서
+62개의 사례가 필요합니다.
 
 **결과가 하나만 빠져도 판단이 나오지 않습니다.** 다른 사례가 나빠졌더라도 `undetermined`입니다.
 서로 의존하는 사례 묶음도 이 비교에서는 판단이 나오지 않습니다.
 
 `statistics-select`로 시작하세요. 이 명령은 데이터의 모양을 읽고 실행할 명령을 알려 줍니다. 결과는
 읽지 않습니다. 아래 예제는 [개발 체크아웃](#개발-체크아웃)의 루트에서 실행하세요. 그곳에서는 각 `eosa`
-명령 앞에 `uv run --frozen --no-sync`를 붙이세요. 예제 파일은 합성 자료입니다.
+명령 앞에 `uv run --frozen --no-sync`를 붙이세요. `statistics-select`와 `statistics-ledger`
+명령, `--make-policy` 옵션은 eosa 0.0.6에서 새로 생겼습니다. 예제 파일은 합성 자료입니다.
 
 ```sh
 work=$(mktemp -d)
@@ -261,13 +264,18 @@ eosa statistics-ledger --ledger "$work/ledger.json" \
   --policy "$work/harm-policy.json" --view summary
 ```
 
-이 예제에는 사례가 여섯 개뿐입니다. 그래서 판단은 `undetermined`이고 코드는
-`INSUFFICIENT_INDEPENDENT_UNITS`입니다.
+이 예제에서는 여섯 사례 중 둘이 실패에서 통과로 바뀌고 넷은 그대로입니다. 이 결과로는 허용한 값을
+넘어 나빠졌는지 정해지지 않습니다. 그래서 판단은 `undetermined`이고 코드는
+`INSUFFICIENT_INDEPENDENT_UNITS`입니다. 마지막 명령의 출력은 이렇게 시작합니다.
 
 ```text
 Synthesis: needs_human_review
 compare_versions: evidence leaves the finding undetermined (harm_margin)
 ```
+
+기본 옵션을 쓰면 `--make-policy`는 사례가 100개를 넘을 때 `COMPUTATION_LIMIT_EXCEEDED`로 멈춥니다.
+사례가 더 많으면 그 명령에 `--replicates 200 --sign-iterations 200`처럼 더 작은 값을 주세요. 이 두 옵션은
+판단을 바꾸지 않습니다.
 
 `--independent-units`, `--sign-flip-invariance`, `--fixed-sample`,
 `--pre-outcome-uniform-sampling` 옵션은 데이터에 대한 사용자의 선언입니다. eosa는 이 선언을 확인할

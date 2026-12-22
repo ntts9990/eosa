@@ -1963,7 +1963,7 @@ Node.js 24.x, or 26.15.1 or later on 26.x). Goppi 0.0.2 and later include the
 exporter (`run export-paired`) and the portable verifier (`run verify-paired`);
 the earlier npm `0.0.1` does not.
 Goppi owns the run and native verifier; eosa owns consumer interpretation.
-They are two packages of one product, and you can install only one of them.
+They are two packages of one product, and you can install either one without the other.
 The same eosa installation can inspect other supported producers. For an
 eligible terminal native paired run with stored lifecycle `completed` or
 `stopped`, Goppi's documented

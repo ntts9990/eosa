@@ -221,14 +221,16 @@ The answer has a finding and a conclusion. For this comparison, the findings are
 | --- | --- | --- |
 | `harm_established` | The evidence shows that the candidate is worse by more than the margin. | `reject` |
 | `no_harm_found` | The evidence shows that the loss is not more than the margin. This does not mean that the candidate is better. | `needs_human_review` |
-| `undetermined` | The evidence cannot decide. This is not evidence for or against harm. | `needs_human_review` |
+| `undetermined` | The evidence does not decide if the candidate is worse by more than the margin. | `needs_human_review` |
 
 No conclusion approves a change. A person decides.
 
 **You need enough independent cases.** Repeated runs of one case are not more cases.
 If no case changes between the two versions, `no_harm_found` needs 86 cases for a
-margin of 0.05, 42 cases for 0.1, and 20 cases for 0.2. Each case that becomes worse
-increases these numbers. In these conditions, fewer cases give `undetermined`.
+margin of 0.05, 42 cases for 0.1, and 20 cases for 0.2. If no case changes, fewer
+cases give `undetermined`. Each case that becomes worse increases these numbers. If one
+case changes from pass to fail and no case changes from fail to pass, `no_harm_found`
+needs 126 cases for a margin of 0.05 and 62 cases for 0.1.
 
 **One missing outcome is enough to prevent a finding.** The finding is then
 `undetermined`, also if the other cases became worse. Groups of dependent cases also
@@ -237,7 +239,8 @@ get no finding for this comparison.
 Start with `statistics-select`. It reads the shape of your data and names the commands
 to run. It reads no results. Run this example from the root of a
 [development checkout](#development-checkout). There, put `uv run --frozen --no-sync`
-before each `eosa` command. The files are synthetic:
+before each `eosa` command. The commands `statistics-select` and `statistics-ledger`
+and the option `--make-policy` are new in eosa 0.0.6. The files are synthetic:
 
 ```sh
 work=$(mktemp -d)
@@ -270,13 +273,18 @@ eosa statistics-ledger --ledger "$work/ledger.json" \
   --policy "$work/harm-policy.json" --view summary
 ```
 
-The example has only six cases, so the finding is `undetermined` with the code
-`INSUFFICIENT_INDEPENDENT_UNITS`:
+In this example, two of the six cases change from fail to pass and four do not change.
+This does not decide the question of the margin, so the finding is `undetermined` with
+the code `INSUFFICIENT_INDEPENDENT_UNITS`. The output of the last command starts with:
 
 ```text
 Synthesis: needs_human_review
 compare_versions: evidence leaves the finding undetermined (harm_margin)
 ```
+
+With the default options, `--make-policy` stops above 100 cases with
+`COMPUTATION_LIMIT_EXCEEDED`. For more cases, add smaller values to that command, such
+as `--replicates 200 --sign-iterations 200`. These two options do not change the finding.
 
 The options `--independent-units`, `--sign-flip-invariance`, `--fixed-sample`, and
 `--pre-outcome-uniform-sampling` are your statements about the data. eosa cannot check
