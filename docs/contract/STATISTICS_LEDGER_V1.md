@@ -279,7 +279,7 @@ A goal without a criterion decides nothing. If one goal has a met criterion and 
 For a multiverse, eosa uses the combined goal findings.
 
 `criteria_met` is not an approval. It says only that the registered criteria are met on this evidence.
-The first line of each text view shows the conclusion and one of these sentences:
+Each text view starts with the conclusion and one of these sentences. In the summary it is the first line. In the default view, it is the line before the JSON or before a run statement. In a report, it is the `Recorded conclusion` line:
 
 | `evidence_state` | Sentence |
 | --- | --- |
@@ -306,6 +306,8 @@ If the policy registers a criterion for a goal that the declaration does not hav
 If some goals have no criterion and others have one, the line ends with their number, for example `Goals without a registered criterion: 1 of 3.`
 
 A [run statement](STATISTICS_RUN_STATEMENT_V1.md) does not change `evidence_state`. `criteria_met` stays, also if the operator states that the changed code never ran. The text views show the statement directly after the conclusion.
+
+For `compare_versions` with a registered margin, the text views show the margin with the finding: `Registered margin: 10 percentage points. A loss up to this margin is not called harm.` So a reader sees a margin that permits a large loss.
 
 The schema has only `reject` and `needs_human_review` in the `conclusion` enum. A report with `approve` does not meet the contract.
 

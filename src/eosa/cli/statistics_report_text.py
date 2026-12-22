@@ -21,6 +21,7 @@ from eosa.cli.statistics_summary import (
     cost_criterion,
     decision_interval,
     limit_statement,
+    margin_statement,
     pair_cells,
     rate_upper_limits,
     stratum_scope,
@@ -142,6 +143,8 @@ def _finding(goal: Document, policy: Document, *, choices: bool) -> str:
         statement = table[DECIDED.index(code) // 2]
         if code in LIMIT_HEAD:
             statement = f"{LIMIT_HEAD[code]} {statement}"
+    if (margin := margin_statement(goal, policy.get("harm_margin"))) is not None:
+        statement = f"{statement} {margin}"
     reasons = _tokens(goal["codes"], CHOICES_REASON_TEXT if choices else REASON_TEXT)
     return f"{name}: {statement} ({code})" + (f" {reasons}." if reasons else "")
 

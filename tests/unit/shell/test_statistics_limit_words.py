@@ -858,6 +858,27 @@ def test_one_planned_case_is_visible_in_the_first_line(bench: Bench) -> None:
     assert views.shows("Met: violation_rate (not above the limit, 1 planned case).")
 
 
+@pytest.mark.parametrize("margin, shown, finding", (
+    (0, "0", "harm_established"), (0.125, "12.5", "undetermined"), (0.9, "90", "no_harm_found"),
+))
+def test_the_registered_margin_is_next_to_the_finding(
+    bench: Bench, margin: float, shown: str, finding: str
+) -> None:
+    """With a margin of 0.9, a clear loss is still no harm. The reader must see the margin."""
+    pairs: Sequence[Pair] = [(1, 0)] * 10 + [(1, 1)] * 10
+    views = _decide(bench, pairs, ("compare_versions",), margin=margin)
+    assert views.goal("compare_versions")["finding"] == finding
+    text = (
+        f"Registered margin: {shown} percentage points. "
+        "A loss up to this margin is not called harm."
+    )
+    assert views.shows(text)
+    row = next(line for line in views.texts[1].splitlines() if f"({finding})" in line)
+    assert text in row
+    views = _decide(bench, pairs, ("compare_versions",))
+    assert views.hides("Registered margin:")
+
+
 @pytest.mark.parametrize("arm", ("candidate", "baseline"))
 def test_a_cost_criterion_for_the_baseline_arm_is_never_met(bench: Bench, arm: str) -> None:
     """The two arms are far below the limit, so only the arm of the criterion differs."""

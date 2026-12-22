@@ -24,7 +24,7 @@ from eosa.cli.statistics_input import (
     validated_file,
 )
 from eosa.cli.statistics_run_statement_text import ledger_statement, synthesis_statements
-from eosa.cli.statistics_summary import configure_output, render_ledger
+from eosa.cli.statistics_summary import conclusion_statement, configure_output, render_ledger
 from eosa.instrument.evidence.case_repeat_reliability import (
     INPUT_SCHEMA as CASE_REPEAT_INPUT_SCHEMA,
 )
@@ -334,9 +334,9 @@ def _output_schema(args: argparse.Namespace) -> OutputSchemas:
 
 
 def _human(report: dict[str, object]) -> str:
-    """Put the operator statement before the sorted JSON, which starts with the conclusion."""
+    """Put the conclusion and the operator statement before the sorted JSON."""
     if "conclusion" in report:
-        stated = synthesis_statements(report)
+        stated = [f"Synthesis: {conclusion_statement(report)}", *synthesis_statements(report)]
     elif "entries" in report:
         stated = ledger_statement(report)
     else:

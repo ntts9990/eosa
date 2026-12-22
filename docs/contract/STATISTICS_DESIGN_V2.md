@@ -19,8 +19,9 @@ The `state` is `rule_only`, not `available`, because the synthesis gives no find
 - `group_sizes_assumed_as_equal_as_possible`: the declaration gives the number of
   cases and groups, but not the size of each group. The calculation uses sizes that
   differ by one case at most. If a real group is larger than `largest_unit_cases`,
-  the limit can be larger and a margin needs more groups. A single group, or groups of one case, need no assumption. `minimum_unchanged_units` keeps the same ratio between the
-  largest and the mean size.
+  the limit can be larger and a margin needs more groups. A single group, or groups
+  of one case, need no assumption. `minimum_unchanged_units` keeps the same ratio
+  between the largest and the mean size.
 - `grouped_result_gives_no_finding`: the numbers show what the decision rule can give
   for groups. The synthesis does not apply the rule to a grouped result, because the
   result does not record the change of each group.

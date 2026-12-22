@@ -325,6 +325,7 @@ the code `INSUFFICIENT_INDEPENDENT_UNITS`. The output of the last command starts
 ```text
 Synthesis: needs_human_review. The evidence does not decide at least one registered criterion.
 compare_versions: evidence leaves the finding undetermined (harm_margin)
+  Registered margin: 10 percentage points. A loss up to this margin is not called harm.
 ```
 
 eosa cannot see if you followed your plan or how often the changed code ran. You can

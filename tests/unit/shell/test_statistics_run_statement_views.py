@@ -268,7 +268,9 @@ def test_the_default_view_shows_the_statement_before_the_json(bench: Bench) -> N
         head, body = default.split("\n{\n", 1)
         assert json.loads("{" + body) == json.loads(encoded)
         assert '"conclusion"' in body.splitlines()[0]
-        shown = [] if values is None else summary.splitlines()[1:6]
+        # The conclusion comes first, then the statement, as in the summary.
+        shown = summary.splitlines()[:1 if values is None else 6]
+        assert shown[0].startswith(f"Synthesis: needs_human_review. {MET} Met: compare_versions")
         assert head.splitlines()[1:] == shown
         assert (f"  Changed code executions: 0 of 28. {DID_NOT_RUN_TEXT}" in shown) == (
             values is not None

@@ -426,6 +426,17 @@ def rate_upper_limits(values: Mapping[str, object], shown: Callable[[object], st
     )
 
 
+def margin_statement(goal: Mapping[str, object], margin: object) -> str | None:
+    """Show the registered margin, because a large one permits a large loss without a harm."""
+    if goal["criterion"] != "harm_margin":
+        return None
+    shown = f"{cast(float, margin) * 100:.10g}"
+    return (
+        f"Registered margin: {shown} percentage points. "
+        "A loss up to this margin is not called harm."
+    )
+
+
 def decision_interval(goal: Mapping[str, object], margin: object) -> str | None:
     """Describe the interval that decided a paired goal, when one exists."""
     if goal.get("decision_interval") is None:
@@ -575,9 +586,9 @@ def _render_synthesis(report: dict[str, object]) -> str:
         finding = FINDING_TEXT[cast(str, goal["finding"])]
         criterion = "" if goal["criterion"] is None else f" ({goal['criterion']})"
         lines.append(f"{goal['goal']}: {finding}{criterion}")
-        interval = decision_interval(goal, _object(report["policy"] or {}).get("harm_margin"))
+        margin = _object(report["policy"] or {}).get("harm_margin")
         counts = limit_statement(goal, choices=report["multiverse"] is not None)
-        for detail in (interval, counts):
+        for detail in (margin_statement(goal, margin), decision_interval(goal, margin), counts):
             if detail is not None:
                 lines.append(f"  {detail}")
     lines.extend(f"  {line}" for line in cost_criterion(report))

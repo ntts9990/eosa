@@ -319,6 +319,7 @@ Before the run, compare_versions (information only):
 ```text
 Synthesis: needs_human_review. The evidence does not decide at least one registered criterion.
 compare_versions: evidence leaves the finding undetermined (harm_margin)
+  Registered margin: 10 percentage points. A loss up to this margin is not called harm.
 ```
 
 계획을 지켰는지, 바뀐 코드가 몇 번 실행됐는지는 eosa가 볼 수 없습니다. 두 가지를 파일에 적어 원장을

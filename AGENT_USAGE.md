@@ -1825,6 +1825,7 @@ The summary starts with these lines:
 ```text
 Synthesis: reject. At least one registered criterion is not met. Failed: violation_rate (above the limit).
 compare_versions: evidence leaves the finding undetermined (harm_margin)
+  Registered margin: 10 percentage points. A loss up to this margin is not called harm.
 violation_rate: above the limit (max_violations)
   Limit exceeded. Candidate: 4. Baseline: not in the ledger. Registered limit: 2. Planned cases: 6. Counted outcome value: 0. This is a limit on the count, not evidence about the rate. eosa does not test the difference of the two counts.
 ```

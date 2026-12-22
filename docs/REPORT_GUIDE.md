@@ -58,6 +58,9 @@
 한도를 넘은 것이 첫 줄에서 다른 말로 보인다. 두 판 비교는
 `Failed: compare_versions (harm found under the registered criterion).`이고, 한도는
 `Failed: violation_rate (above the limit).`이다.
+두 판 비교에 허용값을 등록했으면 1절의 그 목표 줄에
+`Registered margin: 10 percentage points. A loss up to this margin is not called harm.`처럼 허용값을
+쓴다. 허용값이 크면 많이 나빠져도 해롭다고 하지 않으므로, 이 수를 함께 읽는다.
 `criteria_met`일 때는 같은 줄에 지킨 목표와 계획 사례 수를 쓴다. 비용·시간 한도에는 계획
 실행 수를 쓴다. 사례가 하나뿐이면
 `Met: violation_rate (not above the limit, 1 planned case).`이다.

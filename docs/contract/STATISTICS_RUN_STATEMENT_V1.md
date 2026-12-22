@@ -87,7 +87,7 @@ The codes are not in the `reasons` of the conclusion. eosa adds the rows after t
 So the finding, `conclusion`, `reasons`, `evidence_state`, and exit code are the same with each statement and without one.
 This is also true if the changed code did not run: a synthesis can have `criteria_met` and `CHANGED_CODE_DID_NOT_RUN` together. The reader must read both.
 
-The summary shows the statement directly after the first line. The default view shows it before the JSON. This is the output for the example file `fixtures/examples/statistics/run-statement.json`:
+The summary shows the statement directly after the first line. The default view shows it after the conclusion and before the JSON. This is the output for the example file `fixtures/examples/statistics/run-statement.json`:
 
 ```text
 Synthesis: needs_human_review. The evidence does not decide at least one registered criterion.
