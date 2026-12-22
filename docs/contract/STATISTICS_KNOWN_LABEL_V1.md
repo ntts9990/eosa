@@ -20,12 +20,15 @@ cohort. The case violation rate and the prevalence of clusters with one or
 more violations each retain their own counts and intervals. The independent-case
 upper endpoint for a grouped population is a reference calculation under
 case independence. The independent-cluster endpoint estimates the prevalence
-of any violation across clusters. Both exact endpoints use binomial sampling
-models with a common event probability for their declared units. Independence
-alone does not give a common probability. Clusters that differ in size or
-content can have different probabilities of any violation. Both results record
-this premise as
-`exact_endpoints_assume_common_event_probability_across_planned_units`.
+of any violation across clusters. Both exact endpoints need independent units.
+Their target is the average event probability over the planned units, so the
+units can have different probabilities. The binomial model is exact when all
+units have one probability. For a confidence of at least 0.75, different
+probabilities can raise the one-sided error `a = 1 - confidence` only when
+almost every unit is nearly certain to have the event, and it then stays below
+`-ln(1 - a)`: 0.0513 for a = 0.05. The endpoint does not describe a single
+unit or units outside the plan. Both results record this limit as
+`exact_endpoints_require_independent_units_and_target_their_mean_event_probability`.
 The cluster population is the set of planned clusters with at least one case
 in the selected stratum. Missing as a violation is a sensitivity calculation.
 
@@ -41,8 +44,20 @@ Use a v2 declaration with planned stratum counts when recording a selected
 stratum result in `statistics-ledger`. A known-label selection requires both
 known strata. The declared `unavailable_slots` must match the unavailable
 slots of both arms in the two known strata. Slots beyond that count must fit
-in the cases of other declared strata. Otherwise the ledger refuses the result
-with `DECLARATION_COUNTS_MISMATCH`. Results that describe the same paired
+in the cases of other declared strata. A stratum-rate result in the same ledger
+adds the missing slots of its arm in the cases that the known-label result did
+not measure. A stratum that both results measure counts once. The declared
+`complete_cases` must agree with the unavailable counts of each stratum and
+cluster. Otherwise the ledger refuses the declaration with
+`DECLARATION_COUNTS_MISMATCH`.
+
+These results do not always decide `complete_cases`. When both arms have
+missing slots in one cluster of a stratum, the counts do not show whether the
+slots belong to the same case. The ledger then accepts each value from the
+larger count to the smaller of the sum and the planned cases as the number of
+incomplete cases. A stratum-rate result measures one arm only, and neither
+result shows missing slots in a stratum that it did not measure. Use
+`statistics-bounds` on the same input when you need the exact count. Results that describe the same paired
 input also bind to the same groups file when they use one. Synthesis preserves
 the stratum-specific rates and label counts for human review. A violation
 finding needs the whole planned cohort of the candidate arm. Another arm gives

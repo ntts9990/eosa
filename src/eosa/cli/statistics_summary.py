@@ -187,7 +187,8 @@ def render_rare(report: dict[str, object]) -> str:
         premise = (
             ""
             if cluster_block["exact_upper"] is None
-            else "It assumes the same event probability in each planned cluster. "
+            else "It needs independent clusters and bounds the average probability of a violation "
+            "over the planned clusters. "
         )
         return (
             f"Violation arm: {_object(report['policy'])['arm']}. "

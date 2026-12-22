@@ -20,7 +20,9 @@ from eosa.instrument.evidence.statistics_synthesis import (
     build_ledger,
 )
 
-EXACT_PREMISE = "exact_endpoints_assume_common_event_probability_across_planned_units"
+EXACT_PREMISE = (
+    "exact_endpoints_require_independent_units_and_target_their_mean_event_probability"
+)
 
 
 def _write(path: Path, document: object) -> str:
@@ -226,7 +228,10 @@ def test_case_rate_and_cluster_prevalence_are_separate_targets(
     assert main(["statistics-rare", *argv]) == 0
     human = capsys.readouterr().out
     assert "across 2 planned clusters" in human
-    assert "assumes the same event probability in each planned cluster" in human
+    assert (
+        "It needs independent clusters and bounds the average probability of a violation "
+        "over the planned clusters."
+    ) in human
     assert result["case_rate"]["estimate"] == pytest.approx(1 / 3)
     assert result["cluster_prevalence"]["estimate"] == pytest.approx(1 / 2)
 
@@ -327,3 +332,105 @@ def test_known_label_missingness_allows_only_slots_outside_both_strata(
     else:
         with pytest.raises(StatisticsLedgerError, match="DECLARATION_COUNTS_MISMATCH"):
             build_ledger(*arguments)
+
+
+type Slot = tuple[str, str]
+
+
+def _four_case_results(
+    root: Path, capsys: pytest.CaptureFixture[str], missing: set[Slot], stratum: str | None
+) -> list[SuppliedResult]:
+    """Measure two known strata with the judge, and one candidate rate for `stratum`."""
+    document = paired_document()
+    cases = cast(list[dict[str, Any]], document["cases"])
+    cases.append(cases[0] | {"case_id": "case-4"})
+    for case_id, arm in missing:
+        cases[int(case_id[-1]) - 1][arm] = {"status": "missing", "reason": "infra"}
+    path = root / "input.json"
+    input_file = _write(path, document)
+    groups = _write(root / "groups.json", {
+        "schema": "statistics_case_groups.v1",
+        "input_identity": "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest(),
+        "cluster_unit": "document",
+        "clusters": [
+            {"group_id": "first", "case_ids": ["case-1", "case-3"]},
+            {"group_id": "second", "case_ids": ["case-2", "case-4"]},
+        ],
+        "strata": [
+            {"stratum": "known_good", "label_source": "reference_label",
+             "case_ids": ["case-1", "case-2"]},
+            {"stratum": "known_bad", "label_source": "injected_mutation", "case_ids": ["case-3"]},
+            {"stratum": "unlabelled", "label_source": "operator_declared", "case_ids": ["case-4"]},
+        ],
+    })
+    shared = {"confidence": 0.95, "dependence": "clustered", "independent_clusters": True}
+    judge = _write(root / "judge-policy.json", {
+        "schema": "judge_validity_policy.v1", "known_good_expected": 1, "known_bad_expected": 0,
+        **shared,
+    })
+    rate = _write(root / "rate-policy.json", {
+        "schema": "rare_violation_policy.v2", "arm": "candidate", "violation_value": 0,
+        "stratum": stratum, **shared,
+    })
+    results = [
+        _run("statistics-judge", input_file, groups, judge, capsys),
+        _run("statistics-rare", input_file, groups, rate, capsys),
+    ]
+    return [SuppliedResult(row["schema"], row, "sha256:" + "1" * 64) for row in results]
+
+
+def _four_case_ledger(results: list[SuppliedResult], complete: int, unavailable: int) -> None:
+    source = _judge_declaration(complete, unavailable)
+    source["goals"] = ["judge_validity", "violation_rate"]
+    source["counts"]["planned_cases"] = 4
+    source["counts"]["strata"].append({"stratum": "unlabelled", "planned_cases": 1})
+    build_ledger(source, parse_declaration(source), "sha256:" + "2" * 64, results)
+
+
+KNOWN_SLOT = ("case-1", "candidate")
+OTHER_KNOWN_SLOT = ("case-3", "candidate")
+OUTSIDE_SLOT = ("case-4", "candidate")
+
+
+@pytest.mark.parametrize(
+    "missing, stratum, accepted, refused",
+    [
+        # The judge proves one slot and the rate proves another in a third stratum.
+        ({KNOWN_SLOT, OUTSIDE_SLOT}, "unlabelled", [(2, 2), (2, 3)], [(3, 1), (3, 2)]),
+        # A whole-cohort rate contains the judged slot. It must not count twice.
+        ({KNOWN_SLOT}, None, [(3, 1)], [(4, 0), (2, 3)]),
+        ({KNOWN_SLOT, OUTSIDE_SLOT}, None, [(2, 2), (2, 3)], [(3, 1), (3, 2)]),
+        # Both results measure the same slot of the same stratum.
+        ({KNOWN_SLOT}, "known_good", [(3, 1), (2, 2)], [(4, 0)]),
+        # One missing slot in each known stratum leaves at most two complete cases.
+        ({KNOWN_SLOT, OTHER_KNOWN_SLOT}, "known_good", [(2, 2), (1, 3)], [(3, 2)]),
+        # Different arms are missing in different clusters, so two cases are incomplete.
+        ({KNOWN_SLOT, ("case-2", "baseline")}, "known_good", [(2, 2)], [(3, 2)]),
+        # Both arms of one case are missing.
+        ({KNOWN_SLOT, ("case-1", "baseline")}, "known_good", [(3, 2), (2, 3)], [(2, 2)]),
+    ],
+)
+def test_results_together_bound_the_declared_missing_cases(  # noqa: PLR0913
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    missing: set[Slot],
+    stratum: str | None,
+    accepted: list[tuple[int, int]],
+    refused: list[tuple[int, int]],
+) -> None:
+    results = _four_case_results(tmp_path, capsys, missing, stratum)
+    for complete, unavailable in accepted:
+        _four_case_ledger(results, complete, unavailable)
+    for complete, unavailable in refused:
+        with pytest.raises(StatisticsLedgerError, match="DECLARATION_COUNTS_MISMATCH"):
+            _four_case_ledger(results, complete, unavailable)
+
+
+def test_rate_result_alone_bounds_the_declared_missing_cases(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Two missing slots of one arm belong to two cases."""
+    _, rate = _four_case_results(tmp_path, capsys, {KNOWN_SLOT, OUTSIDE_SLOT}, None)
+    _four_case_ledger([rate], 2, 2)
+    with pytest.raises(StatisticsLedgerError, match="DECLARATION_COUNTS_MISMATCH"):
+        _four_case_ledger([rate], 3, 2)

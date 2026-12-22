@@ -272,6 +272,55 @@ def test_touch_cap_is_evaluated_when_endpoint_outcomes_are_missing(  # noqa: PLR
         "reject" if finding == "harm_established" else "needs_human_review"
     )
     assert "Not measured. Reason: all_endpoint_outcomes_missing." in text
+    conclusion = text.split("## 1 ")[1].split("## 2 ")[0]
+    if elapsed_cap is None:
+        assert "elapsed time" not in conclusion.lower()
+    if codes == [] and elapsed_cap is None:
+        assert "The human touch interval meets its registered limit." in conclusion
+    if finding == "harm_established" and elapsed_cap is None:
+        assert "The human touch interval exceeds its registered limit." in conclusion
+
+
+@pytest.mark.parametrize(
+    "elapsed, touches, statement",
+    [
+        (20, None, "The elapsed time interval meets its registered limit."),
+        (19, None, "The elapsed time interval exceeds its registered limit."),
+        (20, 0, "The relevant elapsed time and human touch intervals meet"),
+        (19, 0, "An elapsed time or human touch interval exceeds its registered limit."),
+    ],
+)
+def test_report_names_only_the_registered_caps(
+    elapsed: int,
+    touches: int | None,
+    statement: str,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # Two registered limits need 97.5% coverage each, and eight runs reach it.
+    planned = 8
+    data = cost_inventory(planned)
+    data["confidence"] = 0.975
+    source = cost_declaration()
+    source["counts"].update(planned_cases=planned, complete_cases=planned)
+    result = _run("statistics-cost", ["--input", _write(tmp_path / "in.json", data)], capsys)
+    ledger = _run("statistics-ledger", [
+        "--declaration", _write(tmp_path / "declaration.json", source),
+        "--result", _write(tmp_path / "result.json", result),
+    ], capsys)
+    policy = _write(tmp_path / "policy.json", {
+        "schema": "statistics_synthesis_policy.v2",
+        "cost_time": {
+            "arm": "candidate", "endpoint": "completion", "clock_scope": "start_to_endpoint",
+            "max_median_elapsed_ms": elapsed, "max_human_touches": touches,
+        },
+    })
+    _, text = report_from_ledger(
+        _write(tmp_path / "ledger.json", ledger), capsys, "--policy", policy
+    )
+    conclusion = text.split("## 1 ")[1].split("## 2 ")[0]
+    assert statement in conclusion
+    assert ("human touch" in conclusion) == (touches is not None)
 
 
 def test_report_does_not_relabel_another_clock_scope(

@@ -387,7 +387,7 @@ def _declared_counts_hold(
         )
     return _int(counts["planned_opportunities"]) == declaration.planned_cases and _int(
         counts["unavailable_opportunities"]
-    ) <= min(declaration.unavailable_slots, declaration.planned_cases)
+    ) <= declaration.planned_cases - declaration.complete_cases
 
 
 def _declared_cost_design_holds(document: Mapping[str, object], declaration: Declaration) -> bool:
@@ -491,6 +491,50 @@ def _check_paired_counts(paired: Mapping[str, object], bounds: Mapping[str, obje
         raise StatisticsLedgerError("PAIRED_COUNTS_MISMATCH", binding=True)
 
 
+def _missing_cases_hold(
+    by_rule: Mapping[str, SuppliedResult], declaration: Declaration
+) -> bool:
+    """Refuse missing counts that the judge and rate results together rule out.
+
+    The judge gives both arms per stratum and cluster. The rate gives one arm, so it adds
+    only the cases that the judge did not measure. Overlap of two missing arms inside one
+    cluster is unknown, so incomplete cases have a lower and an upper limit.
+    """
+    judge, rate = by_rule.get(JUDGE_VALIDITY_RULE), by_rule.get(STRATUM_RATE_RULE)
+    judged = [] if judge is None else [_mapping(r) for r in _sequence(judge.document["strata"])]
+    fewest = most = slots = 0
+    for cluster in (_mapping(c) for row in judged for c in _sequence(row["cluster_counts"])):
+        pair = [_int(cluster[f"{arm}_unavailable"]) for arm in ARMS]
+        fewest += max(pair)
+        most += min(sum(pair), _int(cluster["planned_cases"]))
+        slots += sum(pair)
+    cases = missing = 0
+    if rate is not None:
+        policy, counts = _mapping(rate.document["policy"]), _mapping(rate.document["counts"])
+        shared = [r for r in judged if policy["stratum"] in (None, r["stratum"])]
+        cases = _int(counts["planned_opportunities"]) - sum(
+            _int(r["planned_cases"]) for r in shared
+        )
+        missing = _int(counts["unavailable_opportunities"]) - sum(
+            _int(cluster[f"{policy['arm']}_unavailable"])
+            for cluster in (_mapping(c) for r in shared for c in _sequence(r["cluster_counts"]))
+        )
+    outside = declaration.planned_cases - sum(_int(row["planned_cases"]) for row in judged)
+    other_slots = declaration.unavailable_slots - slots
+    # The fewest incomplete cases outside the judged strata put both missing arms in one case.
+    unmatched = other_slots - missing
+    paired = min(unmatched, missing)
+    paired += min((unmatched - paired) // 2, outside - cases)
+    incomplete = declaration.planned_cases - declaration.complete_cases
+    return (
+        0 <= missing <= cases
+        and 0 <= unmatched <= 2 * outside - cases
+        and fewest + other_slots - paired
+        <= incomplete
+        <= most + min(outside, other_slots)
+    )
+
+
 def _check_bindings(by_rule: Mapping[str, SuppliedResult], declaration: Declaration) -> set[str]:
     """Require one paired input identity, one stage and split, and the declared counts.
 
@@ -522,6 +566,10 @@ def _check_bindings(by_rule: Mapping[str, SuppliedResult], declaration: Declarat
             raise StatisticsLedgerError("DECLARATION_COUNTS_MISMATCH", binding=True)
     if PAIRED_RULE in by_rule and BOUNDS_RULE in by_rule:
         _check_paired_counts(by_rule[PAIRED_RULE].document, by_rule[BOUNDS_RULE].document)
+    if by_rule.keys() & {JUDGE_VALIDITY_RULE, STRATUM_RATE_RULE} and not _missing_cases_hold(
+        by_rule, declaration
+    ):
+        raise StatisticsLedgerError("DECLARATION_COUNTS_MISMATCH", binding=True)
     return identities
 
 
