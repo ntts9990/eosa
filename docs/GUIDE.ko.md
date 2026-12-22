@@ -5,7 +5,9 @@
 이 안내서는 [README](../README.ko.md)의 세부 내용을 담습니다. 설치 방법, 빠른 시작
 결과 전체, 지원 프로필, 로컬 기록, 결과가 의미하는 것을 다룹니다. 대상은
 `eosa==0.0.5`입니다. 사용하는 실행 파일의 `eosa capabilities --json`으로 경로를
-확인하세요. 패키지 버전만으로는 지원 경로를 판단할 수 없습니다.
+확인하세요. 패키지 버전만으로는 지원 경로를 판단할 수 없습니다. 도움말에
+`--schema-version`이 있으면 `eosa capabilities --schema-version v2 --json`으로 설치된 명령
+전체를 확인하세요. 기본값과 `v1`은 호환용 목록을 반환합니다.
 
 ## 설치
 
@@ -142,8 +144,8 @@ eosa는 0.0.3부터 페이로드 스키마 `eosa.evidence-bundle.v1`을 요구�
   `run verify-paired`를 지원하는 Goppi 설치본의 오프라인 검증 보고를 읽을 뿐
   설정된 실행 파일의 신원, 실제 결속 검사, 선언된 모델·공급자 출처를 독립적으로
   인증하지 않습니다. npm의 Goppi 0.0.5에 이 명령이 들어 있습니다:
-  `npm install -g @ntts9990/goppi@0.0.5` (Node.js 24 또는 26). eosa는 자체 작업이나
-  제공자를 실행하지 않고, 인과관계를 확립하거나 재시도 효과를 측정하지 않습니다.
+  `npm install -g @ntts9990/goppi@0.0.5` (Node.js 24.x 또는 26.15.1 이상의
+  26.x). eosa는 자체 작업이나 제공자를 실행하지 않고, 인과관계를 확립하거나 재시도 효과를 측정하지 않습니다.
   [`records audit-trajectory`](../STORAGE.md#retain-a-goppi-paired-trajectory)로 같은
   입력과 결과를 보관하고, `records read-trajectory`로 원본 내보내기와 Goppi 없이 다시
   확인할 수 있습니다.
@@ -200,6 +202,81 @@ uv run --frozen --no-sync eosa accept \
 않습니다. 최종 분류는 `screened`이며, 사람의 검토가 필요하고 `merge_authorized`는 false로
 유지됩니다. 필요한 주장마다 `--read`를 반복해 전달하세요.
 [측정의 의미](../AGENT_USAGE.md#measurement-meaning-and-migration)를 참고하세요.
+
+## 두 버전을 통계로 비교하기
+
+eosa는 이 질문에 답할 수 있습니다. 후보가 기준보다 허용한 만큼을 넘어 나빠졌나요? 허용할 가장
+큰 손실은 사용자가 정합니다. 이 값이 `harm_margin`입니다. 결과를 보기 전에 정하세요.
+
+답에는 판단(finding)과 결론(conclusion)이 있습니다. 이 비교의 판단은 다음과 같습니다.
+
+| 판단 | 뜻 | 결론 |
+| --- | --- | --- |
+| `harm_established` | 후보가 허용한 값을 넘어 나빠졌다는 근거가 있습니다. | `reject` |
+| `no_harm_found` | 손실이 허용한 값을 넘지 않는다는 근거가 있습니다. 후보가 더 좋다는 뜻은 아닙니다. | `needs_human_review` |
+| `undetermined` | 근거로 판단할 수 없습니다. 나빠졌다는 근거도, 나빠지지 않았다는 근거도 아닙니다. | `needs_human_review` |
+
+어떤 결론도 변경을 승인하지 않습니다. 결정은 사람이 합니다.
+
+**서로 독립인 사례가 충분히 필요합니다.** 한 사례를 여러 번 실행해도 사례 수는 늘지 않습니다. 두
+버전에서 결과가 바뀐 사례가 하나도 없을 때, `no_harm_found`에는 허용값 0.05에서 86개, 0.1에서
+42개, 0.2에서 20개의 사례가 필요합니다. 나빠진 사례가 있으면 그만큼 더 필요합니다. 이때 사례가 모자라면
+판단은 `undetermined`입니다.
+
+**결과가 하나만 빠져도 판단이 나오지 않습니다.** 다른 사례가 나빠졌더라도 `undetermined`입니다.
+서로 의존하는 사례 묶음도 이 비교에서는 판단이 나오지 않습니다.
+
+`statistics-select`로 시작하세요. 이 명령은 데이터의 모양을 읽고 실행할 명령을 알려 줍니다. 결과는
+읽지 않습니다. 아래 예제는 [개발 체크아웃](#개발-체크아웃)의 루트에서 실행하세요. 그곳에서는 각 `eosa`
+명령 앞에 `uv run --frozen --no-sync`를 붙이세요. 예제 파일은 합성 자료입니다.
+
+```sh
+work=$(mktemp -d)
+examples=fixtures/examples/statistics
+cat > "$work/declaration.json" <<'JSON'
+{"schema": "statistics_selection_input.v1", "goals": ["compare_versions"],
+ "measurement": {"kind": "binary", "levels": null},
+ "structure": {"arms": 2, "pairing": "paired_by_case", "unit_of_analysis": "case",
+  "independent_units": true, "planned_inventory": true},
+ "counts": {"planned_cases": 6, "complete_cases": 6, "unavailable_slots": 0,
+  "runs": 1, "judges": 1, "dimensions": 1, "agent_configs": 2}}
+JSON
+cat > "$work/harm-policy.json" <<'JSON'
+{"schema": "statistics_synthesis_policy.v1",
+ "compare_versions": {"harm_margin": 0.1}, "violation_rate": null}
+JSON
+eosa statistics-select --input "$work/declaration.json" --human
+eosa statistics-paired --make-policy --input "$examples/report-paired-input.json" \
+  --seed-from-declaration "$work/declaration.json" --independent-units \
+  --sign-flip-invariance --fixed-sample --pre-outcome-uniform-sampling \
+  --json > "$work/paired-policy.json"
+eosa statistics-paired --input "$examples/report-paired-input.json" \
+  --policy "$work/paired-policy.json" --json > "$work/paired.json"
+eosa statistics-bounds --input "$examples/report-paired-input.json" \
+  --json > "$work/bounds.json"
+eosa statistics-ledger --declaration "$work/declaration.json" \
+  --result "$work/paired.json" --result "$work/bounds.json" \
+  --json > "$work/ledger.json"
+eosa statistics-ledger --ledger "$work/ledger.json" \
+  --policy "$work/harm-policy.json" --view summary
+```
+
+이 예제에는 사례가 여섯 개뿐입니다. 그래서 판단은 `undetermined`이고 코드는
+`INSUFFICIENT_INDEPENDENT_UNITS`입니다.
+
+```text
+Synthesis: needs_human_review
+compare_versions: evidence leaves the finding undetermined (harm_margin)
+```
+
+`--independent-units`, `--sign-flip-invariance`, `--fixed-sample`,
+`--pre-outcome-uniform-sampling` 옵션은 데이터에 대한 사용자의 선언입니다. eosa는 이 선언을 확인할
+수 없습니다. 근거가 있는 옵션만 쓰세요. 사례가 서로 독립이고 사례 수를 미리 정했다면, 두 가지 틀린
+판단이 나올 확률은 각각 2.5% 이하입니다.
+
+전체 규칙은 [통계 원장](contract/STATISTICS_LEDGER_V1.md)과
+[방법 선택](contract/STATISTICS_SELECTION_V1.md)에 있습니다. 모든 옵션과 다른 예제는
+[에이전트 사용 안내](../AGENT_USAGE.md#optional-common-paired-statistics)를 참고하세요.
 
 ## 다시 찾아볼 수 있는 결과 보관
 

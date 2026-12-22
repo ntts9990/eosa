@@ -1510,7 +1510,7 @@ review the event polarity and case independence for a real source.
 
 ## Checklist, known-label, cost, and report commands
 
-These four commands are newer than the 0.0.5 release. The default capability
+eosa 0.0.6 adds these four commands. The default capability
 catalog does not list them. Check the installed program first:
 
 ```sh
@@ -1959,12 +1959,14 @@ Python entry point is
 
 This is the first-party companion path for an export from **Goppi 0.0.5**,
 published on npm as `@ntts9990/goppi` (`npm install -g @ntts9990/goppi@0.0.5`,
-Node.js 24 or 26). Goppi 0.0.2 and later include the exporter (`run export-paired`)
-and the portable verifier (`run verify-paired`); the earlier npm `0.0.1` does not.
+Node.js 24.x, or 26.15.1 or later on 26.x). Goppi 0.0.2 and later include the
+exporter (`run export-paired`) and the portable verifier (`run verify-paired`);
+the earlier npm `0.0.1` does not.
 Goppi owns the run and native verifier; eosa owns consumer interpretation.
-They remain separate CLI packages, and the same eosa installation can
-inspect other supported producers. For an eligible terminal native paired run
-with stored lifecycle `completed` or `stopped`, Goppi's documented
+They are two packages of one product, and you can install only one of them.
+The same eosa installation can inspect other supported producers. For an
+eligible terminal native paired run with stored lifecycle `completed` or
+`stopped`, Goppi's documented
 `goppi run export-paired --run RUN --output DIR --json` creates the input
 directory; the command below consumes it. Baseline-only, Docker, active, paused,
 and unsupported restored/imported sources do not qualify. First-party

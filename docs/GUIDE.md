@@ -147,8 +147,9 @@ regenerate derived observations, hashes, seals, receipts, and case IDs. See
   Goppi with `run verify-paired` for an offline verifier report, and eosa does not
   authenticate the configured executable, its closure work, or declared
   model/provider provenance. Goppi 0.0.5 on npm supplies it:
-  `npm install -g @ntts9990/goppi@0.0.5` (Node.js 24 or 26). eosa does not run
-  tasks or providers, establish causality, or measure retry effects.
+  `npm install -g @ntts9990/goppi@0.0.5` (Node.js 24.x, or 26.15.1 or
+  later on 26.x). eosa does not run tasks or providers, establish causality, or
+  measure retry effects.
   [`records audit-trajectory`](../STORAGE.md#retain-a-goppi-paired-trajectory) retains
   the same inputs and result; `records read-trajectory` reopens them without Goppi or
   the original export.
@@ -207,6 +208,85 @@ The `read.v2` uses an explicit `measurement_policy.v3`; calibration diagnostics 
 vote on its verdict. The final classification is `screened`, requires human review,
 and keeps `merge_authorized` false. Repeat `--read` for each required claim. See
 [measurement meaning](../AGENT_USAGE.md#measurement-meaning-and-migration).
+
+## Compare two versions with statistics
+
+eosa can answer this question: did the candidate become worse than the baseline by
+more than you accept? You set the largest loss that you accept. This is the
+`harm_margin`. Set it before you see the results.
+
+The answer has a finding and a conclusion. For this comparison, the findings are:
+
+| Finding | Meaning | Conclusion |
+| --- | --- | --- |
+| `harm_established` | The evidence shows that the candidate is worse by more than the margin. | `reject` |
+| `no_harm_found` | The evidence shows that the loss is not more than the margin. This does not mean that the candidate is better. | `needs_human_review` |
+| `undetermined` | The evidence cannot decide. This is not evidence for or against harm. | `needs_human_review` |
+
+No conclusion approves a change. A person decides.
+
+**You need enough independent cases.** Repeated runs of one case are not more cases.
+If no case changes between the two versions, `no_harm_found` needs 86 cases for a
+margin of 0.05, 42 cases for 0.1, and 20 cases for 0.2. Each case that becomes worse
+increases these numbers. In these conditions, fewer cases give `undetermined`.
+
+**One missing outcome is enough to prevent a finding.** The finding is then
+`undetermined`, also if the other cases became worse. Groups of dependent cases also
+get no finding for this comparison.
+
+Start with `statistics-select`. It reads the shape of your data and names the commands
+to run. It reads no results. Run this example from the root of a
+[development checkout](#development-checkout). There, put `uv run --frozen --no-sync`
+before each `eosa` command. The files are synthetic:
+
+```sh
+work=$(mktemp -d)
+examples=fixtures/examples/statistics
+cat > "$work/declaration.json" <<'JSON'
+{"schema": "statistics_selection_input.v1", "goals": ["compare_versions"],
+ "measurement": {"kind": "binary", "levels": null},
+ "structure": {"arms": 2, "pairing": "paired_by_case", "unit_of_analysis": "case",
+  "independent_units": true, "planned_inventory": true},
+ "counts": {"planned_cases": 6, "complete_cases": 6, "unavailable_slots": 0,
+  "runs": 1, "judges": 1, "dimensions": 1, "agent_configs": 2}}
+JSON
+cat > "$work/harm-policy.json" <<'JSON'
+{"schema": "statistics_synthesis_policy.v1",
+ "compare_versions": {"harm_margin": 0.1}, "violation_rate": null}
+JSON
+eosa statistics-select --input "$work/declaration.json" --human
+eosa statistics-paired --make-policy --input "$examples/report-paired-input.json" \
+  --seed-from-declaration "$work/declaration.json" --independent-units \
+  --sign-flip-invariance --fixed-sample --pre-outcome-uniform-sampling \
+  --json > "$work/paired-policy.json"
+eosa statistics-paired --input "$examples/report-paired-input.json" \
+  --policy "$work/paired-policy.json" --json > "$work/paired.json"
+eosa statistics-bounds --input "$examples/report-paired-input.json" \
+  --json > "$work/bounds.json"
+eosa statistics-ledger --declaration "$work/declaration.json" \
+  --result "$work/paired.json" --result "$work/bounds.json" \
+  --json > "$work/ledger.json"
+eosa statistics-ledger --ledger "$work/ledger.json" \
+  --policy "$work/harm-policy.json" --view summary
+```
+
+The example has only six cases, so the finding is `undetermined` with the code
+`INSUFFICIENT_INDEPENDENT_UNITS`:
+
+```text
+Synthesis: needs_human_review
+compare_versions: evidence leaves the finding undetermined (harm_margin)
+```
+
+The options `--independent-units`, `--sign-flip-invariance`, `--fixed-sample`, and
+`--pre-outcome-uniform-sampling` are your statements about the data. eosa cannot check
+them. Set each option only if you have evidence for it. If the cases are independent
+and their number was fixed in advance, each of the two possible wrong findings has a
+probability of 2.5% or less.
+
+For the full rules, see [Statistics ledger](contract/STATISTICS_LEDGER_V1.md) and
+[Method selection](contract/STATISTICS_SELECTION_V1.md). For all options and more
+examples, see [Agent usage](../AGENT_USAGE.md#optional-common-paired-statistics).
 
 ## Keep results you can return to
 
