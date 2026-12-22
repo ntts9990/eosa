@@ -12,7 +12,9 @@ what they establish, what they do not show, and what to check next.
 [![CI](https://github.com/ntts9990/eosa/actions/workflows/ci.yml/badge.svg)](https://github.com/ntts9990/eosa/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](https://github.com/ntts9990/eosa/blob/main/LICENSE)
 
-For people: [Install goppi](https://github.com/ntts9990/eosa/blob/main/README.md#install-goppi) · For agents: read [AGENT_USAGE.md](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md) before you start
+For people: [Install goppi](https://github.com/ntts9990/eosa/blob/main/README.md#install-goppi). To let your agent do the work, give it the address below with your request.
+
+For agents: read <https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md> first. It has the commands for each task and tells you how to read the result.
 
 [**Quickstart**](#quickstart) · [**Formats**](#supported-formats) · [**Agents & MCP**](#use-with-agents-and-mcp) · [**Docs**](#documentation)
 
