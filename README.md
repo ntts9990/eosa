@@ -45,14 +45,14 @@ On macOS and Linux, use one of these three procedures.
 **`goppi` and `eosa` (default)**
 
 ```sh
-npm install -g @ntts9990/goppi
+npm install -g @ntts9990/goppi@latest
 uv tool install eosa
 ```
 
 **`goppi` only**
 
 ```sh
-npm install -g @ntts9990/goppi
+npm install -g @ntts9990/goppi@latest
 ```
 
 **`eosa` only**

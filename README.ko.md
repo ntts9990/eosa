@@ -45,14 +45,14 @@ macOS와 Linux에서는 세 가지 방법 가운데 하나로 설치합니다.
 **`goppi`와 `eosa` (기본)**
 
 ```sh
-npm install -g @ntts9990/goppi
+npm install -g @ntts9990/goppi@latest
 uv tool install eosa
 ```
 
 **`goppi`만**
 
 ```sh
-npm install -g @ntts9990/goppi
+npm install -g @ntts9990/goppi@latest
 ```
 
 **`eosa`만**
