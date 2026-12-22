@@ -1,5 +1,131 @@
 # Using eosa from a coding agent
 
+## Start here
+
+You have a finished evaluation file and must tell a user what it shows. Read this section, run one
+command, and then read the one section that the table gives. You do not have to read all of this file.
+
+**Install.** `eosa` is the package `eosa` on PyPI. The npm package `eosa` belongs to someone else. Do not
+install it. You must have [uv](https://docs.astral.sh/uv/). If uv is not installed, tell the user, and then
+install it with `curl -LsSf https://astral.sh/uv/install.sh | sh`. Then run
+`export PATH="$HOME/.local/bin:$PATH"`. Do not use npm in place of uv. If the user
+also wants to run a comparison, or has a goppi paired export, install `goppi`. It is the package
+`@ntts9990/goppi` on npm: `npm install -g @ntts9990/goppi@latest`. Without `@latest`, npm can install an
+older goppi without a message. Do not guess other package names.
+
+```sh
+uv tool install eosa@latest
+export PATH="$(uv tool dir --bin):$PATH"
+eosa --version
+```
+
+Keep `@latest`. Without it, uv does not replace an older `eosa` that is already installed. A terminal
+that is already open does not always find `eosa`. The second line corrects this for the current terminal.
+If your tool starts a new shell for each command, run `export PATH="$HOME/.local/bin:$PATH"` and then the
+second line again before you use `eosa`.
+If uv stops with `Executable already exists`, a different tool, for example pipx, installed an `eosa` before. The
+old version stays. Ask the user before you remove it.
+On macOS, the first `eosa` command after the installation can take about 30 seconds, or one to two minutes if
+the Mac is busy. It prints nothing during this time. Do not stop it. Set the time limit of your tool to
+5 minutes.
+
+**Choose the command for the file.** Look at the file first, not only at its name. Replace the names in
+the commands with the paths of the user. Put quotes around a path that has a space.
+
+| The user has | How to recognize it | Command | Section to read |
+| --- | --- | --- | --- |
+| A Promptfoo result file | JSON with `results.stats` and `results.results` | `eosa audit-promptfoo results.json --view actions --json` | [Audit Promptfoo counts](#audit-promptfoo-counts) |
+| A DeepEval test run | JSON with `testCases` | `eosa audit-deepeval test_run.json --view summary --json` | [DeepEval scores and errors](#account-for-deepeval-scores-and-evaluator-errors) |
+| Two Langfuse files | One file with observations and one with scores | `eosa audit-langfuse --observations observations.json --scores scores.json --view summary --json` | [Langfuse scores](#account-for-langfuse-score-kinds-and-associations) |
+| A goppi paired export | A directory with `paired/` and `trajectory/` | `eosa audit-trajectory --exchange goppi-export --json > eosa-result.json` | [Goppi paired trajectory](#compare-a-goppi-paired-trajectory) |
+| A goppi baseline export | A directory with `manifest.json`, `scope.json` and `rows.jsonl` | `eosa audit-baseline --exchange agent-exchange --json` | [Goppi baseline](#audit-a-completed-goppi-baseline-as-common-evidence) |
+| A common result | JSON with `"schema": "evidence_result.v1"` or `v2` | `eosa inspect-result evidence-result.json --view actions --json` | [External common result](#inspect-an-external-common-result) |
+| A different file | | `eosa capabilities --json` | [Get the right producer artifact](#get-the-right-producer-artifact) |
+
+- `audit-trajectory` also uses the `goppi` command, and `goppi` must have Node.js. For
+  `GOPPI_VERIFIER_UNAVAILABLE` or `GOPPI_VERIFIER_REFUSED`, first run `goppi --version`. If it does not print a
+  version, correct the installation, not the export. If it prints a version after `GOPPI_VERIFIER_REFUSED`,
+  the installed goppi can be older than the goppi that made the export. Install `@ntts9990/goppi@latest` and try
+  again. If `eosa` still refuses the export, it can be damaged. Get a new export, and do not repair the old one.
+- Run `audit-trajectory` from a directory outside the export. `eosa` refuses an export that has an added file
+  (`TRAJECTORY_COMPLETE_HANDOFF_REQUIRED`), and `> eosa-result.json` writes a file to the current directory. After
+  an error, this file is empty. Look at the exit code before you read it.
+- The output of `audit-trajectory` is one line. It is about 94 kB for the goppi example. Do not print all of
+  it. Read `populations`, `cycle`, `stages` and `interpretation_limits`. The outcomes of each pair are in
+  `comparisons`. `authority` has the same values in each output. It tells you that a person must decide, and
+  nothing about this change.
+- This output is not the decision of goppi about the change. To get the decision, run
+  `goppi gate --run YOUR_RUN` in the goppi project. `rejected` with exit code 3 is a decision, not an error. If
+  the user has only the export, say that you cannot give this decision. You can report the outcomes, and the
+  `classification` of a stage, as records of goppi. `screened` is not a pass, and `indeterminate` is not a failure.
+  A stage in which the change was worse can have `screened`. The last stage of a run in which goppi observed an
+  improvement can have `indeterminate`.
+- In `cycle`, the `status` `stopped` is usual. goppi gives it to each finished run that is not `confirmed`. It
+  does not tell you if a problem ended the run. Read `stages` and `comparisons` for that. If no stage has a
+  `reason_code` or a `not_run_reason`, the export does not say why the run stopped.
+- In `comparisons`, read `outcome` of `baseline` and of `candidate`. If the `value_kind` is `binary`, the
+  `scored_value` `true` is a pass, and `false` is a failure.
+- If the `status` of an `outcome` is `missing`, this version has no result in this pair. This is not a pass and not
+  a failure. The comparison is then not complete, also if each stage is `evaluated`. Do not give a conclusion about
+  the change. You can give the outcomes of the cases that have a result for both versions, with the number of these
+  cases. Say that they are only a part of the comparison. If cases went from pass to fail in that part, say that
+  first.
+- The `status` `endpoint_failure` means that the agent did not finish in its time or budget, or gave no answer that
+  the grader could check. goppi counts it as a failure. If one version has more of them, it can look worse because
+  of them, and not because of wrong answers. Tell the user.
+- `reason` gives the cause of a `missing` result or an `endpoint_failure`, for example `agent_timeout`, or `infra`
+  for a problem of the environment. The counts in `populations` include all these pairs. Tell the user how many
+  results of each version passed, failed, have an `endpoint_failure` and are `missing`.
+- Each entry in `comparisons` is one pair, and not always one more case. If `primary_inference` in `baseline` and
+  in `candidate` is `false`, the entry is a repeat. The same case can also be in more than one stage.
+  `unique_source_case_ids` in `populations` gives the number of cases in the export. If one version has different
+  outcomes for the same case, tell the user.
+- Read the `state` in `comparability` of each pair. `not_comparable` means that at least one field is different, for
+  example the model. This can cause a different outcome. Give the user the names of the fields that have
+  `different_context` in `reasons`. `unknown` means that the export does not have some fields, so `eosa` cannot tell
+  if the conditions were the same for the two versions. This is usual for the goppi example. Tell the user this, but
+  not the full list of fields. A pair with a `missing` result or an `endpoint_failure` is never `comparable`,
+  because one result has no value from the grader. If `reasons` has only `outcome.value_kind`, this is the only cause.
+- A stage with the `execution_status` `closed` has no results in the export, so the comparison is not complete.
+  Do not give a conclusion about the change, also if the `classification` of this stage is `rejected`. If an
+  earlier stage is `evaluated`, give its outcomes, and say that they are only from the part that ran. If cases
+  went from pass to fail in that part, say that first. `reason_code` gives the cause. `budget_stop` means that the
+  run reached its cost limit or its limit of runs. For such a run, `goppi gate` also gives `rejected`, because of
+  the limit. `partial_stage` means that something else stopped the run, for example a provider that was not
+  available. The `execution_status` `not_run` means that the run ended before this stage. `not_run_reason` says
+  how the earlier stage ended. This is the cause of the stop, also if the output has
+  `stopped_cycle_stop_reason_not_exported`. A v1 export does not have these stages. `stages_absent_from_export` in
+  `cycle` gives their names. Tell the user which stages have no results.
+- A JSON file with `"schema": "checklist_table.v1"` or `"schema": "statistics_cost_time_input.v1"` has its own
+  command in eosa 0.0.6 and later. `eosa capabilities --json` does not list it. See
+  [Checklist, known-label, cost, and report commands](#checklist-known-label-cost-and-report-commands).
+- If no row agrees with the file, tell the user. Do not change the file to make it agree.
+- For `--exchange`, use a path without symbolic links. If not, `eosa` stops with `CAPTURE_ROOT_SYMLINK_REJECTED`.
+  On macOS, `/tmp` is a symbolic link. To get the real path of an export, run `(cd goppi-export && pwd -P)`.
+
+**Read the result.** Exit code 0 means that `eosa` made a report. It is not an approval, and it does not
+mean that the evaluation passed. Exit code 2 means that there is no report. Read `code` and `reason` on stderr.
+`CORRECT_INPUT` tells you to find the correct file or command. It does not tell you to change the file.
+
+| Field | Meaning |
+| --- | --- |
+| `declared_relation` (Promptfoo) | `inconsistent` means that the counts in the file do not agree with its rows, or that a row contradicts itself. Read `findings`. |
+| `row_tallies` (Promptfoo) | The number of successes, failures and errors. Give these numbers to the user, also if `declared_relation` is `consistent`. If `total` is 0, the file has no results. |
+| `declared_case_counts` (DeepEval) | `differs` means that a count in the file does not agree with its rows. |
+| `counts` (DeepEval, Langfuse) | DeepEval: `metrics.error` and `metrics.unscored` are results without a score. They are not zeros. Langfuse: `observations_without_local_scores` counts the observations that have no score of their own. This does not always mean that a score is missing. An observation can be one step, and the score can be on the trace. If `metrics.scored` (DeepEval) or `scores` (Langfuse) is 0, `eosa` found no score in the file. |
+| `outcome.status` of `baseline` and `candidate` in `comparisons` (goppi paired export) | `missing` means that this version has no result in the pair, and that the comparison is not complete. `populations` and `next_verification_tasks` do not show this. |
+| `availability_counts` (common result), or `availability` of each entry in `items` (goppi baseline) | Shows if the items have a value. `unit` says what an item is, for example `case` or `metric_occurrence`. Do not use `observed_count` for this. It also counts the items without a value. If `planned_count` is larger than `observed_count`, some planned items are not in the file. |
+| `value` of each entry in `items` (goppi baseline) | `false` is a failure. It can also mean that the agent did not finish, for example because of its budget. `outcome.reason` in `rows.jsonl` of the export gives the cause. |
+| `next_actions`, or `next_verification_tasks` for a goppi paired export | What to check next. An empty list does not mean that the file is complete. |
+| `item_next_action_counts` (common result), or `next_action` of each entry in `items` (goppi baseline) | What to check next for the cases. The other `next_action`, for the complete file, can be `none` although cases have no value. |
+| `limitations`, `interpretation_limits` | What the file does not show. Give these limits to the user. The output for a goppi baseline does not have this list. Its section gives the limits. |
+
+**Tell the user** what the file shows, what it does not show and what to check next. Do not say that the
+result is proven, verified or approved. `eosa` cannot tell you if the run occurred as the file records it.
+The user decides if they adopt a change.
+
+## About eosa
+
 The eval finished. What can you actually claim? Use eosa when a summary
 does not match supplied rows, when supported artifacts may or may not describe
 the same cases, or when a source's `pass` leaves evidence gaps. The result names
@@ -1496,16 +1622,28 @@ and missing expected rows are refused. The output does not authenticate the
 original run. `human_review` remains `required`; `merge_authorized` stays false.
 The bounds and rare-violation results also set `execution_authorized` to false.
 
-`goppi run export-paired` makes a v1 exchange by default. This command refuses a v1
-exchange with `COMMON_EXECUTION_V2_REQUIRED`. To make a v2 exchange, add
+`goppi run export-paired` makes a v1 exchange by default. `statistics-paired`,
+`statistics-bounds`, `statistics-rare`, and `statistics-judge` refuse a v1 exchange with
+the code `INVALID_INPUT` and the reason `COMMON_EXECUTION_V2_REQUIRED`. To make a v2
+exchange, add
 `--exchange-format v2 --assignment-salt-output /absolute/path/to/new-salt-directory`
-to the export command. The salt directory must be new and outside the project. Keep it
-private, and never send it with the exchange.
+to the export command. The salt directory must be new, and its parent directory must
+exist. It must be outside the project and outside the output directory. Its path must not
+contain `..` or a symbolic link, and must not end with `/`. If you do not obey one of these
+rules, goppi stops with `PAIRED_EXPORT_SALT_OUTPUT_INVALID`, and its JSON does not give the
+cause. Keep the salt directory private, and never send it with the exchange.
+
+`--make-policy` needs `--input` and refuses `--exchange`. To make a policy for a stage of
+an exchange, use an input file with the same number of planned cases as that stage. eosa
+uses the number of cases in that file, not their outcomes. If the two numbers differ,
+`statistics-paired` refuses the policy. With `--groups`, the number of clusters must be
+the same, not the number of cases.
 
 goppi writes an `execution.v3` exchange only with `--exchange-format v3`. This version of
-eosa does not read it. `statistics-paired`, `audit-trajectory`, and `records audit-trajectory`
-refuse it with the code `UNSUPPORTED_FORMAT` and the reason `TRAJECTORY_UNSUPPORTED_VALUE`
-at `/paired/execution.json/schema`. Export the same run again with `--exchange-format v2`,
+eosa does not read it. `statistics-paired`, `statistics-bounds`, `statistics-rare`,
+`statistics-judge`, `audit-trajectory`, and `records audit-trajectory` refuse it with the
+code `UNSUPPORTED_FORMAT` and the reason `TRAJECTORY_UNSUPPORTED_VALUE` at
+`/paired/execution.json/schema`. Export the same run again with `--exchange-format v2`,
 a new output directory, and a new salt directory. A v2 exchange does not contain the
 analysis plan.
 
@@ -2206,20 +2344,22 @@ acceptance or a confirmed result:
   trajectory case contexts, with its paired-row count and the rows that declare
   none.
 - Each stage has a `verdict_state`. A closed stage reports the producer's
-  `classification` and `reason_code`. An evaluated stage exports only a
-  `decision_digest`, so its verdict is `digest_only`, not a pass.
+  `classification` and `reason_code`. An evaluated stage of a v1 export has only a
+  `decision_digest`. In a v2 export it also has a `classification`, for example
+  `screened`. In both exports its verdict is `digest_only`, not a pass.
 
 When a stopped cycle's export lacks a stage, the result appends
 `stopped_cycle_absent_stages_may_be_unrecorded` and an
 `obtain_stopped_cycle_stage_record` task scoped to that cycle and stage. The
-export cannot show whether such a stage was planned. Only a closed stage exports
-a reason, so a stopped cycle without one also gets
-`stopped_cycle_stop_reason_not_exported`. Evaluated stages add
-`evaluated_stage_verdicts_are_digest_only` and an `obtain_evaluated_stage_verdict`
-task. These cycle-level tasks do not depend on comparisons: an export with no
-comparable pairs, or with improved outcomes in its recorded stages, can still
-need them. Report them with the comparisons, and do not describe a stopped cycle
-as a completed improvement.
+export cannot show whether such a stage was planned. Only a closed stage has a
+`reason_code`, so a stopped cycle without a closed stage also gets
+`stopped_cycle_stop_reason_not_exported`. In a v2 export, the `not_run_reason`
+of a later stage can still give the cause, for example `earlier_stage_rejected`.
+Evaluated stages add `evaluated_stage_verdicts_are_digest_only` and an
+`obtain_evaluated_stage_verdict` task. These cycle-level tasks do not depend on
+comparisons: an export with no comparable pairs, or with improved outcomes in
+its recorded stages, can still need them. Report them with the comparisons, and
+do not describe a stopped cycle as a completed improvement.
 
 Compare within the complete case/stage/repeat key;
 stages can reuse run IDs and cases. Paired rows, repeated observations and tool

@@ -12,6 +12,15 @@ what they establish, what they do not show, and what to check next.
 [![CI](https://github.com/ntts9990/eosa/actions/workflows/ci.yml/badge.svg)](https://github.com/ntts9990/eosa/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](https://github.com/ntts9990/eosa/blob/main/LICENSE)
 
+For people: [Install goppi](https://github.com/ntts9990/eosa/blob/main/README.md#install-goppi), or let your agent do the work. Send it the address of its guide and a request:
+
+```text
+https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md
+Install eosa and tell me what my result file shows.
+```
+
+For agents: read [AGENT_USAGE.md](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md) first. It has the commands for each task and tells you how to read the result.
+
 [**Quickstart**](#quickstart) · [**Formats**](#supported-formats) · [**Agents & MCP**](#use-with-agents-and-mcp) · [**Docs**](#documentation)
 
 **English** · [한국어](https://github.com/ntts9990/eosa/blob/main/README.ko.md)
@@ -46,7 +55,7 @@ On macOS and Linux, use one of these three procedures.
 
 ```sh
 npm install -g @ntts9990/goppi@latest
-uv tool install eosa
+uv tool install eosa@latest
 ```
 
 **`goppi` only**
@@ -58,7 +67,7 @@ npm install -g @ntts9990/goppi@latest
 **`eosa` only**
 
 ```sh
-uv tool install eosa
+uv tool install eosa@latest
 ```
 
 If uv says that its directory is not on PATH, run `uv tool update-shell` and open a new terminal.

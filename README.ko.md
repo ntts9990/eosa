@@ -12,6 +12,15 @@ eosa는 완료된 평가 파일을 읽고, 그 파일로 확인된 사실, 파�
 [![CI](https://github.com/ntts9990/eosa/actions/workflows/ci.yml/badge.svg)](https://github.com/ntts9990/eosa/actions/workflows/ci.yml)
 [![라이선스: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](https://github.com/ntts9990/eosa/blob/main/LICENSE)
 
+사람용: [goppi 설치](https://github.com/ntts9990/eosa/blob/main/README.ko.md#goppi-설치). 에이전트에게 맡겨도 됩니다. 안내 주소와 부탁할 말을 이렇게 보내세요.
+
+```text
+https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md
+eosa 설치해서 내 결과 파일을 봐 줘.
+```
+
+에이전트용: [AGENT_USAGE.md](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md)를 먼저 읽으세요. 일마다 쓸 명령과, 결과를 읽는 방법이 있습니다.
+
 [**빠른 시작**](#빠른-시작) · [**지원 형식**](#지원-형식) · [**에이전트·MCP**](#에이전트와-mcp에서-쓰기) · [**문서**](#문서)
 
 [English](https://github.com/ntts9990/eosa/blob/main/README.md) · **한국어**
@@ -46,7 +55,7 @@ macOS와 Linux에서는 세 가지 방법 가운데 하나로 설치합니다.
 
 ```sh
 npm install -g @ntts9990/goppi@latest
-uv tool install eosa
+uv tool install eosa@latest
 ```
 
 **`goppi`만**
@@ -58,7 +67,7 @@ npm install -g @ntts9990/goppi@latest
 **`eosa`만**
 
 ```sh
-uv tool install eosa
+uv tool install eosa@latest
 ```
 
 PATH에 uv 디렉터리가 없다는 경고가 나오면 `uv tool update-shell`을 실행하고 새 터미널을 엽니다.
