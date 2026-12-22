@@ -49,8 +49,15 @@ scope, plus at least one explicit cap. `max_median_elapsed_ms` requires an
 interval for the full arm population reaching the selected endpoint.
 `max_human_touches` caps the median of recorded run totals and requires a fully
 recorded arm. Each cap needs only its own interval, so a touch cap remains
-evaluable when every endpoint outcome is missing. A lower bound strictly above
-its cap yields `HARM_COST_TIME_ABOVE_LIMIT`. The JSON records byte identities
+evaluable when every endpoint outcome is missing. A finding needs an interval
+with an achieved coverage of at least `1 - 0.05 / k`, where `k` is the number of
+caps in the registered policy: 95% for one cap, and 97.5% for each of two caps.
+Harm follows if one interval is above its cap, so two caps share the error of one
+decision. The same level applies to both findings. Set `confidence` in the input
+to 0.95 for one cap or 0.975 for two caps. The input value does not change the
+necessary level. A lower coverage gives `undetermined` with
+`INTERVAL_LEVEL_BELOW_DECISION_LEVEL`. A lower bound
+strictly above its cap yields `HARM_COST_TIME_ABOVE_LIMIT`. The JSON records byte identities
 and requires human review for the decision.
 
 Python callers can use `parse_cost_time_input` and `summarize_cost_time` from

@@ -1352,7 +1352,9 @@ eosa statistics-paired \
 ```
 
 The result keeps the planned case count, complete case count, missing reasons,
-effect, interval, and two-sided sign-flip test. The caller supplies the exact
+effect, interval, and two-sided sign-flip test. The bootstrap interval describes
+the sample. Its coverage at the stated level is not established for small samples,
+and no synthesis finding uses it. The caller supplies the exact
 resampling indices. For more than 12 cases, the caller also supplies sign vectors.
 Direct input keeps NFC and NFD case IDs distinct. Its source identity hashes the
 exact input file bytes.

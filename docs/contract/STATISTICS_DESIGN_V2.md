@@ -24,7 +24,9 @@ The seed and declaration binding do not establish registration timing.
 
 Select a declared v2 design, record its results through `statistics-ledger`,
 and pass the resulting `statistics_ledger.v3` back to the command for synthesis.
-The grouped method is descriptive in that synthesis while interval calibration
-for the design remains unestablished. A v1 declaration keeps the v1 decision
+The grouped method is descriptive in that synthesis. Its percentile interval has
+no established coverage for the design, and its result does not record the
+change of each group. The finding is `undetermined` with
+`GROUP_OUTCOMES_NOT_RECORDED`. A v1 declaration keeps the v1 decision
 table and ledger route. The capability profiles for the v2 routes are listed by
 `eosa capabilities --schema-version v2 --json`.

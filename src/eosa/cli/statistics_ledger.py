@@ -65,6 +65,7 @@ from eosa.instrument.evidence.statistics_synthesis import (
     synthesize_choices,
 )
 from eosa.instrument.ingest.schema import packaged_validator
+from eosa.instrument.service.rare_violation import exact_upper_limit
 
 RESULT_MAX_BYTES = 1_048_576
 LEDGER_MAX_BYTES = 4_194_304
@@ -235,7 +236,7 @@ def _synthesis(args: argparse.Namespace) -> dict[str, object]:
         except StatisticsLedgerError as exc:
             raise _ledger_error(exc, "/policy") from exc
     try:
-        result = synthesize_choices(ledgers, policy)
+        result = synthesize_choices(ledgers, policy, exact_upper_limit)
         artifacts = [Artifact(*item) for item in ledgers]
         if args.explain_refusals or args.report_ready:
             primary = artifacts[primary_index(result, artifacts)]

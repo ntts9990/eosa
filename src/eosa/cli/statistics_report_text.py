@@ -9,7 +9,13 @@ from typing import cast
 
 from eosa_core.canonical import content_digest
 
-from eosa.cli.statistics_summary import FINDING_TEXT, REASON_TEXT
+from eosa.cli.statistics_summary import (
+    BOOTSTRAP_LIMIT,
+    FINDING_TEXT,
+    REASON_TEXT,
+    decision_interval,
+    violation_definition,
+)
 from eosa.instrument.evidence.statistics_cost import ARMS, ENDPOINTS
 from eosa.instrument.evidence.statistics_cost import RULE as COST_RULE
 from eosa.instrument.evidence.statistics_report_binding import (
@@ -53,13 +59,12 @@ START_CLOCK = "start_to_endpoint"
 GOAL_WORDING = {
     "compare_versions": (
         "The candidate is worse than the registered paired difference threshold.",
-        "The paired interval meets the registered harm baseline and missingness bounds "
-        "preserve the finding.",
+        "The exact paired decision interval stays at or above the registered harm baseline.",
     ),
     "violation_rate": (
-        "The observed violation count exceeds the registered allowed count.",
-        "The available evidence and the worst case over missing opportunities stay within "
-        "the registered allowed count.",
+        "The observed candidate violation count exceeds the registered allowed count.",
+        "The observed candidate violations and the worst case over missing opportunities stay "
+        "within the registered allowed count.",
     ),
     "cost_time": (
         "An elapsed time or human touch interval exceeds its registered limit.",
@@ -127,6 +132,13 @@ def _paired(values: Document) -> str:
     )
 
 
+def _decisions(view: Document) -> list[str]:
+    """List the exact intervals that decided the goals of one synthesis or choice."""
+    return [
+        line for goal in rows_at(view["goals"]) if (line := decision_interval(goal)) is not None
+    ]
+
+
 def _analysis(synthesis: Document, ledger: Document, ledgers: Sequence[Artifact]) -> list[str]:
     policy = object_at(synthesis["policy"] or {})
     margin = policy.get("harm_margin")
@@ -138,6 +150,7 @@ def _analysis(synthesis: Document, ledger: Document, ledgers: Sequence[Artifact]
         if margin is not None
         else []
     )
+    out.extend(_decisions(synthesis))
     if policy.get("max_violations") is not None:
         out.append(f"Allowed violation count: {_number(policy['max_violations'])}.")
     for method in rows_at(synthesis["methods"]):
@@ -149,6 +162,7 @@ def _analysis(synthesis: Document, ledger: Document, ledgers: Sequence[Artifact]
                 f"Analysis choice {index}. {_finding(goal, policy)}"
                 for goal in rows_at(choice["goals"])
             )
+            out.extend(f"Analysis choice {index}. {line}" for line in _decisions(choice))
             for method in rows_at(choice["methods"]):
                 out.extend(
                     f"Analysis choice {index}. {line}"
@@ -173,8 +187,11 @@ def _method(method: Document, ledger: Document) -> list[str]:
         )
         caveat = f"Interval coverage is not established ({UNCALIBRATED_INTERVAL})."
         uncalibrated = measured and UNCALIBRATED_INTERVAL in _limitations(source)
+        described = measured and rule == PAIRED_RULE
         return [
-            f"{rule}: " + (_paired(facts) if measured else NOT_MEASURED),
+            f"{rule}: "
+            + (_paired(facts) if measured else NOT_MEASURED)
+            + (f" {BOOTSTRAP_LIMIT} This interval decides no finding." if described else ""),
             *([caveat] if uncalibrated else []),
             f"Complete-case paired analysis: {population}."
             if measured
@@ -238,6 +255,7 @@ def _judge(rule: object, values: Document, result: Document) -> list[str]:
 def _violation(values: Document, result: Document) -> list[str]:
     counts = object_at(result.get("counts", {}))
     out = [
+        f"{violation_definition(values)} "
         f"Observed violations: {_number(values.get('observed_violations'))}/"
         f"{_number(counts.get('observed_opportunities'))} observed opportunities. "
         f"Worst-case count: {_number(values.get('worst_case_violations'))}/"

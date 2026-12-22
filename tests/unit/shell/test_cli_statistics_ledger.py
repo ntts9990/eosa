@@ -436,8 +436,9 @@ def test_good_results_still_need_a_human_decision(run: Runner, tmp_path: Path) -
     ledger = _ledger(
         run, tmp_path, _declaration(tmp_path, complete_cases=12, unavailable_slots=0), results
     )
-    # The interval is [-1/12, 1/2]. A margin of 0.25 keeps it above the harm line.
-    report = _synthesis(run, ledger, _policy(tmp_path, 0.25, 12))
+    # Three improved and one regressed of twelve cases give a decision interval of
+    # [-0.385, 0.610]. A margin of 0.4 keeps it above the harm line.
+    report = _synthesis(run, ledger, _policy(tmp_path, 0.4, 12))
     assert report["conclusion"] == "needs_human_review"
     assert report["reasons"] == ["HUMAN_DECISION_REQUIRED"]
     assert [goal["finding"] for goal in report["goals"]] == ["no_harm_found", "no_harm_found"]
@@ -467,6 +468,7 @@ def test_missing_outcomes_route_to_human_review(run: Runner, tmp_path: Path) -> 
         "criterion": "max_violations",
         "finding": "undetermined",
         "codes": ["MISSINGNESS_CAN_FLIP"],
+        "decision_interval": None,
     }
 
 
@@ -796,6 +798,7 @@ def test_ledger_records_reliability_next_to_paired_results(run: Runner, tmp_path
         "criterion": None,
         "finding": "no_criterion",
         "codes": ["NO_HARM_CRITERION"],
+        "decision_interval": None,
     }
     row = report["methods"][-1]
     assert (row["rule"], row["estimand"], row["result_state"]) == (
@@ -866,8 +869,9 @@ def _multiverse_policy(
     choices: list[str],
     family: list[dict[str, str]] | None = None,
     limit: int | None = None,
+    margin: float = 0.1,
 ) -> Path:
-    document = json.loads(_policy(tmp_path, 0.1, limit).read_text())
+    document = json.loads(_policy(tmp_path, margin, limit).read_text())
     document["multiverse"] = {"primary": choices[0], "choices": choices}
     document["test_family"] = family
     return _write(tmp_path / "multiverse-policy.json", document)
@@ -907,7 +911,8 @@ def test_a_conclusion_that_changes_with_the_choice_needs_review(
         _choice_ledger(run, tmp_path, "regressed", _regressed_input(tmp_path)),
         _choice_ledger(run, tmp_path, "good", _good_input(tmp_path)),
     ]
-    policy = _multiverse_policy(tmp_path, ["complete_case", "held_out"])
+    # Both decision intervals clear this margin, on different sides.
+    policy = _multiverse_policy(tmp_path, ["complete_case", "held_out"], margin=0.385)
     code, out, err = _multiverse(run, ledgers, policy)
     assert (code, err) == (0, ""), err
     report = json.loads(out)

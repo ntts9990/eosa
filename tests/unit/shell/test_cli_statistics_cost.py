@@ -28,7 +28,7 @@ def _endpoint(state: str, elapsed: int | None) -> dict[str, object]:
     return {"state": state, "elapsed_ms": elapsed}
 
 
-def _inventory(n: int = 6, *, paired: bool = False) -> dict[str, Any]:
+def cost_inventory(n: int = 6, *, paired: bool = False) -> dict[str, Any]:
     arms = ("baseline", "candidate") if paired else ("candidate",)
     return {
         "schema": "statistics_cost_time_input.v1",
@@ -60,7 +60,7 @@ def _inventory(n: int = 6, *, paired: bool = False) -> dict[str, Any]:
     }
 
 
-def _declaration() -> dict[str, Any]:
+def cost_declaration() -> dict[str, Any]:
     return {
         "schema": "statistics_selection_input.v3",
         "goals": ["compare_versions"],
@@ -91,7 +91,7 @@ def test_cost_endpoint_harm_is_bound_to_arm_clock_and_strict_limit(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    path = _write(tmp_path / "input.json", _inventory())
+    path = _write(tmp_path / "input.json", cost_inventory())
     report = _run("statistics-cost", ["--input", path], capsys)
     assert (
         report["source"]["identity"]
@@ -99,7 +99,7 @@ def test_cost_endpoint_harm_is_bound_to_arm_clock_and_strict_limit(
     )
     assert report["arms"]["candidate"]["tokens_total"]["recorded"] == 0
     assert report["arms"]["candidate"]["human_touches"]["median"] == 0
-    declaration = _write(tmp_path / "declaration.json", _declaration())
+    declaration = _write(tmp_path / "declaration.json", cost_declaration())
     selection = _run("statistics-select", ["--input", declaration], capsys)
     assert selection["goals"][0]["selected"][0]["command"] == "statistics-cost"
     result = _write(tmp_path / "report.json", report)
@@ -138,7 +138,7 @@ def test_cost_endpoint_harm_is_bound_to_arm_clock_and_strict_limit(
     assert "candidate start to completion: reached-only median 20 ms" in text
     assert "candidate start to acceptance: reached-only median 30 ms" in text
     assert "start_to_endpoint" not in text
-    changed = _declaration()
+    changed = cost_declaration()
     changed["measurement"]["clock_scope"] = "different_origin"
     _write(tmp_path / "declaration.json", changed)
     assert main([
@@ -151,7 +151,7 @@ def test_incomplete_acceptance_keeps_failure_censoring_and_missing_distinct(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    data = _inventory()
+    data = cost_inventory()
     for index, state, time in [
         (0, "failed_before_endpoint", None),
         (1, "censored", 25),
@@ -177,7 +177,7 @@ def test_grouping_and_grade_keep_iid_intervals_and_p_values_unavailable(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    data = _inventory(paired=True)
+    data = cost_inventory(paired=True)
     path = _write(tmp_path / "input.json", data)
     independent = _run("statistics-cost", ["--input", path], capsys)
     assert independent["paired"]["completion"]["exact_sign_flip"] == {
@@ -217,7 +217,7 @@ def test_invalid_cost_population_rejected(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    data = _inventory()
+    data = cost_inventory()
     data["runs"][0].update(change)
     path = _write(tmp_path / "input.json", data)
     assert main(["statistics-cost", "--input", path, "--json"]) == ERROR_EXIT
@@ -242,14 +242,17 @@ def test_touch_cap_is_evaluated_when_endpoint_outcomes_are_missing(  # noqa: PLR
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    data = _inventory()
+    # Two registered limits need 97.5% coverage each, and eight runs reach it.
+    planned = 8
+    data = cost_inventory(planned)
+    data["confidence"] = 0.975
     for row in data["runs"]:
         missing = _endpoint("missing", None)
         row.update(completion=missing, acceptance=missing, human_touches=touches)
     result = _run("statistics-cost", ["--input", _write(tmp_path / "in.json", data)], capsys)
     assert (result["state"], result["reason"]) == ("not_measured", "all_endpoint_outcomes_missing")
-    source = _declaration()
-    source["counts"].update(complete_cases=0, unavailable_slots=6)
+    source = cost_declaration()
+    source["counts"].update(planned_cases=planned, complete_cases=0, unavailable_slots=planned)
     ledger = _run("statistics-ledger", [
         "--declaration", _write(tmp_path / "declaration.json", source),
         "--result", _write(tmp_path / "result.json", result),
@@ -294,11 +297,15 @@ def test_report_names_only_the_registered_caps(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    result = _run(
-        "statistics-cost", ["--input", _write(tmp_path / "in.json", _inventory())], capsys
-    )
+    # Two registered limits need 97.5% coverage each, and eight runs reach it.
+    planned = 8
+    data = cost_inventory(planned)
+    data["confidence"] = 0.975
+    source = cost_declaration()
+    source["counts"].update(planned_cases=planned, complete_cases=planned)
+    result = _run("statistics-cost", ["--input", _write(tmp_path / "in.json", data)], capsys)
     ledger = _run("statistics-ledger", [
-        "--declaration", _write(tmp_path / "declaration.json", _declaration()),
+        "--declaration", _write(tmp_path / "declaration.json", source),
         "--result", _write(tmp_path / "result.json", result),
     ], capsys)
     policy = _write(tmp_path / "policy.json", {
@@ -320,11 +327,11 @@ def test_report_does_not_relabel_another_clock_scope(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     scope = "queued_to_endpoint"
-    data = _inventory()
+    data = cost_inventory()
     data["clock_scope"] = scope
     for row in data["runs"]:
         row["clock_scope"] = scope
-    source = _declaration()
+    source = cost_declaration()
     source["measurement"]["clock_scope"] = scope
     result = _run("statistics-cost", ["--input", _write(tmp_path / "in.json", data)], capsys)
     ledger = _run("statistics-ledger", [
