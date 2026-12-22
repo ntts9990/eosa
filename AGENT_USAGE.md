@@ -1696,6 +1696,12 @@ the selection refuses the independent-case methods with `NOT_INDEPENDENT_UNITS`.
 It selects the grouped paired method, the missingness bounds, and the case and
 cluster rates. `repeats` counts readings of one case. It does not add cases.
 
+The selection also says what the declared number of cases or groups can show before
+the run. Read `no_change_preview` in the goal `compare_versions` and
+`zero_count_preview` in the goal `violation_rate`. They are information only and give
+no result. If `state` is `unavailable`, tell the user the `reason` and give no limit.
+See [what the declared number of cases can show](docs/contract/STATISTICS_SELECTION_V1.md#what-the-declared-number-of-cases-can-show).
+
 Run the selected commands. With `--groups`, `statistics-paired` resamples whole
 clusters, and `--make-policy` makes a `paired_binary_cluster_policy.v1` file:
 

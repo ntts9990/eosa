@@ -35,6 +35,7 @@ from eosa.instrument.evidence.statistics_synthesis import (
     StatisticsLedgerError,
 )
 from eosa.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
+from eosa.instrument.service.rare_violation import exact_upper_limit
 
 SYNTHESIS_SCHEMAS = (SYNTHESIS_SCHEMA, SYNTHESIS_SCHEMA_V2, COST_SYNTHESIS_SCHEMA)
 SELECTION_SCHEMAS = (RESULT_SCHEMA, RESULT_SCHEMA_V2, COST_SELECTION_SCHEMA)
@@ -114,7 +115,12 @@ def _produce(args: argparse.Namespace) -> str:
     pair = read_report_pair(cast(Path | None, args.pair_binary))
     try:
         primary = verify_report(
-            synthesis.document, ledgers, selection.document, pair, pinned=pin is not None
+            synthesis.document,
+            ledgers,
+            selection.document,
+            pair,
+            exact_upper_limit,
+            pinned=pin is not None,
         )
     except StatisticsLedgerError as exc:
         raise common_input_error(exc.code, "/synthesis", code="INPUT_BINDING_MISMATCH") from exc

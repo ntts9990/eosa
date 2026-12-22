@@ -273,6 +273,23 @@ eosa statistics-ledger --ledger "$work/ledger.json" \
   --policy "$work/harm-policy.json" --view summary
 ```
 
+`statistics-select` also says, before the run, what this number of cases can show. The
+last lines of its output are:
+
+```text
+Before the run, compare_versions (information only):
+  Independent pairs: 6.
+  If no pair changes, eosa can say at most: not worse by more than 52 percentage points.
+  Each pair that changes from pass to fail makes this limit larger.
+  Smallest number of pairs for a margin in percentage points, if no pair changes: 86 for 5, 42 for 10, 20 for 20, 13 for 30.
+  For a margin of 0, no number of unchanged pairs is enough.
+  This command does not read the margin. Register it before the run as compare_versions.harm_margin in the policy for statistics-ledger.
+```
+
+The numbers come from the rule that decides the comparison after the run. They are
+information only. The command does not refuse a small test. The JSON output has the same
+numbers in `no_change_preview`.
+
 In this example, two of the six cases change from fail to pass and four do not change.
 This does not decide the question of the margin, so the finding is `undetermined` with
 the code `INSUFFICIENT_INDEPENDENT_UNITS`. The output of the last command starts with:

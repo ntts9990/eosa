@@ -264,6 +264,24 @@ eosa statistics-ledger --ledger "$work/ledger.json" \
   --policy "$work/harm-policy.json" --view summary
 ```
 
+`statistics-select`는 이 사례 수로 어디까지 말할 수 있는지도 시험을 돌리기 전에 알려 줍니다. 출력의
+마지막 부분은 이렇습니다.
+
+```text
+Before the run, compare_versions (information only):
+  Independent pairs: 6.
+  If no pair changes, eosa can say at most: not worse by more than 52 percentage points.
+  Each pair that changes from pass to fail makes this limit larger.
+  Smallest number of pairs for a margin in percentage points, if no pair changes: 86 for 5, 42 for 10, 20 for 20, 13 for 30.
+  For a margin of 0, no number of unchanged pairs is enough.
+  This command does not read the margin. Register it before the run as compare_versions.harm_margin in the policy for statistics-ledger.
+```
+
+바뀐 짝이 하나도 없어도, 짝 여섯 개로는 "52퍼센트포인트 넘게 나빠지지는 않았다"까지만 말할 수 있다는
+뜻입니다. 허용값 0.05(5퍼센트포인트)에는 짝 86개가 필요합니다. 허용값이 0이면 바뀌지 않은 짝이 몇
+개여도 모자랍니다. 이 숫자는 시험을 돌린 뒤에 비교를 판단하는 규칙에서 그대로 나옵니다. 알려 주기만 하고,
+짝이 적다고 막지 않습니다. JSON 출력에서는 `no_change_preview`에 같은 숫자가 있습니다.
+
 이 예제에서는 여섯 사례 중 둘이 실패에서 통과로 바뀌고 넷은 그대로입니다. 이 결과로는 허용한 값을
 넘어 나빠졌는지 정해지지 않습니다. 그래서 판단은 `undetermined`이고 코드는
 `INSUFFICIENT_INDEPENDENT_UNITS`입니다. 마지막 명령의 출력은 이렇게 시작합니다.
