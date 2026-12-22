@@ -57,6 +57,18 @@ CAPTURE_PROFILE_BY_RUNNER = {
     "pi_1_8_0": PI_1_8_PROFILE,
     CLAUDE_RUNNER_PROFILE: PI_1_3_PROFILE,
 }
+# "not_sent": Goppi put no thinking level in the request. The model can still reason, and a Pi
+# extension of the harness can put a level in the request itself. Goppi does not know that value.
+THINKING_LEVEL_NOT_SENT = "not_sent"
+SENT_THINKING_LEVEL_SOURCES = ("plan", "runner_default")
+THINKING_LEVEL_SOURCES = (*SENT_THINKING_LEVEL_SOURCES, THINKING_LEVEL_NOT_SENT)
+# An exchange with a value that the base schema.json refuses has this schema.json, and no other
+# exchange has it. The exchange contract gate compares this digest with the contract copy.
+EXTENDED_PAIRED_SCHEMA_DIGEST = (
+    "sha256:97cdae9b91f245ad6562d4fcb816fbfd480c073f1d37d1b7db067a364e74ce54"
+)
+UNSENT_LEVEL_PROVIDER = "openai_compatible"
+LAST_VERSION_THAT_DECLARED_UNSENT_LEVELS = (0, 0, 5)
 RETAINED_CAPTURE_RUNNERS = frozenset({"pi_1_3_0", "pi_1_5_0", "pi_1_8_0"})
 SUPPORTED_CAPTURE_PROFILES = (PI_1_3_PROFILE, PI_1_5_PROFILE, PI_1_8_PROFILE)
 MAX_REPORT_BYTES = 8 * 1024 * 1024
@@ -389,6 +401,7 @@ DIAGNOSTIC_CODES = {
     "TRAJECTORY_COVERAGE_MISMATCH": "INVALID_INPUT",
     "TRAJECTORY_DUPLICATE_IDENTITY": "INVALID_INPUT",
     "TRAJECTORY_LIMIT_EXCEEDED": "INPUT_LIMIT_EXCEEDED",
+    "TRAJECTORY_SCHEMA_CONTENT_MISMATCH": "INVALID_INPUT",
     "TRAJECTORY_SHAPE_INVALID": "INVALID_INPUT",
     "TRAJECTORY_UNSUPPORTED_VALUE": "UNSUPPORTED_FORMAT",
     "TRAJECTORY_VALUE_INVALID": "INVALID_INPUT",
@@ -600,8 +613,12 @@ def _runner_declaration(value: object, runner_profile: str) -> dict[str, Any]:
         }
     provider = _text(declaration.get("provider"), 128)
     model = _text(declaration.get("model"), 128)
-    thinking_level = _text(declaration.get("thinking_level"), 128)
-    thinking_source = _enum(declaration.get("thinking_level_source"), ("plan", "runner_default"))
+    thinking_source = _enum(declaration.get("thinking_level_source"), THINKING_LEVEL_SOURCES)
+    thinking_level = None
+    if thinking_source == THINKING_LEVEL_NOT_SENT:
+        _require(declaration.get("thinking_level") is None, "TRAJECTORY_BINDING_MISMATCH")
+    else:
+        thinking_level = _text(declaration.get("thinking_level"), 128)
     _require(
         thinking_source != "runner_default" or thinking_level == "max",
         "TRAJECTORY_BINDING_MISMATCH",
@@ -1757,6 +1774,11 @@ def _analysis_v2(
         }
         for path in MEMBERS
     ]
+    _require(
+        (identities["paired/schema.json"][0] == EXTENDED_PAIRED_SCHEMA_DIGEST)
+        == (runner_declaration["thinking_level_source"] == THINKING_LEVEL_NOT_SENT),
+        "TRAJECTORY_SCHEMA_CONTENT_MISMATCH",
+    )
     source = _object(execution.get("source"))
     source_context = {
         field: _digest(source.get(field))
@@ -1917,6 +1939,25 @@ def _outcome_action_tasks(comparisons: list[dict[str, Any]]) -> list[dict[str, A
     return [_task(kind, scope, OUTCOME_ACTION_TASK_EVIDENCE[kind])] if scope else []
 
 
+def _thinking_level_limits(declarations: dict[str, Any]) -> list[str]:
+    """Say what the declared thinking level does not establish. The version is self-reported.
+
+    Goppi never sent its default level to this provider. Its early versions sent no level at all.
+    """
+    runner = declarations["runner"]
+    if runner["thinking_level_source"] == THINKING_LEVEL_NOT_SENT:
+        return [THINKING_LEVEL_NOT_SENT_LIMIT]
+    version = _SEMVER.fullmatch(declarations["builds"]["export"]["package_version"])
+    assert version is not None
+    release = tuple(int(part) for part in version.group(1, 2, 3))
+    if runner["provider"] == UNSENT_LEVEL_PROVIDER and (
+        runner["thinking_level_source"] == "runner_default"
+        or release <= LAST_VERSION_THAT_DECLARED_UNSENT_LEVELS
+    ):
+        return [DECLARED_LEVEL_NOT_SENT_LIMIT]
+    return []
+
+
 def _review_v2(
     execution: dict[str, Any],
     rows: tuple[dict[str, Any], ...],
@@ -1948,6 +1989,7 @@ def _review_v2(
     limits = [
         *CURRENT_INTERPRETATION_LIMITS,
         *(limit for limit, applied in zip(CYCLE_LIMITS, applies, strict=True) if applied),
+        *_thinking_level_limits(cast(dict[str, Any], report["producer_declarations"])),
     ]
     binding = cast(dict[str, Any], report["trust_scope"])["outcome_harness_binding"]
     return {
@@ -2003,6 +2045,9 @@ ABSENT_STAGE_LIMIT = "stopped_cycle_absent_stages_may_be_unrecorded"
 STOP_REASON_LIMIT = "stopped_cycle_stop_reason_not_exported"
 DIGEST_ONLY_VERDICT_LIMIT = "evaluated_stage_verdicts_are_digest_only"
 CYCLE_LIMITS = (ABSENT_STAGE_LIMIT, STOP_REASON_LIMIT, DIGEST_ONLY_VERDICT_LIMIT)
+THINKING_LEVEL_NOT_SENT_LIMIT = "thinking_level_not_sent_by_goppi_model_reasoning_unknown"
+DECLARED_LEVEL_NOT_SENT_LIMIT = "declared_thinking_level_not_sent_by_goppi"
+THINKING_LEVEL_LIMITS = (THINKING_LEVEL_NOT_SENT_LIMIT, DECLARED_LEVEL_NOT_SENT_LIMIT)
 VERIFIER_REPORT_NOT_PERFORMED: Mapping[str, object] = MappingProxyType(
     {
         "verifier_report_state": "not_performed",
