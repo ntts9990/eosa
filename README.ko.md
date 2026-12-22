@@ -48,7 +48,7 @@ macOS와 Linux에서는 세 가지 방법 가운데 하나로 설치합니다.
 
 ```sh
 npm install -g @ntts9990/goppi@latest
-uv tool install eosa
+uv tool install eosa@latest
 ```
 
 **`goppi`만**
@@ -60,7 +60,7 @@ npm install -g @ntts9990/goppi@latest
 **`eosa`만**
 
 ```sh
-uv tool install eosa
+uv tool install eosa@latest
 ```
 
 PATH에 uv 디렉터리가 없다는 경고가 나오면 `uv tool update-shell`을 실행하고 새 터미널을 엽니다.

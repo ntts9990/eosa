@@ -48,7 +48,7 @@ On macOS and Linux, use one of these three procedures.
 
 ```sh
 npm install -g @ntts9990/goppi@latest
-uv tool install eosa
+uv tool install eosa@latest
 ```
 
 **`goppi` only**
@@ -60,7 +60,7 @@ npm install -g @ntts9990/goppi@latest
 **`eosa` only**
 
 ```sh
-uv tool install eosa
+uv tool install eosa@latest
 ```
 
 If uv says that its directory is not on PATH, run `uv tool update-shell` and open a new terminal.
