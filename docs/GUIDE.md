@@ -235,15 +235,19 @@ them, and the first line of the output shows its sentence:
 | `criteria_met` | Every registered criterion is met. A person makes the decision now. | `needs_human_review` |
 | `no_criterion_registered` | No goal has a registered criterion, so eosa makes no finding. | `needs_human_review` |
 
-`criteria_met` is not an approval. For `reject`, the line also names each failed goal, for
-example `Failed: violation_rate (above the limit).`
+`criteria_met` is not an approval. The line also names each met goal with its number of
+planned cases, for example `Met: violation_rate (not above the limit, 1 planned case).`
+For `reject`, it names each failed goal, for example
+`Failed: violation_rate (above the limit).`
 
 A goal can also have a limit that you register before the test, such as the largest
 number of violations (`max_violations`). Its findings are `limit_exceeded` and
 `limit_not_exceeded`. A candidate with more violations than the limit gets `reject`,
 also if the baseline has the same number or more. The output shows the count of each
 version next to the limit. `limit_not_exceeded` says only that the count is within the
-limit. It does not say that the violation rate is low.
+limit. It does not say that the violation rate is low. Register a limit below the number
+of planned cases. No result can exceed an equal or larger limit, so eosa then gives `undetermined`
+with the code `LIMIT_CANNOT_BE_EXCEEDED`.
 
 **You need enough independent cases.** Repeated runs of one case are not more cases.
 If no case changes between the two versions, `no_harm_found` needs 86 cases for a

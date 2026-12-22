@@ -12,6 +12,7 @@ from eosa_core.canonical import content_digest
 from eosa.cli.statistics_run_statement_text import choice_statements, render_statements
 from eosa.cli.statistics_summary import (
     BOOTSTRAP_LIMIT,
+    CHOICES_REASON_TEXT,
     FINDING_TEXT,
     LIMIT_HEAD,
     REASON_TEXT,
@@ -129,18 +130,19 @@ def _cost_wording(policy: Document) -> tuple[str, str]:
     )
 
 
-def _finding(goal: Document, policy: Document) -> str:
+def _finding(goal: Document, policy: Document, *, choices: bool) -> str:
+    """Say the finding of a goal. `choices` is true for a row that combines analysis choices."""
     code = cast(str, goal["finding"])
     name = cast(str, goal["goal"])
     criterion = cast(str | None, goal["criterion"])
     table = _cost_wording(policy) if criterion == "cost_time" else GOAL_WORDING.get(name)
-    counts = limit_statement(goal, choices=policy.get("multiverse") is not None)
+    counts = limit_statement(goal, choices=choices)
     statement = counts or FINDING_TEXT[code].capitalize() + "."
     if table is not None and code in DECIDED:
         statement = table[DECIDED.index(code) // 2]
         if code in LIMIT_HEAD:
             statement = f"{LIMIT_HEAD[code]} {statement}"
-    reasons = _tokens(goal["codes"], REASON_TEXT)
+    reasons = _tokens(goal["codes"], CHOICES_REASON_TEXT if choices else REASON_TEXT)
     return f"{name}: {statement} ({code})" + (f" {reasons}." if reasons else "")
 
 
@@ -184,7 +186,7 @@ def _analysis(
     if multiverse is not None:
         for index, choice in enumerate(rows_at(object_at(multiverse)["choices"]), 1):
             out.extend(
-                f"Analysis choice {index}. {_finding(goal, policy)}"
+                f"Analysis choice {index}. {_finding(goal, policy, choices=False)}"
                 for goal in rows_at(choice["goals"])
             )
             out.extend(f"Analysis choice {index}. {line}" for line in _decisions(choice, margin))
@@ -621,9 +623,13 @@ def _section_lines(  # noqa: PLR0913 - independent admitted projection inputs
                 choice_statements(result, "Operator statement. ", numbered=True), show_texts=local
             ),
             *(
-                _finding(goal, object_at(result["policy"] or {}))
+                _finding(
+                    goal, object_at(result["policy"] or {}),
+                    choices=result["multiverse"] is not None,
+                )
                 for goal in rows_at(result["goals"])
             ),
+            "No finding of eosa says that the candidate is better.",
         ],
         [
             *chosen,

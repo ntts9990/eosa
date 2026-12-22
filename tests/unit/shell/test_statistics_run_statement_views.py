@@ -151,19 +151,23 @@ def test_met_criteria_and_a_change_that_never_ran_are_shown_together(bench: Benc
         "needs_human_review", "criteria_met"
     )
     ran = f"Changed code executions: 0 of 28. {DID_NOT_RUN_TEXT}"
+    first = (
+        f"needs_human_review. {MET} Met: compare_versions (no harm found under the registered "
+        "criterion, 21 planned cases), violation_rate (not above the limit, 21 planned cases)."
+    )
     assert summary.splitlines()[:4] == [
-        f"Synthesis: needs_human_review. {MET}", SOURCE_TEXT, f"  {ran}",
+        f"Synthesis: {first}", SOURCE_TEXT, f"  {ran}",
         "  Plan followed: not stated.",
     ]
     _, markdown = _output(bench, *_report_command(bench, ledger))
     lines = markdown.splitlines()
     start = lines.index("## 1 결론 〔결론〕")
     assert lines[start + 2:start + 5] == [
-        f"- Recorded conclusion: needs_human_review. {MET}", f"- {SOURCE_TEXT}",
+        f"- Recorded conclusion: {first}", f"- {SOURCE_TEXT}",
         f"- Operator statement. {ran}",
     ]
     _, html = _output(bench, *_report_command(bench, ledger, style="html"))
-    assert html.index(MET) < html.index(DID_NOT_RUN_TEXT) < html.index("compare_versions")
+    assert html.index(MET) < html.index(DID_NOT_RUN_TEXT) < html.index("<h2>2 ")
 
 
 COUNT_LINES: tuple[tuple[int | None, int | None, str], ...] = (

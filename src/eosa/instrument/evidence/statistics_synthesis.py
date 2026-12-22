@@ -116,6 +116,7 @@ REVIEW_REASONS: Final = (
     "INTERVAL_LEVEL_BELOW_DECISION_LEVEL",
     "INTERVAL_CROSSES_MARGIN",
     "INTERVAL_CROSSES_LIMIT",
+    "LIMIT_CANNOT_BE_EXCEEDED",
     "MISSINGNESS_CAN_FLIP",
     "MULTIVERSE_UNSTABLE",
     "NO_CRITERION_REGISTERED",
@@ -525,8 +526,16 @@ def _other_arm_counts(
     )
 
 
-def _arm_counts_hold(paired: Mapping[str, object], rate: Mapping[str, object]) -> bool:
-    """Tell if the violation counts of each arm can occur with the paired transitions."""
+def _arm_counts_hold(
+    paired: Mapping[str, object],
+    rate: Mapping[str, object],
+    bounds: Mapping[str, object] | None = None,
+) -> bool:
+    """Tell if the violation counts of each arm can occur with the paired transitions.
+
+    The paired result alone gives a range for each arm, because it does not say which arm an
+    incomplete case lacks. The missingness bounds leave one count for each number of gaps.
+    """
     policy, counts = _mapping(rate["policy"]), _mapping(rate["counts"])
     inner = _mapping(paired["result"])
     slots, cells = _mapping(inner["counts"]), _mapping(inner["transitions"])
@@ -542,7 +551,14 @@ def _arm_counts_hold(paired: Mapping[str, object], rate: Mapping[str, object]) -
         # An arm adds violations only in an incomplete case in which it has an outcome.
         if not (0 <= missing <= incomplete and complete <= seen <= complete + incomplete - missing):
             return False
-    return True
+    if bounds is None:
+        return True
+    # The lower numerator counts a gap as 0 for the candidate and as 1 for the baseline.
+    planned, ones = _int(slots["planned_cases"]), word == "pass"
+    baseline, candidate = sorted(arms)
+    lowest = candidate[1] if ones else planned - candidate[2] - candidate[1]
+    highest = baseline[1] + baseline[2] if ones else planned - baseline[1]
+    return _int(_mapping(bounds["bounds"])["lower_numerator"]) == lowest - highest
 
 
 def _whole_cohort_rates(by_rule: Mapping[str, SuppliedResult]) -> list[Mapping[str, object]]:
@@ -648,7 +664,10 @@ def _check_bindings(by_rule: Mapping[str, SuppliedResult], declaration: Declarat
     paired, bounds = by_rule.get(PAIRED_RULE), by_rule.get(BOUNDS_RULE)
     if paired is not None and not (
         (bounds is None or _paired_counts_hold(paired.document, bounds.document))
-        and all(_arm_counts_hold(paired.document, rate) for rate in _whole_cohort_rates(by_rule))
+        and all(
+            _arm_counts_hold(paired.document, rate, None if bounds is None else bounds.document)
+            for rate in _whole_cohort_rates(by_rule)
+        )
     ):
         raise StatisticsLedgerError("PAIRED_COUNTS_MISMATCH", binding=True)
     if by_rule.keys() & {JUDGE_VALIDITY_RULE, STRATUM_RATE_RULE} and not _missing_cases_hold(
@@ -1062,7 +1081,8 @@ def violation_rate_finding(limit: int | None, rare: MethodView | None) -> tuple[
     """Compare the candidate count with the limit. The finding makes no claim about the rate.
 
     Missing outcomes only add violations. So an observed count above the limit stays above
-    it, and a count is within the limit only if the worst case is.
+    it, and a count is within the limit only if the worst case is. If no count of the planned
+    cases can be above the limit, the criterion tests nothing, so it is not met.
     """
     if limit is None:
         return "no_criterion", ["NO_CRITERION_REGISTERED"]
@@ -1073,9 +1093,13 @@ def violation_rate_finding(limit: int | None, rare: MethodView | None) -> tuple[
         return "undetermined", [problem or "METHOD_NOT_MEASURED"]
     if _int(rare.values["observed_violations"]) > limit:
         return "limit_exceeded", ["VIOLATIONS_ABOVE_LIMIT"]
-    if _int(rare.values["worst_case_violations"]) > limit:
-        return "undetermined", ["MISSINGNESS_CAN_FLIP"]
-    return "limit_not_exceeded", []
+    if limit >= _int(rare.values["planned_opportunities"]):
+        open_codes = ["LIMIT_CANNOT_BE_EXCEEDED"]
+    elif _int(rare.values["worst_case_violations"]) > limit:
+        open_codes = ["MISSINGNESS_CAN_FLIP"]
+    else:
+        return "limit_not_exceeded", []
+    return "undetermined", open_codes
 
 
 @dataclass(frozen=True, slots=True)
@@ -1360,15 +1384,16 @@ def _check_choices(ledgers: Sequence[tuple[Mapping[str, object], str]], choices:
         raise StatisticsLedgerError("MULTIVERSE_GOALS_MISMATCH", binding=True)
 
 
-def _criterion_without_goal(
-    policy: SynthesisPolicy | None, goals: Sequence[Mapping[str, object]]
+def has_criterion_without_goal(
+    harm_margin: object, max_violations: object, goals: Sequence[Mapping[str, object]]
 ) -> bool:
-    """Tell if the policy registers a criterion for a goal that the declaration does not have."""
-    if policy is None or policy.cost_time is not None:
-        return False
+    """Tell if a criterion is registered for a goal that the declaration does not have.
+
+    A policy has a cost and time criterion only with a ledger that has its goal.
+    """
     names = {goal["goal"] for goal in goals}
-    return (policy.harm_margin is not None and "compare_versions" not in names) or (
-        policy.max_violations is not None and "violation_rate" not in names
+    return (harm_margin is not None and "compare_versions" not in names) or (
+        max_violations is not None and "violation_rate" not in names
     )
 
 
@@ -1446,7 +1471,10 @@ def synthesize_choices(
     primary_ledger, primary_identity = ledgers[primary]
     goal_reports = _combined_goals(views, primary) if len(views) > 1 else views[primary].goals
     conclusion, reasons, evidence_state = conclude(
-        goal_reports, criterion_without_goal=_criterion_without_goal(policy, goal_reports)
+        goal_reports,
+        criterion_without_goal=policy is not None and has_criterion_without_goal(
+            policy.harm_margin, policy.max_violations, goal_reports
+        ),
     )
     multiverse = None
     if policy is not None and policy.multiverse_declared:

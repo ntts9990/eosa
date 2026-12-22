@@ -318,7 +318,10 @@ def test_each_result_is_distinct_and_none_declares_an_improvement(  # noqa: PLR0
     report, summary, text = bench.compare(pairs, 0.1)
     assert _outcome(report) == (conclusion, finding, codes)
     assert sentence in text
-    for shown in (json.dumps(report), summary, text):
+    # The report has one fixed sentence about "better", and it says that no finding means it.
+    denial = "No finding of eosa says that the candidate is better."
+    assert text.count(denial) == 1
+    for shown in (json.dumps(report), summary, text.replace(denial, "")):
         assert not [word for word in ("improve", "better", "superior") if word in shown.lower()]
 
 

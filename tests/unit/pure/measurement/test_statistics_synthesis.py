@@ -44,10 +44,12 @@ def _bounds(lower: float, upper: float) -> MethodView:
 
 
 def _rare(
-    observed: int, worst: int, *, reason: str | None = None, arm: str = "candidate"
+    observed: int, worst: int, *, reason: str | None = None, arm: str = "candidate",
+    planned: int = 6,
 ) -> MethodView:
     values: dict[str, object] = {
         "arm": arm, "observed_violations": observed, "worst_case_violations": worst,
+        "planned_opportunities": planned,
     }
     return MethodView("recorded", "measured", reason, values)
 
@@ -129,6 +131,21 @@ def test_compare_versions_without_margin_registers_no_criterion() -> None:
 )
 def test_violation_rate_rule(rare: MethodView | None, expected: tuple[str, list[str]]) -> None:
     assert violation_rate_finding(0, rare) == expected
+
+
+def test_a_limit_that_cannot_be_exceeded_changes_no_rejection() -> None:
+    """Compare each small cohort and limit with the rule that knows no such limit."""
+    empty = ("undetermined", ["LIMIT_CANNOT_BE_EXCEEDED"])
+    for planned in range(1, 7):
+        for observed in range(planned + 1):
+            for worst in range(observed, planned + 1):
+                for limit in range(planned + 3):
+                    finding = violation_rate_finding(
+                        limit, _rare(observed, worst, planned=planned)
+                    )
+                    assert (finding[0] == "limit_exceeded") == (observed > limit)
+                    assert (finding == empty) == (limit >= planned)
+                    assert (finding[0] == "limit_not_exceeded") == (worst <= limit < planned)
 
 
 @pytest.mark.parametrize(

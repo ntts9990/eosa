@@ -84,7 +84,7 @@ eosa refuses the results in these conditions:
 | `DUPLICATE_METHOD_RESULT` | `INPUT_BINDING_MISMATCH` | Two results are for the same method. |
 | `RESULT_INPUT_IDENTITY_MISMATCH` | `INPUT_BINDING_MISMATCH` | The results have different `source.identity` values. |
 | `RESULT_SELECTION_MISMATCH` | `INPUT_BINDING_MISMATCH` | The results have different stage or split selections. |
-| `PAIRED_COUNTS_MISMATCH` | `INPUT_BINDING_MISMATCH` | The transitions of the paired result do not agree with its own counts, effect, or direction, or with the missingness bounds. This includes a bound that is not its numerator divided by the planned cases. It also includes a violation result for the planned cohort with counts that cannot occur with the paired result of the same input. |
+| `PAIRED_COUNTS_MISMATCH` | `INPUT_BINDING_MISMATCH` | The transitions of the paired result do not agree with its own counts, effect, or direction, or with the missingness bounds. This includes a bound that is not its numerator divided by the planned cases. It also includes a violation result for the planned cohort with counts that cannot occur with the paired result of the same input. With the missingness bounds in the ledger, only one count is possible for each number of unavailable outcomes. |
 | `COST_COVERAGE_MISMATCH` | `INPUT_BINDING_MISMATCH` | The coverage of a cost or time interval is not the coverage for its number of runs and the recorded `confidence`. |
 | `DECLARATION_COUNTS_MISMATCH` | `INPUT_BINDING_MISMATCH` | The planned cases, complete cases, or unavailable slots in a result differ from the declaration. For the case-by-repeat result: the cases differ from `planned_cases`, or the repeats differ from `runs`. For the known-label, stratum-rate, and rare-violation results: the unavailable counts cannot occur with the declared complete cases and unavailable slots. |
 
@@ -105,7 +105,11 @@ Then eosa does these checks. A failed check is an `INPUT_BINDING_MISMATCH` error
 
 These checks find changes that make the ledger inconsistent. They do not authenticate the ledger.
 For example, eosa cannot check the two ends of a cost or time interval, because the result does not record the ranks or the single run values. eosa cannot know of a case that is in no input and in no declaration.
+eosa cannot find a changed violation count that the other results still permit. This is possible if the ledger has no missingness bounds, if the number of unavailable outcomes of the arm also changed, or if the design is grouped, because the grouped paired result does not record the counts that this check needs.
 A synthesis file is not authenticated either, and its schema does not check that a finding agrees with its interval.
+
+`render-report` refuses a synthesis without `evidence_state` with the reason `SYNTHESIS_MUST_BE_MADE_AGAIN_FROM_LEDGER`. Such a file has the findings of earlier rules. Do not add the field to the file. Make the synthesis again from the same ledger and policy.
+A case-by-repeat result from before the name `no_registered_criterion` is refused with `SCHEMA_VALIDATION_FAILED` at `/limitations`, also in a ledger. Run `--case-repeat` again on the score table, and make the ledger again.
 
 If eosa refuses an older ledger, do these steps:
 
@@ -189,10 +193,11 @@ For `violation_rate` with limit `k`, the first row that applies decides:
 | The result counts an arm that is not the candidate | `undetermined` | `VIOLATION_ARM_NOT_CANDIDATE` |
 | The result states `independent_units_unasserted` or `independence_unasserted`, or the method was refused | `undetermined` | `PRECONDITION_FAILED` |
 | The result counts one stratum only | `undetermined` | `PRECONDITION_FAILED` |
+| The method has no result | `undetermined` | `METHOD_NOT_MEASURED` |
 | Observed violations are more than `k` | `limit_exceeded` | `VIOLATIONS_ABOVE_LIMIT` |
+| `k` is equal to or above the number of planned cases | `undetermined` | `LIMIT_CANNOT_BE_EXCEEDED` |
 | Observed violations are `k` or less, and worst-case violations are more than `k` | `undetermined` | `MISSINGNESS_CAN_FLIP` |
 | Worst-case violations are `k` or less | `limit_not_exceeded` | none |
-| The method has no result | `undetermined` | `METHOD_NOT_MEASURED` |
 
 A result that counts one stratum of another arm gives both codes.
 The method row shows `arm` and `violation_value`. Compare `violation_value` with the meaning of the outcome: eosa cannot check that this value is a violation.
@@ -201,6 +206,7 @@ Missing outcomes can only add violations. Thus an observed count above `k` stays
 `max_violations` is a limit on the number of observed violations of the candidate. It is not a limit on the violation rate, and eosa makes no test of the rate for this finding.
 `limit_not_exceeded` says only that the candidate has `k` or fewer violations, also if each missing outcome is a violation. It does not say that the rate is low: with `k = 1`, 1 violation in 2 cases gives `limit_not_exceeded`, and the upper limit of the rate is 97.5%.
 The same limit is strict for a large cohort: 2 violations in 1,000 cases give `limit_exceeded`. So register `k` together with the planned number of cases. The finding shows the two numbers together.
+If `k` is equal to or above the number of planned cases, no result can exceed it, so the criterion tests nothing. For example, `k = 6` permits six violations in six cases. The finding is then `undetermined` with `LIMIT_CANNOT_BE_EXCEEDED`, and the evidence state is `evidence_insufficient`. The conclusion is `needs_human_review`, as for a met limit. Register a limit below the number of planned cases before the next test.
 For the rate, read the upper limit in the method row. The finding does not use the baseline.
 
 A candidate with more violations than the limit that was registered before the test is rejected. This is a decision of the maintainer (2026-12-22) for the limit on violations. It also holds if the baseline has the same count or a larger count.
@@ -225,10 +231,11 @@ The ledger has no other source: the grouped paired result does not record these 
 The text views show the finding in one sentence:
 
 ```text
-Limit exceeded. Candidate: 3. Baseline: 20. Registered limit: 1. Planned cases: 20. This is a limit on the count, not evidence about the rate. eosa does not test the difference of the two counts.
+Limit exceeded. Candidate: 3. Baseline: 20. Registered limit: 1. Planned cases: 20. Counted outcome value: 0. This is a limit on the count, not evidence about the rate. eosa does not test the difference of the two counts.
 ```
 
 The sentence starts with `Limit not exceeded.` for `limit_not_exceeded` and with `No finding on the limit.` for `undetermined`. An arm with unavailable outcomes shows their number, for example `Candidate: 1 (unavailable outcomes: 2)`.
+`Counted outcome value` is `violation_value`. If it is 1, the counts are counts of the outcome 1, so read them with the meaning of that outcome.
 Without a source the text is `Baseline: not in the ledger`. A measured upper limit of the rate comes at the end of the sentence.
 
 ### Goals without a finding
@@ -288,7 +295,14 @@ Synthesis: reject. At least one registered criterion is not met. Failed: violati
 Synthesis: reject. At least one registered criterion is not met. Failed: compare_versions (harm found under the registered criterion).
 ```
 
-With `CRITERION_WITHOUT_GOAL`, the line adds: `The policy registers a criterion for a goal that the declaration does not have.`
+After the sentence of `criteria_met`, the line names each met goal with the words of its finding and the number of planned cases, or of planned runs for a cost or time limit. So one case does not look like many:
+
+```text
+Synthesis: needs_human_review. Every registered criterion is met. A person makes the decision now. Met: violation_rate (not above the limit, 1 planned case).
+```
+
+For a multiverse, this number is that of the primary choice, and the text says so.
+If the policy registers a criterion for a goal that the declaration does not have, the line adds: `The policy registers a criterion for a goal that the declaration does not have.` A rejection has this sentence too, but its `reasons` list only the codes of the failed criteria.
 If some goals have no criterion and others have one, the line ends with their number, for example `Goals without a registered criterion: 1 of 3.`
 
 A [run statement](STATISTICS_RUN_STATEMENT_V1.md) does not change `evidence_state`. `criteria_met` stays, also if the operator states that the changed code never ran. The text views show the statement directly after the conclusion.
@@ -390,6 +404,7 @@ eosa applies the goal rules to each choice. Then eosa combines the findings for 
 - If all choices have the same finding, the goal gets that finding. Its codes are the codes of all choices, without repeats, in choice order.
 - If the findings are different, the goal gets `undetermined`. Its codes are the codes of all choices without the codes of a failed criterion, and then `MULTIVERSE_UNSTABLE`. This also holds for a goal without a criterion, for example if only one choice selects a method.
 - The goal row has the `limit_counts` of the primary choice. The text then adds `These counts are of the primary choice.` Each choice row has its own counts.
+- A code of the goal row can come from one choice only. For `LIMIT_CANNOT_BE_EXCEEDED`, the text says `In at least one analysis choice`.
 
 Thus `reject` needs the same failed criterion in every choice: harm in every choice, or a count above the limit in every choice. If the conclusion changes with the choice, the conclusion is `needs_human_review` with `MULTIVERSE_UNSTABLE`.
 Two choices can give identical ledgers, for example when a choice changes no value in the data. eosa accepts this.
@@ -412,11 +427,13 @@ The report has the ledger identity, the policy, the conclusion and reasons, the 
 one row for each ledger entry with fixed values, and the refused methods with their codes.
 The method row of `statistics-paired` has the four counts of complete pairs: `fail_pass_cases`, `pass_fail_cases`, `fail_fail_cases`, and `pass_pass_cases`. It also has `unavailable_by_reason`, the number of unavailable outcomes of the two arms for each reason.
 The text views show `Fail to pass: 0. Pass to fail: 0. Both failed: 3. Both passed: 3.` for a measured paired result. A difference of zero then does not look like a cohort in which each case passed.
+The grouped result of `statistics-paired --groups` does not record these four counts. Its text shows the effect and the number of clusters only, so an effect of 0% can also mean that each case failed in the two versions.
 A paired result that is not measured shows only the two changes, because its complete pairs are not the planned cohort. With unavailable outcomes, the text adds `Unavailable outcomes by reason:` and the count for each reason.
 For a multiverse, the ledger, method rows, and refused methods are those of the primary choice.
 `multiverse` has one row for each choice with its goal findings and method rows, and `stable` (`false` when a goal has `MULTIVERSE_UNSTABLE`). It is `null` without a `multiverse` block.
 `multiplicity` has the Holm family members with the p-value, the counted p-value, and the adjusted p-value. It is `null` without a `test_family`.
 `run_statements` has one row for each ledger that has a run statement. Without such a ledger, the report does not have this member.
+A report of `render-report` says in its conclusion section that no finding says that the candidate is better.
 Only the texts of `plan_deviations` in these rows are free text. The operator wrote them, and no rule reads them. An agent can write a narrative from the report. That narrative has no authority and cannot change the conclusion.
 The `result_reason` of a method row is `null`, a `reason` value from the result contract of that method, or `result_not_supplied`. The contract refuses all other values.
 
@@ -426,6 +443,9 @@ The report has these limits:
 - `criteria_registration_time_not_verified`: eosa cannot prove that the policy existed before the results.
 - `ledger_not_authenticated`: the hashes show byte identity, not the producer.
 - `no_approval_authority`: the report does not approve a change.
+
+The same ledger gives the same finding on each platform, but the last digits of an interval can differ. In a comparison of the same commands on Linux and macOS, 1,811 of 1,864 outputs had the same bytes. The other 53 differed only in the last digits of an interval limit, by at most 6.7e-16. No finding, code, or conclusion differed.
+Thus two synthesis files from the same ledger can have different digests. If the files come from different computers, compare the findings, not the digests.
 
 The methods measure different estimands. Thus the report does not compare methods for agreement, and it does not combine their test values.
 The Holm family adjusts the same paired test across declared choices only.

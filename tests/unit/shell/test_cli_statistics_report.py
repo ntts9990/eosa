@@ -65,7 +65,8 @@ def _declaration(tmp: Path, *, runs: int = 2, missing: bool = False) -> Path:
 
 
 def _ledger(
-    run: Runner, tmp: Path, *, runs: int = 2, missing: bool = False
+    run: Runner, tmp: Path, *, runs: int = 2, missing: bool = False, asserted: bool = True,
+    with_paired: bool = True,
 ) -> tuple[Path, Path, Path]:
     tmp.mkdir()
     declaration = _declaration(tmp, runs=runs, missing=missing)
@@ -86,7 +87,7 @@ def _ledger(
         declaration,
         "--independent-units",
         "--sign-flip-invariance",
-        "--fixed-sample",
+        *(("--fixed-sample",) if asserted else ()),
         "--pre-outcome-uniform-sampling",
         "--replicates",
         "200",
@@ -113,8 +114,7 @@ def _ledger(
         "statistics-ledger",
         "--declaration",
         declaration,
-        "--result",
-        paired,
+        *(("--result", paired) if with_paired else ()),
         "--result",
         bounds,
         "--result",
@@ -323,6 +323,36 @@ def test_report_binds_pair_bytes_and_preserves_missing_slots(run: Runner, tmp_pa
     pair.write_text(pair.read_text() + "\n")
     code, out, err = run(*args)
     assert code == ERROR_EXIT and not out and "REPORT_PAIR_IDENTITY_MISMATCH" in err
+
+
+@pytest.mark.parametrize(
+    "missing, asserted, with_paired, shown",
+    (
+        (False, True, True, True),
+        # Each pair is complete, but nobody asserted the fixed sample. So nothing was measured.
+        (False, False, True, False),
+        # The ledger has no paired result, and the pair file has one incomplete pair.
+        (True, True, False, False),
+        (False, True, False, True),
+    ),
+)
+def test_a_standalone_pair_file_shows_unchanged_pairs_only_for_a_whole_cohort(  # noqa: PLR0913
+    run: Runner, tmp_path: Path, missing: bool, asserted: bool, with_paired: bool, shown: bool
+) -> None:
+    selection, ledger, common = _ledger(
+        run, tmp_path / "inputs", missing=missing, asserted=asserted, with_paired=with_paired
+    )
+    pair = _standalone_pair(run, tmp_path, common)
+    synthesis = _synth(run, tmp_path, ledger, "--pair-binary", pair)
+    for form in ("md", "html"):
+        code, out, err = run(
+            "render-report", "--selection", selection, "--ledger", ledger, "--synthesis",
+            synthesis, "--pair-binary", pair, "--format", form,
+        )
+        assert (code, err) == (0, ""), err
+        (line,) = (row for row in out.splitlines() if "Standalone primary transitions" in row)
+        assert "Fail to pass: " in line
+        assert ("Both failed: " in line, "Both passed: " in line) == (shown, shown)
 
 
 def _section(report: str, number: int) -> str:
