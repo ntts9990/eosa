@@ -28,9 +28,11 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from scripts import goppi_release_pin as candidate_pin  # noqa: E402
 
-FIXTURE = ROOT / "fixtures/conformance/goppi-trajectory"
-FIXTURE_V2 = ROOT / "fixtures/conformance/goppi-execution-v2"
-FIXTURE_V2_CANDIDATE = ROOT / "fixtures/conformance/goppi-execution-v2-candidate-005"
+CONFORMANCE = ROOT / "fixtures/conformance"
+FIXTURE = CONFORMANCE / "goppi-trajectory"
+FIXTURE_V2 = CONFORMANCE / "goppi-execution-v2"
+# One directory for each Goppi version. Its pins.json, not its name, says which version.
+CANDIDATE_FIXTURES = "goppi-execution-v2-candidate-*"
 MAX_CANDIDATE_PINS_BYTES = 4 * 1024 * 1024
 DEADLINE_SECONDS = 180.0
 RELEASE_VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\Z")
@@ -1023,6 +1025,67 @@ def snapshot_fixture_v2(
     return exchange, root / "paired-exchange-v2-rejections", pins, export_dir_hash
 
 
+def select_candidate_fixture(version: str) -> Path:
+    """Return the only vendored fixture whose own record names this Goppi version.
+
+    An unusable record stops the selection, because it could name the same version.
+    """
+    matches: list[Path] = []
+    for directory in sorted(CONFORMANCE.glob(CANDIDATE_FIXTURES)):
+        location, record = "/candidate_fixtures/" + directory.name, directory / "pins.json"
+        require(
+            record.is_file(),
+            "CANDIDATE_FIXTURE_RECORD_MISSING",
+            location,
+            "snapshot",
+            "CORRECT_FIXTURE_RECORD",
+        )
+        try:
+            producer = candidate_pin.load_pins(record)["producer"]
+            recorded = candidate_pin.valid_version(producer["goppi_version"])
+        except (
+            candidate_pin.PinError, OSError, ValueError, LookupError, TypeError, AttributeError,
+            RecursionError,
+        ):
+            raise Failure(
+                "CANDIDATE_FIXTURE_RECORD_INVALID", location, "snapshot", "CORRECT_FIXTURE_RECORD"
+            ) from None
+        if recorded == version:
+            matches.append(directory)
+    location = "/candidate_fixtures/" + version
+    require(
+        bool(matches),
+        "CANDIDATE_FIXTURE_NOT_FOUND",
+        location,
+        "snapshot",
+        "ADD_CANDIDATE_FIXTURE",
+    )
+    require(
+        len(matches) == 1,
+        "CANDIDATE_FIXTURE_AMBIGUOUS",
+        location,
+        "snapshot",
+        "CORRECT_FIXTURE_RECORD",
+    )
+    return matches[0]
+
+
+def snapshot_candidate_fixture(
+    work: Path, version: str
+) -> tuple[Path, Path, dict[str, Any], str]:
+    """Copy the fixture for this version and refuse an exchange that another version exported."""
+    snapshot = snapshot_fixture_v2(work, select_candidate_fixture(version))
+    execution = json.loads((snapshot[0] / "paired/execution.json").read_bytes())
+    require(
+        execution["export_build"].get("package_version") == version,
+        "CANDIDATE_FIXTURE_VERSION_MISMATCH",
+        "/candidate_fixtures/" + version,
+        "snapshot",
+        "CORRECT_FIXTURE_RECORD",
+    )
+    return snapshot
+
+
 def load_candidate_pins(path: Path) -> tuple[dict[str, Any], str]:
     """Read one bounded candidate record without exposing its selected path."""
     try:
@@ -1722,18 +1785,18 @@ def accept(args: argparse.Namespace, summary: dict[str, Any]) -> None:
             "snapshot",
             "CORRECT_ARGUMENTS",
         )
-        exchange_v2, rejections_v2, pins_v2, export_dir_hash = snapshot_fixture_v2(
-            work, FIXTURE_V2_CANDIDATE if candidate else FIXTURE_V2
-        )
         summary["fixture_profile"] = args.fixture_profile
         candidate_pins: dict[str, Any] | None = None
         candidate_version: str | None = None
         if candidate:
             candidate_pins, record_sha256 = load_candidate_pins(args.candidate_pins)
-            validate_candidate_fixture_provenance(pins_v2, candidate_pins)
             candidate_version, checked = candidate_identity(
                 candidate_pins, cast(str, summary["artifacts"]["goppi_tarball"]["sha256"])
             )
+            exchange_v2, rejections_v2, pins_v2, export_dir_hash = snapshot_candidate_fixture(
+                work, candidate_version
+            )
+            validate_candidate_fixture_provenance(pins_v2, candidate_pins)
             summary["candidate_record"] = {
                 "record_sha256": record_sha256,
                 "goppi_version": candidate_version,
@@ -1742,6 +1805,7 @@ def accept(args: argparse.Namespace, summary: dict[str, Any]) -> None:
                 "evidence": checked.get("evidence"),
             }
         else:
+            exchange_v2, rejections_v2, pins_v2, export_dir_hash = snapshot_fixture_v2(work)
             require(
                 summary["artifacts"]["goppi_tarball"]["sha256"]
                 == "sha256:" + pins_v2["goppi_tarball_sha256"],

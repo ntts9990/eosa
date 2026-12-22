@@ -20,6 +20,8 @@ python scripts/goppi_release_pin.py refresh --mode candidate \
 
 The Eosa package version must equal the Goppi version. Update the Eosa version through the separate release process before you refresh a new pin. The command keeps older release pins in `release_history`. It records the checked candidate in `candidate_verification`. It does not change fixture member hashes, the fixture tarball hash, or the fixture producer record.
 
+A new version also needs its own candidate fixture in the same PR. The tests fail without it. [Producer compatibility](../../CONTRIBUTING.md#producer-compatibility) gives the steps.
+
 Before PyPI approval, the publish workflow checks the committed candidate record:
 
 ```sh

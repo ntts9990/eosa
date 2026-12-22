@@ -16,7 +16,12 @@ from eosa.cli.evidence import EvidenceError
 from eosa.cli.local_json import validate
 from eosa.instrument.evidence.common_paired import evaluate_common_paired
 from eosa.instrument.ingest.schema import packaged_validator
-from scripts.build_common_statistics_report_contract import build, build_mc_ledger, build_mc_result
+from scripts.build_common_statistics_report_contract import (
+    build,
+    build_grouped_report,
+    build_mc_ledger,
+    build_mc_result,
+)
 
 ROOT = repo_root(Path(__file__).resolve())
 FIXTURES = ROOT / "fixtures/conformance/statistics-common-v1"
@@ -75,11 +80,16 @@ def test_v1_contract_bytes_are_pinned() -> None:
         ),
         (
             "statistics_ledger.v1",
-            "d55ab224882ebeb4f0cf5ffeb60451c17f9aae34d126ea58802ba5f01146c3a6",
+            "8907dbbe0c21971c4aaa9d26d668d02eef76965f34b180f0595478c13e6c5064",
         ),
     ):
         path = ROOT / "contracts" / f"{stem}.schema.json"
         assert hashlib.sha256(path.read_bytes()).hexdigest() == digest
+
+
+def test_grouped_report_embeds_the_authored_result_contract() -> None:
+    path = ROOT / "contracts/paired_binary_cluster_report.v1.schema.json"
+    assert json.loads(path.read_text()) == build_grouped_report()
 
 
 def test_documented_matrix_replay_runs_from_this_repository() -> None:

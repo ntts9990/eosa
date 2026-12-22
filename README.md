@@ -203,6 +203,7 @@ lists every MCP tool and CLI route with its limits.
 | Guide | What it covers |
 | --- | --- |
 | [User guide](https://github.com/ntts9990/eosa/blob/main/docs/GUIDE.md) | Install options, supported profiles, records, what results mean, CLI overview |
+| [Statistics report guide](https://github.com/ntts9990/eosa/blob/main/docs/REPORT_GUIDE.md) | Evidence sources, denominators, decision wording, and the fixed report outline |
 | [Agent usage](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md) | Every workflow and MCP tool, input selection, JSON interpretation |
 | [Local records](https://github.com/ntts9990/eosa/blob/main/STORAGE.md) | Save, verify, retrieve and recalculate evidence |
 | [Producer evidence](https://github.com/ntts9990/eosa/blob/main/EVIDENCE_REVIEW.md) | Fixture origins and tested boundaries for each producer |

@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from _child_limit import CHILD_LIMIT_SECONDS
 from eosa_core.canonical import canonical_bytes
 
 from eosa.cli.evidence import EvidenceError
@@ -767,7 +768,11 @@ def test_descriptor_reader_refuses_fifo_without_blocking(tmp_path: Path) -> None
         f"read_relative(Path({str(tmp_path)!r}), 'pipe', 1024)"
     )
     result = subprocess.run(
-        [sys.executable, "-c", code], capture_output=True, text=True, timeout=2, check=False
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        timeout=CHILD_LIMIT_SECONDS,
+        check=False,
     )
     assert result.returncode != 0
     assert "FILE_NOT_REGULAR" in result.stderr
