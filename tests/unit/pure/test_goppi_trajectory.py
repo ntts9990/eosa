@@ -496,6 +496,25 @@ def test_execution_v2_keeps_build_split_and_stage_states_separate(
     assert declarations["runner"]["independently_verified"] is False
 
 
+@pytest.mark.parametrize("guessable", [True, False])
+@pytest.mark.parametrize(
+    "origin", ["csprng_generated", "synthetic_fixture_fixed", "human_supplied"]
+)
+def test_execution_v2_salt_is_guessable_unless_goppi_generated_it(
+    v2_documents: Documents, origin: str, guessable: bool
+) -> None:
+    documents = copy.deepcopy(v2_documents)
+    limitations = ["split_salt_guessable"] if guessable else []
+    documents[0]["source"]["split_salt"] = {"origin": origin, "limitations": limitations}
+    if guessable == (origin == "csprng_generated"):
+        with pytest.raises(TrajectoryError, match="TRAJECTORY_BINDING_MISMATCH"):
+            analyze_goppi_trajectory(*documents)
+        return
+    report = cast(dict[str, Any], analyze_goppi_trajectory(*documents))
+    split = report["producer_declarations"]["split"]
+    assert (split["salt_origin"], split["limitations"]) == (origin, limitations)
+
+
 EXPECTED_V2_HELD_CONSTANT = (
     "context.approved_draft_digest",
     "context.assignment_digest",

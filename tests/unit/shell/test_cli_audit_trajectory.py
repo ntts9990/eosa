@@ -14,7 +14,9 @@ from drivers.goppi_trajectory_verifier_stub import verifier_response
 from eosa.cli import audit_trajectory
 from eosa.cli import evidence as cli_evidence
 from eosa.cli.main import main
+from eosa.instrument.evidence.goppi_trajectory import TrajectoryError
 from eosa.instrument.ingest import goppi_trajectory as ingest
+from eosa.instrument.ingest.goppi_common_statistics import project_goppi_common_input
 from eosa.instrument.ingest.goppi_trajectory import audit_goppi_trajectory
 from eosa.instrument.ingest.goppi_verifier import VerifierError
 from eosa.instrument.ingest.schema import SchemaConfigurationError
@@ -326,3 +328,67 @@ def test_execution_v2_cli_projects_neutral_provider_and_model_without_claiming_a
         assert result["authority"]["execution_authorized"] is False
         assert result["authority"]["merge_authorized"] is False
         assert result["trust_scope"]["source_authentication_independently_verified"] is False
+
+
+@pytest.mark.parametrize("guessable", [True, False])
+@pytest.mark.parametrize(
+    "origin", ["csprng_generated", "synthetic_fixture_fixed", "human_supplied"]
+)
+def test_v2_readers_agree_on_the_split_salt_limitation(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    origin: str,
+    guessable: bool,
+) -> None:
+    def factory(_: Path | None) -> StubVerifier:
+        return StubVerifier()
+
+    monkeypatch.setattr(ingest, "GoppiCliVerifier", factory)
+    exchange = _v2_exchange(tmp_path)
+    path = exchange / "paired/execution.json"
+    execution = json.loads(path.read_bytes())
+    limitations = ["split_salt_guessable"] if guessable else []
+    execution["source"]["split_salt"] = {"origin": origin, "limitations": limitations}
+    path.write_text(json.dumps(execution), encoding="utf-8")
+    accepted = guessable != (origin == "csprng_generated")
+
+    audit = ["audit-trajectory", "--exchange", str(exchange)]
+    for view in ("review", "outcome-actions"):
+        for output in ([], ["--json"]):
+            assert main([*audit, "--view", view, *output]) == (0 if accepted else ERROR_EXIT)
+            streams = capsys.readouterr()
+            if accepted:
+                # The default output is one heading line and then the same report.
+                split = json.loads(streams.out[streams.out.index("{") :])[
+                    "producer_declarations"
+                ]["split"]
+                assert (split["salt_origin"], split["limitations"]) == (origin, limitations)
+            else:
+                assert streams.out == ""
+                assert "TRAJECTORY_BINDING_MISMATCH" in streams.err
+
+    root = tmp_path / "records"
+    root.mkdir(mode=0o700)
+    record = ["--root", str(root), "--id", "salt", "--json"]
+    assert main(["records", "audit-trajectory", "--exchange", str(exchange), *record]) == (
+        0 if accepted else ERROR_EXIT
+    )
+    capsys.readouterr()
+    assert main(["records", "read-trajectory", *record]) == 0
+    analysis = json.loads(capsys.readouterr().out)["analysis"]
+    assert analysis["state"] == ("result" if accepted else "error")
+    if accepted:
+        split = analysis["report"]["producer_declarations"]["split"]
+        assert (split["salt_origin"], split["limitations"]) == (origin, limitations)
+
+    def project() -> dict[str, object]:
+        return project_goppi_common_input(
+            exchange, stage="same_batch", split="explore", goppi_executable=None
+        )[0]
+
+    if accepted:
+        assert project()["schema"] == "goppi_eosa.paired_binary_common_input.v1"
+    else:
+        with pytest.raises(TrajectoryError, match="TRAJECTORY_BINDING_MISMATCH"):
+            project()

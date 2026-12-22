@@ -4469,23 +4469,23 @@
               "if": {
                 "properties": {
                   "salt_origin": {
-                    "const": "synthetic_fixture_fixed"
+                    "const": "csprng_generated"
                   }
                 }
               },
               "then": {
                 "properties": {
                   "limitations": {
-                    "const": [
-                      "split_salt_guessable"
-                    ]
+                    "const": []
                   }
                 }
               },
               "else": {
                 "properties": {
                   "limitations": {
-                    "const": []
+                    "const": [
+                      "split_salt_guessable"
+                    ]
                   }
                 }
               }

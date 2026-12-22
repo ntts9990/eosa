@@ -26,6 +26,7 @@ from eosa.instrument.evidence.goppi_trajectory import (
     RESULT_SCHEMA_V3,
     RESULT_SCHEMA_V4,
     analyze_goppi_trajectory,
+    analyze_goppi_trajectory_actions_v2,
     review_goppi_trajectory,
 )
 from eosa.instrument.ingest.schema import packaged_validator
@@ -410,6 +411,44 @@ def test_v4_schema_binds_runner_and_split_declaration_conditions(mutation: str) 
     else:
         report["producer_declarations"]["split"]["limitations"] = []
     with pytest.raises(ValidationError):
+        validator.validate(report)
+
+
+@pytest.mark.parametrize("outcome_actions", [False, True])
+@pytest.mark.parametrize("guessable", [True, False])
+@pytest.mark.parametrize(
+    "origin", ["csprng_generated", "synthetic_fixture_fixed", "human_supplied"]
+)
+def test_v4_schema_marks_each_salt_that_goppi_did_not_generate_as_guessable(
+    origin: str, guessable: bool, outcome_actions: bool
+) -> None:
+    analyze = analyze_goppi_trajectory_actions_v2 if outcome_actions else analyze_goppi_trajectory
+    report = cast(
+        dict[str, Any],
+        analyze(
+            json.loads((FIXTURE_V2 / "paired/execution.json").read_bytes()),
+            tuple(
+                json.loads(line)
+                for line in (FIXTURE_V2 / "paired/rows.jsonl").read_text().splitlines()
+            ),
+            json.loads((FIXTURE_V2 / "trajectory/trajectory.json").read_bytes()),
+            {
+                path: (
+                    "sha256:" + hashlib.sha256((FIXTURE_V2 / path).read_bytes()).hexdigest(),
+                    (FIXTURE_V2 / path).stat().st_size,
+                )
+                for path in MEMBERS
+            },
+        ),
+    )
+    report["producer_declarations"]["split"].update(
+        salt_origin=origin, limitations=["split_salt_guessable"] if guessable else []
+    )
+    validator = cast(Validator, packaged_validator(report["schema"]))
+    if guessable == (origin == "csprng_generated"):
+        with pytest.raises(ValidationError):
+            validator.validate(report)
+    else:
         validator.validate(report)
 
 

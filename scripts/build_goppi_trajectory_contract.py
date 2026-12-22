@@ -516,14 +516,14 @@ def _add_v4_producer_declarations(definitions: dict[str, JSON], digest: JSON) ->
     split["allOf"] = [
         {
             "if": {
-                "properties": {"salt_origin": const("synthetic_fixture_fixed")}
+                "properties": {"salt_origin": const("csprng_generated")}
             },
-            "then": {
+            "then": {"properties": {"limitations": const([])}},
+            "else": {
                 "properties": {
                     "limitations": const(["split_salt_guessable"])
                 }
             },
-            "else": {"properties": {"limitations": const([])}},
         }
     ]
     definitions["producer_declarations"] = declarations
