@@ -103,7 +103,7 @@ def test_compare_versions_rule(
 def test_compare_versions_without_margin_registers_no_criterion() -> None:
     assert compare_versions_finding(None, _paired(12, 0, 12), _bounds(-1, -1), exact_upper) == (
         "no_criterion",
-        ["NO_HARM_CRITERION"],
+        ["NO_CRITERION_REGISTERED"],
         None,
     )
 
@@ -111,8 +111,8 @@ def test_compare_versions_without_margin_registers_no_criterion() -> None:
 @pytest.mark.parametrize(
     "rare,expected",
     (
-        (_rare(1, 1), ("harm_established", ["HARM_VIOLATIONS_ABOVE_LIMIT"])),
-        (_rare(0, 0), ("no_harm_found", NO_CODES)),
+        (_rare(1, 1), ("limit_exceeded", ["VIOLATIONS_ABOVE_LIMIT"])),
+        (_rare(0, 0), ("limit_not_exceeded", NO_CODES)),
         (_rare(0, 2), ("undetermined", ["MISSINGNESS_CAN_FLIP"])),
         (
             _rare(3, 3, reason="independent_units_unasserted"),
@@ -120,7 +120,7 @@ def test_compare_versions_without_margin_registers_no_criterion() -> None:
         ),
         (
             _rare(1, 2, reason="unavailable_opportunities"),
-            ("harm_established", ["HARM_VIOLATIONS_ABOVE_LIMIT"]),
+            ("limit_exceeded", ["VIOLATIONS_ABOVE_LIMIT"]),
         ),
         (_rare(3, 3, arm="baseline"), ("undetermined", ["VIOLATION_ARM_NOT_CANDIDATE"])),
         (_rare(0, 0, arm="baseline"), ("undetermined", ["VIOLATION_ARM_NOT_CANDIDATE"])),
