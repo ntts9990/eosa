@@ -30,7 +30,7 @@ the Mac is busy. It prints nothing during this time. Do not stop it. Set the tim
 5 minutes.
 
 **Choose the command for the file.** Look at the file first, not only at its name. Replace the names in
-the commands with the paths of the user.
+the commands with the paths of the user. Put quotes around a path that has a space.
 
 | The user has | How to recognize it | Command | Section to read |
 | --- | --- | --- | --- |
@@ -62,27 +62,30 @@ the commands with the paths of the user.
   improvement can have `indeterminate`.
 - In `cycle`, the `status` `stopped` is usual. goppi gives it to each finished run that is not `confirmed`. It
   does not tell you if a problem ended the run. Read `stages` and `comparisons` for that. If no stage has a
-  `reason_code` or a `not_run_reason`, the export does not say why the run stopped.
+  `reason_code`, the export does not say why the run stopped.
 - In `comparisons`, read `outcome` of `baseline` and of `candidate`. If the `value_kind` is `binary`, the
   `scored_value` `true` is a pass, and `false` is a failure.
-- If the `status` of an `outcome` is `missing`, this version has no result for the case. This is not a pass and not
+- If the `status` of an `outcome` is `missing`, this version has no result in this pair. This is not a pass and not
   a failure. The comparison is then not complete, also if each stage is `evaluated`. Do not give a conclusion about
   the change. You can give the outcomes of the cases that have a result for both versions, with the number of these
   cases. Say that they are only a part of the comparison. If cases went from pass to fail in that part, say that
   first.
-- The `status` `endpoint_failure` means that the agent did not finish in its time or budget, or gave an answer that
-  the grader could not accept. goppi counts it as a failure. If `baseline` has more of them than `candidate`, the
-  new version can look better because of them, and not because of the change. Tell the user.
-- `reason` gives the cause of a `missing` result or an `endpoint_failure`, for example `infra` or `agent_timeout`.
-  The counts in `populations` include all these pairs. Tell the user how many of them there are for each version.
+- The `status` `endpoint_failure` means that the agent did not finish in its time or budget, or gave no answer that
+  the grader could check. goppi counts it as a failure. If one version has more of them, it can look worse because
+  of them, and not because of wrong answers. Tell the user.
+- `reason` gives the cause of a `missing` result or an `endpoint_failure`, for example `agent_timeout`, or `infra`
+  for a problem of the environment. The counts in `populations` include all these pairs. Tell the user how many
+  results of each version passed, failed, did not finish and are missing.
 - Each entry in `comparisons` is one pair, and not always one more case. If `primary_inference` in `baseline` and
-  in `candidate` is `false`, the entry is a repeat. The same case can also be in more than one stage.
-  `unique_source_case_ids` in `populations` gives the number of cases in the export.
-- Read the `state` in `comparability` of each pair. `unknown` means that the export does not have some fields, so
-  `eosa` cannot tell if the conditions were the same for the two versions. This is usual for the goppi example.
-  `not_comparable` means that at least one field is different. `reasons` gives the fields. Give the user the state
-  and its meaning, not the full list. A pair with a `missing` result or an `endpoint_failure` is never
-  `comparable`, because one result has no value from the grader.
+  in `candidate` is `false`, the entry is a repeat. If the repeats of a case do not have the same outcome, tell the
+  user. The same case can also be in more than one stage. `unique_source_case_ids` in `populations` gives the
+  number of cases in the export.
+- Read the `state` in `comparability` of each pair. `not_comparable` means that at least one field is different, for
+  example the model. This can cause a different outcome. Give the user the names of the fields that have
+  `different_context` in `reasons`. `unknown` means that the export does not have some fields, so `eosa` cannot tell
+  if the conditions were the same for the two versions. This is usual for the goppi example. Tell the user this, but
+  not the full list of fields. A pair with a `missing` result or an `endpoint_failure` is never `comparable`,
+  because one result has no value from the grader.
 - A stage with the `execution_status` `closed` has no results in the export, so the comparison is not complete.
   Do not give a conclusion about the change, also if the `classification` of this stage is `rejected`. If an
   earlier stage is `evaluated`, give its outcomes, and say that they are only from the part that ran. If cases
@@ -90,7 +93,8 @@ the commands with the paths of the user.
   run reached its cost limit or its limit of runs. For such a run, `goppi gate` also gives `rejected`, because of
   the limit. `partial_stage` means that something else stopped the run, for example a provider that was not
   available. The `execution_status` `not_run` means that the run ended before this stage. `not_run_reason` says
-  how the earlier stage ended.
+  how the earlier stage ended. A v1 export does not have these stages. `stages_absent_from_export` in `cycle` gives
+  their names. Tell the user which stages have no results.
 - A JSON file with `"schema": "checklist_table.v1"` or `"schema": "statistics_cost_time_input.v1"` has its own
   command in eosa 0.0.6 and later. `eosa capabilities --json` does not list it. See
   [Checklist, known-label, cost, and report commands](#checklist-known-label-cost-and-report-commands).
@@ -105,10 +109,12 @@ mean that the evaluation passed. Exit code 2 means that there is no report. Read
 | Field | Meaning |
 | --- | --- |
 | `declared_relation` (Promptfoo) | `inconsistent` means that the counts in the file do not agree with its rows, or that a row contradicts itself. Read `findings`. |
+| `row_tallies` (Promptfoo) | The number of successes, failures and errors. Give these numbers to the user, also if `declared_relation` is `consistent`. If `total` is 0, the file has no results. |
 | `declared_case_counts` (DeepEval) | `differs` means that a count in the file does not agree with its rows. |
-| `counts` (DeepEval, Langfuse) | DeepEval: `metrics.error` and `metrics.unscored` are results without a score. They are not zeros. Langfuse: `observations_without_local_scores` counts the observations that have no score of their own. This does not always mean that a score is missing. An observation can be one step, and the score can be on the trace. |
-| `outcome.status` of `baseline` and `candidate` in `comparisons` (goppi paired export) | `missing` means that this version has no result for the case, and that the comparison is not complete. The counts in `populations` do not show this. |
-| `availability_counts` (common result), or `availability` of each entry in `items` (goppi baseline) | Shows if the cases have a value. Do not use `observed_count` for this. It also counts the cases without a value. |
+| `counts` (DeepEval, Langfuse) | DeepEval: `metrics.error` and `metrics.unscored` are results without a score. They are not zeros. Langfuse: `observations_without_local_scores` counts the observations that have no score of their own. This does not always mean that a score is missing. An observation can be one step, and the score can be on the trace. If `metrics.scored` (DeepEval) or `scores` (Langfuse) is 0, the file has no score. |
+| `outcome.status` of `baseline` and `candidate` in `comparisons` (goppi paired export) | `missing` means that this version has no result in the pair, and that the comparison is not complete. `populations` and `next_verification_tasks` do not show this. |
+| `availability_counts` (common result), or `availability` of each entry in `items` (goppi baseline) | Shows if the items have a value. `unit` says what an item is, for example `case` or `metric_occurrence`. Do not use `observed_count` for this. It also counts the items without a value. If `planned_count` is larger than `observed_count`, some planned items are not in the file. |
+| `value` of each entry in `items` (goppi baseline) | `false` is a failure. It can also mean that the agent did not finish, for example because of its budget. `outcome.reason` in `rows.jsonl` of the export gives the cause. |
 | `next_actions`, or `next_verification_tasks` for a goppi paired export | What to check next. An empty list does not mean that the file is complete. |
 | `item_next_action_counts` (common result), or `next_action` of each entry in `items` (goppi baseline) | What to check next for the cases. The other `next_action`, for the complete file, can be `none` although cases have no value. |
 | `limitations`, `interpretation_limits` | What the file does not show. Give these limits to the user. The output for a goppi baseline does not have this list. Its section gives the limits. |
