@@ -76,7 +76,8 @@ eosa refuses the results in these conditions:
 | `DUPLICATE_METHOD_RESULT` | `INPUT_BINDING_MISMATCH` | Two results are for the same method. |
 | `RESULT_INPUT_IDENTITY_MISMATCH` | `INPUT_BINDING_MISMATCH` | The results have different `source.identity` values. |
 | `RESULT_SELECTION_MISMATCH` | `INPUT_BINDING_MISMATCH` | The results have different stage or split selections. |
-| `PAIRED_COUNTS_MISMATCH` | `INPUT_BINDING_MISMATCH` | The transitions of the paired result do not agree with its own counts or with the missingness bounds. |
+| `PAIRED_COUNTS_MISMATCH` | `INPUT_BINDING_MISMATCH` | The transitions of the paired result do not agree with its own counts, effect, or direction, or with the missingness bounds. This includes a bound that is not its numerator divided by the planned cases. |
+| `COST_COVERAGE_MISMATCH` | `INPUT_BINDING_MISMATCH` | The coverage of a cost or time interval is not the coverage for its number of runs and the recorded `confidence`. |
 | `DECLARATION_COUNTS_MISMATCH` | `INPUT_BINDING_MISMATCH` | The planned cases, complete cases, or unavailable slots in a result differ from the declaration. For the case-by-repeat result: the cases differ from `planned_cases`, or the repeats differ from `runs`. For the known-label, stratum-rate, and rare-violation results: the unavailable counts cannot occur with the declared complete cases and unavailable slots. |
 
 ## Synthesis input checks
@@ -90,10 +91,12 @@ Then eosa does these checks. A failed check is an `INPUT_BINDING_MISMATCH` error
 | `LEDGER_SELECTION_MISMATCH` | The selection is not the selection of the declaration. |
 | `LEDGER_ENTRIES_MISMATCH` | The entries do not agree with the selected rules or with their results. This includes a `randomness` value that is not the value of the rule. |
 | `LEDGER_ENTRY_DIGEST_MISMATCH` | An embedded result does not have its recorded digest. |
-| `RESULT_INPUT_IDENTITY_MISMATCH`, `DECLARATION_COUNTS_MISMATCH`, `PAIRED_COUNTS_MISMATCH` | As for the ledger. |
+| `RESULT_INPUT_IDENTITY_MISMATCH`, `DECLARATION_COUNTS_MISMATCH`, `PAIRED_COUNTS_MISMATCH`, `COST_COVERAGE_MISMATCH` | As for the ledger. |
 | `CASE_REPEAT_SOURCES_MISMATCH` | As for the ledger. This check gives `INVALID_INPUT`. |
 
 These checks find changes that make the ledger inconsistent. They do not authenticate the ledger.
+For example, eosa cannot check the two ends of a cost or time interval, because the result does not record the ranks or the single run values. eosa cannot know of a case that is in no input and in no declaration.
+A synthesis file is not authenticated either, and its schema does not check that a finding agrees with its interval.
 
 If eosa refuses an older ledger, do these steps:
 
@@ -193,7 +196,7 @@ The schema has only `reject` and `needs_human_review` in the `conclusion` enum. 
 
 ### Paired decision interval
 
-The interval bounds the expected candidate-minus-baseline change for each planned case. Its level is fixed at 95%. No input, policy field, seed, or matrix can change it.
+The interval bounds the expected candidate-minus-baseline change for each planned case. Its coverage is at least 95%, and this level is fixed. No input, policy field, seed, or matrix can change it.
 
 - **Unit:** one case is one independent unit. The declaration and the paired policy must both state independence.
 - **Bounds:** for `g` cases that change from fail to pass and `r` cases that change from pass to fail, the low end is `L(g) - U(r)` and the high end is `U(g) - L(r)`. `L` and `U` are one-sided Clopper-Pearson limits.
@@ -209,7 +212,7 @@ The goal row shows the interval in `decision_interval`, with `independent_units`
 | `minimum_units_no_harm_unchanged` | `no_harm_found` | No case changes. |
 | `minimum_units_harm` | `harm_established` | Every case changes from pass to fail. |
 
-Other outcomes can need more units. A field is `null` if no number of units is sufficient. For example, `minimum_units_no_harm_unchanged` is `null` if `m = 0`. The text report says so. It also tells if a number is more than 10,000, the largest cohort that eosa accepts.
+Other outcomes can need more units. A field is `null` if no number of units is sufficient. For example, `minimum_units_no_harm_unchanged` is `null` if `m = 0`. The text report says so in words. It also tells if a number is more than 10,000, the largest cohort that eosa accepts.
 With no change in any case, `no_harm_found` needs 86 cases at `m = 0.05`, 42 cases at `m = 0.1`, and 20 cases at `m = 0.2`.
 For a multiverse, the goal row shows the interval of the primary choice, and each choice shows its own interval.
 
