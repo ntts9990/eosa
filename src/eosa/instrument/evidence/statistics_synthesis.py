@@ -290,6 +290,23 @@ def _declared_groups_hold(document: Mapping[str, object], declaration: Declarati
     )
 
 
+def _known_label_counts_hold(document: Mapping[str, object], declaration: Declaration) -> bool:
+    """Bind both labelled strata; any other declared slot must fit in the remaining cases."""
+    strata = [_mapping(row) for row in _sequence(document["strata"])]
+    if any(
+        dict(declaration.strata).get(cast(str, row["stratum"])) != row["planned_cases"]
+        for row in strata
+    ):
+        return False
+    unavailable = sum(
+        _int(_mapping(_mapping(arm)["counts"])["unavailable"])
+        for row in strata
+        for arm in _mapping(row["arms"]).values()
+    )
+    outside = declaration.planned_cases - sum(_int(row["planned_cases"]) for row in strata)
+    return 0 <= declaration.unavailable_slots - unavailable <= outside * declaration.arms
+
+
 def _declared_stratum_counts_hold(
     rule_id: str, document: Mapping[str, object], declaration: Declaration
 ) -> bool:
@@ -298,10 +315,7 @@ def _declared_stratum_counts_hold(
     if not _declared_groups_hold(document, declaration):
         return False
     if rule_id == JUDGE_VALIDITY_RULE:
-        return all(
-            dict(declaration.strata).get(cast(str, row["stratum"])) == row["planned_cases"]
-            for row in map(_mapping, _sequence(document["strata"]))
-        )
+        return _known_label_counts_hold(document, declaration)
     policy = _mapping(document["policy"])
     counts = _mapping(document["counts"])
     stratum = cast(str | None, policy["stratum"])
@@ -356,9 +370,13 @@ def _declared_counts_hold(
             and _int(counts["complete_cases"]) == declaration.complete_cases
             and _int(counts["unavailable_slots"]) == declaration.unavailable_slots
         )
-    return _int(counts["planned_opportunities"]) == declaration.planned_cases and _int(
-        counts["unavailable_opportunities"]
-    ) <= min(declaration.unavailable_slots, declaration.planned_cases)
+    # Each arm has at most one slot per case, so each arm limits the incomplete cases.
+    missing = _int(counts["unavailable_opportunities"])
+    return (
+        _int(counts["planned_opportunities"]) == declaration.planned_cases
+        and max(missing, declaration.unavailable_slots - missing)
+        <= declaration.planned_cases - declaration.complete_cases
+    )
 
 
 def _declared_cost_design_holds(document: Mapping[str, object], declaration: Declaration) -> bool:
@@ -442,6 +460,50 @@ def _results_by_rule(
     return by_rule
 
 
+def _missing_cases_hold(
+    by_rule: Mapping[str, SuppliedResult], declaration: Declaration
+) -> bool:
+    """Refuse missing counts that the judge and rate results together rule out.
+
+    The judge gives both arms per stratum and cluster. The rate gives one arm, so it adds
+    only the cases that the judge did not measure. Overlap of two missing arms inside one
+    cluster is unknown, so incomplete cases have a lower and an upper limit.
+    """
+    judge, rate = by_rule.get(JUDGE_VALIDITY_RULE), by_rule.get(STRATUM_RATE_RULE)
+    judged = [] if judge is None else [_mapping(r) for r in _sequence(judge.document["strata"])]
+    fewest = most = slots = 0
+    for cluster in (_mapping(c) for row in judged for c in _sequence(row["cluster_counts"])):
+        pair = [_int(cluster[f"{arm}_unavailable"]) for arm in ARMS]
+        fewest += max(pair)
+        most += min(sum(pair), _int(cluster["planned_cases"]))
+        slots += sum(pair)
+    cases = missing = 0
+    if rate is not None:
+        policy, counts = _mapping(rate.document["policy"]), _mapping(rate.document["counts"])
+        shared = [r for r in judged if policy["stratum"] in (None, r["stratum"])]
+        cases = _int(counts["planned_opportunities"]) - sum(
+            _int(r["planned_cases"]) for r in shared
+        )
+        missing = _int(counts["unavailable_opportunities"]) - sum(
+            _int(cluster[f"{policy['arm']}_unavailable"])
+            for cluster in (_mapping(c) for r in shared for c in _sequence(r["cluster_counts"]))
+        )
+    outside = declaration.planned_cases - sum(_int(row["planned_cases"]) for row in judged)
+    other_slots = declaration.unavailable_slots - slots
+    # The fewest incomplete cases outside the judged strata put both missing arms in one case.
+    unmatched = other_slots - missing
+    paired = min(unmatched, missing)
+    paired += min((unmatched - paired) // 2, outside - cases)
+    incomplete = declaration.planned_cases - declaration.complete_cases
+    return (
+        0 <= missing <= cases
+        and 0 <= unmatched <= 2 * outside - cases
+        and fewest + other_slots - paired
+        <= incomplete
+        <= most + min(outside, other_slots)
+    )
+
+
 def _check_bindings(by_rule: Mapping[str, SuppliedResult], declaration: Declaration) -> set[str]:
     """Require one paired input identity, one stage and split, and the declared counts.
 
@@ -471,6 +533,10 @@ def _check_bindings(by_rule: Mapping[str, SuppliedResult], declaration: Declarat
         )
         if not counts_hold:
             raise StatisticsLedgerError("DECLARATION_COUNTS_MISMATCH", binding=True)
+    if by_rule.keys() & {JUDGE_VALIDITY_RULE, STRATUM_RATE_RULE} and not _missing_cases_hold(
+        by_rule, declaration
+    ):
+        raise StatisticsLedgerError("DECLARATION_COUNTS_MISMATCH", binding=True)
     return identities
 
 
@@ -902,7 +968,8 @@ def _cost_finding(
         return name, "no_method_selected", ["NO_METHOD_SELECTED"]
     if criterion is None:
         return name, "no_criterion", ["NO_HARM_CRITERION"]
-    if method.result_state != "measured" or method.values is None:
+    # A not_measured result lacks endpoint outcomes only. Each cap checks its own interval below.
+    if method.values is None or method.result_state == "descriptive_only":
         return name, "undetermined", ["METHOD_NOT_MEASURED"]
     design, arms = map(_mapping, (method.values["design"], method.values["arms"]))
     if design["clock_scope"] != criterion.clock_scope or criterion.arm not in arms:

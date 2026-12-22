@@ -103,6 +103,7 @@ def _produce_v2(
             "case_rate_and_cluster_prevalence_have_distinct_targets",
             "independence_and_registration_time_not_verified",
             "bootstrap_coverage_not_established_for_design",
+            "exact_endpoints_require_independent_units_and_target_their_mean_event_probability",
             "no_approval_authority",
         ],
         "human_review": "required",

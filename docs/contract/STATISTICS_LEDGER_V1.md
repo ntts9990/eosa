@@ -76,7 +76,7 @@ eosa refuses the results in these conditions:
 | `DUPLICATE_METHOD_RESULT` | `INPUT_BINDING_MISMATCH` | Two results are for the same method. |
 | `RESULT_INPUT_IDENTITY_MISMATCH` | `INPUT_BINDING_MISMATCH` | The results have different `source.identity` values. |
 | `RESULT_SELECTION_MISMATCH` | `INPUT_BINDING_MISMATCH` | The results have different stage or split selections. |
-| `DECLARATION_COUNTS_MISMATCH` | `INPUT_BINDING_MISMATCH` | The planned cases, complete cases, or unavailable slots in a result differ from the declaration. For the case-by-repeat result: the cases differ from `planned_cases`, or the repeats differ from `runs`. |
+| `DECLARATION_COUNTS_MISMATCH` | `INPUT_BINDING_MISMATCH` | The planned cases, complete cases, or unavailable slots in a result differ from the declaration. For the case-by-repeat result: the cases differ from `planned_cases`, or the repeats differ from `runs`. For the known-label, stratum-rate, and rare-violation results: the unavailable counts cannot occur with the declared complete cases and unavailable slots. |
 
 ## Synthesis input checks
 
@@ -94,6 +94,19 @@ Then eosa does these checks. A failed check is an `INPUT_BINDING_MISMATCH` error
 
 These checks find changes that make the ledger inconsistent. They do not authenticate the ledger.
 
+If eosa refuses an older ledger, do these steps:
+
+1. Keep the original ledger file and its SHA-256. Do not overwrite the file.
+2. Make the ledger again and write it to a new path. Use the reason of the refusal:
+
+   | Reason | Cause | How to make the ledger again |
+   | --- | --- | --- |
+   | `DECISION_TABLE_MISMATCH` | The decision table changed. | Use the same declaration and results. |
+   | `SCHEMA_VALIDATION_FAILED` | A result in the ledger was made under an older contract. The old result file is refused with the same reason. | Produce each refused result again with the current command. Use its original input, groups, and policy files, and write the result to a new path. Then use the same declaration, the new results, and the results that are still accepted. |
+
+   For a ledger that binds a checklist, give the same `--checklist` file when you make the ledger and when you read it.
+3. Review the selection and the conclusion again. A changed decision table can select or refuse different methods, and a new result can hold other values or limits, so the earlier conclusion does not carry over.
+
 ## Synthesis policy
 
 | Field | Value | Harm criterion |
@@ -110,6 +123,10 @@ The policy can also have these optional fields. Register them before results exi
 
 A choice ID has 1 to 32 characters: a lowercase letter, then lowercase letters, digits, or `_`.
 Without a `multiverse` block, the one ledger is the choice `primary`.
+
+A policy change can change the conclusion for the same ledger. For example, a higher `max_violations` can turn `reject` into `needs_human_review`.
+Before you change a policy, keep the earlier policy file, the earlier synthesis file, and the SHA-256 of each file.
+Treat the changed policy as a new edition: write its synthesis to a new path and state what changed and why. The synthesis records the policy hash in `policy.file_sha256`, but it does not compare that hash with an earlier policy.
 
 The effect direction is candidate minus baseline. A negative effect means that the candidate passes fewer cases.
 

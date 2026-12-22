@@ -48,9 +48,10 @@ observations. Record the result with `statistics-ledger --declaration FILE
 scope, plus at least one explicit cap. `max_median_elapsed_ms` requires an
 interval for the full arm population reaching the selected endpoint.
 `max_human_touches` caps the median of recorded run totals and requires a fully
-recorded arm. A lower bound strictly above its cap yields
-`HARM_COST_TIME_ABOVE_LIMIT`. The JSON records byte identities and requires
-human review for the decision.
+recorded arm. Each cap needs only its own interval, so a touch cap remains
+evaluable when every endpoint outcome is missing. A lower bound strictly above
+its cap yields `HARM_COST_TIME_ABOVE_LIMIT`. The JSON records byte identities
+and requires human review for the decision.
 
 Python callers can use `parse_cost_time_input` and `summarize_cost_time` from
 `eosa.instrument.evidence.statistics_cost`, supplying

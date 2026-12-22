@@ -15,6 +15,7 @@ import pytest
 from _repo_paths import repo_root
 from eosa_core.canonical import content_digest
 from jsonschema import Draft202012Validator
+from test_cli_statistics_design import report_from_ledger
 
 from eosa.cli.evidence import EvidenceError
 from eosa.cli.local_json import validate
@@ -532,6 +533,38 @@ def test_results_that_do_not_bind_are_refused(
     assert (error["reason"], error["code"]) == (reason, code)
 
 
+def test_rare_result_binds_missing_slots_of_one_arm_to_separate_cases(
+    run: Runner, tmp_path: Path
+) -> None:
+    source = json.loads((EXAMPLES / "common-input.json").read_text())
+    for case in source["cases"][:2]:
+        case["candidate"] = {"status": "missing", "reason": "infra"}
+    rare = _results(run, tmp_path, _write(tmp_path / "two-missing.json", source), "two")[2]
+    command = ["statistics-ledger", "--declaration"]
+    matching = _declaration(tmp_path, complete_cases=10, unavailable_slots=2)
+    assert run([*command, str(matching), "--result", str(rare), "--json"])[0] == 0
+    conflicting = _declaration(tmp_path, complete_cases=11, unavailable_slots=2)
+    code, out, err = run([*command, str(conflicting), "--result", str(rare), "--json"])
+    assert (code, out) == (ERROR_EXIT, "")
+    assert json.loads(err)["reason"] == "DECLARATION_COUNTS_MISMATCH"
+
+
+def test_rare_result_limits_the_missing_slots_of_the_other_arm(
+    run: Runner, tmp_path: Path
+) -> None:
+    """The measured arm is complete, so two slots of the other arm need two cases."""
+    source = json.loads((EXAMPLES / "common-input.json").read_text())
+    for case in source["cases"]:
+        for arm in ("baseline", "candidate"):
+            case[arm] = {"status": "observed", "value": 1}
+    rare = _results(run, tmp_path, _write(tmp_path / "complete.json", source), "full")[2]
+    command = ["statistics-ledger", "--declaration"]
+    conflicting = _declaration(tmp_path, complete_cases=11, unavailable_slots=2)
+    code, out, err = run([*command, str(conflicting), "--result", str(rare), "--json"])
+    assert (code, out) == (ERROR_EXIT, "")
+    assert json.loads(err)["reason"] == "DECLARATION_COUNTS_MISMATCH"
+
+
 @pytest.mark.parametrize("schema", ([], {}, 1, None))
 def test_result_with_a_non_string_schema_is_refused(
     run: Runner, tmp_path: Path, schema: object
@@ -772,6 +805,21 @@ def test_ledger_records_reliability_next_to_paired_results(run: Runner, tmp_path
     )
     assert row["values"]["repeats"] == EXAMPLE_REPEATS
     assert row["values"]["negative_components"] == []
+
+
+def test_report_shows_recorded_reliability(
+    run: Runner, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    reliability = _reliability_result(run, tmp_path)
+    ledger_path = _ledger(run, tmp_path, _reliability_declaration(tmp_path), [reliability])
+    synthesis, text = report_from_ledger(ledger_path, capsys)
+    values = next(row for row in synthesis["methods"] if row["rule"] == RELIABILITY)["values"]
+    line = next(line for line in text.splitlines() if RELIABILITY + ": relative" in line)
+    assert f"relative reliability {values['relative']}, " in line
+    assert f"absolute reliability {values['absolute']} " in line
+    assert "for 3 decision repeats" in line
+    assert "12 cases with 3 repeats per case" in line
+    assert "input_is_operator_claim" in text
 
 
 def test_reliability_without_a_result_stays_not_measured(run: Runner, tmp_path: Path) -> None:

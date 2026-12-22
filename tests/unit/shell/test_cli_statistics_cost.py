@@ -6,6 +6,8 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from eosa_core.canonical import content_digest
+from test_cli_statistics_design import report_from_ledger
 
 from eosa.cli.main import main
 
@@ -220,3 +222,125 @@ def test_invalid_cost_population_rejected(
     path = _write(tmp_path / "input.json", data)
     assert main(["statistics-cost", "--input", path, "--json"]) == ERROR_EXIT
     assert json.loads(capsys.readouterr().err)["reason"] == reason
+
+
+@pytest.mark.parametrize(
+    "touches, elapsed_cap, finding, codes",
+    [
+        (10, None, "harm_established", ["HARM_COST_TIME_ABOVE_LIMIT"]),
+        (1, None, "no_harm_found", []),
+        (10, 100, "harm_established", ["HARM_COST_TIME_ABOVE_LIMIT"]),
+        (1, 100, "undetermined", ["METHOD_NOT_MEASURED"]),
+        (None, None, "undetermined", ["METHOD_NOT_MEASURED"]),
+    ],
+)
+def test_touch_cap_is_evaluated_when_endpoint_outcomes_are_missing(  # noqa: PLR0913
+    touches: int | None,
+    elapsed_cap: int | None,
+    finding: str,
+    codes: list[str],
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    data = _inventory()
+    for row in data["runs"]:
+        missing = _endpoint("missing", None)
+        row.update(completion=missing, acceptance=missing, human_touches=touches)
+    result = _run("statistics-cost", ["--input", _write(tmp_path / "in.json", data)], capsys)
+    assert (result["state"], result["reason"]) == ("not_measured", "all_endpoint_outcomes_missing")
+    source = _declaration()
+    source["counts"].update(complete_cases=0, unavailable_slots=6)
+    ledger = _run("statistics-ledger", [
+        "--declaration", _write(tmp_path / "declaration.json", source),
+        "--result", _write(tmp_path / "result.json", result),
+    ], capsys)
+    policy = _write(tmp_path / "policy.json", {
+        "schema": "statistics_synthesis_policy.v2",
+        "cost_time": {
+            "arm": "candidate", "endpoint": "completion", "clock_scope": "start_to_endpoint",
+            "max_median_elapsed_ms": elapsed_cap, "max_human_touches": 1,
+        },
+    })
+    synthesis, text = report_from_ledger(
+        _write(tmp_path / "ledger.json", ledger), capsys, "--policy", policy
+    )
+    assert (synthesis["goals"][0]["finding"], synthesis["goals"][0]["codes"]) == (finding, codes)
+    assert synthesis["conclusion"] == (
+        "reject" if finding == "harm_established" else "needs_human_review"
+    )
+    assert "Not measured. Reason: all_endpoint_outcomes_missing." in text
+    conclusion = text.split("## 1 ")[1].split("## 2 ")[0]
+    if elapsed_cap is None:
+        assert "elapsed time" not in conclusion.lower()
+    if codes == [] and elapsed_cap is None:
+        assert "The human touch interval meets its registered limit." in conclusion
+    if finding == "harm_established" and elapsed_cap is None:
+        assert "The human touch interval exceeds its registered limit." in conclusion
+
+
+@pytest.mark.parametrize(
+    "elapsed, touches, statement",
+    [
+        (20, None, "The elapsed time interval meets its registered limit."),
+        (19, None, "The elapsed time interval exceeds its registered limit."),
+        (20, 0, "The relevant elapsed time and human touch intervals meet"),
+        (19, 0, "An elapsed time or human touch interval exceeds its registered limit."),
+    ],
+)
+def test_report_names_only_the_registered_caps(
+    elapsed: int,
+    touches: int | None,
+    statement: str,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    result = _run(
+        "statistics-cost", ["--input", _write(tmp_path / "in.json", _inventory())], capsys
+    )
+    ledger = _run("statistics-ledger", [
+        "--declaration", _write(tmp_path / "declaration.json", _declaration()),
+        "--result", _write(tmp_path / "result.json", result),
+    ], capsys)
+    policy = _write(tmp_path / "policy.json", {
+        "schema": "statistics_synthesis_policy.v2",
+        "cost_time": {
+            "arm": "candidate", "endpoint": "completion", "clock_scope": "start_to_endpoint",
+            "max_median_elapsed_ms": elapsed, "max_human_touches": touches,
+        },
+    })
+    _, text = report_from_ledger(
+        _write(tmp_path / "ledger.json", ledger), capsys, "--policy", policy
+    )
+    conclusion = text.split("## 1 ")[1].split("## 2 ")[0]
+    assert statement in conclusion
+    assert ("human touch" in conclusion) == (touches is not None)
+
+
+def test_report_does_not_relabel_another_clock_scope(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    scope = "queued_to_endpoint"
+    data = _inventory()
+    data["clock_scope"] = scope
+    for row in data["runs"]:
+        row["clock_scope"] = scope
+    source = _declaration()
+    source["measurement"]["clock_scope"] = scope
+    result = _run("statistics-cost", ["--input", _write(tmp_path / "in.json", data)], capsys)
+    ledger = _run("statistics-ledger", [
+        "--declaration", _write(tmp_path / "declaration.json", source),
+        "--result", _write(tmp_path / "result.json", result),
+    ], capsys)
+    ledger_file = _write(tmp_path / "ledger.json", ledger)
+    _, shared = report_from_ledger(ledger_file, capsys)
+    assert "start to completion" not in shared
+    assert "candidate recorded clock to completion: reached-only median 20 ms" in shared
+    assert "candidate recorded clock to acceptance: reached-only median 30 ms" in shared
+    assert f"Recorded clock scope: {content_digest(scope)}" in shared
+    assert scope not in shared
+
+    labels = _write(tmp_path / "labels.json", {content_digest(scope): "queue entry to endpoint"})
+    _, local = report_from_ledger(
+        ledger_file, capsys, render_options=("--local", "--labels", labels)
+    )
+    assert "(queue entry to endpoint)" in local
