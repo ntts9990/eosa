@@ -1158,6 +1158,18 @@ unknown; known differences remain visible alongside unknowns. `same` means only
 that the supplied declarations match. Both `actual_conditions_verified` and
 `semantic_equivalence_verified` remain false. Digest binding is not provenance.
 
+## Review a claim that compares agent settings
+
+`review-claim` reads one operator-declared record of a comparison and flags weak
+points: one run, extra differences, task selection on earlier results, and
+missing cost. It does not verify the record. No flag does not mean that the claim
+is true. `eosa capabilities --schema-version v2 --json` lists the command.
+See [comparison claim review v1](docs/contract/COMPARISON_CLAIM_V1.md).
+
+```sh
+eosa review-claim --input fixtures/examples/claims/weak-claim.json --json
+```
+
 <a id="source-checkout-pilot-paired-binary-evidence"></a>
 
 ## Paired binary evidence

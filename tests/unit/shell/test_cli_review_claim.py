@@ -1,0 +1,315 @@
+"""review-claim CLI: strict input, bounded output, and no private text in the output."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any, cast
+
+import pytest
+from _repo_paths import repo_root
+from eosa_core.canonical import canonical_bytes, content_digest
+
+from eosa.cli import review_claim
+from eosa.cli.evidence import EvidenceError, run_cli
+from eosa.cli.local_json import validate
+from eosa.cli.main import main
+from eosa.instrument.ingest.schema import packaged_validator
+
+ROOT = repo_root(Path(__file__).resolve())
+EXAMPLES = ROOT / "fixtures/examples/claims"
+WEAK, CONTROLLED = EXAMPLES / "weak-claim.json", EXAMPLES / "controlled-claim.json"
+ERROR_EXIT = 2
+
+type Document = dict[str, Any]
+
+
+def _run(
+    path: Path, capsys: pytest.CaptureFixture[str], *options: str
+) -> tuple[int, str, str]:
+    code = main(["review-claim", "--input", str(path), *options])
+    streams = capsys.readouterr()
+    return code, streams.out, streams.err
+
+
+def _write(tmp_path: Path, document: object) -> Path:
+    path = tmp_path / "private-file-name.json"
+    path.write_text(json.dumps(document))
+    return path
+
+
+def _document(path: Path = CONTROLLED) -> Document:
+    return cast(Document, json.loads(path.read_text()))
+
+
+def _refused(path: Path, capsys: pytest.CaptureFixture[str]) -> dict[str, Any]:
+    code, out, err = _run(path, capsys, "--json")
+    assert (code, out) == (ERROR_EXIT, "")
+    error = cast(dict[str, Any], json.loads(err))
+    validate(packaged_validator("evidence_error.v2"), error, EvidenceError, "INVALID_INPUT")
+    return error
+
+
+@pytest.mark.parametrize(
+    "path,rules",
+    (
+        (
+            WEAK,
+            {
+                "claim.single_run.v1",
+                "claim.extra_difference.v1",
+                "claim.task_selection_bias.v1",
+                "claim.missing_cost.v1",
+            },
+        ),
+        (CONTROLLED, set[str]()),
+    ),
+)
+def test_examples_give_canonical_reports_with_exit_zero(
+    capsys: pytest.CaptureFixture[str], path: Path, rules: set[str]
+) -> None:
+    code, out, err = _run(path, capsys, "--json")
+    assert (code, err) == (0, "")
+    report = json.loads(out)
+    validate(
+        packaged_validator("comparison_claim_review.v1"), report, EvidenceError, "INVALID_INPUT"
+    )
+    assert out.encode() == canonical_bytes(report) + b"\n"
+    assert report["input_digest"] == content_digest(_document(path))
+    assert {flag["rule"] for flag in report["flags"]} == rules
+    assert _run(path, capsys, "--json") == (code, out, err)
+
+
+@pytest.mark.parametrize("path", (WEAK, CONTROLLED))
+def test_human_output_states_the_limits_with_and_without_flags(
+    capsys: pytest.CaptureFixture[str], path: Path
+) -> None:
+    code, out, err = _run(path, capsys)
+    assert (code, err) == (0, "")
+    assert "No flag does not mean that the claim is true." in out
+    assert "The operator declared every input value. eosa did not verify them." in out
+    assert "This report grants no approval." in out
+    assert ("claim.single_run.v1 SINGLE_RUN" in out) is (path == WEAK)
+    assert ("The setting ran once. The difference can be chance." in out) is (path == WEAK)
+
+
+def test_command_is_listed_in_the_capability_catalog_that_has_room(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert main(["capabilities", "--schema-version", "v2", "--json"]) == 0
+    catalog = json.loads(capsys.readouterr().out)
+    (entry,) = [row for row in catalog["commands"] if row["command"] == "review-claim"]
+    assert entry["profiles"] == [
+        {
+            "name": "comparison-claim",
+            "required_inputs": ["input"],
+            "input_schemas": ["comparison_claim.v1"],
+            "output_schemas": ["comparison_claim_review.v1"],
+        }
+    ]
+
+
+def _set(*path: str | int, value: object) -> Callable[[Document], None]:
+    def change(document: Document) -> None:
+        node: Any = document
+        for part in path[:-1]:
+            node = node[part]
+        node[path[-1]] = value
+
+    return change
+
+
+def _drop(*path: str | int) -> Callable[[Document], None]:
+    def change(document: Document) -> None:
+        node: Any = document
+        for part in path[:-1]:
+            node = node[part]
+        del node[path[-1]]
+
+    return change
+
+
+SECRET = "private-payload"
+
+
+@pytest.mark.parametrize(
+    "change",
+    (
+        # Unknown fields.
+        _set(SECRET, value=SECRET),
+        _set("claim", "verdict", value=SECRET),
+        _set("settings", 0, "score", value=1),
+        _set("task_selection", "note", value=SECRET),
+        _set("settings", 0, "cost_per_run", "note", value=SECRET),
+        # Missing fields. A value that is not known must be written.
+        _drop("task_selection"),
+        _drop("settings", 0, "independent_runs"),
+        _drop("settings", 0, "cost_per_run"),
+        _drop("settings", 0, "seconds_per_run"),
+        _drop("settings", 0, "attributes", "stop_method"),
+        # Wrong types.
+        _set("schema", value="comparison_claim.v2"),
+        _set("claim", value=SECRET),
+        _set("settings", value={}),
+        _set("settings", 0, "independent_runs", value="1"),
+        _set("settings", 0, "independent_runs", value=True),
+        _set("settings", 0, "independent_runs", value=None),
+        _set("settings", 0, "independent_runs", value=0),
+        _set("settings", 0, "tasks_per_run", value=1.5),
+        _set("settings", 0, "cost_per_run", value=3),
+        _set("settings", 0, "cost_per_run", value=None),
+        _set("settings", 0, "cost_per_run", "amount", value=-1),
+        _set("settings", 0, "seconds_per_run", value=False),
+        _set("settings", 0, "attributes", "model", value=None),
+        _set("settings", 0, "attributes", "model", value=[SECRET]),
+        _set("task_selection", "method", value=SECRET),
+        # Empty values.
+        _set("settings", value=[]),
+        _set("settings", 0, "attributes", value={}),
+        _set("claim", "statement", value=""),
+        _set("claim", "statement", value="  "),
+        _set("settings", 0, "attributes", "model", value=""),
+        # Very long strings.
+        _set("claim", "statement", value=SECRET * 100),
+        _set("settings", 0, "label", value=SECRET * 100),
+        _set("settings", 0, "attributes", "model", value=SECRET * 100),
+        _set("settings", 0, "attributes", "a" * 65, value=1),
+        # Control and invisible format characters, also at the end of the text.
+        _set("claim", "statement", value=SECRET + "\x1b[2J"),
+        _set("settings", 0, "label", value=SECRET + "\n"),
+        _set("settings", 0, "attributes", "model", value="a\x00b"),
+        _set("settings", 0, "attributes", "model", value="a\u202eb"),
+        _set("settings", 0, "attributes", "model", value="a\u200bb"),
+        _set("settings", 0, "attributes", "name\n", value=1),
+        _set("settings", 0, "attributes", "a/b", value=1),
+        _set("settings", 0, "cost_per_run", "unit", value="usd\n"),
+    ),
+)
+def test_input_outside_the_contract_is_refused_without_an_echo(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], change: Callable[[Document], None]
+) -> None:
+    document = _document()
+    change(document)
+    error = _refused(_write(tmp_path, document), capsys)
+    assert (error["code"], error["reason"]) == ("INVALID_INPUT", "SCHEMA_VALIDATION_FAILED")
+    assert (error["location"], error["next_action"]) == ("/input", "CORRECT_INPUT")
+    assert "private" not in json.dumps(error)
+
+
+@pytest.mark.parametrize("count", (1, 3))
+def test_one_record_compares_exactly_two_settings(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], count: int
+) -> None:
+    document = _document()
+    document["settings"] = (document["settings"] * 2)[:count]
+    assert _refused(_write(tmp_path, document), capsys)["reason"] == "SCHEMA_VALIDATION_FAILED"
+
+
+def test_duplicate_keys_are_refused(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = tmp_path / "claim.json"
+    path.write_text(
+        WEAK.read_text().replace('"independent_runs": 1,', '"independent_runs": 1,' * 2, 1)
+    )
+    error = _refused(path, capsys)
+    assert (error["code"], error["reason"]) == ("INVALID_INPUT", "INVALID_JSON_INPUT")
+
+
+@pytest.mark.parametrize("text,reason", (("[]", "OBJECT_REQUIRED"), ("", "INVALID_JSON_INPUT")))
+def test_input_must_be_one_json_object(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], text: str, reason: str
+) -> None:
+    path = tmp_path / "claim.json"
+    path.write_text(text)
+    assert _refused(path, capsys)["reason"] == reason
+
+
+@pytest.mark.parametrize(
+    "raw,reason",
+    (
+        (b" " * (review_claim.MAX_BYTES + 1), "BYTE_LIMIT_EXCEEDED"),
+        (b"[" * (review_claim.MAX_DEPTH + 1), "DEPTH_LIMIT_EXCEEDED"),
+    ),
+)
+def test_input_limits_are_typed(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], raw: bytes, reason: str
+) -> None:
+    path = tmp_path / "claim.json"
+    path.write_bytes(raw)
+    error = _refused(path, capsys)
+    assert (error["code"], error["reason"]) == ("INPUT_LIMIT_EXCEEDED", reason)
+
+
+def test_missing_file_is_a_read_error_without_its_path(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    error = _refused(tmp_path / "private-file-name.json", capsys)
+    assert error["code"] == "SOURCE_READ_FAILED"
+    assert "private" not in json.dumps(error)
+
+
+def test_inconsistent_record_names_the_input_location(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    document = _document()
+    document["claim"]["attribute"] = "private_name"
+    error = _refused(_write(tmp_path, document), capsys)
+    assert (error["code"], error["reason"]) == ("INVALID_INPUT", "CLAIM_ATTRIBUTE_NOT_LISTED")
+    assert error["location"] == "/input/claim/attribute"
+    assert "private_name" not in json.dumps(error)
+
+
+@pytest.mark.parametrize("options", ((), ("--json",)))
+def test_output_omits_the_claim_text_labels_path_and_unflagged_values(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], options: tuple[str, ...]
+) -> None:
+    document = _document(WEAK)
+    document["claim"]["statement"] = "private-claim"
+    for setting in document["settings"]:
+        setting["label"] = "private-label"
+        setting["attributes"]["model"] = "private-model"
+    code, out, err = _run(_write(tmp_path, document), capsys, *options)
+    assert (code, err) == (0, "")
+    assert "idle_detector" in out
+    assert "private" not in out
+
+
+def test_human_output_escapes_recorded_text(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    document = _document()
+    document["settings"][1]["attributes"]["model"] = 'm"\u00e9'
+    code, out, _ = _run(_write(tmp_path, document), capsys)
+    assert code == 0
+    assert '/settings/1/attributes/model: "m\\"\\u00e9"' in out
+
+
+def test_largest_record_stays_inside_the_contract(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    document = _document(WEAK)
+    names = [f"extra_{index:02d}" for index in range(26)]
+    for setting in document["settings"]:
+        setting["attributes"] = dict.fromkeys(
+            [*setting["attributes"], *names], "not_reported"
+        )
+        setting |= dict.fromkeys(
+            ("independent_runs", "tasks_per_run", "gradings_per_output"), "not_reported"
+        )
+    code, out, err = _run(_write(tmp_path, document), capsys, "--json")
+    assert (code, err) == (0, "")
+    assert len(json.loads(out)["flags"]) > 2 * len(names)
+
+
+def test_output_limit_is_typed(capsys: pytest.CaptureFixture[str]) -> None:
+    code = run_cli(
+        "review-claim",
+        ["--input", str(WEAK), "--json"],
+        review_claim.configure,
+        review_claim.produce,
+        review_claim.RESULT_SCHEMA,
+        output_max_bytes=1,
+    )
+    streams = capsys.readouterr()
+    assert (code, streams.out) == (ERROR_EXIT, "")
+    assert json.loads(streams.err)["code"] == "OUTPUT_LIMIT_EXCEEDED"

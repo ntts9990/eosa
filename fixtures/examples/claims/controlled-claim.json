@@ -1,0 +1,45 @@
+{
+  "schema": "comparison_claim.v1",
+  "claim": {
+    "statement": "A team of three agents solves more tasks than one agent.",
+    "attribute": "agent_count"
+  },
+  "settings": [
+    {
+      "label": "one-agent",
+      "attributes": {
+        "agent_count": 1,
+        "suite": "synthetic-suite-a",
+        "prompt_version": "prompt-1",
+        "model": "synthetic-model",
+        "gen_params": "temperature 0",
+        "stop_method": "stop_hook"
+      },
+      "independent_runs": 5,
+      "tasks_per_run": 100,
+      "gradings_per_output": 1,
+      "cost_per_run": {"amount": 4.5, "unit": "usd"},
+      "seconds_per_run": 1800
+    },
+    {
+      "label": "agent-team",
+      "attributes": {
+        "agent_count": 3,
+        "suite": "synthetic-suite-a",
+        "prompt_version": "prompt-1",
+        "model": "synthetic-model",
+        "gen_params": "temperature 0",
+        "stop_method": "stop_hook"
+      },
+      "independent_runs": 5,
+      "tasks_per_run": 100,
+      "gradings_per_output": 1,
+      "cost_per_run": {"amount": 12, "unit": "usd"},
+      "seconds_per_run": 2400
+    }
+  ],
+  "task_selection": {
+    "method": "fixed_before_any_run",
+    "results_from": "no_results"
+  }
+}

@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eosa:contract:comparison_claim.v1",
+  "title": "comparison_claim.v1",
+  "description": "Operator-declared facts about one claim that compares two agent settings. A value that is not known must be written as not_reported. eosa does not verify these facts.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "claim", "settings", "task_selection"],
+  "properties": {
+    "schema": {"const": "comparison_claim.v1"},
+    "claim": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["statement", "attribute"],
+      "properties": {
+        "statement": {"$ref": "#/$defs/text", "maxLength": 1024},
+        "attribute": {
+          "description": "The attribute that the claim is about. One or both settings must list it.",
+          "$ref": "#/$defs/attribute_name"
+        }
+      }
+    },
+    "settings": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {"$ref": "#/$defs/setting"}
+    },
+    "task_selection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["method", "results_from"],
+      "properties": {
+        "method": {
+          "enum": ["hardest_by_results", "other_by_results", "random", "fixed_before_any_run", "not_reported"]
+        },
+        "results_from": {
+          "description": "The system whose earlier results selected the tasks. Write compared_setting if one or more compared settings are a source.",
+          "enum": ["compared_setting", "other_system", "no_results", "not_reported"]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "text": {
+      "description": "Text with one or more visible characters. Control, line-separator, zero-width, and bidirectional format characters are refused.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u206f\\ufeff]+(?![\\s\\S])"
+    },
+    "attribute_name": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9_.]*(?![\\s\\S])"
+    },
+    "attribute_value": {
+      "oneOf": [
+        {"$ref": "#/$defs/text", "maxLength": 256},
+        {"type": "number", "minimum": -1000000000000, "maximum": 1000000000000},
+        {"type": "boolean"}
+      ]
+    },
+    "count": {
+      "oneOf": [
+        {"const": "not_reported"},
+        {"type": "integer", "minimum": 1, "maximum": 1000000}
+      ]
+    },
+    "amount": {"type": "number", "minimum": 0, "maximum": 1000000000000},
+    "setting": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "attributes",
+        "independent_runs",
+        "tasks_per_run",
+        "gradings_per_output",
+        "cost_per_run",
+        "seconds_per_run"
+      ],
+      "properties": {
+        "label": {"$ref": "#/$defs/text", "maxLength": 128},
+        "attributes": {
+          "type": "object",
+          "required": ["suite", "prompt_version", "model", "gen_params", "stop_method"],
+          "maxProperties": 32,
+          "propertyNames": {"$ref": "#/$defs/attribute_name"},
+          "additionalProperties": {"$ref": "#/$defs/attribute_value"}
+        },
+        "independent_runs": {
+          "description": "Complete, separate executions of the setting over its tasks. Repeated grading of one output is not a run.",
+          "$ref": "#/$defs/count"
+        },
+        "tasks_per_run": {"$ref": "#/$defs/count"},
+        "gradings_per_output": {"$ref": "#/$defs/count"},
+        "cost_per_run": {
+          "oneOf": [
+            {"const": "not_reported"},
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["amount", "unit"],
+              "properties": {
+                "amount": {"$ref": "#/$defs/amount"},
+                "unit": {"type": "string", "maxLength": 32, "pattern": "^[a-z][a-z0-9_]*(?![\\s\\S])"}
+              }
+            }
+          ]
+        },
+        "seconds_per_run": {
+          "oneOf": [{"const": "not_reported"}, {"$ref": "#/$defs/amount"}]
+        }
+      }
+    }
+  }
+}

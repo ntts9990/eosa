@@ -1,0 +1,464 @@
+"""Rules for claims that compare two agent settings. All input is synthetic."""
+
+from __future__ import annotations
+
+import ast
+import copy
+import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any, cast
+
+import pytest
+from _repo_paths import repo_root
+
+from eosa.instrument.evidence.claim_review import (
+    CODES,
+    CORE_ATTRIBUTES,
+    RULES,
+    ClaimInputError,
+    review_claim,
+)
+
+ROOT = repo_root(Path(__file__).resolve())
+EXAMPLES = ROOT / "fixtures/examples/claims"
+SINGLE_RUN, EXTRA_DIFFERENCE, SELECTION_BIAS, MISSING_COST = RULES
+DIGEST = "sha256:" + "0" * 64
+
+type Document = dict[str, Any]
+
+
+def _example(name: str) -> Document:
+    return cast(Document, json.loads((EXAMPLES / f"{name}.json").read_text()))
+
+
+@pytest.fixture
+def clean() -> Document:
+    """A record that triggers no rule."""
+    return _example("controlled-claim")
+
+
+def _flags(document: Document) -> list[dict[str, Any]]:
+    return cast(list[dict[str, Any]], review_claim(document, DIGEST)["flags"])
+
+
+def _found(document: Document) -> list[tuple[str, str, tuple[str, ...]]]:
+    return [
+        (flag["rule"], flag["code"], tuple(item["pointer"] for item in flag["evidence"]))
+        for flag in _flags(document)
+    ]
+
+
+def _resolve(document: object, pointer: str) -> object:
+    node = document
+    for part in pointer.split("/")[1:]:
+        node = (
+            cast(list[object], node)[int(part)]
+            if isinstance(node, list)
+            else cast(dict[str, object], node)[part]
+        )
+    return node
+
+
+def test_weak_claim_breaks_all_four_rules() -> None:
+    document = _example("weak-claim")
+    report = review_claim(document, DIGEST)
+    assert _found(document) == [
+        (SINGLE_RUN, "SINGLE_RUN", ("/settings/0/independent_runs",)),
+        (SINGLE_RUN, "SINGLE_RUN", ("/settings/1/independent_runs",)),
+        (
+            EXTRA_DIFFERENCE,
+            "EXTRA_DIFFERENCE",
+            ("/settings/0/attributes/stop_method", "/settings/1/attributes/stop_method"),
+        ),
+        (
+            SELECTION_BIAS,
+            "SELECTED_ON_COMPARED_SETTING",
+            ("/task_selection/method", "/task_selection/results_from"),
+        ),
+        (
+            MISSING_COST,
+            "COST_NOT_REPORTED",
+            ("/settings/0/cost_per_run", "/settings/1/cost_per_run"),
+        ),
+    ]
+    assert report["claim_state"] == "unconfirmed"
+    assert _flags(document)[0]["statement"] == (
+        "The setting ran once. The difference can be chance."
+    )
+
+
+def test_controlled_claim_has_no_flag_and_is_still_not_confirmed(clean: Document) -> None:
+    report = review_claim(clean, DIGEST)
+    assert report["flags"] == []
+    assert report["claim_state"] == "not_assessed"
+    assert report["rules_applied"] == list(RULES)
+    assert report["input_basis"] == "operator_declared_unverified"
+    assert "NO_FLAG_DOES_NOT_MEAN_CLAIM_IS_TRUE" in cast(list[str], report["limitations"])
+    assert report["human_review"] == "required" and report["merge_authorized"] is False
+
+
+# Rule 1: independent runs.
+
+
+def test_one_run_in_one_setting_flags_that_setting(clean: Document) -> None:
+    clean["settings"][1]["independent_runs"] = 1
+    assert _found(clean) == [(SINGLE_RUN, "SINGLE_RUN", ("/settings/1/independent_runs",))]
+
+
+def test_two_runs_do_not_trigger_the_single_run_rule(clean: Document) -> None:
+    for setting in clean["settings"]:
+        setting["independent_runs"] = 2
+    assert _found(clean) == []
+
+
+def test_one_run_on_many_tasks_is_still_one_run(clean: Document) -> None:
+    clean["settings"][0] |= {"independent_runs": 1, "tasks_per_run": 100}
+    assert [code for _, code, _ in _found(clean)] == ["SINGLE_RUN"]
+
+
+def test_many_runs_on_one_task_do_not_support_a_claim_about_other_tasks(clean: Document) -> None:
+    for setting in clean["settings"]:
+        setting |= {"independent_runs": 100, "tasks_per_run": 1}
+    assert _found(clean) == [
+        (SINGLE_RUN, "SINGLE_TASK", (f"/settings/{index}/tasks_per_run",)) for index in (0, 1)
+    ]
+    assert review_claim(clean, DIGEST)["claim_state"] == "not_assessed"
+
+
+@pytest.mark.parametrize(
+    "runs,state",
+    ((1, "unconfirmed"), ("not_reported", "unconfirmed"), (2, "not_assessed")),
+)
+def test_claim_state_depends_on_the_run_count_only(
+    clean: Document, runs: object, state: str
+) -> None:
+    clean["settings"][1]["independent_runs"] = runs
+    assert review_claim(clean, DIGEST)["claim_state"] == state
+    clean["settings"][1]["gradings_per_output"] = "not_reported"
+    assert review_claim(clean, DIGEST)["claim_state"] == state
+
+
+@pytest.mark.parametrize("runs", (1, "not_reported"))
+def test_repeated_grading_is_not_a_second_run(clean: Document, runs: object) -> None:
+    for setting in clean["settings"]:
+        setting |= {"independent_runs": runs, "gradings_per_output": 10}
+    run_code = "SINGLE_RUN" if runs == 1 else "RUN_COUNT_NOT_REPORTED"
+    assert [code for _, code, _ in _found(clean)] == [
+        run_code,
+        "REPEATED_GRADING_IS_NOT_A_RUN",
+    ] * 2
+
+
+def test_repeated_grading_of_repeated_runs_is_not_flagged(clean: Document) -> None:
+    for setting in clean["settings"]:
+        setting["gradings_per_output"] = 10
+    assert _found(clean) == []
+
+
+# Rule 2: extra differences.
+
+
+def test_each_extra_difference_has_its_own_flag(clean: Document) -> None:
+    clean["settings"][1]["attributes"] |= {"stop_method": "idle_detector", "model": "model-b"}
+    assert _found(clean) == [
+        (
+            EXTRA_DIFFERENCE,
+            "EXTRA_DIFFERENCE",
+            (f"/settings/0/attributes/{name}", f"/settings/1/attributes/{name}"),
+        )
+        for name in ("model", "stop_method")
+    ]
+
+
+@pytest.mark.parametrize("field", ("tasks_per_run", "gradings_per_output"))
+def test_a_different_task_or_grading_count_is_an_extra_difference(
+    clean: Document, field: str
+) -> None:
+    clean["settings"][1][field] = 50
+    assert _found(clean) == [
+        (EXTRA_DIFFERENCE, "EXTRA_DIFFERENCE", (f"/settings/0/{field}", f"/settings/1/{field}"))
+    ]
+
+
+def test_an_operator_defined_attribute_is_compared(clean: Document) -> None:
+    clean["settings"][0]["attributes"]["tool_access"] = True
+    clean["settings"][1]["attributes"]["tool_access"] = False
+    assert [code for _, code, _ in _found(clean)] == ["EXTRA_DIFFERENCE"]
+
+
+@pytest.mark.parametrize(
+    "left,right,differs",
+    ((1, 1.0, False), (1, True, True), (0, False, True), (1, "1", True), ("A", "a", True)),
+)
+def test_values_are_compared_with_their_type(
+    clean: Document, left: object, right: object, differs: bool
+) -> None:
+    clean["settings"][0]["attributes"]["extra"] = left
+    clean["settings"][1]["attributes"]["extra"] = right
+    assert [code for _, code, _ in _found(clean)] == ["EXTRA_DIFFERENCE"] * differs
+
+
+def test_unknown_stop_method_in_both_settings_is_not_treated_as_equal(clean: Document) -> None:
+    for setting in clean["settings"]:
+        setting["attributes"]["stop_method"] = "not_reported"
+    assert _found(clean) == [
+        (EXTRA_DIFFERENCE, "ATTRIBUTE_NOT_REPORTED", (f"/settings/{index}/attributes/stop_method",))
+        for index in (0, 1)
+    ]
+
+
+def test_claimed_attribute_must_differ(clean: Document) -> None:
+    """A record that contradicts its own claim gets a flag of its own."""
+    clean["settings"][1]["attributes"]["agent_count"] = 1
+    assert _found(clean) == [
+        (
+            EXTRA_DIFFERENCE,
+            "CLAIMED_ATTRIBUTE_SAME",
+            ("/settings/0/attributes/agent_count", "/settings/1/attributes/agent_count"),
+        )
+    ]
+
+
+@pytest.mark.parametrize("index", (0, 1))
+@pytest.mark.parametrize("value", ("web_search", "not_reported"))
+def test_an_attribute_that_one_setting_omits_is_flagged(
+    clean: Document, index: int, value: str
+) -> None:
+    clean["settings"][index]["attributes"]["tool_access"] = value
+    assert _flags(clean) == [
+        {
+            "rule": EXTRA_DIFFERENCE,
+            "code": "ATTRIBUTE_LISTED_ONCE",
+            "evidence": [
+                {"pointer": f"/settings/{index}/attributes/tool_access", "recorded": value}
+            ],
+            "statement": CODES["ATTRIBUTE_LISTED_ONCE"].statement,
+            "next_action": "REPORT_MISSING_VALUE",
+        }
+    ]
+
+
+def test_a_claimed_attribute_that_one_setting_omits_is_flagged(clean: Document) -> None:
+    del clean["settings"][0]["attributes"]["agent_count"]
+    assert _found(clean) == [
+        (EXTRA_DIFFERENCE, "ATTRIBUTE_LISTED_ONCE", ("/settings/1/attributes/agent_count",))
+    ]
+
+
+# Rule 3: task selection.
+
+
+@pytest.mark.parametrize("method", ("hardest_by_results", "other_by_results"))
+@pytest.mark.parametrize(
+    "source,code",
+    (
+        ("compared_setting", "SELECTED_ON_COMPARED_SETTING"),
+        ("other_system", "SELECTED_ON_OTHER_SYSTEM"),
+        ("not_reported", "SELECTION_SOURCE_NOT_REPORTED"),
+    ),
+)
+def test_selection_on_results_is_flagged_by_source(
+    clean: Document, method: str, source: str, code: str
+) -> None:
+    clean["task_selection"] = {"method": method, "results_from": source}
+    assert _found(clean) == [
+        (SELECTION_BIAS, code, ("/task_selection/method", "/task_selection/results_from"))
+    ]
+
+
+def test_selection_that_is_not_reported_has_its_own_flag(clean: Document) -> None:
+    clean["task_selection"] = {"method": "not_reported", "results_from": "not_reported"}
+    assert [code for _, code, _ in _found(clean)] == ["SELECTION_NOT_REPORTED"]
+
+
+@pytest.mark.parametrize("method", ("random", "fixed_before_any_run"))
+def test_selection_without_results_is_not_flagged(clean: Document, method: str) -> None:
+    clean["task_selection"] = {"method": method, "results_from": "no_results"}
+    assert _found(clean) == []
+
+
+# Rule 4: cost and time.
+
+
+@pytest.mark.parametrize(
+    "field,one,none",
+    (
+        ("cost_per_run", "COST_FOR_ONE_SETTING_ONLY", "COST_NOT_REPORTED"),
+        ("seconds_per_run", "TIME_FOR_ONE_SETTING_ONLY", "TIME_NOT_REPORTED"),
+    ),
+)
+def test_missing_cost_or_time_is_flagged(clean: Document, field: str, one: str, none: str) -> None:
+    pointers = (f"/settings/0/{field}", f"/settings/1/{field}")
+    clean["settings"][0][field] = "not_reported"
+    assert _found(clean) == [(MISSING_COST, one, pointers)]
+    clean["settings"][1][field] = "not_reported"
+    assert _found(clean) == [(MISSING_COST, none, pointers)]
+
+
+def test_zero_cost_and_zero_time_are_values(clean: Document) -> None:
+    for setting in clean["settings"]:
+        setting |= {"cost_per_run": {"amount": 0, "unit": "usd"}, "seconds_per_run": 0}
+    assert _found(clean) == []
+
+
+def test_costs_in_different_units_cannot_be_compared(clean: Document) -> None:
+    clean["settings"][1]["cost_per_run"]["unit"] = "tokens"
+    assert [code for _, code, _ in _found(clean)] == ["COST_UNITS_DIFFER"]
+
+
+# Shared properties.
+
+
+def _unknown(document: Document, path: tuple[str | int, ...]) -> None:
+    node: Any = document
+    for part in path[:-1]:
+        node = node[part]
+    node[path[-1]] = "not_reported"
+
+
+FIELDS: tuple[tuple[str | int, ...], ...] = tuple(
+    ("settings", index, *field)
+    for index in (0, 1)
+    for field in (
+        *(("attributes", name) for name in (*CORE_ATTRIBUTES, "agent_count")),
+        ("independent_runs",),
+        ("tasks_per_run",),
+        ("gradings_per_output",),
+        ("cost_per_run",),
+        ("seconds_per_run",),
+    )
+)
+
+
+@pytest.mark.parametrize("path", FIELDS)
+def test_every_unknown_value_gives_a_flag_that_points_at_it(
+    clean: Document, path: tuple[str | int, ...]
+) -> None:
+    _unknown(clean, path)
+    pointer = "".join(f"/{part}" for part in path)
+    (flag,) = _flags(clean)
+    assert {"pointer": pointer, "recorded": "not_reported"} in flag["evidence"]
+
+
+def test_evidence_repeats_the_recorded_value_at_its_pointer(clean: Document) -> None:
+    everything_unknown = copy.deepcopy(clean)
+    for path in FIELDS:
+        _unknown(everything_unknown, path)
+    everything_unknown["task_selection"] = {
+        "method": "not_reported",
+        "results_from": "not_reported",
+    }
+    units = copy.deepcopy(clean)
+    units["settings"][0]["cost_per_run"]["unit"] = "tokens"
+    for document in (_example("weak-claim"), everything_unknown, units):
+        flags = _flags(document)
+        assert flags
+        for flag in flags:
+            for item in flag["evidence"]:
+                assert _resolve(document, item["pointer"]) == item["recorded"]
+
+
+def test_review_does_not_change_its_input(clean: Document) -> None:
+    before = copy.deepcopy(clean)
+    review_claim(clean, DIGEST)
+    assert clean == before
+
+
+def test_code_table_matches_the_output_contract() -> None:
+    schema = json.loads((ROOT / "contracts/comparison_claim_review.v1.schema.json").read_text())
+    flag = schema["$defs"]["flag"]["properties"]
+    assert flag["code"]["enum"] == list(CODES)
+    assert flag["rule"]["enum"] == list(RULES)
+    assert set(flag["next_action"]["enum"]) == {code.next_action for code in CODES.values()}
+    assert {code.rule for code in CODES.values()} == set(RULES)
+    claim = json.loads((ROOT / "contracts/comparison_claim.v1.schema.json").read_text())
+    attributes = claim["$defs"]["setting"]["properties"]["attributes"]
+    assert attributes["required"] == list(CORE_ATTRIBUTES)
+
+
+def _set(*path: str | int, value: object) -> Callable[[Document], None]:
+    def change(document: Document) -> None:
+        node: Any = document
+        for part in path[:-1]:
+            node = node[part]
+        node[path[-1]] = value
+
+    return change
+
+
+@pytest.mark.parametrize(
+    "change,reason,location",
+    (
+        (
+            _set("claim", "attribute", value="not_listed"),
+            "CLAIM_ATTRIBUTE_NOT_LISTED",
+            "/claim/attribute",
+        ),
+        (
+            _set("settings", 1, "independent_runs", value=2.0),
+            "INTEGER_REQUIRED",
+            "/settings/1/independent_runs",
+        ),
+        (
+            _set("task_selection", "results_from", value="other_system"),
+            "TASK_SELECTION_INCONSISTENT",
+            "/task_selection",
+        ),
+        (
+            _set("task_selection", "method", value="hardest_by_results"),
+            "TASK_SELECTION_INCONSISTENT",
+            "/task_selection",
+        ),
+        (
+            _set("task_selection", "method", value="not_reported"),
+            "TASK_SELECTION_INCONSISTENT",
+            "/task_selection",
+        ),
+    ),
+)
+def test_inconsistent_records_are_refused(
+    clean: Document, change: Callable[[Document], None], reason: str, location: str
+) -> None:
+    change(clean)
+    with pytest.raises(ClaimInputError) as caught:
+        review_claim(clean, DIGEST)
+    assert (caught.value.reason, caught.value.location) == (reason, location)
+
+
+@pytest.mark.parametrize(
+    "value", ("unknown", "Unknown", "NOT_REPORTED", "not reported", "N/A", "unspecified", " null ")
+)
+def test_other_words_for_unknown_are_refused(clean: Document, value: str) -> None:
+    """Two settings with the text "unknown" would otherwise look equal."""
+    for setting in clean["settings"]:
+        setting["attributes"]["stop_method"] = value
+    with pytest.raises(ClaimInputError) as caught:
+        review_claim(clean, DIGEST)
+    assert caught.value.reason == "USE_NOT_REPORTED"
+    assert caught.value.location == "/settings/0/attributes/stop_method"
+
+
+def test_refusal_location_does_not_repeat_an_operator_defined_name(clean: Document) -> None:
+    for setting in clean["settings"]:
+        setting["attributes"]["private_name"] = "unknown"
+    with pytest.raises(ClaimInputError) as caught:
+        review_claim(clean, DIGEST)
+    assert caught.value.location == "/settings/0/attributes"
+
+
+def test_absence_is_a_value(clean: Document) -> None:
+    for setting in clean["settings"]:
+        setting["attributes"]["stop_method"] = "none"
+    assert _found(clean) == []
+
+
+def test_module_uses_the_standard_library_only() -> None:
+    tree = ast.parse((ROOT / "src/eosa/instrument/evidence/claim_review.py").read_text())
+    modules = {
+        node.module if isinstance(node, ast.ImportFrom) else alias.name
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Import | ast.ImportFrom)
+        for alias in node.names
+    }
+    assert modules <= {"__future__", "collections.abc", "dataclasses", "re", "typing"}
