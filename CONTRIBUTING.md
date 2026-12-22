@@ -233,7 +233,12 @@ gate, or CI job.
 1. **Specify the slice.** Record facts with `file:line` evidence, scope and
    exclusions, constraints, success and failure examples, and how each will be
    verified. One slice delivers one outcome; record discovered follow-ups as the
-   next slice instead of widening this one.
+   next slice instead of widening this one. When a change produces a conclusion or
+   a number, make "it does not reach a wrong conclusion on inputs that are easy to
+   get wrong" a completion condition. A change is high-risk when it touches
+   conclusion, statistics, or scoring rules; formats exchanged with another tool;
+   security, secrets, deletion, or recovery; or deployment. Always state on the
+   first line of the PR whether the change is high-risk or not.
 2. **Record the owner before editing.** For a defect or review finding, write the
    failed invariant, its owner from [Implementation owners](#implementation-owners),
    and the adjacent entry points that share the cause in the plan or PR, then fix
@@ -248,7 +253,8 @@ gate, or CI job.
 
    Tell an affected lane as soon as an overlap appears. The later integrator
    rebases; a lane that deletes code also removes its remains and moves surviving
-   invariant tests with the code.
+   invariant tests with the code. If a task does not name a model for the agent,
+   keep the model settings already in use.
 4. **Implement RED, GREEN, then refactor.** Pin changed behavior with a failing
    regression first, then implement. In the refactoring pass decide owners and
    boundaries before local simplification, and remove duplicated decisions, dead
@@ -266,16 +272,40 @@ gate, or CI job.
    that fix. "Approve after changes" is not approval, and the writer never
    approves their own fix. Branch protection does not enforce this review; the
    PR record does.
+
+   The reviewer classifies the risk again before reading the change; if the two
+   answers differ, the reviewer's applies. For a high-risk change, the reviewer
+   always tests these six inputs: a small sample, no difference between the
+   compared sides, missing values, a submitter who can pick favorable values or
+   see the answers, input at the size limit, and old records read by the new code.
+   The reviewer writes down the expected answers before reading the code, then
+   compares them with a separate calculation or run. The author's results do not
+   replace this, and a part that was not reviewed this way does not merge.
+
+   Whoever delegated the work looks at the actual output of the changed behavior
+   instead of relying only on the report. From the second rejection on, compare
+   the new reasons with the earlier ones before fixing; at the fourth, stop.
 7. **Verify and record.** Run preflight after the final edit and cite its lane,
    outcome, and the commit it covered. The report remains local diagnostics.
    Maintainer commits end with a `Not-tested:` line naming what was not verified
    (or `none`), and may add `Track:` (program or plan item) and `Plan:` (plan
    section). These lines are not machine-checked and do not apply to external
-   contributions. Write the PR body in this order: What changed, Why, Evidence,
-   Scope and limits, then a checklist of the quality criteria that apply.
+   contributions. After the risk line, write the PR body in this order: What
+   changed, Why, Evidence, Scope and limits, then a checklist of the quality
+   criteria that apply.
 8. **Integrate within authority.** Batch small documentation changes so one PR
-   uses one `checks` run. Merging to `main`, publication, releases, and version
-   changes remain the owner's decisions; a passing slice does not grant them.
+   uses one `checks` run. The agent that wrote a change does not judge it, and an
+   agent working on a slice does not merge. The integrator merges to `main`, without
+   asking the maintainer each time, after the independent review in step 6 approves
+   the PR and both required checks succeed on its current head. A check that is
+   pending, skipped, or never started has not passed. These remain the maintainer's
+   decisions, and a passing slice does not grant them:
+   - making something public, publishing, releasing, or deploying;
+   - changing a version number;
+   - adding a dependency;
+   - weakening a check;
+   - setting or changing the criteria for a conclusion or verdict;
+   - changing instruction files such as this guide and `AGENTS.md`.
 
 ## Releasing the application and core
 

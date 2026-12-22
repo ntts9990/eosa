@@ -26,7 +26,9 @@ Run planned slices through the
 [maintainer delivery loop](CONTRIBUTING.md#maintainer-delivery-loop): map each
 defect or review finding to its failed invariant and owner before editing, fix
 every entry point sharing that cause at the owner, and keep refactoring continuous
-under the [structure program](docs/plan/STRUCTURE_PROGRAM.ko.md).
+under the [structure program](docs/plan/STRUCTURE_PROGRAM.ko.md). The loop also
+defines high-risk changes and how they are reviewed, who merges a PR and when,
+and which decisions stay with the maintainer.
 
 Decide product ownership before implementation reuse. eosa's distinct work
 is cross-producer evidence meaning, comparability, missingness, and next
