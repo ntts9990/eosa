@@ -1,13 +1,13 @@
 # Paired case decision rule v1
 
-Status: draft. The maintainer has not chosen this rule yet. The text and the samples can change.
-The [shared samples](#shared-samples) are partial. The eosa function is not in the repository yet, and no eosa command uses the rule.
-The name of the rule in a record is `goppi_eosa.paired_case_decision.v1`.
+Status: draft for review. `eosa.instrument.evidence.paired_case_decision` has the calculation. No eosa command uses it.
+The name of the rule in a record is `goppi_eosa.paired_case_decision.v1`. The name of its method is `tango_score_case_table.v1`.
 
 This text defines the full calculation. A second implementation must follow it and must give the results in the [shared samples](#shared-samples).
 
 The rule compares one paired binary difference with a registered threshold, for cases that are single independent units.
 It gives only a position: `above` the threshold, or `withheld`.
+The rule has no condition on how the two arms of a case were run. Its only declaration is that the cases are independent.
 [Paired decision rule v1](PAIRED_DECISION_V1.md) is the rule for groups of cases. Step 1 chooses between the two rules.
 
 ## Quantity
@@ -23,14 +23,16 @@ This is the same quantity as in the rule for groups. Each planned case has the s
 | Input | Condition |
 | --- | --- |
 | `cases`, `n` | The planned number of cases. An integer, `n >= 1`. The rule calculates a table for `n <= 200` only. |
-| `improved`, `b` | The number of cases that change from fail to pass. An integer, `b >= 0`. |
-| `worsened`, `c` | The number of cases that change from pass to fail. An integer, `c >= 0` and `b + c <= n`. |
-| `threshold`, `t` | Decimal text with `-1 < t < 1`. For a margin `m` below zero, `t = -m`. |
+| outcomes | For each planned case, the [outcome](#outcomes-of-a-slot) of the baseline slot and of the candidate slot. |
+| `threshold`, `t` | [Decimal text](#decimal-text) with `-1 < t < 1`. For a margin `m` below zero, `t = -m`. |
 | `error_per_direction`, `e` | Decimal text with `0 < e <= 0.05`. |
 | `cases_independent` | True, false, or unknown (`null`). |
-| `arms_separate` | True, false, or unknown (`null`). |
 
 Refuse an input that does not agree with these conditions. Do not calculate a result for it.
+
+`n` is the planned number of cases, not the number of available cases.
+`e` is the permitted probability of a wrong `above`. It comes from a fixed rule, never from a measured value. A record names the same text `alpha`.
+`cases_independent` declares that the result of one case does not change the probability of another case.
 
 ### Decimal text
 
@@ -59,14 +61,37 @@ Refuse each other form. Do not repair it.
 The value of the text is the decimal number that it writes. Check the conditions `-1 < t < 1` and `0 < e <= 0.05` with decimal arithmetic, not with binary numbers.
 The canonical form has no zeros at the end of the fraction and no point without a fraction. Zero is `0`. The table and its digest use the canonical form, so `0.050` and `0.05` give the same digest.
 
-`n` is the planned number of cases, not the number of available cases.
-`e` is the permitted probability of a wrong `above`. It comes from a fixed rule, never from a measured value.
-`cases_independent` declares that the result of one case does not change the probability of another case.
-`arms_separate` declares that, inside a case, the two arms ran separately, so that the result of one arm does not lower the pass probability of the other arm.
+### Outcomes of a slot
 
-### Missing outcomes
+A slot is one arm of one case. The outcome of a slot is one of these:
 
-A missing candidate outcome counts as fail. A missing baseline outcome counts as pass. Then count `b` and `c`.
+| Outcome | Meaning | The slot counts as |
+| --- | --- | --- |
+| `pass` | A grader judged the answer, and it passed. | pass |
+| `fail` | A grader judged the answer, and it did not pass. | fail |
+| A failed slot | No grader judged an answer, and the reason is in the version. | fail, in the two arms |
+| A missing outcome | No grader judged an answer, and the reason is not in the version or is unknown. | fail for the candidate, pass for the baseline |
+
+A slot is a failed slot only if its reason is one of these four. The list is closed.
+
+- `agent_timeout`: the version reached its time limit.
+- `agent_budget`: the version used up its budget.
+- `agent_answer`: the version gave no answer that a grader can judge.
+- `build_failure`: the build of the version failed.
+
+Each other reason is a missing outcome. Examples: a failure of the infrastructure, a problem of the verifier, retries that are used up, a slot that did not start. A planned case with no record has two missing outcomes.
+
+Do not remove a case because an outcome is missing or failed. `n` stays the planned number.
+
+### Counts
+
+Count the cases after each slot has its value from the table above:
+
+- `improved`, `b`: the baseline slot counts as fail, and the candidate slot counts as pass.
+- `worsened`, `c`: the baseline slot counts as pass, and the candidate slot counts as fail.
+- All other cases are the same. `b + c <= n`.
+
+This gives these results for a missing outcome:
 
 | Baseline | Candidate | Counts as |
 | --- | --- | --- |
@@ -76,15 +101,21 @@ A missing candidate outcome counts as fail. A missing baseline outcome counts as
 | missing | fail | worsened |
 | missing | missing | worsened |
 
-Do not remove a case because an outcome is missing. `n` stays the planned number.
 The filled result has at most as many improved cases and at least as many worsened cases as the complete result. So it is `above` only if the complete result is also `above`. This holds for each reason of a missing outcome.
+
+Count also the failed baseline slots, for [the second calculation](#failed-baseline-slots):
+
+- `failed_baseline_slots`: the number of baseline slots that are failed slots, and this number for each of the four reasons.
+- `f_i`: the number of improved cases whose baseline slot is a failed slot.
+- `f_s`: the number of same cases whose baseline slot is a failed slot. The candidate slot of these cases counts as fail.
 
 ### The opposite question
 
 The rule answers one question: is the mean difference above `t`?
 "Improved" is this question with the recorded arms.
-"Worse" is the same question with the two arms exchanged: use `c` as the improved count and `b` as the worsened count, with the same `n`, `t`, `e`, and table. Fill missing outcomes after the exchange.
+"Worse" is the same question with the two arms exchanged, with the same `n`, `t`, `e`, and table. Exchange the two slots of each case first. Then give each slot its value and count.
 `above` then means that the mean difference is below `-t`.
+The opposite question has no second calculation and no notice, because its conclusion is a refusal in each case.
 
 ## Calculation
 
@@ -95,18 +126,9 @@ Use binary floating-point numbers with 64 bits. Convert `t` and `e` from decimal
 - If each planned unit has one case, use this rule.
 - If one or more units have more than one case, use [the rule for groups](PAIRED_DECISION_V1.md) for all units.
 
-**Step 2. Set of truths.** A truth gives each case its own probabilities to improve and to get worse. The cases are independent. The declarations choose the set of truths:
-
-| `cases_independent` | `arms_separate` | `truths` |
-| --- | --- | --- |
-| true | true | `separate_runs` |
-| true | false or unknown | `any_fixed_set` |
-| false or unknown | all values | no set. The result is withheld in step 9. |
-
-- `any_fixed_set`: there is no condition on the two arms inside a case.
-- `separate_runs`: inside each case, the square roots of the two probabilities add to 1 or less. This is true if the two arms are independent, and also if they pass or fail together more frequently than that.
-
-A missing second declaration never gives "no result". It gives the larger set of truths.
+**Step 2. Truths.** A truth gives each case its own probability to improve and its own probability to get worse. The cases are independent.
+There is no condition on the two arms inside a case. The two arms can depend on each other in each possible way.
+If `cases_independent` is not true, the result is withheld in step 9.
 
 **Step 3. Statistic.** `S(b, c)` is the score statistic of Tango (1998) for "the difference is `t`". For `t >= 0`:
 
@@ -125,9 +147,7 @@ The value 1e-9 is a part of the rule. Two results whose statistics are equal, or
 
 **Step 5. Family of truths.** The calculation uses these truths. `K` is an integer from 0 to `n`, `s` is `+1` or `-1`, and `0 <= y <= 1`.
 
-- `K` cases vary with one rate `r`.
-  - `any_fixed_set`: each of these cases improves with the probability `r` and gets worse with the probability `1 - r`.
-  - `separate_runs`: the candidate passes with the probability `r`, and the baseline passes with the probability `1 - r`, independently. The case improves with `r * r`, gets worse with `(1 - r) * (1 - r)`, and stays the same with `2 * r * (1 - r)`.
+- `K` cases always change. Each of them improves with the probability `r` and gets worse with the probability `1 - r`.
 - The other `n - K` cases change in one direction only. For `s = +1`, each improves with the probability `y` and never gets worse. For `s = -1`, each gets worse with the probability `y` and never improves.
 - The mean difference is `t`: `K * (2r - 1) + s * (n - K) * y = n * t`.
 
@@ -139,12 +159,9 @@ So `r = 1/2 + (n * t - s * (n - K) * y) / (2K)` for `K >= 1`, and the truth exis
 
 Do not leave out a `K`. Each `K` from 0 to `n` has a truth for one or both directions.
 
-For a truth, the improved count is `b1 + j` and the worsened count is `c1` if `s = +1`. They are `b1` and `c1 + j` if `s = -1`.
-`j` comes from the other cases: it has the binomial probability `C(n - K, j) * y^j * (1 - y)^(n - K - j)`.
-`(b1, c1)` comes from the varying cases, independently of `j`:
-
-- `any_fixed_set`: `c1 = K - b1`, and `b1` has the probability `C(K, b1) * r^b1 * (1 - r)^(K - b1)`.
-- `separate_runs`: `K! / (b1! * c1! * (K - b1 - c1)!) * r^(2 * b1) * (1 - r)^(2 * c1) * (2 * r * (1 - r))^(K - b1 - c1)`.
+For a truth, the improved count is `b1 + j` and the worsened count is `K - b1` if `s = +1`. They are `b1` and `K - b1 + j` if `s = -1`.
+`b1` comes from the cases that always change: it has the binomial probability `C(K, b1) * r^b1 * (1 - r)^(K - b1)`.
+`j` comes from the other cases, independently of `b1`: it has the binomial probability `C(n - K, j) * y^j * (1 - y)^(n - K - j)`.
 
 `P(A)` of a truth is the sum of the probabilities of the results in `A`.
 
@@ -157,10 +174,11 @@ The outward rounding is a part of the rule. Use this value at this step in each 
 
 **Step 8. Table.** `above(b, c)` is true if `p <= e` for the set `A(b, c)`.
 For each worsened count `c` from 0 to `n`, `T[c]` is the smallest `b` with `b + c <= n` for which `above(b, c)` is true. If there is no such `b`, `T[c]` is `never`.
+`required_improved` is the array of the numbers `T[0]`, `T[1]`, and so on, up to the last `T[c]` that is a number. If `T[0]` is `never`, the array is empty.
 
-The table depends only on `n`, `t`, `e`, and `truths`. It does not depend on the recorded outcomes.
+The table depends only on `n`, `t`, and `e`. It does not depend on the recorded outcomes.
 Each planned case count has its own table. A plan with stages of different sizes has one table for each stage.
-[Table](#table) gives a method, the canonical form, and the digest.
+[Table](#table) gives a method, the form of the table in a record, and the digest.
 
 **Step 9. Result.** Use the first line that applies:
 
@@ -168,31 +186,56 @@ Each planned case count has its own table. A plan with stages of different sizes
 | --- | --- | --- | --- |
 | 1 | `cases_independent` is not true | `withheld` | `independence_not_declared` |
 | 2 | `n > 200` | `withheld` | `too_many_cases` |
-| 3 | `T[c]` is a number and `b >= T[c]` | `above` | none |
-| 4 | `T[0]` is `never` | `withheld` | `too_few_cases` |
+| 3 | `required_improved` has an entry `c`, and `b` is at least this entry | `above` | none |
+| 4 | `required_improved` is empty | `withheld` | `too_few_cases` |
 | 5 | All other conditions | `withheld` | `not_enough_improved_cases` |
 
-In line 1, the set of truths, the table, and the probability have no value. In line 2, the table and the probability have no value.
+In lines 1 and 2, the table and the probability have no value.
 For more than 200 cases the rule gives no table. It never changes to a different method.
 The last step compares integers only. A withheld result is not evidence that the difference is at or below the threshold.
+
+## Failed baseline slots
+
+A failed baseline slot counts as a failure of the baseline. That helps the candidate. So the result says when it depends on these slots.
+
+If the state is `above` and `failed_baseline_slots` is 1 or more, make a second calculation. In it, each failed baseline slot is a missing outcome. A missing baseline outcome counts as a pass. Failed candidate slots stay failures.
+
+- An improved case with a failed baseline slot becomes a same case.
+- A same case with a failed baseline slot becomes a worsened case. This includes a case in which the two slots failed.
+- So the second counts are `b - f_i` improved cases and `c + f_s` worsened cases. Compare them with the same table: the second state is `above` if `required_improved` has an entry `c + f_s` and `b - f_i` is at least this entry. If not, it is `withheld`.
+
+The result has these values:
+
+| Value | Meaning |
+| --- | --- |
+| `failed_baseline_slots` | The number of failed baseline slots. |
+| `failed_baseline_slots_by_reason` | The number for each of the four reasons. |
+| `state_with_failed_baseline_missing` | The state of the second calculation. It has no value if the first state is not `above`, or if no baseline slot failed. |
+| `baseline_failure_notice` | True if the second state is `withheld`. False in each other condition. |
+
+The notice does not change the first state or its name. It tells the reader that the result is `above` only because failed baseline slots count as failures.
+A reader of a record makes the two calculations again and refuses the record if one of them is different.
+The limit `e` holds for the first state if each failed slot was counted correctly. [What the rule does not cover](#what-the-rule-does-not-cover) has the size of the error for a slot that was counted wrongly.
+
+The rule for groups uses the same outcomes and the same two calculations. [Its text](PAIRED_DECISION_V1.md#failed-baseline-slots) gives the limits of a case for each outcome.
 
 ## Upper limit
 
 For a fixed `K` and `s`, write `y = low + (high - low) * x` with `0 <= x <= 1`, where `low` and `high` are the ends of the range of step 5.
 Then `y`, `1 - y`, `r`, and `1 - r` all have the form `f0 * (1 - x) + f1 * x` with `f0 >= 0` and `f1 >= 0`.
-`P(A)` is a polynomial in `x`. Its degree is at most `N`, with `N = n` for `any_fixed_set` and `N = n + K` for `separate_runs`.
+`P(A)` is a polynomial in `x`. Its degree is at most `n`.
 
-Write the polynomial in the Bernstein form: `P(A) = sum of g[i] * C(N, i) * x^i * (1 - x)^(N - i)`, for `i` from 0 to `N`.
+Write the polynomial in the Bernstein form: `P(A) = sum of g[i] * C(n, i) * x^i * (1 - x)^(n - i)`, for `i` from 0 to `n`.
 
-- The weights `C(N, i) * x^i * (1 - x)^(N - i)` are not negative, and their sum is 1. So each value of `P(A)` on the range is a weighted mean of the numbers `g[i]`, and the largest `g[i]` is an upper limit.
-- `g[0]` and `g[N]` are the values of `P(A)` at the two ends of the range. They are values of real truths.
-- `g[i]` is the probability of `A` if `i` of the `N` factors, selected at random, have their value at `high` and the others have their value at `low`. So each `g[i]` is a sum of products of numbers that are not negative. The rounding error stays small in relation to the value.
+- The weights `C(n, i) * x^i * (1 - x)^(n - i)` are not negative, and their sum is 1. So each value of `P(A)` on the range is a weighted mean of the numbers `g[i]`, and the largest `g[i]` is an upper limit.
+- `g[0]` and `g[n]` are the values of `P(A)` at the two ends of the range. They are values of real truths.
+- `g[i]` is the probability of `A` if `i` of the `n` cases, selected at random, have their probabilities at `high` and the others have them at `low`. So each `g[i]` is a sum of products of numbers that are not negative. The rounding error stays small in relation to the value.
 
 Procedure:
 
 1. Calculate the numbers `g` for each `K` and each `s` on the full range. A range of one point has one value.
-2. `best` is the largest end value found. `limit` is the largest `g[i]` of all pieces.
-3. If `limit > best + 5e-11`, halve the piece that has the largest `g[i]`. The de Casteljau step gives the numbers `g` of the two halves. Their middle value is a new end value. Do step 2 again.
+2. `best` is the largest value of a real truth that was found. `limit` is the largest `g[i]` of all pieces.
+3. If `limit > best + 5e-11`, halve the piece that has the largest `g[i]`. The de Casteljau step gives the numbers `g` of the two halves. Their middle value is a value of a real truth. Do step 2 again.
 4. `Q = limit`.
 
 This limit is safe for these reasons. It is larger than each value of the polynomial, not only than the values at some points. It does not use a property of the set `A`. It includes each `K` and both directions.
@@ -206,26 +249,55 @@ A different method is permitted if it gives an upper limit with the same accurac
 2. Find the last result in this order for which `above` is true. A bisection is sufficient. Results with equal statistics have the same set `A`, so they have the same value.
 3. `T[c]` is the smallest `b` among the true results with this `c`.
 
-Check that the true results with each `c` are all counts from `T[c]` to `n - c`. If they are not, refuse the calculation.
-The check passed for each `n` up to 200 at the thresholds 0, 0.01, 0.02, 0.03, 0.05, 0.1, and 0.2, and their negative values.
+The array `required_improved` has one meaning only if these three conditions are true:
 
-A check of `T[0]` for `any_fixed_set` and `t > 0`: let `k` cases always change, with the probability `(1 + t * n / k) / 2` to improve, and let all other cases never change. The mean difference is `t`. All `k` cases improve with the probability `((1 + t * n / k) / 2)^k`.
-For `k = T[0] - 1` this probability must be above `e`. With `t = 0.05` it is 5.51%, 7.78%, 6.62%, and 5.63% for 12, 20, 50, and 100 cases. So no rule for `any_fixed_set` can need fewer improved cases if no case gets worse.
+1. For each `c`, the true results are all counts from `T[c]` to `n - c`.
+2. `T[c]` never falls when `c` grows.
+3. No `T[c]` that is a number comes after a `T[c]` that is `never`.
 
-### Canonical form and digest
+They follow from the order of the statistic. If `above(b, c)` is true and `S(b', c') >= S(b, c)`, the set `A(b', c')` is a part of the set `A(b, c)`. Its largest probability is then not larger, so `above(b', c')` is true.
+`S` grows with `b`: this gives condition 1. `S` falls with `c`: if `above(b, c + 1)` is true, `above(b, c)` is true and `b + c <= n`. So `T[c]` is a number and `T[c] <= T[c + 1]`. This gives conditions 2 and 3.
+The order of the statistic was calculated, not derived: `S` grows with `b` and falls with `c` for each `n` up to 200 at the thresholds 0, 0.01, 0.02, 0.03, 0.05, 0.1, and 0.2, and their negative values.
+So check the three conditions for each calculated table. If one is false, refuse the calculation.
 
-The canonical form is one line of JSON in UTF-8, with these six members in this order and with no space:
+A check of `T[0]` for `t > 0`: let `k` cases always change, with the probability `(1 + t * n / k) / 2` to improve, and let all other cases never change. The mean difference is `t`. All `k` cases improve with the probability `((1 + t * n / k) / 2)^k`.
+For `k = T[0] - 1` this probability must be above `e`. With `t = 0.05` it is 5.51%, 7.78%, 6.62%, and 5.63% for 12, 20, 50, and 100 cases. So no rule for these truths can need fewer improved cases if no case gets worse.
+
+### Table in a record and digest
+
+A table in a record has exactly these six members:
+
+| Member | Value |
+| --- | --- |
+| `schema` | `goppi_eosa.paired_case_decision_table.v1` |
+| `stage` | `held_in` or `held_out` |
+| `planned_cases` | `n` |
+| `alpha` | `e`, in the canonical decimal form |
+| `threshold` | `t`, in the canonical decimal form |
+| `required_improved` | The array of step 8. Entry `c` is for `c` worsened cases. |
+
+The array has no entry for a worsened count that cannot be `above`. For such a count, the needed improved count plus the worsened count is larger than `n`.
+An empty array means that no result of this number of cases is `above`.
+
+The canonical form is one line of JSON in UTF-8, with the members in the order of their names and with no space:
 
 ```json
-{"cases":20,"error_per_direction":"0.05","rule":"goppi_eosa.paired_case_decision.v1","smallest_improved":[5,7,9,11,12,14,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],"threshold":"0.05","truths":"separate_runs"}
+{"alpha":"0.05","planned_cases":20,"required_improved":[6,8,10,12,14,15],"schema":"goppi_eosa.paired_case_decision_table.v1","stage":"held_out","threshold":"0.05"}
 ```
 
-- `smallest_improved` has `n + 1` entries. Entry `c` is `T[c]`. `never` is `null`.
-- `threshold` and `error_per_direction` are in the canonical decimal form.
-- The digest is `sha256:` and the lowercase hexadecimal SHA-256 of these bytes.
+The digest is `sha256:` and the lowercase hexadecimal SHA-256 of these bytes. For the example it is `sha256:6d31582d276357249bc7adadd34fcd087452fc5b56e79919832c86e5e788b271`.
+The stage is a member, so the digest changes with the stage.
 
-A producer can write the table and its digest into its registered plan. A reader calculates its own table and compares the two.
+A producer writes the table into its registered plan, before it sees a result. A reader calculates its own table and compares the two arrays. They must be equal in each entry.
 If they are different, the record does not agree with this rule. A difference in floating-point arithmetic then shows as a different table, before a result exists. It never shows as a different result for the same table.
+
+### Largest case count and time
+
+The rule calculates a table for 200 cases or fewer. For more cases the result is withheld with the reason `too_many_cases`.
+A table is necessary one time for each planned case count, threshold, and error. With the table, a result is a comparison of two integers.
+
+The eosa function is Python and uses one process. On one desktop computer it needed this processor time for one table: 0.05 s for 50 cases, 0.4 s for 100 cases, 1.8 s for 150 cases, and 4 to 6 s for 200 cases.
+The time grows with about the fourth power of `n`. The probability of one result needs about the time of one table. The displayed lower limit needs the time of one to four tables.
 
 ## Displayed lower limit
 
@@ -242,7 +314,7 @@ For an integer `k`, `t_k = t + k * 0.001`, calculated as a decimal number. `E(k)
 - The limit is at or above `t` exactly when the result is `above`. The limit and the result cannot disagree.
 - The set of truths with a mean difference at or below a threshold grows with the threshold, and the set `A` is fixed. So the largest probability over all truths cannot fall when the threshold grows.
 - The limit depends on the registered threshold, because the threshold fixes the order of the results. Show the registered threshold with the limit.
-- Do not take a new order for each threshold. With a new order, a result can be above one threshold and not above a smaller one. For example, 9 improved and 3 worsened of 12 cases, with `e = 0.05` and `separate_runs`: at the registered threshold 0.03 the result is `above`, and at the registered threshold 0 it is withheld.
+- Do not take a new order for each threshold. With a new order, a result can be above one threshold and not above a smaller one. For example, 13 improved and 4 worsened of 20 cases, with `e = 0.05`: at the registered threshold 0.055 the result is `above`, and at the registered threshold 0.05 it is withheld.
 - If `cases_independent` is not true, the limit has no value.
 
 ## A probability equal to the error
@@ -257,51 +329,64 @@ A plan with three arms has two comparisons. "Improved" is stated only if both co
 The error is not divided: a wrong statement needs a wrong `above` in a comparison whose true difference is at or below its threshold, and that has a probability of `e` or less.
 This holds only with the condition that one passed comparison alone is never reported as "improved".
 
+## Planning numbers
+
+These numbers help to plan the number of cases. They are never a part of a result, and they never decide one.
+
+- `T[0]`: the smallest number of improved cases that is `above` if no case gets worse. It has no value if `required_improved` is empty.
+- The chance of `above` for equal cases: each case improves with the probability `u` and gets worse with the probability `w`, with `u >= 0`, `w >= 0`, and `u + w <= 1`. The chance is the sum, over all results with `T[c]` a number and `b >= T[c]`, of `n! / (b! * c! * (n - b - c)!) * u^b * w^c * (1 - u - w)^(n - b - c)`.
+
+With `t = 0.05`, `e = 0.05`, `u = 0.3`, and `w = 0.05`, the chance is 8% for 12 cases, 32% for 20, 71% for 50, and 94% for 100.
+`u` and `w` are decimal text. They are assumptions of the planner. A record of a result does not have them.
+
 ## Definition and basis
 
-**Definition.** `above` is intended to mean: for each truth of the declared set (step 2) whose mean difference is at or below `t`, the probability of a result in `A(b, c)` is `e` or less.
+**Definition.** `above` is intended to mean: for each truth of step 2 whose mean difference is at or below `t`, the probability of a result in `A(b, c)` is `e` or less.
 
-**Calculation.** The rule calculates the largest probability over the family of step 5 only. It does not state that the error is at most `e` for each truth of the set.
+**Calculation.** The rule calculates the largest probability over the family of step 5 only. It does not state that the error is at most `e` for each truth.
 
 | Statement | Basis |
 | --- | --- |
 | The largest probability is at a mean difference equal to the threshold. | Mathematics. One more improved case, or one fewer worsened case, never leaves the set `A`. So a larger probability to improve, or a smaller probability to get worse, in one case never lowers `P(A)`. |
-| A worst truth exists in which each case is one of six kinds: always improved, always worsened, always the same, never worsened, never improved, and the varying kind of step 5. | Mathematics, for the two sets of truths. With the other cases and the difference of one case fixed, `P(A)` is linear in the probability that this case gets worse. So an end of its range is as bad or worse. |
-| The cases of one kind have one common probability. | Mathematics for `any_fixed_set` (Hoeffding 1956). For `separate_runs`: mathematics for the two one-direction kinds, a search for the varying kind. |
-| The family of step 5 has the largest probability. It has no case that always improves or always gets worse unless `r` or `y` is 0 or 1, and its other cases have one direction. | A search. All counts of the six kinds for 6 to 14 cases (`any_fixed_set`: also 20). A climbing search for 16 to 200 cases. Thresholds 0, 0.05, and 0.1. The largest difference was 0. |
+| A worst truth exists in which each case is one of six kinds: always improved, always worsened, always the same, never worsened, never improved, and always changed. | Mathematics. With the other cases and the difference of one case fixed, `P(A)` is linear in the probability that this case gets worse. So an end of its range is as bad or worse. |
+| The cases of one kind have one common probability. | Mathematics (Hoeffding 1956). |
+| The family of step 5 has the largest probability. It has no case that always improves or always gets worse unless `r` or `y` is 0 or 1, and its other cases have one direction. | A search. All counts of the six kinds for 6 to 14 cases and for 20 cases. A climbing search for 16 to 200 cases. Thresholds 0, 0.05, and 0.1. The largest difference was 0. |
 | `Q` is an upper limit of the largest probability over the family. | The Bernstein form ([Upper limit](#upper-limit)). |
-| `S` grows with `b` and falls with `c`. | A calculation with 50 digits for each `n` up to 200 at the thresholds of [Table](#table). |
+| `S` grows with `b` and falls with `c`. | A calculation with 50 digits for each `n` up to 200 at the thresholds of [Table](#table). Each calculated table is checked ([Table](#table)). |
 
 The search and the mathematics of the first four lines are from a statistics review of this rule. They are not part of the tests in this repository.
+
+**Random cases from a population.** The statement holds also for the mean difference of a population, if the planned cases are independent random draws from it.
+Each drawn case then has the same probability to improve and the same probability to get worse, before the draw. This is one truth of step 2, and its mean difference is the mean difference of the population. The probability then includes the draw of the cases.
 
 ## What the rule does not cover
 
 - **Groups of dependent cases.** Cases that share an outage, a cache, or a time effect are not independent. Use [the rule for groups](PAIRED_DECISION_V1.md).
 - **More than one repeat.** A case has one pair of outcomes. The rule does not combine repeats.
-- **`separate_runs` with arms that work against each other.** A grader that sees the two answers and selects one. A verifier that uses the output of the other arm. A budget, a rate limit, or a lock that the two arms share. Do not declare `arms_separate` for these. `any_fixed_set` has no condition on the arms.
-- **A population of cases.** `separate_runs` is a statement about the planned cases only. A statement about the population from which random cases come needs `any_fixed_set`.
-- **A wrongly recorded outcome.** The rule does not correct it. The filling of [missing outcomes](#missing-outcomes) is safe only if a missing outcome is recorded as missing. An example: on a case that the two versions always pass, one baseline outcome is recorded as a failure. With separate arms and 6 to 60 cases, the probability of a wrong `above` then reached 5.32% for `any_fixed_set` (59 cases) and 10.62% for `separate_runs` (12 cases). With arms that can depend on each other, it reached 9.57% for `any_fixed_set` (9 cases). A search found these values. They are not upper limits.
+- **Cases that are selected, but not at random.** The statement about a population needs independent random draws. For a selection by hand, the rule makes a statement about the planned cases only.
+- **A wrongly recorded outcome.** The rule does not correct it. The counts are safe only if a missing outcome is recorded as missing. An example: on a case that the two versions always pass, one baseline outcome is recorded as a failure. With 6 to 60 cases, the probability of a wrong `above` then reached 5.45% (59 cases) if the two arms of each case are independent, and 9.57% (9 cases) if they can depend on each other. A search found these values. They are not upper limits.
 - **One run for the two arms.** Each case is then the same in the two arms. No wrong `above` results from this, but the comparison has no content.
-
-A seed or a cache that makes the two arms of a case pass or fail together does not break `separate_runs`.
 
 ## Special results
 
+`d` is the outward rounding of step 7. A test compares each line with the function on a grid of case counts, thresholds, and errors. The grid has thresholds near -1 and near 1, and errors from 0.000001 to 0.05.
+
 | Result | What the rule gives |
 | --- | --- |
-| No case changes, `t > 0` | The statistic is negative. Withheld. |
-| No case changes, `t = 0` | `S = 0` by the rule for `V = 0`. Withheld. |
-| No case changes, `t < 0` | `above` if `n` is sufficient. With `t = -0.05`, `e = 0.05`, and `separate_runs`, 100 cases are sufficient and 40 are not. |
-| Each case improves | The set `A` has this one result. With `t = 0.05`, `e = 0.05`, and `separate_runs`, 3 cases are sufficient and 2 are not. |
+| No case changes, `t >= 0` | `p = 1`, because a truth in which no case gets worse has only results of the set `A`. Withheld. For `t = 0`, `S = 0` by the rule for `V = 0`. |
+| No case changes, `t < 0` | `p` is `(1 + t)^n + d` or more. The result is `above` only if `n` is sufficient. With `t = -0.05` and `e = 0.05`, 63 cases are sufficient and 62 are not. |
+| Each case improves | The set `A` has this one result. The result is `above` if `p <= e`. If it is not, no result of this plan is `above`, and the reason of each result is `too_few_cases`. With `t = 0.05` and `e = 0.05`, 5 cases are sufficient and 4 are not. |
 | Each case gets worse | `A` has all results, and `p = 1`. Withheld for each threshold. The displayed limit is `-1`. |
-| One case | Withheld for each result with `e <= 0.05`. The reason is `too_few_cases`. |
+| One case that improves | `p = (1 + t) / 2 + d`. The result is `above` only if `p <= e`. With `e = 0.05`, it is `above` for `t = -0.900001` and withheld for `t = -0.9`. |
+| One case that is the same | `p = 1` for `t >= 0`, and `p = 1 + t + d` for `t < 0`. With `e = 0.05`, it is `above` for `t = -0.96` and withheld for `t = -0.95`. |
+| One case that gets worse | `p = 1`. Withheld. |
 | `t = 0` | `S = (b - c) / sqrt(b + c)`. Many results have equal statistics. |
 
 ## Comparison of two implementations
 
 - The tolerance for a comparison of two calculated statistics or probabilities is 1e-10. It is smaller than the tie value of step 4 and the outward rounding of step 7.
 - The largest error of the statistic in binary arithmetic was 5e-15, against a calculation with 50 digits, for each result of each `n` up to 200 at the thresholds of [Table](#table).
-- Never use the tolerance to decide a result. A different `state`, `reason`, `truths`, table, or lower limit is a failure, also if the numbers agree within the tolerance.
+- Never use the tolerance to decide a result. A different `state`, `reason`, table, count, notice, or lower limit is a failure, also if the numbers agree within the tolerance.
 
 Two different statistics can be nearer than 1e-9. The nearest pairs for `n` up to 200 at these thresholds have the distances 2.5e-10, 4.8e-10, 6.0e-10, and 6.1e-10. Step 4 puts each such pair into one set.
 The next distances are 1.3e-9 and 1.4e-9. No distance is nearer than 3e-10 to the tie value, and the error of the statistic is 5e-15. So the two implementations make the same sets for these inputs.
@@ -309,16 +394,24 @@ For other thresholds, a distance can be nearer to the tie value. The two tables 
 
 ## Shared samples
 
-[`samples.json`](../../fixtures/conformance/paired-case-decision-v1/samples.json) has tables, single results, and refused inputs. It is test material. No eosa command reads it.
+[`samples.json`](../../fixtures/conformance/paired-case-decision-v1/samples.json) is test material. No eosa command reads it. It has these members:
 
-The file of this draft is partial. Its member `draft` says so. It has the tables for 6 to 60, 80, 100, and 150 cases, and one table for 200 cases. It does not have the `boundary-` samples yet.
-
-- `tables`: the table and its digest at the thresholds 0.05 and 0.1, with `e = 0.05`, for the two sets of truths. The complete file will have each `n` from 1 to 200. A producer and a reader that calculate at different times must give the same table for each accepted `n`. So the file will have each `n`, not a selection.
-- `samples`: single results with the expected `state`, `reason`, `truths`, `statistic`, `probability` (the value `p` of step 7), and `lower_limit`.
+- `method`: the name of the method. Each expected result has it also.
+- `tables`: tables in the form of a record, each with its `digest`. All have `alpha` 0.05 and the stage `held_out`. A table for the stage `held_in` has the same array and a different digest.
+  - For the thresholds 0.05 and 0.1: each `n` from 1 to 200. A producer and a reader that calculate at different times must give the same table for each accepted `n`. So the file has each `n`, not a selection.
+  - For the thresholds 0 and -0.05: each `n` from 1 to 60.
+- `samples`: single results from counts, with the expected `state`, `reason`, `statistic`, `probability` (the value `p` of step 7), and `lower_limit`.
   - `boundary-`: for 6, 8, 10, 12, 14, 16, 20, 23, 30, 43, 50, 100, and 200 cases, the smallest improved count that is `above` with 0 and with 1 worsened case, and one count fewer.
   - `limit-`: four results at two registered thresholds each. They show that the displayed limit depends on the registered threshold.
   - `level-`: a smaller error, as for a share of 0.05.
+  - `one-case-`: one case at thresholds from -0.96 to 0.05, with the thresholds next to `2e - 1`.
+  - `one-direction-cases-`: a result for which a family without the one-direction cases of step 5 gives a different state.
+  - `equal-statistics-`: two results whose statistics are equal. Binary arithmetic gives two different numbers for them.
   - The other names are special results and declarations.
-- `refused`: inputs that must be refused. Each entry has a full input in `given`, with one threshold or error that is not permitted. No result exists for it.
+- `outcome_samples`: results from outcomes. `outcomes` has rows with a baseline outcome, a candidate outcome, and the number of cases with this pair. The expected values are the counts, the failed baseline slots, the two states, and the notice. They have one or more samples for each of the four reasons, with a notice and without one, and samples with a reason that is not in the list.
+- `planning`: [planning numbers](#planning-numbers) with the expected `T[0]` and chance.
+- `refused`: inputs that must be refused. Each entry has a full input, with one threshold or error that is not permitted. No result exists for it.
 - `worst_truth` is information only: the `K` and the value `s * y` at which the reference found the largest probability.
-- `scripts/paired_case_decision_reference.py` makes the file. It uses decimal arithmetic with 50 digits and a fine search, not a bound, and it does not import eosa.
+
+A sample for more than 100 cases has no `lower_limit`, because the reference search for it is slow.
+`scripts/paired_case_decision_reference.py` makes the file. It uses decimal arithmetic with 50 digits and a fine search, not a bound, and it does not import eosa.

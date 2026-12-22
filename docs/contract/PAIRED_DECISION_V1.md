@@ -49,6 +49,9 @@ Give each case the smallest and the largest change that its recorded outcomes pe
 `lowest` is the sum of the smallest changes in the unit. `highest` is the sum of the largest changes.
 A unit with no recorded outcome has `lowest = -cases` and `highest = cases`. Do not remove a case or a unit because its outcomes are missing.
 
+[The rule for single cases](PAIRED_CASE_DECISION_V1.md#outcomes-of-a-slot) defines the outcomes of a slot: `pass`, `fail`, a failed slot, and a missing outcome.
+A failed slot counts as `fail` in the two arms. The table above is for missing outcomes only.
+
 ## Calculation
 
 Use binary floating-point numbers with 64 bits.
@@ -114,6 +117,32 @@ For line 4, run steps 4 to 7 two more times with the same planned units:
 - If all cases change from pass to fail (`lowest = highest = -cases`), `below` is out of reach if `upper >= t`.
 
 A withheld result is not evidence for one of the two positions.
+
+## Failed baseline slots
+
+A failed baseline slot counts as a failure of the baseline. That helps the candidate. So the result says when it depends on these slots.
+The reasons of a failed slot are the closed list of [the rule for single cases](PAIRED_CASE_DECISION_V1.md#outcomes-of-a-slot).
+
+If the state is `at_or_above` and one or more baseline slots are failed slots, make a second calculation with the same planned units.
+In it, each failed baseline slot is a missing outcome. Failed candidate slots stay failures. The cases with a failed baseline slot get these limits:
+
+| Candidate slot counts as | First calculation: smallest, largest | Second calculation: smallest, largest |
+| --- | --- | --- |
+| pass | +1, +1 | 0, +1 |
+| fail | 0, 0 | -1, 0 |
+| missing | 0, +1 | -1, +1 |
+
+The result has these values:
+
+| Value | Meaning |
+| --- | --- |
+| `failed_baseline_slots` | The number of failed baseline slots. |
+| `failed_baseline_slots_by_reason` | The number for each reason of the list. |
+| `state_with_failed_baseline_missing` | The state of the second calculation. It has no value if the first state is not `at_or_above`, or if no baseline slot failed. |
+| `baseline_failure_notice` | True if the second state is not `at_or_above`. False in each other condition. |
+
+The notice does not change the first state or its name.
+The state `below` has no second calculation and no notice, because its conclusion is a refusal in each case.
 
 ## A bound that is equal to the threshold
 
