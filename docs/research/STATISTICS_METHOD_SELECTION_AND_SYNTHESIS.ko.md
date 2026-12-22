@@ -162,7 +162,7 @@ P0의 세 기법은 서로 다른 추정 대상을 잰다. 그래서 P0 보고�
 ### 결론 규칙
 
 - `reject`: 계획에 등록한 해로움 기준이 전제를 모두 만족한 기법에서 성립하고, "견고성 필요"로 표시한 멀티버스 선택지 모두에서도 성립할 때.
-  P0 기준은 두 가지다. 첫째, 짝 개수로 계산한 정확 판단 구간의 상한이 `-harm_margin` 아래일 때(`HARM_PAIRED_DIFFERENCE_BELOW_MARGIN`). 부트스트랩 구간은 판단에 쓰지 않는다. 규칙은 [원장 계약](../contract/STATISTICS_LEDGER_V1.md#paired-decision-interval)에 있다.
+  P0 기준은 두 가지다. 첫째, 짝 개수로 계산한 판단 구간의 상한이 `-harm_margin` 아래일 때(`HARM_PAIRED_DIFFERENCE_BELOW_MARGIN`). 부트스트랩 구간은 판단에 쓰지 않는다. 규칙은 [원장 계약](../contract/STATISTICS_LEDGER_V1.md#paired-decision-interval)에 있다.
   둘째, 관측한 위반 수가 `max_violations`를 넘을 때(`HARM_VIOLATIONS_ABOVE_LIMIT`). 결측은 위반을 늘리기만 하므로 이 판단은 결측에 흔들리지 않는다.
   결측이 있으면 짝 결과가 `not_measured`이므로 첫째 기준은 성립하지 않는다.
 - 나머지는 모두 `needs_human_review`다. 사유 코드는 다음 중 하나 이상이다.
