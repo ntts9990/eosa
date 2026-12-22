@@ -10,7 +10,7 @@ the same selected input buffers, read or diagnostic, and invocation. Inspect
 analysis and storage separately: exits 0/2/3 mean read saved, diagnostic saved,
 or storage failed. A `not_measured` read is still a produced result. Complete
 malformed inputs are retained whole; failed acquisition retains no partial input.
-The 0/2/3 meanings apply to `measurement_record.v1` stdout. `evidence_error.v1`
+The 0/2/3 meanings apply to `measurement_record.v1` stdout. `evidence_error.v2`
 stderr with exit 2 is a pre-storage argument/configuration/admission failure;
 never infer a saved diagnostic or consumed ID from the exit code alone.
 Recover `analysis/read.json` or `analysis/error.json` through `records read-json`.
@@ -26,7 +26,7 @@ refusals. `match` means that `directional.e_upper`, `directional.e_lower`, and
 equal; `comparison.canonical_bytes_equal` says if the bytes were equal. If an e-value is almost equal to
 the threshold, a correct record from another computer can still give `mismatch`. It does not approve a change or authenticate historical execution.
 Missing captured inputs are not replayed from remembered errors. Exit 2 uses
-typed stderr (`record_error.v1` or `evidence_error.v1`) and no comparison stdout.
+typed stderr (`record_error.v1` or `evidence_error.v2`) and no comparison stdout.
 The record's original reproduction claim is never rewritten.
 
 For a supported completed goppi baseline exchange v2, when the caller requests
@@ -39,7 +39,7 @@ private store. Current checkout returns `baseline_record.v2` with evidence-resul
 Existing stored bytes remain unchanged.
 For stdout, exit 0 means result saved, 2
 means a captured input diagnostic saved, and 3 means storage failed; inspect
-its separate analysis/storage states. A pre-capture `evidence_error.v1` on
+its separate analysis/storage states. A pre-capture `evidence_error.v2` on
 stderr can also exit 2 without a saved record.
 If acquisition fails before all five files are captured, no partial record is
 saved and the ID remains available. Complete captured malformed input may save
@@ -213,8 +213,9 @@ failure creates no record. On storage failure, inspect the requested ID before
 retrying. Do not overwrite it or manufacture a successful history.
 
 Reopening verifies the whole stored record and returns its retained analysis and
-report history: a current review v3 or, for a record saved earlier, its original
-review v2 without cycle or runner fields, flagged in `analysis_limitations`. Old v1
+report history: a current review v3 (review v4 for an `execution.v2` export) or, for
+a record saved earlier, its original review v2 without cycle or runner fields,
+flagged in `analysis_limitations`. Old v1
 documents stay under explicitly historical fields with a non-native effective
 interpretation. It needs neither Goppi nor the original export and reports
 `native_verification_performed_now: false`. Use this dedicated reader for the

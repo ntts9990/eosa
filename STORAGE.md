@@ -252,6 +252,11 @@ configuration faults, and output-admission failures also publish no diagnostic
 record. A storage failure with `published_record: null` does not prove absence:
 inspect the requested ID with `records show` and `records verify` before retrying.
 
+The names in this section are for a Goppi v1 export. An `execution.v2` export is saved
+as `trajectory_record.v4` with `goppi_trajectory_review.v4` in the
+`trajectory-record.v4` file layout, and its full read result is
+`trajectory_record_read.v4`. The exit codes and states are the same.
+
 `records read-trajectory` verifies the complete record and binds the result,
 source identities, and retained report history to the same manifest. Its full
 result is `trajectory_record_read.v3`. Records still use the

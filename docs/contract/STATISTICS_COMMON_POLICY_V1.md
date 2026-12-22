@@ -154,8 +154,9 @@ Choose one `reason` in this priority order: `insufficient_cases` for `N=1`,
 Structural policy and input errors take precedence over a result.
 
 Structural invalidity is an input error, not `not_measured`.
-Goppi keeps its CLI refusal envelope. Eosa keeps exit `2` and
-`evidence_error.v1` for its existing path. Normalize these to
+Goppi keeps its CLI refusal envelope. Eosa exits `2` and writes
+`evidence_error.v2` to standard error. A saved Eosa record diagnostic keeps
+`evidence_error.v1`. Normalize the two CLI refusals to
 `invalid_input` only in the cross-language CI comparison.
 Do not add `invalid_input` to the successful common result schema.
 
