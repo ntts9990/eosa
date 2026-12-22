@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:eosa:contract:comparison_claim.v1",
   "title": "comparison_claim.v1",
-  "description": "Operator-declared facts about one claim that compares two agent settings. A value that is not known must be written as not_reported. eosa does not verify these facts.",
+  "description": "Operator-declared facts about one claim that compares two agent settings. A value that is not known must be written as not_reported. eosa does not verify these facts. The report repeats flagged values. Do not put private names in attribute values, attribute names, or cost units.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema", "claim", "settings", "task_selection"],
@@ -43,10 +43,11 @@
   },
   "$defs": {
     "text": {
-      "description": "Text with one or more visible characters. Control, line-separator, zero-width, and bidirectional format characters are refused.",
+      "description": "Text with one or more visible characters. These characters are refused: control characters, line separators, U+00AD, U+061C, U+200B, U+200E, U+200F, U+202A to U+202E, U+2060 to U+206F, U+FEFF, U+FFF9 to U+FFFB, and the tag characters U+E0000 to U+E007F. U+200C and U+200D are accepted in visible text.",
       "type": "string",
       "minLength": 1,
-      "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u206f\\ufeff]+(?![\\s\\S])"
+      "pattern": "^(?=[\\s\\S]*[^\\s\\u034f\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180f\\u200c\\u200d\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0])[^\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u061c\\u200b\\u200e\\u200f\\u2028-\\u202e\\u2060-\\u206f\\ufeff\\ufff9-\\ufffb]+(?![\\s\\S])",
+      "not": {"pattern": "[\udb40\udc00-\udb40\udc7f]"}
     },
     "attribute_name": {
       "type": "string",
@@ -82,6 +83,7 @@
       "properties": {
         "label": {"$ref": "#/$defs/text", "maxLength": 128},
         "attributes": {
+          "description": "How the setting ran. The command also refuses a text without a letter or digit, and a limited list of words for an unknown value.",
           "type": "object",
           "required": ["suite", "prompt_version", "model", "gen_params", "stop_method"],
           "maxProperties": 32,
@@ -103,7 +105,7 @@
               "required": ["amount", "unit"],
               "properties": {
                 "amount": {"$ref": "#/$defs/amount"},
-                "unit": {"type": "string", "maxLength": 32, "pattern": "^[a-z][a-z0-9_]*(?![\\s\\S])"}
+                "unit": {"description": "The command also refuses a unit that means unknown, for example not_reported or none.", "type": "string", "maxLength": 32, "pattern": "^[a-z][a-z0-9_]*(?![\\s\\S])"}
               }
             }
           ]

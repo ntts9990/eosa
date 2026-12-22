@@ -208,6 +208,40 @@ def test_unknown_stop_method_in_both_settings_is_not_treated_as_equal(clean: Doc
     ]
 
 
+@pytest.mark.parametrize(
+    "left,right",
+    (
+        ("GPT", "gpt"),
+        ("a", "a "),
+        ("a b", "a  b"),
+        ("a b", "a\u00a0b"),
+        ("a", "\uff41"),
+        ("ab", "a\u200db"),
+        (1, "1"),
+        (1.0, "1"),
+        (1, True),
+        (True, "true"),
+    ),
+)
+def test_a_claimed_attribute_that_differs_only_in_form_is_flagged(
+    clean: Document, left: object, right: object
+) -> None:
+    for setting, value in zip(clean["settings"], (left, right), strict=True):
+        setting["attributes"]["agent_count"] = value
+    assert [code for _, code, _ in _found(clean)] == ["CLAIMED_ATTRIBUTE_SAME"]
+
+
+@pytest.mark.parametrize(
+    "left,right", (("v4.1", "v4.10"), ("1", "1.0"), ("a-b", "ab"), ("-1", "1"), ("a b", "ab"))
+)
+def test_a_claimed_attribute_with_different_content_is_not_flagged(
+    clean: Document, left: object, right: object
+) -> None:
+    for setting, value in zip(clean["settings"], (left, right), strict=True):
+        setting["attributes"]["agent_count"] = value
+    assert _found(clean) == []
+
+
 def test_claimed_attribute_must_differ(clean: Document) -> None:
     """A record that contradicts its own claim gets a flag of its own."""
     clean["settings"][1]["attributes"]["agent_count"] = 1
@@ -273,6 +307,21 @@ def test_selection_that_is_not_reported_has_its_own_flag(clean: Document) -> Non
 
 
 @pytest.mark.parametrize("method", ("random", "fixed_before_any_run"))
+def test_a_known_method_with_an_unknown_source_is_accepted_and_flagged(
+    clean: Document, method: str
+) -> None:
+    clean["task_selection"] = {"method": method, "results_from": "not_reported"}
+    assert _found(clean) == [
+        (
+            SELECTION_BIAS,
+            "SELECTION_SOURCE_NOT_REPORTED",
+            ("/task_selection/method", "/task_selection/results_from"),
+        )
+    ]
+    assert "if any" in _flags(clean)[0]["statement"]
+
+
+@pytest.mark.parametrize("method", ("random", "fixed_before_any_run"))
 def test_selection_without_results_is_not_flagged(clean: Document, method: str) -> None:
     clean["task_selection"] = {"method": method, "results_from": "no_results"}
     assert _found(clean) == []
@@ -331,12 +380,20 @@ FIELDS: tuple[tuple[str | int, ...], ...] = tuple(
 )
 
 
-@pytest.mark.parametrize("path", FIELDS)
-def test_every_unknown_value_gives_a_flag_that_points_at_it(
+@pytest.mark.parametrize(
+    "path", (*FIELDS, *(("settings", index, "cost_per_run", "unit") for index in (0, 1)))
+)
+def test_every_unknown_value_is_flagged_or_refused_at_its_pointer(
     clean: Document, path: tuple[str | int, ...]
 ) -> None:
     _unknown(clean, path)
     pointer = "".join(f"/{part}" for part in path)
+    if path[-1] == "unit":
+        # A cost without a known unit is not a cost, so the record is refused.
+        with pytest.raises(ClaimInputError) as caught:
+            review_claim(clean, DIGEST)
+        assert (caught.value.reason, caught.value.location) == ("USE_NOT_REPORTED", pointer)
+        return
     (flag,) = _flags(clean)
     assert {"pointer": pointer, "recorded": "not_reported"} in flag["evidence"]
 
@@ -363,6 +420,13 @@ def test_review_does_not_change_its_input(clean: Document) -> None:
     before = copy.deepcopy(clean)
     review_claim(clean, DIGEST)
     assert clean == before
+
+
+def test_statements_hold_for_every_input_that_gives_them() -> None:
+    """The same sentence is used with one task or many, and with a claimed value or none."""
+    assert CODES["EXTRA_DIFFERENCE"].statement.startswith("The settings differ here.")
+    assert "without a conversion" in CODES["COST_UNITS_DIFFER"].statement
+    assert CODES["REPEATED_GRADING_IS_NOT_A_RUN"].statement.startswith("Each output was graded")
 
 
 def test_code_table_matches_the_output_contract() -> None:
@@ -406,6 +470,11 @@ def _set(*path: str | int, value: object) -> Callable[[Document], None]:
             "/task_selection",
         ),
         (
+            _set("task_selection", value={"method": "random", "results_from": "other_system"}),
+            "TASK_SELECTION_INCONSISTENT",
+            "/task_selection",
+        ),
+        (
             _set("task_selection", "method", value="hardest_by_results"),
             "TASK_SELECTION_INCONSISTENT",
             "/task_selection",
@@ -426,17 +495,42 @@ def test_inconsistent_records_are_refused(
     assert (caught.value.reason, caught.value.location) == (reason, location)
 
 
-@pytest.mark.parametrize(
-    "value", ("unknown", "Unknown", "NOT_REPORTED", "not reported", "N/A", "unspecified", " null ")
+UNKNOWN_TEXTS = (
+    *("unknown", "Unknown", "unknown?", "(unknown)", "unknown\u200d"),
+    *("NOT_REPORTED", "not reported"),
+    *("unreported", "not known", "not specified", "unspecified", "not available", "unavailable"),
+    *("not measured", "not recorded", "not provided", "undefined", "undisclosed", "missing"),
+    *("N/A", "N/A*", "\uff2e/\uff21", " null ", "nil", "NaN", "tbd", "TBC"),
+    *("indeterminate", "abstained", "미상", "모름", "알 수 없음", "不明", "未知"),
+    *("unbekannt", "inconnu", "desconocido"),
+    # No letter and no digit.
+    *("-", "--", "_", ".", "...", "/", "\u2014", "?", "??", "\uff1f", "\u200d"),
 )
-def test_other_words_for_unknown_are_refused(clean: Document, value: str) -> None:
+
+
+@pytest.mark.parametrize("index", (0, 1))
+@pytest.mark.parametrize("value", UNKNOWN_TEXTS)
+def test_other_words_for_unknown_are_refused(clean: Document, value: str, index: int) -> None:
     """Two settings with the text "unknown" would otherwise look equal."""
-    for setting in clean["settings"]:
-        setting["attributes"]["stop_method"] = value
+    clean["settings"][index]["attributes"]["stop_method"] = value
     with pytest.raises(ClaimInputError) as caught:
         review_claim(clean, DIGEST)
     assert caught.value.reason == "USE_NOT_REPORTED"
-    assert caught.value.location == "/settings/0/attributes/stop_method"
+    assert caught.value.location == f"/settings/{index}/attributes/stop_method"
+
+
+@pytest.mark.parametrize("index", (0, 1))
+@pytest.mark.parametrize(
+    "unit", ("not_reported", "unknown", "na", "n_a", "none", "tbd", "unreported")
+)
+def test_a_cost_unit_that_means_unknown_is_refused(
+    clean: Document, unit: str, index: int
+) -> None:
+    clean["settings"][index]["cost_per_run"]["unit"] = unit
+    with pytest.raises(ClaimInputError) as caught:
+        review_claim(clean, DIGEST)
+    assert caught.value.reason == "USE_NOT_REPORTED"
+    assert caught.value.location == f"/settings/{index}/cost_per_run/unit"
 
 
 def test_refusal_location_does_not_repeat_an_operator_defined_name(clean: Document) -> None:
@@ -447,9 +541,12 @@ def test_refusal_location_does_not_repeat_an_operator_defined_name(clean: Docume
     assert caught.value.location == "/settings/0/attributes"
 
 
-def test_absence_is_a_value(clean: Document) -> None:
+@pytest.mark.parametrize(
+    "value", ("none", "default", "0", "없음", "未知のモデル", "\u0915\u094d\u200d\u0937")
+)
+def test_real_values_are_not_read_as_unknown(clean: Document, value: str) -> None:
     for setting in clean["settings"]:
-        setting["attributes"]["stop_method"] = "none"
+        setting["attributes"]["stop_method"] = value
     assert _found(clean) == []
 
 
@@ -461,4 +558,4 @@ def test_module_uses_the_standard_library_only() -> None:
         if isinstance(node, ast.Import | ast.ImportFrom)
         for alias in node.names
     }
-    assert modules <= {"__future__", "collections.abc", "dataclasses", "re", "typing"}
+    assert modules <= {"__future__", "collections.abc", "dataclasses", "typing", "unicodedata"}

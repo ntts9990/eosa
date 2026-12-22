@@ -48,7 +48,7 @@
       "prefixItems": [
         {"const": "INPUT_DECLARED_BY_OPERATOR_NOT_VERIFIED"},
         {"const": "NO_FLAG_DOES_NOT_MEAN_CLAIM_IS_TRUE"},
-        {"const": "ONLY_LISTED_ATTRIBUTES_COMPARED"},
+        {"const": "ONLY_LISTED_VALUES_COMPARED"},
         {"const": "NO_SCORE_OR_APPROVAL"}
       ],
       "items": false

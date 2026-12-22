@@ -16,7 +16,7 @@ MAX_DEPTH: Final = 16
 NOTICES: Final = (
     "The operator declared every input value. eosa did not verify them.",
     "No flag does not mean that the claim is true.",
-    "eosa compared only the attributes that the input lists.",
+    "eosa compared only the values that the input lists.",
     "Human review required. This report grants no approval.",
 )
 
@@ -26,7 +26,9 @@ def configure(parser: argparse.ArgumentParser) -> None:
         "Flag weak points in one declared claim that compares two agent settings. "
         "The input is an operator declaration that eosa does not verify. "
         "Exit 0 means that a report was made, with or without flags. "
-        "No flag does not mean that the claim is true."
+        "No flag does not mean that the claim is true. "
+        "The report repeats flagged values. "
+        "Do not put private names in attribute values, attribute names, or cost units."
     )
     parser.add_argument(
         "--input", type=Path, required=True, metavar="FILE", help=f"Local {INPUT_SCHEMA} JSON."

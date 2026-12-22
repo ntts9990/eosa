@@ -90,6 +90,9 @@ def test_human_output_states_the_limits_with_and_without_flags(
     assert "No flag does not mean that the claim is true." in out
     assert "The operator declared every input value. eosa did not verify them." in out
     assert "This report grants no approval." in out
+    assert "eosa compared only the values that the input lists." in out
+    assert ("Flags: none" in out) is (path == CONTROLLED)
+    assert ("Next: REPEAT_INDEPENDENT_RUNS" in out) is (path == WEAK)
     assert ("claim.single_run.v1 SINGLE_RUN" in out) is (path == WEAK)
     assert ("The setting ran once. The difference can be chance." in out) is (path == WEAK)
 
@@ -180,7 +183,26 @@ SECRET = "private-payload"
         _set("settings", 0, "label", value=SECRET + "\n"),
         _set("settings", 0, "attributes", "model", value="a\x00b"),
         _set("settings", 0, "attributes", "model", value="a\u202eb"),
-        _set("settings", 0, "attributes", "model", value="a\u200bb"),
+        *(
+            _set("settings", 0, "attributes", "model", value=f"a{character}b")
+            for character in (
+                *("\u200b", "\u200e", "\u200f", "\u2028", "\u2029", "\u2060", "\u206f", "\ufeff"),
+                *("\u00ad", "\u061c", "\ufff9", "\ufffb", "\U000e0001", "\U000e0020", "\U000e007f"),
+            )
+        ),
+        # Text that shows nothing.
+        *(
+            _set("settings", 0, "label", value=text)
+            for text in (
+                "\u200d",
+                "\u200c \u200d",
+                "\u180e",
+                "\u3164",
+                "\ufe0f",
+                "\u2800",
+                "\u00a0",
+            )
+        ),
         _set("settings", 0, "attributes", "name\n", value=1),
         _set("settings", 0, "attributes", "a/b", value=1),
         _set("settings", 0, "cost_per_run", "unit", value="usd\n"),
@@ -195,6 +217,44 @@ def test_input_outside_the_contract_is_refused_without_an_echo(
     assert (error["code"], error["reason"]) == ("INVALID_INPUT", "SCHEMA_VALIDATION_FAILED")
     assert (error["location"], error["next_action"]) == ("/input", "CORRECT_INPUT")
     assert "private" not in json.dumps(error)
+
+
+@pytest.mark.parametrize(
+    "text",
+    ("\u0915\u094d\u200d\u0937", "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645"),
+)
+def test_joiners_inside_visible_text_are_accepted(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], text: str
+) -> None:
+    document = _document()
+    document["settings"][0]["label"] = text
+    for setting in document["settings"]:
+        setting["attributes"]["model"] = text
+    code, out, err = _run(_write(tmp_path, document), capsys, "--json")
+    assert (code, err) == (0, "")
+    assert json.loads(out)["flags"] == []
+
+
+def test_unknown_cost_unit_is_an_input_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    document = _document()
+    for setting in document["settings"]:
+        setting["cost_per_run"] = {"amount": 1, "unit": "not_reported"}
+    error = _refused(_write(tmp_path, document), capsys)
+    assert (error["code"], error["reason"]) == ("INVALID_INPUT", "USE_NOT_REPORTED")
+    assert error["location"] == "/input/settings/0/cost_per_run/unit"
+
+
+def test_help_and_input_schema_state_the_privacy_limit(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with pytest.raises(SystemExit) as caught:
+        main(["review-claim", "--help"])
+    assert caught.value.code == 0
+    limit = "Do not put private names in attribute"
+    assert limit in " ".join(capsys.readouterr().out.split())
+    assert limit in (ROOT / "contracts/comparison_claim.v1.schema.json").read_text()
 
 
 @pytest.mark.parametrize("count", (1, 3))
@@ -227,8 +287,8 @@ def test_input_must_be_one_json_object(
 @pytest.mark.parametrize(
     "raw,reason",
     (
-        (b" " * (review_claim.MAX_BYTES + 1), "BYTE_LIMIT_EXCEEDED"),
-        (b"[" * (review_claim.MAX_DEPTH + 1), "DEPTH_LIMIT_EXCEEDED"),
+        (b" " * 65_537, "BYTE_LIMIT_EXCEEDED"),
+        (b"[" * 17, "DEPTH_LIMIT_EXCEEDED"),
     ),
 )
 def test_input_limits_are_typed(
@@ -238,6 +298,22 @@ def test_input_limits_are_typed(
     path.write_bytes(raw)
     error = _refused(path, capsys)
     assert (error["code"], error["reason"]) == ("INPUT_LIMIT_EXCEEDED", reason)
+
+
+def test_input_at_the_byte_limit_is_accepted(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "claim.json"
+    path.write_bytes(CONTROLLED.read_bytes().ljust(65_536))
+    assert _run(path, capsys, "--json")[0] == 0
+
+
+def test_input_at_the_depth_limit_reaches_the_schema(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "claim.json"
+    path.write_text('{"a":' + "[" * 15 + "]" * 15 + "}")
+    assert _refused(path, capsys)["reason"] == "SCHEMA_VALIDATION_FAILED"
 
 
 def test_missing_file_is_a_read_error_without_its_path(

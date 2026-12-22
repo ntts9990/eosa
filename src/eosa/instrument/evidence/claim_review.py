@@ -6,7 +6,7 @@ the declared facts. No flag does not mean that the claim is true.
 
 from __future__ import annotations
 
-import re
+import unicodedata
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any, Final, NamedTuple, cast
@@ -24,26 +24,20 @@ RULES: Final = (_RUNS, _DIFFERENCE, _SELECTION, _COST)
 # The first four names are the vocabulary of the controlled-comparison check.
 CORE_ATTRIBUTES: Final = ("suite", "prompt_version", "model", "gen_params", "stop_method")
 _COUNT_FIELDS: Final = ("independent_runs", "tasks_per_run", "gradings_per_output")
-# Other words for an unknown value. Two settings with such a text would look equal.
+# Other words for an unknown value, as letters and digits only. Two settings with such a
+# text would look equal. No list can be complete.
 _UNKNOWN_WORDS: Final = frozenset(
-    {
-        "?",
-        "na",
-        "notavailable",
-        "notknown",
-        "notreported",
-        "notspecified",
-        "null",
-        "tbd",
-        "unknown",
-        "unreported",
-        "unspecified",
-    }
+    (
+        "abstained indeterminate missing na nan nil notavailable notknown notmeasured "
+        "notprovided notrecorded notreported notspecified null tbc tbd unavailable undefined "
+        "undisclosed unknown unreported unspecified "
+        "미상 모름 알수없음 不明 未知 unbekannt inconnu desconocido"
+    ).split()
 )
 LIMITATIONS: Final = (
     "INPUT_DECLARED_BY_OPERATOR_NOT_VERIFIED",
     "NO_FLAG_DOES_NOT_MEAN_CLAIM_IS_TRUE",
-    "ONLY_LISTED_ATTRIBUTES_COMPARED",
+    "ONLY_LISTED_VALUES_COMPARED",
     "NO_SCORE_OR_APPROVAL",
 )
 
@@ -80,7 +74,7 @@ CODES: Final[dict[str, Code]] = {
     ),
     "REPEATED_GRADING_IS_NOT_A_RUN": Code(
         _RUNS,
-        "One output was graded more than once. "
+        "Each output was graded more than once. "
         "The reader cannot count repeated grading as a second run.",
         "REPEAT_INDEPENDENT_RUNS",
     ),
@@ -103,8 +97,8 @@ CODES: Final[dict[str, Code]] = {
     ),
     "EXTRA_DIFFERENCE": Code(
         _DIFFERENCE,
-        "The settings also differ here. "
-        "The reader cannot conclude that the claimed attribute caused the difference.",
+        "The settings differ here. "
+        "The reader cannot conclude that the claimed attribute alone caused a different result.",
         "MATCH_SETTINGS",
     ),
     "ATTRIBUTE_NOT_REPORTED": Code(
@@ -121,8 +115,8 @@ CODES: Final[dict[str, Code]] = {
     ),
     "CLAIMED_ATTRIBUTE_SAME": Code(
         _DIFFERENCE,
-        "The claimed attribute has the same value in both settings. "
-        "The reader cannot conclude that it caused a difference.",
+        "The claimed attribute has the same value in both settings, or differs only in form. "
+        "The reader cannot conclude that it caused a different result.",
         "CORRECT_CLAIM_ATTRIBUTE",
     ),
     "SELECTED_ON_COMPARED_SETTING": Code(
@@ -139,7 +133,7 @@ CODES: Final[dict[str, Code]] = {
     ),
     "SELECTION_SOURCE_NOT_REPORTED": Code(
         _SELECTION,
-        "The tasks were selected on earlier results of a system that is not reported. "
+        "It is not reported which earlier results, if any, the task selection used. "
         "The reader cannot conclude that the selection is neutral between the settings.",
         "REPORT_MISSING_VALUE",
     ),
@@ -161,7 +155,8 @@ CODES: Final[dict[str, Code]] = {
     ),
     "COST_UNITS_DIFFER": Code(
         _COST,
-        "The costs have different units. The reader cannot compare the costs.",
+        "The costs have different units. "
+        "The reader cannot compare the costs without a conversion.",
         "USE_ONE_COST_UNIT",
     ),
     "TIME_NOT_REPORTED": Code(
@@ -192,8 +187,40 @@ def _same(left: object, right: object) -> bool:
     return (type(left) is bool) == (type(right) is bool) and left == right
 
 
+def _same_form(left: object, right: object) -> bool:
+    """Ignore type, case, width, outer and repeated spaces, and format characters."""
+
+    def form(value: object) -> str:
+        text = str(int(value) if type(value) is float and value.is_integer() else value)
+        folded = unicodedata.normalize("NFKC", text).casefold()
+        return " ".join("".join(c for c in folded if unicodedata.category(c) != "Cf").split())
+
+    return left == right or form(left) == form(right)
+
+
+def _means_unknown(text: str) -> bool:
+    """A text without a letter or digit, or a listed word, does not state a value."""
+    folded = unicodedata.normalize("NFKC", text).casefold()
+    word = "".join(character for character in folded if character.isalnum())
+    return not word or word in _UNKNOWN_WORDS
+
+
+def _unknown_locations(settings: list[Record]) -> Iterator[str]:
+    """Find the places where another text stands for a value that is not known."""
+    for index, setting in enumerate(settings):
+        for name, value in sorted(setting["attributes"].items()):
+            if type(value) is str and value != NOT_REPORTED and _means_unknown(value):
+                # The operator chose the other names, so an error does not repeat them.
+                suffix = f"/{name}" if name in CORE_ATTRIBUTES else ""
+                yield f"/settings/{index}/attributes{suffix}"
+        cost = setting["cost_per_run"]
+        # "none" can be a stop method, but a cost without a unit is not a cost.
+        if cost != NOT_REPORTED and (cost["unit"] == "none" or _means_unknown(cost["unit"])):
+            yield f"/settings/{index}/cost_per_run/unit"
+
+
 def _check(claim: Record, settings: list[Record], selection: Record) -> None:
-    """Refuse contradictions that the JSON Schema cannot state."""
+    """Refuse contradictions and hidden unknown values that the JSON Schema does not state."""
     if all(claim["attribute"] not in setting["attributes"] for setting in settings):
         raise ClaimInputError("CLAIM_ATTRIBUTE_NOT_LISTED", "/claim/attribute")
     for index, setting in enumerate(settings):
@@ -201,20 +228,13 @@ def _check(claim: Record, settings: list[Record], selection: Record) -> None:
             # JSON Schema accepts 1.0 as an integer.
             if setting[field] != NOT_REPORTED and type(setting[field]) is not int:
                 raise ClaimInputError("INTEGER_REQUIRED", f"/settings/{index}/{field}")
-        for name, value in sorted(setting["attributes"].items()):
-            if (
-                type(value) is str
-                and value != NOT_REPORTED
-                and re.sub(r"[\s_/.-]", "", value).casefold() in _UNKNOWN_WORDS
-            ):
-                # The operator chose the other names, so an error does not repeat them.
-                suffix = f"/{name}" if name in CORE_ATTRIBUTES else ""
-                raise ClaimInputError("USE_NOT_REPORTED", f"/settings/{index}/attributes{suffix}")
+    for location in _unknown_locations(settings):
+        raise ClaimInputError("USE_NOT_REPORTED", location)
     method, source = selection["method"], selection["results_from"]
     consistent = {
         NOT_REPORTED: source == NOT_REPORTED,
-        "random": source == "no_results",
-        "fixed_before_any_run": source == "no_results",
+        "random": source in ("no_results", NOT_REPORTED),
+        "fixed_before_any_run": source in ("no_results", NOT_REPORTED),
     }.get(method, source != "no_results")
     if not consistent:
         raise ClaimInputError("TASK_SELECTION_INCONSISTENT", "/task_selection")
@@ -252,10 +272,10 @@ def _difference_findings(claimed: str, settings: list[Record]) -> Iterator[Findi
             yield "ATTRIBUTE_LISTED_ONCE", listed
         elif unknown:
             yield from (("ATTRIBUTE_NOT_REPORTED", (item,)) for item in unknown)
-        elif _same(listed[0].recorded, listed[1].recorded):
-            if name == claimed:
+        elif name == claimed:
+            if _same_form(listed[0].recorded, listed[1].recorded):
                 yield "CLAIMED_ATTRIBUTE_SAME", listed
-        elif name != claimed:
+        elif not _same(listed[0].recorded, listed[1].recorded):
             yield "EXTRA_DIFFERENCE", listed
     # A different run count alone does not change how one run was made.
     for field in ("tasks_per_run", "gradings_per_output"):
