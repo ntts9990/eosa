@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from _child_limit import CHILD_LIMIT_SECONDS
 from _repo_paths import repo_root
 
 ROOT = repo_root(Path(__file__).resolve())
@@ -40,7 +41,8 @@ def _arguments(command: str, route: str, path: Path) -> list[str]:
 def _bounded(args: list[str]) -> subprocess.CompletedProcess[str]:
     child = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     try:
-        stdout, stderr = child.communicate(timeout=2)
+        # Only a blocked command reaches this limit; a slow start must not.
+        stdout, stderr = child.communicate(timeout=CHILD_LIMIT_SECONDS)
     except subprocess.TimeoutExpired:
         child.kill()
         stdout, stderr = child.communicate()

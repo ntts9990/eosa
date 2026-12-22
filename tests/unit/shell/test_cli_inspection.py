@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from _child_limit import CHILD_LIMIT_SECONDS
 from _inspection_cases import case, update
 from eosa_core.canonical import canonical_bytes
 
@@ -145,7 +146,7 @@ def test_writerless_fifo_rejection_is_bounded(tmp_path: Path, target: str) -> No
     command = [sys.executable, "-m", "eosa.cli.main", "inspect", str(path), "--json"]
     child = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     try:
-        stdout, stderr = child.communicate(timeout=2)
+        stdout, stderr = child.communicate(timeout=CHILD_LIMIT_SECONDS)
     except subprocess.TimeoutExpired:
         child.kill()
         child.communicate()

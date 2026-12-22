@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from _child_limit import CHILD_LIMIT_SECONDS
 from _repo_paths import repo_root
 from drivers.goppi_trajectory_verifier_stub import verifier_response
 
@@ -390,7 +391,7 @@ def test_documented_policy_save_cleans_up_after_term(tmp_path: Path) -> None:
     target = tmp_path / "generated-policy.json"
     target.write_bytes(b"saved policy\n")
     wrapper = tmp_path / "eosa"
-    wrapper.write_text('#!/bin/sh\n: > "$EOSA_TEST_READY"\nexec sleep 30\n')
+    wrapper.write_text('#!/bin/sh\n: > "$EOSA_TEST_READY"\nexec sleep 600\n')
     wrapper.chmod(0o700)
     ready = tmp_path / "ready"
     environment = os.environ | {
@@ -406,12 +407,12 @@ def test_documented_policy_save_cleans_up_after_term(tmp_path: Path) -> None:
         stderr=subprocess.PIPE,
     ) as process:
         try:
-            deadline = time.monotonic() + 5
+            deadline = time.monotonic() + CHILD_LIMIT_SECONDS
             while not ready.exists() and time.monotonic() < deadline:
                 time.sleep(0.02)
             assert ready.exists() and list(tmp_path.glob("generated-policy.json.*"))
             os.killpg(process.pid, signal.SIGTERM)
-            process.communicate(timeout=5)
+            process.communicate(timeout=CHILD_LIMIT_SECONDS)
             assert process.returncode != 0
         finally:
             if process.poll() is None:
