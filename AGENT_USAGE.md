@@ -426,10 +426,12 @@ not validated general quality. Calibration never votes on that verdict. No
 heuristic confidence score, jury weight or calibration threshold substitutes for
 directional evidence.
 
-The quickstart's eight synthetic outcomes all succeed while forecasts are
+The eight synthetic outcomes of the
+[native measurement example](docs/GUIDE.md#native-measurement-workflow) all succeed
+while forecasts are
 deliberately imperfect. `fixtures/examples/event-measurement/failure-bundle.json`
 instead has all failures with perfect zero forecasts: measurement returns `fail`,
-and the quickstart candidate is rejected when supplied that read. These are
+and the candidate of that example is rejected when supplied that read. These are
 constructed regression controls, not empirical validity or real-user evidence.
 The secondary event in `fixtures/examples/event-acceptance` has a distinct meaning;
 the candidate selection-history inventory is separate from the measurement inventory.
@@ -1494,6 +1496,19 @@ and missing expected rows are refused. The output does not authenticate the
 original run. `human_review` remains `required`; `merge_authorized` stays false.
 The bounds and rare-violation results also set `execution_authorized` to false.
 
+`goppi run export-paired` makes a v1 exchange by default. This command refuses a v1
+exchange with `COMMON_EXECUTION_V2_REQUIRED`. To make a v2 exchange, add
+`--exchange-format v2 --assignment-salt-output /absolute/path/to/new-salt-directory`
+to the export command. The salt directory must be new and outside the project. Keep it
+private, and never send it with the exchange.
+
+goppi writes an `execution.v3` exchange only with `--exchange-format v3`. This version of
+eosa does not read it. `statistics-paired`, `audit-trajectory`, and `records audit-trajectory`
+refuse it with the code `UNSUPPORTED_FORMAT` and the reason `TRAJECTORY_UNSUPPORTED_VALUE`
+at `/paired/execution.json/schema`. Export the same run again with `--exchange-format v2`,
+a new output directory, and a new salt directory. A v2 exchange does not contain the
+analysis plan.
+
 eosa 0.0.5 also adds two separate commands that use the same input boundary. `statistics-bounds`
 keeps each observed arm fixed and varies only unavailable binary arms.
 Its planned-cohort bounds are not confidence intervals:
@@ -2239,7 +2254,8 @@ conditions, and comparisons already showing tool-status deltas are excluded.
 Equal projected tool-status counts do not establish identical calls, trace content,
 cause, improvement or approval. It keeps the review's cycle, stage-verdict and
 runner disclosures and their tasks. The default review and new retained records
-use review v3; the action view does not create or read a retained record.
+use review v3, or review v4 for an execution.v2 export; the action view does not
+create or read a retained record.
 
 Exit 0 means analysis completed, including partial capture or unfavorable results.
 The configured verifier **reports** content consistency; eosa does not

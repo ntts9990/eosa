@@ -60,10 +60,10 @@ The ledger has one entry for each selected method, in selection order. Each entr
 | Field | Meaning |
 | --- | --- |
 | `rule`, `goal`, `method`, `command`, `result_schema` | The decision-table row. The method identity includes its version, for example `paired_case_mean_percentile_sign_flip.v1`. |
-| `randomness` | `caller_supplied_resampling_indices` for `statistics-paired` (the policy file holds the indices), else `none`. `seed` is `null`; no registered method uses a seed. |
+| `randomness` | `caller_supplied_resampling_indices` for `statistics-paired`, and for a `statistics-rare` or `statistics-judge` result that used `--cluster-policy`. The policy file holds the indices. Else `none`. `seed` is `null`; no registered method uses a seed. |
 | `state`, `reason` | `recorded`, or `not_measured` with `result_not_supplied`. eosa does not fill a missing result from another method. |
 | `input_identity` | The `source.identity` of the result. |
-| `policy_sha256` | The policy file hash in the result, or `null` for `statistics-bounds`. |
+| `policy_sha256` | The policy file hash in the result, or `null` for `statistics-bounds`, `statistics-cost`, and the case-by-repeat result, which use no policy. |
 | `result_file_sha256` | The SHA-256 of the result file bytes. |
 | `result_digest` | The `eosa-canonical-json/v1` digest of the embedded result. |
 | `result` | The result object, unchanged. |
@@ -78,7 +78,7 @@ eosa refuses the results in these conditions:
 
 | Reason | Error code | Condition |
 | --- | --- | --- |
-| `UNSUPPORTED_RESULT_SCHEMA` | `INVALID_INPUT` | The result is not one of the four registered result contracts. |
+| `UNSUPPORTED_RESULT_SCHEMA` | `INVALID_INPUT` | The result is not one of the registered result contracts. |
 | `CASE_REPEAT_SOURCES_MISMATCH` | `INVALID_INPUT` | A case-by-repeat result does not have one row for each source in the order of its design. The command refuses this result when it checks the result contract. The pure ledger function refuses it with this reason. |
 | `METHOD_NOT_SELECTED` | `INPUT_BINDING_MISMATCH` | The selection refused the method of the result, or did not consider it. |
 | `DUPLICATE_METHOD_RESULT` | `INPUT_BINDING_MISMATCH` | Two results are for the same method. |

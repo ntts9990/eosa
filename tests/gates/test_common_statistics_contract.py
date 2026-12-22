@@ -25,7 +25,7 @@ from scripts.build_common_statistics_report_contract import (
 
 ROOT = repo_root(Path(__file__).resolve())
 FIXTURES = ROOT / "fixtures/conformance/statistics-common-v1"
-PINNED_DOC_SHA = "97c0a3a41c8ae66a94cf9fab108cce9257ee777c75b0384f78460d8eff8542b6"
+PINNED_DOC_SHA = "3f175be1a20fe893b38ef4440b081544d347e819ea6ccb35231d85e82e462a9e"
 PINNED_FIXTURES = {
     "12": "b6339b80629d8aa98432aa1e8db3c7393a337d2a401624ddae237cc2f8daf88b",
     "13": "7418a8ddee829616007a14520bb17f05a58b869bacb7248591df3d2fa2be8c94",
