@@ -117,6 +117,8 @@ The preview runs the [paired decision rule](PAIRED_DECISION_V1.md) of the synthe
 
 `largest_possible_regression` has two significant digits and is always rounded up. Thus it is never smaller than the limit of the rule.
 For example, the limit for 12 pairs is 30.63 percentage points, and the preview shows 31.
+The statement needs all outcomes. If one outcome is missing after the run, the synthesis gives no finding.
+If pairs change from pass to fail, the limit is larger and a margin needs more pairs. For example, a margin of 0.05 needs 86 unchanged pairs, but 126 pairs if one pair changes from pass to fail and no pair changes from fail to pass.
 The value 1 means that a regression of each possible size stays possible.
 The limit is not a recommended margin. The margin is the loss that you accept, and you choose it before the run without this number.
 

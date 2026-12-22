@@ -279,15 +279,18 @@ last lines of its output are:
 ```text
 Before the run, compare_versions (information only):
   Declared independent pairs: 6.
-  If no pair changes, eosa can say at most: not worse by more than 52 percentage points.
+  If no pair changes and no outcome is missing, eosa can say at most: not worse by more than 52 percentage points.
   This limit is rounded up. Each pair that changes from pass to fail makes it larger.
-  Smallest number of pairs for a margin in percentage points, if no pair changes: 86 for 5, 42 for 10, 20 for 20, 13 for 30.
+  Smallest number of pairs that the rule of eosa needs for a margin in percentage points, if no pair changes: 86 for 5, 42 for 10, 20 for 20, 13 for 30.
   For a margin of 0, no number of unchanged pairs is enough.
+  If pairs change from pass to fail, you need more pairs, for example 126 for 5 with one such pair.
   The margin is the loss that you accept. Do not take it from this limit. Register it before the run as compare_versions.harm_margin in the policy for statistics-ledger.
 ```
 
-The numbers come from the rule that decides the comparison after the run. They are
-information only. The command does not refuse a small test. The JSON output has the same
+The margin is the largest loss that you accept. Do not take it from these numbers. The
+numbers come from the rule that decides the comparison after the run. They are
+information only. Goppi uses its own rule, so it needs other numbers of pairs. The
+command does not refuse a small test. The JSON output has the same
 numbers in `no_change_preview`.
 
 In this example, two of the six cases change from fail to pass and four do not change.

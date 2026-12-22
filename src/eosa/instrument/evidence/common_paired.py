@@ -48,6 +48,8 @@ EXACT_MAX_CASES = 12
 MIN_MEASURED_CASES = 2
 MAX_ALPHA = 0.5
 DEFAULT_REPLICATES = 5000
+# The largest number of cases for which a policy with the default numbers of rows is possible.
+MAX_DEFAULT_POLICY_CASES = MAX_WORK // (2 * DEFAULT_REPLICATES)
 SEED_BYTES = 32
 GENERATOR_ID = "eosa.resample_sha256_counter.v1"
 ASSUMPTIONS = (

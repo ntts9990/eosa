@@ -270,17 +270,23 @@ eosa statistics-ledger --ledger "$work/ledger.json" \
 ```text
 Before the run, compare_versions (information only):
   Declared independent pairs: 6.
-  If no pair changes, eosa can say at most: not worse by more than 52 percentage points.
+  If no pair changes and no outcome is missing, eosa can say at most: not worse by more than 52 percentage points.
   This limit is rounded up. Each pair that changes from pass to fail makes it larger.
-  Smallest number of pairs for a margin in percentage points, if no pair changes: 86 for 5, 42 for 10, 20 for 20, 13 for 30.
+  Smallest number of pairs that the rule of eosa needs for a margin in percentage points, if no pair changes: 86 for 5, 42 for 10, 20 for 20, 13 for 30.
   For a margin of 0, no number of unchanged pairs is enough.
+  If pairs change from pass to fail, you need more pairs, for example 126 for 5 with one such pair.
   The margin is the loss that you accept. Do not take it from this limit. Register it before the run as compare_versions.harm_margin in the policy for statistics-ledger.
 ```
 
-바뀐 짝이 하나도 없으면, 짝 여섯 개로는 "52퍼센트포인트 넘게 나빠지지는 않았다"까지만 말할 수 있다는
-뜻입니다. 이때 허용값 0.05(5퍼센트포인트)에는 짝 86개가 필요하고, 허용값 0에는 짝이 몇 개여도
-모자랍니다. 허용값은 받아들일 수 있는 손해입니다. 이 숫자를 보고 정하지 마세요. 이 숫자는 시험을 돌린 뒤에 비교를 판단하는 규칙에서 그대로 나옵니다. 알려 주기만 하고,
-짝이 적다고 막지 않습니다. JSON 출력에서는 `no_change_preview`에 같은 숫자가 있습니다.
+바뀐 짝도 없고 빠진 결과도 없으면, 짝 여섯 개로는 "52퍼센트포인트 넘게 나빠지지는 않았다"까지만
+말할 수 있다는 뜻입니다. 이때 허용값 0.05(5퍼센트포인트)에는 짝 86개가 필요하고, 허용값 0에는 짝이
+몇 개여도 모자랍니다. 통과에서 실패로 바뀐 짝이 있으면 더 많이 필요합니다. 그런 짝이 하나면 허용값
+0.05에 126개가 필요합니다.
+
+허용값은 받아들일 수 있는 가장 큰 손실입니다. 이 숫자를 보고 정하지 마세요. 이 숫자는 시험을 돌린 뒤에
+비교를 판단하는 eosa의 규칙에서 그대로 나옵니다. Goppi는 자기 규칙을 쓰므로 필요한 짝의 수가 다릅니다.
+이 명령은 알려 주기만 하고, 짝이 적다고 막지 않습니다. JSON 출력에서는 `no_change_preview`에 같은
+숫자가 있습니다.
 
 이 예제에서는 여섯 사례 중 둘이 실패에서 통과로 바뀌고 넷은 그대로입니다. 이 결과로는 허용한 값을
 넘어 나빠졌는지 정해지지 않습니다. 그래서 판단은 `undetermined`이고 코드는

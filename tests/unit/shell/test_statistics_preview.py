@@ -17,6 +17,7 @@ from eosa.cli.evidence import EvidenceError
 from eosa.cli.local_json import validate
 from eosa.cli.main import main
 from eosa.instrument.evidence.common_paired import (
+    MAX_DEFAULT_POLICY_CASES,
     MAX_MEASURED_CASES,
     MIN_REPLICATES,
     CommonPairedError,
@@ -118,7 +119,9 @@ def test_the_shown_limit_is_the_smallest_margin_that_the_rule_supports(
     assert preview["independent_units"] == cases
     assert _shown_points(summary) == shown
     sentence = f"eosa can say at most: not worse by more than {shown} percentage points."
-    assert f"If no pair changes, {sentence}" in summary
+    assert f"If no pair changes and no outcome is missing, {sentence}" in summary
+    assert "Do not take it from this limit." in summary
+    assert ("--make-policy" in summary) == (cases > MAX_DEFAULT_POLICY_CASES)
     _check_limit([1] * cases, shown, preview["largest_possible_regression"])
 
 
@@ -139,7 +142,10 @@ def test_each_shown_number_of_pairs_is_the_first_with_the_finding(bench: Bench) 
     preview, _, summary = _select(bench, _declare(bench, 6))
     rows = {row["harm_margin"]: row["minimum_units"] for row in preview["minimum_unchanged_units"]}
     assert rows == {0: None} | MARGINS
-    assert "86 for 5, 42 for 10, 20 for 20, 13 for 30." in summary
+    assert (
+        "Smallest number of pairs that the rule of eosa needs for a margin in percentage points, "
+        "if no pair changes: 86 for 5, 42 for 10, 20 for 20, 13 for 30."
+    ) in summary
     for margin, needed in MARGINS.items():
         assert _unchanged([1] * needed, margin).state == "at_or_above"
         assert _unchanged([1] * (needed - 1), margin).state == "withheld"
@@ -158,6 +164,30 @@ def test_the_guide_shows_the_real_output(bench: Bench, guide: str) -> None:
     assert main(["statistics-select", "--input", declaration, "--human"]) == 0
     output = bench.capsys.readouterr().out
     assert f"```text\n{output[output.index('Before the run,'):]}```\n" in text
+
+
+def test_the_shown_number_for_one_worse_pair_comes_from_the_rule(bench: Bench) -> None:
+    def state(pairs: int) -> str:
+        return decide_paired_difference(
+            [PairedUnit(1, -1, -1), *[PairedUnit(1, 0, 0)] * (pairs - 1)],
+            independence_declared=True, threshold=-0.05, error_per_direction=DECISION_ERROR,
+            exact_upper=exact_upper_limit,
+        ).state
+
+    _, _, summary = _select(bench, _declare(bench, 6))
+    shown = re.search(r"you need more pairs, for example (\d+) for 5 with one such pair", summary)
+    assert shown is not None
+    needed = int(shown.group(1))
+    assert (state(needed - 1), state(needed)) == ("withheld", "at_or_above")
+
+
+def test_the_pair_bound_does_not_apply_to_groups(bench: Bench) -> None:
+    declaration = _declare(bench, 10_000, dependence="clustered", clusters=100)
+    preview, _, summary = _select(bench, declaration)
+    assert (preview["state"], preview["reason"]) == ("rule_only", None)
+    _check_limit([100] * 100, _shown_points(summary), preview["largest_possible_regression"])
+    assert "If a group has more than 100 cases, the limit can be larger" in summary
+    assert "you need more groups." in summary and "126" not in summary
 
 
 def test_no_number_of_unchanged_pairs_gives_a_margin_of_zero(bench: Bench) -> None:
@@ -300,6 +330,8 @@ def test_a_cohort_without_a_finding_gets_no_limit_but_the_needed_numbers(
     preview, zero, summary = _select(bench, _declare(bench, cases, complete=complete))
     assert (preview["state"], preview["reason"]) == ("unavailable", reason)
     assert preview["largest_possible_regression"] is None
+    assert "The margin is the loss that you accept. Register it" in summary
+    assert "from this limit" not in summary and "--make-policy" not in summary
     assert "No limit is given." in summary and "not worse by more than" not in summary
     assert "86 for 5, 42 for 10, 20 for 20, 13 for 30." in summary
     assert (zero["state"] == "available") == (complete == cases)
@@ -312,6 +344,9 @@ def test_the_paired_method_measures_the_largest_previewed_size_and_no_larger_one
         )
 
     assert policy(MAX_MEASURED_CASES)["case_order"]
+    assert generate_common_policy(MAX_DEFAULT_POLICY_CASES, bytes(32))["case_order"]
+    with pytest.raises(CommonPairedError, match="COMPUTATION_LIMIT_EXCEEDED"):
+        generate_common_policy(MAX_DEFAULT_POLICY_CASES + 1, bytes(32))
     with pytest.raises(CommonPairedError, match="COMPUTATION_LIMIT_EXCEEDED"):
         policy(MAX_MEASURED_CASES + 1)
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Final, cast
 
-from eosa.instrument.evidence.common_paired import MAX_MEASURED_CASES
+from eosa.instrument.evidence.common_paired import MAX_DEFAULT_POLICY_CASES, MAX_MEASURED_CASES
 from eosa.instrument.evidence.statistics_preview import (
     NO_CHANGE,
     NO_GROUPED_FINDING,
@@ -53,7 +53,7 @@ def _limit_text(preview: Mapping[str, object]) -> list[str]:
         return ["If no pair changes, a regression of up to 100 percentage points stays possible."]
     speaker = "the decision rule" if grouped else "eosa"
     return [
-        f"If no pair changes, {speaker} can say at most: "
+        f"If no pair changes and no outcome is missing, {speaker} can say at most: "
         f"not worse by more than {points(limit)} percentage points.",
         "This limit is rounded up. Each pair that changes from pass to fail makes it larger.",
     ]
@@ -71,13 +71,17 @@ def _margin_text(preview: Mapping[str, object]) -> list[str]:
     ]
     units = "groups" if preview["unit"] == "group" else "pairs"
     lines = [
-        f"Smallest number of {units} for a margin in percentage points, "
+        f"Smallest number of {units} that the rule of eosa needs for a margin "
+        "in percentage points, "
         f"if no pair changes: {needed}."
     ]
     lines.extend(
         f"For a margin of {margin}, no number of unchanged {units} is enough."
         for margin in impossible
     )
+    # The tests calculate this number with the decision rule.
+    example = ", for example 126 for 5 with one such pair" if units == "pairs" else ""
+    lines.append(f"If pairs change from pass to fail, you need more {units}{example}.")
     return lines
 
 
@@ -100,7 +104,7 @@ def _no_change(preview: Mapping[str, object]) -> list[str]:
         lines.append(
             f"The declaration does not give the group sizes. These numbers assume {sizes} "
             f"cases in each group. If a group has more than {largest} cases, "
-            "a margin needs more groups."
+            "the limit can be larger and a margin needs more groups."
         )
     if NO_GROUPED_FINDING in limitations:
         lines.append(
@@ -113,6 +117,14 @@ def _no_change(preview: Mapping[str, object]) -> list[str]:
             f"The margin is the loss that you accept. {warning}Register it before the run as "
             "compare_versions.harm_margin in the policy for statistics-ledger."
         )
+        if (
+            preview["reason"] is None
+            and cast(int, preview["independent_units"]) > MAX_DEFAULT_POLICY_CASES
+        ):
+            lines.append(
+                f"For more than {MAX_DEFAULT_POLICY_CASES} pairs, --make-policy needs smaller "
+                "values for --replicates and --sign-iterations."
+            )
     return lines
 
 
