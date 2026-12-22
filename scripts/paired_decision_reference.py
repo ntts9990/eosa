@@ -102,6 +102,15 @@ class Rule:
         low = max(ZERO, self.ratio * (1 - limit - OUTWARD))
         return low - min(ONE, self.ratio * (none + OUTWARD))
 
+    def no_change(self, limit: Decimal) -> int | None:
+        """Give the smallest number of units for `at_or_above` if no case changes."""
+        if limit >= 0:
+            return None
+        return next(
+            units for units in range(1, MOST_UNITS)
+            if -min(ONE, self.ratio * (1 - (self.error.ln() / units).exp() + OUTWARD)) >= limit
+        )
+
 
 def decide(
     rows: list[Row], threshold: float, error: float, declared: bool | None
@@ -273,11 +282,31 @@ def _edges() -> Iterator[Sample]:
                 yield f"edge-{name}-{end}-{side}", text, rows, threshold, ERROR, True
 
 
+def _no_change() -> Iterator[Sample]:
+    """Give the third minimum. Only these samples have it, after all earlier samples."""
+    mixed = cases_of(2, 1, 9)
+    sizes: list[Row] = [(10, 1, 0, 0), (1, 50, 0, 0)]
+    for name, rows, threshold in (
+        ("cases", mixed, -0.1), ("none", mixed, 0.0), ("sizes-differ", sizes, -0.1),
+    ):
+        least = Rule(rows, ERROR).no_change(Decimal(threshold))
+        text = (
+            "With a threshold of zero, units without a change never give at_or_above."
+            if least is None
+            else f"The smallest number of units without a change is {least}."
+        )
+        yield f"no-change-minimum-{name}", text, rows, threshold, ERROR, True
+
+
 def document() -> dict[str, Any]:
     samples: list[dict[str, object]] = []
-    for source in (_plain, _groups, _missing, _minimums, _ties, _edges):
+    for source in (_plain, _groups, _missing, _minimums, _ties, _edges, _no_change):
         for name, description, rows, threshold, error, declared in source():
             keys = ("count", "cases", "lowest", "highest")
+            expected = decide(rows, threshold, error, declared)
+            if source is _no_change:
+                least = Rule(rows, error).no_change(Decimal(threshold))
+                expected["minimum_units_no_change"] = least
             samples.append({
                 "name": name,
                 "description": description,
@@ -287,7 +316,7 @@ def document() -> dict[str, Any]:
                     "threshold": threshold,
                     "error_per_direction": error,
                 },
-                "expected": decide(rows, threshold, error, declared),
+                "expected": expected,
             })
     return {
         "schema": "eosa.paired_decision_samples.v1",
