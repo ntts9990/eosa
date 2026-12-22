@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 
 import pytest
+from _child_limit import CHILD_LIMIT_SECONDS
 
 from scripts import preflight
 
@@ -223,8 +224,9 @@ def test_failed_or_timed_out_step_stops_child_processes(tmp_path: Path, finish: 
         "if sys.argv[2]=='failure': raise SystemExit(9)\n"
         "time.sleep(30)\n"
     )
+    limit = 1 if finish == "timeout" else CHILD_LIMIT_SECONDS
     step = preflight.Step(
-        "child_cleanup", (sys.executable, "-c", parent_code, str(heartbeat), finish), 1
+        "child_cleanup", (sys.executable, "-c", parent_code, str(heartbeat), finish), limit
     )
     status, _, _ = preflight._execute_step(step, tmp_path)  # pyright: ignore[reportPrivateUsage]
     assert status == ("failed" if finish == "failure" else "timed_out")

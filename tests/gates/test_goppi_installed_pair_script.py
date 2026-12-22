@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Literal, cast
 
 import pytest
+from _child_limit import CHILD_LIMIT_SECONDS
 from _script_loader import load_module_from_path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -455,7 +456,8 @@ def test_process_failure_kills_descendants(
     )
     monkeypatch.setattr(check, "STDOUT_MAX_BYTES", 64 if mode == "flood" else 4096)
     monkeypatch.setattr(check, "STDERR_MAX_BYTES", 64 if mode == "flood" else 4096)
-    monkeypatch.setattr(check, "DEADLINE_SECONDS", 0.1 if mode == "timeout" else 2.0)
+    limit = 0.1 if mode == "timeout" else CHILD_LIMIT_SECONDS
+    monkeypatch.setattr(check, "DEADLINE_SECONDS", limit)
 
     with pytest.raises(check.Failure) as caught:
         check.run([sys.executable, "-c", parent], tmp_path)
