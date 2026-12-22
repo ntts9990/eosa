@@ -132,7 +132,11 @@ DECLARATION: tuple[Field, ...] = (
     ("budget_cap.extra", (), (1,)),
     ("stage", ("held_out",), ("same_batch", "held_in", "x", None, ABSENT)),
     ("split", ("confirm",), ("explore", "x", None, ABSENT)),
-    ("verifier_profile", *NAME),
+    (
+        "verifier_profile",
+        ("operator_json_stdio_v1", "goppi_exact_match_v1"),
+        ("", "x", "other_profile_v1", "operator_json_stdio_v1x", None, *NOT_TEXT),
+    ),
     ("multiple_comparison", (), ("x", None, ABSENT)),
     ("runner", ({}, {"profile": "x"}), (None, [], "x", ABSENT)),
     ("cases", (), ([], None, ABSENT)),
@@ -268,7 +272,8 @@ def _restate(exchange: Exchange, path: str, value: object) -> None:
         elif path == "policy.max_infra_retries":
             slot["history"]["max_infra_retries"] = value
         elif path == "verifier_profile":
-            origin = "external_judgment_transcribed"
+            copied = value != "goppi_exact_match_v1"
+            origin = "external_judgment_transcribed" if copied else "goppi_verifier_recomputed"
             slot["outcome_origin"] = slot["history"]["outcome_origin"] = origin
 
 

@@ -228,6 +228,7 @@
     },
     "arm_identities": {
       "type": "object",
+      "description": "Every planned arm has a different value. The reader checks this rule. A different kind does not separate two arms with one value.",
       "additionalProperties": false,
       "required": [
         "baseline",
@@ -288,10 +289,11 @@
       ]
     },
     "verifier_profile": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 128,
-      "description": "This name fixes the outcome origin of every graded_observed input slot. goppi_exact_match_v1 requires goppi_verifier_recomputed. Any other name requires external_judgment_transcribed. The reader checks this rule across both files."
+      "enum": [
+        "operator_json_stdio_v1",
+        "goppi_exact_match_v1"
+      ],
+      "description": "This name fixes the outcome origin of every graded_observed input slot. goppi_exact_match_v1 requires goppi_verifier_recomputed. operator_json_stdio_v1 requires external_judgment_transcribed. The reader checks this rule across both files."
     },
     "runner": {
       "type": "object"

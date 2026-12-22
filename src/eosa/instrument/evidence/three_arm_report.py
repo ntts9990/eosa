@@ -355,10 +355,13 @@ def evaluate_three_arm_v2(  # noqa: C901, PLR0912, PLR0913
     )
     if set(identities) != set(cast(list[str], declaration["planned_arms"])):
         raise ThreeArmInputError("INVALID_ARM_IDENTITIES")
+    # A result file names its arm by the value alone, so the kind cannot separate two arms.
+    values: set[object] = set()
     for identity in identities.values():
         item = _record(identity, {"kind", "value"})
-        if type(item["kind"]) is not str or type(item["value"]) is not str:
+        if (type(item["kind"]), type(item["value"])) != (str, str) or item["value"] in values:
             raise ThreeArmInputError("INVALID_ARM_IDENTITIES")
+        values.add(item["value"])
     _control_rule(declaration["control_rule"], planned="control" in identities)
     source = parse_three_arm_input(
         document,

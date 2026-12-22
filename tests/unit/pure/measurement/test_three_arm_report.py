@@ -1,13 +1,17 @@
 from __future__ import annotations
 
 import random
+from collections.abc import Callable
 from copy import deepcopy
 from typing import Any, cast
 
 import pytest
 from test_three_arm_input import DIGEST, input_document, unattached_control
 
-from eosa.instrument.evidence.three_arm_comparison import uses_transcribed_judgment
+from eosa.instrument.evidence.three_arm_comparison import (
+    COMPARISON_ARMS,
+    uses_transcribed_judgment,
+)
 from eosa.instrument.evidence.three_arm_input import ThreeArmInputError
 from eosa.instrument.evidence.three_arm_report import evaluate_three_arm_v2
 from eosa.instrument.evidence.three_arm_result import (
@@ -620,6 +624,82 @@ def test_unknown_mismatch_rule_is_rejected(rule: object) -> None:
         _evaluate(bundle)
 
 
+def _other_condition(slot: dict[str, Any]) -> None:
+    slot["observed_condition"] = "other-budget"
+
+
+def _no_condition(slot: dict[str, Any]) -> None:
+    slot["observed_condition"] = None
+
+
+def _other_declaration(slot: dict[str, Any]) -> None:
+    slot["condition_digest"] = "d" * 64
+
+
+CONDITION_PROBLEMS: tuple[tuple[Callable[[dict[str, Any]], None], str], ...] = (
+    (_other_condition, "condition_mismatch"),
+    (_no_condition, "condition_unreported"),
+    (_other_declaration, "condition_mismatch"),
+)
+
+
+@pytest.mark.parametrize("arm", ARMS)
+@pytest.mark.parametrize("repeat", [0, 1])
+@pytest.mark.parametrize(("change", "issue"), CONDITION_PROBLEMS)
+def test_condition_problem_drops_the_outcome_and_keeps_the_usage(
+    arm: str, repeat: int, change: Callable[[dict[str, Any]], None], issue: str
+) -> None:
+    bundle = _bundle()
+    _with_budget(bundle)
+    reference = _evaluate(bundle)
+    change(bundle[0]["cases"][0]["repeats"][repeat][arm])
+    report = _evaluate(bundle)
+    validate_three_arm_result(report)
+    assert report["budget"] == reference["budget"]
+    assert report["slot_issues"] == {f"{arm}:{issue}": 1}
+    agreement = cast(dict[str, dict[str, int]], report["repeat_agreement"])
+    assert agreement[arm] == {"agree": 1, "observed_pairs": 1}
+    for name, comparison in _comparisons(report).items():
+        if repeat == 0 and arm in COMPARISON_ARMS[name]:
+            assert comparison["state"] == "not_measured"
+            assert (comparison["decision"], comparison["decision_reason"]) == ("withheld", issue)
+        else:
+            assert comparison == _comparisons(reference)[name]
+            assert (comparison["decision"], comparison["decision_reason"]) == ("supported", None)
+
+
+@pytest.mark.parametrize("repeat", [0, 1])
+@pytest.mark.parametrize(("change", "issue"), CONDITION_PROBLEMS)
+def test_condition_problem_keeps_the_excess_and_checks_the_claimed_state(
+    repeat: int, change: Callable[[dict[str, Any]], None], issue: str
+) -> None:
+    bundle = _bundle()
+    _with_budget(bundle)
+    slot = bundle[0]["cases"][0]["repeats"][repeat]["control"]
+    change(slot)
+    slot["attempts"][0]["duration_ms"] = 101
+    with pytest.raises(ThreeArmInputError, match="BUDGET_STATE_MISMATCH"):
+        _evaluate(bundle)
+    slot["budget_state"] = "reported_over_cap"
+    report = _evaluate(bundle)
+    validate_three_arm_result(report)
+    assert report["slot_issues"] == {f"control:{issue}": 1}
+    budget = cast(dict[str, dict[str, dict[str, object]]], report["budget"])
+    assert budget["arms"]["control"]["states"] == {"reported_over_cap": 1, "reported_within_cap": 3}
+    assert _budget_claim(report, "candidate_vs_control")["reason"] == "reported_over_cap"
+    assert _comparisons(report)["candidate_vs_control"]["decision_reason"] == (
+        issue if repeat == 0 else "reported_over_cap"
+    )
+    for name, code in (
+        ("unreported_attempts", "BUDGET_METADATA_INCOMPLETE"),
+        ("actual_compliance", "BUDGET_METADATA_REQUIRED"),
+        ("budget_state", "BUDGET_STATE_REQUIRED"),
+    ):
+        del slot[name]
+        with pytest.raises(ThreeArmInputError, match=code):
+            _evaluate(bundle)
+
+
 def _transcribe(bundle: tuple[dict[str, Any], ...]) -> None:
     """Declare copied judgments and give each graded slot the matching origin."""
     bundle[1]["verifier_profile"] = COPIED_PROFILE
@@ -686,7 +766,7 @@ def test_excluded_transcribed_slot_keeps_both_reasons() -> None:
         f"baseline:{TRANSCRIBED}": 4,
         f"candidate:{TRANSCRIBED}": 4,
         "control:condition_unreported": 1,
-        f"control:{TRANSCRIBED}": 3,
+        f"control:{TRANSCRIBED}": 4,
     }
     comparisons = _comparisons(report)
     assert comparisons["candidate_vs_baseline"]["decision_reason"] == TRANSCRIBED
@@ -784,7 +864,7 @@ def test_semantic_result_verifier_keeps_the_transcribed_withholding(
     [
         ((10.5,), "reported_within_cap", "10.5"),
         ((0.1, 0.2), "reported_within_cap", "0.3"),
-        ((32.1, 32.2, 35.7), "reported_within_cap", "100.0"),
+        ((32.1, 32.2, 35.7), "reported_within_cap", "100"),
         ((99.9, 0.10000000000000002), "reported_over_cap", "100.00000000000000002"),
     ],
 )
@@ -847,4 +927,26 @@ def test_other_minimum_difference_values_are_rejected(minimum: object) -> None:
     bundle = _bundle()
     bundle[1]["minimum_difference"] = minimum
     with pytest.raises(ThreeArmInputError, match="INVALID_MINIMUM_DIFFERENCE"):
+        _evaluate(bundle)
+
+
+@pytest.mark.parametrize(("first", "second"), [ARMS[:2], ARMS[1:], ("baseline", "control")])
+@pytest.mark.parametrize("kind", ["opaque_label", "git_commit"])
+def test_two_arms_with_one_identity_value_are_rejected(first: str, second: str, kind: str) -> None:
+    bundle = _bundle()
+    identities = bundle[1]["arm_identities"]
+    identities[second] = {"kind": kind, "value": identities[first]["value"]}
+    with pytest.raises(ThreeArmInputError, match="INVALID_ARM_IDENTITIES"):
+        _evaluate(bundle)
+    identities[second]["value"] += "-2"
+    _evaluate(bundle)
+
+
+@pytest.mark.parametrize("name", ["", "x", "other_profile_v1", "operator_json_stdio_v1x", None, []])
+def test_unknown_verifier_profile_is_rejected(name: object) -> None:
+    bundle = _bundle()
+    _transcribe(bundle)
+    _evaluate(bundle)
+    bundle[1]["verifier_profile"] = name
+    with pytest.raises(ThreeArmInputError, match="INVALID_VERIFIER_PROFILE"):
         _evaluate(bundle)

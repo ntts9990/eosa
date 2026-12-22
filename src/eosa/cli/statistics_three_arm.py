@@ -94,13 +94,14 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
         canonical_line=True,
     )
     partition, partition_sha = decoded_object(
-        args.partition, location="/partition", maximum=PARTITION_MAX_BYTES
+        args.partition, location="/partition", maximum=PARTITION_MAX_BYTES, canonical_line=True
     )
     sidecar, _ = validated_file(
         args.sidecar,
         schema=PARTITION_SCHEMA,
         location="/sidecar",
         maximum=PARTITION_MAX_BYTES,
+        canonical_line=True,
     )
     try:
         report = evaluate_three_arm_v2(

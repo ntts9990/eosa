@@ -78,6 +78,12 @@ def _total(amounts: list[Decimal]) -> Decimal:
         return sum(amounts, Decimal(0))
 
 
+def _spelling(amount: Decimal) -> str:
+    """Write one total without an exponent or a trailing fractional zero."""
+    text = format(amount, "f")
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
 def _cap(cap: BudgetCap | None) -> Decimal | None:
     if cap is None:
         return None
@@ -142,17 +148,16 @@ def _slot(slot: BudgetSlot, cap: BudgetCap | None, cost_cap: Decimal | None) -> 
         state = "usage_unreported"
     else:
         state = "reported_within_cap"
+    duration, cost = _spelling(duration_known), _spelling(cost_known)
     return {
         "case_id": slot.case_id,
         "repeat_id": slot.repeat_id,
         "arm": slot.arm,
         "state": state,
-        "duration_ms_total": str(duration_known)
-        if slot.attempts and not missing_duration
-        else None,
-        "cost_usd_total": str(cost_known) if slot.attempts and not missing_cost else None,
-        "known_duration_ms": str(duration_known) if slot.attempts else None,
-        "known_cost_usd": str(cost_known) if slot.attempts else None,
+        "duration_ms_total": duration if slot.attempts and not missing_duration else None,
+        "cost_usd_total": cost if slot.attempts and not missing_cost else None,
+        "known_duration_ms": duration if slot.attempts else None,
+        "known_cost_usd": cost if slot.attempts else None,
         "missing_duration_attempts": missing_duration,
         "missing_cost_attempts": missing_cost,
         "attempts": [

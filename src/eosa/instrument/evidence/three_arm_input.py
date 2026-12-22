@@ -36,9 +36,12 @@ MAX_NAME_LENGTH = 128
 _DIGEST = re.compile(r"[0-9a-f]{64}")
 _ATTACHMENT = re.compile(r"sha256:[0-9a-f]{64}")
 _MISSING = ArmValue("missing", None, "unknown")
-EXACT_MATCH_PROFILE = "goppi_exact_match_v1"
 _GRADED_ORIGIN = "goppi_verifier_recomputed"
 _UNGRADED_ORIGIN = "not_evaluated"
+_PROFILE_ORIGINS = {
+    "operator_json_stdio_v1": TRANSCRIBED_JUDGMENT,
+    "goppi_exact_match_v1": _GRADED_ORIGIN,
+}
 _ATTACHED_STATES = frozenset(
     {
         ("observed", "graded_observed", _GRADED_ORIGIN),
@@ -360,7 +363,7 @@ def _slot(value: object, rule: _SlotRule, expected_retries: int | None) -> _Slot
         digest,
         outcome,
         condition_issue,
-        origin == TRANSCRIBED_JUDGMENT and outcome.value is not None,
+        origin == TRANSCRIBED_JUDGMENT,
         cast(str | None, action),
         attempts,
         cast(str | None, budget_state),
@@ -383,16 +386,18 @@ def parse_three_arm_input(  # noqa: C901, PLR0912, PLR0913, PLR0915
     """Quarantine bad arm bindings without removing a valid other contrast.
 
     `verifier_profile` fixes the outcome origin of every `graded_observed` slot.
+    A slot with a condition problem supplies no outcome. Its reported usage still counts,
+    because an attempt spends the same amount under any condition.
     `expected_condition` is None when the declaration fixes no condition. Every slot
     must then have no observed condition, and no slot counts as a condition problem.
     `exclude_mismatch` states that the source drops a primary result whose observed
     condition is absent or differs from `expected_condition`.
     """
     expected = _digest(expected_digest)
-    profile = _name(verifier_profile, "INVALID_VERIFIER_PROFILE")
+    if type(verifier_profile) is not str or verifier_profile not in _PROFILE_ORIGINS:
+        raise ThreeArmInputError("INVALID_VERIFIER_PROFILE")
     if expected_condition is not None:
         _name(expected_condition, "INVALID_DECLARED_CONDITION")
-    graded_origin = _GRADED_ORIGIN if profile == EXACT_MATCH_PROFILE else TRANSCRIBED_JUDGMENT
     if (stage, split) not in (
         ("same_batch", "explore"),
         ("held_in", "explore"),
@@ -427,7 +432,6 @@ def parse_three_arm_input(  # noqa: C901, PLR0912, PLR0913, PLR0915
     usage: dict[tuple[str, int, str], tuple[BudgetAttempt, ...]] = {}
     budget_states: dict[tuple[str, int, str], str | None] = {}
     budget_metadata: dict[tuple[str, int, str], bool] = {}
-    transcribed: set[tuple[str, int, str]] = set()
     issues: Counter[str] = Counter()
     submitted: set[tuple[str, int, str]] = set()
     sequences: set[int] = set()
@@ -445,7 +449,7 @@ def parse_three_arm_input(  # noqa: C901, PLR0912, PLR0913, PLR0915
             rule = _SlotRule(
                 expected_condition,
                 exclude_mismatch and expected_condition is not None and repeat_id == 0,
-                graded_origin,
+                _PROFILE_ORIGINS[verifier_profile],
             )
             for arm in ARMS:
                 if arm not in values:
@@ -453,6 +457,8 @@ def parse_three_arm_input(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 key = (case_id, repeat_id, arm)
                 slot = _slot(values[arm], rule, expected_retries)
                 issue = "condition_mismatch" if slot.digest != expected else slot.condition_issue
+                if slot.transcribed:
+                    issues[f"{arm}:{TRANSCRIBED_JUDGMENT}"] += 1
                 if key in submitted:
                     issues[f"{arm}:duplicate_slot"] += 1
                     observed[key] = _MISSING
@@ -460,7 +466,6 @@ def parse_three_arm_input(  # noqa: C901, PLR0912, PLR0913, PLR0915
                     usage.pop(key, None)
                     budget_states.pop(key, None)
                     budget_metadata.pop(key, None)
-                    transcribed.discard(key)
                     continue
                 submitted.add(key)
                 for attempt in cast(
@@ -472,21 +477,18 @@ def parse_three_arm_input(  # noqa: C901, PLR0912, PLR0913, PLR0915
                     sequences.add(sequence)
                 if key not in plan:
                     issues[f"{arm}:unplanned_slot"] += 1
-                elif issue is not None:
+                    continue
+                usage[key] = slot.attempts
+                budget_states[key] = slot.budget_state
+                budget_metadata[key] = slot.has_counts
+                if issue is not None:
                     issues[f"{arm}:{issue}"] += 1
                     observed[key] = _MISSING
                 else:
                     observed[key] = slot.outcome
                     actions[key] = slot.action if slot.outcome.value is not None else None
-                    usage[key] = slot.attempts
-                    budget_states[key] = slot.budget_state
-                    budget_metadata[key] = slot.has_counts
-                    if slot.transcribed:
-                        transcribed.add(key)
     for _case_id, _repeat_id, arm in plan - observed.keys():
         issues[f"{arm}:missing_planned_slot"] += 1
-    for _case_id, _repeat_id, arm in transcribed:
-        issues[f"{arm}:{TRANSCRIBED_JUDGMENT}"] += 1
     planned_cases = sorted({case_id for case_id, _, _ in plan}, key=str.encode)
     if not planned_cases or len(planned_cases) > MAX_CASES:
         raise ThreeArmInputError("INVALID_PLANNED_CASES")

@@ -1243,25 +1243,29 @@
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$"
         },
         "cost_usd_total": {
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$"
         },
         "known_duration_ms": {
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$"
         },
         "known_cost_usd": {
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$"
         },
         "missing_duration_attempts": {
           "type": "integer",

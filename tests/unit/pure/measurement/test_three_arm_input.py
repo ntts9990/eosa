@@ -390,7 +390,6 @@ def test_unattached_reservation_count_permits_exactly_one_state(
     [
         (PROFILE, GRADED),
         (COPIED_PROFILE, TRANSCRIBED),
-        (PROFILE + " ", TRANSCRIBED),
     ],
 )
 @pytest.mark.parametrize("exclude", [False, True])
@@ -504,7 +503,7 @@ def test_result_without_a_condition_is_rejected_when_mismatches_are_excluded(
         _parse(data, exclude=True)
 
 
-def test_transcribed_judgments_are_counted_only_for_admitted_values() -> None:
+def test_transcribed_judgments_are_counted_for_every_slot_in_the_file() -> None:
     data = _transcribed_document()
     result = _parse(data, exclude=True, profile=COPIED_PROFILE)
     assert result.controls is not None and result.controls["c01"].value == 0
@@ -516,7 +515,16 @@ def test_transcribed_judgments_are_counted_only_for_admitted_values() -> None:
     assert _parse(excluded, exclude=True, profile=COPIED_PROFILE).slot_issues == {
         **others,
         "control:condition_unreported": 1,
-        f"control:{TRANSCRIBED}": 1,
+        f"control:{TRANSCRIBED}": 2,
+    }
+
+    recorded = deepcopy(data)
+    recorded["cases"][0]["repeats"][1]["control"]["observed_condition"] = "other"
+    recorded["cases"][0]["repeats"][0]["control"]["condition_digest"] = "c" * 64
+    assert _parse(recorded, profile=COPIED_PROFILE).slot_issues == {
+        **others,
+        "control:condition_mismatch": 2,
+        f"control:{TRANSCRIBED}": 2,
     }
 
     duplicate = deepcopy(data)
@@ -527,7 +535,7 @@ def test_transcribed_judgments_are_counted_only_for_admitted_values() -> None:
     assert _parse(duplicate, exclude=True, profile=COPIED_PROFILE).slot_issues == {
         **others,
         "control:duplicate_slot": 1,
-        f"control:{TRANSCRIBED}": 1,
+        f"control:{TRANSCRIBED}": 3,
     }
 
 
@@ -552,7 +560,10 @@ def test_one_graded_origin_outside_the_declared_profile_rejects_the_exchange(
             _parse(document, exclude=True, profile=profile)
 
 
-@pytest.mark.parametrize("profile", ["", None, True, "x" * 129])
+@pytest.mark.parametrize(
+    "profile",
+    ["", None, True, [], "x", "x" * 129, "other_profile_v1", f"{PROFILE}x", COPIED_PROFILE[:-1]],
+)
 def test_invalid_verifier_profile_is_rejected(profile: object) -> None:
     data = cast(dict[str, Any], input_document())
     with pytest.raises(ThreeArmInputError, match="INVALID_VERIFIER_PROFILE"):

@@ -2260,11 +2260,15 @@ Run `eosa statistics-three-arm --input INPUT --declaration DECLARATION --partiti
 
 The command reads local files and makes no model calls. It checks the sealed condition digest, the partition digest, and the full input digest. It reports candidate minus baseline and candidate minus control separately. It does not grant automatic approval. See [the three-arm contract](docs/contract/THREE_ARM_COMPARISON_V1.md) for the input rules and interpretation limits.
 
+Keep the four files exactly as the source wrote them. The command accepts only canonical JSON followed by one line feed.
+
 If you retained the original input digest separately, pass `--expected-input-sha256 HEX`. A matching sidecar alone does not show that the input matches that original digest.
 
-If the declaration includes `budget_cap`, the report checks cumulative attempt duration and cost in each planned slot. The budget result separates reported excess, missing usage, and reported compliance. It does not authenticate actual usage. Without a cap, use the success-rate differences as descriptive statistics. Do not use them as evidence of an equal-budget comparison.
+If the declaration includes `budget_cap`, the report checks cumulative attempt duration and cost in each planned slot. The budget result separates reported excess, missing usage, and reported compliance. It does not authenticate actual usage. It counts the usage of a slot whose condition differs or is absent, although the comparison does not use the outcome of that slot. Without a cap, use the success-rate differences as descriptive statistics. Do not use them as evidence of an equal-budget comparison.
 
 The final comparison `decision` requires a confirm split and a reported budget comparison within the declared cap. It is also withheld when an arm reports judgments with the origin `external_judgment_transcribed`. The `statistical_decision` keeps the interval result visible when the final decision is withheld or exploratory.
+
+Read `slot_issues` even when the decision is `supported`. A condition problem in a repeat after `0` does not withhold the decision.
 
 Use `--view summary` without `--json` to read the decision, difference, reason, missing slot count, and next step of each comparison.
 

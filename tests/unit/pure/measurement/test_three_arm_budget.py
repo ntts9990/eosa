@@ -7,6 +7,7 @@ import pytest
 from eosa_core.canonical import canonical_bytes
 
 from eosa.instrument.evidence.three_arm_budget import (
+    MAX_SAFE_INT,
     BudgetAttempt,
     BudgetCap,
     BudgetError,
@@ -179,7 +180,7 @@ def test_small_exponent_cost_and_zero_remain_distinct_from_missing() -> None:
     )
     candidate = cast(list[dict[str, object]], within["slots"])[1]
     assert candidate["state"] == "reported_within_cap"
-    assert candidate["cost_usd_total"] == "3E-7"
+    assert candidate["cost_usd_total"] == "0.0000003"
     cap_zero = BudgetCap(CAP.scope, CAP_DURATION, 0)
     partial = _assessment(
         cap_zero,
@@ -191,7 +192,7 @@ def test_small_exponent_cost_and_zero_remain_distinct_from_missing() -> None:
     assert candidate["state"] == "reported_over_cap"
     assert candidate["missing_cost_attempts"] == 1
     assert candidate["cost_usd_total"] is None
-    assert candidate["known_cost_usd"] == "1E-7"
+    assert candidate["known_cost_usd"] == "0.0000001"
 
 
 @pytest.mark.parametrize(
@@ -201,11 +202,11 @@ def test_small_exponent_cost_and_zero_remain_distinct_from_missing() -> None:
         (10, (10.5,), "reported_over_cap", "10.5"),
         (1, (0.1, 0.2), "reported_within_cap", "0.3"),
         (0, (0.1, 0.2), "reported_over_cap", "0.3"),
-        (3, (1.1, 1.9), "reported_within_cap", "3.0"),
-        (7, (2.1, 2.2, 2.7), "reported_within_cap", "7.0"),
+        (3, (1.1, 1.9), "reported_within_cap", "3"),
+        (7, (2.1, 2.2, 2.7), "reported_within_cap", "7"),
         (100, (100, 1e-20), "reported_over_cap", "100.00000000000000000001"),
         (2**53 - 1, (2**53 - 1, 1e-15), "reported_over_cap", "9007199254740991.000000000000001"),
-        (0, (0, 5e-324), "reported_over_cap", "5E-324"),
+        (0, (0, 5e-324), "reported_over_cap", "0." + "0" * 323 + "5"),
     ],
 )
 def test_fractional_duration_is_added_and_compared_without_rounding(
@@ -255,3 +256,35 @@ def test_duration_cap_stays_an_integer() -> None:
     cap = BudgetCap(CAP.scope, cast(int, 10.5), 0)
     with pytest.raises(BudgetError, match="INVALID_BUDGET_CAP"):
         _assessment(cap, _slot("baseline", (1, 0)), _slot("candidate", (1, 0)), None)
+
+
+@pytest.mark.parametrize(
+    ("amounts", "expected"),
+    [
+        ((0,), "0"),
+        ((0.0,), "0"),
+        ((0.5,), "0.5"),
+        ((0.25, 0.25), "0.5"),
+        ((0.49, 0.01), "0.5"),
+        ((99.5, 0.5), "100"),
+        ((100,), "100"),
+        ((1e-7,), "0.0000001"),
+        ((1.5e-7, 1.5e-7), "0.0000003"),
+        ((5e-324,), "0." + "0" * 323 + "5"),
+        ((1e15, 0.1), "1000000000000000.1"),
+        ((MAX_SAFE_INT, MAX_SAFE_INT), "18014398509481982"),
+    ],
+)
+def test_totals_have_no_exponent_and_no_trailing_zero(
+    amounts: tuple[float, ...], expected: str
+) -> None:
+    cap = BudgetCap(CAP.scope, MAX_SAFE_INT, MAX_SAFE_INT)
+    result = _assessment(
+        cap,
+        _slot("baseline", (0, 0)),
+        _slot("candidate", *((amount, amount) for amount in amounts)),
+        None,
+    )
+    candidate = cast(list[dict[str, object]], result["slots"])[1]
+    for field in ("duration_ms_total", "known_duration_ms", "cost_usd_total", "known_cost_usd"):
+        assert candidate[field] == expected
