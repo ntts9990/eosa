@@ -10,6 +10,7 @@ import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
+from itertools import compress
 from math import isfinite
 from typing import Any, cast
 
@@ -35,6 +36,7 @@ from eosa.measurement_contract.semantics import (
 
 FILES = ("manifest.json", "export.json", "rows.jsonl", "schema.json", "scope.json")
 RESULT_SCHEMA = "evidence_result.v2"
+USAGE_SCHEMA = "goppi_baseline_usage.v1"
 SOURCE_FORMAT = "goppi.baseline_case_exchange"
 READER_PROFILE = "goppi.baseline-exchange-v2.selected-fields.v1"
 MAX_CASES = 200
@@ -57,9 +59,59 @@ _RUNNERS = {
     "goppi.baseline_discovery_result.v2": {
         "pi_0_84_4": "existing_pi",
         "pi_1_3_0": "existing_pi",
+        "pi_1_8_0": "existing_pi",
         "claude_code_2_1_283_preview": "preview_protocol",
+        "claude_code_2_1_341_native": "native_claude",
     },
 }
+# An exchange with a value that the base schema.json refuses has this schema.json, and no other
+# exchange has it. The exchange contract gate compares this digest with the contract copy.
+EXTENDED_SCHEMA_DIGEST = (
+    "sha256:f251aaaa2bd8ffa01699c2cd211c43dc994d45b6b53ff6f3583c911471363bba"
+)
+COST_KNOWN_STATUSES = ("observed", "partial")
+COST_UNKNOWN = "cost_unknown"  # The three token values are known. Only the cost is unknown.
+USAGE_STATUSES = (*COST_KNOWN_STATUSES, COST_UNKNOWN, "unknown", "not_stored_per_case")
+PI_COST_SOURCE = "pi_reported_runner_usage"
+UNKNOWN_COST_SOURCE = "runner_unknown_cost"
+DECLARED_COST_SOURCES = ("user_declared_token_prices", "provider_reported")
+CASE_COST_SOURCES = (PI_COST_SOURCE, "claude_cli_reported", *DECLARED_COST_SOURCES)
+USAGE_SOURCES = (
+    *CASE_COST_SOURCES,
+    UNKNOWN_COST_SOURCE,
+    "product_result_stores_aggregate_only",
+)
+MIXED_COST_SOURCES = "mixed_cost_sources"
+AGGREGATE_COST_STATUSES = ("known_zero", "reported_estimate", "unknown")
+AGGREGATE_COST_SOURCES = (
+    "deterministic_runner_no_model_cost",
+    "source_result.pi_reported_cost_usd",
+    "source_result.runner_reported_cost_usd",
+    *DECLARED_COST_SOURCES,
+    MIXED_COST_SOURCES,
+)
+TOKEN_FIELDS = (
+    "input_tokens",
+    "output_tokens",
+    "total_tokens",
+    "cache_read_tokens",
+    "cache_write_tokens",
+)
+REQUIRED_TOKEN_FIELDS = TOKEN_FIELDS[:3]
+COST_TOTAL_REASONS = (
+    "COST_UNKNOWN_FOR_CASES",
+    "COST_NOT_STORED_FOR_CASES",
+    "COST_IS_A_LOWER_BOUND",
+    "COST_SOURCES_DIFFER",
+    "ZERO_COST_WITH_TOKENS",
+)
+USAGE_LIMITATIONS = (
+    "SOURCE_CLAIMS_UNVERIFIED",
+    "PROVIDER_BILLING_NOT_VERIFIED",
+    "UNKNOWN_COST_IS_NOT_ZERO",
+    "NO_COST_COMPARISON_BETWEEN_RUNS",
+    "GOPPI_0_0_5_OR_EARLIER_CAN_EXPORT_UNKNOWN_COST_AS_ZERO",
+)
 _CLAIMS = (
     "model_contacted_by_exporter network_contacted_by_exporter "
     "source_project_modified_by_exporter paired_effect_claimed human_approval_claimed "
@@ -86,6 +138,8 @@ class _ValidatedExchange:
     source: dict[str, Any]
     statuses: list[str]
     counts: dict[str, int]
+    usages: list[dict[str, Any]]
+    aggregate_cost: dict[str, Any]
 
 
 class BaselineProjectionError(ValueError):
@@ -305,7 +359,7 @@ def _runner(value: object, result_schema: str, location: str) -> dict[str, Any]:
     return runner
 
 
-def _aggregate_cost(value: object) -> None:
+def _aggregate_cost(value: object) -> dict[str, Any]:
     location = "/export/aggregate_cost"
     cost = _closed(
         value,
@@ -314,7 +368,7 @@ def _aggregate_cost(value: object) -> None:
         location,
     )
     _require(
-        cost["status"] in ("known_zero", "reported_estimate", "unknown"),
+        cost["status"] in AGGREGATE_COST_STATUSES,
         "BASELINE_VALUE_INVALID",
         location,
     )
@@ -322,12 +376,7 @@ def _aggregate_cost(value: object) -> None:
         _nonnegative_number(cost["value"], location)
     _literal(cost["unit"], "USD", location)
     _require(
-        cost["source"]
-        in (
-            "deterministic_runner_no_model_cost",
-            "source_result.pi_reported_cost_usd",
-            "source_result.runner_reported_cost_usd",
-        ),
+        cost["source"] in AGGREGATE_COST_SOURCES,
         "BASELINE_VALUE_INVALID",
         location,
     )
@@ -339,6 +388,7 @@ def _aggregate_cost(value: object) -> None:
         "missing_values_are_zero",
     ):
         _literal(cost[key], False, location)
+    return cost
 
 
 def _usage(value: object) -> None:
@@ -352,26 +402,18 @@ def _usage(value: object) -> None:
     )
     status = usage["status"]
     _require(
-        status in ("observed", "partial", "unknown", "not_stored_per_case"),
+        status in USAGE_STATUSES,
         "BASELINE_VALUE_INVALID",
         location,
     )
-    for key in (
-        "input_tokens", "output_tokens", "total_tokens", "cache_read_tokens", "cache_write_tokens"
-    ):
+    for key in TOKEN_FIELDS:
         if usage[key] is not None:
             _integer(usage[key], location)
     if usage["reported_cost"] is not None:
         _nonnegative_number(usage["reported_cost"], location)
     _literal(usage["cost_unit"], "USD", location)
     _require(
-        usage["source"]
-        in (
-            "pi_reported_runner_usage",
-            "claude_cli_reported",
-            "runner_unknown_cost",
-            "product_result_stores_aggregate_only",
-        ),
+        usage["source"] in USAGE_SOURCES,
         "BASELINE_VALUE_INVALID",
         location,
     )
@@ -380,13 +422,55 @@ def _usage(value: object) -> None:
         "provider_authentication_verified", "provider_billing_verified", "missing_values_are_zero"
     ):
         _literal(usage[key], False, location)
-    measured = status in ("observed", "partial")
-    core = ("input_tokens", "output_tokens", "total_tokens", "reported_cost")
+    cost_known = status in COST_KNOWN_STATUSES
+    tokens_known = cost_known or status == COST_UNKNOWN
     _require(
-        all((usage[key] is not None) == measured for key in core)
+        all((usage[key] is not None) == tokens_known for key in REQUIRED_TOKEN_FIELDS)
+        and (usage["reported_cost"] is not None) == cost_known
         and not (status == "observed" and usage["lower_bound"]),
         "BASELINE_USAGE_STATE_MISMATCH",
         location,
+    )
+    _require(
+        (status != COST_UNKNOWN or usage["source"] == UNKNOWN_COST_SOURCE)
+        and (cost_known or usage["source"] not in DECLARED_COST_SOURCES),
+        "BASELINE_USAGE_STATE_MISMATCH",
+        location,
+    )
+
+
+def _cost_sources(cost: dict[str, Any], usages: list[dict[str, Any]]) -> None:
+    """Refuse a total that hides an unknown cost or adds costs of different sources."""
+    known = {usage["source"] for usage in usages if usage["status"] in COST_KNOWN_STATUSES}
+    claimed = cost["source"]
+    if claimed == MIXED_COST_SOURCES:
+        agrees = len(known) > 1 and cost["status"] == "unknown" and cost["value"] is None
+    elif claimed in DECLARED_COST_SOURCES:
+        agrees = known == {claimed}
+    else:
+        agrees = len(known) <= 1 and known.isdisjoint(DECLARED_COST_SOURCES)
+    incomplete = claimed == MIXED_COST_SOURCES or any(
+        usage["status"] == COST_UNKNOWN for usage in usages
+    )
+    _require(
+        agrees and (cost["lower_bound"] or not incomplete),
+        "BASELINE_COST_SOURCE_MISMATCH",
+        "/export/aggregate_cost",
+    )
+
+
+def _schema_document(
+    documents: BaselineDocuments, cost: dict[str, Any], usages: list[dict[str, Any]]
+) -> None:
+    """Bind the schema.json bytes to the values. The same content then has the same files."""
+    extended = cost["source"] in (*DECLARED_COST_SOURCES, MIXED_COST_SOURCES) or any(
+        usage["status"] == COST_UNKNOWN or usage["source"] in DECLARED_COST_SOURCES
+        for usage in usages
+    )
+    _require(
+        (documents.identities["schema.json"][0] == EXTENDED_SCHEMA_DIGEST) == extended,
+        "BASELINE_SCHEMA_CONTENT_MISMATCH",
+        "/schema",
     )
 
 
@@ -639,7 +723,11 @@ def _validate_exchange(documents: BaselineDocuments) -> _ValidatedExchange:
         },
     }
     _require(counts == exported["counts"], "BASELINE_COUNTS_MISMATCH", "/export/counts")
-    return _ValidatedExchange(scope, ids, verifier, source, statuses, counts)
+    usages = [cast(dict[str, Any], row["usage"]) for row in documents.rows]
+    cost = cast(dict[str, Any], exported["aggregate_cost"])
+    _cost_sources(cost, usages)
+    _schema_document(documents, cost, usages)
+    return _ValidatedExchange(scope, ids, verifier, source, statuses, counts, usages, cost)
 
 
 def project_baseline_result(documents: BaselineDocuments) -> dict[str, object]:
@@ -693,6 +781,68 @@ def project_baseline_result(documents: BaselineDocuments) -> dict[str, object]:
             "INTERNAL_ERROR", "BASELINE_RESULT_INVARIANT_FAILED", "/result"
         ) from None
     return result
+
+
+def _cost_total(cost: dict[str, Any], usages: list[dict[str, Any]]) -> dict[str, object]:
+    """Add the case costs only if each cost is known, complete and from the same source."""
+    known = [usage for usage in usages if usage["status"] in COST_KNOWN_STATUSES]
+    sources = {usage["source"] for usage in known}
+    statuses = {usage["status"] for usage in usages}
+    applies = (
+        not statuses.isdisjoint((COST_UNKNOWN, "unknown")),
+        "not_stored_per_case" in statuses,
+        cost["lower_bound"] or any(usage["lower_bound"] for usage in known),
+        len(sources) > 1,
+        any(
+            usage["source"] == PI_COST_SOURCE
+            and usage["reported_cost"] == 0
+            and usage["total_tokens"] > 0
+            for usage in known
+        ),
+    )
+    reasons = list(compress(COST_TOTAL_REASONS, applies))
+    if reasons:
+        return {"status": "withheld", "value_usd": None, "source": None, "reasons": reasons}
+    total = sum(usage["reported_cost"] for usage in known)
+    _nonnegative_number(total, "/rows/usage")
+    return {"status": "available", "value_usd": total, "source": sources.pop(), "reasons": []}
+
+
+def project_baseline_usage(documents: BaselineDocuments) -> dict[str, object]:
+    """Show the tokens and the cost of each case as producer claims. Unknown stays unknown."""
+    validated = _validate_exchange(documents)
+    usages, cost = validated.usages, validated.aggregate_cost
+    statuses = [usage["status"] for usage in usages]
+    return {
+        "schema": USAGE_SCHEMA,
+        "view": "usage",
+        "source": {
+            "format": SOURCE_FORMAT,
+            "manifest_raw_hash": documents.identities["manifest.json"][0],
+            "runner_profile": validated.source["runner"]["profile"],
+        },
+        "planned_count": len(validated.ids),
+        "usage_counts": {status: statuses.count(status) for status in USAGE_STATUSES},
+        "cases": [
+            {
+                "index": index,
+                "status": usage["status"],
+                **{field: usage[field] for field in TOKEN_FIELDS},
+                "cost_usd": usage["reported_cost"],
+                "source": usage["source"],
+                "lower_bound": usage["lower_bound"],
+            }
+            for index, usage in enumerate(usages)
+        ],
+        "cost_total": _cost_total(cost, usages),
+        "producer_cost_total": {
+            "status": cost["status"],
+            "value_usd": cost["value"],
+            "source": cost["source"],
+            "lower_bound": cost["lower_bound"],
+        },
+        "limitations": list(USAGE_LIMITATIONS),
+    }
 
 
 def project_baseline_bundle(documents: BaselineDocuments, *, direction: str) -> dict[str, object]:

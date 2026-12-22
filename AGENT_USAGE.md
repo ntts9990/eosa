@@ -1730,6 +1730,33 @@ whether installation succeeded.
 The `capabilities --json` profiles name that family
 `goppi-paired-trajectory-execution-v2` (and its `|outcome-actions` view).
 
+`producer_declarations.runner` also shows the declared thinking level of a Pi run.
+`thinking_level_source` says where the level comes from:
+
+| `thinking_level_source` | `thinking_level` | Meaning |
+| --- | --- | --- |
+| `plan` | text | The plan has this level. |
+| `runner_default` | `max` | The plan has no level, and Goppi used its default. |
+| `not_sent` | `null` | Goppi put no thinking level in the request. |
+
+`not_sent` does not mean that the model did no reasoning. A Pi extension of the harness
+can put a level in the request itself, and Goppi does not know that value. The model can
+also reason by default. The review then adds the interpretation limit
+`thinking_level_not_sent_by_goppi_model_reasoning_unknown`. One declaration applies to
+the two arms. It shows that the arms had the same Goppi setting, and nothing about an
+extension in one arm.
+
+Goppi 0.0.5 or earlier did not send a level to an `openai_compatible` provider, but its
+export still declares one. eosa accepts such an export and adds the limit
+`declared_thinking_level_not_sent_by_goppi_0_0_5_or_earlier`. Do not use that level as
+the level of the run. eosa finds these exports by the provider and the `export_build`
+version. The export gives that version itself, and eosa does not verify it.
+
+An export with `not_sent` has the extended `paired/schema.json`, and no other export has
+it. eosa refuses the other combinations with `TRAJECTORY_SCHEMA_CONTENT_MISMATCH`. It
+also refuses a level together with `not_sent`, and `null` with another source. eosa 0.0.5
+or earlier refuses each export with `not_sent`.
+
 Use the complete outer directory containing `paired/` and `trajectory/`; a bare
 paired export is not evidence of zero tool calls. Goppi must already be installed
 with offline trajectory verification support. eosa does not install it or
@@ -1901,9 +1928,10 @@ The current v2 baseline result identifies its
 applied eosa reader, keeps the Goppi software version unknown and sets
 `declaration_source:null`: the original scope file is not a separate neutral
 metric-meaning pack. The exchange wire version v2 is not a software version.
-Current Goppi baseline result v2 may declare the `pi_1_3_0` runner with
-`support_scope: existing_pi`; this checkout accepts that pair without treating
-it as provider authentication or billing proof. Historical result v1 and
+Current Goppi baseline result v2 may declare the `pi_1_3_0` or `pi_1_8_0` runner
+with `support_scope: existing_pi`, or the `claude_code_2_1_341_native` runner with
+`support_scope: native_claude`; this checkout accepts those pairs without treating
+them as provider authentication or billing proof. Historical result v1 and
 result v2 have distinct runner sets, so an unknown or mismatched profile is
 still refused rather than retried under a different reader.
 
@@ -1926,16 +1954,68 @@ producer authentication. No statistical direction or policy is inferred, and
 this result is not a `read.v2`, acceptance decision, or gate input. It does not
 accept goppi's separate operator-answer exchange.
 
+### See the tokens and the cost of each case
+
+```sh
+eosa audit-baseline --exchange /path/to/agent-exchange --view usage --json
+```
+
+The `usage` view returns `goppi_baseline_usage.v1`. It shows the values of the exchange
+as producer claims. It has no case IDs. `cases[].index` is the same 0-based position as
+in the default result. Each case has one of these states:
+
+| `status` | Tokens | Cost |
+| --- | --- | --- |
+| `observed` | known | known |
+| `partial` | known, but a lower bound | known, but a lower bound |
+| `cost_unknown` | known | unknown |
+| `unknown` | unknown | unknown |
+| `not_stored_per_case` | not in the exchange | not in the exchange |
+
+An unknown cost is `null`. It is never 0. Each cost keeps its `source`, for example
+`pi_reported_runner_usage`, `user_declared_token_prices` or `provider_reported`.
+
+`cost_total` is the sum that eosa makes. eosa adds the costs only if each cost is known,
+complete and from the same source. If not, `cost_total.status` is `withheld`, the value is
+`null`, and `reasons` lists the causes:
+
+| Reason | Cause |
+| --- | --- |
+| `COST_UNKNOWN_FOR_CASES` | One or more cases have an unknown cost. |
+| `COST_NOT_STORED_FOR_CASES` | The exchange has no cost for one or more cases. |
+| `COST_IS_A_LOWER_BOUND` | The producer marks a cost or the total as a lower bound. |
+| `COST_SOURCES_DIFFER` | The costs come from different sources. |
+| `ZERO_COST_WITH_TOKENS` | Pi reported a cost of 0 for a case that used tokens. |
+
+`producer_cost_total` shows the total that Goppi wrote. It is a claim, and it can be a
+total that eosa withholds. eosa compares no cost between two runs. Do not compare them
+yourself if a total is withheld or if the two sources differ.
+
+Limitation: Goppi 0.0.5 or earlier can write an unknown cost of an `openai_compatible`
+run as 0. The exchange has no Goppi version and no provider, so eosa cannot find these
+files with certainty. `ZERO_COST_WITH_TOKENS` marks each file that can have this problem.
+A provider without a price gives the same reason.
+
+An exchange with `cost_unknown`, or with one of the sources
+`user_declared_token_prices`, `provider_reported` and `mixed_cost_sources`, has the
+extended `schema.json`. No other exchange has it. eosa refuses the other combinations with
+`BASELINE_SCHEMA_CONTENT_MISMATCH`. It refuses a total that hides an unknown cost or mixed
+sources with `BASELINE_COST_SOURCE_MISMATCH`. eosa 0.0.5 or earlier refuses each exchange
+with these values.
+
+### Use the Python interface
+
 Python callers can use the same bounded read-once path:
 
 ```python
 from pathlib import Path
-from eosa.instrument.ingest.goppi_baseline import audit_baseline_exchange
+from eosa.instrument.ingest.goppi_baseline import audit_baseline_exchange, audit_baseline_usage
 
 result = audit_baseline_exchange(Path("/path/to/agent-exchange"))
+usage = audit_baseline_usage(Path("/path/to/agent-exchange"))
 ```
 
-It returns the same validated result object. Invalid source input raises a
+Each function returns the same validated object as the command. Invalid source input raises a
 finite `CaptureError` or `BaselineProjectionError`; the CLI projects those
 into one `evidence_error.v2` on stderr with exit 2 and no partial stdout.
 Use `eosa capabilities --json` to confirm that the installed executable

@@ -33,6 +33,7 @@ class SyntheticBaselineExchange:
     export: dict[str, Any]
     scope: dict[str, Any]
     rows: list[dict[str, Any]]
+    schema: bytes = b'{"synthetic_schema":"not_executed"}\n'
 
     def files(self) -> dict[str, bytes]:
         """Rebind scope and byte identities after deliberate fixture mutations."""
@@ -42,7 +43,7 @@ class SyntheticBaselineExchange:
         result = {
             "export.json": canonical_bytes(self.export) + b"\n",
             "rows.jsonl": b"".join(canonical_bytes(row) + b"\n" for row in self.rows),
-            "schema.json": b'{"synthetic_schema":"not_executed"}\n',
+            "schema.json": self.schema,
             "scope.json": canonical_bytes(self.scope) + b"\n",
         }
         self.manifest["files"] = [

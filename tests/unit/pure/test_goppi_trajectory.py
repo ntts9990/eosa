@@ -16,11 +16,14 @@ from eosa.instrument.evidence import goppi_trajectory as goppi_trajectory_module
 from eosa.instrument.evidence.goppi_identity import length_prefixed_digest
 from eosa.instrument.evidence.goppi_trajectory import (
     AVAILABILITIES,
+    DECLARED_LEVEL_NOT_SENT_LIMIT,
+    EXTENDED_PAIRED_SCHEMA_DIGEST,
     MAX_ROWS,
     MAX_SPANS_PER_UNIT,
     MAX_UNITS,
     MEMBERS,
     RESULT_SCHEMA_V4,
+    THINKING_LEVEL_NOT_SENT_LIMIT,
     V2_COMPARABILITY_INVARIANT_FIELDS,
     TrajectoryError,
     analyze_goppi_trajectory,
@@ -1516,7 +1519,7 @@ def _with_neutral_runner(
     *,
     provider: str = "example-provider",
     model: str = "example-model-1",
-    thinking_level: str = "max",
+    thinking_level: str | None = "max",
     thinking_level_source: str = "runner_default",
 ) -> Documents:
     execution, rows, trajectory, identities = v2_documents
@@ -1574,6 +1577,62 @@ def test_execution_v2_accepts_neutral_provider_and_model_declarations(
     assert "cycle_status_stage_verdicts_and_runner_are_producer_claims" in (
         report["interpretation_limits"]
     )
+
+
+def _with_schema(documents: Documents, digest: str) -> Documents:
+    execution, rows, trajectory, identities = documents
+    size = identities["paired/schema.json"][1]
+    return execution, rows, trajectory, {**identities, "paired/schema.json": (digest, size)}
+
+
+def test_execution_v2_shows_an_unsent_thinking_level_as_not_sent(v2_documents: Documents) -> None:
+    documents = _with_neutral_runner(
+        v2_documents,
+        provider="openai_compatible",
+        thinking_level=None,
+        thinking_level_source="not_sent",
+    )
+    with pytest.raises(TrajectoryError, match="TRAJECTORY_SCHEMA_CONTENT_MISMATCH"):
+        analyze(documents)
+    documents = _with_schema(documents, EXTENDED_PAIRED_SCHEMA_DIGEST)
+    report = analyze(documents)
+    runner = report["producer_declarations"]["runner"]
+    assert (runner["thinking_level"], runner["thinking_level_source"]) == (None, "not_sent")
+    # Goppi sent no level. That does not show that the model did no reasoning.
+    assert report["interpretation_limits"][-1] == THINKING_LEVEL_NOT_SENT_LIMIT
+    assert DECLARED_LEVEL_NOT_SENT_LIMIT not in report["interpretation_limits"]
+    documents[0]["source"]["runner_declaration"]["thinking_level"] = "max"
+    with pytest.raises(TrajectoryError, match="TRAJECTORY_BINDING_MISMATCH"):
+        analyze(documents)
+
+
+def test_execution_v2_refuses_the_extended_schema_with_a_sent_level(
+    v2_documents: Documents,
+) -> None:
+    documents = _with_schema(_with_neutral_runner(v2_documents), EXTENDED_PAIRED_SCHEMA_DIGEST)
+    with pytest.raises(TrajectoryError, match="TRAJECTORY_SCHEMA_CONTENT_MISMATCH"):
+        analyze(documents)
+
+
+@pytest.mark.parametrize(
+    ("provider", "version", "warns"),
+    [
+        ("openai_compatible", "0.0.5", True),
+        ("openai_compatible", "0.0.4-rc.1", True),
+        ("openai_compatible", "0.0.6", False),
+        ("openai_compatible", "0.1.0", False),
+        ("example-provider", "0.0.5", False),
+    ],
+)
+def test_execution_v2_warns_about_a_level_that_an_old_goppi_did_not_send(
+    v2_documents: Documents, provider: str, version: str, warns: bool
+) -> None:
+    documents = _with_neutral_runner(v2_documents, provider=provider)
+    documents[0]["export_build"]["package_version"] = version
+    limits = analyze(documents)["interpretation_limits"]
+    assert (limits[-1] == DECLARED_LEVEL_NOT_SENT_LIMIT) is warns
+    assert (DECLARED_LEVEL_NOT_SENT_LIMIT in limits) is warns
+    assert THINKING_LEVEL_NOT_SENT_LIMIT not in limits
 
 
 @pytest.mark.parametrize("fault", ["model_mismatch", "runner_default_thinking_mismatch"])

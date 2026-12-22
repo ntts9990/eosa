@@ -2073,11 +2073,11 @@ def test_inspect_result_output_limit_is_a_stdio_tool_error_without_partial_resul
 def test_goppi_baseline_output_limit_is_a_stdio_tool_error_without_partial_result() -> None:
     script = (
         "from eosa.cli import audit_baseline\n"
-        "from eosa.cli.evidence import run_cli as original_run_cli\n"
-        "def bounded(command, argv, configure, produce, result_schema):\n"
-        "    return original_run_cli(command, argv, configure, produce, result_schema, "
-        "output_max_bytes=1)\n"
-        "audit_baseline.run_cli = bounded\n"
+        "from eosa.cli.evidence import ReportOutput as OriginalReportOutput\n"
+        "def bounded_report(*args, **kwargs):\n"
+        "    kwargs['max_bytes'] = 1\n"
+        "    return OriginalReportOutput(*args, **kwargs)\n"
+        "audit_baseline.ReportOutput = bounded_report\n"
         "from eosa.agent_surface.server import main\n"
         "raise SystemExit(main())\n"
     )

@@ -22,6 +22,7 @@ from eosa.instrument.evidence.goppi_trajectory import (
     CYCLE_LIMITS,
     CYCLE_STATUSES,
     CYCLE_TASK_EVIDENCE,
+    DECLARED_LEVEL_NOT_SENT_LIMIT,
     DIGEST_ONLY_VERDICT_LIMIT,
     INTERPRETATION_LIMITS,
     MAX_ROWS,
@@ -42,12 +43,18 @@ from eosa.instrument.evidence.goppi_trajectory import (
     RESULT_SCHEMA_V4,
     REVIEW_POLICY,
     REVIEW_POLICY_V2,
+    SENT_THINKING_LEVEL_SOURCES,
     STAGE_VERDICT_STATES,
     STAGES,
     STOP_REASON_LIMIT,
     SUPPORTED_CAPTURE_PROFILES,
     TASK_EVIDENCE,
+    THINKING_LEVEL_LIMITS,
+    THINKING_LEVEL_NOT_SENT,
+    THINKING_LEVEL_NOT_SENT_LIMIT,
+    THINKING_LEVEL_SOURCES,
     UNAVAILABLE_REASONS,
+    UNSENT_LEVEL_PROVIDER,
     V2_COMPARABILITY_INTERVENTION_FIELD,
     V2_COMPARABILITY_INTERVENTION_STATES,
     V2_COMPARABILITY_INVARIANT_FIELDS,
@@ -230,7 +237,7 @@ def _cycle_bindings() -> list[JSON]:
     return bindings
 
 
-def _add_cycle_disclosures(result: JSON) -> JSON:
+def _add_cycle_disclosures(result: JSON, *, version: int) -> JSON:
     properties = result["properties"]
     disclosed: JSON = {}
     for name, value in properties.items():
@@ -267,7 +274,8 @@ def _add_cycle_disclosures(result: JSON) -> JSON:
             )
     disclosed["interpretation_limits"] = enum_values(
         [
-            [*CURRENT_INTERPRETATION_LIMITS, *itertools.compress(CYCLE_LIMITS, flags)]
+            [*CURRENT_INTERPRETATION_LIMITS, *itertools.compress(CYCLE_LIMITS, flags), *added]
+            for added in ((), *((limit,) for limit in THINKING_LEVEL_LIMITS if version == V4))
             for flags in itertools.product((False, True), repeat=len(CYCLE_LIMITS))
         ]
     )
@@ -426,7 +434,7 @@ def _add_v4_producer_declarations(definitions: dict[str, JSON], digest: JSON) ->
                     "provider": nullable(text(128)),
                     "model": nullable(text(128)),
                     "thinking_level": nullable(text(128)),
-                    "thinking_level_source": nullable(enum(("plan", "runner_default"))),
+                    "thinking_level_source": nullable(enum(THINKING_LEVEL_SOURCES)),
                 }
             ),
             "split": object_schema(
@@ -498,9 +506,13 @@ def _add_v4_producer_declarations(definitions: dict[str, JSON], digest: JSON) ->
                 "properties": {
                     "provider": text(128),
                     "model": text(128),
-                    "thinking_level": text(128),
-                    "thinking_level_source": enum(("plan", "runner_default")),
-                }
+                    "thinking_level_source": enum(THINKING_LEVEL_SOURCES),
+                },
+                "if": {
+                    "properties": {"thinking_level_source": const(THINKING_LEVEL_NOT_SENT)}
+                },
+                "then": {"properties": {"thinking_level": const(None)}},
+                "else": {"properties": {"thinking_level": text(128)}},
             },
         },
         {
@@ -527,6 +539,33 @@ def _add_v4_producer_declarations(definitions: dict[str, JSON], digest: JSON) ->
         }
     ]
     definitions["producer_declarations"] = declarations
+
+
+def _runner_declared(**properties: JSON) -> JSON:
+    runner: JSON = {"properties": {"runner": {"properties": properties}}}
+    return {"properties": {"producer_declarations": runner}}
+
+
+def _thinking_level_bindings() -> list[JSON]:
+    """Bind each thinking level limit to the runner declaration.
+
+    A saved v4 report can lack the 0.0.5 limit, so its absence stays valid.
+    """
+    not_sent = _runner_declared(thinking_level_source=const(THINKING_LEVEL_NOT_SENT))
+    not_sent_limit, declared_limit = (
+        {"properties": {"interpretation_limits": {"contains": const(limit)}}}
+        for limit in (THINKING_LEVEL_NOT_SENT_LIMIT, DECLARED_LEVEL_NOT_SENT_LIMIT)
+    )
+    return [
+        {"if": not_sent, "then": not_sent_limit, "else": {"not": not_sent_limit}},
+        {
+            "if": declared_limit,
+            "then": _runner_declared(
+                provider=const(UNSENT_LEVEL_PROVIDER),
+                thinking_level_source=enum(SENT_THINKING_LEVEL_SOURCES),
+            ),
+        },
+    ]
 
 
 def build(*, outcome_actions: bool = False, version: int = 1) -> JSON:
@@ -885,7 +924,7 @@ def build(*, outcome_actions: bool = False, version: int = 1) -> JSON:
         }
     )
     if version in (V3, V4):
-        result = _add_cycle_disclosures(result)
+        result = _add_cycle_disclosures(result, version=version)
     if version == V4:
         _add_v4_producer_declarations(definitions, digest)
         result["properties"]["producer_declarations"] = reference("producer_declarations")
@@ -938,6 +977,7 @@ def build(*, outcome_actions: bool = False, version: int = 1) -> JSON:
                 }
                 for profile in CAPTURE_PROFILE_BY_RUNNER
             ],
+            *_thinking_level_bindings(),
         ]
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",

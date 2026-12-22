@@ -16,7 +16,7 @@ from _baseline_exchange import (
 
 from eosa.cli.main import main
 from eosa.instrument.evidence.goppi_baseline import BaselineProjectionError
-from eosa.instrument.ingest.goppi_baseline import audit_baseline_exchange
+from eosa.instrument.ingest.goppi_baseline import audit_baseline_exchange, audit_baseline_usage
 from eosa.instrument.ingest.local_capture import CapturedBytes, CaptureError, RootReader
 from eosa.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
 
@@ -120,6 +120,26 @@ def test_accepted_pi13_v2_exchange_audits_through_cli(
     assert report["processing"]["state"] == "analyzed"
     assert report["source"]["producer_version_state"] == "unknown"
     assert report["verification"] == []
+
+
+def test_usage_view_shows_tokens_and_costs_without_private_source(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    exchange = build_pi13_v2_exchange()
+    exchange.rows[0]["outcome"]["reason"] = PRIVATE
+    _write(tmp_path, exchange.files())
+    assert main([*_args(tmp_path), "--view", "usage"]) == 0
+    streams = capsys.readouterr()
+    assert streams.err == ""
+    assert PRIVATE not in streams.out
+    assert str(tmp_path) not in streams.out
+    usage = json.loads(streams.out)
+    assert usage == audit_baseline_usage(tmp_path)
+    assert usage["schema"] == "goppi_baseline_usage.v1"
+    assert usage["cases"][0]["total_tokens"] == exchange.rows[0]["usage"]["total_tokens"]
+    # The producer total is 0, but one case has tokens and two cases have no stored cost.
+    assert usage["producer_cost_total"]["value_usd"] == 0
+    assert usage["cost_total"]["status"] == "withheld"
 
 
 def test_capture_once_per_member(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -229,7 +249,13 @@ def test_usage_refuses_before_capture_and_command_is_discoverable(
             "required_inputs": ["exchange"],
             "input_schemas": [],
             "output_schemas": ["evidence_result.v2"],
-        }
+        },
+        {
+            "name": "goppi-baseline-exchange-v2|usage",
+            "required_inputs": ["exchange", "view"],
+            "input_schemas": [],
+            "output_schemas": ["goppi_baseline_usage.v1"],
+        },
     ]
 
 
