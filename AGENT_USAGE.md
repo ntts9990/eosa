@@ -61,9 +61,8 @@ the commands with the paths of the user.
   A stage in which the change was worse can have `screened`. The last stage of a run in which goppi observed an
   improvement can have `indeterminate`.
 - In `cycle`, the `status` `stopped` is usual. goppi gives it to each finished run that is not `confirmed`. It
-  does not tell you if a problem ended the run. Read `stages` and `comparisons` for that. If
-  `interpretation_limits` has `stopped_cycle_stop_reason_not_exported`, the export does not say why the run
-  stopped.
+  does not tell you if a problem ended the run. Read `stages` and `comparisons` for that. If no stage has a
+  `reason_code` or a `not_run_reason`, the export does not say why the run stopped.
 - In `comparisons`, read `outcome` of `baseline` and of `candidate`. The `scored_value` `true` is a pass, and
   `false` is a failure. If the `status` is `missing`, this version has no result for the case. This is not a pass
   and not a failure. The comparison is then not complete, also if each stage is `evaluated`. Compare the two
@@ -75,20 +74,22 @@ the commands with the paths of the user.
   in `candidate` is `false`, the entry is a repeat. The same case can also be in more than one stage.
   `unique_source_case_ids` in `populations` gives the number of cases.
 - If the `state` in `comparability` of a pair is not `comparable`, `reasons` gives the fields that are different in
-  the two versions, or that the export does not have. Tell the user.
+  the two versions, or that the export does not have. Tell the user. A pair with a `missing` result or an
+  `endpoint_failure` is never `comparable`, because one result has no value from the grader.
 - A stage with the `execution_status` `closed` has no results in the export, so the comparison is not complete.
   Do not give a conclusion about the change, also if the `classification` of this stage is `rejected`. If an
   earlier stage is `evaluated`, give its outcomes, and say that they are only from the part that ran. If cases
   went from pass to fail in that part, say that first. `reason_code` gives the cause. `budget_stop` means that the
   run reached its cost limit or its limit of runs. For such a run, `goppi gate` also gives `rejected`, because of
   the limit. `partial_stage` means that something else stopped the run, for example a provider that was not
-  available. `not_run` means that the run ended before this stage. `not_run_reason` gives the cause.
+  available. The `execution_status` `not_run` means that the run ended before this stage. `not_run_reason` gives
+  the cause.
 - A JSON file with `"schema": "checklist_table.v1"` or `"schema": "statistics_cost_time_input.v1"` has its own
   command in eosa 0.0.6 and later. `eosa capabilities --json` does not list it. See
   [Checklist, known-label, cost, and report commands](#checklist-known-label-cost-and-report-commands).
 - If no row agrees with the file, tell the user. Do not change the file to make it agree.
 - For `--exchange`, use a path without symbolic links. If not, `eosa` stops with `CAPTURE_ROOT_SYMLINK_REJECTED`.
-  On macOS, `/tmp` is a symbolic link. `pwd -P` gives the real path of the current directory.
+  On macOS, `/tmp` is a symbolic link. To get the real path of an export, run `(cd goppi-export && pwd -P)`.
 
 **Read the result.** Exit code 0 means that `eosa` made a report. It is not an approval, and it does not
 mean that the evaluation passed. Exit code 2 means that there is no report. Read `code` and `reason` on stderr.
@@ -2329,20 +2330,22 @@ acceptance or a confirmed result:
   trajectory case contexts, with its paired-row count and the rows that declare
   none.
 - Each stage has a `verdict_state`. A closed stage reports the producer's
-  `classification` and `reason_code`. An evaluated stage exports only a
-  `decision_digest`, so its verdict is `digest_only`, not a pass.
+  `classification` and `reason_code`. An evaluated stage of a v1 export has only a
+  `decision_digest`. In a v2 export it also has a `classification`, for example
+  `screened`. In both exports its verdict is `digest_only`, not a pass.
 
 When a stopped cycle's export lacks a stage, the result appends
 `stopped_cycle_absent_stages_may_be_unrecorded` and an
 `obtain_stopped_cycle_stage_record` task scoped to that cycle and stage. The
-export cannot show whether such a stage was planned. Only a closed stage exports
-a reason, so a stopped cycle without one also gets
-`stopped_cycle_stop_reason_not_exported`. Evaluated stages add
-`evaluated_stage_verdicts_are_digest_only` and an `obtain_evaluated_stage_verdict`
-task. These cycle-level tasks do not depend on comparisons: an export with no
-comparable pairs, or with improved outcomes in its recorded stages, can still
-need them. Report them with the comparisons, and do not describe a stopped cycle
-as a completed improvement.
+export cannot show whether such a stage was planned. Only a closed stage has a
+`reason_code`, so a stopped cycle without a closed stage also gets
+`stopped_cycle_stop_reason_not_exported`. In a v2 export, the `not_run_reason`
+of a later stage can still give the cause, for example `earlier_stage_rejected`.
+Evaluated stages add `evaluated_stage_verdicts_are_digest_only` and an
+`obtain_evaluated_stage_verdict` task. These cycle-level tasks do not depend on
+comparisons: an export with no comparable pairs, or with improved outcomes in
+its recorded stages, can still need them. Report them with the comparisons, and
+do not describe a stopped cycle as a completed improvement.
 
 Compare within the complete case/stage/repeat key;
 stages can reuse run IDs and cases. Paired rows, repeated observations and tool
