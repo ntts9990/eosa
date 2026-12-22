@@ -7,20 +7,26 @@ of them enforces therefore fails here.
 Two kinds of value are not listed. Rules that compare fields, positions, or files belong
 to the reader alone. A whole number written as `1.0` cannot reach either check, because
 canonical JSON writes it as `1`.
+
+The range vectors at the end are the list that the producer and both verifiers share.
+The complete command reads each one from files.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from copy import deepcopy
 from functools import cache
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from _repo_paths import repo_root
+from eosa_core.canonical import canonical_bytes
 
+from eosa.cli.statistics_three_arm import main
 from eosa.instrument.evidence.common_paired import ENDPOINT_REASONS, MISSING_REASONS
 from eosa.instrument.evidence.three_arm_budget import MAX_SAFE_INT
 from eosa.instrument.evidence.three_arm_input import (
@@ -37,7 +43,11 @@ from eosa.instrument.evidence.three_arm_result import (
 from eosa.instrument.ingest.schema import packaged_validator
 
 Exchange = dict[str, Any]
-SAMPLE = repo_root(Path(__file__).resolve()) / "fixtures/conformance/three-arm-missing-condition-v1"
+CONFORMANCE = repo_root(Path(__file__).resolve()) / "fixtures/conformance"
+SAMPLE = CONFORMANCE / "three-arm-missing-condition-v1"
+VECTOR_BYTES = (CONFORMANCE / "three-arm-range-vectors-v1/range-vectors.json").read_bytes()
+VECTORS: dict[str, Any] = json.loads(VECTOR_BYTES)
+VECTORS_SHA256 = "095eca5ab32899e3ffc0ada3b1fec94e10d2a14d2e335a3e7cd97ea3558eca91"
 SCHEMAS = {
     "input": "goppi_eosa.paired_binary_common_input.v2",
     "declaration": "goppi_eosa.paired_binary_common_declaration.v2",
@@ -72,6 +82,9 @@ NOT_AMOUNT: Values = (
 FLAG: tuple[Values, Values] = (True, False), (0, 1, "true", None, ABSENT)
 NO_DRAW: list[list[int]] = [[]]
 LABEL_LENGTH = 40
+REJECTED = 2
+TOKEN_MARK = "value-token"
+TOKEN_PLACE = f'"{TOKEN_MARK}"'.encode()
 
 DECLARATION: tuple[Field, ...] = (
     ("schema", (), ("x", None, ABSENT)),
@@ -224,14 +237,27 @@ def _cap(exchange: Exchange) -> None:
         )
 
 
-def _put(document: Any, path: str, value: object) -> None:
-    *parents, last = path.split(".")
-    for part in parents:
-        document = document[int(part) if part.isdigit() else part]
-    if value is ABSENT:
-        document.pop(last, None)
+def _places(document: Any, parts: Sequence[str]) -> Iterator[tuple[Any, Any]]:
+    """Find each container and key that a path names. A star names every item or arm."""
+    head, *rest = parts
+    if type(document) is list:
+        size = len(cast(list[object], document))
+        keys: Sequence[Any] = range(size) if head == "*" else [int(head)]
     else:
-        document[last] = deepcopy(value)
+        keys = [arm for arm in ARMS if arm in document] if head == "*" else [head]
+    for key in keys:
+        if rest:
+            yield from _places(document[key], rest)
+        else:
+            yield document, key
+
+
+def _put(document: Any, path: str, value: object) -> None:
+    for container, key in list(_places(document, path.split("."))):
+        if value is ABSENT:
+            container.pop(key, None)
+        else:
+            container[key] = deepcopy(value)
 
 
 def _restate(exchange: Exchange, path: str, value: object) -> None:
@@ -413,3 +439,129 @@ def test_result_schema_and_verifier_share_the_amount_limit(place: str, field: st
     assert not validator.is_valid(report)
     with pytest.raises(ResultConsistencyError, match="INVALID_BUDGET_REPORT"):
         validate_three_arm_result(report)
+
+
+def _vector_base(name: str) -> Exchange:
+    """Build one base exchange with the properties that the vector file states."""
+    exchange = _exchange()
+    _cap(exchange)
+    for slot in _slots(exchange):
+        slot["attempts"][0].update(duration_ms=10, cost_usd=0.01)
+    if name == "two_arm":
+        _without_control(exchange)
+    for base in dict.fromkeys(("three_arm", name)):
+        for path, value in VECTORS["bases"][base]["declaration"].items():
+            _put(exchange["declaration"], path, value)
+    if name == "no_condition_rule":
+        for slot in _slots(exchange):
+            slot["observed_condition"] = None
+    return exchange
+
+
+def _text(value: dict[str, Any]) -> str:
+    codes = value["repeat"] * value["count"] if "repeat" in value else value["code_points"]
+    return "".join(chr(int(code, 16)) for code in codes)
+
+
+def _write(directory: Path, exchange: Exchange, token: bytes = b"") -> list[str]:
+    """Write the exchange with consistent digests and one literal token for the value."""
+
+    def encode(document: object) -> bytes:
+        return canonical_bytes(document).replace(TOKEN_PLACE, token) + b"\n"
+
+    files = {"partition": (SAMPLE / "partition.json").read_bytes()}
+    files["declaration"] = encode(exchange["declaration"])
+    digest = hashlib.sha256(files["declaration"]).hexdigest()
+    for holder in (exchange["input"], *_slots(exchange)):
+        holder["condition_digest"] = digest
+    files["input"] = encode(exchange["input"])
+    exchange["sidecar"]["input_identity"] = hashlib.sha256(files["input"]).hexdigest()
+    files["sidecar"] = encode(exchange["sidecar"])
+    args = ["--json"]
+    for name, raw in files.items():
+        path = directory / f"{name}.json"
+        path.write_bytes(raw)
+        args.extend((f"--{name}", str(path)))
+    return args
+
+
+def _vector_rows() -> Iterator[Any]:
+    for field in VECTORS["fields"]:
+        for vector in field["vectors"]:
+            label = f"{field['id']}:{vector['name']}"
+            value = vector["value"]
+            if "json" in value:
+                token = value["json"]
+            elif "absent" in value:
+                token = None
+            else:
+                token = json.dumps(_text(value), ensure_ascii=False)
+            yield pytest.param(field, vector, token, id=label)
+    for place in VECTORS["string_rule"]["locations"]:
+        for vector in VECTORS["string_rule"]["vectors"]:
+            token = json.dumps(place["prefix"] + _text(vector["value"]), ensure_ascii=False)
+            if place.get("as_single_item_array"):
+                token = f"[{token}]"
+            yield pytest.param(place, vector, token, id=f"{place['pointer']}:{vector['name']}")
+
+
+def test_range_vectors_keep_the_shared_bytes() -> None:
+    assert hashlib.sha256(VECTOR_BYTES).hexdigest() == VECTORS_SHA256
+
+
+@pytest.mark.parametrize("name", list(VECTORS["bases"]))
+def test_command_accepts_each_range_vector_base(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], name: str
+) -> None:
+    assert main(_write(tmp_path, _vector_base(name))) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["slot_issues"] == {}
+    states = {slot["state"] for slot in report["budget"]["slots"]}
+    assert states == {"reported_within_cap"}
+
+
+@pytest.mark.parametrize(("place", "vector", "token"), list(_vector_rows()))
+def test_command_gives_the_decided_answer_for_each_range_vector(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    place: dict[str, Any],
+    vector: dict[str, Any],
+    token: str | None,
+) -> None:
+    exchange = _vector_base(vector["base"])
+    name = place["file"].removesuffix(".json")
+    marker = ABSENT if token is None else TOKEN_MARK
+    _put(exchange[name], place["pointer"].strip("/").replace("/", "."), marker)
+    for extra in vector.get("also_set", []):
+        document = exchange[extra["file"].removesuffix(".json")]
+        _put(document, extra["pointer"].strip("/").replace("/", "."), _text(extra["value"]))
+    # A lone surrogate has no UTF-8 form, so this error handler writes its `\u` escape.
+    raw = (token or "").encode("utf-8", "backslashreplace")
+    status = main(_write(tmp_path, exchange, raw))
+    captured = capsys.readouterr()
+    if vector["expect"] == "accept":
+        assert (status, captured.err) == (0, "")
+    else:
+        assert (status, captured.out) == (REJECTED, "")
+        assert json.loads(captured.err)["location"] == f"/{name}"
+
+
+@pytest.mark.parametrize(
+    ("name", "path"),
+    [
+        ("declaration", "bootstrap.seed"),
+        ("declaration", "minimum_difference"),
+        ("declaration", "budget_cap.duration_ms"),
+        ("declaration", "budget_cap.cost_usd"),
+        ("input", f"{ATTEMPT}.duration_ms"),
+        ("input", f"{ATTEMPT}.cost_usd"),
+    ],
+)
+def test_command_rejects_a_negative_zero_token(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], name: str, path: str
+) -> None:
+    exchange = _vector_base("three_arm")
+    _put(exchange[name], path, TOKEN_MARK)
+    assert main(_write(tmp_path, exchange, b"-0")) == REJECTED
+    error = json.loads(capsys.readouterr().err)
+    assert (error["reason"], error["location"]) == ("NONCANONICAL_JSON_INPUT", f"/{name}")

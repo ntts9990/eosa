@@ -1,0 +1,1428 @@
+{
+  "schema": "goppi_eosa.three_arm_range_vectors.v1",
+  "status": "maintainer decision (2026-12-22)",
+  "purpose": "One list of boundary values for the three-arm comparison exchange. The producer and the two verifiers must give the same answer for each value.",
+  "how_to_use": [
+    "Make each base exchange with your own fixtures. `bases` gives the necessary properties.",
+    "For each vector: put `value` at `pointer` in `file` of the named base. Apply each `also_set` item. Then make all digests consistent again.",
+    "A verifier must accept the exchange if `expect` is accept. A verifier must refuse the exchange if `expect` is reject.",
+    "The producer must refuse a reject value at the step in `goppi_entry`. It must not seal an exchange that a verifier refuses.",
+    "A `*` pointer segment means each member of the array or each planned arm of the object."
+  ],
+  "value_encoding": {
+    "json": "The exact JSON token of the value. Write the token into the file as it is. Do not parse a number token and print it again.",
+    "code_points": "A string. Each item is one code point in hexadecimal. An item from D800 to DFFF is one surrogate code unit, kept as it is. In a file, write a surrogate without its pair as a \\u escape.",
+    "repeat": "A string. The `code_points` sequence in `repeat` occurs `count` times.",
+    "absent": "The member at the pointer is removed."
+  },
+  "scope_note": "Each of the five files is one line of canonical JSON bytes. Thus a verifier refuses a non-canonical number spelling. This file gives one such value (the token -0). It does not list the other spellings (for example 1.0 or 0.0000001).",
+  "bases": {
+    "three_arm": {
+      "declaration": {
+        "planned_arms": [
+          "baseline",
+          "candidate",
+          "control"
+        ],
+        "control_rule": {
+          "rule_id": "simple-rule",
+          "rule_source": "Copy the case identifier.",
+          "version": "1"
+        },
+        "policy.invariant_mismatch": "record",
+        "policy.invariant_expected": "same-budget",
+        "budget_cap": {
+          "scope": "per_case_repeat_arm_cumulative_attempts",
+          "duration_ms": 1000,
+          "cost_usd": 1
+        },
+        "policy.forbidden_pointers": []
+      },
+      "input": "Each planned slot is attached and graded. Each slot has one attempt. Each attempt reports duration_ms 10 and cost_usd 0.01. Each slot has observed_condition same-budget and budget_state reported_within_cap."
+    },
+    "two_arm": {
+      "declaration": {
+        "planned_arms": [
+          "baseline",
+          "candidate"
+        ],
+        "control_rule": null
+      },
+      "input": "The same as three_arm, without the control arm."
+    },
+    "no_condition_rule": {
+      "declaration": {
+        "planned_arms": [
+          "baseline",
+          "candidate",
+          "control"
+        ],
+        "policy.invariant_pointer": null,
+        "policy.invariant_expected": null
+      },
+      "input": "The same as three_arm. Each slot has observed_condition null."
+    }
+  },
+  "fields": [
+    {
+      "id": "declaration.control_rule",
+      "rule": "If the control arm is planned, the value is the control rule object. If the control arm is not planned, the value is null.",
+      "file": "declaration.json",
+      "pointer": "/control_rule",
+      "goppi_entry": [
+        {
+          "step": "declare",
+          "spec_pointer": "/comparison/control_rule",
+          "note": "The producer writes null when the specification has no control arm."
+        }
+      ],
+      "vectors": [
+        {
+          "name": "object_with_control_arm",
+          "base": "three_arm",
+          "value": {
+            "json": "{\"rule_id\":\"simple-rule\",\"rule_source\":\"Copy the case identifier.\",\"version\":\"1\"}"
+          },
+          "expect": "accept"
+        },
+        {
+          "name": "null_with_control_arm",
+          "base": "three_arm",
+          "value": {
+            "json": "null"
+          },
+          "expect": "reject"
+        },
+        {
+          "name": "null_without_control_arm",
+          "base": "two_arm",
+          "value": {
+            "json": "null"
+          },
+          "expect": "accept"
+        },
+        {
+          "name": "object_without_control_arm",
+          "base": "two_arm",
+          "value": {
+            "json": "{\"rule_id\":\"simple-rule\",\"rule_source\":\"Copy the case identifier.\",\"version\":\"1\"}"
+          },
+          "expect": "reject"
+        },
+        {
+          "name": "absent_without_control_arm",
+          "base": "two_arm",
+          "value": {
+            "absent": true
+          },
+          "expect": "reject",
+          "note": "The member is always present. Null is the only value without a control arm."
+        },
+        {
+          "name": "absent_with_control_arm",
+          "base": "three_arm",
+          "value": {
+            "absent": true
+          },
+          "expect": "reject"
+        }
+      ]
+    },
+    {
+      "id": "declaration.policy.invariant_expected",
+      "rule": "The value is null or a string of 1 to 128 code points. Null means that the experiment has no condition rule. A string is well-formed and in NFC.",
+      "file": "declaration.json",
+      "pointer": "/policy/invariant_expected",
+      "goppi_entry": [
+        {
+          "step": "declare",
+          "spec_pointer": "/policy/invariant_expected"
+        }
+      ],
+      "vectors": [
+        {
+          "name": "null_no_condition_rule",
+          "base": "no_condition_rule",
+          "value": {
+            "json": "null"
+          },
+          "expect": "accept",
+          "note": "The base already has this value. The vector asserts that the base is valid."
+        },
+        {
+          "name": "one_code_point",
+          "base": "three_arm",
+          "value": {
+            "code_points": [
+              "0061"
+            ]
+          },
+          "expect": "accept"
+        },
+        {
+          "name": "ascii_128",
+          "base": "three_arm",
+          "value": {
+            "repeat": [
+              "006E"
+            ],
+            "count": 128
+          },
+          "expect": "accept",
+          "note": "128 code points. 128 UTF-16 units."
+        },
+        {
+          "name": "astral_128",
+          "base": "three_arm",
+          "value": {
+            "repeat": [
+              "1F600"
+            ],
+            "count": 128
+          },
+          "expect": "accept",
+          "note": "128 code points. 256 UTF-16 units. A UTF-16 length check refuses this value incorrectly."
+        },
+        {
+          "name": "hangul_precomposed",
+          "base": "three_arm",
+          "value": {
+            "code_points": [
+              "D55C",
+              "AE00"
+            ]
+          },
+          "expect": "accept",
+          "note": "Two precomposed Hangul syllables. NFC."
+        },
+        {
+          "name": "latin_precomposed",
+          "base": "three_arm",
+          "value": {
+            "code_points": [
+              "00E9"
+            ]
+          },
+          "expect": "accept",
+          "note": "U+00E9. NFC."
+        },
+        {
+          "name": "a_ring_precomposed",
+          "base": "three_arm",
+          "value": {
+            "code_points": [
+              "00C5"
+            ]
+          },
+          "expect": "accept",
+          "note": "U+00C5. NFC."
+        },
+        {
+          "name": "surrogate_pair",
+          "base": "three_arm",
+          "value": {
+            "code_points": [
+              "1F600"
+            ]
+          },
+          "expect": "accept",
+          "note": "One code point above U+FFFF. Two UTF-16 units. Well-formed."
+        },
+        {
+          "name": "empty",
+          "base": "three_arm",
+          "value": {
+            "code_points": []
+          },
+          "expect": "reject",
+          "note": "Zero code points."
+        },
+        {
+          "name": "ascii_129",
+          "base": "three_arm",
+          "value": {
+            "repeat": [
+              "006E"
+            ],
+            "count": 129
+          },
+          "expect": "reject",
+          "note": "129 code points."
+        },
+        {
+          "name": "astral_129",
+          "base": "three_arm",
+          "value": {
+            "repeat": [
+              "1F600"
+            ],
+            "count": 129
+          },
+          "expect": "reject",
+          "note": "129 code points. 258 UTF-16 units."
+        },
+        {
+          "name": "hangul_jamo_decomposed",
+          "base": "three_arm",
+          "value": {
+            "code_points": [
+              "1112",
+              "1161",
+              "11AB"
+            ]
+          },
+          "expect": "reject",
+          "note": "NFD spelling of U+D55C."
+        },
+        {
+          "name": "latin_combining_acute",
+          "base": "three_arm",
+          "value": {
+            "code_points": [
+              "0065",
+              "0301"
+            ]
+          },
+          "expect": "reject",
+          "note": "NFD spelling of U+00E9."
+        },
+        {
+          "name": "cjk_compatibility_ideograph",
+          "base": "three_arm",
+          "value": {
+            "code_points": [
+              "F90A"
+            ]
+          },
+          "expect": "reject",
+          "note": "NFC changes U+F90A to U+91D1."
+        },
+        {
+          "name": "angstrom_sign",
+          "base": "three_arm",
+          "value": {
+            "code_points": [
+              "212B"
+            ]
+          },
+          "expect": "reject",
+          "note": "NFC changes U+212B to U+00C5."
+        },
+        {
+          "name": "lone_high_surrogate",
+          "base": "three_arm",
+          "value": {
+            "code_points": [
+              "0061",
+              "D800",
+              "0062"
+            ]
+          },
+          "expect": "reject",
+          "note": "A high surrogate with no low surrogate."
+        },
+        {
+          "name": "lone_low_surrogate",
+          "base": "three_arm",
+          "value": {
+            "code_points": [
+              "0061",
+              "DC00",
+              "0062"
+            ]
+          },
+          "expect": "reject",
+          "note": "A low surrogate with no high surrogate."
+        },
+        {
+          "name": "reversed_surrogate_pair",
+          "base": "three_arm",
+          "value": {
+            "code_points": [
+              "DC00",
+              "D800"
+            ]
+          },
+          "expect": "reject",
+          "note": "Low surrogate first."
+        }
+      ]
+    },
+    {
+      "id": "input.slot.observed_condition",
+      "rule": "The value is null or a string of 1 to 128 code points. A string is well-formed and in NFC. One bad value in one slot must not come to light only at verification.",
+      "file": "input.json",
+      "pointer": "/cases/0/repeats/0/baseline/observed_condition",
+      "goppi_entry": [
+        {
+          "step": "attach",
+          "note": "The value is the string at policy.invariant_pointer in the runner result file."
+        }
+      ],
+      "vectors": [
+        {
+          "name": "null_condition_not_reported",
+          "base": "three_arm",
+          "value": {
+            "json": "null"
+          },
+          "expect": "accept",
+          "note": "The slot is attached. The result file has no string at the condition pointer."
+        },
+        {
+          "name": "one_code_point",
+          "base": "three_arm",
+          "value": {
+            "code_points": [
+              "0061"
+            ]
+          },
+          "expect": "accept"
+        },
+        {
+          "name": "ascii_128",
+          "base": "three_arm",
+          "value": {
+            "repeat": [
+              "006E"
+            ],
+            "count": 128
+          },
+          "expect": "accept",
+          "note": "128 code points. 128 UTF-16 units."
+        },
+        {
+          "name": "astral_128",
+          "base": "three_arm",
+          "value": {
+            "repeat": [
+              "1F600"
+            ],
+            "count": 128
+          },
+          "expect": "accept",
+          "note": "128 code points. 256 UTF-16 units. A UTF-16 length check refuses this value incorrectly."
+        },
+        {
+          "name": "hangul_precomposed",
+          "base": "three_arm",
+          "value": {
+            "code_points": [
+              "D55C",
+              "AE00"
+            ]
+          },
+          "expect": "accept",
+          "note": "Two precomposed Hangul syllables. NFC."
+        },
+        {
+          "name": "latin_precomposed",
+          "base": "three_arm",
+          "value": {
+            "code_points": [
+              "00E9"
+            ]
+          },
+          "expect": "accept",
+          "note": "U+00E9. NFC."
+        },
+        {
+          "name": "a_ring_precomposed",
+          "base": "three_arm",
+          "value": {
+            "code_points": [
+              "00C5"
+            ]
+          },
+          "expect": "accept",
+          "note": "U+00C5. NFC."
+        },
+        {
+          "name": "surrogate_pair",
+          "base": "three_arm",
+          "value": {
+            "code_points": [
+              "1F600"
+            ]
+          },
+          "expect": "accept",
+          "note": "One code point above U+FFFF. Two UTF-16 units. Well-formed."
+        },
+        {
+          "name": "empty",
+          "base": "three_arm",
+          "value": {
+            "code_points": []
+          },
+          "expect": "reject",
+          "note": "Zero code points."
+        },
+        {
+          "name": "ascii_129",
+          "base": "three_arm",
+          "value": {
+            "repeat": [
+              "006E"
+            ],
+            "count": 129
+          },
+          "expect": "reject",
+          "note": "129 code points."
+        },
+        {
+          "name": "astral_129",
+          "base": "three_arm",
+          "value": {
+            "repeat": [
+              "1F600"
+            ],
+            "count": 129
+          },
+          "expect": "reject",
+          "note": "129 code points. 258 UTF-16 units."
+        },
+        {
+          "name": "hangul_jamo_decomposed",
+          "base": "three_arm",
+          "value": {
+            "code_points": [
+              "1112",
+              "1161",
+              "11AB"
+            ]
+          },
+          "expect": "reject",
+          "note": "NFD spelling of U+D55C."
+        },
+        {
+          "name": "latin_combining_acute",
+          "base": "three_arm",
+          "value": {
+            "code_points": [
+              "0065",
+              "0301"
+            ]
+          },
+          "expect": "reject",
+          "note": "NFD spelling of U+00E9."
+        },
+        {
+          "name": "cjk_compatibility_ideograph",
+          "base": "three_arm",
+          "value": {
+            "code_points": [
+              "F90A"
+            ]
+          },
+          "expect": "reject",
+          "note": "NFC changes U+F90A to U+91D1."
+        },
+        {
+          "name": "angstrom_sign",
+          "base": "three_arm",
+          "value": {
+            "code_points": [
+              "212B"
+            ]
+          },
+          "expect": "reject",
+          "note": "NFC changes U+212B to U+00C5."
+        },
+        {
+          "name": "lone_high_surrogate",
+          "base": "three_arm",
+          "value": {
+            "code_points": [
+              "0061",
+              "D800",
+              "0062"
+            ]
+          },
+          "expect": "reject",
+          "note": "A high surrogate with no low surrogate."
+        },
+        {
+          "name": "lone_low_surrogate",
+          "base": "three_arm",
+          "value": {
+            "code_points": [
+              "0061",
+              "DC00",
+              "0062"
+            ]
+          },
+          "expect": "reject",
+          "note": "A low surrogate with no high surrogate."
+        },
+        {
+          "name": "reversed_surrogate_pair",
+          "base": "three_arm",
+          "value": {
+            "code_points": [
+              "DC00",
+              "D800"
+            ]
+          },
+          "expect": "reject",
+          "note": "Low surrogate first."
+        }
+      ]
+    },
+    {
+      "id": "declaration.minimum_difference",
+      "rule": "The value is a number. 0 <= value < 1. The integer token 0 is a valid spelling of zero.",
+      "file": "declaration.json",
+      "pointer": "/minimum_difference",
+      "goppi_entry": [
+        {
+          "step": "declare",
+          "spec_pointer": "/comparison/minimum_difference"
+        }
+      ],
+      "vectors": [
+        {
+          "name": "integer_zero",
+          "base": "three_arm",
+          "value": {
+            "json": "0"
+          },
+          "expect": "accept",
+          "note": "Canonical JSON writes zero as 0. A check for a float type refuses this value incorrectly."
+        },
+        {
+          "name": "smallest_positive_double",
+          "base": "three_arm",
+          "value": {
+            "json": "5e-324"
+          },
+          "expect": "accept"
+        },
+        {
+          "name": "small_fraction",
+          "base": "three_arm",
+          "value": {
+            "json": "1e-7"
+          },
+          "expect": "accept"
+        },
+        {
+          "name": "typical",
+          "base": "three_arm",
+          "value": {
+            "json": "0.03"
+          },
+          "expect": "accept"
+        },
+        {
+          "name": "largest_double_below_one",
+          "base": "three_arm",
+          "value": {
+            "json": "0.9999999999999999"
+          },
+          "expect": "accept"
+        },
+        {
+          "name": "one",
+          "base": "three_arm",
+          "value": {
+            "json": "1"
+          },
+          "expect": "reject"
+        },
+        {
+          "name": "above_one",
+          "base": "three_arm",
+          "value": {
+            "json": "1.5"
+          },
+          "expect": "reject"
+        },
+        {
+          "name": "negative_fraction",
+          "base": "three_arm",
+          "value": {
+            "json": "-1e-7"
+          },
+          "expect": "reject"
+        },
+        {
+          "name": "negative_one",
+          "base": "three_arm",
+          "value": {
+            "json": "-1"
+          },
+          "expect": "reject"
+        },
+        {
+          "name": "negative_zero_token",
+          "base": "three_arm",
+          "value": {
+            "json": "-0"
+          },
+          "expect": "reject",
+          "note": "Canonical JSON writes zero as 0."
+        }
+      ]
+    },
+    {
+      "id": "declaration.bootstrap.seed",
+      "rule": "The value is an integer. 0 <= value <= 2^53 - 1.",
+      "file": "declaration.json",
+      "pointer": "/bootstrap/seed",
+      "goppi_entry": [
+        {
+          "step": "declare",
+          "spec_pointer": "/comparison/bootstrap/seed"
+        }
+      ],
+      "vectors": [
+        {
+          "name": "zero",
+          "base": "three_arm",
+          "value": {
+            "json": "0"
+          },
+          "expect": "accept"
+        },
+        {
+          "name": "typical",
+          "base": "three_arm",
+          "value": {
+            "json": "41"
+          },
+          "expect": "accept"
+        },
+        {
+          "name": "largest_safe_integer",
+          "base": "three_arm",
+          "value": {
+            "json": "9007199254740991"
+          },
+          "expect": "accept"
+        },
+        {
+          "name": "negative_one",
+          "base": "three_arm",
+          "value": {
+            "json": "-1"
+          },
+          "expect": "reject"
+        },
+        {
+          "name": "negative_largest_safe_integer",
+          "base": "three_arm",
+          "value": {
+            "json": "-9007199254740991"
+          },
+          "expect": "reject"
+        },
+        {
+          "name": "first_unsafe_integer",
+          "base": "three_arm",
+          "value": {
+            "json": "9007199254740992"
+          },
+          "expect": "reject"
+        },
+        {
+          "name": "fraction",
+          "base": "three_arm",
+          "value": {
+            "json": "0.5"
+          },
+          "expect": "reject"
+        }
+      ]
+    },
+    {
+      "id": "input.slot.attempt.duration_ms",
+      "rule": "A reported value is a number. 0 <= value <= 2^53 - 1. It is a measured value, so a fraction is permitted.",
+      "file": "input.json",
+      "pointer": "/cases/*/repeats/*/*/attempts/0/duration_ms",
+      "goppi_entry": [
+        {
+          "step": "attach",
+          "option": "--duration-ms"
+        },
+        {
+          "step": "reserve",
+          "option": "--previous-duration-ms"
+        }
+      ],
+      "vectors": [
+        {
+          "name": "zero",
+          "base": "three_arm",
+          "value": {
+            "json": "0"
+          },
+          "expect": "accept"
+        },
+        {
+          "name": "one",
+          "base": "three_arm",
+          "value": {
+            "json": "1"
+          },
+          "expect": "accept"
+        },
+        {
+          "name": "largest_safe_integer",
+          "base": "three_arm",
+          "value": {
+            "json": "9007199254740991"
+          },
+          "expect": "accept",
+          "also_set": [
+            {
+              "file": "input.json",
+              "pointer": "/cases/*/repeats/*/*/budget_state",
+              "value": {
+                "code_points": [
+                  "0072",
+                  "0065",
+                  "0070",
+                  "006F",
+                  "0072",
+                  "0074",
+                  "0065",
+                  "0064",
+                  "005F",
+                  "006F",
+                  "0076",
+                  "0065",
+                  "0072",
+                  "005F",
+                  "0063",
+                  "0061",
+                  "0070"
+                ]
+              }
+            }
+          ],
+          "note": "2^53 - 1."
+        },
+        {
+          "name": "fraction_of_millisecond",
+          "base": "three_arm",
+          "value": {
+            "json": "0.5"
+          },
+          "expect": "accept",
+          "note": "A measured duration can have a fraction."
+        },
+        {
+          "name": "typical_fraction",
+          "base": "three_arm",
+          "value": {
+            "json": "10.5"
+          },
+          "expect": "accept"
+        },
+        {
+          "name": "negative_one",
+          "base": "three_arm",
+          "value": {
+            "json": "-1"
+          },
+          "expect": "reject"
+        },
+        {
+          "name": "first_unsafe_integer",
+          "base": "three_arm",
+          "value": {
+            "json": "9007199254740992"
+          },
+          "expect": "reject",
+          "note": "2^53. A double holds this value exactly, so a range check must refuse it."
+        },
+        {
+          "name": "1e21",
+          "base": "three_arm",
+          "value": {
+            "json": "1e+21"
+          },
+          "expect": "reject"
+        },
+        {
+          "name": "1e308",
+          "base": "three_arm",
+          "value": {
+            "json": "1e+308"
+          },
+          "expect": "reject"
+        }
+      ]
+    },
+    {
+      "id": "input.slot.attempt.cost_usd",
+      "rule": "A reported value is a number. 0 <= value <= 2^53 - 1.",
+      "file": "input.json",
+      "pointer": "/cases/*/repeats/*/*/attempts/0/cost_usd",
+      "goppi_entry": [
+        {
+          "step": "attach",
+          "option": "--cost-usd"
+        },
+        {
+          "step": "reserve",
+          "option": "--previous-cost-usd"
+        }
+      ],
+      "vectors": [
+        {
+          "name": "zero",
+          "base": "three_arm",
+          "value": {
+            "json": "0"
+          },
+          "expect": "accept"
+        },
+        {
+          "name": "one",
+          "base": "three_arm",
+          "value": {
+            "json": "1"
+          },
+          "expect": "accept"
+        },
+        {
+          "name": "largest_safe_integer",
+          "base": "three_arm",
+          "value": {
+            "json": "9007199254740991"
+          },
+          "expect": "accept",
+          "also_set": [
+            {
+              "file": "input.json",
+              "pointer": "/cases/*/repeats/*/*/budget_state",
+              "value": {
+                "code_points": [
+                  "0072",
+                  "0065",
+                  "0070",
+                  "006F",
+                  "0072",
+                  "0074",
+                  "0065",
+                  "0064",
+                  "005F",
+                  "006F",
+                  "0076",
+                  "0065",
+                  "0072",
+                  "005F",
+                  "0063",
+                  "0061",
+                  "0070"
+                ]
+              }
+            }
+          ],
+          "note": "2^53 - 1."
+        },
+        {
+          "name": "negative_zero_token",
+          "base": "three_arm",
+          "value": {
+            "json": "-0"
+          },
+          "expect": "reject",
+          "note": "Canonical JSON writes zero as 0."
+        },
+        {
+          "name": "small_fraction",
+          "base": "three_arm",
+          "value": {
+            "json": "1e-7"
+          },
+          "expect": "accept"
+        },
+        {
+          "name": "smallest_positive_double",
+          "base": "three_arm",
+          "value": {
+            "json": "5e-324"
+          },
+          "expect": "accept"
+        },
+        {
+          "name": "negative_fraction",
+          "base": "three_arm",
+          "value": {
+            "json": "-1e-7"
+          },
+          "expect": "reject"
+        },
+        {
+          "name": "negative_one",
+          "base": "three_arm",
+          "value": {
+            "json": "-1"
+          },
+          "expect": "reject"
+        },
+        {
+          "name": "first_unsafe_integer",
+          "base": "three_arm",
+          "value": {
+            "json": "9007199254740992"
+          },
+          "expect": "reject",
+          "note": "2^53. A double holds this value exactly, so a range check must refuse it."
+        },
+        {
+          "name": "1e21",
+          "base": "three_arm",
+          "value": {
+            "json": "1e+21"
+          },
+          "expect": "reject"
+        },
+        {
+          "name": "1e308",
+          "base": "three_arm",
+          "value": {
+            "json": "1e+308"
+          },
+          "expect": "reject"
+        }
+      ]
+    },
+    {
+      "id": "declaration.budget_cap.duration_ms",
+      "rule": "The value is an integer. 0 <= value <= 2^53 - 1. A person writes this value, so it has no fraction.",
+      "file": "declaration.json",
+      "pointer": "/budget_cap/duration_ms",
+      "goppi_entry": [
+        {
+          "step": "declare",
+          "spec_pointer": "/comparison/budget_cap/duration_ms"
+        }
+      ],
+      "vectors": [
+        {
+          "name": "zero",
+          "base": "three_arm",
+          "value": {
+            "json": "0"
+          },
+          "expect": "accept",
+          "also_set": [
+            {
+              "file": "input.json",
+              "pointer": "/cases/*/repeats/*/*/budget_state",
+              "value": {
+                "code_points": [
+                  "0072",
+                  "0065",
+                  "0070",
+                  "006F",
+                  "0072",
+                  "0074",
+                  "0065",
+                  "0064",
+                  "005F",
+                  "006F",
+                  "0076",
+                  "0065",
+                  "0072",
+                  "005F",
+                  "0063",
+                  "0061",
+                  "0070"
+                ]
+              }
+            }
+          ],
+          "note": "Each base slot reports 10 ms. Thus each slot is over this cap."
+        },
+        {
+          "name": "equal_to_reported_total",
+          "base": "three_arm",
+          "value": {
+            "json": "10"
+          },
+          "expect": "accept",
+          "note": "A total equal to the cap is within the cap."
+        },
+        {
+          "name": "largest_safe_integer",
+          "base": "three_arm",
+          "value": {
+            "json": "9007199254740991"
+          },
+          "expect": "accept"
+        },
+        {
+          "name": "fraction_of_millisecond",
+          "base": "three_arm",
+          "value": {
+            "json": "0.5"
+          },
+          "expect": "reject"
+        },
+        {
+          "name": "negative_one",
+          "base": "three_arm",
+          "value": {
+            "json": "-1"
+          },
+          "expect": "reject"
+        },
+        {
+          "name": "first_unsafe_integer",
+          "base": "three_arm",
+          "value": {
+            "json": "9007199254740992"
+          },
+          "expect": "reject"
+        },
+        {
+          "name": "1e21",
+          "base": "three_arm",
+          "value": {
+            "json": "1e+21"
+          },
+          "expect": "reject"
+        },
+        {
+          "name": "1e308",
+          "base": "three_arm",
+          "value": {
+            "json": "1e+308"
+          },
+          "expect": "reject"
+        }
+      ]
+    },
+    {
+      "id": "declaration.budget_cap.cost_usd",
+      "rule": "The value is a number. 0 <= value <= 2^53 - 1.",
+      "file": "declaration.json",
+      "pointer": "/budget_cap/cost_usd",
+      "goppi_entry": [
+        {
+          "step": "declare",
+          "spec_pointer": "/comparison/budget_cap/cost_usd"
+        }
+      ],
+      "vectors": [
+        {
+          "name": "zero",
+          "base": "three_arm",
+          "value": {
+            "json": "0"
+          },
+          "expect": "accept",
+          "also_set": [
+            {
+              "file": "input.json",
+              "pointer": "/cases/*/repeats/*/*/budget_state",
+              "value": {
+                "code_points": [
+                  "0072",
+                  "0065",
+                  "0070",
+                  "006F",
+                  "0072",
+                  "0074",
+                  "0065",
+                  "0064",
+                  "005F",
+                  "006F",
+                  "0076",
+                  "0065",
+                  "0072",
+                  "005F",
+                  "0063",
+                  "0061",
+                  "0070"
+                ]
+              }
+            }
+          ],
+          "note": "Each base slot reports 0.01. Thus each slot is over this cap."
+        },
+        {
+          "name": "smallest_positive_double",
+          "base": "three_arm",
+          "value": {
+            "json": "5e-324"
+          },
+          "expect": "accept",
+          "also_set": [
+            {
+              "file": "input.json",
+              "pointer": "/cases/*/repeats/*/*/budget_state",
+              "value": {
+                "code_points": [
+                  "0072",
+                  "0065",
+                  "0070",
+                  "006F",
+                  "0072",
+                  "0074",
+                  "0065",
+                  "0064",
+                  "005F",
+                  "006F",
+                  "0076",
+                  "0065",
+                  "0072",
+                  "005F",
+                  "0063",
+                  "0061",
+                  "0070"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "equal_to_reported_total",
+          "base": "three_arm",
+          "value": {
+            "json": "0.01"
+          },
+          "expect": "accept",
+          "note": "A total equal to the cap is within the cap."
+        },
+        {
+          "name": "largest_safe_integer",
+          "base": "three_arm",
+          "value": {
+            "json": "9007199254740991"
+          },
+          "expect": "accept"
+        },
+        {
+          "name": "negative_fraction",
+          "base": "three_arm",
+          "value": {
+            "json": "-1e-7"
+          },
+          "expect": "reject"
+        },
+        {
+          "name": "negative_one",
+          "base": "three_arm",
+          "value": {
+            "json": "-1"
+          },
+          "expect": "reject"
+        },
+        {
+          "name": "negative_zero_token",
+          "base": "three_arm",
+          "value": {
+            "json": "-0"
+          },
+          "expect": "reject",
+          "note": "Canonical JSON writes zero as 0."
+        },
+        {
+          "name": "first_unsafe_integer",
+          "base": "three_arm",
+          "value": {
+            "json": "9007199254740992"
+          },
+          "expect": "reject"
+        },
+        {
+          "name": "1e21",
+          "base": "three_arm",
+          "value": {
+            "json": "1e+21"
+          },
+          "expect": "reject"
+        },
+        {
+          "name": "1e308",
+          "base": "three_arm",
+          "value": {
+            "json": "1e+308"
+          },
+          "expect": "reject"
+        }
+      ]
+    }
+  ],
+  "string_rule": {
+    "id": "all_strings.well_formed_nfc",
+    "rule": "Each string in each file is well-formed (no surrogate without its pair) and in NFC. The producer must refuse a bad string when it comes in. The verifier must refuse a file that has one.",
+    "locations": [
+      {
+        "file": "declaration.json",
+        "pointer": "/bootstrap/generator",
+        "prefix": "",
+        "goppi_entry": {
+          "step": "declare",
+          "spec_pointer": "/comparison/bootstrap/generator"
+        }
+      },
+      {
+        "file": "declaration.json",
+        "pointer": "/control_rule/rule_source",
+        "prefix": "",
+        "goppi_entry": {
+          "step": "declare",
+          "spec_pointer": "/comparison/control_rule/rule_source"
+        }
+      },
+      {
+        "file": "declaration.json",
+        "pointer": "/policy/answer_pointer",
+        "prefix": "/",
+        "goppi_entry": {
+          "step": "declare",
+          "spec_pointer": "/policy/answer_pointer"
+        }
+      },
+      {
+        "file": "declaration.json",
+        "pointer": "/policy/forbidden_pointers",
+        "prefix": "/",
+        "as_single_item_array": true,
+        "goppi_entry": {
+          "step": "declare",
+          "spec_pointer": "/policy/forbidden_pointers"
+        }
+      }
+    ],
+    "note": "The two condition fields have their own entries above. `prefix` is put before the value, because a pointer starts with a solidus. `as_single_item_array` puts the string in an array of one item.",
+    "vectors": [
+      {
+        "name": "hangul_precomposed",
+        "base": "three_arm",
+        "value": {
+          "code_points": [
+            "D55C",
+            "AE00"
+          ]
+        },
+        "expect": "accept",
+        "note": "Two precomposed Hangul syllables. NFC."
+      },
+      {
+        "name": "latin_precomposed",
+        "base": "three_arm",
+        "value": {
+          "code_points": [
+            "00E9"
+          ]
+        },
+        "expect": "accept",
+        "note": "U+00E9. NFC."
+      },
+      {
+        "name": "a_ring_precomposed",
+        "base": "three_arm",
+        "value": {
+          "code_points": [
+            "00C5"
+          ]
+        },
+        "expect": "accept",
+        "note": "U+00C5. NFC."
+      },
+      {
+        "name": "surrogate_pair",
+        "base": "three_arm",
+        "value": {
+          "code_points": [
+            "1F600"
+          ]
+        },
+        "expect": "accept",
+        "note": "One code point above U+FFFF. Two UTF-16 units. Well-formed."
+      },
+      {
+        "name": "hangul_jamo_decomposed",
+        "base": "three_arm",
+        "value": {
+          "code_points": [
+            "1112",
+            "1161",
+            "11AB"
+          ]
+        },
+        "expect": "reject",
+        "note": "NFD spelling of U+D55C."
+      },
+      {
+        "name": "latin_combining_acute",
+        "base": "three_arm",
+        "value": {
+          "code_points": [
+            "0065",
+            "0301"
+          ]
+        },
+        "expect": "reject",
+        "note": "NFD spelling of U+00E9."
+      },
+      {
+        "name": "cjk_compatibility_ideograph",
+        "base": "three_arm",
+        "value": {
+          "code_points": [
+            "F90A"
+          ]
+        },
+        "expect": "reject",
+        "note": "NFC changes U+F90A to U+91D1."
+      },
+      {
+        "name": "angstrom_sign",
+        "base": "three_arm",
+        "value": {
+          "code_points": [
+            "212B"
+          ]
+        },
+        "expect": "reject",
+        "note": "NFC changes U+212B to U+00C5."
+      },
+      {
+        "name": "lone_high_surrogate",
+        "base": "three_arm",
+        "value": {
+          "code_points": [
+            "0061",
+            "D800",
+            "0062"
+          ]
+        },
+        "expect": "reject",
+        "note": "A high surrogate with no low surrogate."
+      },
+      {
+        "name": "lone_low_surrogate",
+        "base": "three_arm",
+        "value": {
+          "code_points": [
+            "0061",
+            "DC00",
+            "0062"
+          ]
+        },
+        "expect": "reject",
+        "note": "A low surrogate with no high surrogate."
+      },
+      {
+        "name": "reversed_surrogate_pair",
+        "base": "three_arm",
+        "value": {
+          "code_points": [
+            "DC00",
+            "D800"
+          ]
+        },
+        "expect": "reject",
+        "note": "Low surrogate first."
+      }
+    ]
+  }
+}
