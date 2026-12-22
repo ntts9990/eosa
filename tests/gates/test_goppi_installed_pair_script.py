@@ -252,6 +252,17 @@ def test_every_vendored_candidate_fixture_is_ready_for_its_release(
     )
 
 
+@pytest.mark.parametrize(
+    "fixture",
+    sorted(check.CONFORMANCE.glob(check.CANDIDATE_FIXTURES)),
+    ids=lambda fixture: cast(Path, fixture).name,
+)
+def test_every_vendored_candidate_export_has_only_its_two_directories(fixture: Path) -> None:
+    """A copy into an existing fixture leaves the new export in ``exchange/`` beside old files."""
+    exported = {path.name for path in (fixture / "paired-exchange-v2").iterdir()}
+    assert exported == {"paired", "trajectory"}
+
+
 def test_the_release_pin_has_a_vendored_candidate_fixture() -> None:
     """A new release pin cannot reach main before the fixture that its pair check needs."""
     committed = json.loads((check.FIXTURE_V2 / "pins.json").read_bytes())

@@ -140,7 +140,10 @@ First set the eosa and eosa-core versions to 0.0.6, add the `## 0.0.6` changelog
 section, and refresh the [Goppi release pin](docs/release/GOPPI_PIN.md). Then export a
 synthetic run from the candidate with Node 24 or 26. `goppi try` takes about two
 minutes and contacts no model. Name the directory by the three-digit patch number,
-because the Goppi release check looks for that name:
+because the Goppi release check looks for that name. If a fixture directory of this
+version exists, the steps delete it, with its `SOURCE.md`, so no old file stays. They
+also make a refused copy of `schema.json` with one wrong byte: `[` in place of the
+first `{`.
 
 ```sh
 VERSION=0.0.6
@@ -154,9 +157,9 @@ GOPPI="$WORK/npm/node_modules/.bin/goppi"
 (cd "$WORK" && "$GOPPI" try --json)
 (cd "$WORK/goppi-try" && "$GOPPI" run export-paired --run try-1 --exchange-format v2 \
   --output "$WORK/exchange" --assignment-salt-output "$WORK/salt" --json)
+rm -rf "$FIXTURE"
 mkdir -p "$REFUSED"
 cp -R "$WORK/exchange" "$FIXTURE/paired-exchange-v2"
-# The refused copy has one wrong byte: "[" in place of the first "{".
 { printf '['; tail -c +2 "$WORK/exchange/paired/schema.json"; } > "$REFUSED/schema.json"
 python3 - "$FIXTURE" "$VERSION" "$COMMIT" "$TARBALL" <<'EOF'
 import hashlib
@@ -213,8 +216,20 @@ uv run --frozen --no-sync python scripts/check_goppi_installed_pair.py \
 
 Give `--node` a standalone binary, such as one from nodejs.org. The checker runs a copy
 of it, and a copy of Homebrew's `node` does not start. The report must have
-`"status":"passed"`. Finish with the normal preflight. Its tests
-find the new fixture and check its bytes, source commit, version, and directory name.
+`"status":"passed"`. If the check stops with `EOSA_CANDIDATE_V2_CONTRACT_DRIFT`, look
+for `verifier_infra` in `$FIXTURE/paired-exchange-v2/paired/rows.jsonl`. If it is there,
+the grader failed in some rows. Delete the fixture directory and make the fixture again
+from the start when the computer is not busy.
+
+For a new fixture, the report must also have `"matches_export_build_digest":true` in both
+places under `package_tree`: `tarball` and `installed`. The checker compares the hash of
+the package files with the build hash that Goppi wrote into the export. `false` means
+that a Goppi build with other package files made the export. This does not stop the
+check, so read the value yourself. Goppi reports the build hash itself, so `true` does
+not prove who made the export.
+
+Finish with the normal preflight. Its tests find the new fixture and check its bytes,
+source commit, version, directory name, and the directories in `paired-exchange-v2`.
 They fail if the release pin names a version that has no candidate fixture.
 
 The checker takes the package name and CLI entry from the
