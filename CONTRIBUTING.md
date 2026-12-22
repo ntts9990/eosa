@@ -40,10 +40,13 @@ unchanged, verified tree does not need another run merely to create its commit.
 GitHub runs full preflight in the stable `checks` job for every PR and manual CI
 run; release preparation also uses the full lane. Local preflight retains its
 automatic selection. The upstream repository protects `main` with a PR rule,
-zero required human approvals, and strict required checks from the GitHub Actions
-and GitGuardian apps. Keep branches current with `main`; normal merges require
-both `checks` and `GitGuardian Security Checks` to succeed. There are no routine
-bypasses, direct pushes, force pushes or deletions of `main`.
+zero required human approvals, and required checks, including `checks`,
+`GitGuardian Security Checks`, and `Review verdict`. Keep branches current with
+`main`; a merge requires all required checks to succeed on the current head.
+`gh api repos/ntts9990/eosa/rules/branches/main` lists them. `Review verdict` is a
+commit status that shows that an approval was recorded for that commit. It does not
+show who recorded it, or whether the review was independent or complete. There are
+no routine bypasses, direct pushes, force pushes or deletions of `main`.
 
 Automatic CI runs on PRs, without a duplicate full run after merge. A documentation
 PR also receives full remote validation; abandoned PRs and stale-branch refreshes
@@ -219,16 +222,19 @@ contract, including failure and interpretation boundaries, before refactoring.
 | Installed-wheel environment and identity | `scripts/_wheel_smoke.py` | Own subprocess isolation, installation and archive identity checks; keep CLI task scenarios and orchestration in `scripts/smoke_wheels.py` |
 
 Include the observed user result, relevant regression/entry-point evidence,
-refactoring rationale (including when no change is justified), independent review
-for material boundaries, and remaining gaps in the PR. Test counts alone do not
-establish maintainability, human time savings, or superiority over another tool.
+refactoring rationale (including when no change is justified), the independent
+review, and remaining gaps in the PR. Test counts alone do not establish
+maintainability, human time savings, or superiority over another tool.
 
 ## Maintainer delivery loop
 
 External contributors need only the guidance above. Maintainers and coding agents
 working on a planned slice also follow this loop. It applies the workspace
 delivery loop and implementation rules to this repository; it adds no command,
-gate, or CI job.
+gate, or CI job. The maintainer approved its risk, review, and merge rules on
+2026-12-22 for a trial until 2027-01-05, and then decides from the results. Step 1's
+rules for conclusions and for work of more than one day, and the four parts in
+step 7, apply to PRs opened after 2026-12-22.
 
 1. **Specify the slice.** Record facts with `file:line` evidence, scope and
    exclusions, constraints, success and failure examples, and how each will be
@@ -236,9 +242,14 @@ gate, or CI job.
    next slice instead of widening this one. When a change produces a conclusion or
    a number, make "it does not reach a wrong conclusion on inputs that are easy to
    get wrong" a completion condition. A change is high-risk when it touches
-   conclusion, statistics, or scoring rules; formats exchanged with another tool;
-   security, secrets, deletion, or recovery; or deployment. Always state on the
-   first line of the PR whether the change is high-risk or not.
+   conclusion, statistics, or scoring rules; formats that goppi and eosa exchange;
+   security, secrets, deletion, or recovery; or deployment or the published copy.
+   Always state on the first line of the PR whether the change is high-risk or not.
+
+   If the work will take more than one day, first ask what prevents finishing it by
+   tomorrow. Start on the real obstacles today and drop inherited habits. If there
+   is no way to check that something is correct, make that way first. If there is
+   still none in the end, write "not verified".
 2. **Record the owner before editing.** For a defect or review finding, write the
    failed invariant, its owner from [Implementation owners](#implementation-owners),
    and the adjacent entry points that share the cause in the plan or PR, then fix
@@ -251,10 +262,10 @@ gate, or CI job.
    | Lane | Files to change | Overlaps with open lanes | Integration order | Cross-effects |
    | --- | --- | --- | --- | --- |
 
-   Tell an affected lane as soon as an overlap appears. The later integrator
-   rebases; a lane that deletes code also removes its remains and moves surviving
-   invariant tests with the code. If a task does not name a model for the agent,
-   keep the model settings already in use.
+   Tell an affected lane as soon as an overlap appears. The lane that
+   integrates later updates its branch from the current `main` without a force-push:
+   merge `main` into a branch that is already pushed. A lane that deletes code also
+   removes its remains and moves surviving invariant tests with the code.
 4. **Implement RED, GREEN, then refactor.** Pin changed behavior with a failing
    regression first, then implement. In the refactoring pass decide owners and
    boundaries before local simplification, and remove duplicated decisions, dead
@@ -270,8 +281,17 @@ gate, or CI job.
    Fix all findings that share a file or cause in one round, including low ones
    that would otherwise reopen the same code. A confirmation review checks only
    that fix. "Approve after changes" is not approval, and the writer never
-   approves their own fix. Branch protection does not enforce this review; the
-   PR record does.
+   approves their own fix. The required check `Review verdict` blocks a merge when
+   the current commit has no recorded approval. It cannot tell who wrote the
+   approval, so the PR record must show the independent review.
+
+   The reviewer writes the verdict in a PR comment, with all findings and with what
+   was not examined. The verdict is one of three: approved; code approved, waiting
+   for a merge condition; or rejected. Do not reject if the author has nothing to
+   fix. A verdict that waits for a condition also blocks the merge. When the
+   condition that the reviewer named is met, the integrator records the evidence and
+   changes the verdict to approved. A missing part of the review is not such a
+   condition.
 
    The reviewer classifies the risk again before reading the change; if the two
    answers differ, the reviewer's applies. For a high-risk change, the reviewer
@@ -279,12 +299,20 @@ gate, or CI job.
    compared sides, missing values, a submitter who can pick favorable values or
    see the answers, input at the size limit, and old records read by the new code.
    The reviewer writes down the expected answers before reading the code, then
-   compares them with a separate calculation or run. The author's results do not
-   replace this, and a part that was not reviewed this way does not merge.
+   calculates or runs it by a different method and compares the results. The author's
+   results do not replace this, and a part that was not reviewed this way does not
+   merge.
 
    Whoever delegated the work looks at the actual output of the changed behavior
-   instead of relying only on the report. From the second rejection on, compare
-   the new reasons with the earlier ones before fixing; at the fourth, stop.
+   instead of relying only on the report.
+
+   From the second rejection on, compare the reasons with the earlier ones before
+   fixing. Stop if a reason is the same or if no more completion conditions are met
+   than before. At the fourth rejection, always stop. After a stop, write in the PR
+   whether the completion conditions, the design, or the size is the problem, then
+   change the approach and start again. Start the same work again at most three
+   times. When the same reason causes a second rejection or defect, move it into an
+   automatic check. Two reasons are the same if one check could have caught both.
 7. **Verify and record.** Run preflight after the final edit and cite its lane,
    outcome, and the commit it covered. The report remains local diagnostics.
    Maintainer commits end with a `Not-tested:` line naming what was not verified
@@ -292,20 +320,58 @@ gate, or CI job.
    section). These lines are not machine-checked and do not apply to external
    contributions. After the risk line, write the PR body in this order: What
    changed, Why, Evidence, Scope and limits, then a checklist of the quality
-   criteria that apply.
+   criteria that apply. Before asking for a review, complete these four parts in
+   Evidence:
+   1. the evidence for each completion condition: the command and its result;
+   2. the checks that finished on this commit and the checks that did not run, with
+      a check that is still running marked as pending;
+   3. the result of comparing the documents with the actual output;
+   4. what you found when you asked again "What did I miss?", and what you did about
+      it. For a high-risk change, ask a new agent that receives only the original
+      request and the diff.
+
+   A change of 100 lines or less that is not high-risk needs only parts 1 and 2.
+   Count all lines, including tests and documents. If a required part is empty, the
+   reviewer returns the PR without reading it. This counts as a rejection in the
+   first review, with the reason "not ready".
 8. **Integrate within authority.** Batch small documentation changes so one PR
    uses one `checks` run. The agent that wrote a change does not judge it, and an
-   agent working on a slice does not merge. The integrator merges to `main`, without
-   asking the maintainer each time, after the independent review in step 6 approves
-   the PR and both required checks succeed on its current head. A check that is
-   pending, skipped, or never started has not passed. These remain the maintainer's
-   decisions, and a passing slice does not grant them:
-   - making something public, publishing, releasing, or deploying;
+   agent working on a slice does not merge. Only the integrator, who is assigned to
+   merge, merges to `main`. This needs no question to the maintainer each time when
+   all of these are true: the independent reviewer finds that the change
+   needs no maintainer decision from the list below, or the maintainer has already
+   made that decision; the independent review in step 6 approves the commit to be
+   merged; and all required checks succeed on that commit. A check that is pending,
+   skipped, or never started has not passed.
+
+   These do not need a question to the maintainer: merges within the approved
+   scope; tests, documents, and the order of work; changes that make a check
+   stricter; and defect fixes that make something work as its text already says.
+
+   These remain the maintainer's decisions, and a passing slice does not grant them:
+   - making something public, publishing, releasing, or deploying (a merge to `main`
+     under the conditions above is not in this item);
    - changing a version number;
+   - spending above an agreed limit, or runs with a real account. The maintainer
+     approves the number of runs and the cost limit once for each release. Runs
+     within them need no new question, but only with a tool that was tested to stop
+     at the limit;
+   - deletion that cannot be undone, or changing a script that deletes or publishes;
+   - changing permissions or secrets;
    - adding a dependency;
-   - weakening a check;
+   - removing or weakening a check, or adding exceptions to a check of the published
+     copy;
    - setting or changing the criteria for a conclusion or verdict;
-   - changing instruction files such as this guide and `AGENTS.md`.
+   - changing the scope or the name of the product;
+   - ending support for an environment that worked before;
+   - changing agent instruction files, such as `AGENTS.md`, or the rules in this loop;
+   - using material that belongs to a customer;
+   - changing an earlier decision.
+
+   If a change is in both groups, the maintainer decides, even if it fixes a defect
+   or a reported issue. The independent reviewer, not the author, decides which group
+   a change is in. For work without a PR, someone other than the agent that wants to
+   do it decides. If there is doubt, ask the maintainer.
 
 ## Releasing the application and core
 
