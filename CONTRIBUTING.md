@@ -147,6 +147,12 @@ how a Goppi contract, fixture pin, or verifier output is consumed, tell the Gopp
 maintainers and agree on the integration order. The normal
 eosa preflight remains mandatory for changed code and documentation.
 
+The formats that Goppi and eosa exchange have one contract. eosa keeps a copy of it in
+[`fixtures/conformance/goppi-exchange-contract`](fixtures/conformance/goppi-exchange-contract/SOURCE.md),
+and one digest pins the copy. If you change how eosa reads one of these formats, or change an eosa
+schema in the contract, `tests/gates/test_goppi_exchange_contract.py` fails. Do not edit the copy
+to make it pass. Change the contract in Goppi first, then import it with its new digest.
+
 ## Implementation owners
 
 The optional workspace policy loaded by AGENTS.md owns shared development and
