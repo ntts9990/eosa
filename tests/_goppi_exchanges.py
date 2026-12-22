@@ -103,7 +103,7 @@ def _rebind_manifest(members: Members, family: str, domain: str) -> None:
         data = members[f"{family}/{entry['path']}"]
         entry.update(sha256=sha256(data), bytes=len(data))
     del manifest["content_digest"]
-    payload = goppi_canonical_bytes(manifest).decode()
+    payload = goppi_canonical_bytes(manifest, large_integers=True).decode()
     manifest["content_digest"] = length_prefixed_digest((domain, payload))
     members[f"{family}/manifest.json"] = encode(manifest)
 
@@ -145,7 +145,7 @@ def _sealed(name: str, reason: str | None, change: Change, base: str = "v2/compl
 
 
 def _raw(
-    name: str, reason: str, change: Callable[[Members], Members], base: str = "v2/retained"
+    name: str, reason: str | None, change: Callable[[Members], Members], base: str = "v2/retained"
 ) -> Case:
     return Case(f"{base}: {name}", reason, lambda root: write(change(read(ACCEPTED[base])), root))
 
@@ -237,6 +237,20 @@ def _change_case(documents: Documents) -> None:
 
 def _set_row(index: int, **values: object) -> Change:
     return lambda documents: documents[ROWS][index].update(values)
+
+
+def _scalar_text(literal: bytes) -> Callable[[Members], Members]:
+    """Write a scalar outcome as literal text, without the encoder of this module."""
+
+    def change(members: Members) -> Members:
+        documents = parse(members)
+        result = {"status": "observed", "value_kind": "scalar"}
+        documents[ROWS][0]["result"] = {**result, "verifier_value": 0.5, "scored_value": 0.5}
+        sealed = seal(documents)
+        assert sealed[ROWS].count(b":0.5") == len(("verifier_value", "scored_value"))
+        return rebind({**sealed, ROWS: sealed[ROWS].replace(b":0.5", b":" + literal)})
+
+    return change
 
 
 def _set_all_rows(**values: object) -> Change:
@@ -373,6 +387,22 @@ def _row_cases() -> Iterator[Case]:
         )
 
 
+def _large_integer_cases() -> Iterator[Case]:
+    form, base = "EXCHANGE_JSON_NOT_CANONICAL", "v2/complete"
+    for literal, reason in (
+        (b"9007199254740992", None),
+        (b"9007199254740994", None),
+        (b"-9007199254740994", None),
+        (b"9999999999999998", None),
+        (b"10000000000000000", None),
+        (b"100000000000000000000", None),
+        (b"9007199254740993", form),
+        (b"9007199254740994.0", form),
+        (b"1000000000000000000000", form),
+    ):
+        yield _raw(f"a scalar written {literal.decode()}", reason, _scalar_text(literal), base)
+
+
 def _stage_cases() -> Iterator[Case]:
     for name in (
         "stage_artifact_count",
@@ -473,6 +503,8 @@ def _source_cases() -> Iterator[Case]:
         yield _sealed(
             f"an unsafe provider {value!r}", DECLARATION, _declare(provider=value), "v2/retained"
         )
+    for value in REFUSED_LABELS:
+        yield _sealed(f"a model {value}", DECLARATION, _declare(model=value), "v2/retained")
     yield _sealed(
         "a build has a digest and a reason for none",
         "EXCHANGE_BUILD_RECORD_INVALID",
@@ -490,8 +522,42 @@ def _source_cases() -> Iterator[Case]:
 # The trajectory companion.
 
 
+# Goppi 0.0.5 refuses these prefixes in every label. It accepts the longer or other prefixes.
+REFUSED_LABELS = [
+    f"{prefix}{separator}example"
+    for prefix in ("sk", "ghp", "github_pat", "npm", "xox")
+    for separator in "-_"
+] + ["GHP-example", "a-api-key", "apikey", "private_key", "tokens", "my-secret", "credential-1"]
+ACCEPTED_LABELS = [
+    f"{prefix}{separator}example"
+    for prefix in ("xoxb", "xoxp", "gho", "ghs", "glpat", "AKIA")
+    for separator in ("-", "_", "")
+] + ["skexample", "ghpexample", "github_patexample", "npmexample", "xoxexample", "a-sk-example"]
+
+
 def _set_unit(**values: object) -> Change:
     return lambda documents: unit(documents).update(values)
+
+
+def _reverse_unit_cases(documents: Documents) -> None:
+    unit(documents)["cases"].reverse()
+
+
+def _reverse_unit_cases_and_roster(documents: Documents) -> None:
+    """Use another case order in one unit, with the roster digest of that order."""
+    _reverse_unit_cases(documents)
+    cases = [case["row_key"]["case_id"] for case in unit(documents)["cases"]]
+    digest = length_prefixed_digest((ROSTER_DOMAIN, *cases))
+    unit(documents)["roster_digest"] = unit(documents)["context"]["roster_digest"] = digest
+
+
+def _repeat_unit_case(documents: Documents) -> None:
+    cases = unit(documents)["cases"]
+    cases[1] = copy.deepcopy(cases[0])
+
+
+def _set_unit_identity(**values: object) -> Change:
+    return lambda documents: unit(documents)["unit"].update(values)
 
 
 def _set_context(**values: object) -> Change:
@@ -555,6 +621,20 @@ def _trajectory_cases() -> Iterator[Case]:
     yield _sealed("a unit is missing", coverage, _drop_unit, base)
     yield _sealed("a unit repeats another unit", coverage, _repeat_unit, base)
     yield _sealed("a unit lacks a case", coverage, _drop_unit_case, base)
+    yield _sealed("a unit repeats a case", coverage, _repeat_unit_case, base)
+    yield _sealed(
+        "the cases of a unit are in another order", None, _reverse_unit_cases_and_roster, base
+    )
+    yield _sealed(
+        "a unit has the roster digest of another order", binding, _reverse_unit_cases, base
+    )
+    for name in ("stage_run_id", "stage_input_digest"):
+        change = _set_unit_identity(**{name: DIGEST})
+        yield _sealed(f"a unit names another {name}", binding, change, base)
+    for name in ("trace_digest", "evidence_digest"):
+        yield _sealed(
+            f"the second row has another {name}", ROW_BINDING, _set_row(1, **{name: DIGEST})
+        )
     yield _sealed(
         "units are in another order",
         None,
@@ -617,6 +697,16 @@ def _trajectory_cases() -> Iterator[Case]:
         "v1/retained",
     )
     yield _sealed("a span repeats", "EXCHANGE_SPAN_DUPLICATE", _repeat_span, base)
+    for label in REFUSED_LABELS:
+        yield _sealed(f"a tool named {label}", "EXCHANGE_LABEL_INVALID", _name_tool(label), base)
+        yield _sealed(
+            f"a v1 model {label}",
+            "EXCHANGE_LABEL_INVALID",
+            _set_context(runner_model=label),
+            "v1/retained",
+        )
+    for label in ACCEPTED_LABELS:
+        yield _sealed(f"a tool named {label}", None, _name_tool(label), base)
     yield _sealed("an unsafe tool name", "EXCHANGE_LABEL_INVALID", _name_tool("my-token"), base)
 
 
@@ -649,10 +739,70 @@ def _swap_companion(other: str) -> Callable[[Members], Members]:
     return change
 
 
-def older_paired_schema(members: Members) -> Members:
-    """The 12,317 bytes that Goppi 0.0.3 and 0.0.4 wrote for a v1 export."""
-    schema = members[SCHEMA].replace(b',"claude_code_2_1_341_native"', b"")
-    return rebind({**members, SCHEMA: schema})
+def retired_schemas() -> dict[str, tuple[str, str, bytes]]:
+    """The schema bytes of each retired format, with an example of its version and its member.
+
+    Published exports have these bytes. They differ from recorded schemas only in the runner names.
+    """
+
+    def older(schema: bytes) -> bytes:
+        return schema.replace(b"pi_1_8", b"pi_1_5")
+
+    v1, v2 = read(EXAMPLES["v1/retained"]), read(EXAMPLES["v2/retained"])
+    paired_v1 = v1[SCHEMA].replace(b',"claude_code_2_1_341_native"', b"")
+    paired_v2 = (CONFORMANCE / "goppi-execution-v2/paired-exchange-v2" / SCHEMA).read_bytes()
+    return {
+        "0.0.2 paired v1": ("v1/retained", SCHEMA, older(paired_v1)),
+        "0.0.2 trajectory v1": (
+            "v1/retained",
+            TRAJECTORY_SCHEMA,
+            older(v1[TRAJECTORY_SCHEMA]),
+        ),
+        "0.0.2 paired v2": ("v2/retained", SCHEMA, older(paired_v2)),
+        "0.0.2 trajectory v2": (
+            "v2/retained",
+            TRAJECTORY_SCHEMA,
+            older(v2[TRAJECTORY_SCHEMA]),
+        ),
+        "0.0.3 and 0.0.4 paired v1": ("v1/retained", SCHEMA, paired_v1),
+        "0.0.3 and 0.0.4 paired v2": ("v2/retained", SCHEMA, paired_v2),
+    }
+
+
+def _add_eighth_file(manifest: Any) -> None:
+    manifest["files"].append({"path": "notes.json", "sha256": DIGEST, "bytes": 1})
+
+
+def _name_file_fields_differently(manifest: Any) -> None:
+    for entry in manifest["files"]:
+        entry["digest"] = entry.pop("sha256")
+
+
+def _use_another_digest(manifest: Any) -> None:
+    manifest["content_digest"] = DIGEST
+
+
+def _future_format(change: Callable[[Any], None]) -> Callable[[Members], Members]:
+    """Name an unknown format, and give both manifests a form that this module does not know."""
+
+    def build(members: Members) -> Members:
+        documents = parse(members)
+        documents[EXECUTION]["schema"] = "goppi.paired_run_exchange.execution.v3"
+        result = seal(documents)
+        for name in (MANIFEST, TRAJECTORY_MANIFEST):
+            manifest = json.loads(result[name])
+            change(manifest)
+            result[name] = encode(manifest)
+        return result
+
+    return build
+
+
+FUTURE_MANIFESTS: dict[str, Callable[[Any], None]] = {
+    "one more file claim": _add_eighth_file,
+    "other claim fields": _name_file_fields_differently,
+    "another digest rule": _use_another_digest,
+}
 
 
 def _format_cases() -> Iterator[Case]:
@@ -667,9 +817,13 @@ def _format_cases() -> Iterator[Case]:
             unknown,
             lambda members, member=member: rebind({**members, member: members[member] + b" "}),
         )
-    yield _raw(
-        "schema bytes of 0.0.3 and 0.0.4", "EXCHANGE_FORMAT_RETIRED", older_paired_schema, v1
-    )
+    for name, (base, member, schema) in retired_schemas().items():
+        yield _raw(
+            f"the {name} schema",
+            "EXCHANGE_FORMAT_RETIRED",
+            lambda members, member=member, schema=schema: rebind({**members, member: schema}),
+            base,
+        )
     yield Case(
         "the v2 export of 0.0.3 and 0.0.4",
         "EXCHANGE_FORMAT_RETIRED",
@@ -678,6 +832,15 @@ def _format_cases() -> Iterator[Case]:
             root,
         ),
     )
+    unsupported = "EXCHANGE_FORMAT_UNSUPPORTED"
+    for value in (["goppi.paired_run_exchange.execution.v2"], {"version": 2}, None):
+        yield _sealed(
+            f"a format that is {value!r}",
+            unsupported,
+            lambda documents, value=value: documents[EXECUTION].update(schema=value),
+        )
+    for name, change in FUTURE_MANIFESTS.items():
+        yield _raw(f"an unknown format with {name}", unsupported, _future_format(change))
     yield _sealed(
         "an unknown format",
         "EXCHANGE_FORMAT_UNSUPPORTED",
@@ -702,7 +865,90 @@ def _append(member: str, data: bytes) -> Callable[[Members], Members]:
     return lambda members: rebind({**members, member: members[member] + data})
 
 
+# Recorded rejection vectors. Their base export has a retired format, so each test makes the same
+# change in a current example.
+VECTORS = {
+    "malformed-assignment-commitment": SHAPE,
+    "malformed-export-build": SHAPE,
+    "missing-execution-binding": SHAPE,
+    "missing-export-build": SHAPE,
+    "missing-trajectory-binding": SHAPE,
+    "not-run-stage-build": SHAPE,
+    "not-run-stage-rows": COUNT,
+    "runner-default-level-mismatch": DECLARATION,
+    "runner-model-mismatch": "EXCHANGE_TRAJECTORY_BINDING_MISMATCH",
+    "split-salt-limit-mismatch": DECLARATION,
+    "trajectory-assignment-mismatch": "EXCHANGE_TRAJECTORY_BINDING_MISMATCH",
+    "unknown-classification": SHAPE,
+    "unknown-not-run-reason": SHAPE,
+}
+VECTOR_SOURCE = CONFORMANCE / "goppi-execution-v2"
+CORRUPT_SCHEMA = (
+    CONFORMANCE
+    / "goppi-execution-v2-candidate-005/paired-exchange-v2-rejections/refused-v2-schema-corrupt"
+)
+
+
+def _carry(old: Any, new: Any, current: Any) -> Any:
+    """Make the change from `old` to `new` in `current`, and keep its other values."""
+    if old == new:
+        return current
+    if all(isinstance(value, dict) for value in (old, new, current)):
+        fields: Documents = new
+        return {
+            name: _carry(old[name], value, current[name]) if name in old else value
+            for name, value in fields.items()
+        }
+    if all(isinstance(value, list) for value in (old, new, current)):
+        items: list[Any] = new
+        count = min(len(old), len(items))
+        shared = [_carry(old[at], items[at], current[at]) for at in range(count)]
+        return shared + items[count:]
+    return new
+
+
+def _vector(name: str) -> Change:
+    def change(documents: Documents) -> None:
+        old = read(VECTOR_SOURCE / "paired-exchange-v2")
+        root = VECTOR_SOURCE / "paired-exchange-v2-rejections" / name
+        new = {m: (root / m).read_bytes() if (root / m).exists() else old[m] for m in MEMBERS}
+        assert new != old
+        before, after = parse(old), parse(new)
+        for member in (EXECUTION, ROWS, MANIFEST, TRAJECTORY, TRAJECTORY_MANIFEST):
+            documents[member] = _carry(before[member], after[member], documents[member])
+
+    return change
+
+
+def _vector_cases() -> Iterator[Case]:
+    for name, reason in VECTORS.items():
+        yield _sealed(f"recorded change {name}", reason, _vector(name), "v2/retained")
+    yield _raw(
+        "recorded corrupt schema",
+        "EXCHANGE_SCHEMA_NOT_IN_CONTRACT",
+        lambda members: rebind({**members, SCHEMA: (CORRUPT_SCHEMA / SCHEMA).read_bytes()}),
+        "v2/candidate-005",
+    )
+
+
+LARGE_INTEGERS = (b"9007199254740992", b"-9007199254740994", b"1" + b"0" * 20, b"9" * 400)
+
+
+def with_unknown_field(member: str, literal: bytes) -> Members:
+    """Add a field with literal text as the last key. Only the hashes of the other files follow."""
+    members = read(EXAMPLES["v2/retained"])
+    end = members[member].rindex(b"}")
+    text = members[member][:end] + b',"~":' + literal + members[member][end:]
+    changed = {**members, member: text}
+    return changed if member in (MANIFEST, TRAJECTORY_MANIFEST) else rebind(changed)
+
+
 def _json_cases() -> Iterator[Case]:
+    yield _sealed(
+        "a manifest with a large row count",
+        SHAPE,
+        lambda documents: documents[MANIFEST].update(row_count=10**20),
+    )
     form = "EXCHANGE_JSON_NOT_CANONICAL"
     yield _raw(
         "a repeated key in execution.json",
@@ -823,10 +1069,12 @@ def _too_many_rows(members: Members) -> Members:
 CASES = [
     *_byte_cases(),
     *_row_cases(),
+    *_large_integer_cases(),
     *_stage_cases(),
     *_source_cases(),
     *_trajectory_cases(),
     *_format_cases(),
+    *_vector_cases(),
     *_json_cases(),
     *_tree_cases(),
 ]

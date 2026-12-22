@@ -60,7 +60,7 @@ _AVAILABILITY_BY_REASON = {
 _REASONS_WITHOUT_CONTEXT = frozenset({"capture_policy_unrecorded", "profile_not_supported"})
 _LABEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/+-]*\Z")
 _SECRET_SHAPED = re.compile(
-    r"\A(?:sk[-_]|ghp_|github_pat_|npm[-_])"
+    r"\A(?:sk|ghp|github_pat|npm|xox)[-_]"
     r"|api[-_]?key|private[-_]?key|secret|token|password|credential",
     re.IGNORECASE,
 )
@@ -464,9 +464,11 @@ def _check_unit(unit: Json, stage: Json, rows: list[Json], where: str) -> None:
     identity = {name: first[name] for name in unit["unit"] if name != "stage_input_digest"}
     identity["stage_input_digest"] = stage["stage_input_digest"]
     _bind(unit["unit"], identity, "EXCHANGE_TRAJECTORY_BINDING_MISMATCH", f"{where}/unit")
-    roster = [row["case_id"] for row in rows]
+    # The cases can be in another order than the rows. The roster digest follows the unit.
+    by_case = {row["case_id"]: row for row in rows}
+    roster = [case["row_key"]["case_id"] for case in cases]
     _require(
-        [case["row_key"]["case_id"] for case in cases] == roster,
+        len(roster) == len(rows) and set(roster) == set(by_case),
         "EXCHANGE_TRAJECTORY_COVERAGE_MISMATCH",
         f"{where}/cases",
     )
@@ -480,7 +482,8 @@ def _check_unit(unit: Json, stage: Json, rows: list[Json], where: str) -> None:
         "EXCHANGE_TRAJECTORY_BINDING_MISMATCH",
         where,
     )
-    for index, (case, row) in enumerate(zip(cases, rows, strict=True)):
+    for index, case in enumerate(cases):
+        row = by_case[roster[index]]
         expected = {
             "row_key": {name: row[name] for name in case["row_key"]},
             "evidence_digest": first["evidence_digest"],

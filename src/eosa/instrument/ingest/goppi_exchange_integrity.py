@@ -130,6 +130,12 @@ RETIRED_SCHEMAS: Final[Mapping[str, str]] = MappingProxyType(
         "sha256:0dbde3bae61f2ff15f1df420f9ea09cb2b39f4141c11606f6ef97eacba10ca23": (
             "0.0.2 trajectory v1"
         ),
+        "sha256:f73181df9dcb93c3179b54ad57b92c9645c92a570405fae8d1a9e15a779cbfb0": (
+            "0.0.2 paired v2"
+        ),
+        "sha256:132608d4e117c1a36ef50779bc5a8046842d7613d2704fc38d30c22ffed77473": (
+            "0.0.2 trajectory v2"
+        ),
         "sha256:ceec340b3bcb8cdf750f6ec00aab440dfe527a673d65375d5a1c097b9dd15c8a": (
             "0.0.3 and 0.0.4 paired v1"
         ),
@@ -209,9 +215,11 @@ def _code(reason: str) -> str:
 
 def _check(members: Mapping[str, bytes]) -> ExchangeFacts:
     _check_members(members)
-    manifests = {family: _check_manifest(members, family) for family in _FAMILIES}
+    # An unknown format can have another manifest, so the format comes first.
     execution = _decode(members["paired/execution.json"], "/paired/execution.json")
-    contract = _select_format(execution, members)
+    contract = _select_format(execution)
+    manifests = {family: _check_manifest(members, family) for family in _FAMILIES}
+    _check_schemas(contract, members)
     paired = _validators(members["paired/schema.json"], "$defs")
     companion = _validators(members["trajectory/schema.json"], "documents")
     _validate(paired["manifest"], manifests["paired"], "/paired/manifest.json")
@@ -280,7 +288,8 @@ def _check_manifest(members: Mapping[str, bytes], family: str) -> Json:
     if manifest.get("files") != files:
         raise ExchangeInconsistency("EXCHANGE_FILE_HASH_MISMATCH", f"{location}/files")
     payload = {name: value for name, value in manifest.items() if name != "content_digest"}
-    digest = length_prefixed_digest((domain, goppi_canonical_bytes(payload).decode("utf-8")))
+    text = goppi_canonical_bytes(payload, large_integers=True).decode("utf-8")
+    digest = length_prefixed_digest((domain, text))
     if manifest.get("content_digest") != digest:
         raise ExchangeInconsistency(
             "EXCHANGE_MANIFEST_DIGEST_MISMATCH", f"{location}/content_digest"
@@ -288,11 +297,15 @@ def _check_manifest(members: Mapping[str, bytes], family: str) -> Json:
     return manifest
 
 
-def _select_format(execution: Json, members: Mapping[str, bytes]) -> ExchangeFormat:
+def _select_format(execution: Json) -> ExchangeFormat:
     identifier: object = execution.get("schema")
     contract = FORMATS.get(identifier) if type(identifier) is str else None
     if contract is None:
         raise ExchangeInconsistency("EXCHANGE_FORMAT_UNSUPPORTED", "/paired/execution.json/schema")
+    return contract
+
+
+def _check_schemas(contract: ExchangeFormat, members: Mapping[str, bytes]) -> None:
     for name, accepted in (
         ("paired/schema.json", contract.paired_schemas),
         ("trajectory/schema.json", contract.trajectory_schemas),
@@ -300,7 +313,6 @@ def _select_format(execution: Json, members: Mapping[str, bytes]) -> ExchangeFor
         digest = digest_bytes(members[name])
         if digest not in accepted:
             raise ExchangeInconsistency(_schema_refusal(digest), f"/{name}")
-    return contract
 
 
 def _schema_refusal(digest: str) -> str:
@@ -326,7 +338,7 @@ _ContractValidator = cast(Any, validators).extend(Draft202012Validator, {"patter
 
 @cache
 def _validators(schema: bytes, container: str) -> Mapping[str, Any]:
-    """Build validators from contract bytes. `_select_format` checked their digest."""
+    """Build validators from contract bytes. `_check_schemas` checked their digest."""
     definitions = cast(Json, decode_json(schema, MAX_DEPTH))[container]
     return MappingProxyType(
         {name: _ContractValidator(definition) for name, definition in definitions.items()}

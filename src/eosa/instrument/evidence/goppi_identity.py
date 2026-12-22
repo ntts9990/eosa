@@ -46,7 +46,9 @@ def _large_integer(value: int) -> str:
         number = float(value)
     except OverflowError:
         raise CanonicalizationError("INT_OUT_OF_SAFE_RANGE") from None
-    return format(Decimal(repr(number)), "f" if abs(number) < _PLAIN_DIGITS_LIMIT else "e")
+    # repr writes `.0` below 10**16.
+    digits = Decimal(repr(number)).to_integral_value()
+    return format(digits, "f" if abs(number) < _PLAIN_DIGITS_LIMIT else "e")
 
 
 def _goppi_json(value: object, large_integers: bool) -> str:
