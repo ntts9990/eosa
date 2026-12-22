@@ -34,6 +34,15 @@ FIELDS: Final = (
 )
 # Controls, direction marks, lone surrogates, and line separators can change shown text.
 _REFUSED_CATEGORIES: Final = frozenset({"Cc", "Cf", "Cs", "Zl", "Zp"})
+# Unicode classifies these fillers as letters or a symbol, but they show nothing.
+_FILLERS: Final = frozenset("\u115f\u1160\u2800\u3164\uffa0")
+
+
+def _shows_nothing(text: str) -> bool:
+    """Tell if a text has no visible letter, number, punctuation mark, or symbol."""
+    return not any(
+        category(character)[0] in "LNPS" and character not in _FILLERS for character in text
+    )
 
 
 def _check_deviations(followed: object, raw: object) -> None:
@@ -46,7 +55,7 @@ def _check_deviations(followed: object, raw: object) -> None:
         if (
             type(text) is not str
             or len(text) > MAX_DEVIATION_LENGTH
-            or not text.strip()
+            or _shows_nothing(text)
             or any(category(character) in _REFUSED_CATEGORIES for character in text)
         ):
             raise StatisticsLedgerError("INVALID_PLAN_DEVIATION_TEXT")

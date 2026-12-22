@@ -9,7 +9,7 @@ from typing import cast
 
 from eosa_core.canonical import content_digest
 
-from eosa.cli.statistics_run_statement_text import render_statements
+from eosa.cli.statistics_run_statement_text import choice_statements, render_statements
 from eosa.cli.statistics_summary import (
     BOOTSTRAP_LIMIT,
     FINDING_TEXT,
@@ -32,7 +32,7 @@ from eosa.instrument.evidence.statistics_report_binding import (
     object_at,
     rows_at,
 )
-from eosa.instrument.evidence.statistics_run_statement import MEMBER, ROWS
+from eosa.instrument.evidence.statistics_run_statement import MEMBER
 from eosa.instrument.evidence.statistics_selection import (
     CLUSTER_RULE,
     JUDGE_VALIDITY_RULE,
@@ -536,22 +536,6 @@ def _limits(
     return lines
 
 
-def _run_statements(synthesis: Document, *, show_texts: bool) -> list[str]:
-    """Write the operator statements. The line of a choice has its number, as in section 4."""
-    rows = rows_at(synthesis.get(ROWS, []))
-    numbers: dict[object, str] = {}
-    if synthesis["multiverse"] is not None:
-        choices = rows_at(object_at(synthesis["multiverse"])["choices"])
-        numbers = {
-            choice["choice"]: f"Analysis choice {number}. "
-            for number, choice in enumerate(choices, 1)
-        }
-    return render_statements(
-        [("Operator statement. " + numbers.get(row["choice"], ""), row) for row in rows],
-        show_texts=show_texts,
-    )
-
-
 def _section_lines(  # noqa: PLR0913 - independent admitted projection inputs
     synthesis: Artifact,
     selection: Artifact,
@@ -576,7 +560,10 @@ def _section_lines(  # noqa: PLR0913 - independent admitted projection inputs
         ],
         [
             f"Recorded conclusion: {conclusion_statement(result)}",
-            *_run_statements(result, show_texts=local),
+            # The line of a choice has its number, as in section 4.
+            *render_statements(
+                choice_statements(result, "Operator statement. ", numbered=True), show_texts=local
+            ),
             *(
                 _finding(goal, object_at(result["policy"] or {}))
                 for goal in rows_at(result["goals"])

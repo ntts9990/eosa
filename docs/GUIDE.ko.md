@@ -324,14 +324,15 @@ compare_versions: evidence leaves the finding undetermined (harm_margin)
 Synthesis: needs_human_review. The evidence does not decide at least one registered criterion.
 Stated by the operator. eosa did not check it.
   Changed code executions: 0 of 6. The changed code did not run. These results say nothing about the effect of the change.
-  Plan followed: no. Plan deviations: 1.
+  Plan followed: no. If the deviation changed which cases ran or when the run stopped, the stated coverage and error limits do not apply. Plan deviations: 1.
   Plan deviation 1: The run did not stop after the third failure, as the plan said.
   The statement does not name the declaration of this run.
 ```
 
 적은 내용은 판단, 결론, 이유, 종료 코드를 바꾸지 않습니다. 모르는 값은 `null`로 쓰세요. 0은 바뀐 코드가
-실행되지 않았다는 것을 알 때만 쓰세요. [실행 진술](contract/STATISTICS_RUN_STATEMENT_V1.md)을
-참고하세요.
+실행되지 않았다는 것을 알 때만 쓰세요. eosa가 말하는 틀릴 확률의 한도는 사례 수를 미리 정했을 때만
+맞습니다. 결과를 보고 실행을 멈췄다면 이 한도는 적용되지 않습니다.
+[실행 진술](contract/STATISTICS_RUN_STATEMENT_V1.md)을 참고하세요.
 
 기본 옵션을 쓰면 `--make-policy`는 사례가 100개를 넘을 때 `COMPUTATION_LIMIT_EXCEEDED`로 멈춥니다.
 사례가 더 많으면 그 명령에 `--replicates 200 --sign-iterations 200`처럼 더 작은 값을 주세요. 이 두 옵션은

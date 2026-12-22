@@ -41,7 +41,8 @@ The writer selects the unit, for example one run or one call. The two counts hav
 
 ### The texts
 
-A text is not blank. It has no control character, format character, lone surrogate, or line separator
+A text has at least one visible letter, number, punctuation mark, or symbol (Unicode categories `L`, `N`, `P`, and `S`). The fillers U+115F, U+1160, U+2800, U+3164, and U+FFA0 show nothing, so they do not count.
+It has no control character, format character, lone surrogate, or line separator
 (Unicode categories `Cc`, `Cf`, `Cs`, `Zl`, and `Zp`). Do not write private data in a text. eosa keeps it unchanged in the ledger.
 
 ## Refusals
@@ -51,10 +52,12 @@ A text is not blank. It has no control character, format character, lone surroga
 | `SCHEMA_VALIDATION_FAILED` | `INVALID_INPUT` | The file does not agree with the contract. `schema_failure` names the limit, for example `maxLength` with the value 200. eosa does not cut a text. |
 | `BYTE_LIMIT_EXCEEDED` | `INPUT_LIMIT_EXCEEDED` | The file has more than 1,048,576 bytes. |
 | `INVALID_RUN_STATEMENT` | `INVALID_INPUT` | A value does not have the exact type. For example, `1.0` is not an integer here. |
-| `INVALID_PLAN_DEVIATION_TEXT` | `INVALID_INPUT` | A text is blank or has a refused character. |
+| `INVALID_PLAN_DEVIATION_TEXT` | `INVALID_INPUT` | A text shows nothing or has a refused character. |
 | `EXECUTIONS_EXCEED_OPPORTUNITIES` | `INVALID_INPUT` | The executions are more than the opportunities. |
 | `RUN_STATEMENT_DECLARATION_MISMATCH` | `INPUT_BINDING_MISMATCH` | `declaration_identity` names a different declaration. |
 | `RUN_STATEMENT_DIGEST_MISMATCH` | `INPUT_BINDING_MISMATCH` | The statement in a ledger does not have its recorded digest. |
+
+Two runs can have the same declaration file, because it has only the shape of the test. Then eosa cannot see that a statement belongs to the other run.
 
 ## Ledger
 
@@ -84,20 +87,34 @@ The codes are not in the `reasons` of the conclusion. eosa adds the rows after t
 So the finding, `conclusion`, `reasons`, `evidence_state`, and exit code are the same with each statement and without one.
 This is also true if the changed code did not run: a synthesis can have `criteria_met` and `CHANGED_CODE_DID_NOT_RUN` together. The reader must read both.
 
-The summary shows the statement directly after the first line. This is the output for the example file `fixtures/examples/statistics/run-statement.json`:
+The summary shows the statement directly after the first line. The default view shows it before the JSON. This is the output for the example file `fixtures/examples/statistics/run-statement.json`:
 
 ```text
 Synthesis: needs_human_review. The evidence does not decide at least one registered criterion.
 Stated by the operator. eosa did not check it.
   Changed code executions: 0 of 6. The changed code did not run. These results say nothing about the effect of the change.
-  Plan followed: no. Plan deviations: 1.
+  Plan followed: no. If the deviation changed which cases ran or when the run stopped, the stated coverage and error limits do not apply. Plan deviations: 1.
   Plan deviation 1: The run did not stop after the third failure, as the plan said.
   The statement does not name the declaration of this run.
 ```
 
 A count that is `null` gives `Changed code executions: not stated.` An answer that is `null` gives `Plan followed: not stated.`
+After `Plan followed: no.` the text says: "If the deviation changed which cases ran or when the run stopped, the stated coverage and error limits do not apply." See [Limits after a deviation](#limits-after-a-deviation).
 A number of executions above 0 is only shown. eosa does not say if it is enough.
-With more than one analysis choice, each line starts with the name of its choice. The counts and answers of all choices come before the texts.
+With more than one analysis choice, each line starts with the name of its choice. If only some choices have a statement, each other choice has the line `No statement.` If no choice has one, the text has no such line. The counts and answers of all choices come before the texts.
+
+### Limits after a deviation
+
+If the deviation changed which cases ran or when the run stopped, the stated coverage and error limits do not apply.
+
+The rule for `compare_versions` needs a number of independent pairs that does not depend on the results. Then the probability of each wrong finding is 2.5% or less. This example shows what can occur without a fixed number:
+
+- The pairs are independent, and the harm margin is 10 percentage points.
+- The candidate is worse by 10.1 percentage points: each pair changes from pass to fail with a probability of 10.1%, and no pair changes from fail to pass. So `no_harm_found` is a wrong finding.
+- The operator looks at the finding after every pair and stops at the first `no_harm_found`.
+
+The probability of this wrong finding is 2.6% if the operator looks at up to 100 pairs, and 8.0% for up to 1,000 pairs. The limit is 2.5%. With a number of pairs that is fixed before the run, the probability in this example is not more than 1.1% for each number up to 1,000.
+These are the values for this example only. A different deviation can have a larger or a smaller effect, or none. eosa does not calculate the effect of a stated deviation.
 
 ## Report
 

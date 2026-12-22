@@ -6,7 +6,14 @@ import argparse
 from pathlib import Path
 from typing import cast
 
-from eosa.cli.evidence import EvidenceError, OutputSchemas, ReportOutput, run_cli, usage_error
+from eosa.cli.evidence import (
+    EvidenceError,
+    OutputSchemas,
+    ReportOutput,
+    plain_report,
+    run_cli,
+    usage_error,
+)
 from eosa.cli.local_json import validate
 from eosa.cli.project_checklist import read_checklist
 from eosa.cli.statistics_input import (
@@ -16,6 +23,7 @@ from eosa.cli.statistics_input import (
     read_report_pair,
     validated_file,
 )
+from eosa.cli.statistics_run_statement_text import ledger_statement, synthesis_statements
 from eosa.cli.statistics_summary import configure_output, render_ledger
 from eosa.instrument.evidence.case_repeat_reliability import (
     INPUT_SCHEMA as CASE_REPEAT_INPUT_SCHEMA,
@@ -325,6 +333,18 @@ def _output_schema(args: argparse.Namespace) -> OutputSchemas:
     return (SYNTHESIS_SCHEMA, SYNTHESIS_SCHEMA_V2, COST_SYNTHESIS_SCHEMA)
 
 
+def _human(report: dict[str, object]) -> str:
+    """Put the operator statement before the sorted JSON, which starts with the conclusion."""
+    if "conclusion" in report:
+        stated = synthesis_statements(report)
+    elif "entries" in report:
+        stated = ledger_statement(report)
+    else:
+        stated = []
+    head, body = plain_report(report).split("\n", 1)
+    return "\n".join([head, *stated, body])
+
+
 def main(argv: list[str]) -> int:
     return run_cli(
         "statistics-ledger",
@@ -334,6 +354,7 @@ def main(argv: list[str]) -> int:
         ReportOutput(
             _output_schema,
             LEDGER_MAX_BYTES,
+            human=_human,
             summary=render_ledger,
         ),
     )

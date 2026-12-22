@@ -77,6 +77,8 @@ LONGEST = "\U0001f600" * MAX_DEVIATION_LENGTH
 VALID: dict[str, dict[str, object]] = {
     "nothing stated": {},
     "plan followed": {"plan_followed": "yes"},
+    "one symbol": {"plan_followed": "no", "plan_deviations": ["\U0001f6d1"]},
+    "Korean text": {"plan_followed": "no", "plan_deviations": ["\uba48\ucda4"]},
     "plan broken": {"plan_followed": "no", "plan_deviations": ["The stop rule was not used."]},
     "largest": {"plan_followed": "no", "plan_deviations": [LONGEST] * MAX_DEVIATIONS,
                 "changed_code_executions": MAX_COUNT, "changed_code_opportunities": MAX_COUNT},
@@ -115,6 +117,20 @@ REFUSED: dict[str, tuple[dict[str, object], str]] = {
     "a fraction part": ({"changed_code_executions": 1.0}, "INVALID_RUN_STATEMENT"),
     "a blank text": (
         {"plan_followed": "no", "plan_deviations": [" \t"]}, "INVALID_PLAN_DEVIATION_TEXT"
+    ),
+    "a Hangul filler": (
+        {"plan_followed": "no", "plan_deviations": ["\u3164"]}, "INVALID_PLAN_DEVIATION_TEXT"
+    ),
+    "a half-width filler": (
+        {"plan_followed": "no", "plan_deviations": ["\uffa0 \uffa0"]},
+        "INVALID_PLAN_DEVIATION_TEXT",
+    ),
+    "an empty Braille pattern": (
+        {"plan_followed": "no", "plan_deviations": ["\u2800"]}, "INVALID_PLAN_DEVIATION_TEXT"
+    ),
+    "only combining marks": (
+        {"plan_followed": "no", "plan_deviations": ["\u0301\u0301"]},
+        "INVALID_PLAN_DEVIATION_TEXT",
     ),
     "a line break": (
         {"plan_followed": "no", "plan_deviations": ["a\nPlan followed: yes."]},

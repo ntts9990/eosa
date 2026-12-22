@@ -20,6 +20,7 @@ from test_statistics_run_statement import statement
 
 from eosa.cli.main import main
 from eosa.cli.statistics_run_statement_text import (
+    DEVIATION_TEXT,
     DID_NOT_RUN_TEXT,
     NO_DECLARATION_TEXT,
     SOURCE_TEXT,
@@ -219,7 +220,7 @@ def test_a_report_shows_the_texts_only_on_request(bench: Bench) -> None:
     row = report["run_statements"][0]
     assert row["plan_deviations"] == [PRIVATE]
     assert f"  Plan deviation 1: {PRIVATE}" in summary.splitlines()
-    counted = "Plan followed: no. Plan deviations: 1."
+    counted = f"Plan followed: no. {DEVIATION_TEXT} Plan deviations: 1."
     pointer = f"{counted} The texts are in the statement file {row['file_sha256']}."
     escaped = {
         "md": "Ran &#42;again&#42; &#60;b&#62;after&#60;/b&#62; the third failure.",
@@ -246,14 +247,101 @@ def test_the_ledger_view_shows_the_statement(bench: Bench) -> None:
     _, stated = _output(bench, *command, "--run-statement", str(bench.root / "statement.json"))
     assert stated.splitlines()[1:6] == [
         SOURCE_TEXT, f"  Changed code executions: 0 of 28. {DID_NOT_RUN_TEXT}",
-        "  Plan followed: no. Plan deviations: 1.", f"  Plan deviation 1: {PRIVATE}",
-        f"  {NO_DECLARATION_TEXT}",
+        f"  Plan followed: no. {DEVIATION_TEXT} Plan deviations: 1.",
+        f"  Plan deviation 1: {PRIVATE}", f"  {NO_DECLARATION_TEXT}",
     ]
     assert plain.splitlines() == [stated.splitlines()[0], *stated.splitlines()[6:]]
 
 
+def test_the_default_view_shows_the_statement_before_the_json(bench: Bench) -> None:
+    run = Run(bench, COHORTS["criteria_met"])
+    for values in (None, NO | NEVER_RAN):
+        ledger = run.ledger(values)
+        command = ["statistics-ledger", "--ledger", ledger, "--policy", run.policy]
+        _, default = _output(bench, *command)
+        _, summary = _output(bench, *command, "--view", "summary")
+        _, encoded = _output(bench, *command, "--json")
+        head, body = default.split("\n{\n", 1)
+        assert json.loads("{" + body) == json.loads(encoded)
+        assert '"conclusion"' in body.splitlines()[0]
+        shown = [] if values is None else summary.splitlines()[1:6]
+        assert head.splitlines()[1:] == shown
+        assert (f"  Changed code executions: 0 of 28. {DID_NOT_RUN_TEXT}" in shown) == (
+            values is not None
+        )
+
+
+def test_only_the_answer_no_limits_the_stated_error(bench: Bench) -> None:
+    run = Run(bench, COHORTS["criteria_met"])
+    for values, codes in STATED.values():
+        _, _, summary = _synthesis(bench, run.policy, run.ledger(values))
+        assert (f"  Plan followed: no. {DEVIATION_TEXT}" in summary) == (
+            "PLAN_NOT_FOLLOWED" in codes
+        )
+        assert (DEVIATION_TEXT in summary) == ("PLAN_NOT_FOLLOWED" in codes)
+
+
+def _every_ledger_command(bench: Bench) -> dict[str, tuple[list[str], list[str]]]:
+    """Give the command for a ledger of each version, and the options that read it again."""
+    fixture = json.loads((
+        ROOT / "fixtures/conformance/statistics-common-v1/common-13-v1.json"
+    ).read_text())
+    source = bench.write("source.json", fixture["input"])
+    resolution = bench.run(
+        "resolution.json", "statistics-paired", "--input", source, "--policy",
+        bench.write("policy.json", fixture["policy"]), "--include-mc-resolution",
+    )
+    pairs: Sequence[Pair] = [(1, 1)] * 13
+
+    def declared(name: str, document: object) -> list[str]:
+        return ["statistics-ledger", "--declaration", bench.write(name, document)]
+
+    first = bench.load(bench.declaration(pairs, "compare_versions"))
+    design = bench.load(
+        bench.declaration(pairs, "compare_versions", dependence="clustered", clusters=3)
+    )
+    table = ["--checklist", str(ROOT / "fixtures/examples/statistics/checklist-table.json")]
+    checklist = json.loads(json.dumps(design))
+    checklist["structure"] |= {"cluster_unit": "document", "strata_declared": True}
+    checklist["counts"] |= {
+        "planned_cases": 6, "complete_cases": 4, "unavailable_slots": 4, "clusters": 1,
+        "strata": [{"stratum": "known_bad", "planned_cases": 2},
+                   {"stratum": "known_good", "planned_cases": 4}],
+    }
+    return {
+        "statistics_ledger.v1": (declared("d1.json", first), []),
+        "statistics_ledger.v2": ([*declared("d2.json", first), "--result", resolution], []),
+        "statistics_ledger.v3": (declared("d3.json", design), []),
+        "statistics_ledger.v4": (declared("d4.json", cost_declaration()), []),
+        "statistics_ledger.v5": ([*declared("d5.json", checklist), *table], table),
+    }
+
+
+def test_every_ledger_version_keeps_and_shows_a_statement(bench: Bench) -> None:
+    source = bench.write("statement.json", statement(**NO, **NEVER_RAN))
+    commands = _every_ledger_command(bench)
+    for version, (command, again) in commands.items():
+        plain = bench.run("plain.json", *command)
+        ledger = bench.run("ledger.json", *command, "--run-statement", source)
+        document = bench.load(ledger)
+        assert document["schema"] == version
+        assert document.pop("run_statement")["statement"] == bench.load(source)
+        assert document == bench.load(plain)
+        reports = [
+            bench.load(bench.run("out.json", "statistics-ledger", "--ledger", path, *again))
+            for path in (plain, ledger)
+        ]
+        assert [row["codes"] for row in reports[1]["run_statements"]] == [
+            ["PLAN_NOT_FOLLOWED", "CHANGED_CODE_DID_NOT_RUN"]
+        ]
+        assert _without_statement(reports[0]) == _without_statement(reports[1])
+    contracts = {path.name.removesuffix(".schema.json")
+                 for path in CONTRACTS.glob("statistics_ledger.v*.schema.json")}
+    assert set(commands) == contracts
+
+
 def test_each_statement_names_its_analysis_choice(bench: Bench) -> None:
-    """Only the ledgers that have a statement get a row. The order is the ledger order."""
+    """Only a ledger with a statement gets a row. The text also names the other choices."""
     run = Run(bench, COHORTS["evidence_insufficient"])
     policy = bench.write("choices.json", bench.load(run.policy) | {
         "multiverse": {"primary": "first", "choices": ["first", "second", "third"]},
@@ -270,12 +358,16 @@ def test_each_statement_names_its_analysis_choice(bench: Bench) -> None:
     ]
     # The long texts of one statement do not move the zero of another one away.
     ran = f"Changed code executions: 0 of 28. {DID_NOT_RUN_TEXT}"
-    assert summary.splitlines()[4] == f"  Analysis choice third. {ran}"
+    lines = summary.splitlines()
+    assert lines[1:3] == [SOURCE_TEXT, "  Analysis choice first. No statement."]
+    assert lines[5] == f"  Analysis choice third. {ran}"
     _, markdown = _output(bench, *_report_command(bench, *ledgers))
     assert f"- Operator statement. Analysis choice 3. {ran}" in markdown.splitlines()
-    assert "Analysis choice 1. Changed code" not in markdown
+    assert "- Operator statement. Analysis choice 1. No statement." in markdown.splitlines()
+    assert markdown.count("No statement.") == summary.count("No statement.") == 1
     plain = [run.ledger(None, f"plain-{index}.json") for index in range(3)]
-    _, unstated, _ = _synthesis(bench, policy, *plain)
+    _, unstated, unstated_summary = _synthesis(bench, policy, *plain)
+    assert "No statement." not in unstated_summary
     for name in ("conclusion", "reasons", "evidence_state", "goals", "methods"):
         assert report[name] == unstated[name]
 

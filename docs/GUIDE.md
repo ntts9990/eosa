@@ -331,13 +331,15 @@ after its first line:
 Synthesis: needs_human_review. The evidence does not decide at least one registered criterion.
 Stated by the operator. eosa did not check it.
   Changed code executions: 0 of 6. The changed code did not run. These results say nothing about the effect of the change.
-  Plan followed: no. Plan deviations: 1.
+  Plan followed: no. If the deviation changed which cases ran or when the run stopped, the stated coverage and error limits do not apply. Plan deviations: 1.
   Plan deviation 1: The run did not stop after the third failure, as the plan said.
   The statement does not name the declaration of this run.
 ```
 
 The statement changes no finding, conclusion, reason, or exit code. If a value is
-unknown, write `null`. Use 0 only if you know that the changed code did not run. See
+unknown, write `null`. Use 0 only if you know that the changed code did not run. The
+error limits of eosa need a fixed number of cases. If you stopped the run because of its
+results, they do not apply. See
 [run statement](contract/STATISTICS_RUN_STATEMENT_V1.md).
 
 With the default options, `--make-policy` stops above 100 cases with

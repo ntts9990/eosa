@@ -68,11 +68,14 @@
 것이다. eosa는 이것을 확인하지 않는다. `evidence_state`와 목표별 판단은 진술이 있어도 그대로다.
 그래서 `criteria_met`과 바뀐 코드의 실행 0회가 함께 나올 수 있다. 이때는 두 줄을 모두 옮긴다.
 바뀐 코드가 실행되지 않았으면 그 결과는 변경의 효과를 말해 주지 않는다.
+계획과 달라진 점 때문에 실행한 사례나 멈춘 때가 바뀌었으면, 보고서에 적힌 포함률과 틀릴 확률의
+한도는 적용되지 않는다. 분석 선택이 여럿이고 그중 일부에만 진술이 있으면, 진술이 없는 선택에는
+`No statement.`가 나온다.
 
 ~~~text
 - Stated by the operator. eosa did not check it.
 - Operator statement. Changed code executions: 0 of 6. The changed code did not run. These results say nothing about the effect of the change.
-- Operator statement. Plan followed: no. Plan deviations: 1. The texts are in the statement file sha256:d6072944a68b23934f573046fb271ad0fadb208b4ca7eed9ddf3d0f84914a001.
+- Operator statement. Plan followed: no. If the deviation changed which cases ran or when the run stopped, the stated coverage and error limits do not apply. Plan deviations: 1. The texts are in the statement file sha256:d6072944a68b23934f573046fb271ad0fadb208b4ca7eed9ddf3d0f84914a001.
 - Operator statement. The statement does not name the declaration of this run.
 ~~~
 
