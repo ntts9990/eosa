@@ -146,7 +146,7 @@ For the first two minimums, calculate this value for `n` units. `V_n(x)` is the 
 `1 - 1/c` is the share of a unit size that is not used. Calculate it as `(K * S - N) / (K * S)` with the planned `K`, so that it is exactly 0 if all units have the same size. It is usually not a whole total for `n` units. If it is 0, use the first line of step 5. If not, use the group formula.
 
 The first minimum is the smallest `n >= 1` with `B(n) >= t`. The second is the smallest `n >= 1` with `-B(n) < t`.
-The third minimum is the smallest `n >= 1` with `-min(1, c * (V_n(0) + d)) >= t`. It has no value if `t >= 0`. The shared samples do not contain it.
+The third minimum is the smallest `n >= 1` with `-min(1, c * (V_n(0) + d)) >= t`. It has no value if `t >= 0`. Only the three shared samples with a name that starts with `no-change-minimum-` contain it, as `minimum_units_no_change`.
 `B(n)` and `-min(1, c * (V_n(0) + d))` do not decrease when `n` increases. Thus you can double `n` until the condition is true, and then use bisection.
 If no `n` up to 2^40 is sufficient, the minimum has no value.
 Above 1,000,000 units, two correct implementations can give a different minimum, because the values for `n` and `n + 1` are too close. Do not compare such minimums exactly. eosa accepts 10,000 cases at most.

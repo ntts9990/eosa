@@ -1639,8 +1639,30 @@ eosa render-report --selection "$work/selection.json" \
 ```
 
 This ledger has no method results, so the report shows those methods as not
-measured. The command refuses a selection or a ledger that does not match the
-synthesis with `INPUT_BINDING_MISMATCH`. It cannot see by itself that another valid
+measured. The first line of its conclusion section is:
+
+```text
+- Recorded conclusion: needs_human_review. The evidence does not decide at least one registered criterion. Goals without a registered criterion: 1 of 3.
+```
+
+Read `evidence_state` in the synthesis JSON to separate the causes of
+`needs_human_review`:
+
+| `evidence_state` | Meaning | `conclusion` |
+| --- | --- | --- |
+| `criteria_not_met` | One or more registered criteria failed. | `reject` |
+| `evidence_insufficient` | No criterion failed, and the evidence does not decide one or more of them. | `needs_human_review` |
+| `criteria_met` | Each registered criterion is met. Only the decision of a person is open. | `needs_human_review` |
+| `no_criterion_registered` | No goal has a criterion, so eosa makes no finding. | `needs_human_review` |
+
+`criteria_met` is not an approval, and no finding says that the candidate is better.
+Do not report it as a pass. See
+[evidence state](docs/contract/STATISTICS_LEDGER_V1.md#evidence-state).
+
+The command refuses a selection or a ledger that does not match the
+synthesis with `INPUT_BINDING_MISMATCH`. For a synthesis without `evidence_state` the
+reason is `SYNTHESIS_MUST_BE_MADE_AGAIN_FROM_LEDGER`: make it again from the ledger, and
+do not add the field to the file. The command cannot see by itself that another valid
 synthesis of the same ledger replaced the synthesis file. Without the trusted digest,
 eosa also accepts a synthesis that somebody changed, if its digest was calculated
 again. To refuse such a file, give the digest of the file that you trust in
@@ -1652,6 +1674,18 @@ choice. A synthesis made without `--report-ready` needs its trusted file digest 
 If the synthesis binds a `pair-binary` result, give the same file with
 `--pair-binary`. Without it, the report still renders with exit code `0` and
 says in each affected section that the file was not given.
+
+To record if the plan was followed and how often the changed code ran, add
+`--run-statement "$examples/run-statement.json"` to the command that makes the
+ledger. The operator writes this file, and eosa does not check it. It changes no
+finding, conclusion, reason, or exit code. The synthesis has it in
+`run_statements`. If the codes contain `CHANGED_CODE_DID_NOT_RUN`, the results say
+nothing about the effect of the change, also with `criteria_met`. If they contain
+`PLAN_NOT_FOLLOWED` and the deviation changed which cases ran or when the run
+stopped, the stated coverage and error limits may not apply. The ledger, the JSON
+output, and the human views always contain the texts of the operator. The report
+shows them only with `--local`. Read them before you share a file. See
+[run statement](docs/contract/STATISTICS_RUN_STATEMENT_V1.md).
 
 The output is a document, not JSON. It identifies files by digest. `--labels`
 adds private names and needs `--local`; do not share that output. The report
@@ -1712,6 +1746,17 @@ the selection refuses the independent-case methods with `NOT_INDEPENDENT_UNITS`.
 It selects the grouped paired method, the missingness bounds, and the case and
 cluster rates. `repeats` counts readings of one case. It does not add cases.
 
+The selection also says what the declared number of cases or groups can show before
+the run. Read `no_change_preview` in the goal `compare_versions` and
+`zero_count_preview` in the goal `violation_rate`. They are information only and give
+no result. If `state` is `unavailable`, tell the user the `reason` and give no limit.
+If `state` is `rule_only` (groups), the synthesis gives no finding, so do not tell the
+user that eosa can give this limit after the run. If `max_violations` in the synthesis
+policy is equal to or above `limit_cannot_be_exceeded_from`, tell the user before the
+run that this limit tests nothing. The finding is then `undetermined` with
+`LIMIT_CANNOT_BE_EXCEEDED`.
+See [what the declared number of cases can show](docs/contract/STATISTICS_SELECTION_V1.md#what-the-declared-number-of-cases-can-show).
+
 Run the selected commands. With `--groups`, `statistics-paired` resamples whole
 clusters, and `--make-policy` makes a `paired_binary_cluster_policy.v1` file:
 
@@ -1761,6 +1806,36 @@ refuses results whose counts differ from the declaration. `--explain-refusals`
 adds `refusal_details`. For each refused method, it gives the code, the current
 value, the requirement, and the next action. It also gives the state of the other
 goals. `--report-ready` includes the same details.
+
+Register a limit on violations with `max_violations` before the test. Its two findings
+are `limit_exceeded`, which gives `reject`, and `limit_not_exceeded`. They compare the
+count of the candidate with the limit. They do not say "harm", and they say nothing
+about the violation rate. This policy has a margin and a limit of 2:
+
+```sh
+eosa statistics-ledger --ledger "$work/grouped-ledger.json" \
+  --policy "$examples/report-synthesis-policy.json" \
+  --json > "$work/limit-synthesis.json"
+eosa statistics-ledger --ledger "$work/grouped-ledger.json" \
+  --policy "$examples/report-synthesis-policy.json" --view summary
+```
+
+The summary starts with these lines:
+
+```text
+Synthesis: reject. At least one registered criterion is not met. Failed: violation_rate (above the limit).
+compare_versions: evidence leaves the finding undetermined (harm_margin)
+  Registered margin: 10 percentage points. A loss up to this margin is not called harm.
+violation_rate: above the limit (max_violations)
+  Limit exceeded. Candidate: 4. Baseline: not in the ledger. Registered limit: 2. Planned cases: 6. Counted outcome value: 0. This is a limit on the count, not evidence about the rate. eosa does not test the difference of the two counts.
+```
+
+In the JSON, the goal row of `violation_rate` has these numbers in `limit_counts`.
+There, `baseline` is `null` if the ledger has no source for the count, as in this grouped
+example. `null` is not 0. With the paired result of independent cases, `baseline` has the
+count. Register a limit below the number of planned cases. No result can exceed an equal
+or larger limit, so the finding is then `undetermined` with `LIMIT_CANNOT_BE_EXCEEDED`. See
+[counts of the two arms](docs/contract/STATISTICS_LEDGER_V1.md#counts-of-the-two-arms).
 
 To record results from a checklist table, give the table with `--checklist` when
 you make the ledger and again when you read it. eosa projects the table again and
@@ -2027,7 +2102,13 @@ declared provider or model provenance. For non-deterministic runners,
 strings the producer declared (for example neutral synthetic names such as
 `example-provider` and `example-model-1`, or `null` for
 `deterministic_node_conformance`) with no specific LLM provider or model
-requirement. `not_measured` build identity, `indeterminate` stage classification,
+requirement. `producer_declarations.split` records where the split salt came from.
+Its `limitations` contain `split_salt_guessable` for each salt that Goppi did not
+generate (`synthetic_fixture_fixed` and `human_supplied`). A person who
+has the export can try to guess such a salt and so find the split of a case ID.
+A record that eosa 0.0.3 to 0.0.5 stored can have `human_supplied` without this
+limitation; the salt can be guessed there too.
+`not_measured` build identity, `indeterminate` stage classification,
 and `not_run` stage state remain separate. For installation-pair acceptance, eosa
 independently recomputes Goppi's directory digest from the pinned tarball and
 installed tree, excluding only each package's top-level `node_modules`; it

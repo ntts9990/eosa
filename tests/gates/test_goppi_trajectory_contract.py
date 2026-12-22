@@ -28,6 +28,7 @@ from eosa.instrument.evidence.goppi_trajectory import (
     RESULT_SCHEMA_V4,
     THINKING_LEVEL_NOT_SENT_LIMIT,
     analyze_goppi_trajectory,
+    analyze_goppi_trajectory_actions_v2,
     review_goppi_trajectory,
 )
 from eosa.instrument.ingest.schema import packaged_validator
@@ -413,6 +414,42 @@ def test_v4_schema_binds_runner_and_split_declaration_conditions(mutation: str) 
         report["producer_declarations"]["split"]["limitations"] = []
     with pytest.raises(ValidationError):
         validator.validate(report)
+
+
+@pytest.mark.parametrize("outcome_actions", [False, True])
+@pytest.mark.parametrize("guessable", [True, False])
+@pytest.mark.parametrize(
+    "origin", ["csprng_generated", "synthetic_fixture_fixed", "human_supplied"]
+)
+def test_v4_schema_binds_the_salt_limitation_and_keeps_stored_results_valid(
+    origin: str, guessable: bool, outcome_actions: bool
+) -> None:
+    analyze = analyze_goppi_trajectory_actions_v2 if outcome_actions else analyze_goppi_trajectory
+    report = cast(
+        dict[str, Any],
+        analyze(
+            json.loads((FIXTURE_V2 / "paired/execution.json").read_bytes()),
+            tuple(
+                json.loads(line)
+                for line in (FIXTURE_V2 / "paired/rows.jsonl").read_text().splitlines()
+            ),
+            json.loads((FIXTURE_V2 / "trajectory/trajectory.json").read_bytes()),
+            {
+                path: (
+                    "sha256:" + hashlib.sha256((FIXTURE_V2 / path).read_bytes()).hexdigest(),
+                    (FIXTURE_V2 / path).stat().st_size,
+                )
+                for path in MEMBERS
+            },
+        ),
+    )
+    report["producer_declarations"]["split"].update(
+        salt_origin=origin, limitations=["split_salt_guessable"] if guessable else []
+    )
+    # A report that eosa 0.0.3 to 0.0.5 saved can hold human_supplied without the limitation.
+    valid = origin == "human_supplied" or guessable == (origin != "csprng_generated")
+    validator = packaged_validator(report["schema"])
+    assert validator.is_valid(report) is valid  # pyright: ignore[reportUnknownMemberType]
 
 
 def _not_sent_report() -> dict[str, Any]:

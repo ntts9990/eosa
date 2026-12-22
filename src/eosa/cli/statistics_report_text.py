@@ -9,14 +9,23 @@ from typing import cast
 
 from eosa_core.canonical import content_digest
 
+from eosa.cli.statistics_run_statement_text import choice_statements, render_statements
 from eosa.cli.statistics_summary import (
     BOOTSTRAP_LIMIT,
+    CHOICES_REASON_TEXT,
     FINDING_TEXT,
+    LIMIT_HEAD,
     REASON_TEXT,
+    RESULT_CELLS,
+    conclusion_statement,
     cost_criterion,
     decision_interval,
+    limit_statement,
+    margin_statement,
+    pair_cells,
     rate_upper_limits,
     stratum_scope,
+    unavailable_reasons,
     violation_definition,
 )
 from eosa.instrument.evidence.statistics_cost import ARMS, ENDPOINTS, amount_text
@@ -28,6 +37,7 @@ from eosa.instrument.evidence.statistics_report_binding import (
     object_at,
     rows_at,
 )
+from eosa.instrument.evidence.statistics_run_statement import MEMBER
 from eosa.instrument.evidence.statistics_selection import (
     CLUSTER_RULE,
     JUDGE_VALIDITY_RULE,
@@ -66,16 +76,13 @@ GOAL_WORDING = {
         "The candidate is worse than the registered paired difference threshold.",
         "The paired decision interval stays at or above the registered harm baseline.",
     ),
-    "violation_rate": (
-        "The observed candidate violation count exceeds the registered allowed count.",
-        "The observed candidate violations and the worst case over missing opportunities stay "
-        "within the registered allowed count.",
-    ),
     "cost_time": (
-        "An elapsed time or human touch interval exceeds its registered limit.",
-        "The relevant elapsed time and human touch intervals meet their registered limits.",
+        "An elapsed time or human touch interval is above its registered limit.",
+        "The elapsed time and human touch intervals are at or below their registered limits.",
     ),
 }
+DECIDED = ("harm_established", "limit_exceeded", "no_harm_found", "limit_not_exceeded")
+STANDALONE_CELLS = ("zero_to_one", "one_to_zero", "zero_to_zero", "one_to_one")
 REFUSAL_TEXT = {
     "INSUFFICIENT_PAIRS": "Too few complete pairs",
     "INSUFFICIENT_RUNS": "Too few repetitions",
@@ -118,18 +125,27 @@ def _cost_wording(policy: Document) -> tuple[str, str]:
     if len(registered) != 1:
         return GOAL_WORDING["cost_time"]
     subject = f"The {registered[0]} interval"
-    return f"{subject} exceeds its registered limit.", f"{subject} meets its registered limit."
+    return (
+        f"{subject} is above its registered limit.",
+        f"{subject} is at or below its registered limit.",
+    )
 
 
-def _finding(goal: Document, policy: Document) -> str:
+def _finding(goal: Document, policy: Document, *, choices: bool) -> str:
+    """Say the finding of a goal. `choices` is true for a row that combines analysis choices."""
     code = cast(str, goal["finding"])
     name = cast(str, goal["goal"])
     criterion = cast(str | None, goal["criterion"])
     table = _cost_wording(policy) if criterion == "cost_time" else GOAL_WORDING.get(name)
-    statement = FINDING_TEXT[code].capitalize() + "."
-    if table is not None and code in ("harm_established", "no_harm_found"):
-        statement = table[code == "no_harm_found"]
-    reasons = _tokens(goal["codes"], REASON_TEXT)
+    counts = limit_statement(goal, choices=choices)
+    statement = counts or FINDING_TEXT[code].capitalize() + "."
+    if table is not None and code in DECIDED:
+        statement = table[DECIDED.index(code) // 2]
+        if code in LIMIT_HEAD:
+            statement = f"{LIMIT_HEAD[code]} {statement}"
+    if (margin := margin_statement(goal, policy.get("harm_margin"))) is not None:
+        statement = f"{statement} {margin}"
+    reasons = _tokens(goal["codes"], CHOICES_REASON_TEXT if choices else REASON_TEXT)
     return f"{name}: {statement} ({code})" + (f" {reasons}." if reasons else "")
 
 
@@ -173,7 +189,7 @@ def _analysis(
     if multiverse is not None:
         for index, choice in enumerate(rows_at(object_at(multiverse)["choices"]), 1):
             out.extend(
-                f"Analysis choice {index}. {_finding(goal, policy)}"
+                f"Analysis choice {index}. {_finding(goal, policy, choices=False)}"
                 for goal in rows_at(choice["goals"])
             )
             out.extend(f"Analysis choice {index}. {line}" for line in _decisions(choice, margin))
@@ -310,22 +326,24 @@ def _violation(values: Document, result: Document, labels: Mapping[str, str]) ->
 
 
 def _primary_transitions(ledger: Document, pair: Artifact | None) -> list[str]:
+    result = object_at(_method_result(ledger, PAIRED_RULE).get("result", {}))
+    measured = result.get("state", "measured") == "measured"
+    reasons = unavailable_reasons(result.get("unavailable_by_reason", []))
     if pair is not None:
         accounting = object_at(pair.document["accounting"])
         values = object_at(accounting["primary_transitions"])
+        # The standalone file has no state. An incomplete pair or a paired result of the
+        # ledger that was not measured hides the counts of pairs without a change.
+        whole = measured and values["incomplete_pair_count"] == 0
         return [
             f"Standalone primary transitions among {_number(values['complete_pair_count'])} "
-            f"complete pairs: fail to pass {_number(values['zero_to_one'])}, "
-            f"pass to fail {_number(values['one_to_zero'])}."
+            f"complete pairs. {pair_cells(values, STANDALONE_CELLS, measured=whole)}",
+            *filter(None, [reasons]),
         ]
-    result = _method_result(ledger, PAIRED_RULE)
     if not result:
         return []
-    values = object_at(object_at(result["result"])["transitions"])
-    return [
-        f"Primary complete-pair transitions: fail to pass {_number(values['fail_pass'])}, "
-        f"pass to fail {_number(values['pass_fail'])}."
-    ]
+    cells = pair_cells(object_at(result["transitions"]), RESULT_CELLS, measured=measured)
+    return [f"Primary complete-pair transitions. {cells}", *filter(None, [reasons])]
 
 
 def _pair_not_given(synthesis: Document, pair: Artifact | None) -> list[str]:
@@ -508,6 +526,9 @@ def _evidence(
                 _identity("Measurement input", ledger["input_identity"], labels),
             ]
         )
+        if MEMBER in ledger:
+            stated = object_at(ledger[MEMBER])["file_sha256"]
+            lines.append(_identity("Run statement file", stated, labels))
         for entry in rows_at(ledger["entries"]):
             if entry["state"] == "recorded":
                 lines.extend(
@@ -575,6 +596,7 @@ def _section_lines(  # noqa: PLR0913 - independent admitted projection inputs
     pair: Artifact | None,
     labels: Mapping[str, str],
     *,
+    local: bool,
     pinned: bool,
 ) -> list[list[str]]:
     result = synthesis.document
@@ -598,11 +620,19 @@ def _section_lines(  # noqa: PLR0913 - independent admitted projection inputs
             _identity("Decision table " + cast(str, table["id"]), table["digest"], labels),
         ],
         [
-            f"Recorded conclusion: {result['conclusion']}.",
+            f"Recorded conclusion: {conclusion_statement(result)}",
+            # The line of a choice has its number, as in section 4.
+            *render_statements(
+                choice_statements(result, "Operator statement. ", numbered=True), show_texts=local
+            ),
             *(
-                _finding(goal, object_at(result["policy"] or {}))
+                _finding(
+                    goal, object_at(result["policy"] or {}),
+                    choices=result["multiverse"] is not None,
+                )
                 for goal in rows_at(result["goals"])
             ),
+            "No finding of eosa says that the candidate is better.",
         ],
         [
             *chosen,
@@ -668,10 +698,11 @@ def render(  # noqa: PLR0913 - independent admitted projection inputs
     labels: Mapping[str, str],
     *,
     html: bool,
+    local: bool,
     pinned: bool,
 ) -> str:
     entries_by_section = _section_lines(
-        synthesis, selection, ledgers, primary, pair, labels, pinned=pinned
+        synthesis, selection, ledgers, primary, pair, labels, local=local, pinned=pinned
     )
     sections = zip(SECTIONS, entries_by_section, strict=True)
     if html:

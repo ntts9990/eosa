@@ -757,6 +757,28 @@ def test_v4_summary_preserves_source_format_and_analysis_limitations(
     assert "analysis" not in summary and "verifier_report_history" not in summary
 
 
+def test_stored_v4_record_with_an_unmarked_human_salt_still_opens(
+    v2_exchange: Path, tmp_path: Path
+) -> None:
+    """eosa 0.0.3 to 0.0.5 accepted human_supplied without the guessable limitation."""
+    root = tmp_path / "store"
+    identifier = "unmarked-human-salt"
+    command.run_record_trajectory(v2_exchange, root, identifier, verifier=Stub())
+
+    def unmarked(report: dict[str, Any]) -> None:
+        report["producer_declarations"]["split"].update(
+            salt_origin="human_supplied", limitations=[]
+        )
+
+    _rewrite(root, command.RESULT_NAME, unmarked, identifier=identifier)
+    reopened = cast(dict[str, Any], command.run_read_trajectory(root, identifier))
+    _assert_schema(reopened)
+    split = reopened["analysis"]["report"]["producer_declarations"]["split"]
+    assert (split["salt_origin"], split["limitations"]) == ("human_supplied", [])
+    summary = cast(dict[str, Any], command.run_read_trajectory_summary(root, identifier))
+    assert summary["analysis_state"] == "result"
+
+
 @pytest.mark.parametrize("legacy_generation", ["v3", "v2"])
 def test_v4_reopen_rejects_rebound_legacy_review_in_full_and_summary(
     exchange: Path,

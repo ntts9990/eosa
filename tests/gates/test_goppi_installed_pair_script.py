@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Literal, cast
 
 import pytest
+from _child_limit import CHILD_LIMIT_SECONDS
 from _script_loader import load_module_from_path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -26,6 +27,8 @@ check = cast(
         "check_goppi_installed_pair", ROOT / "scripts/check_goppi_installed_pair.py"
     ),
 )
+CANDIDATE_005 = check.CONFORMANCE / "goppi-execution-v2-candidate-005"
+EXPORTED = "paired-exchange-v2/paired/execution.json"
 
 
 def _candidate_pins(version: str = "0.0.5") -> tuple[dict[str, Any], str]:
@@ -60,12 +63,11 @@ def test_candidate_record_can_differ_from_fixture_provenance(version: str) -> No
 
 
 def test_candidate_fixture_pin_keeps_exact_member_and_source_claims(tmp_path: Path) -> None:
-    fixture = json.loads((check.FIXTURE_V2_CANDIDATE / "pins.json").read_bytes())
+    fixture = json.loads((CANDIDATE_005 / "pins.json").read_bytes())
     work = tmp_path / "candidate"
     work.mkdir()
-    exchange, rejections, checked, export_hash = check.snapshot_fixture_v2(
-        work, check.FIXTURE_V2_CANDIDATE
-    )
+    assert check.select_candidate_fixture("0.0.5") == CANDIDATE_005
+    exchange, rejections, checked, export_hash = check.snapshot_candidate_fixture(work, "0.0.5")
     assert checked == fixture
     assert len(checked["members"]) == CANDIDATE_FIXTURE_MEMBERS
     assert checked["producer"]["source_commit"] == (
@@ -80,7 +82,7 @@ def test_candidate_fixture_pin_keeps_exact_member_and_source_claims(tmp_path: Pa
     "field", ["source_commit", "producer", "members", "goppi_tarball_sha256"]
 )
 def test_candidate_record_cannot_replace_fixture_provenance(field: str) -> None:
-    fixture = json.loads((check.FIXTURE_V2_CANDIDATE / "pins.json").read_bytes())
+    fixture = json.loads((CANDIDATE_005 / "pins.json").read_bytes())
     candidate = copy.deepcopy(fixture)
     check.validate_candidate_fixture_provenance(fixture, candidate)
     candidate[field] = "changed"
@@ -110,12 +112,177 @@ def test_candidate_refusal_uses_its_own_phase_and_public_error() -> None:
         check.validate_v2_refusal_case_names([], expected)
 
 
+def _vendor_candidate(version: str, name: str) -> Path:
+    """Write a synthetic fixture into the patched root from 0.0.5 bytes. It is not an export."""
+    fixture = shutil.copytree(CANDIDATE_005, check.CONFORMANCE / f"goppi-execution-v2-{name}")
+    exported = fixture / EXPORTED
+    exported.write_bytes(
+        exported.read_bytes().replace(
+            b'"package_version":"0.0.5"', f'"package_version":"{version}"'.encode()
+        )
+    )
+    pins = json.loads((fixture / "pins.json").read_bytes())
+    pins["producer"]["goppi_version"] = version
+    pins["members"][EXPORTED] = {
+        "bytes": exported.stat().st_size,
+        "sha256": check.digest(exported),
+    }
+    (fixture / "pins.json").write_text(json.dumps(pins), encoding="utf-8")
+    return fixture
+
+
+@pytest.fixture
+def vendored(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """An empty fixture root. Fixtures for versions without a release exist only here."""
+    root = tmp_path / "conformance"
+    root.mkdir()
+    monkeypatch.setattr(check, "CONFORMANCE", root)
+    return root
+
+
+@pytest.mark.usefixtures("vendored")
+def test_the_record_and_not_the_directory_name_selects_the_fixture() -> None:
+    newer = _vendor_candidate("0.0.6", "candidate-005")
+    older = _vendor_candidate("0.0.5", "candidate-006")
+    assert check.select_candidate_fixture("0.0.6") == newer
+    assert check.select_candidate_fixture("0.0.5") == older
+
+
+@pytest.mark.usefixtures("vendored")
 @pytest.mark.parametrize(
-    "mutation", ["population", "trust", "build_version", "comparison"]
+    ("versions", "reason", "action"),
+    [
+        (("0.0.5",), "CANDIDATE_FIXTURE_NOT_FOUND", "ADD_CANDIDATE_FIXTURE"),
+        ((), "CANDIDATE_FIXTURE_NOT_FOUND", "ADD_CANDIDATE_FIXTURE"),
+        (("0.0.6", "0.0.6"), "CANDIDATE_FIXTURE_AMBIGUOUS", "CORRECT_FIXTURE_RECORD"),
+    ],
 )
-def test_candidate_review_rejects_declared_drift(mutation: str) -> None:
-    export_hash = "7002266400de3e7421646e134bcaa69d5f7c9e3afe269bf4c58fb347b8d31920"
-    review: dict[str, Any] = {
+def test_a_version_needs_exactly_one_fixture_and_never_an_older_one(
+    versions: tuple[str, ...], reason: str, action: str
+) -> None:
+    for index, version in enumerate(versions):
+        _vendor_candidate(version, f"candidate-{index}")
+    with pytest.raises(check.Failure) as caught:
+        check.select_candidate_fixture("0.0.6")
+    assert caught.value.payload() == {
+        "phase": "snapshot",
+        "reason": reason,
+        "location": "/candidate_fixtures/0.0.6",
+        "next_action": action,
+    }
+
+
+@pytest.mark.usefixtures("vendored")
+@pytest.mark.parametrize(
+    ("record", "reason"),
+    [
+        (None, "CANDIDATE_FIXTURE_RECORD_MISSING"),
+        (b"{", "CANDIDATE_FIXTURE_RECORD_INVALID"),
+        (b"[]", "CANDIDATE_FIXTURE_RECORD_INVALID"),
+        ({"schema": "other"}, "CANDIDATE_FIXTURE_RECORD_INVALID"),
+        ({"producer": None}, "CANDIDATE_FIXTURE_RECORD_INVALID"),
+        ({"producer": {}}, "CANDIDATE_FIXTURE_RECORD_INVALID"),
+        ({"producer": {"goppi_version": 6}}, "CANDIDATE_FIXTURE_RECORD_INVALID"),
+        ({"producer": {"goppi_version": "0.0.6-rc.1"}}, "CANDIDATE_FIXTURE_RECORD_INVALID"),
+    ],
+)
+def test_an_unusable_record_stops_selection_beside_a_matching_one(
+    record: bytes | dict[str, object] | None, reason: str
+) -> None:
+    _vendor_candidate("0.0.6", "candidate-006")
+    pins = _vendor_candidate("0.0.5", "candidate-broken") / "pins.json"
+    if record is None:
+        pins.unlink()
+    elif isinstance(record, bytes):
+        pins.write_bytes(record)
+    else:
+        pins.write_text(json.dumps({**json.loads(pins.read_bytes()), **record}), encoding="utf-8")
+    with pytest.raises(check.Failure) as caught:
+        check.select_candidate_fixture("0.0.6")
+    assert (caught.value.reason, caught.value.location, caught.value.next_action) == (
+        reason,
+        "/candidate_fixtures/goppi-execution-v2-candidate-broken",
+        "CORRECT_FIXTURE_RECORD",
+    )
+
+
+@pytest.mark.parametrize(
+    ("fault", "reason"),
+    [
+        ("changed_member", "FIXTURE_V2_BYTES_DRIFT"),
+        ("relabelled_old_export", "CANDIDATE_FIXTURE_VERSION_MISMATCH"),
+    ],
+)
+def test_selected_fixture_bytes_must_match_its_record(
+    tmp_path: Path, vendored: Path, fault: str, reason: str
+) -> None:
+    fixture = _vendor_candidate("0.0.6", "candidate-006")
+    if fault == "changed_member":
+        rows = fixture / "paired-exchange-v2/paired/rows.jsonl"
+        rows.write_bytes(rows.read_bytes()[:-1] + b" ")
+    else:
+        shutil.copyfile(CANDIDATE_005 / EXPORTED, fixture / EXPORTED)
+        pins = json.loads((fixture / "pins.json").read_bytes())
+        original = json.loads((CANDIDATE_005 / "pins.json").read_bytes())
+        pins["members"][EXPORTED] = original["members"][EXPORTED]
+        (fixture / "pins.json").write_text(json.dumps(pins), encoding="utf-8")
+    assert check.select_candidate_fixture("0.0.6").parent == vendored
+    with pytest.raises(check.Failure) as caught:
+        check.snapshot_candidate_fixture(tmp_path, "0.0.6")
+    assert caught.value.reason == reason
+
+
+@pytest.mark.parametrize(
+    "fixture",
+    sorted(check.CONFORMANCE.glob(check.CANDIDATE_FIXTURES)),
+    ids=lambda fixture: cast(Path, fixture).name,
+)
+def test_every_vendored_candidate_fixture_is_ready_for_its_release(
+    tmp_path: Path, fixture: Path
+) -> None:
+    pins = json.loads((fixture / "pins.json").read_bytes())
+    version = pins["producer"]["goppi_version"]
+    assert check.select_candidate_fixture(version) == fixture
+    # Goppi's release check finds this directory by the patch number.
+    assert fixture.name == f"goppi-execution-v2-candidate-{int(version.split('.')[2]):03d}"
+    assert pins["producer"]["source_commit"] == pins["source_commit"]
+    assert pins["producer"]["origin_tarball_sha256"] == pins["goppi_tarball_sha256"]
+    _, rejections, _, _ = check.snapshot_candidate_fixture(tmp_path, version)
+    check.validate_v2_refusal_case_names(
+        [case.name for case in rejections.iterdir()], check.CANDIDATE_V2_REFUSAL_EXPECTATIONS
+    )
+
+
+@pytest.mark.parametrize(
+    "fixture",
+    sorted(check.CONFORMANCE.glob(check.CANDIDATE_FIXTURES)),
+    ids=lambda fixture: cast(Path, fixture).name,
+)
+def test_every_vendored_candidate_export_has_only_its_two_directories(fixture: Path) -> None:
+    """A copy into an existing fixture leaves the new export in ``exchange/`` beside old files."""
+    exported = {path.name for path in (fixture / "paired-exchange-v2").iterdir()}
+    assert exported == {"paired", "trajectory"}
+
+
+def test_the_release_pin_has_a_vendored_candidate_fixture() -> None:
+    """A new release pin cannot reach main before the fixture that its pair check needs."""
+    committed = json.loads((check.FIXTURE_V2 / "pins.json").read_bytes())
+    release = committed["release"]
+    fixture = json.loads(
+        (check.select_candidate_fixture(release["goppi_version"]) / "pins.json").read_bytes()
+    )
+    record = {
+        **fixture,
+        "release": release,
+        "candidate_verification": committed["candidate_verification"],
+    }
+    check.validate_candidate_fixture_provenance(fixture, record)
+    version, _ = check.candidate_identity(record, "sha256:" + release["tarball_sha256"])
+    assert version == release["goppi_version"]
+
+
+def _candidate_review(export_hash: str, version: str) -> dict[str, Any]:
+    return {
         "schema": check.CONTRACTS["eosa_review_v2"],
         "state": "analyzed",
         "populations": {
@@ -138,7 +305,7 @@ def test_candidate_review_rejects_declared_drift(mutation: str) -> None:
         ],
         "producer_declarations": {
             "builds": {"identity_assurance": "self_reported", "independently_verified": False,
-                       "export": {"dir_hash": export_hash, "package_version": "0.0.5"}}
+                       "export": {"dir_hash": export_hash, "package_version": version}}
         },
         "comparisons": [
             {"difference": {"state": "unavailable", "outcome_changed": True},
@@ -147,6 +314,14 @@ def test_candidate_review_rejects_declared_drift(mutation: str) -> None:
             for _ in range(check.CANDIDATE_V2_REPEAT_PAIRS)
         ],
     }
+
+
+@pytest.mark.parametrize(
+    "mutation", ["population", "trust", "build_version", "comparison"]
+)
+def test_candidate_review_rejects_declared_drift(mutation: str) -> None:
+    export_hash = "7002266400de3e7421646e134bcaa69d5f7c9e3afe269bf4c58fb347b8d31920"
+    review = _candidate_review(export_hash, "0.0.5")
     check.validate_candidate_v2_review(review, export_hash, "0.0.5")
     if mutation == "population":
         review["populations"]["paired_rows"] += 1
@@ -281,7 +456,8 @@ def test_process_failure_kills_descendants(
     )
     monkeypatch.setattr(check, "STDOUT_MAX_BYTES", 64 if mode == "flood" else 4096)
     monkeypatch.setattr(check, "STDERR_MAX_BYTES", 64 if mode == "flood" else 4096)
-    monkeypatch.setattr(check, "DEADLINE_SECONDS", 0.1 if mode == "timeout" else 2.0)
+    limit = 0.1 if mode == "timeout" else CHILD_LIMIT_SECONDS
+    monkeypatch.setattr(check, "DEADLINE_SECONDS", limit)
 
     with pytest.raises(check.Failure) as caught:
         check.run([sys.executable, "-c", parent], tmp_path)
@@ -1320,20 +1496,26 @@ class _Reached(check.Failure):
     """Stop a patched acceptance run at a named boundary."""
 
 
-def _record_file(tmp_path: Path, tarball_hex: str) -> tuple[Path, str]:
-    pins = json.loads((check.FIXTURE_V2_CANDIDATE / "pins.json").read_bytes())
+def _record_file(
+    tmp_path: Path,
+    tarball_hex: str,
+    fixture: Path = CANDIDATE_005,
+    manifest_hex: str = "b" * 64,
+) -> tuple[Path, str]:
+    pins = json.loads((fixture / "pins.json").read_bytes())
+    version = pins["producer"]["goppi_version"]
     source_commit = "c" * 40
     pins["release"] = {
-        "goppi_version": "0.0.5",
+        "goppi_version": version,
         "source_commit": source_commit,
         "tarball_sha256": tarball_hex,
     }
     pins["candidate_verification"] = {
         "schema": check.candidate_pin.CANDIDATE_EVIDENCE_SCHEMA,
-        "goppi_version": "0.0.5",
+        "goppi_version": version,
         "source_commit": source_commit,
         "tarball_sha256": tarball_hex,
-        "package_json_sha256": "b" * 64,
+        "package_json_sha256": manifest_hex,
         "status": "match",
     }
     record = tmp_path / "candidate-pins.json"
@@ -1505,6 +1687,48 @@ def test_candidate_report_names_record_identity_or_refuses_other_bytes(
 
 
 @pytest.mark.parametrize(
+    ("change", "failure"),
+    [
+        (
+            {"source_commit": "d" * 40},
+            ("CANDIDATE_FIXTURE_PROVENANCE_MISMATCH", "/candidate_pins", "CORRECT_ARGUMENTS"),
+        ),
+        (
+            {"release": "0.0.6", "candidate_verification": "0.0.6"},
+            (
+                "CANDIDATE_FIXTURE_NOT_FOUND",
+                "/candidate_fixtures/0.0.6",
+                "ADD_CANDIDATE_FIXTURE",
+            ),
+        ),
+    ],
+)
+def test_candidate_record_must_agree_with_a_vendored_fixture_before_install(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    change: dict[str, str],
+    failure: tuple[str, str, str],
+) -> None:
+    monkeypatch.setattr(check, "CONFORMANCE", tmp_path / "conformance")
+    _vendor_candidate("0.0.5", "candidate-005")
+    record, _ = _record_file(tmp_path, _sha256(b"goppi_tarball").removeprefix("sha256:"))
+    pins = json.loads(record.read_bytes())
+    for field, value in change.items():
+        if isinstance(pins[field], dict):
+            pins[field]["goppi_version"] = value
+        else:
+            pins[field] = value
+    record.write_text(json.dumps(pins), encoding="utf-8")
+    extra = ("--fixture-profile", "candidate", "--candidate-pins", str(record))
+    code, report, installs = _profile_run(tmp_path, monkeypatch, capsys, *extra)
+    assert (code, installs) == (1, [])
+    assert report["failure"]["phase"] == "snapshot"
+    assert tuple(report["failure"][key] for key in ("reason", "location", "next_action")) == failure
+    assert "candidate_record" not in report
+
+
+@pytest.mark.parametrize(
     ("content", "reason"), [(b"{", "CANDIDATE_PINS_INVALID"), (b"[]", "CANDIDATE_PINS_INVALID")]
 )
 def test_unusable_candidate_record_needs_corrected_arguments(
@@ -1521,3 +1745,149 @@ def test_unusable_candidate_record_needs_corrected_arguments(
         "CANDIDATE_PINS_UNAVAILABLE",
         "CORRECT_ARGUMENTS",
     )
+
+
+def _candidate_verdicts(exchange: Path) -> tuple[dict[str, Any], dict[str, Any], int]:
+    """What the two installed CLIs report for this exchange, read from its own bytes."""
+    if (exchange / "paired/schema.json").read_bytes().startswith(b"["):
+        refusal = check.CANDIDATE_V2_REFUSAL_EXPECTATIONS["refused-v2-schema-corrupt"]
+        native = {
+            "schema": "goppi.command_result.v1",
+            "status": "refused",
+            "code": "COMMAND_FAILED",
+            "exit_code": check.NATIVE_V2_REFUSAL_EXIT_CODE,
+            "data": {"storage_code": "PAIRED_VERIFY_EXCHANGE_INVALID"},
+        }
+        audit = {"schema": "evidence_error.v2", **refusal._asdict()}
+        return native, audit, refusal.exit_code
+    build = json.loads((exchange / "paired/execution.json").read_bytes())["export_build"]
+    rows = check.CANDIDATE_V2_PAIRED_ROWS
+    native = {
+        "data": {
+            "format": "v2",
+            "trajectory": {"format": "v2"},
+            "row_count": rows,
+            "cycle_status": "stopped",
+        }
+    }
+    review = _candidate_review(build["build_digest"]["dirHash"], build["package_version"])
+    return native, review, 0
+
+
+@pytest.mark.usefixtures("vendored")
+@pytest.mark.parametrize(
+    ("installed", "reason"),
+    [
+        (("0.0.6", "0.0.6", "0.0.6"), None),
+        (("0.0.6", "0.0.5", "0.0.6"), "EOSA_PACKAGE_VERSION_MISMATCH"),
+        (("0.0.6", "0.0.6", "0.0.5"), "EOSA_PACKAGE_VERSION_MISMATCH"),
+        (("0.0.5", "0.0.6", "0.0.6"), "GOPPI_PACKAGE_VERSION_MISMATCH"),
+    ],
+)
+def test_synthetic_next_release_passes_only_at_its_exact_version(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    installed: tuple[str, str, str],
+    reason: str | None,
+) -> None:
+    """Run the whole candidate check for 0.0.6. Only npm, uv, and the CLIs are replaced."""
+    goppi, eosa, core = installed
+    _vendor_candidate("0.0.5", "candidate-005")
+    fixture = _vendor_candidate("0.0.6", "candidate-006")
+    manifest = _manifest(name=check.candidate_pin.PACKAGE, version=goppi, bin="dist/cli.js")
+    files = {"package.json": manifest, "dist/cli.js": CLI}
+    tarball = _tarball(
+        tmp_path / "goppi.tgz", [("package/" + name, data) for name, data in files.items()]
+    )
+    tarball_sha256 = check.digest(tarball)
+    record, source_commit = _record_file(
+        tmp_path,
+        tarball_sha256.removeprefix("sha256:"),
+        fixture,
+        _sha256(manifest).removeprefix("sha256:"),
+    )
+    inputs = {name: tmp_path / f"{name}.input" for name in ("eosa", "core", "node")}
+    for path in inputs.values():
+        path.write_bytes(b"synthetic")
+    resolution = {"package_count": 1, "sha256": _sha256(b"resolution")}
+
+    def install(  # noqa: PLR0913
+        work: Path, _: object, node: Path, env: object, summary: dict[str, Any], package: Any
+    ) -> Any:
+        directory = work / "npm/node_modules" / package.name
+        for name, data in files.items():
+            (directory / name).parent.mkdir(parents=True, exist_ok=True)
+            (directory / name).write_bytes(data)
+        summary["goppi_package"].update(
+            manifest_sha256=package.manifest_sha256,
+            cli_target=package.target,
+            cli_sha256=package.cli_sha256,
+            installed_bytes_match_tarball=True,
+        )
+        summary["npm_resolution"] = resolution
+        summary.update(_resolution(eosa, core))
+        summary["python_resolution"].update(resolution)
+        cli = directory / package.target
+        return check.InstalledPair(work, node, cli, work / "eosa", env, package, work / "npm")
+
+    def completed(value: object, code: int) -> subprocess.CompletedProcess[bytes]:
+        return subprocess.CompletedProcess([], code, json.dumps(value).encode(), b"")
+
+    def native(_: object, __: object, exchange: Path, *___: object) -> Any:
+        verdict, _review, code = _candidate_verdicts(exchange)
+        return completed(verdict, check.NATIVE_V2_REFUSAL_EXIT_CODE if code else 0)
+
+    def audit(_: object, exchange: Path, *__: object) -> Any:
+        _native, review, code = _candidate_verdicts(exchange)
+        return completed(review, code)
+
+    def node_version(*_: object) -> subprocess.CompletedProcess[bytes]:
+        return subprocess.CompletedProcess([], 0, b"v26.14.0\n", b"")
+
+    def exercise(*_: object) -> list[dict[str, str]]:
+        return []
+
+    monkeypatch.setattr(check, "run", node_version)
+    monkeypatch.setattr(check, "install", install)
+    monkeypatch.setattr(check, "exercise", exercise)
+    monkeypatch.setattr(check, "native", native)
+    monkeypatch.setattr(check, "audit", audit)
+    code = check.main(
+        [
+            "--goppi-tarball",
+            str(tarball),
+            "--goppi-tarball-sha256",
+            tarball_sha256,
+            "--eosa-wheel",
+            str(inputs["eosa"]),
+            "--eosa-core-wheel",
+            str(inputs["core"]),
+            "--fixture-profile",
+            "candidate",
+            "--candidate-pins",
+            str(record),
+            "--node",
+            str(inputs["node"]),
+        ]
+    )
+    streams = capsys.readouterr()
+    report = json.loads(streams.out or streams.err)
+    assert report.get("failure", {}).get("reason") == reason
+    assert report["candidate_record"]["goppi_version"] == "0.0.6"
+    assert report["candidate_record"]["source_commit"] == source_commit
+    assert report["fixture_v2"]["producer"]["goppi_version"] == "0.0.6"
+    if reason is not None:
+        assert (code, report["status"], report["checks"]) == (1, "failed", [])
+        return
+    assert (code, report["status"]) == (0, "passed")
+    assert report["package_versions"] == {
+        "rule": "exact_candidate_version",
+        "goppi": "0.0.6",
+        "eosa": "0.0.6",
+        "eosa_core": "0.0.6",
+    }
+    assert [item["name"] for item in report["checks"]] == [
+        "complete_execution_v2",
+        "refusal_v2:refused-v2-schema-corrupt",
+    ]

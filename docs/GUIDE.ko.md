@@ -218,6 +218,29 @@ eosa는 이 질문에 답할 수 있습니다. 후보가 기준보다 허용한 
 
 어떤 결론도 변경을 승인하지 않습니다. 결정은 사람이 합니다.
 
+`needs_human_review`가 나오는 까닭은 하나가 아닙니다. `evidence_state` 필드가 그 까닭을 나눕니다.
+출력의 첫 줄에 그 문장이 나옵니다.
+
+| `evidence_state` | 첫 줄의 문장 | 뜻 | 결론 |
+| --- | --- | --- | --- |
+| `criteria_not_met` | At least one registered criterion is not met. | 등록한 기준 중 하나 이상을 지키지 못했습니다. | `reject` |
+| `evidence_insufficient` | The evidence does not decide at least one registered criterion. | 등록한 기준 중 하나 이상을 이 근거로는 정할 수 없습니다. | `needs_human_review` |
+| `criteria_met` | Every registered criterion is met. A person makes the decision now. | 등록한 기준을 모두 지켰습니다. 이제 사람이 결정합니다. | `needs_human_review` |
+| `no_criterion_registered` | No goal has a registered criterion, so eosa makes no finding. | 기준을 등록한 목표가 없어서 eosa는 판단하지 않습니다. | `needs_human_review` |
+
+`criteria_met`은 승인이 아닙니다. 같은 줄에 지킨 목표와 계획 사례 수도 나옵니다. 예를 들면
+`Met: violation_rate (not above the limit, 1 planned case).`입니다.
+`reject`일 때는 지키지 못한 목표가 나옵니다. 예를 들면
+`Failed: violation_rate (above the limit).`입니다.
+
+목표에는 시험 전에 등록하는 한도도 둘 수 있습니다. 허용하는 가장 큰 위반 건수(`max_violations`)가
+그 예입니다. 이때 판단은 `limit_exceeded`와 `limit_not_exceeded`입니다. 후보의 위반 건수가 한도보다
+많으면 결론은 `reject`입니다. 기준 버전의 건수가 같거나 더 많아도 `reject`입니다. 출력은 두 버전의
+건수를 한도 옆에 함께 보여 줍니다. `limit_not_exceeded`는 건수가 한도 안에 있다는 뜻일 뿐입니다.
+위반율이 낮다는 뜻이 아닙니다. 한도는 계획 사례 수보다 작게 등록하세요. 한도가 계획 사례 수와
+같거나 그보다 크면 어떤 결과도 한도를 넘을 수 없어서, 판단은
+`undetermined`이고 까닭은 `LIMIT_CANNOT_BE_EXCEEDED`입니다.
+
 **서로 독립인 사례가 충분히 필요합니다.** 한 사례를 여러 번 실행해도 사례 수는 늘지 않습니다. 두
 버전에서 결과가 바뀐 사례가 하나도 없을 때, `no_harm_found`에는 허용값 0.05에서 86개, 0.1에서
 42개, 0.2에서 20개의 사례가 필요합니다. 바뀐 사례가 하나도 없을 때 사례가 이보다 적으면 판단은
@@ -265,14 +288,57 @@ eosa statistics-ledger --ledger "$work/ledger.json" \
   --policy "$work/harm-policy.json" --view summary
 ```
 
+`statistics-select`는 이 사례 수로 어디까지 말할 수 있는지도 시험을 돌리기 전에 알려 줍니다. 출력의
+마지막 부분은 이렇습니다.
+
+```text
+Before the run, compare_versions (information only):
+  Declared independent pairs: 6.
+  If no pair changes and no outcome is missing, eosa can say at most: not worse by more than 52 percentage points.
+  This limit is rounded up. Each pair that changes from pass to fail makes it larger.
+  Smallest number of pairs that the rule of eosa needs for a margin in percentage points, if no pair changes: 86 for 5, 42 for 10, 20 for 20, 13 for 30.
+  For a margin of 0, no number of unchanged pairs is enough.
+  If pairs change from pass to fail, you need more pairs, for example 126 for 5 with one such pair.
+  The margin is the loss that you accept. Do not take it from this limit. Register it before the run as compare_versions.harm_margin in the policy for statistics-ledger.
+```
+
+바뀐 짝도 없고 빠진 결과도 없으면, 짝 여섯 개로는 "52퍼센트포인트 넘게 나빠지지는 않았다"까지만
+말할 수 있다는 뜻입니다. 이때 허용값 0.05(5퍼센트포인트)에는 짝 86개가 필요하고, 허용값 0에는 짝이
+몇 개여도 모자랍니다. 통과에서 실패로 바뀐 짝이 있으면 더 많이 필요합니다. 그런 짝이 하나면 허용값
+0.05에 126개가 필요합니다.
+
+허용값은 받아들일 수 있는 가장 큰 손실입니다. 이 숫자를 보고 정하지 마세요. 이 숫자는 시험을 돌린 뒤에
+비교를 판단하는 eosa의 규칙에서 그대로 나옵니다. Goppi는 자기 규칙을 쓰므로 필요한 짝의 수가 다릅니다.
+이 명령은 알려 주기만 하고, 짝이 적다고 막지 않습니다. JSON 출력에서는 `no_change_preview`에 같은
+숫자가 있습니다.
+
 이 예제에서는 여섯 사례 중 둘이 실패에서 통과로 바뀌고 넷은 그대로입니다. 이 결과로는 허용한 값을
 넘어 나빠졌는지 정해지지 않습니다. 그래서 판단은 `undetermined`이고 코드는
 `INSUFFICIENT_INDEPENDENT_UNITS`입니다. 마지막 명령의 출력은 이렇게 시작합니다.
 
 ```text
-Synthesis: needs_human_review
+Synthesis: needs_human_review. The evidence does not decide at least one registered criterion.
 compare_versions: evidence leaves the finding undetermined (harm_margin)
+  Registered margin: 10 percentage points. A loss up to this margin is not called harm.
 ```
+
+계획을 지켰는지, 바뀐 코드가 몇 번 실행됐는지는 eosa가 볼 수 없습니다. 두 가지를 파일에 적어 원장을
+만드는 명령에 `--run-statement "$examples/run-statement.json"`으로 더할 수 있습니다. 그러면 종합의
+첫 줄 다음에 적은 내용이 나옵니다.
+
+```text
+Synthesis: needs_human_review. The evidence does not decide at least one registered criterion.
+Stated by the operator. eosa did not check it.
+  Changed code executions: 0 of 6. The changed code did not run. These results say nothing about the effect of the change.
+  Plan followed: no. If the deviation changed which cases ran or when the run stopped, the stated coverage and error limits may not apply. Plan deviations: 1.
+  Plan deviation 1: The run did not stop after the third failure, as the plan said.
+  The statement does not name the declaration of this run.
+```
+
+적은 내용은 판단, 결론, 이유, 종료 코드를 바꾸지 않습니다. 모르는 값은 `null`로 쓰세요. 0은 바뀐 코드가
+실행되지 않았다는 것을 알 때만 쓰세요. eosa가 말하는 틀릴 확률의 한도는 사례 수를 미리 정했을 때만
+맞습니다. 결과를 보고 실행을 멈췄다면 이 한도는 적용되지 않습니다.
+[실행 진술](contract/STATISTICS_RUN_STATEMENT_V1.md)을 참고하세요.
 
 기본 옵션을 쓰면 `--make-policy`는 사례가 100개를 넘을 때 `COMPUTATION_LIMIT_EXCEEDED`로 멈춥니다.
 사례가 더 많으면 그 명령에 `--replicates 200 --sign-iterations 200`처럼 더 작은 값을 주세요. 이 두 옵션은

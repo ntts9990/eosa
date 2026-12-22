@@ -145,8 +145,44 @@
               },
               "unevaluatedProperties": false
             }
+          },
+          "no_change_preview": {
+            "$ref": "#/$defs/no_change_preview"
+          },
+          "zero_count_preview": {
+            "$ref": "#/$defs/zero_count_preview"
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "no_change_preview"
+              ]
+            },
+            "then": {
+              "properties": {
+                "goal": {
+                  "const": "compare_versions"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "zero_count_preview"
+              ]
+            },
+            "then": {
+              "properties": {
+                "goal": {
+                  "const": "violation_rate"
+                }
+              }
+            }
+          }
+        ]
       }
     },
     "next_actions": {
@@ -255,6 +291,340 @@
           ]
         }
       }
+    },
+    "no_change_preview": {
+      "description": "What the decision rule can say when no case changes, from the declared shape only. It is information, not a result or a refusal. largest_possible_regression is a harm margin, rounded up to two significant digits.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "reason",
+        "unit",
+        "independent_units",
+        "smallest_unit_cases",
+        "largest_unit_cases",
+        "error_per_direction",
+        "largest_possible_regression",
+        "minimum_unchanged_units",
+        "limitations"
+      ],
+      "properties": {
+        "state": {
+          "description": "available: the synthesis can give this statement. rule_only: the numbers show the decision rule, but the synthesis gives no finding for a grouped result. unavailable: no limit, and reason says why.",
+          "enum": [
+            "available",
+            "unavailable",
+            "rule_only"
+          ]
+        },
+        "reason": {
+          "enum": [
+            null,
+            "method_not_selected",
+            "independence_not_declared",
+            "dependence_unknown",
+            "incomplete_cases_declared",
+            "too_few_complete_pairs",
+            "too_many_pairs"
+          ]
+        },
+        "unit": {
+          "enum": [
+            null,
+            "case",
+            "group"
+          ]
+        },
+        "independent_units": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "smallest_unit_cases": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "largest_unit_cases": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "error_per_direction": {
+          "const": 0.025
+        },
+        "largest_possible_regression": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "minimum_unchanged_units": {
+          "description": "The smallest number of units, with none changed, for each harm margin at the same size ratio. A null number means that no number of units is enough.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "harm_margin",
+              "minimum_units"
+            ],
+            "properties": {
+              "harm_margin": {
+                "type": "number",
+                "minimum": 0,
+                "exclusiveMaximum": 1
+              },
+              "minimum_units": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1
+              }
+            },
+            "if": {
+              "properties": {
+                "harm_margin": {
+                  "const": 0
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "minimum_units": {
+                  "const": null
+                }
+              }
+            }
+          }
+        },
+        "limitations": {
+          "type": "array",
+          "maxItems": 2,
+          "items": {
+            "enum": [
+              "group_sizes_assumed_as_equal_as_possible",
+              "grouped_result_gives_no_finding"
+            ]
+          },
+          "uniqueItems": true
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "unavailable"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "type": "string"
+              },
+              "largest_possible_regression": {
+                "const": null
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "reason": {
+                "const": null
+              },
+              "largest_possible_regression": {
+                "type": "number"
+              },
+              "unit": {
+                "type": "string"
+              },
+              "independent_units": {
+                "type": "integer"
+              },
+              "smallest_unit_cases": {
+                "type": "integer"
+              },
+              "largest_unit_cases": {
+                "type": "integer"
+              },
+              "minimum_unchanged_units": {
+                "type": "array"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "unavailable"
+              }
+            }
+          },
+          "else": {
+            "if": {
+              "properties": {
+                "unit": {
+                  "const": "group"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "state": {
+                  "const": "rule_only"
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "state": {
+                  "const": "available"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "zero_count_preview": {
+      "description": "The violation rate that a count of zero leaves possible in one complete arm of independent cases. The upper limit is one-sided and rounded up to two significant digits.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "reason",
+        "independent_units",
+        "confidence",
+        "largest_possible_rate",
+        "limit_cannot_be_exceeded_from"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "available",
+            "unavailable"
+          ]
+        },
+        "reason": {
+          "enum": [
+            null,
+            "method_not_selected",
+            "independence_not_declared",
+            "dependence_unknown",
+            "incomplete_cases_declared",
+            "groups_or_strata_declared"
+          ]
+        },
+        "independent_units": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "confidence": {
+          "const": 0.95
+        },
+        "largest_possible_rate": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "limit_cannot_be_exceeded_from": {
+          "description": "The number of planned cases. A max_violations of this number or more tests nothing, and the finding is then undetermined with LIMIT_CANNOT_BE_EXCEEDED. It is null if the preview cannot use the number of cases.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 10000
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "available"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "const": null
+              },
+              "largest_possible_rate": {
+                "type": "number"
+              },
+              "independent_units": {
+                "type": "integer"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "reason": {
+                "type": "string"
+              },
+              "largest_possible_rate": {
+                "const": null
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "reason": {
+                "enum": [
+                  null,
+                  "incomplete_cases_declared",
+                  "groups_or_strata_declared"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "limit_cannot_be_exceeded_from": {
+                "type": "integer"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "limit_cannot_be_exceeded_from": {
+                "const": null
+              }
+            }
+          }
+        }
+      ]
     }
   }
 }

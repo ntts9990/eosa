@@ -8,7 +8,10 @@ from typing import cast
 
 from eosa_core.canonical import content_digest
 
+from eosa.instrument.evidence.paired_decision import ExactUpper
+from eosa.instrument.evidence.statistics_preview import with_previews
 from eosa.instrument.evidence.statistics_refusals import refusal_details
+from eosa.instrument.evidence.statistics_run_statement import ROWS, statement_rows
 from eosa.instrument.evidence.statistics_selection import parse_declaration
 from eosa.instrument.evidence.statistics_synthesis import (
     CHECKLIST_LEDGER_SCHEMA,
@@ -195,18 +198,32 @@ def verify_report(
     ledgers: Sequence[Artifact],
     selection: Document,
     pair: Artifact | None,
+    exact_upper: ExactUpper,
     *,
     pinned: bool,
 ) -> int:
-    """Verify a projection commitment and joins. The recorded findings stay opaque."""
+    """Verify a projection commitment and joins. The recorded findings stay opaque.
+
+    The ledger keeps the selection without its previews. A selection file can have none,
+    or exactly the previews of the recorded declaration.
+    """
     index = primary_index(synthesis, ledgers)
     main = ledgers[index]
-    require(selection == main.document["selection"], "REPORT_SELECTION_MISMATCH")
+    recorded = object_at(main.document["selection"])
+    declaration = parse_declaration(object_at(main.document["declaration"])["document"])
+    require(
+        selection in (recorded, with_previews(recorded, declaration, exact_upper)),
+        "REPORT_SELECTION_MISMATCH",
+    )
     if "refusal_details" in synthesis:
         require(
             synthesis["refusal_details"] == explain_primary_refusals(main.document),
             "REPORT_REFUSAL_DETAILS_MISMATCH",
         )
+    require(
+        synthesis.get(ROWS, []) == statement_rows(synthesis, [item.document for item in ledgers]),
+        "REPORT_RUN_STATEMENT_MISMATCH",
+    )
     seal = synthesis.get("report_binding")
     if seal is None:
         require(pinned and pair is None, "REPORT_SYNTHESIS_BINDING_REQUIRED")

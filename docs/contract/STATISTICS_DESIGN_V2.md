@@ -9,6 +9,28 @@ complete partition. The result identifies its versioned decision table and reads
 no outcomes. Declaration timing and the assumptions in the declaration are
 unverified.
 
+## Preview for groups
+
+The selection has the
+[previews of the v1 result](STATISTICS_SELECTION_V1.md#what-the-declared-number-of-cases-can-show).
+For a clustered design, the unit of `no_change_preview` is the group, not the pair.
+The `state` is `rule_only`, not `available`, because the synthesis gives no finding.
+
+- `group_sizes_assumed_as_equal_as_possible`: the declaration gives the number of
+  cases and groups, but not the size of each group. The calculation uses sizes that
+  differ by one case at most. If a real group is larger than `largest_unit_cases`,
+  the limit can be larger and a margin needs more groups. A single group, or groups
+  of one case, need no assumption. `minimum_unchanged_units` keeps the same ratio
+  between the largest and the mean size.
+- `grouped_result_gives_no_finding`: the numbers show what the decision rule can give
+  for groups. The synthesis does not apply the rule to a grouped result, because the
+  result does not record the change of each group.
+
+If the dependence is `unknown`, the preview has no number. A v3 declaration (cost and
+time) has no preview.
+
+## Grouped measurement
+
 Run `statistics-paired --input INPUT --groups GROUPS --policy POLICY --json`
 for the grouped paired report. The groups file binds to the selected input
 identity. Its raw byte identity and the policy's raw byte identity are recorded

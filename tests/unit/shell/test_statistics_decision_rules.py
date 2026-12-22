@@ -318,7 +318,10 @@ def test_each_result_is_distinct_and_none_declares_an_improvement(  # noqa: PLR0
     report, summary, text = bench.compare(pairs, 0.1)
     assert _outcome(report) == (conclusion, finding, codes)
     assert sentence in text
-    for shown in (json.dumps(report), summary, text):
+    # The report has one fixed sentence about "better", and it says that no finding means it.
+    denial = "No finding of eosa says that the candidate is better."
+    assert text.count(denial) == 1
+    for shown in (json.dumps(report), summary, text.replace(denial, "")):
         assert not [word for word in ("improve", "better", "superior") if word in shown.lower()]
 
 
@@ -454,7 +457,7 @@ def test_a_coverage_that_the_runs_cannot_give_is_refused(
     assert json.loads(bench.capsys.readouterr().err)["reason"] == "COST_COVERAGE_MISMATCH"
 
 
-def _cost_views(
+def cost_views(
     bench: Bench, inventory: dict[str, Any], *, arm: str = "candidate",
     elapsed_limit: int | None = 1000, touch_limit: int | None = None,
 ) -> tuple[dict[str, Any], str, str]:
@@ -488,7 +491,7 @@ def _cost_report(
     bench: Bench, inventory: dict[str, Any], touch_limit: int | None
 ) -> tuple[dict[str, Any], str]:
     """Decide the candidate runs against one second and an optional limit on touches."""
-    report, _, text = _cost_views(bench, inventory, touch_limit=touch_limit)
+    report, _, text = cost_views(bench, inventory, touch_limit=touch_limit)
     return report, text
 
 
@@ -499,10 +502,10 @@ def _cost_report(
          ["INTERVAL_LEVEL_BELOW_DECISION_LEVEL"]),
         (0.3, (100, 200, 1100, 1200, 6000, 7000), "undetermined",
          ["INTERVAL_LEVEL_BELOW_DECISION_LEVEL"]),
-        (0.95, (100, 200, 900, 950, 6000, 7000), "undetermined", ["INTERVAL_CROSSES_MARGIN"]),
-        (0.95, (100, 200, 300, 400, 500, 600), "no_harm_found", []),
+        (0.95, (100, 200, 900, 950, 6000, 7000), "undetermined", ["INTERVAL_CROSSES_LIMIT"]),
+        (0.95, (100, 200, 300, 400, 500, 600), "limit_not_exceeded", []),
         # The achieved coverage of this interval is 0.96875, the same as at 0.95.
-        (0.9, (100, 200, 300, 400, 500, 600), "no_harm_found", []),
+        (0.9, (100, 200, 300, 400, 500, 600), "limit_not_exceeded", []),
     ),
 )
 def test_a_cost_finding_needs_an_interval_at_the_decision_level(
@@ -517,7 +520,7 @@ def test_a_cost_finding_needs_an_interval_at_the_decision_level(
     assert _outcome(report) == (REVIEW, finding, codes)
 
 
-@pytest.mark.parametrize("touches, decided", ((0, "no_harm_found"), (10, "harm_established")))
+@pytest.mark.parametrize("touches, decided", ((0, "limit_not_exceeded"), (10, "limit_exceeded")))
 def test_two_cost_limits_share_the_error_of_one_decision(
     bench: Bench, touches: int, decided: str
 ) -> None:
@@ -536,11 +539,11 @@ def test_two_cost_limits_share_the_error_of_one_decision(
     # One registered limit has the whole error, so 95% is enough.
     inventory["confidence"] = 0.95
     alone, _ = _cost_report(bench, inventory, None)
-    assert _outcome(alone)[1] == "no_harm_found"
+    assert _outcome(alone)[1] == "limit_not_exceeded"
 
 
 WRONG_ARM = "VIOLATION_ARM_NOT_CANDIDATE"
-EXCEEDED = ("reject", "harm_established", ["HARM_VIOLATIONS_ABOVE_LIMIT"])
+EXCEEDED = ("reject", "limit_exceeded", ["VIOLATIONS_ABOVE_LIMIT"])
 RATE_ROUTES = ("cases", "stratified", "grouped", "checklist")
 GROUP_SIZE = 4
 type Views = tuple[dict[str, Any], str, str]
@@ -637,7 +640,7 @@ def test_no_finding_about_the_candidate_comes_from_the_baseline_arm(
         else:
             times = {"baseline": 100, "candidate": 100} | {worse: 5000}
             limits = {"elapsed": (1000, None), "touches": (None, 1000)}[route]
-            report, _, _ = _cost_views(
+            report, _, _ = cost_views(
                 bench, _two_arms(**times), arm=arm,
                 elapsed_limit=limits[0], touch_limit=limits[1],
             )
@@ -645,7 +648,7 @@ def test_no_finding_about_the_candidate_comes_from_the_baseline_arm(
     code = WRONG_ARM if route in RATE_ROUTES else "COST_ARM_NOT_CANDIDATE"
     assert found["baseline"] == (REVIEW, "undetermined", [code])
     assert found["candidate"][1] == (
-        "harm_established" if worse == "candidate" else "no_harm_found"
+        "limit_exceeded" if worse == "candidate" else "limit_not_exceeded"
     )
 
 
@@ -656,7 +659,7 @@ def test_no_finding_about_the_candidate_comes_from_the_baseline_arm(
     [(route, True) for route in RATE_ROUTES]
     + [(route, False) for route in RATE_ROUTES if route != "stratified"],
 )
-def test_a_removed_outcome_never_leads_to_no_harm(
+def test_a_removed_outcome_never_leads_to_a_met_limit(
     bench: Bench, route: str, asserted: bool, limit: int
 ) -> None:
     """The candidate fails two of eight cases. Each removal is one failure or one success."""
@@ -667,7 +670,7 @@ def test_a_removed_outcome_never_leads_to_no_harm(
         fewer[index] = (1, None)
         report, _, _ = _violations(bench, route, fewer, limit, asserted=asserted)
         finding, codes = _outcome(report)[1:]
-        assert finding != "no_harm_found" or _outcome(whole)[1] == "no_harm_found"
+        assert finding != "limit_not_exceeded" or _outcome(whole)[1] == "limit_not_exceeded"
         if not asserted:
             assert (finding, codes) == ("undetermined", ["PRECONDITION_FAILED"])
             assert _outcome(whole) == _outcome(report)
@@ -693,13 +696,13 @@ def test_a_removed_pair_outcome_never_leads_to_no_harm(
 @pytest.mark.parametrize("fixed_sample", (True, False))
 @pytest.mark.parametrize("field", ("completion", "human_touches"))
 @pytest.mark.parametrize("value", (100, 5000))
-def test_a_removed_run_outcome_never_leads_to_no_harm(
+def test_a_removed_run_outcome_never_leads_to_a_met_limit(
     bench: Bench, value: int, field: str, fixed_sample: bool
 ) -> None:
     inventory = _two_arms(100, value)
     inventory["fixed_sample"] = fixed_sample
     limits = {"completion": (1000, None), "human_touches": (None, 1000)}[field]
-    whole, _, _ = _cost_views(
+    whole, _, _ = cost_views(
         bench, inventory, elapsed_limit=limits[0], touch_limit=limits[1]
     )
     missing = {"state": "missing", "elapsed_ms": None}
@@ -707,7 +710,7 @@ def test_a_removed_run_outcome_never_leads_to_no_harm(
         {field: None} if field == "human_touches"
         else {"completion": missing, "acceptance": missing}
     )
-    report, _, _ = _cost_views(bench, inventory, elapsed_limit=limits[0], touch_limit=limits[1])
+    report, _, _ = cost_views(bench, inventory, elapsed_limit=limits[0], touch_limit=limits[1])
     assert _outcome(report) == (REVIEW, "undetermined", ["METHOD_NOT_MEASURED"])
     if not fixed_sample:
         assert _outcome(whole) == _outcome(report)
@@ -740,7 +743,7 @@ def test_a_missing_outcome_without_the_assumption_gives_no_finding(
 ) -> None:
     """Earlier results named the missing outcome in place of the assumption.
 
-    With a limit of 2, no failure then gave no harm, and four failures gave a rejection.
+    With a limit of 2, no failure then met the limit, and four failures gave a rejection.
     """
     pairs: Sequence[Pair] = [(1, None)] + [(1, 0)] * failures + [(1, 1)] * (19 - failures)
     current, _, _ = _violations(bench, "grouped", pairs, 2, asserted=False)
@@ -759,7 +762,7 @@ def test_a_missing_outcome_without_the_assumption_gives_no_finding(
 def test_a_cost_finding_shows_the_values_that_decided_it(bench: Bench, arm: str) -> None:
     inventory = _two_arms(5000, 100)
     inventory["confidence"] = 0.975
-    _, summary, text = _cost_views(bench, inventory, arm=arm, touch_limit=3)
+    _, summary, text = cost_views(bench, inventory, arm=arm, touch_limit=3)
     value = 5000 if arm == "baseline" else 100
     # The Markdown report escapes the brackets of an interval.
     for shown in (summary, unescape(text)):
@@ -780,7 +783,7 @@ def test_a_cost_limit_without_an_interval_says_so(bench: Bench) -> None:
     inventory = _two_arms(100, 100)
     missing = {"state": "missing", "elapsed_ms": None}
     inventory["runs"][-1].update(completion=missing, acceptance=missing)
-    _, summary, text = _cost_views(bench, inventory)
+    _, summary, text = cost_views(bench, inventory)
     for shown in (summary, text):
         assert (
             "Median time to completion: limit 1000 ms, no interval for all planned runs. "
@@ -799,7 +802,7 @@ def test_a_cost_limit_without_an_interval_says_so(bench: Bench) -> None:
 def test_a_cost_criterion_that_the_result_cannot_answer_says_so(
     bench: Bench, change: dict[str, str], sentence: str
 ) -> None:
-    _cost_views(bench, cost_inventory(6))
+    cost_views(bench, cost_inventory(6))
     policy = bench.load(str(bench.root / "cost-policy.json"))
     policy["cost_time"] |= change
     report, summary, text = bench.views(

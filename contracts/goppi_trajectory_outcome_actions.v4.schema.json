@@ -4830,8 +4830,17 @@
                     ]
                   }
                 }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "salt_origin": {
+                    "const": "csprng_generated"
+                  }
+                }
               },
-              "else": {
+              "then": {
                 "properties": {
                   "limitations": {
                     "const": []

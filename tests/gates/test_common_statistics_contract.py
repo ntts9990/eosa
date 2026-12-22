@@ -80,7 +80,7 @@ def test_v1_contract_bytes_are_pinned() -> None:
         ),
         (
             "statistics_ledger.v1",
-            "d55ab224882ebeb4f0cf5ffeb60451c17f9aae34d126ea58802ba5f01146c3a6",
+            "8907dbbe0c21971c4aaa9d26d668d02eef76965f34b180f0595478c13e6c5064",
         ),
     ):
         path = ROOT / "contracts" / f"{stem}.schema.json"

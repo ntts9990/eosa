@@ -418,12 +418,13 @@ def test_robust_harm_rejects(run: Runner, tmp_path: Path) -> None:
     assert report["conclusion"] == "reject"
     assert report["reasons"] == [
         "HARM_PAIRED_DIFFERENCE_BELOW_MARGIN",
-        "HARM_VIOLATIONS_ABOVE_LIMIT",
+        "VIOLATIONS_ABOVE_LIMIT",
     ]
     assert [goal["finding"] for goal in report["goals"]] == [
         "harm_established",
-        "harm_established",
+        "limit_exceeded",
     ]
+    assert report["evidence_state"] == "criteria_not_met"
     assert report["human_review"] == "required" and report["merge_authorized"] is False
 
 
@@ -438,19 +439,25 @@ def test_good_results_still_need_a_human_decision(run: Runner, tmp_path: Path) -
     )
     # Three improved and one regressed of twelve cases give a decision interval of
     # [-0.385, 0.610]. A margin of 0.4 keeps it above the harm line.
-    report = _synthesis(run, ledger, _policy(tmp_path, 0.4, 12))
+    report = _synthesis(run, ledger, _policy(tmp_path, 0.4, 11))
     assert report["conclusion"] == "needs_human_review"
     assert report["reasons"] == ["HUMAN_DECISION_REQUIRED"]
-    assert [goal["finding"] for goal in report["goals"]] == ["no_harm_found", "no_harm_found"]
+    assert [goal["finding"] for goal in report["goals"]] == [
+        "no_harm_found", "limit_not_exceeded",
+    ]
+    assert report["evidence_state"] == "criteria_met"
     crossing = _synthesis(run, ledger, _policy(tmp_path, 0.05, None))
     assert crossing["reasons"] == [
         "INTERVAL_CROSSES_MARGIN",
-        "NO_HARM_CRITERION",
+        "NO_CRITERION_REGISTERED",
         "HUMAN_DECISION_REQUIRED",
     ]
     no_policy = _synthesis(run, ledger)
     assert no_policy["policy"] is None
-    assert no_policy["reasons"] == ["NO_HARM_CRITERION", "HUMAN_DECISION_REQUIRED"]
+    assert no_policy["reasons"] == ["NO_CRITERION_REGISTERED", "HUMAN_DECISION_REQUIRED"]
+    assert (crossing["evidence_state"], no_policy["evidence_state"]) == (
+        "evidence_insufficient", "no_criterion_registered",
+    )
 
 
 def test_missing_outcomes_route_to_human_review(run: Runner, tmp_path: Path) -> None:
@@ -469,7 +476,16 @@ def test_missing_outcomes_route_to_human_review(run: Runner, tmp_path: Path) -> 
         "finding": "undetermined",
         "codes": ["MISSINGNESS_CAN_FLIP"],
         "decision_interval": None,
+        # The baseline fails its eleven observed cases. Each arm has one missing outcome.
+        "limit_counts": {
+            "limit": 0, "violation_value": 0, "planned_opportunities": 12,
+            "candidate": {"observed_violations": 0, "unavailable_opportunities": 1},
+            "baseline": {"observed_violations": 11, "unavailable_opportunities": 1},
+            "baseline_source": "paired_result",
+            "rate_upper_limit": None, "rate_confidence": 0.95,
+        },
     }
+    assert report["evidence_state"] == "evidence_insufficient"
 
 
 def test_unsupplied_and_refused_methods_stay_visible(run: Runner, tmp_path: Path) -> None:
@@ -662,7 +678,15 @@ def test_schema_refuses_a_report_that_claims_approve(run: Runner, tmp_path: Path
         assert not _valid(validator, report | {"conclusion": conclusion})
     review = report | {"conclusion": "needs_human_review"}
     assert not _valid(validator, review)
-    assert _valid(validator, review | {"reasons": ["HUMAN_DECISION_REQUIRED"]})
+    # A review cannot keep the state or the findings of a failed criterion.
+    assert not _valid(validator, review | {"reasons": ["HUMAN_DECISION_REQUIRED"]})
+    met = [goal | {"finding": "no_criterion", "criterion": None} for goal in report["goals"]]
+    for goal in met:
+        goal["decision_interval"] = goal["limit_counts"] = None
+    assert _valid(validator, review | {
+        "reasons": ["HUMAN_DECISION_REQUIRED"], "goals": met,
+        "evidence_state": "no_criterion_registered",
+    })
     assert not _valid(validator, report | {"reasons": ["HUMAN_DECISION_REQUIRED"]})
 
 
@@ -797,8 +821,9 @@ def test_ledger_records_reliability_next_to_paired_results(run: Runner, tmp_path
         "goal": "judge_reliability",
         "criterion": None,
         "finding": "no_criterion",
-        "codes": ["NO_HARM_CRITERION"],
+        "codes": ["NO_CRITERION_REGISTERED"],
         "decision_interval": None,
+        "limit_counts": None,
     }
     row = report["methods"][-1]
     assert (row["rule"], row["estimand"], row["result_state"]) == (
@@ -922,8 +947,9 @@ def test_a_conclusion_that_changes_with_the_choice_needs_review(
     assert report["reasons"][-1] == "HUMAN_DECISION_REQUIRED"
     assert not set(report["reasons"]) & {
         "HARM_PAIRED_DIFFERENCE_BELOW_MARGIN",
-        "HARM_VIOLATIONS_ABOVE_LIMIT",
+        "VIOLATIONS_ABOVE_LIMIT",
     }
+    assert report["evidence_state"] == "evidence_insufficient"
     assert report["goals"][0]["finding"] == "undetermined"
     assert report["goals"][0]["codes"][-1] == "MULTIVERSE_UNSTABLE"
     assert report["multiverse"]["stable"] is False
