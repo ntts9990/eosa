@@ -20,6 +20,8 @@ from eosa.cli.statistics_summary import (
     decision_interval,
     limit_statement,
     pair_cells,
+    rate_upper_limits,
+    stratum_scope,
     unavailable_reasons,
     violation_definition,
 )
@@ -37,6 +39,7 @@ from eosa.instrument.evidence.statistics_selection import (
     JUDGE_VALIDITY_RULE,
     STRATUM_RATE_RULE,
 )
+from eosa.instrument.evidence.statistics_stratum import KNOWN_LABELS
 from eosa.instrument.evidence.statistics_synthesis import (
     BOUNDS_RULE,
     PAIRED_RULE,
@@ -60,6 +63,7 @@ SECTIONS = (
     "12 셈법·근거·용어·점검표 〔참조〕",
 )
 NOT_MEASURED = "Not measured."
+NO_REFUSAL = "No refusal and no missing method result is recorded."
 PAIR_METHODS = (PAIRED_RULE, CLUSTER_RULE)
 UNCALIBRATED_INTERVAL = "interval_coverage_not_established_for_design"
 START_CLOCK = "start_to_endpoint"
@@ -155,7 +159,9 @@ def _decisions(view: Document, margin: object) -> list[str]:
     ]
 
 
-def _analysis(synthesis: Document, ledger: Document, ledgers: Sequence[Artifact]) -> list[str]:
+def _analysis(
+    synthesis: Document, ledger: Document, ledgers: Sequence[Artifact], labels: Mapping[str, str]
+) -> list[str]:
     policy = object_at(synthesis["policy"] or {})
     margin = policy.get("harm_margin")
     out = (
@@ -171,7 +177,7 @@ def _analysis(synthesis: Document, ledger: Document, ledgers: Sequence[Artifact]
     if policy.get("max_violations") is not None:
         out.append(f"Allowed violation count: {_number(policy['max_violations'])}.")
     for method in rows_at(synthesis["methods"]):
-        out.extend(_method(method, ledger))
+        out.extend(_method(method, ledger, labels))
     multiverse = synthesis["multiverse"]
     if multiverse is not None:
         for index, choice in enumerate(rows_at(object_at(multiverse)["choices"]), 1):
@@ -183,12 +189,17 @@ def _analysis(synthesis: Document, ledger: Document, ledgers: Sequence[Artifact]
             for method in rows_at(choice["methods"]):
                 out.extend(
                     f"Analysis choice {index}. {line}"
-                    for line in _method(method, ledgers[index - 1].document)
+                    for line in _method(method, ledgers[index - 1].document, labels)
                 )
+    if synthesis["multiplicity"] is not None:
+        out.append(
+            "The Holm-adjusted p-values are only in `multiplicity` in the synthesis file. "
+            "No finding uses them."
+        )
     return out
 
 
-def _method(method: Document, ledger: Document) -> list[str]:
+def _method(method: Document, ledger: Document, labels: Mapping[str, str]) -> list[str]:
     rule = method["rule"]
     values = method["values"]
     if values is None:
@@ -220,7 +231,7 @@ def _method(method: Document, ledger: Document) -> list[str]:
             f"{_rate(facts['upper'])}]."
         ]
     if rule in (RARE_RULE, STRATUM_RATE_RULE):
-        return _violation(facts, _method_result(ledger, rule))
+        return _violation(facts, _method_result(ledger, rule), labels)
     return _judge(rule, facts, _method_result(ledger, rule))
 
 
@@ -271,9 +282,19 @@ def _judge(rule: object, values: Document, result: Document) -> list[str]:
     return out
 
 
-def _violation(values: Document, result: Document) -> list[str]:
+def _violation(values: Document, result: Document, labels: Mapping[str, str]) -> list[str]:
     counts = object_at(result.get("counts", {}))
+    name = cast(str | None, values.get("stratum"))
+    scope: list[str] = []
+    if name in KNOWN_LABELS:
+        scope = [stratum_scope(name)]
+    elif name is not None:
+        # Another name is operator text, so shared output identifies it by digest.
+        digest = content_digest(name)
+        label = f" ({labels[digest]})" if digest in labels else ""
+        scope = [stratum_scope(f"{digest}{label}")]
     out = [
+        *scope,
         f"{violation_definition(values)} "
         f"Observed violations: {_number(values.get('observed_violations'))}/"
         f"{_number(counts.get('observed_opportunities'))} observed opportunities. "
@@ -287,6 +308,7 @@ def _violation(values: Document, result: Document) -> list[str]:
             f"Case violation rate: {_rate(cases['estimate'])}. "
             f"Any-violation cluster prevalence: {_rate(clusters['estimate'])}."
         )
+        out.append(rate_upper_limits(values, _rate))
     else:
         out.append(
             f"One-sided violation rate upper endpoint: {_rate(values['exact_upper_complete'])}. "
@@ -448,13 +470,29 @@ def _refusals(synthesis: Document, ledger: Document) -> list[str]:
         if other_goals:
             lines.append(f"Other goals in the same declaration: {other_goals}.")
     for method in rows_at(synthesis["methods"]):
-        if method["values"] is None or method["result_state"] == "not_measured":
+        descriptive = method["result_state"] == "descriptive_only"
+        if method["values"] is None or method["result_state"] == "not_measured" or descriptive:
             reason = method["result_reason"]
+            state = "The result only describes the runs (descriptive_only)."
             lines.append(
-                f"{method['rule']}: {NOT_MEASURED}"
+                f"{method['rule']}: {state if descriptive else NOT_MEASURED}"
                 + (f" Reason: {reason}." if reason is not None else "")
             )
-    return lines
+    return lines or [NO_REFUSAL]
+
+
+def _choice_refusals(
+    synthesis: Document, ledger: Document, ledgers: Sequence[Artifact]
+) -> list[str]:
+    """List the refusals of the one ledger, or of each analysis choice with its number."""
+    if synthesis["multiverse"] is None:
+        return _refusals(synthesis, ledger)
+    choices = rows_at(object_at(synthesis["multiverse"])["choices"])
+    return [
+        f"Analysis choice {index}. {line}"
+        for index, (choice, item) in enumerate(zip(choices, ledgers, strict=True), 1)
+        for line in _refusals(choice, item.document)
+    ]
 
 
 def _identity(name: str, value: object, labels: Mapping[str, str]) -> str:
@@ -514,11 +552,16 @@ def _method_limits(ledgers: Sequence[Artifact]) -> list[str]:
 
 
 def _limits(
-    synthesis: Document, selection: Document, ledger: Document, pair: Artifact | None
+    synthesis: Document, selection: Document, ledger: Document, pair: Artifact | None,
+    *, pinned: bool,
 ) -> list[str]:
     lines = [
         "Digests check file identity and consistency. Source claims and execution provenance "
         "remain unverified.",
+        "The synthesis file has the trusted digest that was given."
+        if pinned
+        else "No trusted digest of the synthesis file was given. Without it, eosa also accepts a "
+        "synthesis that somebody changed, if its digest was calculated again.",
         "Synthesis: " + ", ".join(cast(list[str], synthesis["limitations"])),
         "Selection: " + ", ".join(cast(list[str], selection["limitations"])),
         "Ledger: " + ", ".join(cast(list[str], ledger["limitations"])),
@@ -535,13 +578,15 @@ def _limits(
     return lines
 
 
-def _section_lines(
+def _section_lines(  # noqa: PLR0913 - independent admitted projection inputs
     synthesis: Artifact,
     selection: Artifact,
     ledgers: Sequence[Artifact],
     primary: int,
     pair: Artifact | None,
     labels: Mapping[str, str],
+    *,
+    pinned: bool,
 ) -> list[list[str]]:
     result = synthesis.document
     absent = _pair_not_given(result, pair)
@@ -550,6 +595,14 @@ def _section_lines(
     declaration = object_at(object_at(main["declaration"])["document"])
     counts = object_at(declaration["counts"])
     flow, health = _flows(declaration, main, pair)
+    chosen = (
+        []
+        if result["multiverse"] is None
+        else [
+            f"Values without a choice number are from analysis choice {primary + 1}, "
+            "the primary choice."
+        ]
+    )
     return [
         [
             _identity("Synthesis file", synthesis.identity, labels),
@@ -564,19 +617,28 @@ def _section_lines(
             "No finding of eosa says that the candidate is better.",
         ],
         [
+            *chosen,
             "Declared goals: " + ", ".join(cast(list[str], declaration["goals"])) + ".",
             "Declared repetitions: "
             + _number(counts.get("runs", counts.get("repeats")))
             + ".",
             _identity("Selection file", selection.identity, labels),
         ],
-        [*flow, *absent],
-        [*_analysis(result, main, ledgers), *_primary_transitions(main, pair), *absent],
+        [*chosen, *flow, *absent],
+        [
+            *chosen,
+            *_analysis(result, main, ledgers, labels),
+            *_primary_transitions(main, pair),
+            *absent,
+        ],
         [],
         _cost(main, labels),
-        [*health, *absent],
-        _refusals(result, main),
-        [*_limits(result, selection.document, main, pair), *_method_limits(ledgers)],
+        [*chosen, *health, *absent],
+        _choice_refusals(result, main, ledgers),
+        [
+            *_limits(result, selection.document, main, pair, pinned=pinned),
+            *_method_limits(ledgers),
+        ],
         ["eosa displays the stored selection and synthesis."],
         [
             f"human_review: {result['human_review']}.",
@@ -618,10 +680,12 @@ def render(  # noqa: PLR0913 - independent admitted projection inputs
     labels: Mapping[str, str],
     *,
     html: bool,
+    pinned: bool,
 ) -> str:
-    sections = zip(
-        SECTIONS, _section_lines(synthesis, selection, ledgers, primary, pair, labels), strict=True
+    entries_by_section = _section_lines(
+        synthesis, selection, ledgers, primary, pair, labels, pinned=pinned
     )
+    sections = zip(SECTIONS, entries_by_section, strict=True)
     if html:
         lines = [
             "<!doctype html>",
