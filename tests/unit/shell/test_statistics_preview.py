@@ -11,8 +11,11 @@ from typing import Any, cast
 
 import pytest
 from _repo_paths import repo_root
-from test_statistics_decision_rules import SEED, Bench
-from test_statistics_decision_rules import _violations as violations
+from test_statistics_decision_rules import (
+    SEED,
+    Bench,
+    _violations,  # pyright: ignore[reportPrivateUsage]
+)
 
 from eosa.cli.evidence import EvidenceError
 from eosa.cli.local_json import validate
@@ -404,13 +407,13 @@ def _limit_preview(bench: Bench) -> tuple[int, str]:
 def test_the_first_limit_that_tests_nothing_agrees_with_the_finding(
     bench: Bench, route: str, cases: int
 ) -> None:
-    pairs = [(1, 1)] * cases
-    for limit, expected in (
-        (cases - 1, ("limit_not_exceeded", [])),
-        (cases, ("undetermined", ["LIMIT_CANNOT_BE_EXCEEDED"])),
+    for limit, finding, code in (
+        (cases - 1, "limit_not_exceeded", None),
+        (cases, "undetermined", "LIMIT_CANNOT_BE_EXCEEDED"),
     ):
-        goal = violations(bench, route, pairs, limit)[0]["goals"][0]
-        assert (goal["finding"], goal["codes"]) == expected
+        goal = _violations(bench, route, [(1, 1)] * cases, limit)[0]["goals"][0]
+        assert goal["finding"] == finding
+        assert goal["codes"] == ([] if code is None else [code])
     first, summary = _limit_preview(bench)
     assert first == cases
     assert f"A limit on violations (max_violations) of {cases} or more tests nothing" in summary
@@ -420,7 +423,7 @@ def test_the_first_limit_that_tests_nothing_agrees_with_the_finding(
 @pytest.mark.parametrize("route", ("stratified", "grouped"))
 def test_one_stratum_gets_no_finding_as_the_preview_says(bench: Bench, route: str) -> None:
     for limit in (0, 7, 8):
-        report = violations(bench, route, [(1, 1)] * 8, limit, stratum="known_good")[0]
+        report = _violations(bench, route, [(1, 1)] * 8, limit, stratum="known_good")[0]
         goal = report["goals"][0]
         assert (goal["finding"], goal["codes"]) == ("undetermined", ["PRECONDITION_FAILED"])
     _, summary = _limit_preview(bench)
