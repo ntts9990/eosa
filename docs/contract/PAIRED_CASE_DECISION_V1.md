@@ -77,7 +77,7 @@ A slot is a failed slot only if its reason is one of these four. The list is clo
 - `agent_timeout`: the version reached its time limit.
 - `agent_budget`: the version used up its budget.
 - `agent_answer`: the version gave no answer that a grader can judge.
-- `build_failure`: the build of the version failed.
+- `agent_build`: the build of the version failed.
 
 Each other reason is a missing outcome. Examples: a failure of the infrastructure, a problem of the verifier, retries that are used up, a slot that did not start. A planned case with no record has two missing outcomes.
 

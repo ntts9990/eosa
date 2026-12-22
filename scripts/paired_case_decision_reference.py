@@ -409,7 +409,7 @@ def decide(given: dict[str, Any], limit: bool) -> dict[str, Any]:
 
 # A slot with one of these reasons counts as a failure of its arm, although no grader
 # judged an answer. Each other outcome that is not `pass` or `fail` is a missing outcome.
-FAILED_SLOT_REASONS = ("agent_timeout", "agent_budget", "agent_answer", "build_failure")
+FAILED_SLOT_REASONS = ("agent_timeout", "agent_budget", "agent_answer", "agent_build")
 
 
 def passes(outcome: str, when_missing: bool) -> bool:
@@ -685,13 +685,13 @@ OUTCOMES: tuple[tuple[str, str, int, list[dict[str, Any]]], ...] = (
         "build-improved-notice",
         "The build of two baseline slots failed, on improved cases.",
         20,
-        _rows("build_failure pass 2", "fail pass 5", "pass pass 13"),
+        _rows("agent_build pass 2", "fail pass 5", "pass pass 13"),
     ),
     (
         "build-improved-no-notice",
         "The build of two baseline slots failed, on improved cases.",
         20,
-        _rows("build_failure pass 2", "fail pass 6", "pass pass 12"),
+        _rows("agent_build pass 2", "fail pass 6", "pass pass 12"),
     ),
     (
         "several-reasons-notice",
@@ -700,7 +700,7 @@ OUTCOMES: tuple[tuple[str, str, int, list[dict[str, Any]]], ...] = (
         20,
         _rows(
             "agent_timeout pass 1",
-            "build_failure pass 1",
+            "agent_build pass 1",
             "agent_budget fail 1",
             "agent_answer fail 1",
             "fail pass 9",
@@ -736,7 +736,7 @@ OUTCOMES: tuple[tuple[str, str, int, list[dict[str, Any]]], ...] = (
         "The two slots of one case failed. As missing, the baseline slot is a pass, "
         "and the case is worsened.",
         20,
-        _rows("build_failure build_failure 1", "fail pass 8", "pass pass 11"),
+        _rows("agent_build agent_build 1", "fail pass 8", "pass pass 11"),
     ),
     (
         "candidate-failed-only",

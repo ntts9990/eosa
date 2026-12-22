@@ -3462,7 +3462,7 @@
           "agent_timeout": 0,
           "agent_budget": 0,
           "agent_answer": 0,
-          "build_failure": 0
+          "agent_build": 0
         },
         "improved_with_failed_baseline_missing": 8,
         "worsened_with_failed_baseline_missing": 0,
@@ -3507,7 +3507,7 @@
           "agent_timeout": 3,
           "agent_budget": 0,
           "agent_answer": 0,
-          "build_failure": 0
+          "agent_build": 0
         },
         "improved_with_failed_baseline_missing": 4,
         "worsened_with_failed_baseline_missing": 0,
@@ -3552,7 +3552,7 @@
           "agent_timeout": 1,
           "agent_budget": 0,
           "agent_answer": 0,
-          "build_failure": 0
+          "agent_build": 0
         },
         "improved_with_failed_baseline_missing": 7,
         "worsened_with_failed_baseline_missing": 0,
@@ -3597,7 +3597,7 @@
           "agent_timeout": 0,
           "agent_budget": 1,
           "agent_answer": 0,
-          "build_failure": 0
+          "agent_build": 0
         },
         "improved_with_failed_baseline_missing": 7,
         "worsened_with_failed_baseline_missing": 1,
@@ -3642,7 +3642,7 @@
           "agent_timeout": 0,
           "agent_budget": 1,
           "agent_answer": 0,
-          "build_failure": 0
+          "agent_build": 0
         },
         "improved_with_failed_baseline_missing": 8,
         "worsened_with_failed_baseline_missing": 1,
@@ -3692,7 +3692,7 @@
           "agent_timeout": 0,
           "agent_budget": 0,
           "agent_answer": 2,
-          "build_failure": 0
+          "agent_build": 0
         },
         "improved_with_failed_baseline_missing": 7,
         "worsened_with_failed_baseline_missing": 1,
@@ -3742,7 +3742,7 @@
           "agent_timeout": 0,
           "agent_budget": 0,
           "agent_answer": 2,
-          "build_failure": 0
+          "agent_build": 0
         },
         "improved_with_failed_baseline_missing": 8,
         "worsened_with_failed_baseline_missing": 1,
@@ -3759,7 +3759,7 @@
         "cases": 20,
         "outcomes": [
           {
-            "baseline": "build_failure",
+            "baseline": "agent_build",
             "candidate": "pass",
             "count": 2
           },
@@ -3787,7 +3787,7 @@
           "agent_timeout": 0,
           "agent_budget": 0,
           "agent_answer": 0,
-          "build_failure": 2
+          "agent_build": 2
         },
         "improved_with_failed_baseline_missing": 5,
         "worsened_with_failed_baseline_missing": 0,
@@ -3804,7 +3804,7 @@
         "cases": 20,
         "outcomes": [
           {
-            "baseline": "build_failure",
+            "baseline": "agent_build",
             "candidate": "pass",
             "count": 2
           },
@@ -3832,7 +3832,7 @@
           "agent_timeout": 0,
           "agent_budget": 0,
           "agent_answer": 0,
-          "build_failure": 2
+          "agent_build": 2
         },
         "improved_with_failed_baseline_missing": 6,
         "worsened_with_failed_baseline_missing": 0,
@@ -3854,7 +3854,7 @@
             "count": 1
           },
           {
-            "baseline": "build_failure",
+            "baseline": "agent_build",
             "candidate": "pass",
             "count": 1
           },
@@ -3892,7 +3892,7 @@
           "agent_timeout": 1,
           "agent_budget": 1,
           "agent_answer": 1,
-          "build_failure": 1
+          "agent_build": 1
         },
         "improved_with_failed_baseline_missing": 9,
         "worsened_with_failed_baseline_missing": 2,
@@ -3942,7 +3942,7 @@
           "agent_timeout": 2,
           "agent_budget": 1,
           "agent_answer": 0,
-          "build_failure": 0
+          "agent_build": 0
         },
         "improved_with_failed_baseline_missing": 10,
         "worsened_with_failed_baseline_missing": 1,
@@ -3987,7 +3987,7 @@
           "agent_timeout": 2,
           "agent_budget": 0,
           "agent_answer": 0,
-          "build_failure": 0
+          "agent_build": 0
         },
         "improved_with_failed_baseline_missing": 3,
         "worsened_with_failed_baseline_missing": 0,
@@ -4032,7 +4032,7 @@
           "agent_timeout": 1,
           "agent_budget": 0,
           "agent_answer": 0,
-          "build_failure": 0
+          "agent_build": 0
         },
         "improved_with_failed_baseline_missing": 7,
         "worsened_with_failed_baseline_missing": 1,
@@ -4049,8 +4049,8 @@
         "cases": 20,
         "outcomes": [
           {
-            "baseline": "build_failure",
-            "candidate": "build_failure",
+            "baseline": "agent_build",
+            "candidate": "agent_build",
             "count": 1
           },
           {
@@ -4077,7 +4077,7 @@
           "agent_timeout": 0,
           "agent_budget": 0,
           "agent_answer": 0,
-          "build_failure": 1
+          "agent_build": 1
         },
         "improved_with_failed_baseline_missing": 8,
         "worsened_with_failed_baseline_missing": 1,
@@ -4122,7 +4122,7 @@
           "agent_timeout": 0,
           "agent_budget": 0,
           "agent_answer": 0,
-          "build_failure": 0
+          "agent_build": 0
         },
         "improved_with_failed_baseline_missing": 8,
         "worsened_with_failed_baseline_missing": 1,
@@ -4167,7 +4167,7 @@
           "agent_timeout": 0,
           "agent_budget": 1,
           "agent_answer": 0,
-          "build_failure": 0
+          "agent_build": 0
         },
         "improved_with_failed_baseline_missing": 7,
         "worsened_with_failed_baseline_missing": 1,
@@ -4212,7 +4212,7 @@
           "agent_timeout": 0,
           "agent_budget": 0,
           "agent_answer": 0,
-          "build_failure": 0
+          "agent_build": 0
         },
         "improved_with_failed_baseline_missing": 6,
         "worsened_with_failed_baseline_missing": 0,
@@ -4257,7 +4257,7 @@
           "agent_timeout": 0,
           "agent_budget": 0,
           "agent_answer": 0,
-          "build_failure": 0
+          "agent_build": 0
         },
         "improved_with_failed_baseline_missing": 8,
         "worsened_with_failed_baseline_missing": 1,
@@ -4322,7 +4322,7 @@
           "agent_timeout": 0,
           "agent_budget": 0,
           "agent_answer": 0,
-          "build_failure": 0
+          "agent_build": 0
         },
         "improved_with_failed_baseline_missing": 12,
         "worsened_with_failed_baseline_missing": 3,
@@ -4362,7 +4362,7 @@
           "agent_timeout": 0,
           "agent_budget": 0,
           "agent_answer": 0,
-          "build_failure": 0
+          "agent_build": 0
         },
         "improved_with_failed_baseline_missing": 10,
         "worsened_with_failed_baseline_missing": 2,
@@ -4405,7 +4405,7 @@
           },
           {
             "baseline": "pass",
-            "candidate": "build_failure",
+            "candidate": "agent_build",
             "count": 1
           },
           {
@@ -4440,7 +4440,7 @@
           },
           {
             "baseline": "fail",
-            "candidate": "build_failure",
+            "candidate": "agent_build",
             "count": 1
           },
           {
@@ -4475,7 +4475,7 @@
           },
           {
             "baseline": "agent_timeout",
-            "candidate": "build_failure",
+            "candidate": "agent_build",
             "count": 1
           },
           {
@@ -4510,7 +4510,7 @@
           },
           {
             "baseline": "agent_budget",
-            "candidate": "build_failure",
+            "candidate": "agent_build",
             "count": 1
           },
           {
@@ -4545,7 +4545,7 @@
           },
           {
             "baseline": "agent_answer",
-            "candidate": "build_failure",
+            "candidate": "agent_build",
             "count": 1
           },
           {
@@ -4554,37 +4554,37 @@
             "count": 1
           },
           {
-            "baseline": "build_failure",
+            "baseline": "agent_build",
             "candidate": "pass",
             "count": 1
           },
           {
-            "baseline": "build_failure",
+            "baseline": "agent_build",
             "candidate": "fail",
             "count": 1
           },
           {
-            "baseline": "build_failure",
+            "baseline": "agent_build",
             "candidate": "agent_timeout",
             "count": 1
           },
           {
-            "baseline": "build_failure",
+            "baseline": "agent_build",
             "candidate": "agent_budget",
             "count": 1
           },
           {
-            "baseline": "build_failure",
+            "baseline": "agent_build",
             "candidate": "agent_answer",
             "count": 1
           },
           {
-            "baseline": "build_failure",
-            "candidate": "build_failure",
+            "baseline": "agent_build",
+            "candidate": "agent_build",
             "count": 1
           },
           {
-            "baseline": "build_failure",
+            "baseline": "agent_build",
             "candidate": "missing",
             "count": 1
           },
@@ -4615,7 +4615,7 @@
           },
           {
             "baseline": "missing",
-            "candidate": "build_failure",
+            "candidate": "agent_build",
             "count": 1
           },
           {
@@ -4647,7 +4647,7 @@
           "agent_timeout": 7,
           "agent_budget": 7,
           "agent_answer": 7,
-          "build_failure": 7
+          "agent_build": 7
         },
         "improved_with_failed_baseline_missing": 13,
         "worsened_with_failed_baseline_missing": 36,
@@ -4692,7 +4692,7 @@
           "agent_timeout": 3,
           "agent_budget": 0,
           "agent_answer": 0,
-          "build_failure": 0
+          "agent_build": 0
         },
         "improved_with_failed_baseline_missing": 9,
         "worsened_with_failed_baseline_missing": 0,
