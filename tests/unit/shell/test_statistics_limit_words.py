@@ -598,6 +598,47 @@ def test_analysis_choices_with_different_limit_findings_give_no_finding(bench: B
         assert "These counts are of the primary choice." in row
 
 
+def test_the_text_of_each_choice_fits_its_own_counts(bench: Bench) -> None:
+    """The limit of 6 tests nothing in the first choice. The second, primary choice fails it."""
+    options: list[str] = []
+    for name, cases in (("first", 6), ("second", 8)):
+        folder = bench.root / name
+        folder.mkdir()
+        options += ["--ledger", _ledger(
+            Bench(folder, bench.capsys), [(1, 0)] * cases, ("violation_rate",)
+        )]
+    policy = bench.write("synthesis-policy.json", {
+        "schema": "statistics_synthesis_policy.v1", "compare_versions": None,
+        "violation_rate": {"max_violations": 6},
+        "multiverse": {"primary": "second", "choices": ["first", "second"]},
+    })
+    options += ["--policy", policy]
+    note = "These counts are of the primary choice."
+    general = "The registered limit is equal to or above the number of planned cases"
+    partial = f"In at least one analysis choice, {general[0].lower()}{general[1:]}"
+    assert main(["statistics-ledger", *options, "--view", "summary"]) == 0
+    summary = bench.capsys.readouterr().out
+    assert "Candidate: 8. " in summary and summary.count(note) == 1
+    assert f"LIMIT_CANNOT_BE_EXCEEDED: {partial}" in summary and general not in summary
+    assert main(["statistics-ledger", *options, "--report-ready", "--json"]) == 0
+    synthesis = bench.write("synthesis.json", json.loads(bench.capsys.readouterr().out))
+    selection = bench.write("selection.json", bench.load(options[3])["selection"])
+    for form in ("md", "html"):
+        assert main([
+            "render-report", "--selection", selection, "--synthesis", synthesis, *options[:4],
+            "--format", form,
+        ]) == 0
+        lines = bench.capsys.readouterr().out.splitlines()
+        (row,) = (line for line in lines if "violation_rate: No finding on the limit." in line
+                  and "Analysis choice" not in line)
+        assert note in row and partial in row and general not in row
+        (first,) = (line for line in lines if "Analysis choice 1. violation_rate: " in line)
+        assert "Candidate: 6. " in first and general in first
+        (second,) = (line for line in lines if "Analysis choice 2. violation_rate: " in line)
+        assert "Limit exceeded. Candidate: 8. " in second and general not in second
+        assert note not in first + second
+
+
 def test_met_choices_show_the_cases_of_the_primary_choice(bench: Bench) -> None:
     """The first line shows one number of cases, so it says which choice has it."""
     options: list[str] = []

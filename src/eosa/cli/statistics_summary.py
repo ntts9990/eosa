@@ -88,6 +88,14 @@ REASON_TEXT: Final = {
     ),
     "HUMAN_DECISION_REQUIRED": "A person must make the decision.",
 }
+# With several analysis choices, a goal has the codes of all of them next to the counts of one.
+CHOICES_REASON_TEXT: Final = REASON_TEXT | {
+    "LIMIT_CANNOT_BE_EXCEEDED": (
+        "In at least one analysis choice, the registered limit is equal to or above the number "
+        "of planned cases, so no result can exceed it. Register a limit below the number of "
+        "planned cases before the next test."
+    ),
+}
 FINDING_TEXT: Final = {
     "harm_established": "harm found under the registered criterion",
     "no_harm_found": "no harm found under the registered criterion",
@@ -591,7 +599,8 @@ def _render_synthesis(report: dict[str, object]) -> str:
         elif method["values"] is not None:
             lines.append(f"  {_method_values(method)}")
     lines.append("Reasons for the conclusion:")
-    lines.extend(f"{code}: {REASON_TEXT[code]}" for code in cast(list[str], report["reasons"]))
+    wording = REASON_TEXT if report["multiverse"] is None else CHOICES_REASON_TEXT
+    lines.extend(f"{code}: {wording[code]}" for code in cast(list[str], report["reasons"]))
     return "\n".join([*lines, ADVISORY])
 
 

@@ -101,6 +101,7 @@ eosa cannot find a changed violation count that the other results still permit. 
 A synthesis file is not authenticated either, and its schema does not check that a finding agrees with its interval.
 
 `render-report` refuses a synthesis without `evidence_state` with the reason `SYNTHESIS_MUST_BE_MADE_AGAIN_FROM_LEDGER`. Such a file has the findings of earlier rules. Do not add the field to the file. Make the synthesis again from the same ledger and policy.
+A case-by-repeat result from before the name `no_registered_criterion` is refused with `SCHEMA_VALIDATION_FAILED` at `/limitations`, also in a ledger. Run `--case-repeat` again on the score table, and make the ledger again.
 
 If eosa refuses an older ledger, do these steps:
 
@@ -393,6 +394,7 @@ eosa applies the goal rules to each choice. Then eosa combines the findings for 
 - If all choices have the same finding, the goal gets that finding. Its codes are the codes of all choices, without repeats, in choice order.
 - If the findings are different, the goal gets `undetermined`. Its codes are the codes of all choices without the codes of a failed criterion, and then `MULTIVERSE_UNSTABLE`. This also holds for a goal without a criterion, for example if only one choice selects a method.
 - The goal row has the `limit_counts` of the primary choice. The text then adds `These counts are of the primary choice.` Each choice row has its own counts.
+- A code of the goal row can come from one choice only. For `LIMIT_CANNOT_BE_EXCEEDED`, the text says `In at least one analysis choice`.
 
 Thus `reject` needs the same failed criterion in every choice: harm in every choice, or a count above the limit in every choice. If the conclusion changes with the choice, the conclusion is `needs_human_review` with `MULTIVERSE_UNSTABLE`.
 Two choices can give identical ledgers, for example when a choice changes no value in the data. eosa accepts this.
@@ -430,6 +432,9 @@ The report has these limits:
 - `criteria_registration_time_not_verified`: eosa cannot prove that the policy existed before the results.
 - `ledger_not_authenticated`: the hashes show byte identity, not the producer.
 - `no_approval_authority`: the report does not approve a change.
+
+The same ledger gives the same finding on each platform, but the last digits of an interval can differ. In a comparison of the same commands on Linux and macOS, 1,811 of 1,864 outputs had the same bytes. The other 53 differed only in the last digits of an interval limit, by at most 6.7e-16. No finding, code, or conclusion differed.
+Thus two synthesis files from the same ledger can have different digests. If the files come from different computers, compare the findings, not the digests.
 
 The methods measure different estimands. Thus the report does not compare methods for agreement, and it does not combine their test values.
 The Holm family adjusts the same paired test across declared choices only.
