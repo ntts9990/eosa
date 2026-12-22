@@ -133,7 +133,7 @@ what was checked and what remains to verify; it does not approve a change.
 
 eosa reads local artifacts. An agent can run its CLI, keep the JSON outputs,
 and report what each output establishes. It does not need a network service or credentials.
-Install the versioned CLI with `uv tool install 'eosa==0.0.5'`, then run
+Install the versioned CLI with `uv tool install 'eosa==0.0.6'`, then run
 `eosa` directly. The app resolves the `eosa-core` of its own version.
 For an importable Python API, install the same app version into a Python 3.12
 environment; see [Python API](docs/GUIDE.md#python-api).
@@ -2208,8 +2208,8 @@ Python entry point is
 
 eosa is the checker in goppi. goppi has two commands. `goppi` runs the
 comparison. `eosa` checks the result. This section tells you how to check an
-export from **Goppi 0.0.5**, published on npm as `@ntts9990/goppi`
-(`npm install -g @ntts9990/goppi@0.0.5`). For `goppi`, you must have Node.js
+export from **Goppi 0.0.6**, published on npm as `@ntts9990/goppi`
+(`npm install -g @ntts9990/goppi@0.0.6`). For `goppi`, you must have Node.js
 24.x or 26.x. On 26.x, use 26.15.1 or later.
 Goppi 0.0.2 and later include the exporter (`run export-paired`)
 and the portable verifier (`run verify-paired`); the earlier npm `0.0.1` does not.
@@ -2223,7 +2223,7 @@ directory; the command below consumes it. Baseline-only, Docker, active, paused,
 and unsupported restored/imported sources do not qualify. First-party
 maintenance does not independently authenticate the producer.
 
-With Goppi 0.0.5 installed from npm and an eligible run, the two CLI steps are:
+With Goppi 0.0.6 installed from npm and an eligible run, the two CLI steps are:
 
 ```sh
 goppi run export-paired --run YOUR_RUN --output /absolute/path/to/export --json
