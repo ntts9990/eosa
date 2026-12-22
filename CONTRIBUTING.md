@@ -234,7 +234,8 @@ delivery loop and implementation rules to this repository; it adds no command,
 gate, or CI job. The maintainer approved its risk, review, and merge rules on
 2026-12-22 for a trial until 2027-01-05, and then decides from the results. Step 1's
 rules for conclusions and for work of more than one day, and the four parts in
-step 7, apply to PRs opened after 2026-12-22.
+step 7, apply to PRs that were not yet open when the rules were approved on
+2026-12-22.
 
 1. **Specify the slice.** Record facts with `file:line` evidence, scope and
    exclusions, constraints, success and failure examples, and how each will be
