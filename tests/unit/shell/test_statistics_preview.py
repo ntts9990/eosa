@@ -12,6 +12,7 @@ from typing import Any, cast
 import pytest
 from _repo_paths import repo_root
 from test_statistics_decision_rules import SEED, Bench
+from test_statistics_decision_rules import _violations as violations
 
 from eosa.cli.evidence import EvidenceError
 from eosa.cli.local_json import validate
@@ -302,7 +303,8 @@ def test_a_declaration_without_independent_units_gives_no_number(bench: Bench) -
         assert preview["largest_possible_regression"] is zero["largest_possible_rate"] is None
         assert words in summary
         assert "percentage points" not in summary and "percent " not in summary
-        assert "harm_margin" not in summary
+        assert "harm_margin" not in summary and "max_violations" not in summary
+        assert zero["limit_cannot_be_exceeded_from"] is None
 
 
 def test_a_design_without_the_paired_method_gives_no_number(bench: Bench) -> None:
@@ -314,6 +316,7 @@ def test_a_design_without_the_paired_method_gives_no_number(bench: Bench) -> Non
     ):
         preview, zero, _ = _select(bench, bench.write("d.json", changed))
         assert preview["reason"] == zero["reason"] == "method_not_selected"
+        assert zero["limit_cannot_be_exceeded_from"] is None
         assert preview["minimum_unchanged_units"] is None
 
 
@@ -384,6 +387,44 @@ def test_a_count_of_zero_uses_the_released_upper_limit(
     assert zero["state"] == "available" and zero["confidence"] == CONFIDENCE
     assert exact <= zero["largest_possible_rate"] <= exact * 1.1
     assert f"its violation rate can still be up to {shown} percent " in summary
+
+
+def _limit_preview(bench: Bench) -> tuple[int, str]:
+    """Return the first limit that tests nothing for the last declaration, and the human view."""
+    declaration = str(bench.root / "declaration.json")
+    report = bench.load(bench.run("s.json", "statistics-select", "--input", declaration))
+    assert main(["statistics-select", "--input", declaration, "--view", "summary"]) == 0
+    preview = report["goals"][0]["zero_count_preview"]
+    return preview["limit_cannot_be_exceeded_from"], bench.capsys.readouterr().out
+
+
+@pytest.mark.parametrize("route, cases", (
+    ("cases", 1), ("cases", 6), ("stratified", 8), ("grouped", 8),
+))
+def test_the_first_limit_that_tests_nothing_agrees_with_the_finding(
+    bench: Bench, route: str, cases: int
+) -> None:
+    pairs = [(1, 1)] * cases
+    for limit, expected in (
+        (cases - 1, ("limit_not_exceeded", [])),
+        (cases, ("undetermined", ["LIMIT_CANNOT_BE_EXCEEDED"])),
+    ):
+        goal = violations(bench, route, pairs, limit)[0]["goals"][0]
+        assert (goal["finding"], goal["codes"]) == expected
+    first, summary = _limit_preview(bench)
+    assert first == cases
+    assert f"A limit on violations (max_violations) of {cases} or more tests nothing" in summary
+    assert "The finding is then undetermined (LIMIT_CANNOT_BE_EXCEEDED)." in summary
+
+
+@pytest.mark.parametrize("route", ("stratified", "grouped"))
+def test_one_stratum_gets_no_finding_as_the_preview_says(bench: Bench, route: str) -> None:
+    for limit in (0, 7, 8):
+        report = violations(bench, route, [(1, 1)] * 8, limit, stratum="known_good")[0]
+        goal = report["goals"][0]
+        assert (goal["finding"], goal["codes"]) == ("undetermined", ["PRECONDITION_FAILED"])
+    _, summary = _limit_preview(bench)
+    assert "If it selects one stratum, eosa gives no finding for the limit" in summary
 
 
 def test_strata_of_independent_cases_give_no_single_rate(bench: Bench) -> None:

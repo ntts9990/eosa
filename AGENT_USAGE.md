@@ -1751,7 +1751,10 @@ the run. Read `no_change_preview` in the goal `compare_versions` and
 `zero_count_preview` in the goal `violation_rate`. They are information only and give
 no result. If `state` is `unavailable`, tell the user the `reason` and give no limit.
 If `state` is `rule_only` (groups), the synthesis gives no finding, so do not tell the
-user that eosa can give this limit after the run.
+user that eosa can give this limit after the run. If `max_violations` in the synthesis
+policy is equal to or above `limit_cannot_be_exceeded_from`, tell the user before the
+run that this limit tests nothing. The finding is then `undetermined` with
+`LIMIT_CANNOT_BE_EXCEEDED`.
 See [what the declared number of cases can show](docs/contract/STATISTICS_SELECTION_V1.md#what-the-declared-number-of-cases-can-show).
 
 Run the selected commands. With `--groups`, `statistics-paired` resamples whole

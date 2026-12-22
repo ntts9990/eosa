@@ -515,7 +515,8 @@
         "reason",
         "independent_units",
         "confidence",
-        "largest_possible_rate"
+        "largest_possible_rate",
+        "limit_cannot_be_exceeded_from"
       ],
       "properties": {
         "state": {
@@ -552,6 +553,15 @@
           ],
           "exclusiveMinimum": 0,
           "maximum": 1
+        },
+        "limit_cannot_be_exceeded_from": {
+          "description": "The number of planned cases. A max_violations of this number or more tests nothing, and the finding is then undetermined with LIMIT_CANNOT_BE_EXCEEDED. It is null if the preview cannot use the number of cases.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 10000
         }
       },
       "allOf": [
@@ -582,6 +592,33 @@
                 "type": "string"
               },
               "largest_possible_rate": {
+                "const": null
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "reason": {
+                "enum": [
+                  null,
+                  "incomplete_cases_declared",
+                  "groups_or_strata_declared"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "limit_cannot_be_exceeded_from": {
+                "type": "integer"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "limit_cannot_be_exceeded_from": {
                 "const": null
               }
             }

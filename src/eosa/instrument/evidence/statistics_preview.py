@@ -140,7 +140,11 @@ def no_change_preview(
 def zero_count_preview(
     goal: Mapping[str, object], declaration: Declaration, exact_upper: ExactUpper
 ) -> dict[str, object]:
-    """Give the violation rate that a count of zero leaves possible in one complete arm."""
+    """Give the violation rate that a count of zero leaves possible in one complete arm.
+
+    A registered limit from the number of planned cases on tests nothing, also for groups:
+    the finding after the run counts all planned cases.
+    """
     codes = _refusal_codes(goal, RARE_RULE)
     row: dict[str, object] = {
         "state": "unavailable",
@@ -148,6 +152,7 @@ def zero_count_preview(
         "independent_units": None,
         "confidence": DECISION_LEVEL,
         "largest_possible_rate": None,
+        "limit_cannot_be_exceeded_from": None,
     }
     if codes:
         if codes - {"NOT_INDEPENDENT_UNITS", "STRATUM_METHOD_REQUIRED"}:
@@ -156,9 +161,10 @@ def zero_count_preview(
             reason = _dependence_reason(declaration)
         else:
             reason = "groups_or_strata_declared"
+            row |= {"limit_cannot_be_exceeded_from": declaration.planned_cases}
         return row | {"reason": reason}
     planned = declaration.planned_cases
-    row |= {"independent_units": planned}
+    row |= {"independent_units": planned, "limit_cannot_be_exceeded_from": planned}
     if declaration.complete_cases < planned:
         return row | {"reason": "incomplete_cases_declared"}
     limit = exact_upper(0, planned, confidence=DECISION_LEVEL)

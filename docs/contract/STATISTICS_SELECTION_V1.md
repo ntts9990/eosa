@@ -145,6 +145,11 @@ The preview needs independent cases, complete cases, and no strata. If not, `rea
 The value `groups_or_strata_declared` means that the policy of `statistics-rare` selects the population.
 The synthesis compares the number of violations with `max_violations`. It does not use this rate.
 
+`limit_cannot_be_exceeded_from` is the number of planned cases. A `max_violations` of this number or more tests nothing, because the planned cases cannot have more violations.
+The finding after the run is then `undetermined` with `LIMIT_CANNOT_BE_EXCEEDED`. For one planned case, only the limit 0 can be exceeded.
+The number is also there for incomplete cases and for groups or strata, because the synthesis counts all planned cases. If the policy of `statistics-rare` selects one stratum, the synthesis gives no finding for the limit.
+The number is `null` if the method is not selected or the cases are not declared as independent. This command does not read `max_violations`, so compare the two numbers before the run.
+
 ### The ledger does not record a preview
 
 A ledger keeps the selection without the previews. Thus, a ledger or a selection file without previews stays valid.

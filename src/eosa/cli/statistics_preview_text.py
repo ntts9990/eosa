@@ -34,7 +34,8 @@ REASON_TEXT: Final = {
     ),
     "groups_or_strata_declared": (
         "The declaration has groups or strata. "
-        "The policy of statistics-rare selects the population."
+        "The policy of statistics-rare selects the population. "
+        "If it selects one stratum, eosa gives no finding for the limit on violations."
     ),
 }
 _FULL_SCALE: Final = 100
@@ -128,15 +129,31 @@ def _no_change(preview: Mapping[str, object]) -> list[str]:
     return lines
 
 
+def _untestable_limit(preview: Mapping[str, object]) -> list[str]:
+    planned = cast(int | None, preview["limit_cannot_be_exceeded_from"])
+    if planned is None:
+        return []
+    cases = "1 planned case" if planned == 1 else f"{planned} planned cases"
+    return [
+        f"A limit on violations (max_violations) of {planned} or more tests nothing, because "
+        f"{cases} cannot have more violations. "
+        "The finding is then undetermined (LIMIT_CANNOT_BE_EXCEEDED)."
+    ]
+
+
 def _zero_count(preview: Mapping[str, object]) -> list[str]:
     if preview["reason"] is not None:
-        return [f"No limit is given. {REASON_TEXT[cast(str, preview['reason'])]}"]
+        return [
+            f"No upper limit of the rate is given. {REASON_TEXT[cast(str, preview['reason'])]}",
+            *_untestable_limit(preview),
+        ]
     return [
         f"Declared independent cases in each version: {preview['independent_units']}.",
         "If eosa counts no violation in one version, its violation rate can still be up to "
         f"{points(cast(float, preview['largest_possible_rate']))} percent "
         f"(one-sided upper limit at {points(cast(float, preview['confidence']))} percent "
         "confidence). statistics-rare uses the confidence of its own policy.",
+        *_untestable_limit(preview),
     ]
 
 
