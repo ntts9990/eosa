@@ -76,6 +76,8 @@ class PairedDecision:
     `lower` and `upper` are null only when independence was not declared. Each
     `minimum_units_` value is the smallest number of units whose best possible outcome
     reaches that state at the same `size_ratio`, the largest to the mean planned unit size.
+    `minimum_units_no_change` is the smallest number that reaches `at_or_above` when no
+    case changes. It is null when no number of units does, as for a threshold of zero.
     """
 
     state: State
@@ -90,6 +92,7 @@ class PairedDecision:
     error_per_direction: float
     minimum_units_at_or_above: int | None
     minimum_units_below: int | None
+    minimum_units_no_change: int | None
 
 
 def _kl_upper(mean: float, units: int, error: float) -> float:
@@ -213,8 +216,9 @@ def decide_paired_difference(
     SMALLEST_ERROR is refused. A family of comparisons passes a smaller share. An
     unavailable outcome takes its worst case for each end.
 
-    `withheld` is not evidence for either side. `too_few_independent_units` means that at
-    least one of the two states is out of reach for this many units.
+    `withheld` leaves the position against the threshold open. The bounds can still show a
+    change in one direction. `too_few_independent_units` means that at least one of the two
+    states is out of reach for this many units.
     """
     if not units or type(threshold) is not float or not -1 < threshold < 1:
         raise PairedDecisionError("INVALID_DECISION_THRESHOLD" if units else "NO_PLANNED_UNITS")
@@ -230,6 +234,7 @@ def decide_paired_difference(
     rest = (slots - cases) / slots
     above = _smallest(lambda size: rule.best_lower(rest, size) >= threshold)
     below = _smallest(lambda size: rule.best_lower(rest, size) > -threshold)
+    unchanged = _smallest(lambda size: rule.low(1.0, size) - rule.high(0.0, size) >= threshold)
     lower = upper = None
     state: State = "withheld"
     reason: Reason | None = "independence_not_declared"
@@ -257,4 +262,5 @@ def decide_paired_difference(
         error_per_direction=error_per_direction,
         minimum_units_at_or_above=above,
         minimum_units_below=below,
+        minimum_units_no_change=unchanged,
     )

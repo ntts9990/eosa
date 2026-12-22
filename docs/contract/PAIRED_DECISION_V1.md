@@ -113,7 +113,7 @@ For line 4, run steps 4 to 7 two more times with the same planned units:
 - If all cases change from fail to pass (`lowest = highest = cases`), `at_or_above` is out of reach if `lower < t`.
 - If all cases change from pass to fail (`lowest = highest = -cases`), `below` is out of reach if `upper >= t`.
 
-A withheld result is not evidence for one of the two positions.
+A withheld result leaves the position against the threshold open. The bounds can still show a change in one direction.
 
 ## A bound that is equal to the threshold
 
@@ -126,12 +126,14 @@ An estimate that is equal to the threshold has no special rule.
 - `estimate`: the sum of the net changes divided by `N`. It has no value if an outcome is missing.
 - `size_ratio`: `c`.
 - `minimum_units_at_or_above` and `minimum_units_below`: the smallest number of units that can reach each state at the same size ratio.
+- `minimum_units_no_change`: the smallest number of units that gives `at_or_above` at the same size ratio if no case changes.
 
-For the two minimums, calculate this value for `n` units. `V_n(x)` is the limit of step 5 with `n` in the place of `K`, for the share `x`:
+For the first two minimums, calculate this value for `n` units. `V_n(x)` is the limit of step 5 with `n` in the place of `K`, for the share `x`:
 
 `B(n) = max(0, c * (1 - V_n(1 - 1/c) - d)) - min(1, c * (V_n(0) + d))`
 
 The first minimum is the smallest `n >= 1` with `B(n) >= t`. The second is the smallest `n >= 1` with `-B(n) < t`.
+The third minimum is the smallest `n >= 1` with `-min(1, c * (V_n(0) + d)) >= t`. It has no value if `t >= 0`. The shared samples do not contain it.
 If no `n` up to 2^40 is sufficient, the minimum has no value.
 The minimums are for the reader. They apply also if independence is not declared. They do not decide the result.
 

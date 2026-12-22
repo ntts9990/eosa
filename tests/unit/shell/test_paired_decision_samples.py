@@ -124,6 +124,31 @@ def test_small_errors_keep_the_bounds_within_the_tolerance(name: str, error: flo
     )
 
 
+@pytest.mark.parametrize("threshold", (-0.05, -0.1, -0.2))
+@pytest.mark.parametrize("error", (0.025, 0.0125))
+@pytest.mark.parametrize("sizes", ((1,), (1, 3), (1, 1, 1, 20)))
+def test_the_minimum_without_a_change_agrees_with_the_reference(
+    sizes: tuple[int, ...], error: float, threshold: float
+) -> None:
+    reference = _reference()
+    result = decide_paired_difference(
+        [PairedUnit(size, 0, 0) for size in sizes],
+        independence_declared=True, threshold=threshold, error_per_direction=error,
+        exact_upper=exact_upper_limit,
+    )
+    found = result.minimum_units_no_change
+    assert found is not None
+    with localcontext() as context:
+        context.prec = reference.DIGITS
+        rule = reference.Rule([(1, size, 0, 0) for size in sizes], error)
+        # The size ratio stays the same, and only the number of units changes.
+        bounds: list[bool] = []
+        for units in (found - 1, found):
+            none = 1 - (rule.error.ln() / units).exp()
+            bounds.append(-min(1, rule.ratio * (none + reference.OUTWARD)) >= threshold)
+    assert bounds == [False, True]
+
+
 def test_no_sample_threshold_is_within_the_tolerance_of_a_bound() -> None:
     """Two correct implementations can differ there, so such a sample would prove nothing."""
     closest = 1.0

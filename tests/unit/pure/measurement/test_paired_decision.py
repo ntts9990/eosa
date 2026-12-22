@@ -139,6 +139,25 @@ def test_the_reason_and_the_minimum_agree_with_the_rule_on_best_outcomes(
         assert len(minimums) == 1
 
 
+@pytest.mark.parametrize("profile", PROFILES)
+@pytest.mark.parametrize("threshold", (-0.5, -0.2, -0.1, -0.05))
+def test_the_minimum_without_a_change_agrees_with_the_rule(
+    profile: tuple[int, ...], threshold: float
+) -> None:
+    for repeats in (*range(1, 60), 400):
+        sizes = profile * repeats
+        result = decide(fixed(sizes, [0] * len(sizes)), threshold)
+        minimum = result.minimum_units_no_change
+        assert minimum is not None
+        assert (result.state == "at_or_above") == (len(sizes) >= minimum)
+
+
+@pytest.mark.parametrize("threshold", (0.0, 0.1))
+def test_no_number_of_unchanged_units_reaches_a_threshold_of_zero_or_more(threshold: float) -> None:
+    result = decide(fixed([1] * UNIT_COUNT, [0] * UNIT_COUNT), threshold)
+    assert result.minimum_units_no_change is None
+
+
 def test_an_exact_tie_with_the_threshold_gives_no_finding() -> None:
     """Seven improved units put the lower bound at 1/2 - 1/2, which is the threshold."""
     for change in (1, -1):
