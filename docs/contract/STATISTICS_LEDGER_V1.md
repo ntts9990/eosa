@@ -163,7 +163,7 @@ Read `finding` and `codes` in the JSON to separate the results:
 | No harm is found | `needs_human_review` | `no_harm_found` | none |
 
 `no_harm_found` says only that the expected difference is at or above `-m`. No finding says that the candidate is better.
-`INSUFFICIENT_INDEPENDENT_UNITS` is not evidence of harm and not evidence of no harm.
+`INSUFFICIENT_INDEPENDENT_UNITS` says only that the evidence does not decide if the candidate is worse by more than `m`. The interval can still show a change in one direction. For example, if 7 of 7 cases change from pass to fail and `m = 0.1`, the interval is -100% to -6.8%.
 The clustered result records only the total change of all groups. A decision needs the change of each group, so a clustered design gets no finding.
 
 For `violation_rate` with limit `k`:
@@ -201,9 +201,16 @@ The interval bounds the expected candidate-minus-baseline change for each planne
 - **Premise:** a fixed sample of independent units. The target of each limit is the average probability over the planned units, so the units can have different probabilities. Each limit has the error `1 - exp(-0.0125)`, which is a little less than 1.25%, to keep the total correct in that condition.
 - **Rounding:** each limit moves outward by `1e-9`. A tie with `-m` gives no finding.
 
-The goal row shows the interval in `decision_interval`, with `independent_units`, `minimum_units_no_harm`, and `minimum_units_harm`.
-A minimum is the smallest number of units for which the most favourable outcome gives that finding. A usual outcome needs more units.
-For example, with no change in any case, `no_harm_found` needs 86 cases at `m = 0.05`, 42 cases at `m = 0.1`, and 20 cases at `m = 0.2`.
+The goal row shows the interval in `decision_interval`, with `independent_units` and three smallest numbers of units:
+
+| Field | Finding | Condition |
+| --- | --- | --- |
+| `minimum_units_no_harm` | `no_harm_found` | Every case changes from fail to pass. |
+| `minimum_units_no_harm_unchanged` | `no_harm_found` | No case changes. |
+| `minimum_units_harm` | `harm_established` | Every case changes from pass to fail. |
+
+Other outcomes can need more units. A field is `null` if no number of units is sufficient. For example, `minimum_units_no_harm_unchanged` is `null` if `m = 0`. The text report says so. It also tells if a number is more than 10,000, the largest cohort that eosa accepts.
+With no change in any case, `no_harm_found` needs 86 cases at `m = 0.05`, 42 cases at `m = 0.1`, and 20 cases at `m = 0.2`.
 For a multiverse, the goal row shows the interval of the primary choice, and each choice shows its own interval.
 
 The bootstrap interval in the method row only describes the sample. No finding uses it. `interval_coverage` is `not_established_for_small_samples`.
@@ -218,12 +225,12 @@ Other comparisons in this repository can call `decide_paired_difference` in `eos
 | `units` | One `PairedUnit(cases, lowest, highest)` for each planned independent unit. `cases` is the planned size. `lowest` and `highest` are the smallest and largest possible values of the net change: fail-to-pass cases minus pass-to-fail cases. They differ only if an outcome is missing. A unit with no outcome has `-cases` and `cases`. |
 | `independence_declared` | `True` only if the operator declared independent units. If not, the decision is withheld. |
 | `threshold` | The value to compare with the expected change. It is `-m` for the harm margin. Another comparison can register a positive minimum difference. |
-| `error_per_direction` | The permitted probability of each wrong state, 0.025 or less. A family of comparisons divides it by a fixed rule. It must not come from a measured input. |
+| `error_per_direction` | The permitted probability of each wrong state, from 0.000001 to 0.025. A family of comparisons divides it by a fixed rule. It must not come from a measured input. |
 | `exact_upper` | `exact_upper_limit` from `eosa.instrument.service.rare_violation`. |
 
 The `state` is `at_or_above`, `below`, or `withheld`. It gives only the position of the expected difference against the registered threshold. `at_or_above` does not say that the candidate is better, also with a positive threshold.
 A withheld decision has the reason `independence_not_declared`, `too_few_independent_units`, or `interval_crosses_threshold`.
-The result also has the estimate, the two bounds, the number of units, `size_ratio`, and the smallest number of units for each state at that size ratio.
+The result also has the estimate, the two bounds, the number of units, `size_ratio`, and the smallest numbers of units at that size ratio.
 
 The planned sizes choose the method, not the outcomes. If each unit has one case, the function uses Clopper-Pearson limits.
 If a unit has more than one case, it uses Chernoff-Hoeffding limits on the change of each group. These limits permit any dependence in a group.

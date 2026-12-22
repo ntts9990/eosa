@@ -23,7 +23,7 @@ The units can have different probabilities of a change. The target is the averag
 | `units` | One or more units. Each unit has three integers: `cases`, `lowest`, and `highest`, with `cases >= 1` and `-cases <= lowest <= highest <= cases`. |
 | `independence_declared` | True, false, or unknown (`null`). |
 | `threshold`, `t` | A finite number with `-1 < t < 1`. For a harm margin `m`, `t = -m`. |
-| `error_per_direction`, `e` | A number with `0 < e <= 0.025`. |
+| `error_per_direction`, `e` | A number with `0.000001 <= e <= 0.025` (1e-6 to 0.025). |
 
 `cases` is the planned number of cases, not the number of available cases.
 The net change of a unit is the number of cases that change from fail to pass, minus the number that change from pass to fail.
@@ -113,7 +113,7 @@ For line 4, run steps 4 to 7 two more times with the same planned units:
 - If all cases change from fail to pass (`lowest = highest = cases`), `at_or_above` is out of reach if `lower < t`.
 - If all cases change from pass to fail (`lowest = highest = -cases`), `below` is out of reach if `upper >= t`.
 
-A withheld result is not evidence for one of the two positions.
+A withheld result leaves the position against the threshold open. The bounds can still show a change in one direction.
 
 ## A bound that is equal to the threshold
 
@@ -126,23 +126,31 @@ An estimate that is equal to the threshold has no special rule.
 - `estimate`: the sum of the net changes divided by `N`. It has no value if an outcome is missing.
 - `size_ratio`: `c`.
 - `minimum_units_at_or_above` and `minimum_units_below`: the smallest number of units that can reach each state at the same size ratio.
+- `minimum_units_no_change`: the smallest number of units that gives `at_or_above` at the same size ratio if no case changes.
 
-For the two minimums, calculate this value for `n` units. `V_n(x)` is the limit of step 5 with `n` in the place of `K`, for the share `x`:
+For the first two minimums, calculate this value for `n` units. `V_n(x)` is the limit of step 5 with `n` in the place of `K`, for the share `x`:
 
 `B(n) = max(0, c * (1 - V_n(1 - 1/c) - d)) - min(1, c * (V_n(0) + d))`
 
 The first minimum is the smallest `n >= 1` with `B(n) >= t`. The second is the smallest `n >= 1` with `-B(n) < t`.
+The third minimum is the smallest `n >= 1` with `-min(1, c * (V_n(0) + d)) >= t`. It has no value if `t >= 0`. The shared samples do not contain it.
 If no `n` up to 2^40 is sufficient, the minimum has no value.
 The minimums are for the reader. They apply also if independence is not declared. They do not decide the result.
 
 ## Comparison of two implementations
 
 The tolerance for a comparison of two calculated bounds is 1e-10. It is smaller than the outward rounding of 1e-9.
-It is larger than the numerical error of this implementation. The largest measured error was 4.5e-14, against a calculation with 50 digits.
-That measurement used 1260 random inputs with up to 600 single cases, or up to 6000 units in groups, and a size ratio of up to 200.
+It is larger than the numerical error of this implementation. Against a calculation with 50 digits, the largest measured error of one limit was 2.3e-12, for values of `e` near 1e-6. For `e >= 0.0001`, the largest measured error of a bound was 4.5e-14.
+The measurements used up to 5000 single cases, or up to 6000 units in groups, and a size ratio of up to 200.
+A value of `e` below 1e-6 is refused, because the error of the limits can then be larger than the tolerance.
 
 Never use this tolerance to decide a result. The result comes only from the rounded bounds and the threshold.
-A different `state`, `reason`, or `method` is a failure, also if the numbers agree within the tolerance.
+
+For the shared samples, a different `state`, `reason`, or `method` is a failure, also if the numbers agree within the tolerance.
+No sample has a threshold within 1e-10 of a bound, or of a bound that line 4 of step 8 uses.
+
+For other inputs, a threshold can be within 1e-10 of such a bound. Two correct implementations can then give a different `state` or `reason`.
+A program that checks a result must refuse it if the `state` is different. The program does not decide which of the two results is correct.
 
 ## Shared samples
 

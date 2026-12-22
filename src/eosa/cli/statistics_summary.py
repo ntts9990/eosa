@@ -21,6 +21,7 @@ from eosa.instrument.evidence.statistics_selection import (
     CLUSTER_REPORT_SCHEMA,
     CLUSTER_RULE,
     JUDGE_VALIDITY_RULE,
+    MAX_COUNT,
     STRATUM_RATE_RULE,
 )
 from eosa.instrument.evidence.statistics_synthesis import (
@@ -51,7 +52,7 @@ REASON_TEXT: Final = {
     "METHOD_NOT_MEASURED": "The criterion needs a result that was unavailable.",
     "INSUFFICIENT_INDEPENDENT_UNITS": (
         "With this many independent units, at least one of the two findings is out of reach. "
-        "This is neither evidence of harm nor evidence of no harm."
+        "The evidence does not decide if the candidate is worse by more than the registered margin."
     ),
     "INTERVAL_LEVEL_BELOW_DECISION_LEVEL": (
         "A recorded interval has a level below the fixed decision level. "
@@ -249,9 +250,20 @@ def decision_interval(goal: Mapping[str, object]) -> str | None:
     return (
         f"Exact paired decision interval at {_percent(row['level'])}: "
         f"{_range(row['low'], row['high'])} from {row['independent_units']} independent units. "
-        f"Fewest units that could give no harm found: {row['minimum_units_no_harm'] or 'none'}. "
-        f"Fewest that could establish harm: {row['minimum_units_harm'] or 'none'}."
+        f"No harm found {_needs(row['minimum_units_no_harm'])} if every case changes from fail "
+        f"to pass, and {_needs(row['minimum_units_no_harm_unchanged'])} if no case changes. "
+        f"Harm established {_needs(row['minimum_units_harm'])} if every case changes from pass "
+        "to fail."
     )
+
+
+def _needs(minimum: object) -> str:
+    """Say how many units a finding needs, also when no permitted number is sufficient."""
+    if minimum is None:
+        return "is not possible with any number of units"
+    if cast(int, minimum) > MAX_COUNT:
+        return f"needs more than the {MAX_COUNT} units that eosa accepts"
+    return f"needs at least {minimum} units"
 
 
 def _stratum_method_values(rule: object, values: dict[str, object]) -> str:

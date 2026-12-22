@@ -954,6 +954,7 @@ def compare_versions_finding(
         "independent_units": decision.independent_units,
         "minimum_units_no_harm": decision.minimum_units_at_or_above,
         "minimum_units_harm": decision.minimum_units_below,
+        "minimum_units_no_harm_unchanged": decision.minimum_units_no_change,
     }
     if decision.state == "below":
         return "harm_established", ["HARM_PAIRED_DIFFERENCE_BELOW_MARGIN"], interval

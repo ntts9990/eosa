@@ -18,6 +18,7 @@ from test_cli_statistics_cost import cost_declaration, cost_inventory
 from test_cli_statistics_design import report_from_ledger
 
 from eosa.cli.main import main
+from eosa.instrument.evidence.statistics_selection import MAX_COUNT
 
 ROOT = repo_root(Path(__file__).resolve())
 ERROR_EXIT = 2
@@ -30,6 +31,9 @@ type Pair = tuple[int | None, int | None]
 
 
 REVIEW = "needs_human_review"
+UNDECIDED = (
+    "The evidence does not decide if the candidate is worse by more than the registered margin."
+)
 
 
 class Bench:
@@ -188,8 +192,54 @@ def test_a_few_pairs_establish_neither_harm_nor_no_harm(
     assert values["interval_coverage"] == "not_established_for_small_samples"
     for shown in (summary, text):
         assert f"from {len(pairs)} independent units" in shown
-        assert "neither evidence of harm nor evidence of no harm" in shown
+        assert UNDECIDED in shown
         assert "Coverage at this level is not established for small samples." in shown
+
+
+@pytest.mark.parametrize("cases", (6, 20, 41, 42))
+def test_unchanged_cases_see_the_number_that_applies_to_them(bench: Bench, cases: int) -> None:
+    """Six units are enough only if every case changes to pass. Unchanged cases need 42."""
+    report, summary, text = bench.compare([(1, 1)] * cases, 0.1)
+    goal = report["goals"][0]
+    interval = goal["decision_interval"]
+    needed = interval["minimum_units_no_harm_unchanged"]
+    assert (interval["minimum_units_no_harm"], needed, interval["minimum_units_harm"]) == (6, 42, 8)
+    assert (goal["finding"] == "no_harm_found") == (cases >= needed)
+    for shown in (summary, text):
+        assert (
+            "No harm found needs at least 6 units if every case changes from fail to pass, "
+            "and needs at least 42 units if no case changes. "
+            "Harm established needs at least 8 units if every case changes from pass to fail."
+        ) in shown
+
+
+@pytest.mark.parametrize(
+    "margin, statement",
+    (
+        (0.0, "is not possible with any number of units if no case changes"),
+        (0.0001, "needs more than the 10000 units that eosa accepts if no case changes"),
+    ),
+)
+def test_a_number_of_units_out_of_the_limits_is_stated(
+    bench: Bench, margin: float, statement: str
+) -> None:
+    report, summary, text = bench.compare([(1, 1)] * 6, margin)
+    needed = report["goals"][0]["decision_interval"]["minimum_units_no_harm_unchanged"]
+    assert needed is None if margin == 0 else needed > MAX_COUNT
+    for shown in (summary, text):
+        assert statement in shown
+
+
+def test_seven_worse_cases_leave_only_the_margin_undecided(bench: Bench) -> None:
+    """The interval is below zero, so the text must not deny every evidence of harm."""
+    margin = 0.1
+    report, summary, text = bench.compare([(1, 0)] * 7, margin)
+    assert _outcome(report) == (REVIEW, "undetermined", ["INSUFFICIENT_INDEPENDENT_UNITS"])
+    interval = report["goals"][0]["decision_interval"]
+    assert interval["low"] == -1 and -margin < interval["high"] < 0
+    for shown in (summary, text):
+        assert UNDECIDED in shown
+        assert "neither evidence" not in shown
 
 
 @pytest.mark.parametrize(
