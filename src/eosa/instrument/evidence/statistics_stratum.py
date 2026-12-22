@@ -34,6 +34,13 @@ class EventCounts:
     totals: tuple[tuple[int, int], ...]
 
 
+def independence_asserted(dependence: object, independent_clusters: object) -> bool:
+    """Say if a policy asserts that its cases, or the clusters of its cases, are independent."""
+    return dependence == "independent" or (
+        dependence == "clustered" and independent_clusters is True
+    )
+
+
 def slice_cases(groups: CaseGroups, stratum: str | None) -> CaseSlice:
     """Keep the original cluster order, including clusters absent from this stratum."""
     cases = {case.case_id: case for case in groups.data.cases}

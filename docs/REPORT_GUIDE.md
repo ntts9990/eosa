@@ -98,6 +98,7 @@
 | `NO_METHOD_SELECTED` | 이 목표에 고를 수 있는 통계 방법이 없었다. |
 | `PRECONDITION_FAILED` | 방법이 거부됐거나 방법의 전제를 확인할 수 없었다. |
 | `VIOLATION_ARM_NOT_CANDIDATE` | 위반 건수가 후보 판의 것이 아니어서 판단할 수 없다. |
+| `COST_ARM_NOT_CANDIDATE` | 등록한 비용·시간 기준이 후보 판의 것이 아니어서 판단할 수 없다. |
 | `GROUP_OUTCOMES_NOT_RECORDED` | 묶음별 변화가 기록되지 않아 판단할 수 없다. |
 | `INSUFFICIENT_INDEPENDENT_UNITS` | 독립 단위가 적어 두 판단 중 하나 이상에 이를 수 없다. 후보 판이 등록한 기준선을 넘어 나빠졌는지는 이 근거로 정해지지 않는다. 구간이 한쪽 방향의 변화를 보일 수는 있다. |
 | `INTERVAL_LEVEL_BELOW_DECISION_LEVEL` | 기록된 구간의 수준이 고정 판단 수준보다 낮다. 비용·시간 한도가 하나면 95%, 둘이면 각각 97.5%가 필요하다. |

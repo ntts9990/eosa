@@ -13,6 +13,7 @@ from eosa.cli.statistics_summary import (
     BOOTSTRAP_LIMIT,
     FINDING_TEXT,
     REASON_TEXT,
+    cost_criterion,
     decision_interval,
     violation_definition,
 )
@@ -157,6 +158,7 @@ def _analysis(synthesis: Document, ledger: Document, ledgers: Sequence[Artifact]
         else []
     )
     out.extend(_decisions(synthesis, margin))
+    out.extend(cost_criterion(synthesis))
     if policy.get("max_violations") is not None:
         out.append(f"Allowed violation count: {_number(policy['max_violations'])}.")
     for method in rows_at(synthesis["methods"]):
@@ -238,6 +240,8 @@ def _judge(rule: object, values: Document, result: Document) -> list[str]:
             f"residual {_number(values['residual_variance'])}. "
             f"Negative components: {negative}.",
         ]
+    if rule == COST_RULE:
+        return [f"{rule}: section 6 gives the recorded medians of each arm."]
     if rule != JUDGE_VALIDITY_RULE:
         return []
     out: list[str] = []

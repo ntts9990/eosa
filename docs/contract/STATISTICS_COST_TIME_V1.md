@@ -111,7 +111,10 @@ decision. The same level applies to both findings. Set `confidence` in the input
 to 0.95 for one cap or 0.975 for two caps. The input value does not change the
 necessary level. A lower coverage gives `undetermined` with
 `INTERVAL_LEVEL_BELOW_DECISION_LEVEL`. A lower bound
-strictly above its cap yields `HARM_COST_TIME_ABOVE_LIMIT`. The JSON records byte identities
+strictly above its cap yields `HARM_COST_TIME_ABOVE_LIMIT`.
+A finding is about the candidate. A policy that names the baseline arm gives
+`undetermined` with `COST_ARM_NOT_CANDIDATE`. The summary and the report show the
+arm, the endpoint, each cap, its interval, and the coverage of that interval. The JSON records byte identities
 and requires human review for the decision.
 
 Python callers can use `parse_cost_time_input` and `summarize_cost_time` from

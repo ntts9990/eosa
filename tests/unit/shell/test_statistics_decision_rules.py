@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Mapping, Sequence
+from html import unescape
 from pathlib import Path
 from typing import Any, cast
 
@@ -54,7 +55,8 @@ class Bench:
     def run(self, name: str, *argv: str) -> str:
         status = main([*argv, "--json"])
         streams = self.capsys.readouterr()
-        assert (status, streams.err) == (0, "")
+        assert status == 0, f"{argv[0]}: {streams.err}"
+        assert not streams.err
         path = self.root / name
         path.write_text(streams.out)
         return str(path)
@@ -132,12 +134,15 @@ class Bench:
             ]
         return self.write("groups.json", document)
 
-    def ledger(self, declaration: str, *results: str) -> str:
+    def ledger(self, declaration: str, *results: str, extra: Sequence[str] = ()) -> str:
         supplied = [part for path in results for part in ("--result", path)]
-        return self.run("ledger.json", "statistics-ledger", "--declaration", declaration, *supplied)
+        return self.run(
+            "ledger.json", "statistics-ledger", "--declaration", declaration, *supplied, *extra
+        )
 
     def synthesis(
-        self, ledger: str, *, margin: float | None = None, limit: int | None = None
+        self, ledger: str, *, margin: float | None = None, limit: int | None = None,
+        extra: Sequence[str] = (),
     ) -> tuple[dict[str, Any], str, str]:
         """Return the synthesis, its human summary, and its rendered report."""
         policy = self.write("synthesis-policy.json", {
@@ -145,10 +150,44 @@ class Bench:
             "compare_versions": None if margin is None else {"harm_margin": margin},
             "violation_rate": None if limit is None else {"max_violations": limit},
         })
-        report, text = report_from_ledger(ledger, self.capsys, "--policy", policy)
-        options = ["--ledger", ledger, "--policy", policy, "--view", "summary"]
+        return self.views(ledger, policy, *extra)
+
+    def views(self, ledger: str, policy: str, *extra: str) -> tuple[dict[str, Any], str, str]:
+        report, text = report_from_ledger(ledger, self.capsys, "--policy", policy, *extra)
+        options = ["--ledger", ledger, "--policy", policy, *extra, "--view", "summary"]
         assert main(["statistics-ledger", *options]) == 0
         return report, self.capsys.readouterr().out, text
+
+    def checklist(self, pairs: Sequence[Pair], size: int) -> tuple[str, str, str]:
+        """Write one table with one item for each pair, and its paired and groups files."""
+        def cell(value: int | None) -> dict[str, object]:
+            return {
+                "item_id": "item", "value": None if value is None else bool(value),
+                "null_reason": "missing" if value is None else None,
+            }
+
+        table = self.write("table.json", {
+            "schema": "checklist_table.v1",
+            "source": {
+                "format": "synthetic.checklist", "format_version": "1",
+                "raw_hash": "sha256:" + "a" * 64,
+            },
+            "stage": "held_out", "split": "confirm", "cluster_unit": "conversation",
+            "planned_items": [{"item_id": "item", "stratum": None, "label_source": None}],
+            "units": [
+                {
+                    "unit_id": f"{arm}-{i:03d}", "arm": arm, "pair_id": f"pair-{i:03d}",
+                    "cluster_id": f"group-{i // size:02d}", "items": [cell(value)],
+                }
+                for i, pair in enumerate(pairs)
+                for arm, value in zip(("baseline", "candidate"), pair, strict=True)
+            ],
+        })
+        paired, groups = (
+            self.run(f"{view}.json", "project-checklist", "--input", table, "--view", view)
+            for view in ("paired", "groups")
+        )
+        return table, paired, groups
 
     def paired_policy(self, input_file: str, *options: str) -> dict[str, Any]:
         return self.load(self.run(
@@ -415,26 +454,42 @@ def test_a_coverage_that_the_runs_cannot_give_is_refused(
     assert json.loads(bench.capsys.readouterr().err)["reason"] == "COST_COVERAGE_MISMATCH"
 
 
-def _cost_report(
-    bench: Bench, inventory: dict[str, Any], touch_limit: int | None
-) -> tuple[dict[str, Any], str]:
-    """Decide the candidate runs against one second and an optional limit on touches."""
+def _cost_views(
+    bench: Bench, inventory: dict[str, Any], *, arm: str = "candidate",
+    elapsed_limit: int | None = 1000, touch_limit: int | None = None,
+) -> tuple[dict[str, Any], str, str]:
+    """Decide one arm of the runs. Return the synthesis, its summary, and its report."""
     result = bench.run(
         "cost.json", "statistics-cost", "--input", bench.write("runs.json", inventory)
     )
     declaration = cost_declaration()
-    declaration["counts"] |= dict.fromkeys(
-        ("planned_cases", "complete_cases"), len(inventory["runs"])
-    )
+    runs = inventory["runs"]
+    cases = {run["case_id"] for run in runs}
+    missing = [run["case_id"] for run in runs if run["acceptance"]["state"] == "missing"]
+    declaration["structure"] |= {
+        "arms": len({run["arm"] for run in runs}), "pairing": inventory["pairing"],
+    }
+    declaration["counts"] |= {
+        "planned_cases": len(cases), "complete_cases": len(cases - set(missing)),
+        "unavailable_slots": len(missing), "agent_configs": declaration["structure"]["arms"],
+    }
     ledger = bench.ledger(bench.write("declaration.json", declaration), result)
     policy = bench.write("cost-policy.json", {
         "schema": "statistics_synthesis_policy.v2",
         "cost_time": {
-            "arm": "candidate", "endpoint": "completion", "clock_scope": "start_to_endpoint",
-            "max_median_elapsed_ms": 1000, "max_human_touches": touch_limit,
+            "arm": arm, "endpoint": "completion", "clock_scope": "start_to_endpoint",
+            "max_median_elapsed_ms": elapsed_limit, "max_human_touches": touch_limit,
         },
     })
-    return report_from_ledger(ledger, bench.capsys, "--policy", policy)
+    return bench.views(ledger, policy)
+
+
+def _cost_report(
+    bench: Bench, inventory: dict[str, Any], touch_limit: int | None
+) -> tuple[dict[str, Any], str]:
+    """Decide the candidate runs against one second and an optional limit on touches."""
+    report, _, text = _cost_views(bench, inventory, touch_limit=touch_limit)
+    return report, text
 
 
 @pytest.mark.parametrize(
@@ -486,60 +541,267 @@ def test_two_cost_limits_share_the_error_of_one_decision(
 
 WRONG_ARM = "VIOLATION_ARM_NOT_CANDIDATE"
 EXCEEDED = ("reject", "harm_established", ["HARM_VIOLATIONS_ABOVE_LIMIT"])
+RATE_ROUTES = ("cases", "stratified", "grouped", "checklist")
+GROUP_SIZE = 4
+type Views = tuple[dict[str, Any], str, str]
 
 
-@pytest.mark.parametrize("path", ("cases", "stratified", "grouped"))
-@pytest.mark.parametrize("arm", ("baseline", "candidate"))
-def test_only_the_candidate_arm_can_give_a_violation_finding(
-    bench: Bench, path: str, arm: str
-) -> None:
-    """The candidate fails ten of twenty cases, and the baseline fails none."""
-    pairs: Sequence[Pair] = [(1, 0)] * 10 + [(1, 1)] * 10
-    source = bench.pairs(pairs)
-    policy: dict[str, object] = {
-        "schema": "rare_violation_policy.v1", "arm": arm, "violation_value": 0,
-        "confidence": 0.95, "independent_units": True,
-    }
+def _violations(  # noqa: PLR0913
+    bench: Bench, route: str, pairs: Sequence[Pair], limit: int, *,
+    arm: str = "candidate", asserted: bool = True, stratum: str | None = None,
+) -> Views:
+    """Count the failures of one arm on one route. `asserted` is the independence of its units."""
+    clustered = route in ("grouped", "checklist")
+    policy: dict[str, object] = {"arm": arm, "violation_value": 0, "confidence": 0.95}
     options: tuple[str, ...] = ()
-    if path == "cases":
+    extra: tuple[str, ...] = ()
+    if route == "cases":
+        source = bench.pairs(pairs)
         declaration = bench.declaration(pairs, "violation_rate")
+        policy |= {"schema": "rare_violation_policy.v1", "independent_units": asserted}
     else:
-        clustered = path == "grouped"
-        size = 4 if clustered else 1
+        size = GROUP_SIZE if clustered else 1
         clusters = [range(start, start + size) for start in range(0, len(pairs), size)]
-        strata = {"known_bad": range(10, 20), "known_good": range(10)}
-        options = ("--groups", bench.groups(source, clusters, strata))
+        half = len(pairs) // 2
+        strata = {"known_bad": range(half, len(pairs)), "known_good": range(half)}
+        if route == "checklist":
+            table, source, groups = bench.checklist(pairs, size)
+            extra = ("--checklist", table)
+        else:
+            source = bench.pairs(pairs)
+            groups = bench.groups(source, clusters, strata)
+        options = ("--groups", groups)
         declaration = bench.declaration(
             pairs, "violation_rate", dependence="clustered" if clustered else "independent",
             clusters=len(clusters) if clustered else None,
-            strata={name: len(cases) for name, cases in strata.items()},
+            strata=None if route == "checklist"
+            else {name: len(cases) for name, cases in strata.items()},
         )
-        del policy["independent_units"]
         policy |= {
-            "schema": "rare_violation_policy.v2", "stratum": None,
+            "schema": "rare_violation_policy.v2", "stratum": stratum,
             "dependence": "clustered" if clustered else "independent",
-            "independent_clusters": clustered,
+            "independent_clusters": clustered and asserted,
         }
+    rare = bench.run(
+        "rare.json", "statistics-rare", "--input", source, *options,
+        "--policy", bench.write("rare-policy.json", policy),
+    )
+    return bench.synthesis(
+        bench.ledger(declaration, rare, extra=extra), limit=limit, extra=extra
+    )
 
-    def finding() -> tuple[dict[str, Any], str, str]:
-        rare = bench.run(
-            "rare.json", "statistics-rare", "--input", source, *options,
-            "--policy", bench.write("rare-policy.json", policy),
-        )
-        return bench.synthesis(bench.ledger(declaration, rare), limit=0)
 
-    report, summary, text = finding()
+@pytest.mark.parametrize("route", RATE_ROUTES)
+@pytest.mark.parametrize("arm", ("baseline", "candidate"))
+def test_only_the_candidate_arm_can_give_a_violation_finding(
+    bench: Bench, route: str, arm: str
+) -> None:
+    """The candidate fails ten of twenty cases, and the baseline fails none."""
+    pairs: Sequence[Pair] = [(1, 0)] * 10 + [(1, 1)] * 10
+    report, summary, text = _violations(bench, route, pairs, 0, arm=arm)
     wrong = (REVIEW, "undetermined", [WRONG_ARM])
     assert _outcome(report) == (EXCEEDED if arm == "candidate" else wrong)
-    values = report["methods"][0]["values"]
+    values = report["methods"][-1]["values"]
     assert (values["arm"], values["violation_value"]) == (arm, 0)
     for shown in (summary, text):
         assert f"Violation arm: {arm}. Violation value: 0." in shown
-    if path != "cases":
-        policy["stratum"] = "known_bad"
-        report, _, _ = finding()
+    if route in ("stratified", "grouped"):
+        report, _, _ = _violations(bench, route, pairs, 0, arm=arm, stratum="known_bad")
         other_arm = [WRONG_ARM] if arm == "baseline" else []
         assert _outcome(report) == (REVIEW, "undetermined", ["PRECONDITION_FAILED", *other_arm])
+
+
+def _two_arms(baseline: int, candidate: int) -> dict[str, Any]:
+    """Twenty pairs of runs. The value of an arm is its time in ms and its human touches."""
+    inventory = cost_inventory(20, paired=True)
+    for run in inventory["runs"]:
+        value = baseline if run["arm"] == "baseline" else candidate
+        reached = {"state": "reached", "elapsed_ms": value}
+        run.update(
+            completion=reached, acceptance=reached, run_elapsed_ms=value, human_touches=value
+        )
+    return inventory
+
+
+@pytest.mark.parametrize("route", (*RATE_ROUTES, "elapsed", "touches"))
+@pytest.mark.parametrize("worse", ("baseline", "candidate"))
+def test_no_finding_about_the_candidate_comes_from_the_baseline_arm(
+    bench: Bench, route: str, worse: str
+) -> None:
+    """One arm is far above its limit, and the other arm is far below it."""
+    found = {}
+    for arm in ("baseline", "candidate"):
+        if route in RATE_ROUTES:
+            pair: Pair = (0, 1) if worse == "baseline" else (1, 0)
+            report, _, _ = _violations(bench, route, [pair] * 20, 2, arm=arm)
+        else:
+            times = {"baseline": 100, "candidate": 100} | {worse: 5000}
+            limits = {"elapsed": (1000, None), "touches": (None, 1000)}[route]
+            report, _, _ = _cost_views(
+                bench, _two_arms(**times), arm=arm,
+                elapsed_limit=limits[0], touch_limit=limits[1],
+            )
+        found[arm] = _outcome(report)
+    code = WRONG_ARM if route in RATE_ROUTES else "COST_ARM_NOT_CANDIDATE"
+    assert found["baseline"] == (REVIEW, "undetermined", [code])
+    assert found["candidate"][1] == (
+        "harm_established" if worse == "candidate" else "no_harm_found"
+    )
+
+
+@pytest.mark.parametrize("limit", (0, 1, 2, 3))
+@pytest.mark.parametrize(
+    "route, asserted",
+    # The dependence "independent" of the stratified route is itself the assertion.
+    [(route, True) for route in RATE_ROUTES]
+    + [(route, False) for route in RATE_ROUTES if route != "stratified"],
+)
+def test_a_removed_outcome_never_leads_to_no_harm(
+    bench: Bench, route: str, asserted: bool, limit: int
+) -> None:
+    """The candidate fails two of eight cases. Each removal is one failure or one success."""
+    complete: Sequence[Pair] = [(1, 0)] * 2 + [(1, 1)] * 6
+    whole, _, _ = _violations(bench, route, complete, limit, asserted=asserted)
+    for index in (0, 7):
+        fewer: list[Pair] = [*complete]
+        fewer[index] = (1, None)
+        report, _, _ = _violations(bench, route, fewer, limit, asserted=asserted)
+        finding, codes = _outcome(report)[1:]
+        assert finding != "no_harm_found" or _outcome(whole)[1] == "no_harm_found"
+        if not asserted:
+            assert (finding, codes) == ("undetermined", ["PRECONDITION_FAILED"])
+            assert _outcome(whole) == _outcome(report)
+
+
+@pytest.mark.parametrize("asserted", (True, False))
+@pytest.mark.parametrize("change", (-1, 0))
+def test_a_removed_pair_outcome_never_leads_to_no_harm(
+    bench: Bench, change: int, asserted: bool
+) -> None:
+    """Without an outcome there is no paired finding, so the direction cannot matter."""
+    complete: Sequence[Pair] = [(1, 0)] * 8 + [(1, 1)] * 42 if change else [(1, 1)] * 42
+    options = {} if asserted else {"independent_units": False}
+    for index in (0, len(complete) - 1):
+        for missing in ((None, 1), (1, None)):
+            fewer: list[Pair] = [*complete]
+            fewer[index] = missing
+            policy = bench.paired_policy(bench.pairs(fewer), "--sign-iterations", "64")
+            report, _, _ = bench.compare(fewer, 0.1, policy | options)
+            assert _outcome(report)[1] == "undetermined"
+
+
+@pytest.mark.parametrize("fixed_sample", (True, False))
+@pytest.mark.parametrize("field", ("completion", "human_touches"))
+@pytest.mark.parametrize("value", (100, 5000))
+def test_a_removed_run_outcome_never_leads_to_no_harm(
+    bench: Bench, value: int, field: str, fixed_sample: bool
+) -> None:
+    inventory = _two_arms(100, value)
+    inventory["fixed_sample"] = fixed_sample
+    limits = {"completion": (1000, None), "human_touches": (None, 1000)}[field]
+    whole, _, _ = _cost_views(
+        bench, inventory, elapsed_limit=limits[0], touch_limit=limits[1]
+    )
+    missing = {"state": "missing", "elapsed_ms": None}
+    inventory["runs"][-1].update(
+        {field: None} if field == "human_touches"
+        else {"completion": missing, "acceptance": missing}
+    )
+    report, _, _ = _cost_views(bench, inventory, elapsed_limit=limits[0], touch_limit=limits[1])
+    assert _outcome(report) == (REVIEW, "undetermined", ["METHOD_NOT_MEASURED"])
+    if not fixed_sample:
+        assert _outcome(whole) == _outcome(report)
+        method = report["methods"][0]
+        assert method["result_reason"] == "inference_assumptions_unasserted"
+
+
+@pytest.mark.parametrize("dependence", ("unknown", "clustered"))
+def test_a_missing_outcome_does_not_hide_the_assumption(bench: Bench, dependence: str) -> None:
+    """The ledger refuses an unknown dependence, so this reads the result of the command."""
+    reasons: list[object] = []
+    for last in (1, None):
+        source = bench.pairs([(1, 1)] * 7 + [(1, last)])
+        groups = bench.groups(source, [range(4), range(4, 8)])
+        rare = bench.run(
+            "rare.json", "statistics-rare", "--input", source, "--groups", groups,
+            "--policy", bench.write("rare-policy.json", {
+                "schema": "rare_violation_policy.v2", "arm": "candidate", "violation_value": 0,
+                "confidence": 0.95, "stratum": None, "dependence": dependence,
+                "independent_clusters": False,
+            }),
+        )
+        reasons.append(bench.load(rare)["reason"])
+    assert reasons == ["independence_unasserted"] * 2
+
+
+def test_an_older_result_that_hides_the_assumption_gives_no_finding(bench: Bench) -> None:
+    """Earlier results named the missing outcome in place of the assumption."""
+    pairs: Sequence[Pair] = [(1, None)] + [(1, 1)] * 19
+    _violations(bench, "grouped", pairs, 2, asserted=False)
+    ledger = bench.load(str(bench.root / "ledger.json"))
+    (entry,) = (entry for entry in ledger["entries"] if entry["state"] == "recorded")
+    entry["result"]["reason"] = "unavailable_opportunities"
+    entry["result_digest"] = content_digest(entry["result"])
+    report, _, _ = bench.synthesis(bench.write("older.json", ledger), limit=2)
+    assert _outcome(report) == (REVIEW, "undetermined", ["PRECONDITION_FAILED"])
+    (method,) = (row for row in report["methods"] if row["ledger_state"] == "recorded")
+    assert method["result_reason"] == "independence_unasserted"
+
+
+@pytest.mark.parametrize("arm", ("baseline", "candidate"))
+def test_a_cost_finding_shows_the_values_that_decided_it(bench: Bench, arm: str) -> None:
+    inventory = _two_arms(5000, 100)
+    inventory["confidence"] = 0.975
+    _, summary, text = _cost_views(bench, inventory, arm=arm, touch_limit=3)
+    value = 5000 if arm == "baseline" else 100
+    # The Markdown report escapes the brackets of an interval.
+    for shown in (summary, unescape(text)):
+        assert (
+            f"Cost and time criterion for the {arm} arm. Median time to completion: "
+            f"limit 1000 ms, interval [{value}, {value}] ms, coverage 98.8182%. "
+            "Runs that reached completion: 20 of 20 planned."
+        ) in shown
+        assert (
+            f"Cost and time criterion for the {arm} arm. Median human touches: "
+            f"limit 3, interval [{value}, {value}], coverage 98.8182%."
+        ) in shown
+    main_result = text.split("## 4 ")[1].split("## 5 ")[0]
+    assert "Not measured." not in main_result
+
+
+def test_a_cost_limit_without_an_interval_says_so(bench: Bench) -> None:
+    inventory = _two_arms(100, 100)
+    missing = {"state": "missing", "elapsed_ms": None}
+    inventory["runs"][-1].update(completion=missing, acceptance=missing)
+    _, summary, text = _cost_views(bench, inventory)
+    for shown in (summary, text):
+        assert (
+            "Median time to completion: limit 1000 ms, no interval for all planned runs. "
+            "Runs that reached completion: 19 of 20 planned."
+        ) in shown
+        assert "Median human touches: limit" not in shown
+
+
+@pytest.mark.parametrize(
+    "change, sentence",
+    (
+        ({"arm": "baseline"}, "The result has no runs of this arm."),
+        ({"clock_scope": "queue_to_endpoint"}, "The result has a different clock scope."),
+    ),
+)
+def test_a_cost_criterion_that_the_result_cannot_answer_says_so(
+    bench: Bench, change: dict[str, str], sentence: str
+) -> None:
+    _cost_views(bench, cost_inventory(6))
+    policy = bench.load(str(bench.root / "cost-policy.json"))
+    policy["cost_time"] |= change
+    report, summary, text = bench.views(
+        str(bench.root / "ledger.json"), bench.write("other-policy.json", policy)
+    )
+    assert _outcome(report)[:2] == (REVIEW, "undetermined")
+    for shown in (summary, text):
+        assert sentence in shown
+        assert "queue_to_endpoint" not in shown
 
 
 def test_the_report_guide_sample_states_no_finding_from_six_cases(bench: Bench) -> None:

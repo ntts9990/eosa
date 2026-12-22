@@ -176,7 +176,7 @@ For `violation_rate` with limit `k`:
 | The result counts an arm that is not the candidate | `undetermined` | `VIOLATION_ARM_NOT_CANDIDATE` |
 | Observed violations are more than `k` | `harm_established` | `HARM_VIOLATIONS_ABOVE_LIMIT` |
 | Observed violations are `k` or less, and worst-case violations are more than `k` | `undetermined` | `MISSINGNESS_CAN_FLIP` |
-| The result states `independent_units_unasserted`, or the method was refused | `undetermined` | `PRECONDITION_FAILED` |
+| The result states `independent_units_unasserted` or `independence_unasserted`, or the method was refused | `undetermined` | `PRECONDITION_FAILED` |
 | The result counts one stratum only | `undetermined` | `PRECONDITION_FAILED` |
 | The method has no result | `undetermined` | `METHOD_NOT_MEASURED` |
 

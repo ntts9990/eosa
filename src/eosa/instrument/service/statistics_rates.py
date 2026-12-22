@@ -8,7 +8,11 @@ from eosa.instrument.evidence.statistics_cluster_paired import (
     ClusterPolicy,
     cluster_ratio_percentiles,
 )
-from eosa.instrument.evidence.statistics_stratum import EventCounts, StratumError
+from eosa.instrument.evidence.statistics_stratum import (
+    EventCounts,
+    StratumError,
+    independence_asserted,
+)
 from eosa.instrument.service.rare_violation import exact_interval, exact_upper_limit
 
 
@@ -63,7 +67,9 @@ def rare_report(
     reference = exact_upper_limit(events, n, confidence=confidence) if complete else None
     cluster_point = counted.clusters_with_events / counted.clusters if complete else None
     measured = exact_case or exact_cluster
-    unmeasured = "independence_unasserted" if complete else "unavailable_opportunities"
+    # A missing outcome must not hide an assumption that nobody asserted.
+    asserted = independence_asserted(design.dependence, design.independent_clusters)
+    unmeasured = "unavailable_opportunities" if asserted else "independence_unasserted"
     return {
         "state": "measured" if measured else "not_measured",
         "reason": None if measured else unmeasured,
