@@ -218,6 +218,7 @@ A reader of a record makes the two calculations again and refuses the record if 
 The limit `e` holds for the first state if each failed slot was counted correctly. [What the rule does not cover](#what-the-rule-does-not-cover) has the size of the error for a slot that was counted wrongly.
 
 The rule for groups uses the same outcomes and the same two calculations. [Its text](PAIRED_DECISION_V1.md#failed-baseline-slots) gives the limits of a case for each outcome.
+It accepts the same values of `e`, from 0.000001 to 0.05.
 
 ## Upper limit
 

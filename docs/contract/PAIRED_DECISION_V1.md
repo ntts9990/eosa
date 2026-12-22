@@ -1,6 +1,7 @@
 # Paired decision rule v1
 
 Status: implemented as `decide_paired_difference` in `eosa.instrument.evidence.paired_decision`.
+`decide_paired_outcomes` in `eosa.instrument.evidence.paired_outcome_decision` takes the outcomes of each slot and makes the two calculations for [failed baseline slots](#failed-baseline-slots). No eosa command uses that second function.
 
 This text defines the full calculation. A second implementation must follow it and must give the results in the [shared samples](#shared-samples).
 
@@ -23,19 +24,21 @@ The units can have different probabilities of a change. The target is the averag
 | `units` | One or more units. Each unit has three integers: `cases`, `lowest`, and `highest`, with `cases >= 1` and `-cases <= lowest <= highest <= cases`. |
 | `independence_declared` | True, false, or unknown (`null`). |
 | `threshold`, `t` | A finite number with `-1 < t < 1`. For a harm margin `m`, `t = -m`. |
-| `error_per_direction`, `e` | A number with `0.000001 <= e <= 0.025` (1e-6 to 0.025). |
+| `error_per_direction`, `e` | A number with `0.000001 <= e <= 0.05` (1e-6 to 0.05). |
 
 `cases` is the planned number of cases, not the number of available cases.
 The net change of a unit is the number of cases that change from fail to pass, minus the number that change from pass to fail.
 `lowest` and `highest` are the smallest and the largest value that the net change can have. If all outcomes are available, they are equal.
 
 Refuse an input that does not agree with these conditions. Do not calculate a result for it.
-Refuse, for example: no units, `cases = 0`, `lowest > highest`, `highest > cases`, `t = 1`, `t = -1`, `e = 0`, `e = 0.0000009`, `e = 0.03`, and a value that is not a number or not finite.
+Refuse, for example: no units, `cases = 0`, `lowest > highest`, `highest > cases`, `t = 1`, `t = -1`, `e = 0`, `e = 0.0000009`, `e = 0.051`, and a value that is not a number or not finite.
 
 A threshold that is a whole number is permitted. The only one is 0. The Python function takes it as the float `0.0` and refuses the integer type. That is a condition of the Python function and not of this rule.
 
 `e` is the permitted probability of a wrong `at_or_above`, and also of a wrong `below`. It comes from a fixed rule, never from a measured value.
-A family of `k` comparisons can give each comparison `0.025 / k`.
+The largest value, 0.05, is for a statement that is checked in one direction only. An example is "the candidate is better by the threshold or more".
+The harm search of eosa uses 0.025, because it reports the two directions at a level of 95%. The two values use the same calculation.
+A family of `k` comparisons can give each comparison `e / k`.
 
 ### Missing outcomes
 
@@ -134,7 +137,10 @@ A withheld result leaves the position against the threshold open. The bounds can
 A failed baseline slot counts as a failure of the baseline. That helps the candidate. So the result says when it depends on these slots.
 The reasons of a failed slot are the closed list of [the rule for single cases](PAIRED_CASE_DECISION_V1.md#outcomes-of-a-slot).
 
-If the state is `at_or_above` and one or more baseline slots are failed slots, make a second calculation with the same planned units.
+The first calculation counts each failed slot as `fail`. A missing outcome leaves its slot open, as in the table of [missing outcomes](#missing-outcomes).
+A planned case with no record has two missing outcomes.
+
+If the state is `at_or_above` and one or more baseline slots are failed slots, make a second calculation with the same planned units, the same `t`, and the same `e`.
 In it, each failed baseline slot is a missing outcome. Failed candidate slots stay failures. The cases with a failed baseline slot get these limits:
 
 | Candidate slot counts as | First calculation: smallest, largest | Second calculation: smallest, largest |
@@ -154,6 +160,9 @@ The result has these values:
 
 The notice does not change the first state or its name.
 The state `below` has no second calculation and no notice, because its conclusion is a refusal in each case.
+A baseline slot with a reason that is not in the list is a missing outcome in the first calculation. It gets no second calculation.
+
+In the second calculation, `lowest` of a unit decreases by its number of failed baseline slots, and `highest` does not change. Thus the lower bound decreases or stays, and only the state `at_or_above` can change.
 
 ## A bound that is equal to the threshold
 
@@ -200,8 +209,17 @@ A program that checks a result must refuse it if the `state` is different. The p
 
 [`samples.json`](../../fixtures/conformance/paired-decision-v1/samples.json) has inputs with their expected bounds, results, reasons, and methods.
 It is test material. No eosa command reads it.
-No sample has an input that must be refused, and the samples give `lowest` and `highest` directly. Test the refusals and the table for missing outcomes separately.
+No sample has an input that must be refused. The member `samples` gives `lowest` and `highest` directly. Test the refusals separately.
 
 - A row in `units` stands for `count` equal units.
 - The names that start with `edge-` have a threshold 1e-9 or 2e-9 from a bound. A missing, different, or misplaced outward rounding changes the result of one or more of them.
+- The first 56 entries of `samples` have an error of 0.025 or less. They are the samples of the first version of the file, and they do not change.
+- The entries after them are for the largest error, 0.05. Each pair `error-wide-` and `error-narrow-` has the same input with 0.05 and with 0.025, and the state is different.
 - `scripts/paired_decision_reference.py` makes the file. It uses decimal arithmetic with 50 digits and does not import eosa.
+
+The member `outcome_samples` gives the outcomes of each slot, not `lowest` and `highest`:
+
+- A row in `units` stands for `count` equal units of `cases` planned cases. A row in `outcomes` stands for `count` cases of one unit with these two outcomes. A planned case with no row has no record.
+- `units` and `units_with_failed_baseline_missing` in the expected values are the ranges for the first and for the second calculation.
+- The samples have each of the four reasons with a notice and without a notice. They have single cases and groups, and the errors 0.05 and 0.025.
+- They also have a reason outside the list, a failed slot of the candidate only, two failed slots in one case, a case with no record, a first state that is not `at_or_above`, and a missing declaration.

@@ -14,6 +14,7 @@ from eosa.instrument.evidence.paired_decision import (
     DECISION_ERROR,
     DECISION_LEVEL,
     GROUP_METHOD,
+    LARGEST_ERROR,
     OUTWARD,
     SMALLEST_ERROR,
     PairedDecision,
@@ -254,13 +255,16 @@ def test_estimate_and_bounds_weight_cases_when_group_sizes_differ() -> None:
 
 
 def _wrong(
-    sizes: Sequence[int], chances: Sequence[dict[int, float]], threshold: float
+    sizes: Sequence[int],
+    chances: Sequence[dict[int, float]],
+    threshold: float,
+    error: float = DECISION_ERROR,
 ) -> tuple[float, float]:
     """Add the exact probability of every outcome that gives a wrong state."""
     truth = sum(net * chance for unit in chances for net, chance in unit.items()) / sum(sizes)
     wrong_above = wrong_below = 0.0
     for units in outcomes(sizes, [list(unit) for unit in chances]):
-        state = decide(units, threshold).state
+        state = decide(units, threshold, error=error).state
         probability = math.prod(
             unit[row.lowest] for unit, row in zip(chances, units, strict=True)
         )
@@ -286,13 +290,25 @@ def test_tied_groups_keep_the_error_of_each_direction(
         assert max(wrong) <= DECISION_ERROR + ROUNDING
 
 
-def test_unequal_group_probabilities_keep_the_error_of_each_direction() -> None:
+@pytest.mark.parametrize("error", (DECISION_ERROR, LARGEST_ERROR))
+def test_unequal_group_probabilities_keep_the_error_of_each_direction(error: float) -> None:
     """The largest groups regress and the small groups improve, so cases and groups disagree."""
     sizes = [4, 4, 1, 1, 1, 1, 1, 1]
     chances = [{4: 0.05, 0: 0.45, -4: 0.5}] * 2 + [{1: 0.5, 0: 0.5}] * 6
     truth = (2 * 4 * -0.45 + 6 * 0.5) / 14
     for threshold in (truth + 1e-9, truth - 1e-9):
-        assert max(_wrong(sizes, chances, threshold)) <= DECISION_ERROR + ROUNDING
+        assert max(_wrong(sizes, chances, threshold, error)) <= error + ROUNDING
+
+
+@pytest.mark.parametrize("sizes", ([10] * 5, [10, 10, 10, 10, 1, 1, 1]))
+@pytest.mark.parametrize("improve", (0.0, 0.2, 0.45))
+def test_tied_groups_keep_the_largest_permitted_error(sizes: list[int], improve: float) -> None:
+    """The same truths as above, next to a threshold of zero, with an error of 0.05."""
+    for shift in (1e-9, -1e-9):
+        regress = improve + shift
+        chance = {size: {size: improve, -size: regress, 0: 1 - improve - regress} for size in sizes}
+        wrong = _wrong(sizes, [chance[size] for size in sizes], 0.0, LARGEST_ERROR)
+        assert max(wrong) <= LARGEST_ERROR + ROUNDING
 
 
 type Rates = tuple[float, float]
@@ -364,7 +380,8 @@ def _different_units() -> Iterator[list[Rates]]:
     yield [(index / 40, (12 - index) / 20) for index in range(12)]
 
 
-def test_units_with_different_rates_keep_the_error_of_each_direction() -> None:
+@pytest.mark.parametrize("error", (DECISION_ERROR, LARGEST_ERROR))
+def test_units_with_different_rates_keep_the_error_of_each_direction(error: float) -> None:
     """Build the exact law of both counts, then compare each bound with the average rate."""
     limits: dict[tuple[int, int, int], tuple[float, float]] = {}
     worst = 0.0
@@ -389,13 +406,13 @@ def test_units_with_different_rates_keep_the_error_of_each_direction() -> None:
             key = (count, up, down)
             if key not in limits:
                 changes = [1] * up + [-1] * down + [0] * (count - up - down)
-                result = decide(fixed([1] * count, changes))
+                result = decide(fixed([1] * count, changes), error=error)
                 assert result.lower is not None and result.upper is not None
                 limits[key] = result.lower, result.upper
             too_high += chance * (limits[key][0] > truth + ROUNDING)
             too_low += chance * (limits[key][1] < truth - ROUNDING)
         worst = max(worst, too_high, too_low)
-    assert 0 < worst <= DECISION_ERROR
+    assert 0 < worst <= error
 
 
 def test_counting_the_pairs_of_tied_groups_would_state_a_false_change() -> None:
@@ -419,13 +436,38 @@ def test_the_smallest_permitted_error_gives_a_decision() -> None:
     assert (result.state, result.error_per_direction) == ("at_or_above", SMALLEST_ERROR)
 
 
+def test_the_largest_permitted_error_is_twice_the_error_of_the_harm_search() -> None:
+    assert LARGEST_ERROR == 2 * DECISION_ERROR
+    units = fixed([1] * UNIT_COUNT, [1] * 9 + [0] * 11)
+    wide, narrow = decide(units, 0.05, error=LARGEST_ERROR), decide(units, 0.05)
+    assert (wide.state, wide.error_per_direction) == ("at_or_above", LARGEST_ERROR)
+    assert (narrow.state, narrow.reason) == ("withheld", "interval_crosses_threshold")
+    assert wide.lower is not None and narrow.lower is not None
+    assert wide.upper is not None and narrow.upper is not None
+    assert narrow.lower < wide.lower <= wide.upper < narrow.upper
+
+
+def test_a_larger_error_never_makes_the_interval_wider() -> None:
+    """Each error from the smallest to the largest: the bounds move inward or stay."""
+    units = [*fixed([3] * 9, [3, 2, 2, 1, 0, 0, 0, -1, -3]), PairedUnit(3, -1, 2)]
+    errors = (SMALLEST_ERROR, 0.001, 0.0125, DECISION_ERROR, 0.03, 0.04, LARGEST_ERROR)
+    results = [decide(units, 0.0, error=error) for error in errors]
+    for narrow, wide in itertools.pairwise(results):
+        assert narrow.lower is not None and wide.lower is not None
+        assert narrow.upper is not None and wide.upper is not None
+        assert narrow.lower < wide.lower < wide.upper < narrow.upper
+
+
 @pytest.mark.parametrize(
     "units, threshold, error, code",
     (
         (0, 0.0, 0.025, "NO_PLANNED_UNITS"),
         (2, 1.0, 0.025, "INVALID_DECISION_THRESHOLD"),
         (2, math.nan, 0.025, "INVALID_DECISION_THRESHOLD"),
-        (2, 0.0, 0.03, "INVALID_DECISION_ERROR"),
+        (2, 0.0, math.nextafter(LARGEST_ERROR, 1), "INVALID_DECISION_ERROR"),
+        (2, 0.0, 0.051, "INVALID_DECISION_ERROR"),
+        (2, 0.0, 0.1, "INVALID_DECISION_ERROR"),
+        (2, 0.0, 1.0, "INVALID_DECISION_ERROR"),
         (2, 0.0, 0.0, "INVALID_DECISION_ERROR"),
         (2, 0.0, math.nextafter(SMALLEST_ERROR, 0), "INVALID_DECISION_ERROR"),
         (2, 0.0, math.nan, "INVALID_DECISION_ERROR"),
