@@ -385,9 +385,13 @@ def _declared_counts_hold(
             and _int(counts["complete_cases"]) == declaration.complete_cases
             and _int(counts["unavailable_slots"]) == declaration.unavailable_slots
         )
-    return _int(counts["planned_opportunities"]) == declaration.planned_cases and _int(
-        counts["unavailable_opportunities"]
-    ) <= declaration.planned_cases - declaration.complete_cases
+    # Each arm has at most one slot per case, so each arm limits the incomplete cases.
+    missing = _int(counts["unavailable_opportunities"])
+    return (
+        _int(counts["planned_opportunities"]) == declaration.planned_cases
+        and max(missing, declaration.unavailable_slots - missing)
+        <= declaration.planned_cases - declaration.complete_cases
+    )
 
 
 def _declared_cost_design_holds(document: Mapping[str, object], declaration: Declaration) -> bool:

@@ -551,6 +551,22 @@ def test_rare_result_binds_missing_slots_of_one_arm_to_separate_cases(
     assert json.loads(err)["reason"] == "DECLARATION_COUNTS_MISMATCH"
 
 
+def test_rare_result_limits_the_missing_slots_of_the_other_arm(
+    run: Runner, tmp_path: Path
+) -> None:
+    """The measured arm is complete, so two slots of the other arm need two cases."""
+    source = json.loads((EXAMPLES / "common-input.json").read_text())
+    for case in source["cases"]:
+        for arm in ("baseline", "candidate"):
+            case[arm] = {"status": "observed", "value": 1}
+    rare = _results(run, tmp_path, _write(tmp_path / "complete.json", source), "full")[2]
+    command = ["statistics-ledger", "--declaration"]
+    conflicting = _declaration(tmp_path, complete_cases=11, unavailable_slots=2)
+    code, out, err = run([*command, str(conflicting), "--result", str(rare), "--json"])
+    assert (code, out) == (ERROR_EXIT, "")
+    assert json.loads(err)["reason"] == "DECLARATION_COUNTS_MISMATCH"
+
+
 @pytest.mark.parametrize("schema", ([], {}, 1, None))
 def test_result_with_a_non_string_schema_is_refused(
     run: Runner, tmp_path: Path, schema: object
