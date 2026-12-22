@@ -383,7 +383,8 @@ with `uv run --frozen --no-sync`. Use a fresh ID for each capture; existing reco
 never overwritten. `records verify` checks stored integrity. `records measure`
 captures a native measurement, and `records replay-measure` recalculates it from
 verified saved inputs using the current engine, without executing the original
-producer. For an exact completed Goppi baseline v2 directory, `records audit-baseline`
+producer. `match` means that the two e-values and the Brier score agree to a relative
+difference of 1e-9, and that all else is equal. For an exact completed Goppi baseline v2 directory, `records audit-baseline`
 captures its five files and the descriptive result together in one call; see
 [the Goppi record workflow](../STORAGE.md#retain-a-completed-goppi-baseline).
 

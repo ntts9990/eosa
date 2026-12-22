@@ -70,6 +70,16 @@ emit `instrument_error.v2`. Saved record diagnostics keep `evidence_error.v1`
 without the new details. The v1 contracts and the record contracts that embed
 `evidence_error.v1` keep their earlier bytes.
 
+Measurement replay update (2026-12-22). In `measurement_replay.v1`, `match` meant equal
+canonical bytes. A correct record from another computer then gave `mismatch`, because
+the last digits of `directional.e_upper`, `directional.e_lower`, and
+`diagnostics.brier.value` depend on its C library. `records replay-measure` now emits
+`measurement_replay.v2`. The v1 `comparison` has a closed shape and cannot state the new
+rule. v2 adds `rule`, `tolerant_numbers`, `relative_tolerance`, and
+`canonical_bytes_equal` to `comparison`. All members of v1 keep their names, and
+`comparison.state` and the exit codes keep their values. The v1 contract keeps its
+bytes. Stored records do not change, because a record does not contain a replay report.
+
 Paired statistics resolution update. `--include-mc-resolution` emits a v2 common
 report and embedded v2 result for measured Monte Carlo tests. The existing
 report and result v1 schemas have closed shapes and keep their bytes. Consumers
@@ -513,7 +523,7 @@ need their full schema/CLI/API/installed/migration acceptance.
 | `measurement_policy.v2` | RETIRE | S1/S6 | Superseded native engine/resource; current helper extraction and current builder independence first. |
 | `measurement_policy.v3` | KEEP_CURRENT_NATIVE | S1/S6/S7 | Current event/acceptance path; own generation and digest domain; no obsolete alternative writer. |
 | `measurement_record.v1` | KEEP_CURRENT_NATIVE | S1/S6/S7 | Current event/acceptance path; own generation and digest domain; no obsolete alternative writer. |
-| `measurement_replay.v1` | KEEP_CURRENT_NATIVE | S1/S6/S7 | Current event/acceptance path; own generation and digest domain; no obsolete alternative writer. |
+| `measurement_replay.v1` | KEEP_CURRENT_NATIVE | S1/S6/S7 | Earlier `records replay-measure` output of eosa 0.0.3 to 0.0.5. Bytes stay as published. |
 | `measurement_semantics.v1` | KEEP_CURRENT_NATIVE | S1/S6/S7 | Current event/acceptance path; own generation and digest domain; no obsolete alternative writer. |
 | `metric_definition.v1` | KEEP_CURRENT_SEMANTIC | S2/S4 | Independent single current declaration/meaning owner, not producer accounting generation. |
 | `observation.v1` | KEEP_CURRENT_ENVELOPE | S7 | Single current transport/error/catalog result, distinct semantics; no cosmetic rename. |
@@ -560,6 +570,7 @@ New schema decisions (not hidden in initial denominator):
 | `goppi_trajectory_outcome_actions.v3` | Trajectory disclosure | Sole direct action view with the same disclosures; writer-less v2 is retired. |
 | `trajectory_record.v3` | Trajectory disclosure | Sole record writer embedding review v3; the `trajectory-record.v2` file layout and stored bytes are unchanged; v2 envelope retired. |
 | `trajectory_record_read.v3` | Trajectory disclosure | Sole full reader; v1 stays historical and layout-v2 analyses dispatch by exact review v2/v3 schema; v2 envelope retired. |
+| `measurement_replay.v2` | Measurement replay | Sole replay writer; states its comparison rule and if the bytes were equal; v1 stays packaged as the published earlier output. |
 | `declared_claims.v3` | S7 amendment | Shared measured-subject admission, separate candidate/claim grammar, new actual tagged seal. |
 | `acceptance_decision.v3` | S7 amendment | Sole decision writer admits exact shared subject IDs and retains policy/semantic/seal binding and human-review boundary. |
 

@@ -372,7 +372,8 @@ eosa records read-json \
 `uv run --frozen --no-sync`를 붙이세요. 캡처할 때마다 새 ID를 사용하며 기존 기록은
 덮어쓰지 않습니다. `records verify`는 저장된 데이터의 무결성을 검사합니다.
 `records measure`는 네이티브 측정을 캡처하고, `records replay-measure`는 검증된 저장
-입력을 현재 엔진으로 다시 계산합니다. 원래 생성 도구를 실행하지 않습니다. 완료된 Goppi
+입력을 현재 엔진으로 다시 계산합니다. 원래 생성 도구를 실행하지 않습니다. `match`는
+두 e값과 Brier 점수가 상대 차이 1e-9 이내로 일치하고, 나머지는 모두 같다는 뜻입니다. 완료된 Goppi
 baseline v2 디렉터리는 `records audit-baseline`으로 다섯 파일과 설명용 결과를 함께
 보관할 수 있습니다. [Goppi 기록 안내](../STORAGE.md#retain-a-completed-goppi-baseline)를
 참고하세요.

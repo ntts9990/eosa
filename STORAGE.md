@@ -59,8 +59,10 @@ eosa records replay-measure --root PRIVATE_STORE --id measurement-001 --json
 This read-only command verifies the fixed saved observation, policy and outcome
 against one manifest identity, then uses the current installed measurement code.
 It ignores invocation commands/paths and does not run a producer. The
-`measurement_replay.v1` report compares complete canonical tagged outcomes:
-exit 0 means `match`, exit 1 means `mismatch`. A matching `not_measured` read or
+`measurement_replay.v2` report compares the complete outcomes: exit 0 means
+`match`, exit 1 means `mismatch`. `match` means that `directional.e_upper`,
+`directional.e_lower`, and `diagnostics.brier.value` agree to a relative difference
+of 1e-9, and that all else is equal. A matching `not_measured` read or
 matching deterministic error remains exactly that; matching a diagnostic means
 the refusal was reproduced, not that a measurement succeeded.
 
@@ -81,8 +83,28 @@ direct links are outside this selected-file check; use `records verify` for them
 
 Agreement establishes only current in-process outcome agreement. It does not
 establish the historical code/dependency environment, producer execution, label
-truth, statistical assumptions or approval. Floating-point differences across
-runtimes can produce a reported mismatch; no hidden tolerance changes agreement.
+truth, statistical assumptions or approval.
+
+Two computers can calculate different last digits, for example `e_upper`
+56.77777777777784 and 56.77777777777769. The tolerance is only for the three named
+numbers, because only they use `lgamma`, `log`, `exp`, or `pow` of the C library.
+Zero agrees only with zero. All other numbers, decisions, states, reasons,
+identifiers, and digests must be equal. In the report, `comparison` gives this rule
+in `rule`, `tolerant_numbers`, and `relative_tolerance`. `canonical_bytes_equal` says
+if the two outcomes were equal to the byte this time. If it is `false` in a `match`,
+only these three numbers differ, by at most the tolerance, and the two
+`canonical_digest` values differ too. The report shows both values.
+
+The decision comes from the comparison of an e-value with the threshold. If an e-value
+is equal to the threshold almost to the last digit, two computers can give two
+decisions. They can also give the same decision but stop after a different number of
+cases (`consumed_count`). In both cases the result is `mismatch`, although nobody
+changed the record.
+
+eosa 0.0.3 to 0.0.5 wrote `measurement_replay.v1`, where `match` meant equal to the
+byte. v2 keeps the members of v1 with their names and exit codes and adds the four
+members above.
+
 The command never changes the original record or its `rerun_verification` claim.
 
 For a supported DeepEval TestRun, use

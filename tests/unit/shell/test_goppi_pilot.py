@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from pathlib import Path
 from typing import Any, Protocol, cast
 
@@ -535,6 +536,162 @@ def test_execution_totals_and_manifest_timestamp_reconcile(fault: str, tmp_path:
         else "GOPPI_EXCHANGE_COUNT_MISMATCH"
     )
     assert exc.value.reason == expected
+
+
+# Forty times of a synthetic run. A loop that adds them from the left, as JavaScript does, gives
+# another last digit than `sum` in Python.
+DURATIONS = tuple(100.1 + index * 0.7 for index in range(40))
+
+
+def _left_to_right(values: tuple[float, ...]) -> float:
+    total = 0.0
+    for value in values:
+        total += value
+    return total
+
+
+def _exchange_with_totals(
+    tmp_path: Path,
+    values: tuple[float, ...],
+    total: float | None,
+    *,
+    kind: str,
+) -> Path:
+    """Write one value for each row, and the total that the producer declares."""
+    folder = _exchange(tmp_path, classifications=("observed_true",) * len(values))
+    rows = [json.loads(line) for line in (folder / "rows.jsonl").read_bytes().splitlines()]
+    execution = json.loads((folder / "execution.json").read_bytes())
+    for row, value in zip(rows, values, strict=True):
+        if kind == "duration":
+            row["attempt"]["duration_ms"] = value
+        else:
+            row["usage"]["pi_reported_cost_usd"] = value
+    durations = tuple(row["attempt"]["duration_ms"] for row in rows)
+    costs = tuple(row["usage"]["pi_reported_cost_usd"] for row in rows)
+    accounting = execution["accounting"]
+    accounting["total_observed_duration_ms"] = _left_to_right(durations)
+    accounting["total_pi_reported_cost_usd"] = _left_to_right(costs)
+    accounting[TOTALS[kind]] = total
+    (folder / "rows.jsonl").write_bytes(
+        b"".join((json.dumps(row, separators=(",", ":")) + "\n").encode() for row in rows)
+    )
+    _write_json(folder / "execution.json", execution)
+    _refresh_manifest(folder)
+    return folder
+
+
+TOTALS = {"duration": "total_observed_duration_ms", "cost": "total_pi_reported_cost_usd"}
+
+
+def _refusal(folder: Path) -> str | None:
+    try:
+        load_inventory(folder)
+    except GoppiPilotError as error:
+        return error.reason
+    return None
+
+
+@pytest.mark.parametrize(("kind", "values"), [("duration", DURATIONS), ("cost", (0.001,) * 10)])
+def test_a_total_that_was_added_from_the_left_is_accepted(
+    kind: str, values: tuple[float, ...], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    total = _left_to_right(values)
+    assert total != sum(values), "the two ways to add must differ, or this test shows nothing"
+    folder = _exchange_with_totals(tmp_path, values, total, kind=kind)
+    assert audit_run.main(["--goppi-grounded-pilot-exchange", str(folder), "--json"]) == 0
+    assert not capsys.readouterr().err
+
+
+@pytest.mark.parametrize(("kind", "values"), [("duration", DURATIONS), ("cost", (0.001,) * 10)])
+@pytest.mark.parametrize("sign", [-1, 1])
+def test_a_total_with_a_larger_difference_is_refused(
+    kind: str, values: tuple[float, ...], sign: int, tmp_path: Path
+) -> None:
+    for name, difference, reason in (
+        ("below", 0.99e-9, None),
+        ("above", 1.01e-9, "GOPPI_EXCHANGE_COUNT_MISMATCH"),
+        ("large", 1e-6, "GOPPI_EXCHANGE_COUNT_MISMATCH"),
+    ):
+        total = sum(values) * (1 + sign * difference)
+        folder = _exchange_with_totals(tmp_path / name, values, total, kind=kind)
+        assert _refusal(folder) == reason, name
+
+
+@pytest.mark.parametrize("kind", ["duration", "cost"])
+def test_a_zero_or_whole_total_is_exact(kind: str, tmp_path: Path) -> None:
+    mismatch = "GOPPI_EXCHANGE_COUNT_MISMATCH"
+    for index, (values, total, reason) in enumerate(
+        (
+            ((0, 0), 0, None),
+            ((0.0, 0.0), 0, None),
+            ((0.0, 0.0), 1e-300, mismatch),
+            ((1e-300, 0.0), 0, mismatch),
+            ((0.0, 0.0), None, mismatch),
+            ((0.5, 0.5), 1, None),
+            ((10**12, 1), 10**12 + 1, None),
+            ((10**12, 1), 10**12, mismatch),
+        )
+    ):
+        folder = _exchange_with_totals(tmp_path / str(index), values, total, kind=kind)
+        assert _refusal(folder) == reason, (values, total)
+
+
+@pytest.mark.parametrize("kind", ["duration", "cost"])
+@pytest.mark.parametrize("literal", [b"NaN", b"Infinity", b"1e999"])
+def test_a_total_that_is_not_finite_is_refused(kind: str, literal: bytes, tmp_path: Path) -> None:
+    folder = _exchange_with_totals(tmp_path, (0.5, 0.5), 987654321, kind=kind)
+    path = folder / "execution.json"
+    raw = path.read_bytes()
+    assert raw.count(b"987654321") == 1
+    path.write_bytes(raw.replace(b"987654321", literal))
+    _refresh_manifest(folder)
+    assert _refusal(folder) == "INVALID_GOPPI_EXCHANGE_JSON"
+
+
+@pytest.mark.parametrize("kind", ["duration", "cost"])
+def test_values_whose_sum_is_not_finite_are_refused(kind: str, tmp_path: Path) -> None:
+    folder = _exchange_with_totals(tmp_path, (1e308, 1e308), 1.7e308, kind=kind)
+    accounting = json.loads((folder / "execution.json").read_bytes())["accounting"]
+    assert math.isfinite(accounting[TOTALS[kind]])
+    assert _refusal(folder) == "GOPPI_EXCHANGE_COUNT_MISMATCH"
+
+
+@pytest.mark.parametrize("kind", ["duration", "cost"])
+def test_an_integer_that_no_float_can_represent_is_refused(kind: str, tmp_path: Path) -> None:
+    folder = _exchange_with_totals(tmp_path, (0.25, 0.5), 1.0, kind=kind)
+    path = folder / "rows.jsonl"
+    path.write_bytes(path.read_bytes().replace(b":0.25", b":1" + b"0" * 400, 1))
+    _refresh_manifest(folder)
+    assert _refusal(folder) == "GOPPI_EXCHANGE_COUNT_MISMATCH"
+
+
+@pytest.mark.parametrize("kind", ["duration", "cost"])
+def test_a_negative_total_or_value_is_refused(kind: str, tmp_path: Path) -> None:
+    total = _exchange_with_totals(tmp_path / "total", (0.5, 0.5), -1.0, kind=kind)
+    assert _refusal(total) == "INVALID_GOPPI_EXCHANGE"
+    value = _exchange_with_totals(tmp_path / "value", (-0.5, 1.5), 1.0, kind=kind)
+    assert _refusal(value) == "INVALID_GOPPI_EXCHANGE"
+
+
+@pytest.mark.parametrize(
+    "count",
+    [
+        "unique_attempt_ids",
+        "durable_attempts",
+        "authenticated_native_receipts",
+        "rows_without_native_receipt",
+        "observed_duration_count",
+        "observed_cost_count",
+    ],
+)
+def test_one_changed_count_is_refused(count: str, tmp_path: Path) -> None:
+    folder = _exchange_with_totals(tmp_path, (0.001,) * 10, 0.01, kind="cost")
+    execution = json.loads((folder / "execution.json").read_bytes())
+    old = execution["accounting"][count]
+    execution["accounting"][count] = old - 1 if old else 1
+    _write_json(folder / "execution.json", execution)
+    _refresh_manifest(folder)
+    assert _refusal(folder) == "GOPPI_EXCHANGE_COUNT_MISMATCH"
 
 
 def test_directory_and_exchange_file_symlinks_are_rejected(tmp_path: Path) -> None:
