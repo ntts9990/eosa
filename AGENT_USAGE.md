@@ -186,11 +186,21 @@ that agent's skills location ([Codex](https://learn.chatgpt.com/docs/build-skill
 [Claude Code](https://code.claude.com/docs/en/skills)). For example, from this
 checkout, choose one destination:
 
+Codex:
+
 ```sh
-# Codex project skills:
 skill_target="/absolute/path/to/your-project/.agents/skills/eosa-review"
-# Or Claude Code project skills:
-# skill_target="/absolute/path/to/your-project/.claude/skills/eosa-review"
+```
+
+Claude Code:
+
+```sh
+skill_target="/absolute/path/to/your-project/.claude/skills/eosa-review"
+```
+
+Then, for either destination:
+
+```sh
 mkdir -p "$(dirname "$skill_target")"
 if [ ! -e "$skill_target" ] && [ ! -L "$skill_target" ]; then
   cp -R skills/eosa-review "$skill_target"
