@@ -37,20 +37,31 @@ the commands with the paths of the user.
 | Two Langfuse files | One file with observations and one with scores | `eosa audit-langfuse --observations observations.json --scores scores.json --view summary --json` | [Langfuse scores](#account-for-langfuse-score-kinds-and-associations) |
 | A goppi paired export | A directory with `paired/` and `trajectory/` | `eosa audit-trajectory --exchange goppi-export --json > eosa-result.json` | [Goppi paired trajectory](#compare-a-goppi-paired-trajectory) |
 | A goppi baseline export | A directory with `manifest.json`, `scope.json` and `rows.jsonl` | `eosa audit-baseline --exchange agent-exchange --json` | [Goppi baseline](#audit-a-completed-goppi-baseline-as-common-evidence) |
-| A common result | JSON with `"schema": "evidence_result.v1"` or `v2` | `eosa inspect-result evidence-result.json --json` | [External common result](#inspect-an-external-common-result) |
+| A common result | JSON with `"schema": "evidence_result.v1"` or `v2` | `eosa inspect-result evidence-result.json --view actions --json` | [External common result](#inspect-an-external-common-result) |
 | A different file | | `eosa capabilities --json` | [Get the right producer artifact](#get-the-right-producer-artifact) |
 
-- `audit-trajectory` also uses the `goppi` command. Without it, `eosa` stops with `GOPPI_VERIFIER_UNAVAILABLE`.
+- `audit-trajectory` also uses the `goppi` command, and `goppi` must have Node.js. For
+  `GOPPI_VERIFIER_UNAVAILABLE` or `GOPPI_VERIFIER_REFUSED`, first run `goppi --version`. If it does not print a
+  version, correct the installation, not the export. If it prints a version after `GOPPI_VERIFIER_REFUSED`,
+  the export can be damaged. Get a new export, and do not repair the old one.
+- Run `audit-trajectory` from a directory outside the export. `eosa` refuses an export that has an added file,
+  and `> eosa-result.json` writes a file to the current directory.
 - The output of `audit-trajectory` is one line. It is about 94 kB for the goppi example. Do not print all of
   it. Read `populations`, `cycle`, `stages`, `authority` and `interpretation_limits`. The outcomes of each pair
-  are in `comparisons`. Get the decision of goppi about the change from `goppi gate`, not from this output.
-- In `cycle`, the `status` `stopped` is usual. goppi gives it to each finished run that is not `confirmed`. It is
-  not an error.
-- If a stage in `stages` has the `reason_code` `budget_stop`, the run of goppi reached its cost limit or its
-  limit of runs before the comparison was complete. There is no conclusion about the change, also if the
-  `classification` of this stage is `rejected`.
+  are in `comparisons`.
+- This output is not the decision of goppi about the change. To get the decision, run
+  `goppi gate --run YOUR_RUN` in the goppi project. `rejected` with exit code 3 is a decision, not an error. If
+  the user has only the export, say that you cannot give this decision. You can report the outcomes, and the
+  `classification` of a stage, as records of goppi.
+- In `cycle`, the `status` `stopped` is usual. goppi gives it to each finished run that is not `confirmed`. It
+  does not tell you if a problem ended the run. Read `stages` for that.
+- A stage with the `execution_status` `closed` has no results in the export, so the comparison is not complete.
+  Do not say that the change is better or worse, also if the `classification` of this stage is `rejected`.
+  `reason_code` gives the cause. `budget_stop` means that the run reached its cost limit or its limit of runs.
+  For such a run, `goppi gate` also gives `rejected`, because of the limit. `partial_stage` means that
+  something else stopped the run, for example a provider that was not available.
 - A JSON file with `"schema": "checklist_table.v1"` or `"schema": "statistics_cost_time_input.v1"` has its own
-  command. `eosa capabilities --json` does not list it. See
+  command in eosa 0.0.6 and later. `eosa capabilities --json` does not list it. See
   [Checklist, known-label, cost, and report commands](#checklist-known-label-cost-and-report-commands).
 - If no row agrees with the file, tell the user. Do not change the file to make it agree.
 - For `--exchange`, use a path without symbolic links. On macOS, `/tmp` is a symbolic link. `pwd -P` gives
@@ -58,12 +69,16 @@ the commands with the paths of the user.
 
 **Read the result.** Exit code 0 means that `eosa` made a report. It is not an approval, and it does not
 mean that the evaluation passed. Exit code 2 means that there is no report. Read `code` and `reason` on stderr.
+`CORRECT_INPUT` tells you to find the correct file or command. It does not tell you to change the file.
 
 | Field | Meaning |
 | --- | --- |
-| `declared_relation`, `declared_case_counts` | Shows if the counts in the file agree with its rows. `differs` means that they do not agree. `inconsistent` means that they do not agree, or that a row contradicts itself. Read `findings`. |
+| `declared_relation` (Promptfoo) | `inconsistent` means that the counts in the file do not agree with its rows, or that a row contradicts itself. Read `findings`. |
+| `declared_case_counts` (DeepEval) | `differs` means that a count in the file does not agree with its rows. |
+| `availability_counts` (common result), or `availability` of each entry in `items` (goppi baseline) | Shows if the cases have a value. Do not use `observed_count` for this. It also counts the cases without a value. |
 | `next_actions`, or `next_verification_tasks` for a goppi paired export | What to check next. An empty list does not mean that the file is complete. |
-| `limitations`, `interpretation_limits` | What the file does not show. Give these limits to the user. |
+| `item_next_action_counts` (common result), or `next_action` of each entry in `items` (goppi baseline) | What to check next for the cases. The other `next_action`, for the complete file, can be `none` although cases have no value. |
+| `limitations`, `interpretation_limits` | What the file does not show. Give these limits to the user. The output for a goppi baseline does not have this list. Its section gives the limits. |
 
 **Tell the user** what the file shows, what it does not show and what to check next. Do not say that the
 result is proven, verified or approved. `eosa` cannot tell you if the run occurred as the file records it.
@@ -1573,14 +1588,16 @@ the code `INVALID_INPUT` and the reason `COMMON_EXECUTION_V2_REQUIRED`. To make 
 exchange, add
 `--exchange-format v2 --assignment-salt-output /absolute/path/to/new-salt-directory`
 to the export command. The salt directory must be new, and its parent directory must
-exist. It must be outside the project and outside the output directory. If not, goppi
-stops with `PAIRED_EXPORT_SALT_OUTPUT_INVALID`, and its JSON does not give the cause. Keep
-the salt directory private, and never send it with the exchange.
+exist. It must be outside the project and outside the output directory. Its path must not
+contain `..` or a symbolic link (on macOS, `/tmp` is one). If you do not obey one of these
+rules, goppi stops with `PAIRED_EXPORT_SALT_OUTPUT_INVALID`, and its JSON does not give the
+cause. Keep the salt directory private, and never send it with the exchange.
 
 `--make-policy` needs `--input` and refuses `--exchange`. To make a policy for a stage of
 an exchange, use an input file with the same number of planned cases as that stage. eosa
 uses the number of cases in that file, not their outcomes. If the two numbers differ,
-`statistics-paired` refuses the policy.
+`statistics-paired` refuses the policy. With `--groups`, the number of clusters must be
+the same, not the number of cases.
 
 goppi writes an `execution.v3` exchange only with `--exchange-format v3`. This version of
 eosa does not read it. `statistics-paired`, `statistics-bounds`, `statistics-rare`,
