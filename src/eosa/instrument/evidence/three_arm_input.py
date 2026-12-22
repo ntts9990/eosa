@@ -16,7 +16,13 @@ from eosa.instrument.evidence.common_paired import (
     CommonPairedError,
     parse_common_arm,
 )
-from eosa.instrument.evidence.three_arm_budget import MAX_ATTEMPTS, BudgetAttempt, BudgetSlot
+from eosa.instrument.evidence.three_arm_budget import (
+    MAX_ATTEMPTS,
+    MAX_SAFE_INT,
+    BudgetAttempt,
+    BudgetSlot,
+    usage_source,
+)
 from eosa.instrument.evidence.three_arm_comparison import TRANSCRIBED_JUDGMENT
 
 INPUT_SCHEMA = "goppi_eosa.paired_binary_common_input.v2"
@@ -26,7 +32,6 @@ MAX_CASES = 10_000
 MAX_REPEAT_ID = 1024
 MAX_SLOTS = 30_000
 MAX_INFRA_RETRIES = MAX_ATTEMPTS - 1
-MAX_SAFE_INT = 2**53 - 1
 MAX_NAME_LENGTH = 128
 _DIGEST = re.compile(r"[0-9a-f]{64}")
 _ATTACHMENT = re.compile(r"sha256:[0-9a-f]{64}")
@@ -183,12 +188,12 @@ def _attempts(  # noqa: C901
         ):
             raise ThreeArmInputError("INVALID_ATTACHMENT")
         duration = _amount(fields["duration_ms"], "INVALID_DURATION")
-        duration_source = _name(fields["duration_source"], "INVALID_DURATION_SOURCE")
-        if duration is None and duration_source != "unavailable":
+        duration_source = usage_source(duration)
+        if fields["duration_source"] != duration_source:
             raise ThreeArmInputError("INVALID_DURATION_SOURCE")
         cost = _amount(fields["cost_usd"], "INVALID_COST")
-        cost_source = _name(fields["cost_source"], "INVALID_COST_SOURCE")
-        if cost is None and cost_source != "unavailable":
+        cost_source = usage_source(cost)
+        if fields["cost_source"] != cost_source:
             raise ThreeArmInputError("INVALID_COST_SOURCE")
         parsed.append(
             BudgetAttempt(
@@ -211,8 +216,6 @@ def _budget_metadata(data: dict[str, object], attempts: tuple[BudgetAttempt, ...
     if not has_counts:
         return False
     reported = _record(data["unreported_attempts"], {"duration_ms", "cost_usd"})
-    if set(reported) != {"duration_ms", "cost_usd"}:
-        raise ThreeArmInputError("INVALID_UNREPORTED_ATTEMPTS")
     duration_missing = _integer(
         reported["duration_ms"], 0, MAX_ATTEMPTS, "INVALID_UNREPORTED_ATTEMPTS"
     )
@@ -288,6 +291,15 @@ def _check_history(data: dict[str, object], outcome: ArmValue, rule: _SlotRule) 
     return "condition_mismatch"
 
 
+def _observed_condition(value: object, rule: _SlotRule) -> None:
+    """Admit a condition name only when the declaration fixes a condition."""
+    if value is None:
+        return
+    _name(value, "INVALID_OBSERVED_CONDITION")
+    if rule.condition is None:
+        raise ThreeArmInputError("INVALID_OBSERVED_CONDITION")
+
+
 def _slot(value: object, rule: _SlotRule, expected_retries: int | None) -> _Slot:
     data = _record(
         value,
@@ -301,9 +313,7 @@ def _slot(value: object, rule: _SlotRule, expected_retries: int | None) -> _Slot
         },
     )
     digest = _digest(data["condition_digest"])
-    condition = data.get("observed_condition")
-    if condition is not None:
-        _name(condition, "INVALID_OBSERVED_CONDITION")
+    _observed_condition(data.get("observed_condition"), rule)
     action = data.get("observed_action")
     if action is not None:
         _name(action, "INVALID_OBSERVED_ACTION")
@@ -364,7 +374,7 @@ def parse_three_arm_input(  # noqa: C901, PLR0912, PLR0913, PLR0915
     *,
     expected_digest: str,
     verifier_profile: str,
-    expected_condition: str | None = None,
+    expected_condition: str | None,
     expected_retries: int | None = None,
     exclude_mismatch: bool = False,
     stage: str = "held_out",
@@ -373,11 +383,15 @@ def parse_three_arm_input(  # noqa: C901, PLR0912, PLR0913, PLR0915
     """Quarantine bad arm bindings without removing a valid other contrast.
 
     `verifier_profile` fixes the outcome origin of every `graded_observed` slot.
+    `expected_condition` is None when the declaration fixes no condition. Every slot
+    must then have no observed condition, and no slot counts as a condition problem.
     `exclude_mismatch` states that the source drops a primary result whose observed
     condition is absent or differs from `expected_condition`.
     """
     expected = _digest(expected_digest)
     profile = _name(verifier_profile, "INVALID_VERIFIER_PROFILE")
+    if expected_condition is not None:
+        _name(expected_condition, "INVALID_DECLARED_CONDITION")
     graded_origin = _GRADED_ORIGIN if profile == EXACT_MATCH_PROFILE else TRANSCRIBED_JUDGMENT
     if (stage, split) not in (
         ("same_batch", "explore"),
@@ -403,7 +417,7 @@ def parse_three_arm_input(  # noqa: C901, PLR0912, PLR0913, PLR0915
             raise ThreeArmInputError("INVALID_PLANNED_SLOT")
         plan.add(key)
     cases_raw = root["cases"]
-    if type(cases_raw) is not list:
+    if type(cases_raw) is not list or not cases_raw:
         raise ThreeArmInputError("INVALID_CASES")
     source_cases = cast(list[object], cases_raw)
     if len(source_cases) > MAX_CASES:
@@ -421,9 +435,9 @@ def parse_three_arm_input(  # noqa: C901, PLR0912, PLR0913, PLR0915
         row = _record(item, {"case_id", "repeats"})
         case_id = _name(row["case_id"], "INVALID_CASE_ID")
         repeats = row["repeats"]
-        if type(repeats) is not list:
-            raise ThreeArmInputError("INVALID_REPEATS")
-        if len(cast(list[object], repeats)) > MAX_REPEAT_ID + 1:
+        if type(repeats) is not list or not (
+            0 < len(cast(list[object], repeats)) <= MAX_REPEAT_ID + 1
+        ):
             raise ThreeArmInputError("INVALID_REPEATS")
         for entry in cast(list[object], repeats):
             values = _record(entry, {"repeat_id"}, set(ARMS))

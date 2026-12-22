@@ -159,11 +159,13 @@
                 },
                 "duration_ms": {
                   "type": "integer",
-                  "minimum": 0
+                  "minimum": 0,
+                  "maximum": 9007199254740991
                 },
                 "cost_usd": {
                   "type": "number",
-                  "minimum": 0
+                  "minimum": 0,
+                  "maximum": 9007199254740991
                 }
               }
             }
@@ -1288,28 +1290,35 @@
                   "number",
                   "null"
                 ],
-                "minimum": 0
+                "minimum": 0,
+                "maximum": 9007199254740991
               },
               "duration_source": {
-                "type": "string",
-                "minLength": 1
+                "enum": [
+                  "operator_declared_unverified",
+                  "unavailable"
+                ]
               },
               "cost_usd": {
                 "type": [
                   "number",
                   "null"
                 ],
-                "minimum": 0
+                "minimum": 0,
+                "maximum": 9007199254740991
               },
               "cost_source": {
-                "type": "string",
-                "minLength": 1
+                "enum": [
+                  "operator_declared_unverified",
+                  "unavailable"
+                ]
               },
               "retry_reason": {
                 "type": [
                   "string",
                   "null"
-                ]
+                ],
+                "minLength": 1
               }
             }
           }

@@ -16,7 +16,12 @@ from eosa.instrument.evidence.common_paired import (
 )
 from eosa.instrument.evidence.statistics_case_groups import CaseGroupsError, bind_case_groups
 from eosa.instrument.evidence.statistics_cluster_paired import ClusterPolicy
-from eosa.instrument.evidence.three_arm_budget import BudgetCap, BudgetError, assess_budget
+from eosa.instrument.evidence.three_arm_budget import (
+    MAX_SAFE_INT,
+    BudgetCap,
+    BudgetError,
+    assess_budget,
+)
 from eosa.instrument.evidence.three_arm_comparison import (
     COMPARISON_ARMS,
     compare_three_arms,
@@ -46,8 +51,20 @@ def _record(value: object, keys: set[str]) -> dict[str, object]:
     return fields
 
 
+def _exact(value: object, keys: set[str]) -> dict[str, object]:
+    fields = _record(value, keys)
+    if len(fields) != len(keys):
+        raise ThreeArmInputError(INVALID_RECORD_CODE)
+    return fields
+
+
 def _planned(declaration: dict[str, object]) -> list[tuple[str, int, str]]:
-    if declaration["schema"] != DECLARATION_SCHEMA or declaration["primary_repeat_index"] != 0:
+    repeat_index = declaration["primary_repeat_index"]
+    if (
+        declaration["schema"] != DECLARATION_SCHEMA
+        or type(repeat_index) is not int
+        or repeat_index != 0
+    ):
         raise ThreeArmInputError("INVALID_DECLARATION")
     arms = declaration["planned_arms"]
     if type(arms) is not list or cast(list[object], arms) not in (
@@ -56,18 +73,20 @@ def _planned(declaration: dict[str, object]) -> list[tuple[str, int, str]]:
     ):
         raise ThreeArmInputError("INVALID_PLANNED_ARMS")
     raw = declaration["planned_slots"]
-    if type(raw) is not list:
+    rows = (
+        [_exact(row, {"case_id", "repeat_id", "arm"}) for row in cast(list[object], raw)]
+        if type(raw) is list
+        else []
+    )
+    if not rows or any(
+        (type(row["case_id"]), type(row["repeat_id"]), type(row["arm"])) != (str, int, str)
+        for row in rows
+    ):
         raise ThreeArmInputError("INVALID_PLANNED_SLOTS")
-    slots: list[tuple[str, int, str]] = []
-    for row in cast(list[object], raw):
-        fields = _record(row, {"case_id", "repeat_id", "arm"})
-        slots.append(
-            (
-                cast(str, fields["case_id"]),
-                cast(int, fields["repeat_id"]),
-                cast(str, fields["arm"]),
-            )
-        )
+    slots = [
+        (cast(str, row["case_id"]), cast(int, row["repeat_id"]), cast(str, row["arm"]))
+        for row in rows
+    ]
     if set(arm for _, _, arm in slots) != set(cast(list[str], arms)):
         raise ThreeArmInputError("PLANNED_ARMS_MISMATCH")
     primary_cases = {case for case, repeat, _ in slots if repeat == 0}
@@ -154,7 +173,7 @@ def _action_rates(  # noqa: C901, PLR0912
 
 
 def _policy(value: object, clusters: int) -> tuple[ClusterPolicy, float]:
-    fields = _record(
+    fields = _exact(
         value,
         {
             "seed",
@@ -169,8 +188,10 @@ def _policy(value: object, clusters: int) -> tuple[ClusterPolicy, float]:
             "pre_outcome_uniform_sampling",
         },
     )
+    seed = fields["seed"]
     if (
-        type(fields["seed"]) is not int
+        type(seed) is not int
+        or not 0 <= seed <= MAX_SAFE_INT
         or fields["confidence"] != NOMINAL_CONFIDENCE
         or fields["simultaneous_method"] != "bonferroni"
         or fields["group_order"] != CASE_ORDER
@@ -202,12 +223,21 @@ def _policy(value: object, clusters: int) -> tuple[ClusterPolicy, float]:
     ), cast(float, fields["confidence"])
 
 
-def _budget_cap(value: object) -> BudgetCap | None:
-    if value is None:
+def _control_rule(value: object, *, planned: bool) -> None:
+    """Require one complete rule for a planned control, and null without a control."""
+    if planned:
+        rule = _exact(value, {"rule_id", "version", "rule_source"})
+        valid = all(type(item) is str and item for item in rule.values())
+    else:
+        valid = value is None
+    if not valid:
+        raise ThreeArmInputError("INVALID_CONTROL_RULE")
+
+
+def _budget_cap(declaration: dict[str, object]) -> BudgetCap | None:
+    if "budget_cap" not in declaration:
         return None
-    fields = _record(value, {"scope", "duration_ms", "cost_usd"})
-    if set(fields) != {"scope", "duration_ms", "cost_usd"}:
-        raise ThreeArmInputError("INVALID_BUDGET_CAP")
+    fields = _exact(declaration["budget_cap"], {"scope", "duration_ms", "cost_usd"})
     return BudgetCap(
         cast(str, fields["scope"]),
         cast(int, fields["duration_ms"]),
@@ -216,7 +246,7 @@ def _budget_cap(value: object) -> BudgetCap | None:
 
 
 def _budget_result(declaration: dict[str, object], source: ThreeArmProjection) -> dict[str, object]:
-    cap = _budget_cap(declaration.get("budget_cap"))
+    cap = _budget_cap(declaration)
     try:
         budget = assess_budget(
             cap,
@@ -294,6 +324,7 @@ def evaluate_three_arm_v2(  # noqa: C901, PLR0912, PLR0913
             "bootstrap",
             "cases",
             "arm_identities",
+            "control_rule",
             "policy",
             "multiple_comparison",
             "stage",
@@ -311,10 +342,8 @@ def evaluate_three_arm_v2(  # noqa: C901, PLR0912, PLR0913
     if type(minimum) not in (int, float) or not 0 <= cast(float, minimum) < 1:
         raise ThreeArmInputError("INVALID_MINIMUM_DIFFERENCE")
     minimum = float(cast(float, minimum))
-    policy_claim = _record(declaration.get("policy", {}), {"invariant_expected"})
-    expected_condition = policy_claim["invariant_expected"]
-    if type(expected_condition) is not str:
-        raise ThreeArmInputError("INVALID_DECLARED_CONDITION")
+    _record(declaration["runner"], set())
+    policy_claim = _record(declaration["policy"], {"invariant_expected"})
     retry_limit = policy_claim.get("max_infra_retries")
     if type(retry_limit) is not int:
         raise ThreeArmInputError("INVALID_DECLARED_RETRY_LIMIT")
@@ -330,23 +359,20 @@ def evaluate_three_arm_v2(  # noqa: C901, PLR0912, PLR0913
         item = _record(identity, {"kind", "value"})
         if type(item["kind"]) is not str or type(item["value"]) is not str:
             raise ThreeArmInputError("INVALID_ARM_IDENTITIES")
-    if "control" in identities:
-        rule = _record(declaration.get("control_rule", {}), {"rule_id", "version", "rule_source"})
-        if any(type(rule[key]) is not str or not rule[key] for key in rule):
-            raise ThreeArmInputError("INVALID_CONTROL_RULE")
+    _control_rule(declaration["control_rule"], planned="control" in identities)
     source = parse_three_arm_input(
         document,
         planned,
         expected_digest=declaration_digest,
         verifier_profile=cast(str, declaration["verifier_profile"]),
-        expected_condition=expected_condition,
+        expected_condition=cast(str | None, policy_claim["invariant_expected"]),
         expected_retries=retry_limit,
         exclude_mismatch=mismatch_rule == "exclude",
-        stage=cast(str, declaration.get("stage", "held_out")),
-        split=cast(str, declaration.get("split", "confirm")),
+        stage=cast(str, declaration["stage"]),
+        split=cast(str, declaration["split"]),
     )
     clusters = _partition(partition_document)
-    sidecar = _record(
+    sidecar = _exact(
         sidecar_document,
         {
             "schema",
@@ -381,7 +407,7 @@ def evaluate_three_arm_v2(  # noqa: C901, PLR0912, PLR0913
     comparisons = cast(dict[str, dict[str, object]], compared["comparisons"])
     _resolve_decisions(comparisons, budget, source)
     no_change, opposite_direction = _action_rates(
-        declaration.get("cases"),
+        declaration["cases"],
         source.primary_actions,
         cast(list[str], declaration["planned_arms"]),
     )

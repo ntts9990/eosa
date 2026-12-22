@@ -432,6 +432,7 @@ def test_semantic_result_verifier_preserves_valid_budget_and_split_paths() -> No
     no_control[1]["planned_slots"] = [
         item for item in no_control[1]["planned_slots"] if item["arm"] != "control"
     ]
+    no_control[1]["control_rule"] = None
     del no_control[1]["arm_identities"]["control"]
     reports.append(_evaluate(no_control))
 
@@ -532,7 +533,7 @@ def test_attached_unavailable_control_preserves_ab_and_withholds_bc(excluded: bo
 @pytest.mark.parametrize("retries", [-1, 4, 16])
 def test_declared_retry_limit_above_three_is_rejected_without_slots(retries: int) -> None:
     bundle = _bundle()
-    bundle[0]["cases"] = []
+    bundle[0]["cases"] = [{"case_id": "c01", "repeats": [{"repeat_id": 0}]}]
     assert _evaluate(bundle)["state"] == "not_measured"
     bundle[1]["policy"]["max_infra_retries"] = retries
     with pytest.raises(ThreeArmInputError, match="INVALID_RETRY_LIMIT"):

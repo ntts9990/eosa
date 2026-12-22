@@ -14,6 +14,7 @@
     "policy",
     "cases",
     "arm_identities",
+    "control_rule",
     "multiple_comparison",
     "stage",
     "split",
@@ -104,7 +105,8 @@
       "properties": {
         "seed": {
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 9007199254740991
         },
         "resamples": {
           "type": "integer",
@@ -157,9 +159,13 @@
       ],
       "properties": {
         "invariant_expected": {
-          "type": "string",
+          "type": [
+            "string",
+            "null"
+          ],
           "minLength": 1,
-          "maxLength": 128
+          "maxLength": 128,
+          "description": "Null means that the declaration fixes no condition. Every input slot must then have no observed condition. The reader checks this rule across both files."
         },
         "max_infra_retries": {
           "type": "integer",
@@ -191,7 +197,8 @@
         "properties": {
           "case_id": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "maxLength": 128
           },
           "expected_action": {
             "type": "string",
@@ -201,7 +208,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "minLength": 1
           },
           "answer_digest": {
             "type": "string",
@@ -220,16 +228,48 @@
     },
     "arm_identities": {
       "type": "object",
-      "minProperties": 2,
-      "maxProperties": 3
+      "additionalProperties": false,
+      "required": [
+        "baseline",
+        "candidate"
+      ],
+      "properties": {
+        "baseline": {
+          "$ref": "#/$defs/arm_identity"
+        },
+        "candidate": {
+          "$ref": "#/$defs/arm_identity"
+        },
+        "control": {
+          "$ref": "#/$defs/arm_identity"
+        }
+      }
     },
     "control_rule": {
-      "type": "object",
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
       "required": [
         "rule_id",
         "version",
         "rule_source"
-      ]
+      ],
+      "properties": {
+        "rule_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rule_source": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
     },
     "multiple_comparison": {
       "const": "bonferroni_for_joint_claim"
@@ -275,7 +315,85 @@
         },
         "cost_usd": {
           "type": "number",
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "planned_arms": {
+            "contains": {
+              "const": "control"
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "arm_identities": {
+            "required": [
+              "control"
+            ]
+          },
+          "control_rule": {
+            "type": "object"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "arm_identities": {
+            "properties": {
+              "control": false
+            }
+          },
+          "control_rule": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "stage": {
+            "const": "held_out"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "split": {
+            "const": "confirm"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "split": {
+            "const": "explore"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "arm_identity": {
+      "type": "object",
+      "required": [
+        "kind",
+        "value"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
         }
       }
     }

@@ -67,6 +67,11 @@ def _duration(value: object) -> Decimal:
     return _amount(value, "INVALID_DURATION_AMOUNT")
 
 
+def usage_source(value: object) -> str:
+    """Name the only source claim that agrees with a present or absent amount."""
+    return "unavailable" if value is None else "operator_declared_unverified"
+
+
 def _total(amounts: list[Decimal]) -> Decimal:
     """Add decimal amounts without rounding."""
     with localcontext(_EXACT):
@@ -89,19 +94,14 @@ def _cap(cap: BudgetCap | None) -> Decimal | None:
 def _attempt(attempt: BudgetAttempt) -> None:
     if type(attempt) is not BudgetAttempt:
         raise BudgetError("INVALID_BUDGET_ATTEMPT")
-    duration = attempt.duration_ms
-    if duration is not None:
-        _duration(duration)
-    if duration is None and attempt.duration_source != "unavailable":
+    if attempt.duration_ms is not None:
+        _duration(attempt.duration_ms)
+    if attempt.duration_source != usage_source(attempt.duration_ms):
         raise BudgetError("INVALID_DURATION_SOURCE")
-    if duration is not None and attempt.duration_source != "operator_declared_unverified":
-        raise BudgetError("INVALID_DURATION_SOURCE")
-    if attempt.cost_usd is None and attempt.cost_source != "unavailable":
-        raise BudgetError("INVALID_COST_SOURCE")
     if attempt.cost_usd is not None:
         _cost(attempt.cost_usd)
-        if attempt.cost_source != "operator_declared_unverified":
-            raise BudgetError("INVALID_COST_SOURCE")
+    if attempt.cost_source != usage_source(attempt.cost_usd):
+        raise BudgetError("INVALID_COST_SOURCE")
     if attempt.retry_reason is not None and (
         type(attempt.retry_reason) is not str or not attempt.retry_reason
     ):

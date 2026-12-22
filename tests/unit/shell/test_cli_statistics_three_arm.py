@@ -16,7 +16,7 @@ from eosa.cli.evidence import EvidenceError
 from eosa.cli.local_json import validate
 from eosa.cli.statistics_summary import THREE_ARM_REASON_TEXT
 from eosa.cli.statistics_three_arm import main
-from eosa.instrument.evidence.three_arm_budget import MAX_ATTEMPTS
+from eosa.instrument.evidence.three_arm_budget import MAX_ATTEMPTS, MAX_SAFE_INT
 from eosa.instrument.evidence.three_arm_result import (
     ResultConsistencyError,
     validate_three_arm_result,
@@ -93,6 +93,7 @@ def _files(directory: Path, *, canonical_input: bool) -> list[str]:
         "arm_identities": {
             arm: {"kind": "opaque_label", "value": arm} for arm in ("baseline", "candidate")
         },
+        "control_rule": None,
         "multiple_comparison": "bonferroni_for_joint_claim",
         "stage": "held_out",
         "split": "confirm",
@@ -639,7 +640,7 @@ def _three_arms(directory: Path, change: Callable[[Exchange], object]) -> list[s
     declaration_path.write_bytes(declaration_raw)
     source["condition_digest"] = _sha(declaration_raw)
     for case in source["cases"]:
-        for arm in ARMS:
+        for arm in declaration["planned_arms"]:
             case["repeats"][0][arm]["condition_digest"] = _sha(declaration_raw)
     source_raw = canonical_bytes(source) + b"\n"
     source_path.write_bytes(source_raw)
@@ -988,6 +989,96 @@ def test_cli_adds_whole_and_fractional_amounts_in_one_report(
         if (row["case_id"], row["arm"]) == ("c01", "control")
     )
     assert (row["duration_ms_total"], row["cost_usd_total"]) == ("0", "0.5")
+
+
+def _drop_control(exchange: Exchange) -> None:
+    declaration, source = exchange
+    declaration.update(planned_arms=["baseline", "candidate"], control_rule=None)
+    declaration["planned_slots"] = [
+        slot for slot in declaration["planned_slots"] if slot["arm"] != "control"
+    ]
+    del declaration["arm_identities"]["control"]
+    for case in source["cases"]:
+        del case["repeats"][0]["control"]
+
+
+def _drop_condition(exchange: Exchange) -> None:
+    exchange[0]["policy"]["invariant_expected"] = None
+    for case in exchange[1]["cases"]:
+        for arm in ARMS:
+            case["repeats"][0][arm]["observed_condition"] = None
+
+
+def test_cli_measures_an_exchange_without_a_control(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    args = _three_arms(tmp_path, _drop_control)
+    assert b'"control_rule":null,' in Path(args[3]).read_bytes()
+    report = _report(args, capsys)
+    assert report["slot_issues"] == {}
+    assert report["population"]["planned_primary_slots"] == len(report["budget"]["slots"])
+    baseline, control = report["comparisons"].values()
+    assert (baseline["effect"], baseline["decision"]) == (1, "supported")
+    assert (control["state"], control["decision"]) == ("not_planned", "withheld")
+    assert control["decision_reason"] == "control_not_planned"
+
+
+@pytest.mark.parametrize("rule", ["record", "exclude"])
+def test_cli_measures_an_exchange_without_a_declared_condition(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], rule: str
+) -> None:
+    def change(exchange: Exchange) -> None:
+        _drop_condition(exchange)
+        exchange[0]["policy"]["invariant_mismatch"] = rule
+
+    report = _report(_three_arms(tmp_path, change), capsys)
+    assert report["slot_issues"] == {}
+    for comparison in report["comparisons"].values():
+        assert (comparison["effect"], comparison["decision"]) == (1, "supported")
+        assert comparison["counts"]["unavailable_slots"] == 0
+
+
+def test_cli_rejects_an_observed_condition_without_a_declared_condition(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def change(exchange: Exchange) -> None:
+        _drop_condition(exchange)
+        _slot_of(exchange, "control")["observed_condition"] = "same-task-information-budget"
+
+    assert _error(_three_arms(tmp_path, change), capsys) == ("INVALID_OBSERVED_CONDITION", "/input")
+
+
+@pytest.mark.parametrize("field", ["duration_ms", "cost_usd"])
+def test_cli_accepts_the_largest_amount_and_rejects_a_larger_one(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], field: str
+) -> None:
+    def set_both(value: float) -> Callable[[Exchange], None]:
+        def change(exchange: Exchange) -> None:
+            exchange[0]["budget_cap"][field] = MAX_SAFE_INT
+            _slot_of(exchange, "control")["attempts"][0][field] = value
+
+        return change
+
+    report = _report(_three_arms(tmp_path, set_both(MAX_SAFE_INT)), capsys)
+    totals = {row[f"{field}_total"] for row in report["budget"]["slots"]}
+    assert str(MAX_SAFE_INT) in totals
+    assert {row["state"] for row in report["budget"]["slots"]} == {"reported_within_cap"}
+
+    assert _error(_three_arms(tmp_path, set_both(1e21)), capsys) == (
+        "SCHEMA_VALIDATION_FAILED",
+        "/input",
+    )
+
+
+@pytest.mark.parametrize(("seed", "valid"), [(0, True), (MAX_SAFE_INT, True), (-1, False)])
+def test_cli_reads_only_a_nonnegative_seed(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], seed: int, valid: bool
+) -> None:
+    args = _three_arms(tmp_path, lambda exchange: exchange[0]["bootstrap"].update(seed=seed))
+    if valid:
+        _report(args, capsys)
+    else:
+        assert _error(args, capsys) == ("SCHEMA_VALIDATION_FAILED", "/declaration")
 
 
 @pytest.mark.parametrize("minimum", [True, False, 1, -1])
