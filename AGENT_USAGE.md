@@ -1490,17 +1490,24 @@ eosa statistics-paired --exchange /physical/path/to/export \
   --goppi-executable /path/to/installed/goppi --json
 ```
 
+This path runs Goppi's installed offline verifier over one captured copy.
+It projects the same verified bytes. Closed stages, mixed splits, scalar results,
+and missing expected rows are refused. The output does not authenticate the
+original run. `human_review` remains `required`; `merge_authorized` stays false.
+The bounds and rare-violation results also set `execution_authorized` to false.
+
 `goppi run export-paired` makes a v1 exchange by default. This command refuses a v1
 exchange with `COMMON_EXECUTION_V2_REQUIRED`. To make a v2 exchange, add
 `--exchange-format v2 --assignment-salt-output /absolute/path/to/new-salt-directory`
 to the export command. The salt directory must be new and outside the project. Keep it
 private, and never send it with the exchange.
 
-This path runs Goppi's installed offline verifier over one captured copy.
-It projects the same verified bytes. Closed stages, mixed splits, scalar results,
-and missing expected rows are refused. The output does not authenticate the
-original run. `human_review` remains `required`; `merge_authorized` stays false.
-The bounds and rare-violation results also set `execution_authorized` to false.
+goppi writes an `execution.v3` exchange only with `--exchange-format v3`. This version of
+eosa does not read it. `statistics-paired`, `audit-trajectory`, and `records audit-trajectory`
+refuse it with the code `UNSUPPORTED_FORMAT` and the reason `TRAJECTORY_UNSUPPORTED_VALUE`
+at `/paired/execution.json/schema`. Export the same run again with `--exchange-format v2`,
+a new output directory, and a new salt directory. A v2 exchange does not contain the
+analysis plan.
 
 eosa 0.0.5 also adds two separate commands that use the same input boundary. `statistics-bounds`
 keeps each observed arm fixed and varies only unavailable binary arms.
