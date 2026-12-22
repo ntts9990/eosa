@@ -23,7 +23,7 @@ from eosa.instrument.evidence.paired_decision import (
     PairedUnit,
     decide_paired_difference,
 )
-from eosa.instrument.evidence.statistics_cost import ARMS, ENDPOINTS, LIMIT
+from eosa.instrument.evidence.statistics_cost import ARMS, ENDPOINTS, LIMIT, median_interval
 from eosa.instrument.evidence.statistics_cost import RULE as COST_RULE
 from eosa.instrument.evidence.statistics_selection import (
     CLUSTER_RULE,
@@ -476,7 +476,7 @@ def _results_by_rule(
 
 
 def _check_paired_counts(paired: Mapping[str, object], bounds: Mapping[str, object]) -> None:
-    """Require the paired transitions and the missingness numerators to agree.
+    """Require the paired transitions, the missingness numerators, and their rates to agree.
 
     A decision reads the transitions. Each unavailable slot moves one numerator by one case.
     """
@@ -485,14 +485,34 @@ def _check_paired_counts(paired: Mapping[str, object], bounds: Mapping[str, obje
     planned, complete = _int(counts["planned_cases"]), _int(counts["complete_cases"])
     net = _int(transitions["fail_pass"]) - _int(transitions["pass_fail"])
     lower, upper = _int(limits["lower_numerator"]), _int(limits["upper_numerator"])
+    direction = "positive" if net > 0 else "negative" if net < 0 else "zero"
+    shown = (net / planned, direction) if inner["state"] == "measured" else (None, None)
     if (
         sum(map(_int, transitions.values())) != complete
         or (inner["state"] == "measured" and complete != planned)
         or _int(limits["denominator"]) != planned
         or upper - lower != _int(_mapping(bounds["counts"])["unavailable_slots"])
         or not lower <= net <= upper
+        or (limits["lower"], limits["upper"]) != (lower / planned, upper / planned)
+        or (inner["effect"], inner["direction"]) != shown
     ):
         raise StatisticsLedgerError("PAIRED_COUNTS_MISMATCH", binding=True)
+
+
+def _check_cost_coverage(cost: Mapping[str, object]) -> None:
+    """Recalculate each recorded coverage. The run count and the confidence set both ranks."""
+    confidence = _number(_mapping(cost["design"])["confidence"])
+    for arm in map(_mapping, _mapping(cost["arms"]).values()):
+        intervals = [(arm["human_touches_median_interval"], arm["planned_runs"])]
+        for endpoint in map(_mapping, _mapping(arm["endpoints"]).values()):
+            reached = _mapping(endpoint["counts"])["reached"]
+            intervals.append((endpoint["reached_median_interval_ms"], reached))
+        for recorded, runs in intervals:
+            if recorded is None:
+                continue
+            expected = median_interval(range(_int(runs)), confidence)
+            if expected is None or _mapping(recorded)["coverage"] != expected["coverage"]:
+                raise StatisticsLedgerError("COST_COVERAGE_MISMATCH", binding=True)
 
 
 def _missing_cases_hold(
@@ -568,6 +588,8 @@ def _check_bindings(by_rule: Mapping[str, SuppliedResult], declaration: Declarat
         )
         if not counts_hold:
             raise StatisticsLedgerError("DECLARATION_COUNTS_MISMATCH", binding=True)
+    if COST_RULE in by_rule:
+        _check_cost_coverage(by_rule[COST_RULE].document)
     if PAIRED_RULE in by_rule and BOUNDS_RULE in by_rule:
         _check_paired_counts(by_rule[PAIRED_RULE].document, by_rule[BOUNDS_RULE].document)
     if by_rule.keys() & {JUDGE_VALIDITY_RULE, STRATUM_RATE_RULE} and not _missing_cases_hold(
@@ -954,6 +976,7 @@ def compare_versions_finding(
         "independent_units": decision.independent_units,
         "minimum_units_no_harm": decision.minimum_units_at_or_above,
         "minimum_units_harm": decision.minimum_units_below,
+        "minimum_units_no_harm_unchanged": decision.minimum_units_no_change,
     }
     if decision.state == "below":
         return "harm_established", ["HARM_PAIRED_DIFFERENCE_BELOW_MARGIN"], interval

@@ -59,7 +59,7 @@ START_CLOCK = "start_to_endpoint"
 GOAL_WORDING = {
     "compare_versions": (
         "The candidate is worse than the registered paired difference threshold.",
-        "The exact paired decision interval stays at or above the registered harm baseline.",
+        "The paired decision interval stays at or above the registered harm baseline.",
     ),
     "violation_rate": (
         "The observed candidate violation count exceeds the registered allowed count.",
@@ -136,10 +136,12 @@ def _paired(values: Document) -> str:
     )
 
 
-def _decisions(view: Document) -> list[str]:
-    """List the exact intervals that decided the goals of one synthesis or choice."""
+def _decisions(view: Document, margin: object) -> list[str]:
+    """List the intervals that decided the goals of one synthesis or choice."""
     return [
-        line for goal in rows_at(view["goals"]) if (line := decision_interval(goal)) is not None
+        line
+        for goal in rows_at(view["goals"])
+        if (line := decision_interval(goal, margin)) is not None
     ]
 
 
@@ -154,7 +156,7 @@ def _analysis(synthesis: Document, ledger: Document, ledgers: Sequence[Artifact]
         if margin is not None
         else []
     )
-    out.extend(_decisions(synthesis))
+    out.extend(_decisions(synthesis, margin))
     if policy.get("max_violations") is not None:
         out.append(f"Allowed violation count: {_number(policy['max_violations'])}.")
     for method in rows_at(synthesis["methods"]):
@@ -166,7 +168,7 @@ def _analysis(synthesis: Document, ledger: Document, ledgers: Sequence[Artifact]
                 f"Analysis choice {index}. {_finding(goal, policy)}"
                 for goal in rows_at(choice["goals"])
             )
-            out.extend(f"Analysis choice {index}. {line}" for line in _decisions(choice))
+            out.extend(f"Analysis choice {index}. {line}" for line in _decisions(choice, margin))
             for method in rows_at(choice["methods"]):
                 out.extend(
                     f"Analysis choice {index}. {line}"
