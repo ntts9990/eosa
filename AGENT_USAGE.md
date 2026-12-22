@@ -2102,7 +2102,13 @@ declared provider or model provenance. For non-deterministic runners,
 strings the producer declared (for example neutral synthetic names such as
 `example-provider` and `example-model-1`, or `null` for
 `deterministic_node_conformance`) with no specific LLM provider or model
-requirement. `not_measured` build identity, `indeterminate` stage classification,
+requirement. `producer_declarations.split` records where the split salt came from.
+Its `limitations` contain `split_salt_guessable` for each salt that Goppi did not
+generate (`synthetic_fixture_fixed` and `human_supplied`). A person who
+has the export can try to guess such a salt and so find the split of a case ID.
+A record that eosa 0.0.3 to 0.0.5 stored can have `human_supplied` without this
+limitation; the salt can be guessed there too.
+`not_measured` build identity, `indeterminate` stage classification,
 and `not_run` stage state remain separate. For installation-pair acceptance, eosa
 independently recomputes Goppi's directory digest from the pinned tarball and
 installed tree, excluding only each package's top-level `node_modules`; it

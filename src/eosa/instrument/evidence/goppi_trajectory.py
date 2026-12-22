@@ -644,8 +644,9 @@ def _split_declaration(value: object) -> dict[str, Any]:
         _enum(item, ("split_salt_guessable",)) for item in _array(salt.get("limitations"), 1)
     ]
     _require(len(set(limitations)) == len(limitations), "TRAJECTORY_DUPLICATE_IDENTITY")
+    # Goppi marks each salt that it did not generate itself as guessable.
     _require(
-        (origin == "synthetic_fixture_fixed") == ("split_salt_guessable" in limitations),
+        (origin != "csprng_generated") == ("split_salt_guessable" in limitations),
         "TRAJECTORY_BINDING_MISMATCH",
     )
     return {
