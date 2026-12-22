@@ -1940,16 +1940,19 @@ def _outcome_action_tasks(comparisons: list[dict[str, Any]]) -> list[dict[str, A
 
 
 def _thinking_level_limits(declarations: dict[str, Any]) -> list[str]:
-    """Say what the declared thinking level does not establish. The version is self-reported."""
+    """Say what the declared thinking level does not establish. The version is self-reported.
+
+    Goppi never sent its default level to this provider. Its early versions sent no level at all.
+    """
     runner = declarations["runner"]
     if runner["thinking_level_source"] == THINKING_LEVEL_NOT_SENT:
         return [THINKING_LEVEL_NOT_SENT_LIMIT]
     version = _SEMVER.fullmatch(declarations["builds"]["export"]["package_version"])
     assert version is not None
     release = tuple(int(part) for part in version.group(1, 2, 3))
-    if (
-        runner["provider"] == UNSENT_LEVEL_PROVIDER
-        and release <= LAST_VERSION_THAT_DECLARED_UNSENT_LEVELS
+    if runner["provider"] == UNSENT_LEVEL_PROVIDER and (
+        runner["thinking_level_source"] == "runner_default"
+        or release <= LAST_VERSION_THAT_DECLARED_UNSENT_LEVELS
     ):
         return [DECLARED_LEVEL_NOT_SENT_LIMIT]
     return []
@@ -2043,7 +2046,7 @@ STOP_REASON_LIMIT = "stopped_cycle_stop_reason_not_exported"
 DIGEST_ONLY_VERDICT_LIMIT = "evaluated_stage_verdicts_are_digest_only"
 CYCLE_LIMITS = (ABSENT_STAGE_LIMIT, STOP_REASON_LIMIT, DIGEST_ONLY_VERDICT_LIMIT)
 THINKING_LEVEL_NOT_SENT_LIMIT = "thinking_level_not_sent_by_goppi_model_reasoning_unknown"
-DECLARED_LEVEL_NOT_SENT_LIMIT = "declared_thinking_level_not_sent_by_goppi_0_0_5_or_earlier"
+DECLARED_LEVEL_NOT_SENT_LIMIT = "declared_thinking_level_not_sent_by_goppi"
 THINKING_LEVEL_LIMITS = (THINKING_LEVEL_NOT_SENT_LIMIT, DECLARED_LEVEL_NOT_SENT_LIMIT)
 VERIFIER_REPORT_NOT_PERFORMED: Mapping[str, object] = MappingProxyType(
     {

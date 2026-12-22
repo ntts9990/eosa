@@ -549,7 +549,7 @@ def _runner_declared(**properties: JSON) -> JSON:
 def _thinking_level_bindings() -> list[JSON]:
     """Bind each thinking level limit to the runner declaration.
 
-    A saved v4 report can lack the 0.0.5 limit, so its absence stays valid.
+    A saved v4 report can lack the declared level limit, so its absence stays valid.
     """
     not_sent = _runner_declared(thinking_level_source=const(THINKING_LEVEL_NOT_SENT))
     not_sent_limit, declared_limit = (

@@ -1748,9 +1748,11 @@ extension in one arm.
 
 Goppi 0.0.5 or earlier did not send a level to an `openai_compatible` provider, but its
 export still declares one. eosa accepts such an export and adds the limit
-`declared_thinking_level_not_sent_by_goppi_0_0_5_or_earlier`. Do not use that level as
-the level of the run. eosa finds these exports by the provider and the `export_build`
-version. The export gives that version itself, and eosa does not verify it.
+`declared_thinking_level_not_sent_by_goppi`. Do not use that level as the level of the
+run. eosa finds these exports by the provider and the `export_build` version. The export
+gives that version itself, and eosa does not verify it. A Goppi source checkout can also
+have the version of the last release. No version of Goppi sends its default level to this
+provider, so `runner_default` always gets the limit there.
 
 An export with `not_sent` has the extended `paired/schema.json`, and no other export has
 it. eosa refuses the other combinations with `TRAJECTORY_SCHEMA_CONTENT_MISMATCH`. It
@@ -1985,7 +1987,7 @@ complete and from the same source. If not, `cost_total.status` is `withheld`, th
 | `COST_NOT_STORED_FOR_CASES` | The exchange has no cost for one or more cases. |
 | `COST_IS_A_LOWER_BOUND` | The producer marks a cost or the total as a lower bound. |
 | `COST_SOURCES_DIFFER` | The costs come from different sources. |
-| `ZERO_COST_WITH_TOKENS` | Pi reported a cost of 0 for a case that used tokens. |
+| `PI_REPORTED_ZERO_COST` | Pi reported a cost of 0. Pi also reports 0 if it has no price or no usage. |
 
 `producer_cost_total` shows the total that Goppi wrote. It is a claim, and it can be a
 total that eosa withholds. eosa compares no cost between two runs. Do not compare them
@@ -1993,15 +1995,16 @@ yourself if a total is withheld or if the two sources differ.
 
 Limitation: Goppi 0.0.5 or earlier can write an unknown cost of an `openai_compatible`
 run as 0. The exchange has no Goppi version and no provider, so eosa cannot find these
-files with certainty. `ZERO_COST_WITH_TOKENS` marks each file that can have this problem.
-A provider without a price gives the same reason.
+files with certainty. `PI_REPORTED_ZERO_COST` marks each file that can have this problem.
+A provider that is free gives the same reason.
 
 An exchange with `cost_unknown`, or with one of the sources
 `user_declared_token_prices`, `provider_reported` and `mixed_cost_sources`, has the
 extended `schema.json`. No other exchange has it. eosa refuses the other combinations with
-`BASELINE_SCHEMA_CONTENT_MISMATCH`. It refuses a total that hides an unknown cost or mixed
-sources with `BASELINE_COST_SOURCE_MISMATCH`. eosa 0.0.5 or earlier refuses each exchange
-with these values.
+`BASELINE_SCHEMA_CONTENT_MISMATCH`. It refuses a cost source that the cases or the runner
+do not support with `BASELINE_COST_SOURCE_MISMATCH`. It refuses a total that differs from
+its cases, or that hides an unknown cost, with `BASELINE_COST_TOTAL_MISMATCH`. eosa 0.0.5
+or earlier refuses each exchange with the extended schema.
 
 ### Use the Python interface
 

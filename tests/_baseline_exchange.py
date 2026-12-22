@@ -265,3 +265,15 @@ def build_pi13_v2_exchange() -> SyntheticBaselineExchange:
         source="pi_reported_runner_usage",
     )
     return exchange
+
+
+def set_first_usage(exchange: SyntheticBaselineExchange, **changes: object) -> None:
+    """Change the usage of the first case, and the cost total that Goppi writes with it."""
+    usage = exchange.rows[0]["usage"]
+    usage.update(changes)
+    unknown = usage["status"] == "unknown"
+    exchange.export["aggregate_cost"].update(
+        status="unknown" if unknown else "reported_estimate",
+        value=None if unknown else usage["reported_cost"] or 0,
+        lower_bound=usage["lower_bound"],
+    )

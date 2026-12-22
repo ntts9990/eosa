@@ -1615,19 +1615,25 @@ def test_execution_v2_refuses_the_extended_schema_with_a_sent_level(
 
 
 @pytest.mark.parametrize(
-    ("provider", "version", "warns"),
+    ("provider", "source", "version", "warns"),
     [
-        ("openai_compatible", "0.0.5", True),
-        ("openai_compatible", "0.0.4-rc.1", True),
-        ("openai_compatible", "0.0.6", False),
-        ("openai_compatible", "0.1.0", False),
-        ("example-provider", "0.0.5", False),
+        ("openai_compatible", "plan", "0.0.5", True),
+        ("openai_compatible", "plan", "0.0.4-rc.1", True),
+        ("openai_compatible", "plan", "0.0.6", False),
+        ("openai_compatible", "plan", "0.1.0", False),
+        ("example-provider", "plan", "0.0.5", False),
+        # No version of Goppi sends its default level to this provider.
+        ("openai_compatible", "runner_default", "0.0.5", True),
+        ("openai_compatible", "runner_default", "0.0.6", True),
+        ("example-provider", "runner_default", "0.0.6", False),
     ],
 )
-def test_execution_v2_warns_about_a_level_that_an_old_goppi_did_not_send(
-    v2_documents: Documents, provider: str, version: str, warns: bool
+def test_execution_v2_warns_about_a_level_that_goppi_did_not_send(
+    v2_documents: Documents, provider: str, source: str, version: str, warns: bool
 ) -> None:
-    documents = _with_neutral_runner(v2_documents, provider=provider)
+    documents = _with_neutral_runner(
+        v2_documents, provider=provider, thinking_level="max", thinking_level_source=source
+    )
     documents[0]["export_build"]["package_version"] = version
     limits = analyze(documents)["interpretation_limits"]
     assert (limits[-1] == DECLARED_LEVEL_NOT_SENT_LIMIT) is warns

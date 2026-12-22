@@ -26,6 +26,8 @@ EXTENDED_SCHEMA = (
 PI = "pi_reported_runner_usage"
 PRICES = "user_declared_token_prices"
 PROVIDER = "provider_reported"
+CLAUDE = "claude_cli_reported"
+NO_MODEL = "deterministic_runner_no_model_cost"
 RESULT_TOTAL = "source_result.runner_reported_cost_usd"
 WITHHELD: dict[str, Any] = {"status": "withheld", "value_usd": None, "source": None}
 
@@ -45,6 +47,7 @@ def _case(
     }
 
 
+NO_TOKENS = {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
 UNKNOWN_COST = _case("cost_unknown", None, "runner_unknown_cost")
 UNKNOWN_USAGE = _case("unknown", None, "runner_unknown_cost", lower_bound=True)
 NOT_STORED = _case("not_stored_per_case", None, "product_result_stores_aggregate_only")
@@ -146,17 +149,24 @@ def test_costs_of_different_sources_get_no_total() -> None:
         (UNKNOWN_USAGE, True, ["COST_UNKNOWN_FOR_CASES", "COST_IS_A_LOWER_BOUND"]),
         (NOT_STORED, True, ["COST_NOT_STORED_FOR_CASES", "COST_IS_A_LOWER_BOUND"]),
         (NOT_STORED, False, ["COST_NOT_STORED_FOR_CASES"]),
-        (_case("partial", 0.5, PI, lower_bound=True), True, ["COST_IS_A_LOWER_BOUND"]),
-        (_case("partial", 0.5, PI, lower_bound=True), False, ["COST_IS_A_LOWER_BOUND"]),
+        (_case("partial", 0, PRICES, lower_bound=True), True, ["COST_IS_A_LOWER_BOUND"]),
         # Goppi 0.0.5 or earlier can write an unknown cost as 0. The exchange has no version.
-        (_case("observed", 0, PI), False, ["ZERO_COST_WITH_TOKENS"]),
+        (_case("observed", 0, PI), False, ["PI_REPORTED_ZERO_COST"]),
+        ({**_case("observed", 0, PI), **NO_TOKENS}, False, ["PI_REPORTED_ZERO_COST"]),
     ],
 )
 def test_an_incomplete_or_doubtful_cost_gets_no_total(
     case: dict[str, Any], lower_bound: bool, reasons: list[str]
 ) -> None:
-    known = _case("observed", 0.25, PI)
-    exchange = _exchange([known, case, known], value=0.5, lower_bound=lower_bound, extended=False)
+    declared = case["source"] == PRICES
+    known = _case("observed", 0.25, PRICES if declared else PI)
+    exchange = _exchange(
+        [known, case, known],
+        PRICES if declared else RESULT_TOTAL,
+        0.5,
+        lower_bound=lower_bound,
+        extended=declared,
+    )
     assert _usage(exchange)["cost_total"] == {**WITHHELD, "reasons": reasons}
 
 
@@ -176,6 +186,21 @@ def test_a_contradictory_unknown_cost_is_refused(change: dict[str, Any]) -> None
     assert _refusal(exchange) == "BASELINE_USAGE_STATE_MISMATCH"
 
 
+@pytest.mark.parametrize(
+    "case",
+    [
+        _case("partial", 0.25, PI, lower_bound=False),
+        _case("observed", 0, "runner_unknown_cost"),
+        _case("unknown", None, "runner_unknown_cost", lower_bound=False),
+        _case("not_stored_per_case", None, "runner_unknown_cost"),
+    ],
+)
+def test_a_case_with_the_source_or_the_bound_of_another_state_is_refused(
+    case: dict[str, Any],
+) -> None:
+    assert _refusal(_exchange([case] * 3, extended=False)) == "BASELINE_USAGE_STATE_MISMATCH"
+
+
 ONE_SOURCE = [_case("observed", 0.25, PRICES)] * 3
 TWO_SOURCES = [*ONE_SOURCE[:2], _case("observed", 0.25, PROVIDER)]
 
@@ -186,19 +211,57 @@ TWO_SOURCES = [*ONE_SOURCE[:2], _case("observed", 0.25, PROVIDER)]
         (TWO_SOURCES, PRICES, 0.75, False),
         (TWO_SOURCES, RESULT_TOTAL, 0.75, False),
         (TWO_SOURCES, "mixed_cost_sources", 0.75, True),
-        (TWO_SOURCES, "mixed_cost_sources", None, False),
         (ONE_SOURCE, "mixed_cost_sources", None, True),
         (ONE_SOURCE, PROVIDER, 0.75, False),
         (ONE_SOURCE, RESULT_TOTAL, 0.75, False),
         ([UNKNOWN_COST] * 3, PRICES, None, True),
-        ([UNKNOWN_COST] * 3, RESULT_TOTAL, 0, False),
+        ([UNKNOWN_COST] * 3, NO_MODEL, None, True),
+        ([_case("observed", 0, CLAUDE)] * 3, RESULT_TOTAL, 0, False),
     ],
 )
-def test_a_total_that_hides_its_sources_or_an_unknown_cost_is_refused(
+def test_a_cost_source_that_the_cases_do_not_support_is_refused(
     cases: list[dict[str, Any]], source: str, value: float | None, lower_bound: bool
 ) -> None:
     exchange = _exchange(cases, source, value, lower_bound=lower_bound)
     assert _refusal(exchange) == "BASELINE_COST_SOURCE_MISMATCH"
+
+
+@pytest.mark.parametrize(
+    "cases,source,change",
+    [
+        ([UNKNOWN_COST] * 3, RESULT_TOTAL, {"value": 5}),
+        ([UNKNOWN_COST] * 3, RESULT_TOTAL, {"lower_bound": False}),
+        ([*ONE_SOURCE[:2], UNKNOWN_COST], PRICES, {"lower_bound": False}),
+        (ONE_SOURCE, PRICES, {"value": 0}),
+        (ONE_SOURCE, PRICES, {"value": 99}),
+        (ONE_SOURCE, PRICES, {"value": None}),
+        ([UNKNOWN_USAGE] * 3, RESULT_TOTAL, {"lower_bound": False}),
+        (TWO_SOURCES, "mixed_cost_sources", {"lower_bound": False}),
+    ],
+)
+def test_a_total_that_differs_from_its_cases_is_refused(
+    cases: list[dict[str, Any]], source: str, change: dict[str, Any]
+) -> None:
+    known = [case["reported_cost"] for case in cases if case["reported_cost"] is not None]
+    value = sum(known) if known and source == PRICES else None
+    exchange = _exchange(cases, source, value, extended=UNKNOWN_USAGE not in cases)
+    assert _usage(exchange)["producer_cost_total"]["source"] == source
+    exchange.export["aggregate_cost"].update(change)
+    assert _refusal(exchange) == "BASELINE_COST_TOTAL_MISMATCH"
+
+
+def test_a_model_run_cannot_claim_a_known_zero_cost() -> None:
+    exchange = _exchange([UNKNOWN_COST] * 3)
+    exchange.export["aggregate_cost"].update(status="known_zero", value=0, source=NO_MODEL)
+    assert _refusal(exchange) == "BASELINE_COST_SOURCE_MISMATCH"
+
+
+def test_a_total_adds_the_costs_as_goppi_adds_them() -> None:
+    costs = (0.1, 0.2, 0.3)
+    total = 0.1 + 0.2 + 0.3  # A compensated sum gives 0.6.
+    cases = [_case("observed", cost, PRICES) for cost in costs]
+    usage = _usage(_exchange(cases, PRICES, total, lower_bound=False))
+    assert usage["cost_total"]["value_usd"] == usage["producer_cost_total"]["value_usd"] == total
 
 
 def test_the_schema_document_must_match_the_values() -> None:
@@ -208,7 +271,8 @@ def test_the_schema_document_must_match_the_values() -> None:
         (ONE_SOURCE, PRICES, False),
         (known, RESULT_TOTAL, True),
     ):
-        exchange = _exchange(cases, source, extended=extended)
+        value = None if cases[0] == UNKNOWN_COST else 0.75
+        exchange = _exchange(cases, source, value, extended=extended)
         assert _refusal(exchange) == "BASELINE_SCHEMA_CONTENT_MISMATCH"
 
 
@@ -222,4 +286,6 @@ def test_current_runner_profiles_are_read(profile: str, scope: str) -> None:
     runner.update(profile=profile, support_scope=scope)
     for row in exchange.rows:
         row["runner"] = dict(runner)
+        if scope == "native_claude" and row["usage"]["source"] == PI:
+            row["usage"]["source"] = CLAUDE
     assert _usage(exchange)["source"]["runner_profile"] == profile

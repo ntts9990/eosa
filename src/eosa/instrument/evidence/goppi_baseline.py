@@ -10,8 +10,10 @@ import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
+from functools import reduce
 from itertools import compress
 from math import isfinite
+from operator import add
 from typing import Any, cast
 
 from eosa_core.canonical import CanonicalizationError, canonical_bytes
@@ -71,20 +73,28 @@ EXTENDED_SCHEMA_DIGEST = (
 )
 COST_KNOWN_STATUSES = ("observed", "partial")
 COST_UNKNOWN = "cost_unknown"  # The three token values are known. Only the cost is unknown.
-USAGE_STATUSES = (*COST_KNOWN_STATUSES, COST_UNKNOWN, "unknown", "not_stored_per_case")
 PI_COST_SOURCE = "pi_reported_runner_usage"
+CLAUDE_COST_SOURCE = "claude_cli_reported"
 UNKNOWN_COST_SOURCE = "runner_unknown_cost"
+NOT_STORED_SOURCE = "product_result_stores_aggregate_only"
 DECLARED_COST_SOURCES = ("user_declared_token_prices", "provider_reported")
-CASE_COST_SOURCES = (PI_COST_SOURCE, "claude_cli_reported", *DECLARED_COST_SOURCES)
-USAGE_SOURCES = (
-    *CASE_COST_SOURCES,
-    UNKNOWN_COST_SOURCE,
-    "product_result_stores_aggregate_only",
-)
+CASE_COST_SOURCES = (PI_COST_SOURCE, CLAUDE_COST_SOURCE, *DECLARED_COST_SOURCES)
+USAGE_SOURCES = (*CASE_COST_SOURCES, UNKNOWN_COST_SOURCE, NOT_STORED_SOURCE)
+# The sources and the lower_bound values that Goppi writes with each state.
+_USAGE_STATES: Mapping[str, tuple[tuple[str, ...], tuple[bool, ...]]] = {
+    "observed": (CASE_COST_SOURCES, (False,)),
+    "partial": (CASE_COST_SOURCES, (True,)),
+    COST_UNKNOWN: ((UNKNOWN_COST_SOURCE,), (False, True)),
+    "unknown": ((UNKNOWN_COST_SOURCE,), (True,)),
+    "not_stored_per_case": ((NOT_STORED_SOURCE,), (False,)),
+}
+USAGE_STATUSES = tuple(_USAGE_STATES)
+NO_MODEL_PROFILE = "deterministic_node_conformance"
+NO_MODEL_COST_SOURCE = "deterministic_runner_no_model_cost"
 MIXED_COST_SOURCES = "mixed_cost_sources"
 AGGREGATE_COST_STATUSES = ("known_zero", "reported_estimate", "unknown")
 AGGREGATE_COST_SOURCES = (
-    "deterministic_runner_no_model_cost",
+    NO_MODEL_COST_SOURCE,
     "source_result.pi_reported_cost_usd",
     "source_result.runner_reported_cost_usd",
     *DECLARED_COST_SOURCES,
@@ -103,7 +113,7 @@ COST_TOTAL_REASONS = (
     "COST_NOT_STORED_FOR_CASES",
     "COST_IS_A_LOWER_BOUND",
     "COST_SOURCES_DIFFER",
-    "ZERO_COST_WITH_TOKENS",
+    "PI_REPORTED_ZERO_COST",
 )
 USAGE_LIMITATIONS = (
     "SOURCE_CLAIMS_UNVERIFIED",
@@ -424,37 +434,57 @@ def _usage(value: object) -> None:
         _literal(usage[key], False, location)
     cost_known = status in COST_KNOWN_STATUSES
     tokens_known = cost_known or status == COST_UNKNOWN
+    sources, lower_bounds = _USAGE_STATES[status]
     _require(
         all((usage[key] is not None) == tokens_known for key in REQUIRED_TOKEN_FIELDS)
         and (usage["reported_cost"] is not None) == cost_known
-        and not (status == "observed" and usage["lower_bound"]),
-        "BASELINE_USAGE_STATE_MISMATCH",
-        location,
-    )
-    _require(
-        (status != COST_UNKNOWN or usage["source"] == UNKNOWN_COST_SOURCE)
-        and (cost_known or usage["source"] not in DECLARED_COST_SOURCES),
+        and usage["source"] in sources
+        and usage["lower_bound"] in lower_bounds,
         "BASELINE_USAGE_STATE_MISMATCH",
         location,
     )
 
 
-def _cost_sources(cost: dict[str, Any], usages: list[dict[str, Any]]) -> None:
-    """Refuse a total that hides an unknown cost or adds costs of different sources."""
-    known = {usage["source"] for usage in usages if usage["status"] in COST_KNOWN_STATUSES}
+def _known_costs(usages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [usage for usage in usages if usage["status"] in COST_KNOWN_STATUSES]
+
+
+def _sum_costs(known: list[dict[str, Any]]) -> float:
+    """Add in row order without compensation, as Goppi does, so that equal costs give equal sums."""
+    return reduce(add, (usage["reported_cost"] for usage in known), 0)
+
+
+def _total_source_agrees(cost: dict[str, Any], sources: set[str]) -> bool:
     claimed = cost["source"]
     if claimed == MIXED_COST_SOURCES:
-        agrees = len(known) > 1 and cost["status"] == "unknown" and cost["value"] is None
-    elif claimed in DECLARED_COST_SOURCES:
-        agrees = known == {claimed}
-    else:
-        agrees = len(known) <= 1 and known.isdisjoint(DECLARED_COST_SOURCES)
-    incomplete = claimed == MIXED_COST_SOURCES or any(
-        usage["status"] == COST_UNKNOWN for usage in usages
+        return len(sources) > 1 and cost["status"] == "unknown"
+    if claimed in DECLARED_COST_SOURCES:
+        return sources == {claimed}
+    return len(sources) <= 1 and sources.isdisjoint(DECLARED_COST_SOURCES)
+
+
+def _cost_claims(cost: dict[str, Any], usages: list[dict[str, Any]], profile: str) -> None:
+    """Refuse a total that the cases do not support, or a cost from another type of runner."""
+    known = _known_costs(usages)
+    sources = {usage["source"] for usage in known}
+    claude = profile.startswith("claude_code_")
+    no_model = profile == NO_MODEL_PROFILE
+    _require(
+        all((source == CLAUDE_COST_SOURCE) == claude for source in sources)
+        and not (no_model and known)
+        and (cost["source"] == NO_MODEL_COST_SOURCE) == no_model
+        and (cost["status"] == "known_zero") == no_model
+        and _total_source_agrees(cost, sources),
+        "BASELINE_COST_SOURCE_MISMATCH",
+        "/export/aggregate_cost",
+    )
+    incomplete = cost["status"] == "unknown" or any(
+        usage["lower_bound"] or usage["status"] == COST_UNKNOWN for usage in usages
     )
     _require(
-        agrees and (cost["lower_bound"] or not incomplete),
-        "BASELINE_COST_SOURCE_MISMATCH",
+        cost["value"] == (None if cost["status"] == "unknown" else _sum_costs(known))
+        and (cost["lower_bound"] or not incomplete),
+        "BASELINE_COST_TOTAL_MISMATCH",
         "/export/aggregate_cost",
     )
 
@@ -725,7 +755,7 @@ def _validate_exchange(documents: BaselineDocuments) -> _ValidatedExchange:
     _require(counts == exported["counts"], "BASELINE_COUNTS_MISMATCH", "/export/counts")
     usages = [cast(dict[str, Any], row["usage"]) for row in documents.rows]
     cost = cast(dict[str, Any], exported["aggregate_cost"])
-    _cost_sources(cost, usages)
+    _cost_claims(cost, usages, source["runner"]["profile"])
     _schema_document(documents, cost, usages)
     return _ValidatedExchange(scope, ids, verifier, source, statuses, counts, usages, cost)
 
@@ -785,7 +815,7 @@ def project_baseline_result(documents: BaselineDocuments) -> dict[str, object]:
 
 def _cost_total(cost: dict[str, Any], usages: list[dict[str, Any]]) -> dict[str, object]:
     """Add the case costs only if each cost is known, complete and from the same source."""
-    known = [usage for usage in usages if usage["status"] in COST_KNOWN_STATUSES]
+    known = _known_costs(usages)
     sources = {usage["source"] for usage in known}
     statuses = {usage["status"] for usage in usages}
     applies = (
@@ -793,17 +823,12 @@ def _cost_total(cost: dict[str, Any], usages: list[dict[str, Any]]) -> dict[str,
         "not_stored_per_case" in statuses,
         cost["lower_bound"] or any(usage["lower_bound"] for usage in known),
         len(sources) > 1,
-        any(
-            usage["source"] == PI_COST_SOURCE
-            and usage["reported_cost"] == 0
-            and usage["total_tokens"] > 0
-            for usage in known
-        ),
+        any(usage["source"] == PI_COST_SOURCE and usage["reported_cost"] == 0 for usage in known),
     )
     reasons = list(compress(COST_TOTAL_REASONS, applies))
     if reasons:
         return {"status": "withheld", "value_usd": None, "source": None, "reasons": reasons}
-    total = sum(usage["reported_cost"] for usage in known)
+    total = _sum_costs(known)
     _nonnegative_number(total, "/rows/usage")
     return {"status": "available", "value_usd": total, "source": sources.pop(), "reasons": []}
 

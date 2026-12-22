@@ -355,7 +355,7 @@
               "COST_NOT_STORED_FOR_CASES",
               "COST_IS_A_LOWER_BOUND",
               "COST_SOURCES_DIFFER",
-              "ZERO_COST_WITH_TOKENS"
+              "PI_REPORTED_ZERO_COST"
             ]
           },
           "maxItems": 5,
