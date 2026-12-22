@@ -1580,26 +1580,31 @@ cat > "$work/runs.json" <<'JSON'
 {"schema": "statistics_cost_time_input.v1", "dependence": "independent",
  "cluster_unit": null, "pairing": "unpaired", "clock_scope": "start_to_endpoint",
  "currency": "USD", "confidence": 0.95, "fixed_sample": false,
- "sign_flip_invariance": false, "runs": [
+ "sign_flip_invariance": false, "additional_repeat_slots_excluded": 0, "runs": [
   {"run_id": "run-1", "case_id": "case-1", "arm": "candidate", "cluster_id": null,
    "clock_scope": "start_to_endpoint", "measurement_grade": true,
    "completion": {"state": "reached", "elapsed_ms": 1200},
    "acceptance": {"state": "failed_before_endpoint", "elapsed_ms": null},
-   "human_touches": 0, "tokens_total": 900, "cost_minor": 0},
+   "human_touches": 0, "tokens_total": 900, "cost_amount": 0.0042,
+   "run_elapsed_ms": 1500},
   {"run_id": "run-2", "case_id": "case-2", "arm": "candidate", "cluster_id": null,
    "clock_scope": "start_to_endpoint", "measurement_grade": true,
    "completion": {"state": "missing", "elapsed_ms": null},
    "acceptance": {"state": "missing", "elapsed_ms": null},
-   "human_touches": null, "tokens_total": null, "cost_minor": null}]}
+   "human_touches": null, "tokens_total": null, "cost_amount": null,
+   "run_elapsed_ms": null}]}
 JSON
 eosa statistics-cost --input "$work/runs.json" --json > "$work/cost.json"
 ```
 
 Use `0` for a recorded zero and `null` for a missing value. The summary keeps
-them apart: here `cost_minor` has `recorded: 1` and `median: 0` for two planned
+them apart: here `human_touches` has `recorded: 1` and `median: 0` for two planned
 runs. A failed run, a run that stopped being observed (`censored`), and a missing
-run also have separate counts. Elapsed times are in milliseconds and costs are in
-minor units of the declared currency. The state is `descriptive_only` because the
+run also have separate counts. Elapsed times are in milliseconds. `cost_amount` is
+a decimal amount in the declared currency, so write 0.42 cents as `0.0042` with
+`USD`. `run_elapsed_ms` is the time until the run finished or stopped. Give only
+repeat 0 of each case, also when it failed, and count the other repeat slots in
+`additional_repeat_slots_excluded`. The state is `descriptive_only` because the
 input does not assert a fixed sample. See
 [cost and time statistics](docs/contract/STATISTICS_COST_TIME_V1.md).
 

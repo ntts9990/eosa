@@ -247,6 +247,14 @@ def emit_text(output: str) -> int:
     return _emit_report(output, 0, as_json=False)
 
 
+def plain_report(report: dict[str, object]) -> str:
+    """Return the human view of a report that has no view of its own."""
+    return (
+        "Completed evidence computation; no approval or independent provenance.\n"
+        + json.dumps(report, ensure_ascii=True, sort_keys=True, indent=2)
+    )
+
+
 def run_cli(
     command: str,
     argv: list[str],
@@ -299,8 +307,7 @@ def run_cli(
             if args.json
             else human(report)
             if human is not None
-            else "Completed evidence computation; no approval or independent provenance.\n"
-            + json.dumps(report, ensure_ascii=True, sort_keys=True, indent=2)
+            else plain_report(report)
         )
         if output_line_size(output) > specification.max_bytes:
             raise output_limit_error()

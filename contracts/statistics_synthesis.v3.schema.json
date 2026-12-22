@@ -705,7 +705,7 @@
                       "const": "ms"
                     },
                     "cost_unit": {
-                      "const": "minor_currency_unit"
+                      "const": "currency_unit"
                     }
                   }
                 },
@@ -718,7 +718,8 @@
                     "unavailable_slots",
                     "measurement_grade_runs",
                     "planned_runs",
-                    "clusters"
+                    "clusters",
+                    "additional_repeat_slots_excluded"
                   ],
                   "properties": {
                     "planned_cases": {
@@ -757,6 +758,11 @@
                           "maximum": 20000
                         }
                       ]
+                    },
+                    "additional_repeat_slots_excluded": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
                     }
                   }
                 },
@@ -1034,6 +1040,46 @@
         }
       }
     },
+    "amount_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "recorded",
+        "median",
+        "max"
+      ],
+      "properties": {
+        "recorded": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20000
+        },
+        "median": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000000000000
+            }
+          ]
+        },
+        "max": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000000000000
+            }
+          ]
+        }
+      }
+    },
     "endpoint_summary": {
       "type": "object",
       "additionalProperties": false,
@@ -1149,7 +1195,8 @@
         "human_touches",
         "human_touches_median_interval",
         "tokens_total",
-        "cost_minor"
+        "cost_amount",
+        "run_elapsed_ms"
       ],
       "properties": {
         "planned_runs": {
@@ -1201,7 +1248,10 @@
         "tokens_total": {
           "$ref": "#/$defs/quantity_summary"
         },
-        "cost_minor": {
+        "cost_amount": {
+          "$ref": "#/$defs/amount_summary"
+        },
+        "run_elapsed_ms": {
           "$ref": "#/$defs/quantity_summary"
         }
       }

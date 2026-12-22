@@ -2229,16 +2229,18 @@ def _statistics_measurement_pilot(cli: Path, work: Path) -> None:
         "clock_scope": clock, "measurement_grade": True,
         "completion": {"state": "reached", "elapsed_ms": 1200},
         "acceptance": {"state": "failed_before_endpoint", "elapsed_ms": None},
-        "human_touches": 0, "tokens_total": 900, "cost_minor": 0,
+        "human_touches": 0, "tokens_total": 900, "cost_amount": 0.1, "run_elapsed_ms": 1500,
     }
     absent = run | {"run_id": "run-2", "case_id": "case-2", "completion": missing,
                     "acceptance": missing, "human_touches": None, "tokens_total": None,
-                    "cost_minor": None}
+                    "cost_amount": None, "run_elapsed_ms": None}
+    second = run | {"run_id": "run-3", "case_id": "case-3", "human_touches": None,
+                    "cost_amount": 0.2}
     runs: dict[str, object] = {
         "schema": "statistics_cost_time_input.v1", "dependence": "independent",
         "cluster_unit": None, "pairing": "unpaired", "clock_scope": clock, "currency": "USD",
         "confidence": 0.95, "fixed_sample": False, "sign_flip_invariance": False,
-        "runs": [run, absent],
+        "additional_repeat_slots_excluded": 2, "runs": [run, absent, second],
     }
     cost = _cli_json(
         cli, ["statistics-cost", "--input", saved("cost-runs.json", runs)], work / "cost.json", work
@@ -2246,9 +2248,13 @@ def _statistics_measurement_pilot(cli: Path, work: Path) -> None:
     arm = cast(dict[str, Any], cost["arms"])["candidate"]
     wheel.require(
         arm["planned_runs"] == len(cast(list[object], runs["runs"]))
-        and arm["cost_minor"] == {"recorded": 1, "median": 0, "max": 0}
+        and arm["human_touches"] == {"recorded": 1, "median": 0, "max": 0}
+        and arm["cost_amount"] == {"recorded": 2, "median": 0.15, "max": 0.2}
+        and arm["run_elapsed_ms"] == {"recorded": 2, "median": 1500, "max": 1500}
+        and cast(dict[str, Any], cost["counts"])["additional_repeat_slots_excluded"]
+        == runs["additional_repeat_slots_excluded"]
         and arm["endpoints"]["acceptance"]["counts"]
-        == {"reached": 0, "censored": 0, "failed_before_endpoint": 1, "missing": 1},
+        == {"reached": 0, "censored": 0, "failed_before_endpoint": 2, "missing": 1},
         "installed cost summary merged zero, failed, and missing values",
     )
     mixed = runs | {"runs": [run, absent | {"clock_scope": "another_clock"}]}

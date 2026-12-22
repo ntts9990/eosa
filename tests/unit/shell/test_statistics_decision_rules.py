@@ -359,7 +359,7 @@ def test_a_cost_finding_needs_an_interval_at_the_decision_level(
     inventory["confidence"] = confidence
     for run, elapsed in zip(inventory["runs"], times, strict=True):
         reached = {"state": "reached", "elapsed_ms": elapsed}
-        run.update(completion=reached, acceptance=reached)
+        run.update(completion=reached, acceptance=reached, run_elapsed_ms=elapsed)
     report, _ = _cost_report(bench, inventory, None)
     assert _outcome(report) == (REVIEW, finding, codes)
 

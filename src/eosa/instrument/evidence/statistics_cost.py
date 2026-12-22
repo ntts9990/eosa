@@ -6,13 +6,20 @@ import re
 from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from decimal import Decimal
 from fractions import Fraction
 from itertools import groupby
 from statistics import median
+from types import NoneType
 from typing import Final, cast
 
 from eosa.instrument.evidence._resampling import sign_flip_extremes
-from eosa.instrument.evidence.common_paired import EXACT_MAX_CASES, MAX_CASES, MIN_MEASURED_CASES
+from eosa.instrument.evidence.common_paired import (
+    EXACT_MAX_CASES,
+    MAX_CASES,
+    MAX_SAFE_INTEGER,
+    MIN_MEASURED_CASES,
+)
 from eosa.instrument.evidence.statistics_case_groups import CLUSTER_UNITS
 
 INPUT_SCHEMA: Final = "statistics_cost_time_input.v1"
@@ -54,7 +61,8 @@ class Run:
     acceptance: Endpoint
     human_touches: int | None
     tokens_total: int | None
-    cost_minor: int | None
+    cost_amount: int | float | None
+    run_elapsed_ms: int | None
 
     def endpoint(self, name: str) -> Endpoint:
         return self.completion if name == "completion" else self.acceptance
@@ -70,6 +78,7 @@ class CostTimeInput:
     confidence: float
     fixed_sample: bool
     sign_flip_invariance: bool
+    additional_repeat_slots_excluded: int
     runs: tuple[Run, ...]
 
     @property
@@ -103,10 +112,21 @@ def _optional_token(value: object) -> str | None:
     return None if value is None else _token(value)
 
 
-def _count(value: object) -> int | None:
-    if value is not None and (type(value) is not int or not 0 <= value <= LIMIT):
+def _quantity(value: object, kinds: tuple[type, ...], limit: int) -> object:
+    """Refuse another type, a negative number, NaN, and a number above the limit."""
+    if type(value) not in kinds or (
+        value is not None and not 0 <= cast(float, value) <= limit
+    ):
         raise CostTimeError("INVALID_COST_TIME_QUANTITY")
     return value
+
+
+def _count(value: object) -> int | None:
+    return cast(int | None, _quantity(value, (int, NoneType), LIMIT))
+
+
+def _amount(value: object) -> int | float | None:
+    return cast(int | float | None, _quantity(value, (int, float, NoneType), LIMIT))
 
 
 def _bool(value: object) -> bool:
@@ -124,14 +144,16 @@ def _endpoint(raw: object) -> Endpoint:
     return Endpoint(state, elapsed)
 
 
-def _check_endpoints(completion: Endpoint, acceptance: Endpoint) -> None:
+def _check_endpoints(
+    completion: Endpoint, acceptance: Endpoint, run_elapsed_ms: int | None
+) -> None:
+    """Acceptance can come after the end of the run. Completion cannot."""
     if completion.state != "reached":
         if completion != acceptance:
             raise CostTimeError("ENDPOINT_ORDER_INCONSISTENT")
-    elif (
-        acceptance.elapsed_ms is not None
-        and completion.elapsed_ms is not None
-        and acceptance.elapsed_ms < completion.elapsed_ms
+    elif completion.elapsed_ms is not None and any(
+        later is not None and later < completion.elapsed_ms
+        for later in (acceptance.elapsed_ms, run_elapsed_ms)
     ):
         raise CostTimeError("ENDPOINT_ORDER_INCONSISTENT")
 
@@ -140,13 +162,14 @@ def _run(raw: object, clock: str, currency: str | None) -> Run:
     row = _record(
         raw,
         "run_id case_id arm cluster_id clock_scope measurement_grade "
-        "completion acceptance human_touches tokens_total cost_minor",
+        "completion acceptance human_touches tokens_total cost_amount run_elapsed_ms",
     )
     if row["clock_scope"] != clock:
         raise CostTimeError("CLOCK_SCOPE_MIXED")
     completion, acceptance = _endpoint(row["completion"]), _endpoint(row["acceptance"])
-    _check_endpoints(completion, acceptance)
-    cost = _count(row["cost_minor"])
+    run_elapsed_ms = _count(row["run_elapsed_ms"])
+    _check_endpoints(completion, acceptance, run_elapsed_ms)
+    cost = _amount(row["cost_amount"])
     if cost is not None and currency is None:
         raise CostTimeError("COST_UNIT_REQUIRED")
     return Run(
@@ -160,6 +183,7 @@ def _run(raw: object, clock: str, currency: str | None) -> Run:
         _count(row["human_touches"]),
         _count(row["tokens_total"]),
         cost,
+        run_elapsed_ms,
     )
 
 
@@ -188,7 +212,7 @@ def parse_cost_time_input(raw: object) -> CostTimeInput:
     row = _record(
         raw,
         "schema dependence cluster_unit pairing clock_scope currency confidence "
-        "fixed_sample sign_flip_invariance runs",
+        "fixed_sample sign_flip_invariance additional_repeat_slots_excluded runs",
     )
     _choice(row["schema"], (INPUT_SCHEMA,))
     dependence = _choice(row["dependence"], ("independent", "clustered", "unknown"))
@@ -216,6 +240,7 @@ def parse_cost_time_input(raw: object) -> CostTimeInput:
         float(cast(float, confidence)),
         _bool(row["fixed_sample"]),
         _bool(row["sign_flip_invariance"]),
+        cast(int, _quantity(row["additional_repeat_slots_excluded"], (int,), MAX_SAFE_INTEGER)),
         tuple(_run(run, clock, currency) for run in cast(list[object], raw_runs)),
     )
     _check_population(data)
@@ -263,6 +288,25 @@ def _summary(values: Sequence[int]) -> dict[str, int | float | None]:
         "median": median(values) if values else None,
         "max": max(values) if values else None,
     }
+
+
+def _amount_summary(values: Sequence[int | float]) -> dict[str, int | float | None]:
+    """Take the median of the shortest decimal texts. The arithmetic on them is exact."""
+
+    def number(amount: Fraction) -> int | float:
+        return amount.numerator if amount.denominator == 1 else float(amount)
+
+    amounts = [Fraction(str(value)) for value in values]
+    return {
+        "recorded": len(amounts),
+        "median": number(median(amounts)) if amounts else None,
+        "max": number(max(amounts)) if amounts else None,
+    }
+
+
+def amount_text(value: float | str) -> str:
+    """Write a number or its JSON text without an exponent."""
+    return format(Decimal(str(value)), "f")
 
 
 def _paired_result(data: CostTimeInput, name: str) -> dict[str, object] | None:
@@ -353,7 +397,12 @@ def _arm_summary(
         "tokens_total": _summary(
             [run.tokens_total for run in runs if run.tokens_total is not None]
         ),
-        "cost_minor": _summary([run.cost_minor for run in runs if run.cost_minor is not None]),
+        "cost_amount": _amount_summary(
+            [run.cost_amount for run in runs if run.cost_amount is not None]
+        ),
+        "run_elapsed_ms": _summary(
+            [run.run_elapsed_ms for run in runs if run.run_elapsed_ms is not None]
+        ),
     }
 
 
@@ -390,7 +439,7 @@ def summarize_cost_time(
             "clock_scope": data.clock_scope,
             "elapsed_unit": "ms",
             "currency": data.currency,
-            "cost_unit": "minor_currency_unit",
+            "cost_unit": "currency_unit",
             "confidence": data.confidence,
             "fixed_sample": data.fixed_sample,
             "sign_flip_invariance": data.sign_flip_invariance,
@@ -402,6 +451,7 @@ def summarize_cost_time(
             "measurement_grade_runs": graded,
             "planned_runs": len(data.runs),
             "clusters": len({run.cluster_id for run in data.runs}) if data.cluster_unit else None,
+            "additional_repeat_slots_excluded": data.additional_repeat_slots_excluded,
         },
         "arms": {
             arm: _arm_summary(runs, data, exact_interval) for arm, runs in by_arm.items() if runs

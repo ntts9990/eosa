@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from pathlib import Path
 from typing import Any, cast
 
@@ -40,6 +41,7 @@ def cost_inventory(n: int = 6, *, paired: bool = False) -> dict[str, Any]:
         "confidence": 0.95,
         "fixed_sample": True,
         "sign_flip_invariance": paired,
+        "additional_repeat_slots_excluded": 0,
         "runs": [
             {
                 "run_id": f"{arm}-{i}",
@@ -52,7 +54,8 @@ def cost_inventory(n: int = 6, *, paired: bool = False) -> dict[str, Any]:
                 "acceptance": _endpoint("reached", 20 if arm == "baseline" else 30),
                 "human_touches": 0,
                 "tokens_total": None,
-                "cost_minor": 5,
+                "cost_amount": 5,
+                "run_elapsed_ms": 25,
             }
             for i in range(n)
             for arm in arms
@@ -207,6 +210,7 @@ def test_grouping_and_grade_keep_iid_intervals_and_p_values_unavailable(
     [
         ({"clock_scope": "another_start"}, "CLOCK_SCOPE_MIXED"),
         ({"acceptance": _endpoint("reached", 19)}, "ENDPOINT_ORDER_INCONSISTENT"),
+        ({"run_elapsed_ms": 19}, "ENDPOINT_ORDER_INCONSISTENT"),
         ({"run_id": "candidate-1"}, "DUPLICATE_RUN_ID"),
         ({"cluster_id": "undeclared"}, "CLUSTER_ASSIGNMENT_INCONSISTENT"),
     ],
@@ -351,3 +355,108 @@ def test_report_does_not_relabel_another_clock_scope(
         ledger_file, capsys, render_options=("--local", "--labels", labels)
     )
     assert "(queue entry to endpoint)" in local
+
+
+def _with_amounts(amounts: list[object], currency: str | None = "USD") -> dict[str, Any]:
+    data = cost_inventory(len(amounts))
+    data["currency"] = currency
+    for row, amount in zip(data["runs"], amounts, strict=True):
+        row["cost_amount"] = amount
+    return data
+
+
+@pytest.mark.parametrize(
+    "amounts, median, shown",
+    [
+        ([0.0042] * 6, 0.0042, "0.0042 for 6/6"),
+        ([0.1, 0.2, None, None, None, None], 0.15, "0.15 for 2/6"),
+        ([0.000042] * 6, 0.000042, "0.000042 for 6/6"),
+        ([1e-7] * 6, 1e-7, "0.0000001 for 6/6"),
+        ([4, 4.0, 4, 4, 4, 4], 4, "4 for 6/6"),
+        ([1000000000000] * 6, 10**12, "1000000000000 for 6/6"),
+        ([0] * 6, 0, "0 for 6/6"),
+        ([None] * 6, None, "not measured for 0/6"),
+    ],
+)
+def test_cost_amount_is_readable_from_the_input_to_the_report(
+    amounts: list[object],
+    median: float | None,
+    shown: str,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    data = _with_amounts(amounts)
+    data["additional_repeat_slots_excluded"] = 12
+    source = _write(tmp_path / "in.json", data)
+    result = _run("statistics-cost", ["--input", source], capsys)
+    assert result["design"]["cost_unit"] == "currency_unit"
+    assert result["counts"]["additional_repeat_slots_excluded"] == data[
+        "additional_repeat_slots_excluded"
+    ]
+    assert result["arms"]["candidate"]["cost_amount"]["median"] == median
+    assert main(["statistics-cost", "--input", source]) == 0
+    text = capsys.readouterr().out
+    assert f'"median": {"null" if median is None else shown.split()[0]}' in text
+    assert re.search(r"[0-9]e[-+]?[0-9]", text.split('"source"')[0]) is None
+    assert json.loads(text.split("\n", 1)[1]) == result
+
+    ledger = _run("statistics-ledger", [
+        "--declaration", _write(tmp_path / "declaration.json", cost_declaration()),
+        "--result", _write(tmp_path / "result.json", result),
+    ], capsys)
+    synthesis, report = report_from_ledger(_write(tmp_path / "ledger.json", ledger), capsys)
+    values = synthesis["methods"][0]["values"]
+    assert values["arms"]["candidate"]["cost_amount"]["median"] == median
+    assert f"candidate median cost in USD: {shown} planned runs." in report
+    assert "candidate median run time in ms: 25 for 6/6 planned runs." in report
+    assert "Additional repeat slots excluded from the primary result: 12." in report
+    assert "minor" not in report
+
+
+def test_report_claims_no_currency_when_none_is_declared(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    data = _with_amounts([None] * 6, currency=None)
+    result = _run("statistics-cost", ["--input", _write(tmp_path / "in.json", data)], capsys)
+    ledger = _run("statistics-ledger", [
+        "--declaration", _write(tmp_path / "declaration.json", cost_declaration()),
+        "--result", _write(tmp_path / "result.json", result),
+    ], capsys)
+    _, report = report_from_ledger(_write(tmp_path / "ledger.json", ledger), capsys)
+    assert "candidate median cost (no declared currency): not measured for 0/6" in report
+
+
+@pytest.mark.parametrize(
+    "amount", ["-0.0042", "-1", "true", '"0.0042"', "NaN", "Infinity", "1e999", "1000000000000.5"]
+)
+def test_cli_refuses_a_value_that_is_not_an_amount(
+    amount: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "in.json"
+    text = json.dumps(cost_inventory())
+    path.write_text(text.replace('"cost_amount": 5', f'"cost_amount": {amount}', 1))
+    assert main(["statistics-cost", "--input", str(path), "--json"]) == ERROR_EXIT
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert json.loads(captured.err)["code"] == "INVALID_INPUT"
+
+
+@pytest.mark.parametrize("amount", ["-0", "-0.0", "0", "0.0"])
+def test_negative_zero_is_a_recorded_zero(
+    amount: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "in.json"
+    text = json.dumps(cost_inventory(1))
+    path.write_text(text.replace('"cost_amount": 5', f'"cost_amount": {amount}'))
+    assert main(["statistics-cost", "--input", str(path), "--json"]) == 0
+    assert '"cost_amount":{"max":0,"median":0,"recorded":1}' in capsys.readouterr().out
+
+
+def test_old_cost_field_is_refused_by_the_contract(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    data = cost_inventory(1)
+    data["runs"][0]["cost_minor"] = data["runs"][0].pop("cost_amount")
+    path = _write(tmp_path / "in.json", data)
+    assert main(["statistics-cost", "--input", path, "--json"]) == ERROR_EXIT
+    assert json.loads(capsys.readouterr().err)["reason"] == "SCHEMA_VALIDATION_FAILED"

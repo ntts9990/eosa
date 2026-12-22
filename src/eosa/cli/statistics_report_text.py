@@ -16,7 +16,7 @@ from eosa.cli.statistics_summary import (
     decision_interval,
     violation_definition,
 )
-from eosa.instrument.evidence.statistics_cost import ARMS, ENDPOINTS
+from eosa.instrument.evidence.statistics_cost import ARMS, ENDPOINTS, amount_text
 from eosa.instrument.evidence.statistics_cost import RULE as COST_RULE
 from eosa.instrument.evidence.statistics_report_binding import (
     Artifact,
@@ -91,6 +91,10 @@ REFUSAL_TEXT = {
 
 def _number(value: object) -> str:
     return "not measured" if type(value) not in (int, float) else str(value)
+
+
+def _amount(value: object) -> str:
+    return "not measured" if type(value) not in (int, float) else amount_text(cast(float, value))
 
 
 def _rate(value: object) -> str:
@@ -309,9 +313,9 @@ def _pair_not_given(synthesis: Document, pair: Artifact | None) -> list[str]:
 
 
 def _primary_slots(ledger: Document) -> list[str]:
-    """Show the slot counts that the recorded paired results store for the primary result."""
+    """Show the slot counts that the recorded results store for the primary result."""
     stored: dict[str, object] = {}
-    for rule in (*PAIR_METHODS, BOUNDS_RULE):
+    for rule in (*PAIR_METHODS, BOUNDS_RULE, COST_RULE):
         result = _method_result(ledger, rule)
         stored = {**object_at(object_at(result.get("result", result)).get("counts", {})), **stored}
     wording = {
@@ -365,7 +369,8 @@ def _cost(ledger: Document, labels: Mapping[str, str]) -> list[str]:
         return []
     out: list[str] = []
     origin = "start"
-    scope = object_at(result["design"])["clock_scope"]
+    design = object_at(result["design"])
+    scope, currency = design["clock_scope"], design["currency"]
     if scope != START_CLOCK:
         # The scope name is operator text, so shared output identifies it by digest.
         origin = "recorded clock"
@@ -385,14 +390,18 @@ def _cost(ledger: Document, labels: Mapping[str, str]) -> list[str]:
                 f"{_number(block['planned_runs'])} planned runs."
             )
         units = {
+            "run_elapsed_ms": "run time in ms",
             "tokens_total": "total tokens",
-            "cost_minor": "cost in minor currency units",
+            "cost_amount": "cost (no declared currency)"
+            if currency is None
+            else f"cost in {currency}",
             "human_touches": "human touches",
         }
         for key, unit in units.items():
             observed = object_at(block[key])
+            shown = (_amount if key == "cost_amount" else _number)(observed["median"])
             out.append(
-                f"{arm} median {unit}: {_number(observed['median'])} for "
+                f"{arm} median {unit}: {shown} for "
                 f"{_number(observed['recorded'])}/{_number(block['planned_runs'])} planned runs."
             )
         out.append(f"{arm} respondent identity: {NOT_MEASURED}")

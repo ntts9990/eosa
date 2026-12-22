@@ -19,8 +19,56 @@ Each run reports separate `completion` and `acceptance` endpoints on the same
 clock. A completed run can fail acceptance. Acceptance requires completion
 and its time or observation bound cannot precede completion. A shared
 `clock_scope` identifies the timing convention across the entire input.
-Human touches, total tokens, and cost in minor units of the declared currency
-each use null for missing and zero for a recorded zero.
+Human touches, total tokens, `cost_amount`, and `run_elapsed_ms` each use null
+for missing and zero for a recorded zero.
+
+## Cost amount
+
+`cost_amount` is a decimal amount in the declared `currency`, as a JSON number.
+With `currency: "USD"`, `0.0042` is 0.42 cents and `4` is four dollars. Do not
+convert the amount to cents. An amount needs a declared currency.
+
+- A negative amount, a string, a Boolean, NaN, and an infinite number are refused.
+- An amount above 1,000,000,000,000 is refused. It is not cut to the limit.
+- Negative zero (`-0` or `-0.0`) is equal to zero, so it is a recorded zero. The
+  result shows `0`.
+
+The result has the same name, `cost_amount`, with the count of recorded amounts,
+the median, and the maximum. `design.cost_unit` is `currency_unit`: the amounts
+are in the declared currency. The method takes the shortest decimal text of each
+number and calculates the median from these texts without a rounding error. Thus
+the median of `0.1` and `0.2` is `0.15`. The result is a JSON number, so a median
+with more digits than a double can hold is rounded to the nearest double.
+
+The report and the text output of the command show amounts without an exponent,
+for example `0.0000001`. The `--json` output uses the canonical JSON number form.
+That form has no exponent for amounts from 0.000001, and `1e-7` for the example.
+
+## Time that the run used
+
+`run_elapsed_ms` is the time on the declared clock from the start until the run
+finished or stopped. It is null if this time is unknown. The result gives only the
+count, the median, and the maximum. The reach fractions, the endpoint medians and
+intervals, the Kaplan–Meier median, the sign flip, and the policy caps do not use
+it. It does not replace an endpoint time: a finished run without a completion time
+stays `missing`.
+
+A run cannot reach completion after it ended. If the time of a reached completion
+is later than `run_elapsed_ms`, the input is refused with
+`ENDPOINT_ORDER_INCONSISTENT`. Acceptance can come after the end of the run, so its
+time is not compared. The bound of a censored completion is not compared.
+
+## Repeats
+
+The input has one baseline and one candidate run at most for each case. This run is
+repeat 0. Only repeat 0 is used, also when repeat 0 failed or has no record. No
+other repeat replaces it. `additional_repeat_slots_excluded` is the number of the
+other repeat slots that the input leaves out, as in
+`goppi_eosa.paired_binary_common_input.v1`. It is a required integer from 0 to
+9007199254740991; give 0 if there are no other repeats. The result repeats this
+declared number in `counts`. It changes no other value.
+
+## Method
 
 The method reports per-arm state counts, observed reach fractions, and
 possible reach fractions that leave censored and missing endpoints unresolved.
