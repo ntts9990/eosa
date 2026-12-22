@@ -1,11 +1,11 @@
 {
   "candidate_verification": {
-    "goppi_version": "0.0.5",
-    "package_json_sha256": "36dd4d1470679bee2d050c67d5b61147f2d553b8bab54c7c2d8e71138c4e831c",
+    "goppi_version": "0.0.6",
+    "package_json_sha256": "4a0ab54cf6b8de0595d3cb924bd68baac0fd7f067a2c46b33d8ac754bba62359",
     "schema": "eosa.goppi_candidate_verification.v1",
-    "source_commit": "5ce238831f7bce36babcd842f6a0ce876c3b71c4",
+    "source_commit": "410e374dceae4fb501f1e532e5a31faa1af42b20",
     "status": "match",
-    "tarball_sha256": "4d578d138445ebc0e6cd358e0fc3eaba1f9a27d8b5f23ce4ade1818098111513"
+    "tarball_sha256": "52f9ac215a3d97cbaf3aa1ff5d4132af977eedcc772da36df58dbd7dfe6816a2"
   },
   "goppi_tarball_sha256": "b997b717893b83832f2a8f35ad05d28c7dd521e9759747edc1625f321dd2ddad",
   "members": {
@@ -175,9 +175,9 @@
     "source_status": "local_candidate"
   },
   "release": {
-    "goppi_version": "0.0.5",
-    "source_commit": "5ce238831f7bce36babcd842f6a0ce876c3b71c4",
-    "tarball_sha256": "4d578d138445ebc0e6cd358e0fc3eaba1f9a27d8b5f23ce4ade1818098111513"
+    "goppi_version": "0.0.6",
+    "source_commit": "410e374dceae4fb501f1e532e5a31faa1af42b20",
+    "tarball_sha256": "52f9ac215a3d97cbaf3aa1ff5d4132af977eedcc772da36df58dbd7dfe6816a2"
   },
   "release_history": {
     "0.0.3": {
@@ -189,6 +189,11 @@
       "goppi_version": "0.0.4",
       "source_commit": "87f2b17d51e3e616e92ea1c881d1268786e99f06",
       "tarball_sha256": "b997b717893b83832f2a8f35ad05d28c7dd521e9759747edc1625f321dd2ddad"
+    },
+    "0.0.5": {
+      "goppi_version": "0.0.5",
+      "source_commit": "5ce238831f7bce36babcd842f6a0ce876c3b71c4",
+      "tarball_sha256": "4d578d138445ebc0e6cd358e0fc3eaba1f9a27d8b5f23ce4ade1818098111513"
     }
   },
   "schema": "eosa.goppi_execution_v2_fixture_pins.v1"
