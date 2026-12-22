@@ -421,7 +421,7 @@ def test_v4_schema_binds_runner_and_split_declaration_conditions(mutation: str) 
 @pytest.mark.parametrize(
     "origin", ["csprng_generated", "synthetic_fixture_fixed", "human_supplied"]
 )
-def test_v4_schema_marks_each_salt_that_goppi_did_not_generate_as_guessable(
+def test_v4_schema_binds_the_salt_limitation_and_keeps_stored_results_valid(
     origin: str, guessable: bool, outcome_actions: bool
 ) -> None:
     analyze = analyze_goppi_trajectory_actions_v2 if outcome_actions else analyze_goppi_trajectory
@@ -446,12 +446,10 @@ def test_v4_schema_marks_each_salt_that_goppi_did_not_generate_as_guessable(
     report["producer_declarations"]["split"].update(
         salt_origin=origin, limitations=["split_salt_guessable"] if guessable else []
     )
-    validator = cast(Validator, packaged_validator(report["schema"]))
-    if guessable == (origin == "csprng_generated"):
-        with pytest.raises(ValidationError):
-            validator.validate(report)
-    else:
-        validator.validate(report)
+    # A report that eosa 0.0.3 to 0.0.5 saved can hold human_supplied without the limitation.
+    valid = origin == "human_supplied" or guessable == (origin != "csprng_generated")
+    validator = packaged_validator(report["schema"])
+    assert validator.is_valid(report) is valid  # pyright: ignore[reportUnknownMemberType]
 
 
 def _not_sent_report() -> dict[str, Any]:

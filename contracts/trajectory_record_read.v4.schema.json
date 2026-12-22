@@ -5243,6 +5243,24 @@
               "if": {
                 "properties": {
                   "salt_origin": {
+                    "const": "synthetic_fixture_fixed"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "limitations": {
+                    "const": [
+                      "split_salt_guessable"
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "salt_origin": {
                     "const": "csprng_generated"
                   }
                 }
@@ -5251,15 +5269,6 @@
                 "properties": {
                   "limitations": {
                     "const": []
-                  }
-                }
-              },
-              "else": {
-                "properties": {
-                  "limitations": {
-                    "const": [
-                      "split_salt_guessable"
-                    ]
                   }
                 }
               }

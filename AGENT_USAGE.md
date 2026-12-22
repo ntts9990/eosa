@@ -2029,7 +2029,9 @@ strings the producer declared (for example neutral synthetic names such as
 `deterministic_node_conformance`) with no specific LLM provider or model
 requirement. `producer_declarations.split` records where the split salt came from.
 Its `limitations` contain `split_salt_guessable` for each salt that Goppi did not
-generate (`synthetic_fixture_fixed` and `human_supplied`). `not_measured` build identity, `indeterminate` stage classification,
+generate (`synthetic_fixture_fixed` and `human_supplied`). A person who
+has the export can try to guess such a salt and so find the split of a case ID.
+`not_measured` build identity, `indeterminate` stage classification,
 and `not_run` stage state remain separate. For installation-pair acceptance, eosa
 independently recomputes Goppi's directory digest from the pinned tarball and
 installed tree, excluding only each package's top-level `node_modules`; it

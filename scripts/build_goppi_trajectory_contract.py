@@ -525,18 +525,16 @@ def _add_v4_producer_declarations(definitions: dict[str, JSON], digest: JSON) ->
         },
     ]
     split = declarations["properties"]["split"]
+    # human_supplied stays valid without the limitation: eosa 0.0.3 to 0.0.5 could store it.
     split["allOf"] = [
         {
-            "if": {
-                "properties": {"salt_origin": const("csprng_generated")}
-            },
-            "then": {"properties": {"limitations": const([])}},
-            "else": {
-                "properties": {
-                    "limitations": const(["split_salt_guessable"])
-                }
-            },
+            "if": {"properties": {"salt_origin": const(origin)}},
+            "then": {"properties": {"limitations": const(limitations)}},
         }
+        for origin, limitations in (
+            ("synthetic_fixture_fixed", ["split_salt_guessable"]),
+            ("csprng_generated", []),
+        )
     ]
     definitions["producer_declarations"] = declarations
 
