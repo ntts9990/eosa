@@ -9,12 +9,16 @@ from typing import cast
 from eosa._json import DecodeError, decode_json
 from eosa.cli.evidence import EvidenceError
 from eosa.cli.local_json import read_source, validate
+from eosa.instrument.evidence.paired_binary import OUTPUT_MAX_BYTES
+from eosa.instrument.evidence.statistics_report_binding import Artifact
 from eosa.instrument.evidence.statistics_selection import (
-    INPUT_SCHEMA as DECLARATION_SCHEMA,
-)
-from eosa.instrument.evidence.statistics_selection import (
+    COST_INPUT_SCHEMA,
+    INPUT_SCHEMA_V2,
     SelectionInputError,
     result_value_keys_present,
+)
+from eosa.instrument.evidence.statistics_selection import (
+    INPUT_SCHEMA as DECLARATION_SCHEMA,
 )
 from eosa.instrument.ingest.schema import packaged_validator
 
@@ -56,6 +60,17 @@ def validated_file(
     return document, identity
 
 
+def read_report_pair(path: Path | None) -> Artifact | None:
+    """Read optional paired accounting and bind the selected file bytes."""
+    if path is None:
+        return None
+    document, identity = validated_file(
+        path, schema="paired_binary_evidence.v1", location="/pair_binary",
+        maximum=OUTPUT_MAX_BYTES,
+    )
+    return Artifact(document, identity)
+
+
 def read_declaration(path: Path, *, location: str = "/input") -> tuple[dict[str, object], str]:
     """Refuse result values first, then apply the closed declaration schema."""
     document, identity = decoded_object(path, location=location, maximum=DECLARATION_MAX_BYTES)
@@ -64,7 +79,12 @@ def read_declaration(path: Path, *, location: str = "/input") -> tuple[dict[str,
             raise common_input_error("RESULT_VALUES_NOT_ALLOWED", location)
     except SelectionInputError as exc:
         raise common_input_error(exc.code, location, code="INPUT_LIMIT_EXCEEDED") from exc
+    delivered = document.get("schema")
+    schema = (
+        cast(str, delivered) if delivered in (COST_INPUT_SCHEMA, INPUT_SCHEMA_V2)
+        else DECLARATION_SCHEMA
+    )
     validate(
-        packaged_validator(DECLARATION_SCHEMA), document, EvidenceError, "INVALID_INPUT", location
+        packaged_validator(schema), document, EvidenceError, "INVALID_INPUT", location
     )
     return document, identity

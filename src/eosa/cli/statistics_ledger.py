@@ -8,7 +8,13 @@ from typing import cast
 
 from eosa.cli.evidence import EvidenceError, OutputSchemas, ReportOutput, run_cli, usage_error
 from eosa.cli.local_json import validate
-from eosa.cli.statistics_input import common_input_error, decoded_object, read_declaration
+from eosa.cli.project_checklist import read_checklist
+from eosa.cli.statistics_input import (
+    common_input_error,
+    decoded_object,
+    read_declaration,
+    read_report_pair,
+)
 from eosa.cli.statistics_summary import configure_output, render_ledger
 from eosa.instrument.evidence.case_repeat_reliability import (
     INPUT_SCHEMA as CASE_REPEAT_INPUT_SCHEMA,
@@ -20,20 +26,37 @@ from eosa.instrument.evidence.case_repeat_reliability import (
     CaseRepeatInputError,
     evaluate_case_repeat,
 )
+from eosa.instrument.evidence.checklist_table import ChecklistError, checklist_binding
+from eosa.instrument.evidence.statistics_report_binding import (
+    Artifact,
+    bind_report,
+    explain_primary_refusals,
+    primary_index,
+)
 from eosa.instrument.evidence.statistics_selection import (
+    COST_INPUT_SCHEMA,
+    COST_SELECTION_SCHEMA,
     INPUT_SCHEMA,
+    INPUT_SCHEMA_V2,
     SelectionInputError,
     parse_declaration,
 )
 from eosa.instrument.evidence.statistics_selection import (
     RESULT_SCHEMA as SELECTION_SCHEMA,
 )
+from eosa.instrument.evidence.statistics_selection import RESULT_SCHEMA_V2 as SELECTION_SCHEMA_V2
 from eosa.instrument.evidence.statistics_synthesis import (
+    CHECKLIST_LEDGER_SCHEMA,
+    COST_LEDGER_SCHEMA,
+    COST_POLICY_SCHEMA,
+    COST_SYNTHESIS_SCHEMA,
+    DESIGN_LEDGER_SCHEMA,
     LEDGER_SCHEMA,
     MC_LEDGER_SCHEMA,
     POLICY_SCHEMA,
     RULE_BY_SCHEMA,
     SYNTHESIS_SCHEMA,
+    SYNTHESIS_SCHEMA_V2,
     StatisticsLedgerError,
     SuppliedResult,
     build_ledger,
@@ -42,6 +65,7 @@ from eosa.instrument.evidence.statistics_synthesis import (
     synthesize_choices,
 )
 from eosa.instrument.ingest.schema import packaged_validator
+from eosa.instrument.service.rare_violation import exact_upper_limit
 
 RESULT_MAX_BYTES = 1_048_576
 LEDGER_MAX_BYTES = 4_194_304
@@ -65,6 +89,15 @@ def configure(parser: argparse.ArgumentParser) -> None:
     source.add_argument("--case-repeat", type=Path, metavar="FILE")
     parser.add_argument("--result", type=Path, action="append", default=[], metavar="FILE")
     parser.add_argument("--policy", type=Path, metavar="FILE")
+    parser.add_argument("--checklist", type=Path, metavar="FILE", help=(
+        "Bind or recheck a paired checklist table with a versioned statistics ledger."
+    ))
+    parser.add_argument("--report-ready", action="store_true",
+                        help="Bind the synthesis and selected artifacts for render-report.")
+    parser.add_argument("--pair-binary", type=Path, metavar="FILE",
+                        help="Commit separate paired accounting with --report-ready.")
+    parser.add_argument("--explain-refusals", action="store_true",
+                        help="Include goal-local refusal details in the synthesis JSON.")
     configure_output(parser)
 
 
@@ -93,6 +126,16 @@ def _results(paths: list[Path]) -> list[SuppliedResult]:
     return results
 
 
+def _checklist(path: Path | None) -> dict[str, object] | None:
+    if path is None:
+        return None
+    document, identity = read_checklist(path, location="/checklist")
+    try:
+        return checklist_binding(document, identity)
+    except ChecklistError as exc:
+        raise common_input_error(str(exc), "/checklist") from exc
+
+
 def _assemble(args: argparse.Namespace) -> dict[str, object]:
     paths = cast(list[Path], args.result)
     if args.policy is not None or len(paths) > MAX_RESULTS:
@@ -103,25 +146,48 @@ def _assemble(args: argparse.Namespace) -> dict[str, object]:
     except SelectionInputError as exc:
         raise common_input_error(exc.code, "/input") from exc
     try:
-        return build_ledger(document, declaration, identity, _results(paths))
+        return build_ledger(
+            document, declaration, identity, _results(paths),
+            checklist=_checklist(cast(Path | None, args.checklist)),
+        )
     except StatisticsLedgerError as exc:
         raise _ledger_error(exc, "/result") from exc
 
 
-def _checked_ledger(path: Path, location: str) -> tuple[dict[str, object], str]:
+def checked_ledger(
+    path: Path, location: str, checklist: dict[str, object] | None,
+    *, require_checklist: bool = True,
+) -> tuple[dict[str, object], str]:
     ledger, identity = decoded_object(path, location=location, maximum=LEDGER_MAX_BYTES)
-    schema = MC_LEDGER_SCHEMA if ledger.get("schema") == MC_LEDGER_SCHEMA else LEDGER_SCHEMA
+    delivered_schema = ledger.get("schema")
+    known_schemas = (
+        DESIGN_LEDGER_SCHEMA, MC_LEDGER_SCHEMA, COST_LEDGER_SCHEMA, CHECKLIST_LEDGER_SCHEMA,
+    )
+    schema = cast(str, delivered_schema) if delivered_schema in known_schemas else LEDGER_SCHEMA
     validate(packaged_validator(schema), ledger, EvidenceError, "INVALID_INPUT", location)
+    if schema == CHECKLIST_LEDGER_SCHEMA and checklist is None and require_checklist:
+        raise common_input_error("CHECKLIST_REQUIRED_FOR_LEDGER_REPLAY", "/checklist")
+    if (require_checklist or checklist is not None) and (
+        checklist != ledger.get("checklist_binding")
+    ):
+        raise common_input_error(
+            "CHECKLIST_LEDGER_IDENTITY_MISMATCH", "/checklist", code="INPUT_BINDING_MISMATCH",
+        )
     declared = cast(dict[str, object], ledger["declaration"])
+    declaration_schema, selection_schema = {
+        COST_LEDGER_SCHEMA: (COST_INPUT_SCHEMA, COST_SELECTION_SCHEMA),
+        DESIGN_LEDGER_SCHEMA: (INPUT_SCHEMA_V2, SELECTION_SCHEMA_V2),
+        CHECKLIST_LEDGER_SCHEMA: (INPUT_SCHEMA_V2, SELECTION_SCHEMA_V2),
+    }.get(schema, (INPUT_SCHEMA, SELECTION_SCHEMA))
     validate(
-        packaged_validator(INPUT_SCHEMA),
+        packaged_validator(declaration_schema),
         declared["document"],
         EvidenceError,
         "INVALID_INPUT",
         location,
     )
     validate(
-        packaged_validator(SELECTION_SCHEMA),
+        packaged_validator(selection_schema),
         ledger["selection"],
         EvidenceError,
         "INVALID_INPUT",
@@ -151,8 +217,9 @@ def _synthesis(args: argparse.Namespace) -> dict[str, object]:
     paths = cast(list[Path], args.ledger)
     if cast(list[Path], args.result) or len(paths) > MAX_LEDGERS:
         raise usage_error()
+    checklist = _checklist(cast(Path | None, args.checklist))
     ledgers = [
-        _checked_ledger(path, "/ledger" if len(paths) == 1 else f"/ledger/{index}")
+        checked_ledger(path, "/ledger" if len(paths) == 1 else f"/ledger/{index}", checklist)
         for index, path in enumerate(paths)
     ]
     policy = None
@@ -160,21 +227,30 @@ def _synthesis(args: argparse.Namespace) -> dict[str, object]:
         document, policy_sha = decoded_object(
             cast(Path, args.policy), location="/policy", maximum=POLICY_MAX_BYTES
         )
-        validate(
-            packaged_validator(POLICY_SCHEMA), document, EvidenceError, "INVALID_INPUT", "/policy"
+        schema = (
+            COST_POLICY_SCHEMA if document.get("schema") == COST_POLICY_SCHEMA else POLICY_SCHEMA
         )
+        validate(packaged_validator(schema), document, EvidenceError, "INVALID_INPUT", "/policy")
         try:
             policy = parse_policy(document, policy_sha)
         except StatisticsLedgerError as exc:
             raise _ledger_error(exc, "/policy") from exc
     try:
-        return synthesize_choices(ledgers, policy)
+        result = synthesize_choices(ledgers, policy, exact_upper_limit)
+        artifacts = [Artifact(*item) for item in ledgers]
+        if args.explain_refusals or args.report_ready:
+            primary = artifacts[primary_index(result, artifacts)]
+            result["refusal_details"] = explain_primary_refusals(primary.document)
+        if not args.report_ready:
+            return result
+        pair = read_report_pair(cast(Path | None, args.pair_binary))
+        return bind_report(result, artifacts, pair)
     except StatisticsLedgerError as exc:
         raise _ledger_error(exc, "/ledger") from exc
 
 
 def _case_repeat(args: argparse.Namespace) -> dict[str, object]:
-    if cast(list[Path], args.result) or args.policy is not None:
+    if cast(list[Path], args.result) or args.policy is not None or args.checklist is not None:
         raise usage_error()
     document, identity = decoded_object(
         cast(Path, args.case_repeat), location="/input", maximum=CASE_REPEAT_MAX_BYTES
@@ -194,6 +270,10 @@ def _case_repeat(args: argparse.Namespace) -> dict[str, object]:
 
 
 def produce(args: argparse.Namespace) -> dict[str, object]:
+    if ((args.report_ready or args.explain_refusals or args.pair_binary is not None)
+         and args.ledger is None
+            or args.pair_binary is not None and not args.report_ready):
+        raise usage_error()
     if args.declaration is not None:
         return _assemble(args)
     if args.case_repeat is not None:
@@ -203,10 +283,13 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
 
 def _output_schema(args: argparse.Namespace) -> OutputSchemas:
     if args.declaration is not None:
-        return LEDGER_SCHEMA, MC_LEDGER_SCHEMA
+        return (
+            LEDGER_SCHEMA, MC_LEDGER_SCHEMA, DESIGN_LEDGER_SCHEMA, COST_LEDGER_SCHEMA,
+            CHECKLIST_LEDGER_SCHEMA,
+        )
     if args.case_repeat is not None:
         return CASE_REPEAT_RESULT_SCHEMA
-    return SYNTHESIS_SCHEMA
+    return (SYNTHESIS_SCHEMA, SYNTHESIS_SCHEMA_V2, COST_SYNTHESIS_SCHEMA)
 
 
 def main(argv: list[str]) -> int:

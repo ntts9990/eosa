@@ -31,3 +31,9 @@ def exact_upper_limit(events: int, trials: int, *, confidence: float) -> float:
         .proportion_ci(confidence_level=confidence, method="exact")
         .high
     )
+
+
+def exact_interval(events: int, trials: int, confidence: float) -> dict[str, float]:
+    """Return the two-sided Clopper-Pearson interval for a resolved binomial sample."""
+    interval = binomtest(events, trials).proportion_ci(confidence_level=confidence, method="exact")
+    return {"low": float(interval.low), "high": float(interval.high)}

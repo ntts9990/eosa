@@ -33,9 +33,11 @@ The `--policy` option is optional. Without a policy, no harm criterion exists, a
 `--result` and `--policy` belong to different modes. eosa refuses `--result` with `--ledger`, and `--policy` with `--declaration` or `--case-repeat`.
 For a multiverse, give one `--ledger` for each declared choice. See [Multiverse](#multiverse).
 
-## Command limit
+## Command profiles
 
-`capabilities.v1` allows 32 commands, and eosa has 32. Thus the case-by-repeat method and the multiverse synthesis are new profiles of `statistics-ledger`, not new commands:
+`statistics-ledger` serves the profiles below. Its existing entry points are listed
+in both capability catalogs. Use `eosa capabilities --schema-version v2 --json`
+to discover command registrations beyond the v1 catalog.
 
 | Profile | Options | Output |
 | --- | --- | --- |
@@ -74,7 +76,9 @@ eosa refuses the results in these conditions:
 | `DUPLICATE_METHOD_RESULT` | `INPUT_BINDING_MISMATCH` | Two results are for the same method. |
 | `RESULT_INPUT_IDENTITY_MISMATCH` | `INPUT_BINDING_MISMATCH` | The results have different `source.identity` values. |
 | `RESULT_SELECTION_MISMATCH` | `INPUT_BINDING_MISMATCH` | The results have different stage or split selections. |
-| `DECLARATION_COUNTS_MISMATCH` | `INPUT_BINDING_MISMATCH` | The planned cases, complete cases, or unavailable slots in a result differ from the declaration. For the case-by-repeat result: the cases differ from `planned_cases`, or the repeats differ from `runs`. |
+| `PAIRED_COUNTS_MISMATCH` | `INPUT_BINDING_MISMATCH` | The transitions of the paired result do not agree with its own counts, effect, or direction, or with the missingness bounds. This includes a bound that is not its numerator divided by the planned cases. |
+| `COST_COVERAGE_MISMATCH` | `INPUT_BINDING_MISMATCH` | The coverage of a cost or time interval is not the coverage for its number of runs and the recorded `confidence`. |
+| `DECLARATION_COUNTS_MISMATCH` | `INPUT_BINDING_MISMATCH` | The planned cases, complete cases, or unavailable slots in a result differ from the declaration. For the case-by-repeat result: the cases differ from `planned_cases`, or the repeats differ from `runs`. For the known-label, stratum-rate, and rare-violation results: the unavailable counts cannot occur with the declared complete cases and unavailable slots. |
 
 ## Synthesis input checks
 
@@ -87,17 +91,32 @@ Then eosa does these checks. A failed check is an `INPUT_BINDING_MISMATCH` error
 | `LEDGER_SELECTION_MISMATCH` | The selection is not the selection of the declaration. |
 | `LEDGER_ENTRIES_MISMATCH` | The entries do not agree with the selected rules or with their results. This includes a `randomness` value that is not the value of the rule. |
 | `LEDGER_ENTRY_DIGEST_MISMATCH` | An embedded result does not have its recorded digest. |
-| `RESULT_INPUT_IDENTITY_MISMATCH`, `DECLARATION_COUNTS_MISMATCH` | As for the ledger. |
+| `RESULT_INPUT_IDENTITY_MISMATCH`, `DECLARATION_COUNTS_MISMATCH`, `PAIRED_COUNTS_MISMATCH`, `COST_COVERAGE_MISMATCH` | As for the ledger. |
 | `CASE_REPEAT_SOURCES_MISMATCH` | As for the ledger. This check gives `INVALID_INPUT`. |
 
 These checks find changes that make the ledger inconsistent. They do not authenticate the ledger.
+For example, eosa cannot check the two ends of a cost or time interval, because the result does not record the ranks or the single run values. eosa cannot know of a case that is in no input and in no declaration.
+A synthesis file is not authenticated either, and its schema does not check that a finding agrees with its interval.
+
+If eosa refuses an older ledger, do these steps:
+
+1. Keep the original ledger file and its SHA-256. Do not overwrite the file.
+2. Make the ledger again and write it to a new path. Use the reason of the refusal:
+
+   | Reason | Cause | How to make the ledger again |
+   | --- | --- | --- |
+   | `DECISION_TABLE_MISMATCH` | The decision table changed. | Use the same declaration and results. |
+   | `SCHEMA_VALIDATION_FAILED` | A result in the ledger was made under an older contract. The old result file is refused with the same reason. | Produce each refused result again with the current command. Use its original input, groups, and policy files, and write the result to a new path. Then use the same declaration, the new results, and the results that are still accepted. |
+
+   For a ledger that binds a checklist, give the same `--checklist` file when you make the ledger and when you read it.
+3. Review the selection and the conclusion again. A changed decision table can select or refuse different methods, and a new result can hold other values or limits, so the earlier conclusion does not carry over.
 
 ## Synthesis policy
 
 | Field | Value | Harm criterion |
 | --- | --- | --- |
 | `compare_versions` | `null`, or `{"harm_margin": m}` with `0 <= m < 1` | The candidate is worse than the baseline by more than `m`. |
-| `violation_rate` | `null`, or `{"max_violations": k}` with `0 <= k` | The candidate arm has more than `k` observed violations. |
+| `violation_rate` | `null`, or `{"max_violations": k}` with `0 <= k` | The candidate arm has more than `k` observed violations. The result must count the candidate arm. |
 
 The policy can also have these optional fields. Register them before results exist.
 
@@ -109,37 +128,60 @@ The policy can also have these optional fields. Register them before results exi
 A choice ID has 1 to 32 characters: a lowercase letter, then lowercase letters, digits, or `_`.
 Without a `multiverse` block, the one ledger is the choice `primary`.
 
+A policy change can change the conclusion for the same ledger. For example, a higher `max_violations` can turn `reject` into `needs_human_review`.
+Before you change a policy, keep the earlier policy file, the earlier synthesis file, and the SHA-256 of each file.
+Treat the changed policy as a new edition: write its synthesis to a new path and state what changed and why. The synthesis records the policy hash in `policy.file_sha256`, but it does not compare that hash with an earlier policy.
+
 The effect direction is candidate minus baseline. A negative effect means that the candidate passes fewer cases.
 
 ## Conclusion rules
 
 eosa applies these rules in a fixed order. The same ledger and policy bytes give the same report bytes.
 
-For `compare_versions` with margin `m`:
+For `compare_versions` with margin `m`, eosa computes one decision interval from the recorded pair counts. See [Paired decision interval](#paired-decision-interval).
 
 | Condition | Goal finding | Code |
 | --- | --- | --- |
-| The paired interval high end is less than `-m`, and the missingness upper bound is less than `-m` | `harm_established` | `HARM_PAIRED_DIFFERENCE_BELOW_MARGIN` |
-| The paired interval high end is less than `-m`, and the missingness upper bound is `-m` or more | `undetermined` | `MISSINGNESS_CAN_FLIP` |
-| The paired interval low end is less than `-m`, and the high end is `-m` or more | `undetermined` | `INTERVAL_CROSSES_MARGIN` |
-| No harm in the paired interval, and the missingness bounds are on the two sides of `-m` | `undetermined` | `MISSINGNESS_CAN_FLIP` |
+| The decision interval high end is less than `-m` | `harm_established` | `HARM_PAIRED_DIFFERENCE_BELOW_MARGIN` |
+| The decision interval low end is `-m` or more | `no_harm_found` | none |
+| `-m` is in the decision interval, and the number of independent units is too small for one of the two findings | `undetermined` | `INSUFFICIENT_INDEPENDENT_UNITS` |
+| `-m` is in the decision interval, and there are enough units for the two findings | `undetermined` | `INTERVAL_CROSSES_MARGIN` |
 | A needed method was refused, or its result names an unasserted assumption | `undetermined` | `PRECONDITION_FAILED` |
 | A needed method has no result, or its result is `not_measured` | `undetermined` | `METHOD_NOT_MEASURED` |
-| None of the above | `no_harm_found` | none |
+| The paired result is not usable, and the missingness bounds are on the two sides of `-m` | `undetermined` | `MISSINGNESS_CAN_FLIP`, after the code of the paired result |
+| The design is clustered | `undetermined` | `GROUP_OUTCOMES_NOT_RECORDED` |
 
-Both `statistics-paired` and `statistics-bounds` are needed methods. If the paired interval shows no harm and the bounds have no result, the finding is `undetermined` with `METHOD_NOT_MEASURED`.
-The complete-case interval alone cannot show that the missing outcomes do not change the finding.
+Both `statistics-paired` and `statistics-bounds` are needed methods.
+If an outcome is missing, the paired result is `not_measured`, and there is no finding.
+In that result, the reason `primary_unavailable` hides an assumption that the operator did not assert, so eosa cannot know that the premises of the decision interval hold.
 A goal can have more than one code. Each code occurs one time only.
 
-For `violation_rate` with limit `k`:
+Read `finding` and `codes` in the JSON to separate the results:
+
+| Result | `conclusion` | `finding` | `codes` |
+| --- | --- | --- | --- |
+| Harm is established | `reject` | `harm_established` | `HARM_PAIRED_DIFFERENCE_BELOW_MARGIN` |
+| Not decided: the interval crosses `-m` | `needs_human_review` | `undetermined` | `INTERVAL_CROSSES_MARGIN` |
+| Not decided: too few independent units | `needs_human_review` | `undetermined` | `INSUFFICIENT_INDEPENDENT_UNITS` |
+| No harm is found | `needs_human_review` | `no_harm_found` | none |
+
+`no_harm_found` says only that the expected difference is at or above `-m`. No finding says that the candidate is better.
+`INSUFFICIENT_INDEPENDENT_UNITS` says only that the evidence does not decide if the candidate is worse by more than `m`. The interval can still show a change in one direction. For example, if 7 of 7 cases change from pass to fail and `m = 0.1`, the interval is -100% to -6.8%.
+The clustered result records only the total change of all groups. A decision needs the change of each group, so a clustered design gets no finding.
+
+For `violation_rate` with limit `k`, the first row that applies decides:
 
 | Condition | Goal finding | Code |
 | --- | --- | --- |
+| The result counts an arm that is not the candidate | `undetermined` | `VIOLATION_ARM_NOT_CANDIDATE` |
+| The result states `independent_units_unasserted` or `independence_unasserted`, or the method was refused | `undetermined` | `PRECONDITION_FAILED` |
+| The result counts one stratum only | `undetermined` | `PRECONDITION_FAILED` |
 | Observed violations are more than `k` | `harm_established` | `HARM_VIOLATIONS_ABOVE_LIMIT` |
 | Observed violations are `k` or less, and worst-case violations are more than `k` | `undetermined` | `MISSINGNESS_CAN_FLIP` |
-| The result states `independent_units_unasserted`, or the method was refused | `undetermined` | `PRECONDITION_FAILED` |
 | The method has no result | `undetermined` | `METHOD_NOT_MEASURED` |
 
+A result that counts one stratum of another arm gives both codes.
+The method row shows `arm` and `violation_value`. Compare `violation_value` with the meaning of the outcome: eosa cannot check that this value is a violation.
 Missing outcomes can only add violations. Thus an observed count above `k` is harm for all missing values.
 
 A goal without a criterion gets `no_criterion` and `NO_HARM_CRITERION`.
@@ -152,6 +194,74 @@ Otherwise the conclusion is `needs_human_review`. Then `reasons` lists the goal 
 `HUMAN_DECISION_REQUIRED` is always present for `needs_human_review`. All results can look good, and a person must still make the decision.
 
 The schema has only `reject` and `needs_human_review` in the `conclusion` enum. A report with `approve` does not meet the contract.
+
+### Paired decision interval
+
+The interval bounds the expected candidate-minus-baseline change for each planned case. Its coverage is at least 95%, and this level is fixed. No input, policy field, seed, or matrix can change it.
+
+- **Unit:** one case is one independent unit. The declaration and the paired policy must both state independence.
+- **Bounds:** for `g` cases that change from fail to pass and `r` cases that change from pass to fail, the low end is `L(g) - U(r)` and the high end is `U(g) - L(r)`. `L` and `U` are one-sided Clopper-Pearson limits.
+- **Error:** each wrong finding has a probability of 2.5% or less, at each number of cases and for each dependence between `g` and `r`.
+- **Premise:** a fixed sample of independent units. The target of each limit is the average probability over the planned units, so the units can have different probabilities. Each limit has the error `1 - exp(-0.0125)`, which is a little less than 1.25%, to keep the total correct in that condition.
+- **Rounding:** each limit moves outward by `1e-9`. A tie with `-m` gives no finding.
+
+The goal row shows the interval in `decision_interval`, with `independent_units` and three smallest numbers of units:
+
+| Field | Finding | Condition |
+| --- | --- | --- |
+| `minimum_units_no_harm` | `no_harm_found` | Every case changes from fail to pass. |
+| `minimum_units_no_harm_unchanged` | `no_harm_found` | No case changes. |
+| `minimum_units_harm` | `harm_established` | Every case changes from pass to fail. |
+
+Other outcomes can need more units. A field is `null` if no number of units is sufficient. For example, `minimum_units_no_harm_unchanged` is `null` if `m = 0`. The text report says so in words. It also tells if a number is more than 10,000, the largest cohort that eosa accepts.
+With no change in any case, `no_harm_found` needs 86 cases at `m = 0.05`, 42 cases at `m = 0.1`, and 20 cases at `m = 0.2`.
+For a multiverse, the goal row shows the interval of the primary choice, and each choice shows its own interval.
+
+The bootstrap interval in the method row only describes the sample. No finding uses it. `interval_coverage` is `not_established_for_small_samples`.
+
+### Paired decision function
+
+Other comparisons in this repository can call `decide_paired_difference` in `eosa.instrument.evidence.paired_decision`. The function is pure. It is not a public API of the package.
+[Paired decision rule v1](PAIRED_DECISION_V1.md) gives the full calculation and the shared samples for a second implementation.
+
+| Argument | Meaning |
+| --- | --- |
+| `units` | One `PairedUnit(cases, lowest, highest)` for each planned independent unit. `cases` is the planned size. `lowest` and `highest` are the smallest and largest possible values of the net change: fail-to-pass cases minus pass-to-fail cases. They differ only if an outcome is missing. A unit with no outcome has `-cases` and `cases`. |
+| `independence_declared` | `True` only if the operator declared independent units. If not, the decision is withheld. |
+| `threshold` | The value to compare with the expected change. It is `-m` for the harm margin. Another comparison can register a positive minimum difference. |
+| `error_per_direction` | The permitted probability of each wrong state, from 0.000001 to 0.025. A family of comparisons divides it by a fixed rule. It must not come from a measured input. |
+| `exact_upper` | `exact_upper_limit` from `eosa.instrument.service.rare_violation`. |
+
+The `state` is `at_or_above`, `below`, or `withheld`. It gives only the position of the expected difference against the registered threshold. `at_or_above` does not say that the candidate is better, also with a positive threshold.
+A withheld decision has the reason `independence_not_declared`, `too_few_independent_units`, or `interval_crosses_threshold`.
+The result also has the estimate, the two bounds, the number of units, `size_ratio`, and the smallest numbers of units at that size ratio.
+
+The planned sizes choose the method, not the outcomes. If each unit has one case, the function uses Clopper-Pearson limits.
+If a unit has more than one case, it uses Chernoff-Hoeffding limits on the change of each group. These limits permit any dependence in a group.
+The estimate and the bounds give each planned case the same weight. `size_ratio` is the largest unit size divided by the mean unit size. A larger ratio makes the interval wider.
+
+This example compares eight conversations of three cases with a registered minimum difference of 0.03. It is one of two comparisons, so it gets half of the error.
+
+```python
+from eosa.instrument.evidence.paired_decision import (
+    DECISION_ERROR, PairedUnit, decide_paired_difference,
+)
+from eosa.instrument.service.rare_violation import exact_upper_limit
+
+# In seven conversations each case changes from fail to pass. One has two such cases and
+# one missing outcome.
+units = [PairedUnit(3, 3, 3)] * 7 + [PairedUnit(3, 2, 3)]
+decision = decide_paired_difference(
+    units,
+    independence_declared=True,
+    threshold=0.03,
+    error_per_direction=DECISION_ERROR / 2,
+    exact_upper=exact_upper_limit,
+)
+assert decision.state == "withheld"
+assert decision.reason == "interval_crosses_threshold"
+assert decision.minimum_units_at_or_above == 8
+```
 
 ## Multiverse
 
