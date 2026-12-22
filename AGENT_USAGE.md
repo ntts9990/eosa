@@ -23,6 +23,8 @@ Keep `@latest`. Without it, uv does not replace an older `eosa` that is already 
 that is already open does not always find `eosa`. The second line corrects this for the current terminal.
 If your tool starts a new shell for each command, run `export PATH="$HOME/.local/bin:$PATH"` and then the
 second line again before you use `eosa`.
+If uv stops with `Executable already exists`, a different tool, for example pipx, installed an `eosa` before. The
+old version stays. Ask the user before you remove it.
 On macOS, the first `eosa` command after the installation can take about 30 seconds, or one to two minutes if
 the Mac is busy. It prints nothing during this time. Do not stop it. Set the time limit of your tool to
 5 minutes.
@@ -43,9 +45,11 @@ the commands with the paths of the user.
 - `audit-trajectory` also uses the `goppi` command, and `goppi` must have Node.js. For
   `GOPPI_VERIFIER_UNAVAILABLE` or `GOPPI_VERIFIER_REFUSED`, first run `goppi --version`. If it does not print a
   version, correct the installation, not the export. If it prints a version after `GOPPI_VERIFIER_REFUSED`,
-  the export can be damaged. Get a new export, and do not repair the old one.
+  the installed goppi can be older than the goppi that made the export. Install `@ntts9990/goppi@latest` and try
+  again. If `eosa` still refuses the export, it can be damaged. Get a new export, and do not repair the old one.
 - Run `audit-trajectory` from a directory outside the export. `eosa` refuses an export that has an added file,
-  and `> eosa-result.json` writes a file to the current directory.
+  and `> eosa-result.json` writes a file to the current directory. After an error, this file is empty. Look at the
+  exit code before you read it.
 - The output of `audit-trajectory` is one line. It is about 94 kB for the goppi example. Do not print all of
   it. Read `populations`, `cycle`, `stages`, `authority` and `interpretation_limits`. The outcomes of each pair
   are in `comparisons`.
@@ -54,12 +58,22 @@ the commands with the paths of the user.
   the user has only the export, say that you cannot give this decision. You can report the outcomes, and the
   `classification` of a stage, as records of goppi.
 - In `cycle`, the `status` `stopped` is usual. goppi gives it to each finished run that is not `confirmed`. It
-  does not tell you if a problem ended the run. Read `stages` for that.
+  does not tell you if a problem ended the run. Read `stages` and `comparisons` for that. If
+  `interpretation_limits` has `stopped_cycle_stop_reason_not_exported`, the export does not say why the run
+  stopped.
+- In `comparisons`, read `outcome` of `baseline` and of `candidate`. The `scored_value` `true` is a pass, and
+  `false` is a failure. If the `status` is `missing`, this version has no result for the case. This is not a pass
+  and not a failure. `endpoint_failure` means that the agent did not finish in its time or budget, or gave an
+  answer that the grader could not accept. `reason` gives the cause, for example `infra` or `agent_timeout`. The
+  counts in `populations` include all these pairs. Tell the user how many of them there are for each version. An
+  entry with the `primary_inference` `false` is a repeat, and not one more case.
 - A stage with the `execution_status` `closed` has no results in the export, so the comparison is not complete.
-  Do not say that the change is better or worse, also if the `classification` of this stage is `rejected`.
-  `reason_code` gives the cause. `budget_stop` means that the run reached its cost limit or its limit of runs.
-  For such a run, `goppi gate` also gives `rejected`, because of the limit. `partial_stage` means that
-  something else stopped the run, for example a provider that was not available.
+  Do not give a conclusion about the change, also if the `classification` of this stage is `rejected`. If an
+  earlier stage is `evaluated`, give its outcomes, and say that they are only from the part that ran. If cases
+  went from pass to fail in that part, say that first. `reason_code` gives the cause. `budget_stop` means that the
+  run reached its cost limit or its limit of runs. For such a run, `goppi gate` also gives `rejected`, because of
+  the limit. `partial_stage` means that something else stopped the run, for example a provider that was not
+  available. `not_run` means that the run ended before this stage. `not_run_reason` gives the cause.
 - A JSON file with `"schema": "checklist_table.v1"` or `"schema": "statistics_cost_time_input.v1"` has its own
   command in eosa 0.0.6 and later. `eosa capabilities --json` does not list it. See
   [Checklist, known-label, cost, and report commands](#checklist-known-label-cost-and-report-commands).
@@ -75,6 +89,8 @@ mean that the evaluation passed. Exit code 2 means that there is no report. Read
 | --- | --- |
 | `declared_relation` (Promptfoo) | `inconsistent` means that the counts in the file do not agree with its rows, or that a row contradicts itself. Read `findings`. |
 | `declared_case_counts` (DeepEval) | `differs` means that a count in the file does not agree with its rows. |
+| `counts` (DeepEval, Langfuse) | `metrics.error` and `metrics.unscored` (DeepEval), and `observations_without_local_scores` (Langfuse), are results without a score. They are not zeros. |
+| `outcome.status` of `baseline` and `candidate` in `comparisons` (goppi paired export) | `missing` means that this version has no result for the case. The counts in `populations` do not show this. |
 | `availability_counts` (common result), or `availability` of each entry in `items` (goppi baseline) | Shows if the cases have a value. Do not use `observed_count` for this. It also counts the cases without a value. |
 | `next_actions`, or `next_verification_tasks` for a goppi paired export | What to check next. An empty list does not mean that the file is complete. |
 | `item_next_action_counts` (common result), or `next_action` of each entry in `items` (goppi baseline) | What to check next for the cases. The other `next_action`, for the complete file, can be `none` although cases have no value. |
@@ -1589,7 +1605,7 @@ exchange, add
 `--exchange-format v2 --assignment-salt-output /absolute/path/to/new-salt-directory`
 to the export command. The salt directory must be new, and its parent directory must
 exist. It must be outside the project and outside the output directory. Its path must not
-contain `..` or a symbolic link (on macOS, `/tmp` is one). If you do not obey one of these
+contain `..` or a symbolic link, and must not end with `/`. If you do not obey one of these
 rules, goppi stops with `PAIRED_EXPORT_SALT_OUTPUT_INVALID`, and its JSON does not give the
 cause. Keep the salt directory private, and never send it with the exchange.
 
