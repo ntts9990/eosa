@@ -24,7 +24,7 @@ goppi has two commands. `goppi` runs the comparison. `eosa` checks the result.
 
 `goppi` runs the version before a change and the version after it. It uses the same cases and the same verifier. Then it records the differences.
 
-`eosa` reads finished evaluation files. If the files contain counts, it checks that they agree. It also tells you what the files do not show. It cannot tell you if the recorded run occurred. It does not use a model, a network or credentials.
+`eosa` reads finished evaluation files. If the files contain counts, it checks that they agree. It also tells you what the files do not show. It cannot tell you if the run occurred as the files record it. It does not use a model, a network or credentials.
 
 | Your situation | What to install |
 | --- | --- |
@@ -61,9 +61,11 @@ npm install -g @ntts9990/goppi
 uv tool install eosa
 ```
 
-The commands for DeepEval, Langfuse and Promptfoo files are in the [list of supported formats](https://github.com/ntts9990/eosa/blob/main/README.md#supported-formats).
+If uv says that its directory is not on PATH, run `uv tool update-shell` and open a new terminal.
 
-If you installed `goppi`, run the example that becomes worse. You do not need an API key. The example can take one to three minutes.
+The commands for each file format are in the [list of supported formats](https://github.com/ntts9990/eosa/blob/main/README.md#supported-formats).
+
+If you installed `goppi`, run the example that becomes worse. You do not need an API key. The example can take one to three minutes. If the computer is busy, it takes longer.
 
 ```sh
 goppi try --scenario worse --human
@@ -72,6 +74,15 @@ goppi gate --run try-1 --human
 ```
 
 `gate` prints `rejected` and returns exit code 3.
+
+If you also installed `eosa`, check this result. The first command makes a new directory, `goppi-export`, next to `goppi-try`.
+
+```sh
+goppi run export-paired --run try-1 --output "$(cd .. && pwd -P)/goppi-export" --json
+eosa audit-trajectory --exchange "$(cd .. && pwd -P)/goppi-export" --json
+```
+
+The two commands print JSON and return exit code 0. The output of `eosa` is one long line. It shows 24 pairs, the same number that `gate` prints. In each pair, the verifier result changes from `true` to `false`. The output does not show `rejected`, the verdict of `goppi`. Exit code 0 is not an approval.
 
 ## Why eosa?
 

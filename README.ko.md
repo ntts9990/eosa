@@ -61,9 +61,11 @@ npm install -g @ntts9990/goppi
 uv tool install eosa
 ```
 
-DeepEval, Langfuse, Promptfoo 파일을 검사하는 명령은 [지원 형식](https://github.com/ntts9990/eosa/blob/main/README.ko.md#지원-형식)에 있습니다.
+PATH에 uv 디렉터리가 없다는 경고가 나오면 `uv tool update-shell`을 실행하고 새 터미널을 엽니다.
 
-`goppi`를 설치했으면 나빠진 예제를 실행합니다. API 키는 필요하지 않습니다. 실행하는 데 1~3분이 걸릴 수 있습니다.
+파일 형식별 검사 명령은 [지원 형식](https://github.com/ntts9990/eosa/blob/main/README.ko.md#지원-형식)에 있습니다.
+
+`goppi`를 설치했으면 나빠진 예제를 실행합니다. API 키는 필요하지 않습니다. 실행하는 데 1~3분이 걸릴 수 있습니다. 컴퓨터가 바쁘면 더 걸립니다.
 
 ```sh
 goppi try --scenario worse --human
@@ -72,6 +74,15 @@ goppi gate --run try-1 --human
 ```
 
 `gate`는 `rejected`를 출력하고 종료 코드 3을 냅니다.
+
+`eosa`도 설치했으면 이 결과를 검사합니다. 첫 번째 명령은 `goppi-try` 옆에 새 디렉터리 `goppi-export`를 만듭니다.
+
+```sh
+goppi run export-paired --run try-1 --output "$(cd .. && pwd -P)/goppi-export" --json
+eosa audit-trajectory --exchange "$(cd .. && pwd -P)/goppi-export" --json
+```
+
+두 명령은 JSON을 출력하고 종료 코드 0을 냅니다. `eosa`의 출력은 긴 한 줄입니다. `gate`가 출력한 수와 같은 24쌍이 나옵니다. 각 쌍의 검증기 결과는 `true`에서 `false`로 바뀝니다. `goppi`의 판정인 `rejected`는 나오지 않습니다. 종료 코드 0은 승인이 아닙니다.
 
 ## 왜 eosa인가요?
 
