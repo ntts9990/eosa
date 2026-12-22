@@ -48,11 +48,13 @@ cluster. Otherwise the ledger refuses the declaration with
 `DECLARATION_COUNTS_MISMATCH`.
 
 These results do not always decide `complete_cases`. When both arms have
-missing slots in one cluster of a stratum, the counts do not show whether the
-slots belong to the same case. The ledger then accepts each value from the
-larger count to the smaller of the sum and the planned cases as the number of
-incomplete cases. A stratum-rate result measures one arm only, and neither
-result shows missing slots in a stratum that it did not measure. Use
-`statistics-bounds` on the same input when you need the exact count. Results that describe the same paired
-input also bind to the same groups file when they use one. Synthesis preserves
-the stratum-specific rates and label counts for human review.
+missing slots in one cluster of a stratum, the unavailable counts do not show
+whether the slots belong to the same case. The ledger then accepts each value
+from the larger count to the smaller of the sum and the planned cases as the
+number of incomplete cases. A stratum-rate result measures one arm only, and
+neither result shows missing slots in a stratum that it did not measure. Use
+`statistics-bounds` on the same input when you need the exact count.
+
+Results that describe the same paired input also bind to the same groups file
+when they use one. Synthesis preserves the stratum-specific rates and label
+counts for human review.
