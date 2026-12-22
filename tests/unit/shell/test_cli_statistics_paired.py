@@ -415,8 +415,12 @@ def test_documented_policy_save_cleans_up_after_term(tmp_path: Path) -> None:
             process.communicate(timeout=CHILD_LIMIT_SECONDS)
             assert process.returncode != 0
         finally:
-            if process.poll() is None:
+            # The shell can end while its children stay. macOS reports a group that has only
+            # ended processes with PermissionError.
+            try:
                 os.killpg(process.pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                pass
     assert target.read_bytes() == b"saved policy\n"
     assert not list(tmp_path.glob("generated-policy.json.*"))
 
