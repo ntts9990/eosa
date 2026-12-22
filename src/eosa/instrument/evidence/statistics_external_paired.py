@@ -14,6 +14,7 @@ from eosa_core.canonical import digest_bytes
 from eosa.instrument.evidence.common_paired import (
     INPUT_SCHEMA,
     CommonInput,
+    common_result_consistent,
     parse_common_input,
 )
 
@@ -56,6 +57,7 @@ TRACE_CLAIMS: Final = {
 }
 LIMITATIONS = (
     "configured_verifier_identity_unverified",
+    "reviewer_identity_unauthenticated",
     "independent_provenance_unestablished",
     "external_execution_unobserved",
     "reservation_history_does_not_observe_execution",
@@ -494,6 +496,44 @@ def _report_count(value: object) -> int:
     return value
 
 
+def _withheld_slots_hold(
+    primary: Sequence[Document], result: Document, excluded: int
+) -> bool:
+    """Tie the missing primary slots, their reasons and the exclusions to whole cases.
+
+    An exclusion hides both slots of its case and gives them the reason `unknown`.
+    """
+    incomplete = forced = ungraded = 0
+    # Ungraded slots of each case that may be excluded but does not have to be.
+    optional: list[int] = []
+    for pair in zip(primary[::2], primary[1::2], strict=True):
+        missing = [slot for slot in pair if slot["result_status"] == "missing"]
+        states = [slot["terminal_state"] for slot in missing]
+        incomplete += bool(missing)
+        if "graded_observed" in states:
+            if len(missing) != len(pair):
+                return False
+            forced += 1
+            continue
+        ungraded += states.count("graded_missing")
+        if len(missing) == len(pair):
+            optional.append(states.count("graded_missing"))
+    optional.sort()
+    free = excluded - forced
+    reasons = {
+        item["reason"]: cast(int, item["count"])
+        for item in cast(list[Document], result["unavailable_by_reason"])
+    }
+    return (
+        incomplete == cast(Document, result["counts"])["missing_cases"]
+        and reasons.keys() <= {"unknown", "verifier"}
+        and 0 <= free <= len(optional)
+        and ungraded - sum(optional[len(optional) - free :])
+        <= reasons.get("verifier", 0)
+        <= ungraded - sum(optional[:free])
+    )
+
+
 def _check_report_history(
     report: Mapping[str, object],
     *,
@@ -513,7 +553,7 @@ def _check_report_history(
     )
     limit = _report_count(source["max_infra_retries"])
     repeats = row_count // primary_slots
-    primary_missing = excluded_observed = 0
+    primary_missing = 0
     slots = cast(list[Document], _array(report["slot_history"], row_count))
     for index, slot in enumerate(slots):
         history = _history(
@@ -525,8 +565,8 @@ def _check_report_history(
         if (not slot_missing and not graded) or (not primary and slot_missing and graded):
             raise ExternalPairedError("EXTERNAL_PAIRED_SLOT_HISTORY_INVALID")
         primary_missing += primary and slot_missing
-        excluded_observed += primary and slot_missing and graded
-    if primary_missing != missing or excluded_observed > 2 * excluded:
+    result = cast(Document, report["result"])
+    if primary_missing != missing or not _withheld_slots_hold(slots[::repeats], result, excluded):
         raise ExternalPairedError("EXTERNAL_PAIRED_SLOT_HISTORY_INVALID")
     grading = grading_accounting(slots)
     if not same_document(report["grading"], grading.report()) or source[
@@ -542,25 +582,19 @@ def check_external_report(report: Mapping[str, object]) -> None:
     counts = cast(Document, result["counts"])
     conditions = cast(Document, report["conditions"])
     transitions = cast(Document, result["transitions"])
+    if not common_result_consistent(result):
+        raise ExternalPairedError("EXTERNAL_PAIRED_REPORT_RESULT_MISMATCH")
     planned = _report_count(counts["planned_cases"])
     slots = _report_count(counts["planned_slots"])
     repeats = _report_count(counts["additional_repeat_slots_excluded"])
-    complete = _report_count(counts["complete_cases"])
     missing = _report_count(counts["missing_slots"])
     total = _report_count(source["row_count"])
     if (
         total != _report_count(source["unsupported_units"])
         or total != slots + repeats
-        or slots != 2 * planned
-        or planned < 1
         or total % slots != 0
         or total > slots * MAX_REPEATS
         or counts["endpoint_failure_slots"] != 0
-        or slots
-        != missing
-        + sum(_report_count(counts[name]) for name in ("observed_zero_slots", "observed_one_slots"))
-        or planned != complete + _report_count(counts["missing_cases"])
-        or complete != sum(map(_report_count, transitions.values()))
     ):
         raise ExternalPairedError("EXTERNAL_PAIRED_REPORT_COUNTS_MISMATCH")
     stage = cast(str, result["stage"])
@@ -572,7 +606,6 @@ def check_external_report(report: Mapping[str, object]) -> None:
     if (
         mismatches + _report_count(conditions["unassessed_cases"]) > planned
         or excluded != (mismatches if conditions["source_mismatch_policy"] == "exclude" else 0)
-        or 2 * excluded > missing
         or both_wrong > min(mismatches - excluded, _report_count(transitions["fail_fail"]))
     ):
         raise ExternalPairedError("EXTERNAL_PAIRED_REPORT_CONDITIONS_MISMATCH")

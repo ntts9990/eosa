@@ -1518,6 +1518,19 @@ eosa statistics-paired --external --exchange /physical/path/to/external-export \
 eosa statistics-ledger --external-report external-report.json --view summary
 ```
 
+`--make-policy` reads a common input, not an exchange. To make the policy, export
+the common input of the same import with `goppi external export-common`. Then
+follow the policy example in
+[optional common paired statistics](#optional-common-paired-statistics) with that
+`common-input.json` as the input. The policy takes only the case count from the
+file. Choose the seed, the replicates and `--alpha` before you see any outcome.
+The four assumption options are off by default. Assert one only if a reviewer can
+support it for these cases.
+
+An exchange that an earlier Goppi build wrote is refused with
+`EXTERNAL_PAIRED_EXPORT_AGAIN_REQUIRED`. Run `goppi external export-paired` again
+on the closed import with a current Goppi, and use the new directory.
+
 The `eosa.statistics_paired_external_report.v1` binds the external verifier's
 response to all seven captured files. The statistic uses repeat zero. All
 trajectory units are unsupported and external execution is unobserved by
@@ -1539,12 +1552,21 @@ and manifest.
 Fixed-condition mismatches and pairs with both outcomes
 wrong have separate counts. The `confirm` selection is the producer's split
 label. The report leaves confirmation unestablished and preregistration
-unverified, and requires human review. Leave any unsupported statistical
-assumption unasserted to keep inference at `not_measured`.
+unverified, and requires human review. The reviewer and the verifier are not
+authenticated. Leave any unsupported statistical assumption unasserted to keep
+inference at `not_measured`. The summary then gives the reason and a next step.
 
 `statistics-ledger --external-report FILE --json` records the report and its raw
 file identity in `eosa.statistics_paired_external_ledger.v1` as a source claim.
 The external ledger is for advisory accounting of a single paired report.
+`statistics-ledger --ledger` and `render-report` refuse it with
+`EXTERNAL_PAIRED_LEDGER_UNSUPPORTED_HERE`.
+
+Before it records a report, the command checks that the state, reason, effect,
+direction, p-value and test decision agree with the counts, transitions and slot
+history in the same report. It refuses a contradiction with
+`INPUT_BINDING_MISMATCH`. It cannot check the interval ends or a Monte Carlo
+`extreme` count, because the report does not contain the resampling matrices.
 
 ## Inspect an external common result
 

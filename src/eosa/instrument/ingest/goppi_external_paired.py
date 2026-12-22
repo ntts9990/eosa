@@ -276,6 +276,10 @@ def read_external_paired(
             or trajectory.get("format_scope") != SCOPE
         ):
             raise ExternalPairedError("EXTERNAL_PAIRED_PROFILE_REQUIRED")
+        counts = execution.get("counts")
+        if isinstance(counts, dict) and "origin_counts" not in counts:
+            # Earlier producers wrote the same schema name without grade-origin counts.
+            raise ExternalPairedError("EXTERNAL_PAIRED_EXPORT_AGAIN_REQUIRED")
         rows = _decode_rows(captured["paired/rows.jsonl"])
         profile, origin = execution_verifier(execution)
         binding = _binding(captured, execution, rows, trajectory, origin)
@@ -297,7 +301,8 @@ def read_external_paired(
         reason = exc.code if isinstance(exc, CommonPairedError) else str(exc)
         code = (
             "UNSUPPORTED_FORMAT"
-            if reason == "EXTERNAL_PAIRED_PROFILE_REQUIRED"
+            if reason
+            in ("EXTERNAL_PAIRED_PROFILE_REQUIRED", "EXTERNAL_PAIRED_EXPORT_AGAIN_REQUIRED")
             else "INVALID_INPUT"
         )
         raise TrajectoryInputError(code, reason, "/exchange") from None

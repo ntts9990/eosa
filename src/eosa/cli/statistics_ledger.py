@@ -90,8 +90,9 @@ def configure(parser: argparse.ArgumentParser) -> None:
         "With --ledger, write the deterministic synthesis of that ledger; repeat --ledger "
         "once for each multiverse choice in the policy, in policy order. "
         "With --case-repeat, compute the case-by-repeat reliability result. "
-        "With --external-report, record one advisory external paired report. "
-        "The conclusion is reject or needs_human_review; nothing is approved."
+        "With --external-report, record one advisory external paired report; "
+        "that ledger has no conclusion. "
+        "The conclusion of a synthesis is reject or needs_human_review; nothing is approved."
     )
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--declaration", type=Path, metavar="FILE")
@@ -174,6 +175,10 @@ def checked_ledger(
 ) -> tuple[dict[str, object], str]:
     ledger, identity = decoded_object(path, location=location, maximum=LEDGER_MAX_BYTES)
     delivered_schema = ledger.get("schema")
+    if delivered_schema == EXTERNAL_LEDGER_SCHEMA:
+        raise common_input_error(
+            "EXTERNAL_PAIRED_LEDGER_UNSUPPORTED_HERE", location, code="UNSUPPORTED_FORMAT",
+        )
     known_schemas = (
         DESIGN_LEDGER_SCHEMA, MC_LEDGER_SCHEMA, COST_LEDGER_SCHEMA, CHECKLIST_LEDGER_SCHEMA,
     )

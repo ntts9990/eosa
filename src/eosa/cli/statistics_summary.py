@@ -62,6 +62,12 @@ FINDING_TEXT: Final = {
     "no_criterion": "no harm criterion registered",
     "no_method_selected": "no method selected",
 }
+EXTERNAL_NEXT_STEP: Final = {
+    "insufficient_cases": "Keep the comparison unmeasured. Declare at least two cases before a "
+    "new external run.",
+    "primary_unavailable": "Keep the comparison unmeasured. A new external run needs a graded "
+    "result for every planned slot of repeat zero.",
+}
 ADVISORY = "Human review required. This report grants no approval."
 MC_RESOLUTION_LIMIT = "This resolution gives no upper bound on the underlying p-value."
 
@@ -122,11 +128,24 @@ def _render_external(report: dict[str, object]) -> str:
         f"Declared infrastructure retry limit per slot: {source['max_infra_retries']}.",
         f"Unreserved slots: {states['not_started']}. "
         f"Reserved without an attachment: {states['abandoned'] + states['abandoned_retry_limit']}. "
-        f"Of those, reservation limit reached: {states['abandoned_retry_limit']}.",
+        f"Of those, reservation limit reached: {states['abandoned_retry_limit']}. "
+        f"Attached without a usable grade: {states['graded_missing']}.",
         f"Reported fixed-condition mismatches: {conditions['reported_mismatch_cases']}. "
         f"Excluded cases: {conditions['excluded_mismatch_cases']}.",
+        "Reviewer and verifier identities are not authenticated.",
         "Preregistration unverified. Confirmation unestablished.",
     ])
+
+
+def _external_next_step(reason: str) -> str:
+    step = EXTERNAL_NEXT_STEP.get(reason)
+    if step is None:
+        assumption = reason.removesuffix("_unasserted")
+        step = (
+            f"Review whether {assumption} holds for these cases, and assert it in the policy "
+            "only if it does."
+        )
+    return f"Next step: {step}"
 
 
 def render_paired(report: dict[str, object]) -> str:
@@ -170,6 +189,8 @@ def render_paired(report: dict[str, object]) -> str:
         lines.extend([f"Both wrong: {transitions['fail_fail']}.", _render_external(report)])
     if result["test"] is None:
         lines.append(f"Reason: {result['reason']}")
+        if report["schema"] == EXTERNAL_REPORT_SCHEMA:
+            lines.append(_external_next_step(cast(str, result["reason"])))
     else:
         interval = _object(result["interval"])
         test = _object(result["test"])

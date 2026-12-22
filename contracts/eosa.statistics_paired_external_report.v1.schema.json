@@ -339,6 +339,7 @@
     "limitations": {
       "const": [
         "configured_verifier_identity_unverified",
+        "reviewer_identity_unauthenticated",
         "independent_provenance_unestablished",
         "external_execution_unobserved",
         "reservation_history_does_not_observe_execution",
