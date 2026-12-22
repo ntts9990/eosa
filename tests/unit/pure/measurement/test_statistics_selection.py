@@ -318,5 +318,10 @@ def test_selection_module_imports_no_provider_or_network_package() -> None:
         if isinstance(node, ast.Import):
             imported.update(alias.name.split(".")[0] for alias in node.names)
         elif isinstance(node, ast.ImportFrom) and node.module is not None:
-            imported.add(node.module.split(".")[0])
-    assert imported - set(sys.stdlib_module_names) == {"eosa_core"}
+            imported.add(node.module)
+    assert {name for name in imported if name.split(".")[0] not in sys.stdlib_module_names} == {
+        "eosa_core.canonical",
+        "eosa.instrument.evidence.statistics_case_groups",
+        "eosa.instrument.evidence.statistics_cluster_paired",
+        "eosa.instrument.evidence.statistics_cost",
+    }

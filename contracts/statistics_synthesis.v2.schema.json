@@ -1,0 +1,1509 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eosa:contract:statistics_synthesis.v2",
+  "title": "statistics_synthesis.v2",
+  "description": "Deterministic synthesis of one statistics ledger. Fixed rules and templates make every field. The conclusion is reject or needs_human_review. No value approves a change; a person makes every approval.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "ledger",
+    "decision_table",
+    "policy",
+    "conclusion",
+    "reasons",
+    "goals",
+    "methods",
+    "refused_methods",
+    "multiverse",
+    "multiplicity",
+    "human_review",
+    "merge_authorized",
+    "execution_authorized",
+    "limitations"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "conclusion": {
+            "const": "reject"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "reasons": {
+            "minItems": 1,
+            "items": {
+              "$ref": "#/$defs/reject_reason"
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "reasons": {
+            "contains": {
+              "const": "HUMAN_DECISION_REQUIRED"
+            },
+            "items": {
+              "$ref": "#/$defs/review_reason"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "properties": {
+    "schema": {
+      "const": "statistics_synthesis.v2"
+    },
+    "report_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ledgers", "pair_binary", "content_digest"],
+      "properties": {
+        "content_digest": {"$ref": "#/$defs/digest"},
+        "ledgers": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["ledger_identity", "declaration_identity", "declaration_digest",
+                         "input_identity", "selection_digest"],
+            "properties": {
+              "ledger_identity": {"$ref": "#/$defs/digest"},
+              "declaration_identity": {"$ref": "#/$defs/digest"},
+              "declaration_digest": {"$ref": "#/$defs/digest"},
+              "input_identity": {
+                "oneOf": [{"type": "null"}, {"$ref": "#/$defs/digest"}]
+              },
+              "selection_digest": {"$ref": "#/$defs/digest"}
+            }
+          }
+        },
+        "pair_binary": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["identity", "input_digest", "policy_digest"],
+          "properties": {
+            "identity": {"$ref": "#/$defs/digest"},
+            "input_digest": {"$ref": "#/$defs/digest"},
+            "policy_digest": {"$ref": "#/$defs/digest"}
+          }
+        }
+      }
+    },
+    "ledger": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "identity",
+        "input_identity"
+      ],
+      "properties": {
+        "identity": {
+          "$ref": "#/$defs/digest"
+        },
+        "input_identity": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/digest"
+            }
+          ]
+        }
+      }
+    },
+    "decision_table": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "digest"
+      ],
+      "properties": {
+        "id": {
+          "const": "eosa.statistics_decision_table.v2"
+        },
+        "digest": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    },
+    "policy": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "file_sha256",
+            "harm_margin",
+            "max_violations",
+            "multiverse",
+            "test_family"
+          ],
+          "properties": {
+            "file_sha256": {
+              "$ref": "#/$defs/digest"
+            },
+            "harm_margin": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "exclusiveMaximum": 1
+                }
+              ]
+            },
+            "max_violations": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10000
+                }
+              ]
+            },
+            "multiverse": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": false,
+              "required": [
+                "primary",
+                "choices"
+              ],
+              "properties": {
+                "primary": {
+                  "$ref": "#/$defs/choice_id"
+                },
+                "choices": {
+                  "type": "array",
+                  "minItems": 2,
+                  "items": {
+                    "$ref": "#/$defs/choice_id"
+                  },
+                  "maxItems": 8
+                }
+              }
+            },
+            "test_family": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "choice",
+                  "rule"
+                ],
+                "properties": {
+                  "choice": {
+                    "$ref": "#/$defs/choice_id"
+                  },
+                  "rule": {
+                    "const": "compare_versions.paired_common.v1"
+                  }
+                }
+              },
+              "maxItems": 16
+            }
+          }
+        }
+      ]
+    },
+    "conclusion": {
+      "enum": [
+        "reject",
+        "needs_human_review"
+      ]
+    },
+    "reasons": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "enum": [
+          "HARM_PAIRED_DIFFERENCE_BELOW_MARGIN",
+          "HARM_VIOLATIONS_ABOVE_LIMIT",
+          "NO_METHOD_SELECTED",
+          "PRECONDITION_FAILED",
+          "VIOLATION_ARM_NOT_CANDIDATE",
+          "GROUP_OUTCOMES_NOT_RECORDED",
+          "METHOD_NOT_MEASURED",
+          "INSUFFICIENT_INDEPENDENT_UNITS",
+          "INTERVAL_CROSSES_MARGIN",
+          "MISSINGNESS_CAN_FLIP",
+          "MULTIVERSE_UNSTABLE",
+          "NO_HARM_CRITERION",
+          "HUMAN_DECISION_REQUIRED"
+        ]
+      },
+      "uniqueItems": true
+    },
+    "goals": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "$ref": "#/$defs/goal_report"
+      }
+    },
+    "methods": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "$ref": "#/$defs/method_report"
+      }
+    },
+    "refusal_details": {
+      "description": "Goal-local explanation of the primary selection's refusals.",
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "goal",
+          "state",
+          "rule",
+          "conditions",
+          "other_goals"
+        ],
+        "properties": {
+          "goal": {
+            "$ref": "#/$defs/goal_report/properties/goal"
+          },
+          "state": {
+            "enum": [
+              "no_method_selected",
+              "methods_selected"
+            ]
+          },
+          "rule": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/$defs/rule"
+              }
+            ]
+          },
+          "conditions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "code",
+                "check",
+                "current",
+                "required",
+                "next_action"
+              ],
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "pattern": "^[A-Z_]{1,64}$"
+                },
+                "check": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^[a-z_]{1,48}$"
+                },
+                "current": {
+                  "$ref": "#/$defs/refusal_value"
+                },
+                "required": {
+                  "$ref": "#/$defs/refusal_value"
+                },
+                "next_action": {
+                  "type": "string",
+                  "pattern": "^[A-Z_]{1,64}$"
+                }
+              }
+            }
+          },
+          "other_goals": {
+            "type": "array",
+            "maxItems": 7,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "goal",
+                "state"
+              ],
+              "properties": {
+                "goal": {
+                  "$ref": "#/$defs/goal_report/properties/goal"
+                },
+                "state": {
+                  "enum": [
+                    "no_method_selected",
+                    "methods_selected"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "refused_methods": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rule",
+          "codes"
+        ],
+        "properties": {
+          "rule": {
+            "$ref": "#/$defs/rule"
+          },
+          "codes": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 6,
+            "items": {
+              "enum": [
+                "MEASUREMENT_TYPE_MISMATCH",
+                "DESIGN_MISMATCH",
+                "NO_PLANNED_INVENTORY",
+                "UNIT_OF_ANALYSIS_MISMATCH",
+                "NOT_INDEPENDENT_UNITS",
+                "INSUFFICIENT_PAIRS",
+                "INSUFFICIENT_RUNS",
+                "INSUFFICIENT_CASES",
+                "NOT_CLUSTERED_DESIGN",
+                "STRATUM_METHOD_REQUIRED",
+                "NO_CLUSTER_OR_STRATUM",
+                "DEPENDENCE_UNKNOWN",
+                "NO_DECLARED_STRATA"
+              ]
+            },
+            "uniqueItems": true
+          }
+        }
+      }
+    },
+    "multiverse": {
+      "description": "Null without a multiverse block in the policy. Otherwise one row for each declared choice, in policy order. A choice is a separate ledger; the goal findings above combine all choices.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "primary",
+        "stable",
+        "choices"
+      ],
+      "properties": {
+        "primary": {
+          "$ref": "#/$defs/choice_id"
+        },
+        "stable": {
+          "type": "boolean"
+        },
+        "choices": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "choice",
+              "ledger_identity",
+              "declaration_identity",
+              "input_identity",
+              "goals",
+              "methods"
+            ],
+            "properties": {
+              "choice": {
+                "$ref": "#/$defs/choice_id"
+              },
+              "ledger_identity": {
+                "$ref": "#/$defs/digest"
+              },
+              "declaration_identity": {
+                "$ref": "#/$defs/digest"
+              },
+              "input_identity": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/$defs/digest"
+                  }
+                ]
+              },
+              "goals": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 8,
+                "items": {
+                  "$ref": "#/$defs/goal_report"
+                }
+              },
+              "methods": {
+                "type": "array",
+                "maxItems": 8,
+                "items": {
+                  "$ref": "#/$defs/method_report"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "multiplicity": {
+      "description": "Null without a test family in the policy. Otherwise the Holm step-down adjustment over the declared family. A test without a p-value counts as p = 1. The values are descriptive; the conclusion rules do not read them.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "method",
+        "family_size",
+        "members"
+      ],
+      "properties": {
+        "method": {
+          "const": "holm_step_down"
+        },
+        "family_size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "members": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "choice",
+              "rule",
+              "p_value",
+              "counted_p_value",
+              "adjusted_p_value"
+            ],
+            "properties": {
+              "choice": {
+                "$ref": "#/$defs/choice_id"
+              },
+              "rule": {
+                "const": "compare_versions.paired_common.v1"
+              },
+              "p_value": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                ]
+              },
+              "counted_p_value": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "adjusted_p_value": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "human_review": {
+      "const": "required"
+    },
+    "merge_authorized": {
+      "const": false
+    },
+    "execution_authorized": {
+      "const": false
+    },
+    "limitations": {
+      "const": [
+        "deterministic_rules_only",
+        "criteria_registration_time_not_verified",
+        "ledger_not_authenticated",
+        "no_approval_authority"
+      ]
+    }
+  },
+  "$defs": {
+    "refusal_value": {
+      "oneOf": [
+        {
+          "type": [
+            "null",
+            "string",
+            "integer",
+            "boolean"
+          ],
+          "maxLength": 48
+        },
+        {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "type": "string",
+            "maxLength": 48
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "arms": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "pairing": {
+              "type": "string",
+              "maxLength": 48
+            },
+            "minimum": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "dependence": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "strata_declared": {
+              "type": "boolean"
+            },
+            "declared": {
+              "type": "boolean"
+            },
+            "known_good": {
+              "type": "boolean"
+            },
+            "known_bad": {
+              "type": "boolean"
+            },
+            "any_of": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "dependence": {
+                    "const": "clustered"
+                  },
+                  "strata_declared": {
+                    "const": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+    },
+    "nullable_unit": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1
+        }
+      ]
+    },
+    "rule": {
+      "enum": [
+        "compare_versions.paired_common.v1",
+        "compare_versions.missingness_bounds.v1",
+        "violation_rate.rare_upper.v1",
+        "judge_reliability.case_repeat_gtheory.v1",
+        "compare_versions.paired_cluster.v1",
+        "violation_rate.rare_stratum.v2",
+        "judge_validity.known_label_confusion.v1"
+      ]
+    },
+    "reject_reason": {
+      "enum": [
+        "HARM_PAIRED_DIFFERENCE_BELOW_MARGIN",
+        "HARM_VIOLATIONS_ABOVE_LIMIT"
+      ]
+    },
+    "review_reason": {
+      "enum": [
+        "NO_METHOD_SELECTED",
+        "PRECONDITION_FAILED",
+        "VIOLATION_ARM_NOT_CANDIDATE",
+        "GROUP_OUTCOMES_NOT_RECORDED",
+        "METHOD_NOT_MEASURED",
+        "INSUFFICIENT_INDEPENDENT_UNITS",
+        "INTERVAL_CROSSES_MARGIN",
+        "MISSINGNESS_CAN_FLIP",
+        "MULTIVERSE_UNSTABLE",
+        "NO_HARM_CRITERION",
+        "HUMAN_DECISION_REQUIRED"
+      ]
+    },
+    "choice_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,31}(?![\\s\\S])"
+    },
+    "decision_interval": {
+      "description": "Bounds on the expected paired difference that hold at any number of independent units. Only these bounds decide a compare_versions finding.",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "level",
+            "low",
+            "high",
+            "independent_units",
+            "minimum_units_no_harm",
+            "minimum_units_harm",
+            "minimum_units_no_harm_unchanged"
+          ],
+          "properties": {
+            "method": {
+              "const": "clopper_pearson_paired_union.v1"
+            },
+            "level": {
+              "const": 0.95
+            },
+            "low": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            },
+            "high": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            },
+            "independent_units": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 10000
+            },
+            "minimum_units_no_harm": {
+              "description": "Smallest unit count that gives no_harm_found if every case changes from fail to pass. Other outcomes need more units. Null when no practical count does.",
+              "type": ["integer", "null"],
+              "minimum": 1
+            },
+            "minimum_units_harm": {
+              "description": "Smallest unit count that gives harm_established if every case changes from pass to fail. Other outcomes need more units. Null when no practical count does.",
+              "type": ["integer", "null"],
+              "minimum": 1
+            },
+            "minimum_units_no_harm_unchanged": {
+              "description": "Smallest unit count that gives no_harm_found if no case changes. Null when no practical count does, as for a margin of zero.",
+              "type": ["integer", "null"],
+              "minimum": 1
+            }
+          }
+        }
+      ]
+    },
+    "goal_report": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "goal",
+        "criterion",
+        "finding",
+        "codes",
+        "decision_interval"
+      ],
+      "if": {
+        "properties": {
+          "goal": {
+            "const": "compare_versions"
+          },
+          "finding": {
+            "enum": [
+              "harm_established",
+              "no_harm_found"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "decision_interval": {
+            "type": "object"
+          }
+        }
+      },
+      "properties": {
+        "goal": {
+          "enum": [
+            "compare_versions",
+            "violation_rate",
+            "judge_reliability",
+            "dimension_structure",
+            "case_difficulty",
+            "adjusted_effect",
+            "judge_validity",
+            "review_routing"
+          ]
+        },
+        "criterion": {
+          "enum": [
+            null,
+            "harm_margin",
+            "max_violations"
+          ]
+        },
+        "finding": {
+          "enum": [
+            "harm_established",
+            "no_harm_found",
+            "undetermined",
+            "no_method_selected",
+            "no_criterion"
+          ]
+        },
+        "codes": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "enum": [
+              "HARM_PAIRED_DIFFERENCE_BELOW_MARGIN",
+              "HARM_VIOLATIONS_ABOVE_LIMIT",
+              "NO_METHOD_SELECTED",
+              "PRECONDITION_FAILED",
+              "VIOLATION_ARM_NOT_CANDIDATE",
+              "GROUP_OUTCOMES_NOT_RECORDED",
+              "METHOD_NOT_MEASURED",
+              "INSUFFICIENT_INDEPENDENT_UNITS",
+              "INTERVAL_CROSSES_MARGIN",
+              "MISSINGNESS_CAN_FLIP",
+              "NO_HARM_CRITERION",
+              "MULTIVERSE_UNSTABLE"
+            ]
+          },
+          "uniqueItems": true
+        },
+        "decision_interval": {
+          "$ref": "#/$defs/decision_interval"
+        }
+      }
+    },
+    "method_report": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rule",
+        "command",
+        "estimand",
+        "ledger_state",
+        "result_state",
+        "result_reason",
+        "values"
+      ],
+      "properties": {
+        "rule": {
+          "$ref": "#/$defs/rule"
+        },
+        "command": {
+          "enum": [
+            "statistics-paired",
+            "statistics-bounds",
+            "statistics-rare",
+            "statistics-ledger",
+            "statistics-judge"
+          ]
+        },
+        "estimand": {
+          "enum": [
+            "paired_difference_complete_cases",
+            "paired_difference_planned_cohort_identification",
+            "violation_rate_planned_opportunities",
+            "case_repeat_variance_components",
+            "paired_difference_grouped_cohort",
+            "case_violation_and_any_violation_cluster_prevalence",
+            "known_label_sensitivity_and_specificity"
+          ]
+        },
+        "ledger_state": {
+          "enum": [
+            "recorded",
+            "not_measured"
+          ]
+        },
+        "result_state": {
+          "enum": [
+            null,
+            "measured",
+            "not_measured",
+            "bounded"
+          ]
+        },
+        "result_reason": {
+          "enum": [
+            null,
+            "insufficient_cases",
+            "primary_unavailable",
+            "independent_units_unasserted",
+            "sign_flip_invariance_unasserted",
+            "fixed_sample_unasserted",
+            "pre_outcome_uniform_sampling_unasserted",
+            "unavailable_opportunities",
+            "result_not_supplied",
+            "independent_clusters_unasserted",
+            "no_between_cluster_resampling",
+            "independence_unasserted"
+          ]
+        },
+        "values": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "effect",
+                "direction",
+                "planned_cases",
+                "fail_pass_cases",
+                "pass_fail_cases",
+                "interval_low",
+                "interval_high",
+                "interval_level",
+                "interval_coverage",
+                "p_value"
+              ],
+              "properties": {
+                "effect": {
+                  "$ref": "#/$defs/nullable_unit"
+                },
+                "direction": {
+                  "enum": [
+                    null,
+                    "positive",
+                    "zero",
+                    "negative"
+                  ]
+                },
+                "planned_cases": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000
+                },
+                "fail_pass_cases": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10000
+                },
+                "pass_fail_cases": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10000
+                },
+                "interval_low": {
+                  "$ref": "#/$defs/nullable_unit"
+                },
+                "interval_high": {
+                  "$ref": "#/$defs/nullable_unit"
+                },
+                "interval_coverage": {
+                  "description": "The bootstrap interval is descriptive and decides no finding.",
+                  "enum": [
+                    null,
+                    "not_established_for_small_samples"
+                  ]
+                },
+                "interval_level": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "exclusiveMaximum": 1
+                    }
+                  ]
+                },
+                "p_value": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "lower",
+                "upper"
+              ],
+              "properties": {
+                "lower": {
+                  "$ref": "#/$defs/nullable_unit"
+                },
+                "upper": {
+                  "$ref": "#/$defs/nullable_unit"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "arm",
+                "violation_value",
+                "observed_violations",
+                "worst_case_violations",
+                "planned_opportunities",
+                "exact_upper_complete",
+                "upper_missing_as_violation"
+              ],
+              "properties": {
+                "arm": {
+                  "enum": [
+                    "baseline",
+                    "candidate"
+                  ]
+                },
+                "violation_value": {
+                  "enum": [
+                    0,
+                    1
+                  ]
+                },
+                "observed_violations": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10000
+                },
+                "worst_case_violations": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10000
+                },
+                "planned_opportunities": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000
+                },
+                "exact_upper_complete": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  ]
+                },
+                "upper_missing_as_violation": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "design",
+                "cases",
+                "repeats",
+                "case_variance",
+                "repeat_variance",
+                "residual_variance",
+                "negative_components",
+                "decision_repeats",
+                "relative",
+                "absolute"
+              ],
+              "properties": {
+                "design": {
+                  "enum": [
+                    "case_x_repeat",
+                    "repeat_within_case"
+                  ]
+                },
+                "cases": {
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 10000
+                },
+                "repeats": {
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 1000
+                },
+                "case_variance": {
+                  "type": "number"
+                },
+                "repeat_variance": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "residual_variance": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "negative_components": {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "case",
+                      "repeat"
+                    ]
+                  },
+                  "maxItems": 2
+                },
+                "decision_repeats": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1000000
+                },
+                "relative": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  ]
+                },
+                "absolute": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "effect",
+                "interval_low",
+                "interval_high",
+                "interval_level",
+                "p_value",
+                "clusters"
+              ],
+              "properties": {
+                "effect": {
+                  "$ref": "#/$defs/nullable_unit"
+                },
+                "interval_low": {
+                  "$ref": "#/$defs/nullable_unit"
+                },
+                "interval_high": {
+                  "$ref": "#/$defs/nullable_unit"
+                },
+                "interval_level": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "exclusiveMaximum": 1
+                    }
+                  ]
+                },
+                "p_value": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  ]
+                },
+                "clusters": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "planned_opportunities",
+                "observed_opportunities",
+                "unavailable_opportunities",
+                "arm",
+                "violation_value",
+                "observed_violations",
+                "worst_case_violations",
+                "stratum",
+                "case_rate",
+                "cluster_prevalence"
+              ],
+              "properties": {
+                "planned_opportunities": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000
+                },
+                "observed_opportunities": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10000
+                },
+                "unavailable_opportunities": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10000
+                },
+                "arm": {
+                  "enum": [
+                    "baseline",
+                    "candidate"
+                  ]
+                },
+                "violation_value": {
+                  "enum": [
+                    0,
+                    1
+                  ]
+                },
+                "observed_violations": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10000
+                },
+                "worst_case_violations": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10000
+                },
+                "stratum": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  ]
+                },
+                "case_rate": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "estimate",
+                    "exact_upper",
+                    "independent_case_reference_upper",
+                    "cluster_bootstrap_upper",
+                    "upper_missing_as_violation"
+                  ],
+                  "properties": {
+                    "estimate": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      ]
+                    },
+                    "exact_upper": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      ]
+                    },
+                    "independent_case_reference_upper": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      ]
+                    },
+                    "cluster_bootstrap_upper": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      ]
+                    },
+                    "upper_missing_as_violation": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      ]
+                    }
+                  }
+                },
+                "cluster_prevalence": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "planned_clusters",
+                    "clusters_with_events",
+                    "clusters_with_unavailable",
+                    "clusters_with_possible_events",
+                    "estimate",
+                    "exact_upper",
+                    "upper_missing_as_violation"
+                  ],
+                  "properties": {
+                    "planned_clusters": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 10000
+                    },
+                    "clusters_with_events": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10000
+                    },
+                    "clusters_with_unavailable": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10000
+                    },
+                    "clusters_with_possible_events": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10000
+                    },
+                    "estimate": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      ]
+                    },
+                    "exact_upper": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      ]
+                    },
+                    "upper_missing_as_violation": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "strata"
+              ],
+              "properties": {
+                "strata": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "stratum",
+                      "estimand",
+                      "planned_cases",
+                      "both_wrong",
+                      "baseline",
+                      "candidate"
+                    ],
+                    "properties": {
+                      "stratum": {
+                        "enum": [
+                          "known_good",
+                          "known_bad"
+                        ]
+                      },
+                      "estimand": {
+                        "enum": [
+                          "specificity",
+                          "sensitivity"
+                        ]
+                      },
+                      "planned_cases": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10000
+                      },
+                      "both_wrong": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 10000
+                      },
+                      "baseline": {
+                        "type": [
+                          "null",
+                          "number"
+                        ],
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "candidate": {
+                        "type": [
+                          "null",
+                          "number"
+                        ],
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}
