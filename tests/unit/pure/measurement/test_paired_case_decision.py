@@ -542,6 +542,27 @@ def test_without_the_tie_value_a_rounding_error_separates_equal_results(
     assert probability(20, *one, "0") != probability(20, *two, "0")
 
 
+# --- A largest probability next to the error ---
+
+
+def test_the_outward_rounding_decides_the_two_edge_samples() -> None:
+    """Without the rounding the second sample is above. With two roundings the first is not."""
+    found: dict[str, float] = {}
+    for name, state in (("edge-15-under", "above"), ("edge-15-inside", "withheld")):
+        given = next(row for row in SAMPLES if row["name"] == name)["input"]
+        counts = PairedCaseCounts(given["cases"], given["improved"], given["worsened"])
+        error = given["error_per_direction"]
+        result = decide(counts, given["threshold"], error)
+        found[name] = paired_case_probability(counts, threshold=given["threshold"]) - float(error)
+        assert result.state == state == ("above" if found[name] <= 0 else "withheld")
+        # Two correct implementations agree on the state of each sample.
+        assert abs(found[name]) > CLOSE
+        assert abs(found[name] - OUTWARD) > CLOSE
+        assert abs(found[name] + OUTWARD) > CLOSE
+    assert -OUTWARD < found["edge-15-under"] < 0
+    assert 0 < found["edge-15-inside"] < OUTWARD
+
+
 # --- Inputs that are easy to get wrong ---
 
 

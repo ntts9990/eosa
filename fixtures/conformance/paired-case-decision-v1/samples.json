@@ -2230,6 +2230,54 @@
       }
     },
     {
+      "name": "edge-15-under",
+      "description": "The largest probability is 4.7e-10 below the error minus 1e-9. The result is above.",
+      "input": {
+        "cases": 15,
+        "improved": 15,
+        "worsened": 0,
+        "threshold": "0.001043",
+        "error_per_direction": "0.000031",
+        "cases_independent": true
+      },
+      "expected": {
+        "method": "tango_score_case_table.v1",
+        "state": "above",
+        "reason": null,
+        "statistic": 3.8689459289923747,
+        "probability": 3.099952728329882e-05,
+        "lower_limit": "0.001043",
+        "worst_truth": {
+          "varying_cases": 15,
+          "other_cases_change": 0.0
+        }
+      }
+    },
+    {
+      "name": "edge-15-inside",
+      "description": "The largest probability is 4.6e-10 above the error minus 1e-9, and below the error.",
+      "input": {
+        "cases": 15,
+        "improved": 15,
+        "worsened": 0,
+        "threshold": "0.001045",
+        "error_per_direction": "0.000031",
+        "cases_independent": true
+      },
+      "expected": {
+        "method": "tango_score_case_table.v1",
+        "state": "withheld",
+        "reason": "too_few_cases",
+        "statistic": 3.868938191099821,
+        "probability": 3.100045628317638e-05,
+        "lower_limit": "0.000045",
+        "worst_truth": {
+          "varying_cases": 15,
+          "other_cases_change": 0.0
+        }
+      }
+    },
+    {
       "name": "boundary-6-5-0",
       "description": "6 cases, 0 worse: the smallest count that is above.",
       "input": {

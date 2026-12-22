@@ -324,6 +324,10 @@ Compare `p` with `e` directly. `p = e` gives a true `above`.
 If the largest probability `M(A)` is equal to `e`, or less than 1e-9 below `e`, the outward rounding moves `p` above `e`. The result is then not `above`.
 This is the safe result: a value that is as near to the error as the accuracy of the calculation is not accepted.
 
+Two shared samples show this. All 15 cases improve, and `e = 0.000031`. The largest probability is `((1 + t) / 2)^15`.
+At `t = 0.001043` it is 4.7e-10 below `e - 1e-9`, and the result is `above`. At `t = 0.001045` it is 4.6e-10 above `e - 1e-9` and below `e`, and the result is withheld.
+An implementation without the outward rounding gives `above` for the second sample. An implementation that rounds two times gives a withheld first sample.
+
 ## Three arms
 
 A plan with three arms has two comparisons. "Improved" is stated only if both comparisons are `above`, each with `e = 0.05`.
@@ -408,6 +412,7 @@ For other thresholds, a distance can be nearer to the tie value. The two tables 
   - `one-case-`: one case at thresholds from -0.96 to 0.05, with the thresholds next to `2e - 1`.
   - `one-direction-cases-`: a result for which a family without the one-direction cases of step 5 gives a different state.
   - `equal-statistics-`: two results whose statistics are equal. Binary arithmetic gives two different numbers for them.
+  - `edge-`: two results whose largest probability is less than 1e-9 from `e - 1e-9`. A missing or a double outward rounding changes the state of one of them.
   - The other names are special results and declarations.
 - `outcome_samples`: results from outcomes. `outcomes` has rows with a baseline outcome, a candidate outcome, and the number of cases with this pair. The expected values are the counts, the failed baseline slots, the two states, and the notice. They have one or more samples for each of the four reasons, with a notice and without one, and samples with a reason that is not in the list.
 - `planning`: [planning numbers](#planning-numbers) with the expected `T[0]` and chance.

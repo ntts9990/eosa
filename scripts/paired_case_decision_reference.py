@@ -596,6 +596,21 @@ def _limits() -> Iterator[Sample]:
             yield name, text, _given(cases, improved, worse, threshold), True
 
 
+def _edges() -> Iterator[Sample]:
+    """Put the largest probability next to the error, where the outward rounding decides.
+
+    All 15 cases improve, so the largest probability is ((1 + t) / 2)^15. A step of
+    0.000001 in the threshold moves it by 4.6e-10. The error is 0.000031.
+    """
+    rows = (
+        ("under", "0.001043", "4.7e-10 below the error minus 1e-9. The result is above."),
+        ("inside", "0.001045", "4.6e-10 above the error minus 1e-9, and below the error."),
+    )
+    for name, threshold, text in rows:
+        text = "The largest probability is " + text
+        yield f"edge-15-{name}", text, _given(15, 15, 0, threshold, "0.000031"), True
+
+
 def _boundaries(tables: dict[tuple[int, str], list[int | None]]) -> Iterator[Sample]:
     for cases in SIZES:
         table = tables[cases, "0.05"]
@@ -960,7 +975,7 @@ def document(store: Store, jobs: int) -> dict[str, Any]:
     keys += [
         (cases, threshold) for threshold in MORE_THRESHOLDS for cases in range(1, MORE_SIZE + 1)
     ]
-    first = [*_special(), *_levels(), *_limits()]
+    first = [*_special(), *_levels(), *_limits(), *_edges()]
     outcomes = list(_outcomes())
     # The short entries come first, so that the cache has them early.
     work: list[Work] = [(f"sample-{sample[0]}", _sample_entry, sample) for sample in first]
