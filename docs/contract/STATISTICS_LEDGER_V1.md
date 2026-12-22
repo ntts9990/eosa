@@ -30,8 +30,12 @@ The conclusion is `reject` or `needs_human_review`. The synthesis cannot approve
    eosa statistics-ledger --ledger ledger.json --policy synthesis-policy.json --json
    ```
 
+In step 4, `--run-statement FILE` is optional. It records what the operator states about the run: if the plan was followed, and how often the changed code ran.
+eosa does not check the statement, and it changes no result. See [run statement](STATISTICS_RUN_STATEMENT_V1.md).
+
 The `--policy` option is optional. Without a policy, no criterion is registered. The conclusion is `needs_human_review`, and the evidence state is `no_criterion_registered`.
 `--result` and `--policy` belong to different modes. eosa refuses `--result` with `--ledger`, and `--policy` with `--declaration` or `--case-repeat`.
+eosa also refuses `--run-statement` without `--declaration`.
 For a multiverse, give one `--ledger` for each declared choice. See [Multiverse](#multiverse).
 
 ## Command profiles
@@ -43,6 +47,7 @@ to discover command registrations beyond the v1 catalog.
 | Profile | Options | Output |
 | --- | --- | --- |
 | `assemble` | `--declaration`, `--result` | `statistics_ledger.v1` |
+| `assemble-with-run-statement` (v2 catalog only) | `--declaration`, `--run-statement`, `--result` | The ledger version of the declaration |
 | `synthesis` | `--ledger`, optional `--policy` | `statistics_synthesis.v1` |
 | `multiverse-synthesis` | `--ledger` (one for each choice), `--policy` | `statistics_synthesis.v1` |
 | `case-repeat-reliability` | `--case-repeat` | `statistics_case_repeat_reliability.v1` |
@@ -62,6 +67,8 @@ The ledger has one entry for each selected method, in selection order. Each entr
 | `result_file_sha256` | The SHA-256 of the result file bytes. |
 | `result_digest` | The `eosa-canonical-json/v1` digest of the embedded result. |
 | `result` | The result object, unchanged. |
+
+A ledger can also have the optional member `run_statement`. A ledger without it stays valid. The [run statement](STATISTICS_RUN_STATEMENT_V1.md) contract gives its fields and refusals.
 
 The results of `statistics-paired`, `statistics-bounds`, and `statistics-rare` read the same paired input.
 They must have one `source.identity` and one stage and split. The ledger `input_identity` is that identity, or `null` if the ledger has none of these results.
@@ -94,6 +101,7 @@ Then eosa does these checks. A failed check is an `INPUT_BINDING_MISMATCH` error
 | `LEDGER_ENTRY_DIGEST_MISMATCH` | An embedded result does not have its recorded digest. |
 | `RESULT_INPUT_IDENTITY_MISMATCH`, `DECLARATION_COUNTS_MISMATCH`, `PAIRED_COUNTS_MISMATCH`, `COST_COVERAGE_MISMATCH` | As for the ledger. |
 | `CASE_REPEAT_SOURCES_MISMATCH` | As for the ledger. This check gives `INVALID_INPUT`. |
+| `RUN_STATEMENT_DIGEST_MISMATCH`, `RUN_STATEMENT_DECLARATION_MISMATCH` | The recorded run statement was changed, or it names a different declaration. |
 
 These checks find changes that make the ledger inconsistent. They do not authenticate the ledger.
 For example, eosa cannot check the two ends of a cost or time interval, because the result does not record the ranks or the single run values. eosa cannot know of a case that is in no input and in no declaration.
@@ -282,6 +290,8 @@ Synthesis: reject. At least one registered criterion is not met. Failed: compare
 With `CRITERION_WITHOUT_GOAL`, the line adds: `The policy registers a criterion for a goal that the declaration does not have.`
 If some goals have no criterion and others have one, the line ends with their number, for example `Goals without a registered criterion: 1 of 3.`
 
+A [run statement](STATISTICS_RUN_STATEMENT_V1.md) does not change `evidence_state`. `criteria_met` stays, also if the operator states that the changed code never ran. The text views show the statement directly after the conclusion.
+
 The schema has only `reject` and `needs_human_review` in the `conclusion` enum. A report with `approve` does not meet the contract.
 
 ### Paired decision interval
@@ -405,7 +415,8 @@ A paired result that is not measured shows only the two changes, because its com
 For a multiverse, the ledger, method rows, and refused methods are those of the primary choice.
 `multiverse` has one row for each choice with its goal findings and method rows, and `stable` (`false` when a goal has `MULTIVERSE_UNSTABLE`). It is `null` without a `multiverse` block.
 `multiplicity` has the Holm family members with the p-value, the counted p-value, and the adjusted p-value. It is `null` without a `test_family`.
-The report has no free text. An agent can write a narrative from the report. That narrative has no authority and cannot change the conclusion.
+`run_statements` has one row for each ledger that has a run statement. Without such a ledger, the report does not have this member.
+Only the texts of `plan_deviations` in these rows are free text. The operator wrote them, and no rule reads them. An agent can write a narrative from the report. That narrative has no authority and cannot change the conclusion.
 The `result_reason` of a method row is `null`, a `reason` value from the result contract of that method, or `result_not_supplied`. The contract refuses all other values.
 
 The report has these limits:

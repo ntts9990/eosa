@@ -63,6 +63,23 @@
 정책에 기준이 있는데 선언에 그 목표가 없으면, 그 기준은 정해지지 않은 것이다. 이때 값은
 `evidence_insufficient`이고 까닭은 `CRITERION_WITHOUT_GOAL`이다.
 
+원장에 실행 진술(`run_statement`)이 있으면 1절의 `Recorded conclusion` 줄 바로 다음에 그
+내용이 나온다. 실행 진술은 계획을 지켰는지와 바뀐 코드가 몇 번 실행됐는지를 운영자가 적은
+것이다. eosa는 이것을 확인하지 않는다. `evidence_state`와 목표별 판단은 진술이 있어도 그대로다.
+그래서 `criteria_met`과 바뀐 코드의 실행 0회가 함께 나올 수 있다. 이때는 두 줄을 모두 옮긴다.
+바뀐 코드가 실행되지 않았으면 그 결과는 변경의 효과를 말해 주지 않는다.
+
+~~~text
+- Stated by the operator. eosa did not check it.
+- Operator statement. Changed code executions: 0 of 6. The changed code did not run. These results say nothing about the effect of the change.
+- Operator statement. Plan followed: no. Plan deviations: 1. The texts are in the statement file sha256:d6072944a68b23934f573046fb271ad0fadb208b4ca7eed9ddf3d0f84914a001.
+- Operator statement. The statement does not name the declaration of this run.
+~~~
+
+계획과 달랐던 내용의 글은 비공개일 수 있어서, 공유 모드에서는 개수와 파일 digest만 나온다.
+글은 `--local`을 줄 때만 나온다. 이 예는 아래 견본의 원장 명령에
+`--run-statement "$sample/run-statement.json"`을 더한 결과다.
+
 **R2. 모든 비율에 분모와 탈락 단계를 쓴다.** 계획 칸, 시도, 재시도,
 완전쌍, 분석에 쓰인 짝을 따로 센다. 재시도는 시도 이력에, 완전쌍은
 짝 모집단에 기록한다. 같은 사례의 양팔에 유효한 주 결과가 있을 때 한
@@ -260,7 +277,9 @@ uv run --frozen eosa render-report --selection "$work/selection.json" \
   `--pair-binary FILE`을 함께 전달하고 렌더링할 때도 같은 파일을
   전달한다. 두 출처의 주 모집단과 제공된 주 전이 집계를 대조한다.
   사례 식별자의 일대일 대응까지 확인할 근거는 이 결과들에 없다.
-- 공유 모드는 기본값이다. 이름표를 표시하려면 `--local --labels FILE`를
+- 공유 모드는 기본값이다. 실행 진술의 글을 표시하려면 `--local`을 명시한다. 종합 JSON과
+  요약에는 이 글이 항상 들어 있으므로, 그 파일을 공유하기 전에 글을 확인한다.
+- 이름표를 표시하려면 `--local --labels FILE`를
   명시하고, JSON 객체에서 `sha256:<64 hex>` 형식의 digest를 이름에 연결한다.
 - 시간 결과의 시계 범위가 `start_to_endpoint`이면 시작부터의 경과로 표시한다.
   다른 범위는 이름의 digest를 표시하고 시작 사건을 추정하지 않는다. digest는

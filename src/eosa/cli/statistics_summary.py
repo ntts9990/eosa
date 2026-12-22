@@ -6,6 +6,7 @@ import argparse
 from collections.abc import Mapping
 from typing import Final, cast
 
+from eosa.cli.statistics_run_statement_text import render_statements
 from eosa.instrument.evidence.case_repeat_reliability import (
     RESULT_SCHEMA as CASE_REPEAT_SCHEMA,
 )
@@ -19,6 +20,7 @@ from eosa.instrument.evidence.statistics_cluster_paired import (
     POLICY_SCHEMA as CLUSTER_POLICY_SCHEMA,
 )
 from eosa.instrument.evidence.statistics_cost import RULE as COST_RULE
+from eosa.instrument.evidence.statistics_run_statement import ROWS, statement_report
 from eosa.instrument.evidence.statistics_selection import (
     CLUSTER_REPORT_SCHEMA,
     CLUSTER_RULE,
@@ -451,7 +453,14 @@ def _method_values(method: dict[str, object]) -> str:
 
 
 def _render_synthesis(report: dict[str, object]) -> str:
-    lines = [f"Synthesis: {conclusion_statement(report)}"]
+    named = report["multiverse"] is not None
+    lines = [
+        f"Synthesis: {conclusion_statement(report)}",
+        *render_statements([
+            (f"  Analysis choice {row['choice']}. " if named else "  ", row)
+            for row in _rows(report.get(ROWS, []))
+        ]),
+    ]
     for goal in _rows(report["goals"]):
         finding = FINDING_TEXT[cast(str, goal["finding"])]
         criterion = "" if goal["criterion"] is None else f" ({goal['criterion']})"
@@ -489,7 +498,11 @@ def render_ledger(report: dict[str, object]) -> str:
         LEDGER_SCHEMA, MC_LEDGER_SCHEMA, DESIGN_LEDGER_SCHEMA, COST_LEDGER_SCHEMA,
         CHECKLIST_LEDGER_SCHEMA,
     ):
-        lines = ["Statistics ledger (recorded results are source claims)"]
+        stated = statement_report(report)
+        lines = [
+            "Statistics ledger (recorded results are source claims)",
+            *render_statements([] if stated is None else [("  ", stated)]),
+        ]
         for entry in _rows(report["entries"]):
             reason = "" if entry["reason"] is None else f" ({entry['reason']})"
             lines.append(f"{entry['command']}: {entry['state']}{reason}")

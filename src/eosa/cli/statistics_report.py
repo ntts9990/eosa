@@ -58,7 +58,8 @@ def configure(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--pair-binary", type=Path, metavar="FILE")
     parser.add_argument("--labels", type=Path, metavar="FILE", help="Local digest-to-label map.")
     parser.add_argument("--format", required=True, choices=("md", "html"))
-    parser.add_argument("--local", action="store_true", help="Enable private label display.")
+    parser.add_argument("--local", action="store_true",
+                        help="Show private labels and the texts of a run statement.")
     parser.add_argument(
         "--synthesis-sha256",
         metavar="DIGEST",
@@ -132,6 +133,7 @@ def _produce(args: argparse.Namespace) -> str:
         pair,
         _read_labels(cast(Path | None, args.labels)),
         html=args.format == "html",
+        local=args.local,
     )
 
 

@@ -14,6 +14,7 @@ from eosa.cli.statistics_input import (
     decoded_object,
     read_declaration,
     read_report_pair,
+    validated_file,
 )
 from eosa.cli.statistics_summary import configure_output, render_ledger
 from eosa.instrument.evidence.case_repeat_reliability import (
@@ -32,6 +33,13 @@ from eosa.instrument.evidence.statistics_report_binding import (
     bind_report,
     explain_primary_refusals,
     primary_index,
+)
+from eosa.instrument.evidence.statistics_run_statement import MEMBER as RUN_STATEMENT
+from eosa.instrument.evidence.statistics_run_statement import SCHEMA as RUN_STATEMENT_SCHEMA
+from eosa.instrument.evidence.statistics_run_statement import (
+    check_run_statement,
+    with_run_statement,
+    with_run_statements,
 )
 from eosa.instrument.evidence.statistics_selection import (
     COST_INPUT_SCHEMA,
@@ -70,6 +78,8 @@ from eosa.instrument.service.rare_violation import exact_upper_limit
 RESULT_MAX_BYTES = 1_048_576
 LEDGER_MAX_BYTES = 4_194_304
 POLICY_MAX_BYTES = 16 * 1024
+# Far above the largest valid statement, so the contract can name the limit that failed.
+RUN_STATEMENT_MAX_BYTES = 1_048_576
 MAX_RESULTS = 8
 MAX_LEDGERS = 8
 CASE_REPEAT_MAX_BYTES = 16 * 1_048_576
@@ -91,6 +101,10 @@ def configure(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--policy", type=Path, metavar="FILE")
     parser.add_argument("--checklist", type=Path, metavar="FILE", help=(
         "Bind or recheck a paired checklist table with a versioned statistics ledger."
+    ))
+    parser.add_argument("--run-statement", type=Path, metavar="FILE", help=(
+        "With --declaration, record what the operator states about the run "
+        "(statistics_run_statement.v1). eosa does not check it."
     ))
     parser.add_argument("--report-ready", action="store_true",
                         help="Bind the synthesis and selected artifacts for render-report.")
@@ -145,13 +159,21 @@ def _assemble(args: argparse.Namespace) -> dict[str, object]:
         declaration = parse_declaration(document)
     except SelectionInputError as exc:
         raise common_input_error(exc.code, "/input") from exc
+    location = "/result"
     try:
-        return build_ledger(
+        ledger = build_ledger(
             document, declaration, identity, _results(paths),
             checklist=_checklist(cast(Path | None, args.checklist)),
         )
+        location = "/run_statement"
+        if args.run_statement is None:
+            return ledger
+        return with_run_statement(ledger, *validated_file(
+            cast(Path, args.run_statement), schema=RUN_STATEMENT_SCHEMA, location=location,
+            maximum=RUN_STATEMENT_MAX_BYTES,
+        ))
     except StatisticsLedgerError as exc:
-        raise _ledger_error(exc, "/result") from exc
+        raise _ledger_error(exc, location) from exc
 
 
 def checked_ledger(
@@ -206,8 +228,17 @@ def checked_ledger(
         declaration = parse_declaration(declared["document"])
     except SelectionInputError as exc:
         raise common_input_error(exc.code, location) from exc
+    if RUN_STATEMENT in ledger:
+        validate(
+            packaged_validator(RUN_STATEMENT_SCHEMA),
+            cast(dict[str, object], ledger[RUN_STATEMENT])["statement"],
+            EvidenceError,
+            "INVALID_INPUT",
+            location,
+        )
     try:
         check_ledger(ledger, declaration)
+        check_run_statement(ledger)
     except StatisticsLedgerError as exc:
         raise _ledger_error(exc, location) from exc
     return ledger, identity
@@ -237,6 +268,7 @@ def _synthesis(args: argparse.Namespace) -> dict[str, object]:
             raise _ledger_error(exc, "/policy") from exc
     try:
         result = synthesize_choices(ledgers, policy, exact_upper_limit)
+        result = with_run_statements(result, [document for document, _ in ledgers])
         artifacts = [Artifact(*item) for item in ledgers]
         if args.explain_refusals or args.report_ready:
             primary = artifacts[primary_index(result, artifacts)]
@@ -272,7 +304,8 @@ def _case_repeat(args: argparse.Namespace) -> dict[str, object]:
 def produce(args: argparse.Namespace) -> dict[str, object]:
     if ((args.report_ready or args.explain_refusals or args.pair_binary is not None)
          and args.ledger is None
-            or args.pair_binary is not None and not args.report_ready):
+            or args.pair_binary is not None and not args.report_ready
+            or args.run_statement is not None and args.declaration is None):
         raise usage_error()
     if args.declaration is not None:
         return _assemble(args)

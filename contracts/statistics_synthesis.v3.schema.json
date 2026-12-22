@@ -398,6 +398,153 @@
         "no_criterion_registered"
       ]
     },
+    "run_statements": {
+      "description": "What the operator states about the run (statistics_run_statement.v1). One row for each ledger that has a statement, in ledger order. Absent if no ledger has one. eosa does not check a statement. No finding, conclusion, reason, or evidence_state reads it.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "choice",
+          "file_sha256",
+          "statement_digest",
+          "claim_scope",
+          "declaration_identity",
+          "plan_followed",
+          "plan_deviations",
+          "changed_code_executions",
+          "changed_code_opportunities",
+          "codes"
+        ],
+        "properties": {
+          "choice": {
+            "const": "primary"
+          },
+          "file_sha256": {
+            "$ref": "#/$defs/digest"
+          },
+          "statement_digest": {
+            "$ref": "#/$defs/digest"
+          },
+          "claim_scope": {
+            "const": "operator_declared_unverified"
+          },
+          "declaration_identity": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+          },
+          "plan_followed": {
+            "enum": [
+              "yes",
+              "no",
+              null
+            ]
+          },
+          "plan_deviations": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          "changed_code_executions": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "changed_code_opportunities": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "codes": {
+            "description": "PLAN_NOT_FOLLOWED: plan_followed is no. CHANGED_CODE_DID_NOT_RUN: the stated number of executions is 0. A null count gives no code. The codes are not reasons for the conclusion.",
+            "type": "array",
+            "maxItems": 2,
+            "items": {
+              "enum": [
+                "PLAN_NOT_FOLLOWED",
+                "CHANGED_CODE_DID_NOT_RUN"
+              ]
+            },
+            "uniqueItems": true
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "plan_followed": {
+                  "const": "no"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "codes": {
+                  "contains": {
+                    "const": "PLAN_NOT_FOLLOWED"
+                  }
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "codes": {
+                  "not": {
+                    "contains": {
+                      "const": "PLAN_NOT_FOLLOWED"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "changed_code_executions": {
+                  "const": 0
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "codes": {
+                  "contains": {
+                    "const": "CHANGED_CODE_DID_NOT_RUN"
+                  }
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "codes": {
+                  "not": {
+                    "contains": {
+                      "const": "CHANGED_CODE_DID_NOT_RUN"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
     "goals": {
       "type": "array",
       "minItems": 1,

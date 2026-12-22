@@ -9,6 +9,7 @@ from typing import cast
 
 from eosa_core.canonical import content_digest
 
+from eosa.cli.statistics_run_statement_text import render_statements
 from eosa.cli.statistics_summary import (
     BOOTSTRAP_LIMIT,
     FINDING_TEXT,
@@ -31,6 +32,7 @@ from eosa.instrument.evidence.statistics_report_binding import (
     object_at,
     rows_at,
 )
+from eosa.instrument.evidence.statistics_run_statement import MEMBER, ROWS
 from eosa.instrument.evidence.statistics_selection import (
     CLUSTER_RULE,
     JUDGE_VALIDITY_RULE,
@@ -477,6 +479,9 @@ def _evidence(
                 _identity("Measurement input", ledger["input_identity"], labels),
             ]
         )
+        if MEMBER in ledger:
+            stated = object_at(ledger[MEMBER])["file_sha256"]
+            lines.append(_identity("Run statement file", stated, labels))
         for entry in rows_at(ledger["entries"]):
             if entry["state"] == "recorded":
                 lines.extend(
@@ -531,13 +536,31 @@ def _limits(
     return lines
 
 
-def _section_lines(
+def _run_statements(synthesis: Document, *, show_texts: bool) -> list[str]:
+    """Write the operator statements. The line of a choice has its number, as in section 4."""
+    rows = rows_at(synthesis.get(ROWS, []))
+    numbers: dict[object, str] = {}
+    if synthesis["multiverse"] is not None:
+        choices = rows_at(object_at(synthesis["multiverse"])["choices"])
+        numbers = {
+            choice["choice"]: f"Analysis choice {number}. "
+            for number, choice in enumerate(choices, 1)
+        }
+    return render_statements(
+        [("Operator statement. " + numbers.get(row["choice"], ""), row) for row in rows],
+        show_texts=show_texts,
+    )
+
+
+def _section_lines(  # noqa: PLR0913 - independent admitted projection inputs
     synthesis: Artifact,
     selection: Artifact,
     ledgers: Sequence[Artifact],
     primary: int,
     pair: Artifact | None,
     labels: Mapping[str, str],
+    *,
+    local: bool,
 ) -> list[list[str]]:
     result = synthesis.document
     absent = _pair_not_given(result, pair)
@@ -553,6 +576,7 @@ def _section_lines(
         ],
         [
             f"Recorded conclusion: {conclusion_statement(result)}",
+            *_run_statements(result, show_texts=local),
             *(
                 _finding(goal, object_at(result["policy"] or {}))
                 for goal in rows_at(result["goals"])
@@ -613,9 +637,12 @@ def render(  # noqa: PLR0913 - independent admitted projection inputs
     labels: Mapping[str, str],
     *,
     html: bool,
+    local: bool,
 ) -> str:
     sections = zip(
-        SECTIONS, _section_lines(synthesis, selection, ledgers, primary, pair, labels), strict=True
+        SECTIONS,
+        _section_lines(synthesis, selection, ledgers, primary, pair, labels, local=local),
+        strict=True,
     )
     if html:
         lines = [

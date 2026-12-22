@@ -130,6 +130,7 @@ source-include = [
     "contracts/statistics_cost_time_summary.v1.schema.json",
     "contracts/statistics_ledger.v4.schema.json",
     "contracts/statistics_ledger.v5.schema.json",
+    "contracts/statistics_run_statement.v1.schema.json",
     "contracts/checklist_table.v1.schema.json",
     "contracts/checklist_projection.v1.schema.json",
     "contracts/statistics_selection.v3.schema.json",

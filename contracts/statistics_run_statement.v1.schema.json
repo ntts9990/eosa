@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eosa:contract:statistics_run_statement.v1",
+  "title": "statistics_run_statement.v1",
+  "description": "What the operator states about one run after it: if the plan was followed, and how often the changed code ran in the candidate arm. eosa does not check it. It never changes a finding, a conclusion, or an exit code. A null value means not stated.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "declaration_identity",
+    "plan_followed",
+    "plan_deviations",
+    "changed_code_executions",
+    "changed_code_opportunities"
+  ],
+  "properties": {
+    "schema": {
+      "const": "statistics_run_statement.v1"
+    },
+    "declaration_identity": {
+      "description": "The SHA-256 of the declaration file of this run, or null if the statement does not name it.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+    },
+    "plan_followed": {
+      "enum": [
+        "yes",
+        "no",
+        null
+      ]
+    },
+    "plan_deviations": {
+      "description": "What was not followed. At least one text if plan_followed is no, and none otherwise. A text has no control, format, or line separator characters and is not blank.",
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      }
+    },
+    "changed_code_executions": {
+      "description": "How often the changed code ran in the runs that the result uses. In this version that is repeat 0 of each planned case of the candidate. If the writer cannot separate the repeats, the value is null.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "changed_code_opportunities": {
+      "description": "How often the changed code could have run in the same runs, in the same unit. It is not smaller than changed_code_executions.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "if": {
+    "properties": {
+      "plan_followed": {
+        "const": "no"
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "plan_deviations": {
+        "minItems": 1
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "plan_deviations": {
+        "maxItems": 0
+      }
+    }
+  }
+}

@@ -1638,6 +1638,15 @@ If the synthesis binds a `pair-binary` result, give the same file with
 `--pair-binary`. Without it, the report still renders with exit code `0` and
 says in each affected section that the file was not given.
 
+To record if the plan was followed and how often the changed code ran, add
+`--run-statement "$examples/run-statement.json"` to the command that makes the
+ledger. The operator writes this file, and eosa does not check it. It changes no
+finding, conclusion, reason, or exit code. The synthesis has it in
+`run_statements`. If the codes contain `CHANGED_CODE_DID_NOT_RUN`, the results say
+nothing about the effect of the change, also with `criteria_met`. The report shows
+the texts of the operator only with `--local`. See
+[run statement](docs/contract/STATISTICS_RUN_STATEMENT_V1.md).
+
 The output is a document, not JSON. It identifies files by digest. `--labels`
 adds private names and needs `--local`; do not share that output. The report
 gives no approval: `human_review` stays `required` and `merge_authorized` stays

@@ -916,6 +916,13 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 ("statistics_ledger.v5",), v2_only=True,
             ),
             profile(
+                "assemble-with-run-statement", ("declaration", "run_statement"),
+                ("statistics_selection_input.v1", "statistics_selection_input.v2",
+                 "statistics_selection_input.v3", "statistics_run_statement.v1"),
+                ("statistics_ledger.v1", "statistics_ledger.v2", "statistics_ledger.v3",
+                 "statistics_ledger.v4", "statistics_ledger.v5"), v2_only=True,
+            ),
+            profile(
                 "synthesize-checklist", ("ledger", "checklist"),
                 ("statistics_ledger.v5", "checklist_table.v1", "statistics_synthesis_policy.v1"),
                 ("statistics_synthesis.v2",), v2_only=True,

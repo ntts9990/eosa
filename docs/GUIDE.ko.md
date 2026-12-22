@@ -316,6 +316,23 @@ Synthesis: needs_human_review. The evidence does not decide at least one registe
 compare_versions: evidence leaves the finding undetermined (harm_margin)
 ```
 
+계획을 지켰는지, 바뀐 코드가 몇 번 실행됐는지는 eosa가 볼 수 없습니다. 두 가지를 파일에 적어 원장을
+만드는 명령에 `--run-statement "$examples/run-statement.json"`으로 더할 수 있습니다. 그러면 종합의
+첫 줄 다음에 적은 내용이 나옵니다.
+
+```text
+Synthesis: needs_human_review. The evidence does not decide at least one registered criterion.
+Stated by the operator. eosa did not check it.
+  Changed code executions: 0 of 6. The changed code did not run. These results say nothing about the effect of the change.
+  Plan followed: no. Plan deviations: 1.
+  Plan deviation 1: The run did not stop after the third failure, as the plan said.
+  The statement does not name the declaration of this run.
+```
+
+적은 내용은 판단, 결론, 이유, 종료 코드를 바꾸지 않습니다. 모르는 값은 `null`로 쓰세요. 0은 바뀐 코드가
+실행되지 않았다는 것을 알 때만 쓰세요. [실행 진술](contract/STATISTICS_RUN_STATEMENT_V1.md)을
+참고하세요.
+
 기본 옵션을 쓰면 `--make-policy`는 사례가 100개를 넘을 때 `COMPUTATION_LIMIT_EXCEEDED`로 멈춥니다.
 사례가 더 많으면 그 명령에 `--replicates 200 --sign-iterations 200`처럼 더 작은 값을 주세요. 이 두 옵션은
 판단을 바꾸지 않습니다.
