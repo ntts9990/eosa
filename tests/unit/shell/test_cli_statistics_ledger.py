@@ -439,7 +439,7 @@ def test_good_results_still_need_a_human_decision(run: Runner, tmp_path: Path) -
     )
     # Three improved and one regressed of twelve cases give a decision interval of
     # [-0.385, 0.610]. A margin of 0.4 keeps it above the harm line.
-    report = _synthesis(run, ledger, _policy(tmp_path, 0.4, 12))
+    report = _synthesis(run, ledger, _policy(tmp_path, 0.4, 11))
     assert report["conclusion"] == "needs_human_review"
     assert report["reasons"] == ["HUMAN_DECISION_REQUIRED"]
     assert [goal["finding"] for goal in report["goals"]] == [

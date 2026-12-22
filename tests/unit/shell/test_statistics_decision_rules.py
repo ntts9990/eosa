@@ -318,7 +318,10 @@ def test_each_result_is_distinct_and_none_declares_an_improvement(  # noqa: PLR0
     report, summary, text = bench.compare(pairs, 0.1)
     assert _outcome(report) == (conclusion, finding, codes)
     assert sentence in text
-    for shown in (json.dumps(report), summary, text):
+    # The report has one fixed sentence about "better", and it says that no finding means it.
+    denial = "No finding of eosa says that the candidate is better."
+    assert text.count(denial) == 1
+    for shown in (json.dumps(report), summary, text.replace(denial, "")):
         assert not [word for word in ("improve", "better", "superior") if word in shown.lower()]
 
 
@@ -454,7 +457,7 @@ def test_a_coverage_that_the_runs_cannot_give_is_refused(
     assert json.loads(bench.capsys.readouterr().err)["reason"] == "COST_COVERAGE_MISMATCH"
 
 
-def _cost_views(
+def cost_views(
     bench: Bench, inventory: dict[str, Any], *, arm: str = "candidate",
     elapsed_limit: int | None = 1000, touch_limit: int | None = None,
 ) -> tuple[dict[str, Any], str, str]:
@@ -488,7 +491,7 @@ def _cost_report(
     bench: Bench, inventory: dict[str, Any], touch_limit: int | None
 ) -> tuple[dict[str, Any], str]:
     """Decide the candidate runs against one second and an optional limit on touches."""
-    report, _, text = _cost_views(bench, inventory, touch_limit=touch_limit)
+    report, _, text = cost_views(bench, inventory, touch_limit=touch_limit)
     return report, text
 
 
@@ -637,7 +640,7 @@ def test_no_finding_about_the_candidate_comes_from_the_baseline_arm(
         else:
             times = {"baseline": 100, "candidate": 100} | {worse: 5000}
             limits = {"elapsed": (1000, None), "touches": (None, 1000)}[route]
-            report, _, _ = _cost_views(
+            report, _, _ = cost_views(
                 bench, _two_arms(**times), arm=arm,
                 elapsed_limit=limits[0], touch_limit=limits[1],
             )
@@ -699,7 +702,7 @@ def test_a_removed_run_outcome_never_leads_to_a_met_limit(
     inventory = _two_arms(100, value)
     inventory["fixed_sample"] = fixed_sample
     limits = {"completion": (1000, None), "human_touches": (None, 1000)}[field]
-    whole, _, _ = _cost_views(
+    whole, _, _ = cost_views(
         bench, inventory, elapsed_limit=limits[0], touch_limit=limits[1]
     )
     missing = {"state": "missing", "elapsed_ms": None}
@@ -707,7 +710,7 @@ def test_a_removed_run_outcome_never_leads_to_a_met_limit(
         {field: None} if field == "human_touches"
         else {"completion": missing, "acceptance": missing}
     )
-    report, _, _ = _cost_views(bench, inventory, elapsed_limit=limits[0], touch_limit=limits[1])
+    report, _, _ = cost_views(bench, inventory, elapsed_limit=limits[0], touch_limit=limits[1])
     assert _outcome(report) == (REVIEW, "undetermined", ["METHOD_NOT_MEASURED"])
     if not fixed_sample:
         assert _outcome(whole) == _outcome(report)
@@ -759,7 +762,7 @@ def test_a_missing_outcome_without_the_assumption_gives_no_finding(
 def test_a_cost_finding_shows_the_values_that_decided_it(bench: Bench, arm: str) -> None:
     inventory = _two_arms(5000, 100)
     inventory["confidence"] = 0.975
-    _, summary, text = _cost_views(bench, inventory, arm=arm, touch_limit=3)
+    _, summary, text = cost_views(bench, inventory, arm=arm, touch_limit=3)
     value = 5000 if arm == "baseline" else 100
     # The Markdown report escapes the brackets of an interval.
     for shown in (summary, unescape(text)):
@@ -780,7 +783,7 @@ def test_a_cost_limit_without_an_interval_says_so(bench: Bench) -> None:
     inventory = _two_arms(100, 100)
     missing = {"state": "missing", "elapsed_ms": None}
     inventory["runs"][-1].update(completion=missing, acceptance=missing)
-    _, summary, text = _cost_views(bench, inventory)
+    _, summary, text = cost_views(bench, inventory)
     for shown in (summary, text):
         assert (
             "Median time to completion: limit 1000 ms, no interval for all planned runs. "
@@ -799,7 +802,7 @@ def test_a_cost_limit_without_an_interval_says_so(bench: Bench) -> None:
 def test_a_cost_criterion_that_the_result_cannot_answer_says_so(
     bench: Bench, change: dict[str, str], sentence: str
 ) -> None:
-    _cost_views(bench, cost_inventory(6))
+    cost_views(bench, cost_inventory(6))
     policy = bench.load(str(bench.root / "cost-policy.json"))
     policy["cost_time"] |= change
     report, summary, text = bench.views(

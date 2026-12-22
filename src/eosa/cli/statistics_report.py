@@ -70,6 +70,9 @@ def _read_profile(path: Path, location: str, schemas: tuple[str, ...]) -> Artifa
     schema = document.get("schema")
     if schema not in schemas:
         raise common_input_error("UNSUPPORTED_REPORT_INPUT_SCHEMA", location)
+    if schema in SYNTHESIS_SCHEMAS and "evidence_state" not in document:
+        # The file has the findings of earlier rules. A field that a reader adds would hide this.
+        raise common_input_error("SYNTHESIS_MUST_BE_MADE_AGAIN_FROM_LEDGER", location)
     validate(
         packaged_validator(cast(str, schema)), document, EvidenceError, "INVALID_INPUT", location
     )

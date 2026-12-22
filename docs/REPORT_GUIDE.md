@@ -58,10 +58,20 @@
 한도를 넘은 것이 첫 줄에서 다른 말로 보인다. 두 판 비교는
 `Failed: compare_versions (harm found under the registered criterion).`이고, 한도는
 `Failed: violation_rate (above the limit).`이다.
+`criteria_met`일 때는 같은 줄에 지킨 목표와 계획 사례 수를 쓴다. 비용·시간 한도에는 계획
+실행 수를 쓴다. 사례가 하나뿐이면
+`Met: violation_rate (not above the limit, 1 planned case).`이다.
 기준이 없는 목표는 이 값을 정하지 않는다. 그런 목표가 있으면 같은 줄에
 `Goals without a registered criterion: 1 of 3.`처럼 그 수를 쓴다.
 정책에 기준이 있는데 선언에 그 목표가 없으면, 그 기준은 정해지지 않은 것이다. 이때 값은
-`evidence_insufficient`이고 까닭은 `CRITERION_WITHOUT_GOAL`이다.
+`evidence_insufficient`이고 까닭은 `CRITERION_WITHOUT_GOAL`이다. `reject`일 때도 같은 줄에
+이 사실을 쓴다.
+허용 위반 건수가 계획 사례 수 이상이면 어떤 결과도 한도를 넘을 수 없다. 이때 값은
+`evidence_insufficient`이고 까닭은 `LIMIT_CANNOT_BE_EXCEEDED`다. 다음 시험 전에 계획 사례
+수보다 작은 한도를 등록한다.
+
+eosa의 어떤 판단도 후보 판이 더 좋다는 뜻이 아니다. 보고서 1절은 이 뜻을 늘 한 문장으로
+쓴다: `No finding of eosa says that the candidate is better.`
 
 **R2. 모든 비율에 분모와 탈락 단계를 쓴다.** 계획 칸, 시도, 재시도,
 완전쌍, 분석에 쓰인 짝을 따로 센다. 재시도는 시도 이력에, 완전쌍은
@@ -91,12 +101,14 @@
 위반으로 센 값도 함께 쓴다. 위반율과
 통계 상한을 별도 값으로 표시한다.
 기준 판의 건수는 읽는 사람이 견주어 보라고 옆에 쓴다. eosa는 두 건수의 차이를 검정하지
-않는다. 그 일은 두 판을 비교하는 목표가 한다. 후보 판의 위반이 허용 건수보다 많으면
+않는다. 그 일은 두 판을 비교하는 목표가 한다. 문장의 `Counted outcome value`는 위반으로 센
+결과값이다. 1이면 결과값 1의 건수다. 후보 판의 위반이 허용 건수보다 많으면
 기준 판의 건수가 같거나 더 많아도 결론은 `reject`다. 원장에 기준 판의 건수를 셀 근거가
 없으면 보고서는 `Baseline: not in the ledger`라고 쓴다.
 짝 결과에는 바뀐 사례 수 옆에 두 판에서 모두 실패한 사례 수와 모두 통과한 사례 수를
 쓴다. 보고서의 문장은 `Fail to pass: 2. Pass to fail: 0. Both failed: 4. Both passed: 0.`과
-같다. 측정되지 않은 짝 결과에는 이 수를 쓰지 않는다.
+같다. 측정되지 않은 짝 결과에는 이 수를 쓰지 않는다. 묶음 짝 결과(`--groups`)에는 이 수가
+기록되지 않는다. 그래서 효과가 0%여도 모두 실패한 것일 수 있다.
 
 **R6. 거부는 목표 단위로, 가능한 후속 작업과 함께 쓴다.**
 
@@ -139,6 +151,7 @@
 | `METHOD_NOT_MEASURED` | 결론에 필요한 측정 결과가 없거나 미측정이다. |
 | `INTERVAL_CROSSES_MARGIN` | 구간이 기준선에 걸쳐 있어 판단할 수 없다. |
 | `INTERVAL_CROSSES_LIMIT` | 비용 또는 시간 중앙값의 구간 안에 등록한 한도가 있어 판단할 수 없다. |
+| `LIMIT_CANNOT_BE_EXCEEDED` | 등록한 허용 건수가 계획 사례 수 이상이라 어떤 결과도 한도를 넘을 수 없다. 다음 시험 전에 계획 사례 수보다 작은 한도를 등록한다. |
 | `MISSINGNESS_CAN_FLIP` | 누락값에 따라 결론이 달라질 수 있다. |
 | `MULTIVERSE_UNSTABLE` | 분석 선택에 따라 결론이 달라진다. |
 | `NO_CRITERION_REGISTERED` | 이 목표에는 등록한 기준이 없다. |
@@ -225,7 +238,7 @@ digest는 읽은 바이트의 식별자다. 생산자 인증이나 실행의 진
 
 ~~~text
 - Recorded conclusion: reject. At least one registered criterion is not met. Failed: violation_rate (above the limit). Goals without a registered criterion: 1 of 3.
-- violation_rate: Limit exceeded. Candidate: 4. Baseline: 6. Registered limit: 2. Planned cases: 6. This is a limit on the count, not evidence about the rate. eosa does not test the difference of the two counts. 95.0000% one-sided upper limit of the candidate violation rate: 93.7150%. (limit_exceeded) The observed violations of the candidate are above the limit that was registered. (VIOLATIONS_ABOVE_LIMIT).
+- violation_rate: Limit exceeded. Candidate: 4. Baseline: 6. Registered limit: 2. Planned cases: 6. Counted outcome value: 0. This is a limit on the count, not evidence about the rate. eosa does not test the difference of the two counts. 95.0000% one-sided upper limit of the candidate violation rate: 93.7150%. (limit_exceeded) The observed violations of the candidate are above the limit that was registered. (VIOLATIONS_ABOVE_LIMIT).
 ~~~
 
 저장소 루트에서 Python 3.12와 uv로 실행한다.
@@ -269,6 +282,8 @@ uv run --frozen eosa render-report --selection "$work/selection.json" \
 - 신뢰할 수 있는 곳에서 별도로 보관한 종합 파일 digest가 있으면
   `--synthesis-sha256 sha256:<64 hex>`으로 고정한다. 이전 방식으로 생성한 종합에는 이 값이
   필요하며, 별도 짝 결과를 연결하려면 `--report-ready`로 새로 생성한다.
+  `evidence_state`가 없는 종합은 `SYNTHESIS_MUST_BE_MADE_AGAIN_FROM_LEDGER`로 거부한다. 칸을
+  손으로 더하지 말고 같은 원장과 정책으로 종합을 다시 만든다.
   종합 파일이 다른 유효한 종합으로 바뀐 경우는 이 값을 전달할 때만 거부한다.
 - 허용 위반 건수를 올리면 같은 원장에서도 `reject`가 `needs_human_review`로
   바뀔 수 있다. 정책을 바꾸기 전에 이전 정책 파일과 종합 파일, 각각의 SHA-256을

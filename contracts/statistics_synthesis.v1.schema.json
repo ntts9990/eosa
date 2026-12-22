@@ -424,7 +424,7 @@
     },
     "reasons": {
       "type": "array",
-      "maxItems": 11,
+      "maxItems": 12,
       "items": {
         "enum": [
           "HARM_PAIRED_DIFFERENCE_BELOW_MARGIN",
@@ -435,6 +435,7 @@
           "METHOD_NOT_MEASURED",
           "INSUFFICIENT_INDEPENDENT_UNITS",
           "INTERVAL_CROSSES_MARGIN",
+          "LIMIT_CANNOT_BE_EXCEEDED",
           "MISSINGNESS_CAN_FLIP",
           "MULTIVERSE_UNSTABLE",
           "NO_CRITERION_REGISTERED",
@@ -878,6 +879,7 @@
         "METHOD_NOT_MEASURED",
         "INSUFFICIENT_INDEPENDENT_UNITS",
         "INTERVAL_CROSSES_MARGIN",
+        "LIMIT_CANNOT_BE_EXCEEDED",
         "MISSINGNESS_CAN_FLIP",
         "MULTIVERSE_UNSTABLE",
         "NO_CRITERION_REGISTERED",
@@ -1132,6 +1134,7 @@
               "METHOD_NOT_MEASURED",
               "INSUFFICIENT_INDEPENDENT_UNITS",
               "INTERVAL_CROSSES_MARGIN",
+              "LIMIT_CANNOT_BE_EXCEEDED",
               "MISSINGNESS_CAN_FLIP",
               "NO_CRITERION_REGISTERED",
               "MULTIVERSE_UNSTABLE"

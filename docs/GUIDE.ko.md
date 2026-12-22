@@ -228,14 +228,17 @@ eosa는 이 질문에 답할 수 있습니다. 후보가 기준보다 허용한 
 | `criteria_met` | Every registered criterion is met. A person makes the decision now. | 등록한 기준을 모두 지켰습니다. 이제 사람이 결정합니다. | `needs_human_review` |
 | `no_criterion_registered` | No goal has a registered criterion, so eosa makes no finding. | 기준을 등록한 목표가 없어서 eosa는 판단하지 않습니다. | `needs_human_review` |
 
-`criteria_met`은 승인이 아닙니다. `reject`일 때는 같은 줄에 지키지 못한 목표도 나옵니다. 예를 들면
+`criteria_met`은 승인이 아닙니다. 같은 줄에 지킨 목표와 계획 사례 수도 나옵니다. 예를 들면
+`Met: violation_rate (not above the limit, 1 planned case).`입니다.
+`reject`일 때는 지키지 못한 목표가 나옵니다. 예를 들면
 `Failed: violation_rate (above the limit).`입니다.
 
 목표에는 시험 전에 등록하는 한도도 둘 수 있습니다. 허용하는 가장 큰 위반 건수(`max_violations`)가
 그 예입니다. 이때 판단은 `limit_exceeded`와 `limit_not_exceeded`입니다. 후보의 위반 건수가 한도보다
 많으면 결론은 `reject`입니다. 기준 버전의 건수가 같거나 더 많아도 `reject`입니다. 출력은 두 버전의
 건수를 한도 옆에 함께 보여 줍니다. `limit_not_exceeded`는 건수가 한도 안에 있다는 뜻일 뿐입니다.
-위반율이 낮다는 뜻이 아닙니다.
+위반율이 낮다는 뜻이 아닙니다. 한도는 계획 사례 수보다 작게 등록하세요. 한도가 계획 사례 수와
+같거나 그보다 크면 어떤 결과도 한도를 넘을 수 없어서, 판단은 `undetermined`이고 까닭은 `LIMIT_CANNOT_BE_EXCEEDED`입니다.
 
 **서로 독립인 사례가 충분히 필요합니다.** 한 사례를 여러 번 실행해도 사례 수는 늘지 않습니다. 두
 버전에서 결과가 바뀐 사례가 하나도 없을 때, `no_harm_found`에는 허용값 0.05에서 86개, 0.1에서

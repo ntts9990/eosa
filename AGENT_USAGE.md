@@ -1629,8 +1629,30 @@ eosa render-report --selection "$work/selection.json" \
 ```
 
 This ledger has no method results, so the report shows those methods as not
-measured. The command refuses a selection or a ledger that does not match the
-synthesis with `INPUT_BINDING_MISMATCH`. It cannot see by itself that another valid
+measured. The first line of its conclusion section is:
+
+```text
+- Recorded conclusion: needs_human_review. The evidence does not decide at least one registered criterion. Goals without a registered criterion: 1 of 3.
+```
+
+Read `evidence_state` in the synthesis JSON to separate the causes of
+`needs_human_review`:
+
+| `evidence_state` | Meaning | `conclusion` |
+| --- | --- | --- |
+| `criteria_not_met` | One or more registered criteria failed. | `reject` |
+| `evidence_insufficient` | No criterion failed, and the evidence does not decide one or more of them. | `needs_human_review` |
+| `criteria_met` | Each registered criterion is met. Only the decision of a person is open. | `needs_human_review` |
+| `no_criterion_registered` | No goal has a criterion, so eosa makes no finding. | `needs_human_review` |
+
+`criteria_met` is not an approval, and no finding says that the candidate is better.
+Do not report it as a pass. See
+[evidence state](docs/contract/STATISTICS_LEDGER_V1.md#evidence-state).
+
+The command refuses a selection or a ledger that does not match the
+synthesis with `INPUT_BINDING_MISMATCH`. For a synthesis without `evidence_state` the
+reason is `SYNTHESIS_MUST_BE_MADE_AGAIN_FROM_LEDGER`: make it again from the ledger, and
+do not add the field to the file. The command cannot see by itself that another valid
 synthesis of the same ledger replaced the synthesis file. To refuse such a file, give
 the digest of the file that you trust in `--synthesis-sha256`.
 Repeat `--ledger` in choice order when the synthesis has more than one analysis
@@ -1749,6 +1771,35 @@ refuses results whose counts differ from the declaration. `--explain-refusals`
 adds `refusal_details`. For each refused method, it gives the code, the current
 value, the requirement, and the next action. It also gives the state of the other
 goals. `--report-ready` includes the same details.
+
+Register a limit on violations with `max_violations` before the test. Its two findings
+are `limit_exceeded`, which gives `reject`, and `limit_not_exceeded`. They compare the
+count of the candidate with the limit. They do not say "harm", and they say nothing
+about the violation rate. This policy has a margin and a limit of 2:
+
+```sh
+eosa statistics-ledger --ledger "$work/grouped-ledger.json" \
+  --policy "$examples/report-synthesis-policy.json" \
+  --json > "$work/limit-synthesis.json"
+eosa statistics-ledger --ledger "$work/grouped-ledger.json" \
+  --policy "$examples/report-synthesis-policy.json" --view summary
+```
+
+The summary starts with these lines:
+
+```text
+Synthesis: reject. At least one registered criterion is not met. Failed: violation_rate (above the limit).
+compare_versions: evidence leaves the finding undetermined (harm_margin)
+violation_rate: above the limit (max_violations)
+  Limit exceeded. Candidate: 4. Baseline: not in the ledger. Registered limit: 2. Planned cases: 6. Counted outcome value: 0. This is a limit on the count, not evidence about the rate. eosa does not test the difference of the two counts.
+```
+
+In the JSON, the goal row of `violation_rate` has these numbers in `limit_counts`.
+There, `baseline` is `null` if the ledger has no source for the count, as in this grouped
+example. `null` is not 0. With the paired result of independent cases, `baseline` has the
+count. Register a limit below the number of planned cases. No result can exceed an equal
+or larger limit, so the finding is then `undetermined` with `LIMIT_CANNOT_BE_EXCEEDED`. See
+[counts of the two arms](docs/contract/STATISTICS_LEDGER_V1.md#counts-of-the-two-arms).
 
 To record results from a checklist table, give the table with `--checklist` when
 you make the ledger and again when you read it. eosa projects the table again and

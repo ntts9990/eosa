@@ -561,6 +561,7 @@ def _section_lines(
                 _finding(goal, object_at(result["policy"] or {}))
                 for goal in rows_at(result["goals"])
             ),
+            "No finding of eosa says that the candidate is better.",
         ],
         [
             "Declared goals: " + ", ".join(cast(list[str], declaration["goals"])) + ".",

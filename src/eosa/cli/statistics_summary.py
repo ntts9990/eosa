@@ -30,12 +30,15 @@ from eosa.instrument.evidence.statistics_synthesis import (
     BOUNDS_RULE,
     CHECKLIST_LEDGER_SCHEMA,
     COST_LEDGER_SCHEMA,
+    DECISION_ARM,
     DESIGN_LEDGER_SCHEMA,
     FAILED_FINDINGS,
     LEDGER_SCHEMA,
     MC_LEDGER_SCHEMA,
+    MET_FINDINGS,
     PAIRED_RULE,
     RARE_RULE,
+    has_criterion_without_goal,
 )
 
 REASON_TEXT: Final = {
@@ -72,6 +75,10 @@ REASON_TEXT: Final = {
     "INTERVAL_CROSSES_MARGIN": "The decision interval does not resolve the harm threshold.",
     "INTERVAL_CROSSES_LIMIT": (
         "The interval of a cost or time median contains the registered limit."
+    ),
+    "LIMIT_CANNOT_BE_EXCEEDED": (
+        "The registered limit is equal to or above the number of planned cases, so no result "
+        "can exceed it. Register a limit below the number of planned cases before the next test."
     ),
     "MISSINGNESS_CAN_FLIP": "The available outcomes leave room for a different finding.",
     "MULTIVERSE_UNSTABLE": "At least one goal finding differs across the analysis choices.",
@@ -164,10 +171,33 @@ def unavailable_reasons(rows: object) -> str | None:
     return f"Unavailable outcomes by reason: {', '.join(counted)}." if counted else None
 
 
+def _planned(report: Mapping[str, object], goal: Mapping[str, object]) -> str:
+    """Count the planned cases, or the planned runs, that the finding of a met goal covers."""
+    unit = "case"
+    if goal.get("limit_counts") is not None:
+        count = _object(goal["limit_counts"])["planned_opportunities"]
+    elif goal.get("decision_interval") is not None:
+        # Each planned case is one independent unit of the paired decision.
+        count = _object(goal["decision_interval"])["independent_units"]
+    else:
+        unit = "run"
+        arms = [
+            _object(_object(row["values"])["arms"])
+            for row in _rows(report["methods"])
+            if row["rule"] == COST_RULE and row["values"] is not None
+        ]
+        if not arms or DECISION_ARM not in arms[0]:
+            return ""
+        count = _object(arms[0][DECISION_ARM])["planned_runs"]
+    choice = "" if report["multiverse"] is None else " in the primary choice"
+    return f", {count} planned {unit}{'' if count == 1 else 's'}{choice}"
+
+
 def conclusion_statement(report: Mapping[str, object]) -> str:
     """Say the conclusion with the state of the evidence, in the same words in each view.
 
     A rejection names each failed criterion, so harm and a count above a limit differ here.
+    Met criteria show their number of cases, so one case does not look like many.
     """
     state = cast(str, report["evidence_state"])
     goals = _rows(report["goals"])
@@ -177,8 +207,17 @@ def conclusion_statement(report: Mapping[str, object]) -> str:
         if goal["finding"] in FAILED_FINDINGS
     )
     named = f" Failed: {failed}." if failed else ""
-    if "CRITERION_WITHOUT_GOAL" in cast(list[str], report["reasons"]):
-        named = f" {REASON_TEXT['CRITERION_WITHOUT_GOAL']}"
+    if state == "criteria_met":
+        met = ", ".join(
+            f"{goal['goal']} ({FINDING_TEXT[cast(str, goal['finding'])]}{_planned(report, goal)})"
+            for goal in goals
+            if goal["finding"] in MET_FINDINGS
+        )
+        named = f" Met: {met}."
+    policy = _object(report["policy"] or {})
+    # The reasons of a rejection hold only failure codes, so the policy and the goals tell this.
+    if has_criterion_without_goal(policy.get("harm_margin"), policy.get("max_violations"), goals):
+        named += f" {REASON_TEXT['CRITERION_WITHOUT_GOAL']}"
     open_goals = sum(goal["criterion"] is None for goal in goals)
     mixed = (
         f" Goals without a registered criterion: {open_goals} of {len(goals)}."
@@ -217,6 +256,7 @@ def limit_statement(goal: Mapping[str, object], *, choices: bool = False) -> str
         f"Candidate: {arm('candidate', 'not counted by the violation result')}. "
         f"Baseline: {arm('baseline', 'not in the ledger')}. "
         f"Registered limit: {row['limit']}. Planned cases: {row['planned_opportunities']}. "
+        f"Counted outcome value: {row['violation_value']}. "
         f"{LIMIT_NOTE}{upper}{PRIMARY_NOTE if choices else ''}"
     )
 
