@@ -242,7 +242,8 @@ eosa는 이 질문에 답할 수 있습니다. 후보가 기준보다 허용한 
 42개, 0.2에서 20개의 사례가 필요합니다. 바뀐 사례가 하나도 없을 때 사례가 이보다 적으면 판단은
 `undetermined`입니다. 나빠진 사례가 하나라도 있으면 더 많이 필요합니다. 한 사례가 통과에서
 실패로 바뀌고 실패에서 통과로 바뀐 사례가 없으면, `no_harm_found`에는 허용값 0.05에서 126개, 0.1에서
-62개의 사례가 필요합니다.
+62개의 사례가 필요합니다. 허용값이 0이면, 바뀐 사례가 없을 때는 사례가 아무리 많아도
+`no_harm_found`가 나오지 않습니다.
 
 **결과가 하나만 빠져도 판단이 나오지 않습니다.** 다른 사례가 나빠졌더라도 `undetermined`입니다.
 서로 의존하는 사례 묶음도 이 비교에서는 판단이 나오지 않습니다.
@@ -298,7 +299,8 @@ compare_versions: evidence leaves the finding undetermined (harm_margin)
 
 `--independent-units`, `--sign-flip-invariance`, `--fixed-sample`,
 `--pre-outcome-uniform-sampling` 옵션은 데이터에 대한 사용자의 선언입니다. eosa는 이 선언을 확인할
-수 없습니다. 근거가 있는 옵션만 쓰세요. 사례가 서로 독립이고 사례 수를 미리 정했다면, 두 가지 틀린
+수 없습니다. 근거가 있는 옵션만 쓰세요. 판단이 나오려면 네 옵션이 모두 필요합니다. 하나라도 빠지면
+판단은 `undetermined`이고 코드는 `PRECONDITION_FAILED`입니다. 사례가 서로 독립이고 사례 수를 미리 정했다면, 두 가지 틀린
 판단이 나올 확률은 각각 2.5% 이하입니다.
 
 전체 규칙은 [통계 원장](contract/STATISTICS_LEDGER_V1.md)과

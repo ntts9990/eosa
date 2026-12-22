@@ -1629,7 +1629,10 @@ eosa render-report --selection "$work/selection.json" \
 ```
 
 This ledger has no method results, so the report shows those methods as not
-measured. The command refuses a changed input file with `INPUT_BINDING_MISMATCH`.
+measured. The command refuses a selection or a ledger that does not match the
+synthesis with `INPUT_BINDING_MISMATCH`. It cannot see by itself that another valid
+synthesis of the same ledger replaced the synthesis file. To refuse such a file, give
+the digest of the file that you trust in `--synthesis-sha256`.
 Repeat `--ledger` in choice order when the synthesis has more than one analysis
 choice. A synthesis made without `--report-ready` needs its trusted file digest in
 `--synthesis-sha256`.
@@ -1654,9 +1657,10 @@ and the ledger version:
 | `statistics_selection_input.v2` | A declared dependence between cases, clusters, and strata | `statistics_ledger.v3`; `v5` with `--checklist` | `statistics_synthesis.v2` |
 | `statistics_selection_input.v3` | Cost and time | `statistics_ledger.v4` | `statistics_synthesis.v3` |
 
-The v1 routes keep their output. A ledger records the digest of its decision
-table, and the synthesis refuses a ledger with another digest with
-`DECISION_TABLE_MISMATCH`. The default capability catalog lists only the v1
+The newer versions change neither the selection for a v1 declaration nor the default
+capability catalog. The rules for a finding are the same for all versions. A
+ledger records the digest of its decision table, and the synthesis refuses a ledger
+with another digest with `DECISION_TABLE_MISMATCH`. The default capability catalog lists only the v1
 routes. The v2 catalog lists all of them. The next examples continue in the
 `$work` directory of the previous section.
 
@@ -1723,7 +1727,11 @@ if you have evidence for it. The grouped result is
 state that the coverage of the interval is not established for the design.
 `rare_violation_upper.v2` reports the case violation rate and the share of clusters
 with a violation. These are different populations, so read each one with its own
-count. Set `stratum` to measure one stratum. See
+count. Set `stratum` to measure one stratum.
+
+A grouped comparison never gives a finding for `compare_versions`. With a registered
+margin, the goal is `undetermined` with `GROUP_OUTCOMES_NOT_RECORDED`, because the
+result does not record the change of each group. A violation limit can give a finding. See
 [grouped paired measurement](docs/contract/STATISTICS_CASE_GROUPS_V1.md).
 
 ### Record and check a versioned ledger
@@ -1744,7 +1752,8 @@ goals. `--report-ready` includes the same details.
 
 To record results from a checklist table, give the table with `--checklist` when
 you make the ledger and again when you read it. eosa projects the table again and
-checks the paired and groups identities:
+checks the paired and groups identities. A checklist table always has groups, so its
+ledger never gives a finding for `compare_versions`, as for a grouped comparison:
 
 ```sh
 cat > "$work/checklist-declaration.json" <<'JSON'

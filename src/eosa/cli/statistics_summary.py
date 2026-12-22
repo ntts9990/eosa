@@ -53,6 +53,9 @@ REASON_TEXT: Final = {
     "VIOLATION_ARM_NOT_CANDIDATE": (
         "The recorded violation counts describe an arm other than the candidate."
     ),
+    "COST_ARM_NOT_CANDIDATE": (
+        "The registered cost/time criterion names an arm other than the candidate."
+    ),
     "GROUP_OUTCOMES_NOT_RECORDED": (
         "The grouped result does not record the change of each group that a decision needs."
     ),
@@ -390,6 +393,51 @@ def _needs(minimum: object) -> str:
     return f"needs at least {minimum} units"
 
 
+def cost_criterion(report: Mapping[str, object]) -> list[str]:
+    """Show each registered cost/time limit with the interval that decides it."""
+    criterion = _object(_object(report["policy"] or {}).get("cost_time") or {})
+    recorded = [
+        _object(method["values"])
+        for method in _rows(report["methods"])
+        if method["rule"] == COST_RULE and method["values"] is not None
+    ]
+    if not criterion or not recorded:
+        return []
+    (values,) = recorded
+    head = f"Cost and time criterion for the {criterion['arm']} arm."
+    arm = _object(values["arms"]).get(cast(str, criterion["arm"]))
+    if arm is None:
+        return [f"{head} The result has no runs of this arm."]
+    if _object(values["design"])["clock_scope"] != criterion["clock_scope"]:
+        return [f"{head} The result has a different clock scope."]
+    block, name = _object(arm), criterion["endpoint"]
+    endpoint = _object(_object(block["endpoints"])[cast(str, name)])
+    reached, planned = _object(endpoint["counts"])["reached"], block["planned_runs"]
+    lines: list[str] = []
+    if criterion["max_median_elapsed_ms"] is not None:
+        # The interval of the reached runs decides nothing if a planned run is not among them.
+        interval = endpoint["reached_median_interval_ms"] if reached == planned else None
+        lines.append(
+            f"{head} Median time to {name}: limit {criterion['max_median_elapsed_ms']} ms, "
+            f"{_median_interval(interval, ' ms')}. "
+            f"Runs that reached {name}: {reached} of {planned} planned."
+        )
+    if criterion["max_human_touches"] is not None:
+        lines.append(
+            f"{head} Median human touches: limit {criterion['max_human_touches']}, "
+            f"{_median_interval(block['human_touches_median_interval'], '')}."
+        )
+    return lines
+
+
+def _median_interval(interval: object, unit: str) -> str:
+    if interval is None:
+        return "no interval for all planned runs"
+    row = _object(interval)
+    low, high = (f"{cast(float, row[name]):.15g}" for name in ("low", "high"))
+    return f"interval [{low}, {high}]{unit}, coverage {_percent(row['coverage'])}"
+
+
 def _stratum_method_values(rule: object, values: dict[str, object]) -> str:
     if rule == STRATUM_RATE_RULE:
         case_block = _object(values["case_rate"])
@@ -461,6 +509,7 @@ def _render_synthesis(report: dict[str, object]) -> str:
         for detail in (interval, counts):
             if detail is not None:
                 lines.append(f"  {detail}")
+    lines.extend(f"  {line}" for line in cost_criterion(report))
     if report["multiverse"] is not None:
         multiverse = _object(report["multiverse"])
         lines.append(

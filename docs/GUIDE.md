@@ -250,7 +250,8 @@ If no case changes between the two versions, `no_harm_found` needs 86 cases for 
 margin of 0.05, 42 cases for 0.1, and 20 cases for 0.2. If no case changes, fewer
 cases give `undetermined`. Each case that becomes worse increases these numbers. If one
 case changes from pass to fail and no case changes from fail to pass, `no_harm_found`
-needs 126 cases for a margin of 0.05 and 62 cases for 0.1.
+needs 126 cases for a margin of 0.05 and 62 cases for 0.1. With a margin of 0,
+unchanged cases alone never give `no_harm_found`, however many you have.
 
 **One missing outcome is enough to prevent a finding.** The finding is then
 `undetermined`, also if the other cases became worse. Groups of dependent cases also
@@ -308,7 +309,9 @@ as `--replicates 200 --sign-iterations 200`. These two options do not change the
 
 The options `--independent-units`, `--sign-flip-invariance`, `--fixed-sample`, and
 `--pre-outcome-uniform-sampling` are your statements about the data. eosa cannot check
-them. Set each option only if you have evidence for it. If the cases are independent
+them. Set each option only if you have evidence for it. A finding needs all four
+options: without one of them, the finding is `undetermined` with the code
+`PRECONDITION_FAILED`. If the cases are independent
 and their number was fixed in advance, each of the two possible wrong findings has a
 probability of 2.5% or less.
 
