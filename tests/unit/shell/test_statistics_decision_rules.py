@@ -734,10 +734,17 @@ def test_a_missing_outcome_does_not_hide_the_assumption(bench: Bench, dependence
     assert reasons == ["independence_unasserted"] * 2
 
 
-def test_an_older_result_that_hides_the_assumption_gives_no_finding(bench: Bench) -> None:
-    """Earlier results named the missing outcome in place of the assumption."""
-    pairs: Sequence[Pair] = [(1, None)] + [(1, 1)] * 19
-    _violations(bench, "grouped", pairs, 2, asserted=False)
+@pytest.mark.parametrize("failures", (0, 4))
+def test_a_missing_outcome_without_the_assumption_gives_no_finding(
+    bench: Bench, failures: int
+) -> None:
+    """Earlier results named the missing outcome in place of the assumption.
+
+    With a limit of 2, no failure then gave no harm, and four failures gave a rejection.
+    """
+    pairs: Sequence[Pair] = [(1, None)] + [(1, 0)] * failures + [(1, 1)] * (19 - failures)
+    current, _, _ = _violations(bench, "grouped", pairs, 2, asserted=False)
+    assert _outcome(current) == (REVIEW, "undetermined", ["PRECONDITION_FAILED"])
     ledger = bench.load(str(bench.root / "ledger.json"))
     (entry,) = (entry for entry in ledger["entries"] if entry["state"] == "recorded")
     entry["result"]["reason"] = "unavailable_opportunities"
