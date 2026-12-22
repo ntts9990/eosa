@@ -5,6 +5,7 @@
   "how_to_use": [
     "Make each base exchange with your own fixtures. `bases` gives the necessary properties.",
     "For each vector: put `value` at `pointer` in `file` of the named base. Apply each `also_set` item. Then make all digests consistent again.",
+    "`also_set` keeps the budget state of each slot consistent with the value. Thus only the range rule can refuse a reject vector.",
     "A verifier must accept the exchange if `expect` is accept. A verifier must refuse the exchange if `expect` is reject.",
     "The producer must refuse a reject value at the step in `goppi_entry`. It must not seal an exchange that a verifier refuses.",
     "A `*` pointer segment means each member of the array or each planned arm of the object."
@@ -742,11 +743,12 @@
       "goppi_entry": [
         {
           "step": "attach",
-          "option": "--duration-ms"
+          "note": "The value is the number at /duration_ms in the runner result file."
         },
         {
           "step": "reserve",
-          "option": "--previous-duration-ms"
+          "option": "--previous-duration-ms",
+          "note": "The usage of the attempt before a retry."
         }
       ],
       "vectors": [
@@ -834,6 +836,33 @@
             "json": "9007199254740992"
           },
           "expect": "reject",
+          "also_set": [
+            {
+              "file": "input.json",
+              "pointer": "/cases/*/repeats/*/*/budget_state",
+              "value": {
+                "code_points": [
+                  "0072",
+                  "0065",
+                  "0070",
+                  "006F",
+                  "0072",
+                  "0074",
+                  "0065",
+                  "0064",
+                  "005F",
+                  "006F",
+                  "0076",
+                  "0065",
+                  "0072",
+                  "005F",
+                  "0063",
+                  "0061",
+                  "0070"
+                ]
+              }
+            }
+          ],
           "note": "2^53. A double holds this value exactly, so a range check must refuse it."
         },
         {
@@ -842,7 +871,34 @@
           "value": {
             "json": "1e+21"
           },
-          "expect": "reject"
+          "expect": "reject",
+          "also_set": [
+            {
+              "file": "input.json",
+              "pointer": "/cases/*/repeats/*/*/budget_state",
+              "value": {
+                "code_points": [
+                  "0072",
+                  "0065",
+                  "0070",
+                  "006F",
+                  "0072",
+                  "0074",
+                  "0065",
+                  "0064",
+                  "005F",
+                  "006F",
+                  "0076",
+                  "0065",
+                  "0072",
+                  "005F",
+                  "0063",
+                  "0061",
+                  "0070"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "1e308",
@@ -850,7 +906,34 @@
           "value": {
             "json": "1e+308"
           },
-          "expect": "reject"
+          "expect": "reject",
+          "also_set": [
+            {
+              "file": "input.json",
+              "pointer": "/cases/*/repeats/*/*/budget_state",
+              "value": {
+                "code_points": [
+                  "0072",
+                  "0065",
+                  "0070",
+                  "006F",
+                  "0072",
+                  "0074",
+                  "0065",
+                  "0064",
+                  "005F",
+                  "006F",
+                  "0076",
+                  "0065",
+                  "0072",
+                  "005F",
+                  "0063",
+                  "0061",
+                  "0070"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -862,11 +945,12 @@
       "goppi_entry": [
         {
           "step": "attach",
-          "option": "--cost-usd"
+          "note": "The value is the number at /cost_usd in the runner result file."
         },
         {
           "step": "reserve",
-          "option": "--previous-cost-usd"
+          "option": "--previous-cost-usd",
+          "note": "The usage of the attempt before a retry."
         }
       ],
       "vectors": [
@@ -970,6 +1054,33 @@
             "json": "9007199254740992"
           },
           "expect": "reject",
+          "also_set": [
+            {
+              "file": "input.json",
+              "pointer": "/cases/*/repeats/*/*/budget_state",
+              "value": {
+                "code_points": [
+                  "0072",
+                  "0065",
+                  "0070",
+                  "006F",
+                  "0072",
+                  "0074",
+                  "0065",
+                  "0064",
+                  "005F",
+                  "006F",
+                  "0076",
+                  "0065",
+                  "0072",
+                  "005F",
+                  "0063",
+                  "0061",
+                  "0070"
+                ]
+              }
+            }
+          ],
           "note": "2^53. A double holds this value exactly, so a range check must refuse it."
         },
         {
@@ -978,7 +1089,34 @@
           "value": {
             "json": "1e+21"
           },
-          "expect": "reject"
+          "expect": "reject",
+          "also_set": [
+            {
+              "file": "input.json",
+              "pointer": "/cases/*/repeats/*/*/budget_state",
+              "value": {
+                "code_points": [
+                  "0072",
+                  "0065",
+                  "0070",
+                  "006F",
+                  "0072",
+                  "0074",
+                  "0065",
+                  "0064",
+                  "005F",
+                  "006F",
+                  "0076",
+                  "0065",
+                  "0072",
+                  "005F",
+                  "0063",
+                  "0061",
+                  "0070"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "1e308",
@@ -986,7 +1124,34 @@
           "value": {
             "json": "1e+308"
           },
-          "expect": "reject"
+          "expect": "reject",
+          "also_set": [
+            {
+              "file": "input.json",
+              "pointer": "/cases/*/repeats/*/*/budget_state",
+              "value": {
+                "code_points": [
+                  "0072",
+                  "0065",
+                  "0070",
+                  "006F",
+                  "0072",
+                  "0074",
+                  "0065",
+                  "0064",
+                  "005F",
+                  "006F",
+                  "0076",
+                  "0065",
+                  "0072",
+                  "005F",
+                  "0063",
+                  "0061",
+                  "0070"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -1061,7 +1226,34 @@
           "value": {
             "json": "0.5"
           },
-          "expect": "reject"
+          "expect": "reject",
+          "also_set": [
+            {
+              "file": "input.json",
+              "pointer": "/cases/*/repeats/*/*/budget_state",
+              "value": {
+                "code_points": [
+                  "0072",
+                  "0065",
+                  "0070",
+                  "006F",
+                  "0072",
+                  "0074",
+                  "0065",
+                  "0064",
+                  "005F",
+                  "006F",
+                  "0076",
+                  "0065",
+                  "0072",
+                  "005F",
+                  "0063",
+                  "0061",
+                  "0070"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "negative_one",
@@ -1069,7 +1261,34 @@
           "value": {
             "json": "-1"
           },
-          "expect": "reject"
+          "expect": "reject",
+          "also_set": [
+            {
+              "file": "input.json",
+              "pointer": "/cases/*/repeats/*/*/budget_state",
+              "value": {
+                "code_points": [
+                  "0072",
+                  "0065",
+                  "0070",
+                  "006F",
+                  "0072",
+                  "0074",
+                  "0065",
+                  "0064",
+                  "005F",
+                  "006F",
+                  "0076",
+                  "0065",
+                  "0072",
+                  "005F",
+                  "0063",
+                  "0061",
+                  "0070"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "first_unsafe_integer",
@@ -1203,7 +1422,34 @@
           "value": {
             "json": "-1e-7"
           },
-          "expect": "reject"
+          "expect": "reject",
+          "also_set": [
+            {
+              "file": "input.json",
+              "pointer": "/cases/*/repeats/*/*/budget_state",
+              "value": {
+                "code_points": [
+                  "0072",
+                  "0065",
+                  "0070",
+                  "006F",
+                  "0072",
+                  "0074",
+                  "0065",
+                  "0064",
+                  "005F",
+                  "006F",
+                  "0076",
+                  "0065",
+                  "0072",
+                  "005F",
+                  "0063",
+                  "0061",
+                  "0070"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "negative_one",
@@ -1211,7 +1457,34 @@
           "value": {
             "json": "-1"
           },
-          "expect": "reject"
+          "expect": "reject",
+          "also_set": [
+            {
+              "file": "input.json",
+              "pointer": "/cases/*/repeats/*/*/budget_state",
+              "value": {
+                "code_points": [
+                  "0072",
+                  "0065",
+                  "0070",
+                  "006F",
+                  "0072",
+                  "0074",
+                  "0065",
+                  "0064",
+                  "005F",
+                  "006F",
+                  "0076",
+                  "0065",
+                  "0072",
+                  "005F",
+                  "0063",
+                  "0061",
+                  "0070"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "negative_zero_token",
@@ -1220,6 +1493,33 @@
             "json": "-0"
           },
           "expect": "reject",
+          "also_set": [
+            {
+              "file": "input.json",
+              "pointer": "/cases/*/repeats/*/*/budget_state",
+              "value": {
+                "code_points": [
+                  "0072",
+                  "0065",
+                  "0070",
+                  "006F",
+                  "0072",
+                  "0074",
+                  "0065",
+                  "0064",
+                  "005F",
+                  "006F",
+                  "0076",
+                  "0065",
+                  "0072",
+                  "005F",
+                  "0063",
+                  "0061",
+                  "0070"
+                ]
+              }
+            }
+          ],
           "note": "Canonical JSON writes zero as 0."
         },
         {

@@ -47,7 +47,7 @@ CONFORMANCE = repo_root(Path(__file__).resolve()) / "fixtures/conformance"
 SAMPLE = CONFORMANCE / "three-arm-missing-condition-v1"
 VECTOR_BYTES = (CONFORMANCE / "three-arm-range-vectors-v1/range-vectors.json").read_bytes()
 VECTORS: dict[str, Any] = json.loads(VECTOR_BYTES)
-VECTORS_SHA256 = "095eca5ab32899e3ffc0ada3b1fec94e10d2a14d2e335a3e7cd97ea3558eca91"
+VECTORS_SHA256 = "adb45015b9ccd6e17eb88ef31b4a2940fddf0343aad25ee341cc2c4216f07f4d"
 SCHEMAS = {
     "input": "goppi_eosa.paired_binary_common_input.v2",
     "declaration": "goppi_eosa.paired_binary_common_declaration.v2",
