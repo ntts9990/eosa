@@ -1,5 +1,76 @@
 # Using eosa from a coding agent
 
+## Start here
+
+You have a finished evaluation file and must tell a user what it shows. Read this section, run one
+command, and then read the one section that the table gives. You do not have to read all of this file.
+
+**Install.** `eosa` is the package `eosa` on PyPI. The npm package `eosa` belongs to someone else. Do not
+install it. You must have [uv](https://docs.astral.sh/uv/). If uv is not installed, tell the user, and then
+install it with `curl -LsSf https://astral.sh/uv/install.sh | sh`. Then run
+`export PATH="$HOME/.local/bin:$PATH"`. Do not use npm in place of uv. If the user
+also wants to run a comparison, or has a goppi paired export, install `goppi`. It is the package
+`@ntts9990/goppi` on npm: `npm install -g @ntts9990/goppi@latest`. Without `@latest`, npm can install an
+older goppi without a message. Do not guess other package names.
+
+```sh
+uv tool install eosa@latest
+export PATH="$(uv tool dir --bin):$PATH"
+eosa --version
+```
+
+Keep `@latest`. Without it, uv does not replace an older `eosa` that is already installed. A terminal
+that is already open does not always find `eosa`. The second line corrects this for the current terminal.
+If your tool starts a new shell for each command, run `export PATH="$HOME/.local/bin:$PATH"` and then the
+second line again before you use `eosa`.
+On macOS, the first `eosa` command after the installation can take about 30 seconds, or one to two minutes if
+the Mac is busy. It prints nothing during this time. Do not stop it. Set the time limit of your tool to
+5 minutes.
+
+**Choose the command for the file.** Look at the file first, not only at its name. Replace the names in
+the commands with the paths of the user.
+
+| The user has | How to recognize it | Command | Section to read |
+| --- | --- | --- | --- |
+| A Promptfoo result file | JSON with `results.stats` and `results.results` | `eosa audit-promptfoo results.json --view actions --json` | [Audit Promptfoo counts](#audit-promptfoo-counts) |
+| A DeepEval test run | JSON with `testCases` | `eosa audit-deepeval test_run.json --view summary --json` | [DeepEval scores and errors](#account-for-deepeval-scores-and-evaluator-errors) |
+| Two Langfuse files | One file with observations and one with scores | `eosa audit-langfuse --observations observations.json --scores scores.json --view summary --json` | [Langfuse scores](#account-for-langfuse-score-kinds-and-associations) |
+| A goppi paired export | A directory with `paired/` and `trajectory/` | `eosa audit-trajectory --exchange goppi-export --json > eosa-result.json` | [Goppi paired trajectory](#compare-a-goppi-paired-trajectory) |
+| A goppi baseline export | A directory with `manifest.json`, `scope.json` and `rows.jsonl` | `eosa audit-baseline --exchange agent-exchange --json` | [Goppi baseline](#audit-a-completed-goppi-baseline-as-common-evidence) |
+| A common result | JSON with `"schema": "evidence_result.v1"` or `v2` | `eosa inspect-result evidence-result.json --json` | [External common result](#inspect-an-external-common-result) |
+| A different file | | `eosa capabilities --json` | [Get the right producer artifact](#get-the-right-producer-artifact) |
+
+- `audit-trajectory` also uses the `goppi` command. Without it, `eosa` stops with `GOPPI_VERIFIER_UNAVAILABLE`.
+- The output of `audit-trajectory` is one line. It is about 94 kB for the goppi example. Do not print all of
+  it. Read `populations`, `cycle`, `stages`, `authority` and `interpretation_limits`. The outcomes of each pair
+  are in `comparisons`. Get the decision of goppi about the change from `goppi gate`, not from this output.
+- In `cycle`, the `status` `stopped` is usual. goppi gives it to each finished run that is not `confirmed`. It is
+  not an error.
+- If a stage in `stages` has the `reason_code` `budget_stop`, the run of goppi reached its cost limit or its
+  limit of runs before the comparison was complete. There is no conclusion about the change, also if the
+  `classification` of this stage is `rejected`.
+- A JSON file with `"schema": "checklist_table.v1"` or `"schema": "statistics_cost_time_input.v1"` has its own
+  command. `eosa capabilities --json` does not list it. See
+  [Checklist, known-label, cost, and report commands](#checklist-known-label-cost-and-report-commands).
+- If no row agrees with the file, tell the user. Do not change the file to make it agree.
+- For `--exchange`, use a path without symbolic links. On macOS, `/tmp` is a symbolic link. `pwd -P` gives
+  the real path of the current directory.
+
+**Read the result.** Exit code 0 means that `eosa` made a report. It is not an approval, and it does not
+mean that the evaluation passed. Exit code 2 means that there is no report. Read `code` and `reason` on stderr.
+
+| Field | Meaning |
+| --- | --- |
+| `declared_relation`, `declared_case_counts` | Shows if the counts in the file agree with its rows. `differs` means that they do not agree. `inconsistent` means that they do not agree, or that a row contradicts itself. Read `findings`. |
+| `next_actions`, or `next_verification_tasks` for a goppi paired export | What to check next. An empty list does not mean that the file is complete. |
+| `limitations`, `interpretation_limits` | What the file does not show. Give these limits to the user. |
+
+**Tell the user** what the file shows, what it does not show and what to check next. Do not say that the
+result is proven, verified or approved. `eosa` cannot tell you if the run occurred as the file records it.
+The user decides if they adopt a change.
+
+## About eosa
+
 The eval finished. What can you actually claim? Use eosa when a summary
 does not match supplied rows, when supported artifacts may or may not describe
 the same cases, or when a source's `pass` leaves evidence gaps. The result names

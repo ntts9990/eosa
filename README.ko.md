@@ -12,6 +12,8 @@ eosa는 완료된 평가 파일을 읽고, 그 파일로 확인된 사실, 파�
 [![CI](https://github.com/ntts9990/eosa/actions/workflows/ci.yml/badge.svg)](https://github.com/ntts9990/eosa/actions/workflows/ci.yml)
 [![라이선스: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](https://github.com/ntts9990/eosa/blob/main/LICENSE)
 
+사람용: [goppi 설치](https://github.com/ntts9990/eosa/blob/main/README.ko.md#goppi-설치) · 에이전트용: 시작하기 전에 [AGENT_USAGE.md](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md)를 읽으세요
+
 [**빠른 시작**](#빠른-시작) · [**지원 형식**](#지원-형식) · [**에이전트·MCP**](#에이전트와-mcp에서-쓰기) · [**문서**](#문서)
 
 [English](https://github.com/ntts9990/eosa/blob/main/README.md) · **한국어**
