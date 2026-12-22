@@ -116,16 +116,124 @@ any other tarball is refused before installation. The default profile accepts
 installed Goppi, eosa, and eosa-core versions with the same major.minor, for example
 Goppi 0.0.4 with eosa 0.0.5.
 
-To check a Goppi 0.0.5 candidate, add `--fixture-profile candidate` and
-`--candidate-pins /absolute/path/to/candidate-pins.json`. This profile uses
-`fixtures/conformance/goppi-execution-v2-candidate-005`. The candidate record must
-repeat that fixture's `pins.json` fields and add the candidate `release` and
-`candidate_verification` entries. Its release tarball digest must equal the
-supplied tarball. Goppi, eosa, and eosa-core must report the exact candidate
-version. A tarball or record that does not match is refused before installation,
-with `next_action: CORRECT_ARGUMENTS`. The report names the record digest, version,
-source commit, and tarball digest under `candidate_record`. Both profiles record
-the version rule and the installed versions under `package_versions`.
+To check a Goppi release candidate, add `--fixture-profile candidate` and
+`--candidate-pins /absolute/path/to/candidate-pins.json`. The candidate record's
+`release` entry gives the version. The checker uses the one
+`fixtures/conformance/goppi-execution-v2-candidate-*` directory whose own `pins.json`
+names that version in `producer.goppi_version`; the directory name does not select
+it. The checker never uses the fixture of another version. It stops before
+installation if no fixture or more than one fixture names the version, if any
+candidate fixture has a missing or invalid `pins.json`, or if the fixture bytes or
+the exported Goppi version differ from the record.
+
+The candidate record must repeat the fixture's `pins.json` fields and add the
+candidate `release` and `candidate_verification` entries. Its release tarball digest
+must equal the supplied tarball. Goppi, eosa, and eosa-core must report the exact
+candidate version. A tarball or record that does not match is refused before
+installation, with `next_action: CORRECT_ARGUMENTS`. The report names the record
+digest, version, source commit, and tarball digest under `candidate_record`. Both
+profiles record the version rule and the installed versions under `package_versions`.
+
+Each Goppi release needs a new candidate fixture, because the exported files contain
+the Goppi version. Neither the checker nor the fixture tests need an edit. Start when
+the Goppi candidate commit is frozen and you have its tarball, and put these steps in
+one PR. The example is Goppi 0.0.6.
+
+First set the eosa and eosa-core versions to 0.0.6, add the `## 0.0.6` changelog
+section, and refresh the [Goppi release pin](docs/release/GOPPI_PIN.md). Then export a
+synthetic run from the candidate with Node 24 or 26. `goppi try` takes about two
+minutes and contacts no model. Name the directory by the three-digit patch number,
+because the Goppi release check looks for that name. If a fixture directory of this
+version exists, the steps delete it, with its `SOURCE.md`, so no old file stays. They
+also make a refused copy of `schema.json` with one wrong byte: `[` in place of the
+first `{`.
+
+```sh
+VERSION=0.0.6
+COMMIT=FULL_40_CHARACTER_GIT_SHA
+TARBALL=/absolute/path/to/goppi-0.0.6.tgz
+FIXTURE="$PWD/fixtures/conformance/goppi-execution-v2-candidate-006"
+REFUSED="$FIXTURE/paired-exchange-v2-rejections/refused-v2-schema-corrupt/paired"
+WORK="$(mktemp -d)"
+npm install --prefix "$WORK/npm" --ignore-scripts --no-audit --no-fund "$TARBALL"
+GOPPI="$WORK/npm/node_modules/.bin/goppi"
+(cd "$WORK" && "$GOPPI" try --json)
+(cd "$WORK/goppi-try" && "$GOPPI" run export-paired --run try-1 --exchange-format v2 \
+  --output "$WORK/exchange" --assignment-salt-output "$WORK/salt" --json)
+rm -rf "$FIXTURE"
+mkdir -p "$REFUSED"
+cp -R "$WORK/exchange" "$FIXTURE/paired-exchange-v2"
+{ printf '['; tail -c +2 "$WORK/exchange/paired/schema.json"; } > "$REFUSED/schema.json"
+python3 - "$FIXTURE" "$VERSION" "$COMMIT" "$TARBALL" <<'EOF'
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+fixture, version, commit = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+tarball = hashlib.sha256(Path(sys.argv[4]).read_bytes()).hexdigest()
+pins = {
+    "goppi_tarball_sha256": tarball,
+    "members": {
+        path.relative_to(fixture).as_posix(): {
+            "bytes": path.stat().st_size,
+            "sha256": "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest(),
+        }
+        for path in fixture.glob("paired-exchange-v2*/**/*")
+        if path.is_file()
+    },
+    "producer": {
+        "goppi_version": version,
+        "origin_tarball_sha256": tarball,
+        "source_commit": commit,
+        "source_status": "public_synthetic_deterministic_try",
+    },
+    "schema": "eosa.goppi_execution_v2_fixture_pins.v1",
+    "source_commit": commit,
+}
+(fixture / "pins.json").write_text(json.dumps(pins, indent=2, sort_keys=True) + "\n")
+EOF
+```
+
+Do not commit the salt. Write `SOURCE.md` beside `pins.json`, like the one in
+`goppi-execution-v2-candidate-005`. It needs the line ``Source commit: `COMMIT` `` with
+the full commit, and it must name no other commit. Then build the wheels, join the
+fixture and the release pin into the candidate record, and check the pair:
+
+```sh
+uv build --all-packages --wheel --out-dir "$WORK/dist"
+python3 -c 'import json, sys
+fixture, pin = (json.load(open(path)) for path in sys.argv[1:3])
+keys = ("release", "candidate_verification")
+json.dump({**fixture, **{key: pin[key] for key in keys}}, open(sys.argv[3], "w"))' \
+  "$FIXTURE/pins.json" fixtures/conformance/goppi-execution-v2/pins.json \
+  "$WORK/candidate-pins.json"
+uv run --frozen --no-sync python scripts/check_goppi_installed_pair.py \
+  --goppi-tarball "$TARBALL" \
+  --goppi-tarball-sha256 "sha256:$(shasum -a 256 "$TARBALL" | cut -d ' ' -f 1)" \
+  --eosa-wheel "$WORK/dist/eosa-$VERSION-py3-none-any.whl" \
+  --eosa-core-wheel "$WORK/dist/eosa_core-$VERSION-py3-none-any.whl" \
+  --fixture-profile candidate --candidate-pins "$WORK/candidate-pins.json" \
+  --node /absolute/path/to/node-26 --report output/goppi-installed-pair.json
+```
+
+Give `--node` a standalone binary, such as one from nodejs.org. The checker runs a copy
+of it, and a copy of Homebrew's `node` does not start. The report must have
+`"status":"passed"`. If the check stops with `EOSA_CANDIDATE_V2_CONTRACT_DRIFT`, look
+for `verifier_infra` in `$FIXTURE/paired-exchange-v2/paired/rows.jsonl`. If it is there,
+the grader failed in some rows. Delete the fixture directory and make the fixture again
+from the start when the computer is not busy.
+
+For a new fixture, the report must also have `"matches_export_build_digest":true` in both
+places under `package_tree`: `tarball` and `installed`. The checker compares the hash of
+the package files with the build hash that Goppi wrote into the export. `false` means
+that a Goppi build with other package files made the export. This does not stop the
+check, so read the value yourself. Goppi reports the build hash itself, so `true` does
+not prove who made the export.
+
+Finish with the normal preflight. Its tests find the new fixture and check its bytes,
+source commit, version, directory name, and the directories in `paired-exchange-v2`.
+They fail if the release pin names a version that has no candidate fixture.
 
 The checker takes the package name and CLI entry from the
 tarball's own `package/package.json`, not from a fixed install layout. It refuses
