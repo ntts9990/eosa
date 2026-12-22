@@ -387,7 +387,7 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 (),
                 (record_baseline.SCHEMA,),
             ),
-            profile("replay-measure", ("root", "id"), (), ("measurement_replay.v1",)),
+            profile("replay-measure", ("root", "id"), (), ("measurement_replay.v2",)),
             profile(
                 "audit-trajectory",
                 ("exchange", "root", "id"),

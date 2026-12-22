@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import copy
+import functools
 import json
+import math
+from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
@@ -11,9 +15,13 @@ import pytest
 from _repo_paths import repo_root
 from eosa_core.canonical import canonical_bytes
 
+from eosa._number_agreement import RELATIVE_TOLERANCE, numbers_agree
 from eosa.cli import measure, measurement_flow, record_measure, replay_measure
+from eosa.cli.evidence import EvidenceError
 from eosa.cli.main import main
 from eosa.instrument.ingest.schema import SchemaConfigurationError
+from eosa.measurement import eprocess
+from eosa.measurement_contract.semantics import DECISION_REASONS, STATUS_VERDICTS, THRESHOLD
 from eosa.service import records
 
 REFUSAL_EXIT = 2
@@ -338,3 +346,349 @@ def test_wrong_fixed_file_role_refuses(
     monkeypatch.setattr(replay_measure, "read_record", wrong_role)
     code, report = invoke(store, capsys)
     assert code == REFUSAL_EXIT and report["reason"] == "UNSUPPORTED_MEASUREMENT_RECORD"
+
+
+# The same calculation on two systems: Linux x86-64 and macOS arm64. One of them is foreign on
+# each computer.
+E_UPPER_VALUES = (56.77777777777769, 56.77777777777784)
+
+
+def stored_read(store: Path) -> dict[str, Any]:
+    return json.loads(records.read_record_file(store, "sample", "analysis/read.json").data)
+
+
+def replay_changed(
+    store: Path, target: Path, document: dict[str, Any], name: str = "analysis/read.json"
+) -> tuple[int, str]:
+    """Replay a copy of the record with another stored outcome: exit code and state or reason."""
+    copy_record(store, target, {name: json.dumps(document).encode()})
+    try:
+        report = replay_measure.run_replay_measure(target, "sample")
+    except EvidenceError as error:
+        return REFUSAL_EXIT, cast(str, error.payload["reason"])
+    comparison = cast(dict[str, str], report["comparison"])
+    return cast(int, report["exit_code"]), comparison["state"]
+
+
+def test_record_from_another_system_matches(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    store = capture(tmp_path)
+    calculated = stored_read(store)["directional"]["e_upper"]
+    assert any(value != calculated for value in E_UPPER_VALUES)
+    for index, value in enumerate(E_UPPER_VALUES):
+        document = stored_read(store)
+        document["directional"]["e_upper"] = value
+        target = tmp_path / str(index)
+        copy_record(store, target, {"analysis/read.json": canonical_bytes(document)})
+        code, report = invoke(target, capsys)
+        assert (code, report["comparison"]["state"]) == (0, "match")
+        # The report still shows the two values and their two identities.
+        assert report["stored"]["outcome"]["report"]["directional"]["e_upper"] == value
+        assert report["recomputed"]["outcome"]["report"]["directional"]["e_upper"] == calculated
+        same = report["stored"]["canonical_digest"] == report["recomputed"]["canonical_digest"]
+        assert same == (value == calculated)
+        assert report["comparison"] == {
+            "state": "match",
+            "scope": "canonical_outcome_kind_and_full_document",
+            "rule": "tolerant_numbers_agree_within_relative_tolerance_and_all_else_is_equal",
+            "tolerant_numbers": [
+                "directional.e_upper",
+                "directional.e_lower",
+                "diagnostics.brier.value",
+            ],
+            "relative_tolerance": RELATIVE_TOLERANCE,
+            "canonical_bytes_equal": same,
+        }
+
+
+@pytest.mark.parametrize("example", ["event-measurement", "event-acceptance"])
+def test_committed_older_read_matches(tmp_path: Path, example: str) -> None:
+    folder = FIXTURES.parent / example
+    source = "read-input.json" if example == "event-measurement" else "observation.json"
+    observation, policy = folder / source, folder / "policy.json"
+    record_measure.run_record_measure(observation, policy, tmp_path / "store", "sample")
+    document = json.loads((folder / "read.json").read_bytes())
+    assert replay_changed(tmp_path / "store", tmp_path / "copy", document) == (0, "match")
+
+
+Location = tuple[str | int, ...]
+# Another valid word is harder to find than a broken one: the schema accepts it.
+WORDS: tuple[tuple[str, ...], ...] = (
+    tuple(STATUS_VERDICTS),
+    tuple(STATUS_VERDICTS.values()),
+    DECISION_REASONS,
+    ("upper_crossing", "lower_crossing", "end_of_population", "budget_observations"),
+    ("declared", "unknown"),
+    ("higher", "lower"),
+    ("before_outcome", "unknown"),
+    ("measured", "not_measured"),
+    ("INVALID_OBSERVATION", "INVALID_POLICY", "UNSUPPORTED_PROFILE", "INPUT_LIMIT_EXCEEDED"),
+    ("INVALID_JSON", "OBJECT_REQUIRED", "INVALID_SEMANTICS"),
+    ("/observation", "/policy"),
+)
+
+
+def nodes(value: Any, path: Location = ()) -> Iterator[tuple[Location, Any]]:
+    yield path, value
+    if isinstance(value, dict):
+        for key, item in cast(dict[str, Any], value).items():
+            yield from nodes(item, (*path, key))
+    elif isinstance(value, list):
+        for index, item in enumerate(cast(list[Any], value)):
+            yield from nodes(item, (*path, index))
+
+
+def other_values(value: Any) -> Iterator[Any]:
+    if value is None:
+        yield from (0, "changed")
+    elif isinstance(value, bool):
+        yield not value
+    elif isinstance(value, (int, float)):
+        yield from (value + 1, str(value), None)
+        yield from (value * (1 + 1e-6), value * (1 - 1e-6)) if value else (1e-6, 1e-300)
+    elif isinstance(value, str):
+        yield value + "x"
+        if value.startswith("sha256:"):
+            yield value[:-1] + ("0" if value[-1] != "0" else "1")
+        yield from {word for group in WORDS if value in group for word in group} - {value}
+    elif isinstance(value, dict):
+        members = cast(dict[str, Any], value)
+        yield {**members, "added": None}
+        yield from ({k: v for k, v in members.items() if k != key} for key in members)
+    else:
+        items = cast(list[Any], value)
+        yield [*items, "added"]
+        if items:
+            yield items[:-1]
+        if items != items[::-1]:
+            yield items[::-1]
+
+
+def replaced(document: Any, path: Location, value: Any) -> Any:
+    if not path:
+        return value
+    result = copy.deepcopy(document)
+    owner = result
+    for key in path[:-1]:
+        owner = owner[key]
+    owner[path[-1]] = value
+    return result
+
+
+@pytest.mark.parametrize("source", ["measured", "diagnostic"])
+def test_each_changed_field_is_found(
+    tmp_path: Path, source: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Hundreds of replays: keep the installed schemas in memory, and replace only the bytes of the
+    # saved outcome. The other tests go through a stored record.
+    cached = functools.cache(replay_measure.packaged_validator)
+    monkeypatch.setattr(replay_measure, "packaged_validator", cached)
+    monkeypatch.setattr(measurement_flow, "packaged_validator", cached)
+    store = capture(tmp_path, None if source == "measured" else b"broken")
+    name = "analysis/read.json" if source == "measured" else "analysis/error.json"
+    document = json.loads(records.read_record_file(store, "sample", name).data)
+    original = replay_measure.read_record_file
+
+    def replay(changed: Any) -> str:
+        def read(*args: Any, **kwargs: Any) -> records.RecordFileSnapshot:
+            selected = original(*args, **kwargs)
+            raw = json.dumps(changed).encode()
+            return replace(selected, data=raw) if selected.name == name else selected
+
+        monkeypatch.setattr(replay_measure, "read_record_file", read)
+        try:
+            report = replay_measure.run_replay_measure(store, "sample")
+        except EvidenceError as error:
+            assert error.payload["reason"] in {
+                "INVALID_STORED_MEASUREMENT_OUTCOME",
+                "UNSUPPORTED_STORED_MEASUREMENT_DIAGNOSTIC",
+            }
+            return "refused"
+        return cast(dict[str, str], report["comparison"])["state"]
+
+    assert replay(document) == "match"
+    states = {
+        ("/".join(map(str, path)), repr(value)): replay(replaced(document, path, value))
+        for path, old in nodes(document)
+        for value in other_values(old)
+    }
+    assert [change for change, state in states.items() if state == "match"] == []
+    assert set(states.values()) == {"mismatch", "refused"}
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        ("directional", "e_upper"),
+        ("directional", "e_lower"),
+        ("diagnostics", "brier", "value"),
+    ],
+)
+@pytest.mark.parametrize("sign", [-1, 1])
+def test_calculated_number_agrees_only_within_the_tolerance(
+    tmp_path: Path, path: tuple[str, ...], sign: int
+) -> None:
+    store = capture(tmp_path)
+    document = stored_read(store)
+    value = document
+    for key in path:
+        value = value[key]
+    for name, difference, expected in (
+        ("below", 0.99e-9, (0, "match")),
+        ("above", 1.01e-9, (1, "mismatch")),
+        ("large", 1e-6, (1, "mismatch")),
+    ):
+        changed = replaced(document, path, cast(float, value) * (1 + sign * difference))
+        assert replay_changed(store, tmp_path / name, changed) == expected, name
+
+
+MISMATCH = (1, "mismatch")
+# The contract of a stored read fixes these numbers, so it is refused before the comparison.
+REFUSED = (REFUSAL_EXIT, "INVALID_STORED_MEASUREMENT_OUTCOME")
+
+
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [
+        (("directional", "p0"), MISMATCH),
+        (("diagnostics", "ece", "value"), MISMATCH),
+        (("diagnostics", "event_rate", "value"), MISMATCH),
+        (("diagnostics", "all_k_success", "value"), MISMATCH),
+        (("directional", "alpha_total"), REFUSED),
+        (("directional", "side_alpha"), REFUSED),
+        (("directional", "threshold"), REFUSED),
+        (("directional", "prior_a"), REFUSED),
+        (("directional", "prior_b"), REFUSED),
+    ],
+)
+def test_every_other_number_is_exact(
+    tmp_path: Path, path: tuple[str, ...], expected: tuple[int, str]
+) -> None:
+    store = capture(tmp_path)
+    document = stored_read(store)
+    value = document
+    for key in path:
+        value = value[key]
+    # The smallest possible step, in the direction that each range allows.
+    changed = replaced(document, path, math.nextafter(cast(float, value), 0.0))
+    assert replay_changed(store, tmp_path / "copy", changed) == expected
+
+
+def test_another_stop_with_the_same_decision_is_a_mismatch(tmp_path: Path) -> None:
+    """Next to the threshold, another computer can cross one case earlier."""
+
+    def e_upper(p0: float) -> float:
+        policy = eprocess.EProcessPolicy(p0, 1, 1, THRESHOLD, None, None, "test")
+        return eprocess.wealths(policy, 7, 0)[0]
+
+    left, right = 0.3, 0.6
+    for _ in range(100):
+        middle = (left + right) / 2
+        inside = e_upper(middle) > THRESHOLD * (1 - 1e-10)
+        left, right = (middle, right) if inside else (left, middle)
+    policy = json.loads((FIXTURES / "policy.json").read_bytes())
+    policy["eprocess"]["p0"] = right
+    policy_path = tmp_path / "policy"
+    policy_path.write_bytes(canonical_bytes(policy))
+    store = tmp_path / "store"
+    record_measure.run_record_measure(FIXTURES / "read-input.json", policy_path, store, "sample")
+    document = stored_read(store)
+    earlier = copy.deepcopy(document)
+    earlier["directional"].update(
+        e_upper=THRESHOLD * (1 + 1e-10), consumed_count=7, successes=7, unused_observed_count=1
+    )
+    assert document["directional"]["consumed_count"] == earlier["directional"]["consumed_count"] + 1
+    assert document["decision"] == earlier["decision"] == {"status": "favorable"}
+    assert replay_changed(store, tmp_path / "copy", earlier) == MISMATCH
+
+
+@pytest.mark.parametrize(
+    ("predictions", "values"),
+    [
+        ((0.0147,), (0.00021608999999999997, 0.00021609)),
+        ((0.0147, 0.0207), (0.00032229, 0.00032229000000000003)),
+    ],
+)
+def test_last_digit_of_brier_can_come_from_another_computer(
+    tmp_path: Path, predictions: tuple[float, ...], values: tuple[float, float]
+) -> None:
+    """`pow` gives other last digits for these squares: first macOS arm64, then Linux x86-64."""
+    count = len(predictions)
+    observation = json.loads((FIXTURES / "read-input.json").read_bytes())
+    policy = json.loads((FIXTURES / "policy.json").read_bytes())
+    prediction = observation["payload"]["measurement_semantics"]["prediction"]
+    policy["expected_case_ids"] = policy["expected_case_ids"][:count]
+    policy["diagnostics"].update(all_k=1, min_bin_n=1)
+    for reading in observation["payload"]["readings"]:
+        reading["rows"] = reading["rows"][:count]
+        is_prediction = reading["metric_id"] == prediction["metric_id"]
+        for row, prediction_value in zip(reading["rows"], predictions, strict=True):
+            row.update({"score": prediction_value} if is_prediction else {"outcome": 0})
+    paths = tmp_path / "observation", tmp_path / "policy"
+    for path, content in zip(paths, (observation, policy), strict=True):
+        path.write_bytes(canonical_bytes(content))
+    store = tmp_path / "store"
+    record_measure.run_record_measure(*paths, store, "sample")
+    document = stored_read(store)
+    place = ("diagnostics", "brier", "value")
+    assert document["diagnostics"]["brier"]["value"] in values
+    for index, value in enumerate(values):
+        changed = replaced(document, place, value)
+        assert replay_changed(store, tmp_path / str(index), changed) == (0, "match")
+    for sign in (-1, 1):
+        changed = replaced(document, place, values[0] * (1 + sign * 1e-6))
+        assert replay_changed(store, tmp_path / f"far{sign}", changed) == (1, "mismatch")
+
+
+@pytest.mark.parametrize("calculated_side", ["below", "above"])
+def test_a_difference_below_the_tolerance_cannot_change_a_conclusion(
+    tmp_path: Path, calculated_side: str
+) -> None:
+    """The worst place is a number next to the threshold: the smallest step changes the decision."""
+    low, high = THRESHOLD * (1 - 1e-10), THRESHOLD * (1 + 1e-10)
+
+    def e_upper(p0: float) -> float:
+        policy = eprocess.EProcessPolicy(p0, 1, 1, THRESHOLD, None, None, "test")
+        return eprocess.wealths(policy, 8, 0)[0]
+
+    # A larger p0 gives a smaller e-value. Find the p0 whose value is next to the threshold.
+    goal = low if calculated_side == "below" else high
+    left, right = 0.4, 0.6
+    for _ in range(100):
+        middle = (left + right) / 2
+        left, right = (middle, right) if e_upper(middle) > goal else (left, middle)
+    policy = json.loads((FIXTURES / "policy.json").read_bytes())
+    policy["eprocess"]["p0"] = right
+    observation, policy_path = tmp_path / "observation", tmp_path / "policy"
+    observation.write_bytes((FIXTURES / "read-input.json").read_bytes())
+    policy_path.write_bytes(canonical_bytes(policy))
+    store = tmp_path / "store"
+    record_measure.run_record_measure(observation, policy_path, store, "sample")
+
+    conclusions = {
+        "below": (low, "inconclusive", "warn", "threshold_not_reached", "end_of_population"),
+        "above": (high, "favorable", "pass", "favorable_threshold_crossed", "upper_crossing"),
+    }
+
+    def conclude(document: dict[str, Any], side: str) -> dict[str, Any]:
+        value, status, verdict, reason, stop = conclusions[side]
+        changed = copy.deepcopy(document)
+        changed["directional"].update(e_upper=value, stop_reason=stop)
+        changed.update(decision={"status": status}, verdict=verdict, reason_codes=[reason])
+        return changed
+
+    document = stored_read(store)
+    other_side = "above" if calculated_side == "below" else "below"
+    assert document["decision"]["status"] == conclusions[calculated_side][1]
+    # The same conclusion with a number from another computer.
+    same = conclude(document, calculated_side)
+    assert replay_changed(store, tmp_path / "same", same) == (0, "match")
+    # The other conclusion, complete and consistent. Each number agrees, the decision does not.
+    forged = conclude(document, other_side)
+    assert numbers_agree(document["directional"]["e_upper"], forged["directional"]["e_upper"])
+    assert replay_changed(store, tmp_path / "forged", forged) == (1, "mismatch")
+    # Only the number on the other side: it contradicts its own decision.
+    number_only = replaced(document, ("directional", "e_upper"), forged["directional"]["e_upper"])
+    refused = (REFUSAL_EXIT, "INVALID_STORED_MEASUREMENT_OUTCOME")
+    assert replay_changed(store, tmp_path / "number", number_only) == refused

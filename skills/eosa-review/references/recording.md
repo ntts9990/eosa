@@ -19,9 +19,12 @@ so a generated observation is not a backup of the original producer exchange.
 Storage verification is not measurement replay or source authentication.
 When recalculation is requested for a native measurement record, use
 capabilities-listed `records replay-measure --root ROOT --id ID --json`.
-It ignores invocation commands and original paths. A `measurement_replay.v1`
-match/mismatch compares current canonical outcomes, including reproducible
-refusals; it does not approve a change or authenticate historical execution.
+It ignores invocation commands and original paths. A `measurement_replay.v2`
+match/mismatch compares current complete outcomes, including reproducible
+refusals. `match` means that `directional.e_upper`, `directional.e_lower`, and
+`diagnostics.brier.value` agree to a relative difference of 1e-9 and that all else is
+equal; `comparison.canonical_bytes_equal` says if the bytes were equal. If an e-value is almost equal to
+the threshold, a correct record from another computer can still give `mismatch`. It does not approve a change or authenticate historical execution.
 Missing captured inputs are not replayed from remembered errors. Exit 2 uses
 typed stderr (`record_error.v1` or `evidence_error.v1`) and no comparison stdout.
 The record's original reproduction claim is never rewritten.

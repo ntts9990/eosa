@@ -41,6 +41,11 @@
 - Baseline commands accept the Goppi runner profiles `pi_1_8_0` and `claude_code_2_1_341_native`. eosa 0.0.5 refused these exports with `BASELINE_PROFILE_INVALID`.
 - Paired trajectory review accepts a Goppi export whose split salt a person supplied (`human_supplied`). eosa 0.0.3 to 0.0.5 refused these exports with `TRAJECTORY_BINDING_MISMATCH`. The export must carry the limit `split_salt_guessable`; if it does not, eosa refuses it. The v4 versions of `goppi_trajectory_review`, `goppi_trajectory_outcome_actions`, `trajectory_record`, and `trajectory_record_read` add this combination without a new contract version. A validator that uses an earlier copy of these schemas can reject results with it.
 
+### Fixed
+
+- `audit-run --goppi-grounded-pilot-exchange` no longer refuses a correct export because of the last digit of a sum. eosa 0.0.3 to 0.0.5 refused such an export with `GOPPI_EXCHANGE_COUNT_MISMATCH`, for example ten runs of 0.001 USD, because Goppi and eosa add in different ways. The total time and the total cost must now agree with the rows to a relative difference of 1e-9. eosa still refuses a larger difference, and all counts, states, identifiers, and digests must be equal.
+- `records replay-measure` no longer gives `mismatch` because of the last digits that another computer calculates, for example for a macOS record on Linux. `match` now means that `directional.e_upper`, `directional.e_lower`, and `diagnostics.brier.value` agree to a relative difference of 1e-9, and that all else is equal. Each other change is still a `mismatch` or a refusal, and a stored decision that is not the calculated decision is always a `mismatch`. A correct record from another computer can still give `mismatch` if an e-value is almost equal to the threshold. The output is now `measurement_replay.v2`. It adds the rule and `canonical_bytes_equal` to `comparison`. The other members, their names, and the exit codes do not change, but a script that checks the `schema` value must accept v2. See [measurement replay](STORAGE.md).
+
 ## 0.0.5
 
 - Released on 2026-12-18. eosa and eosa-core 0.0.5 ship together. eosa requires eosa-core>=0.0.5,<0.0.6.

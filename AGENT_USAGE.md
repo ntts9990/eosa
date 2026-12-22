@@ -2552,7 +2552,8 @@ eosa audit-run --goppi-grounded-pilot-exchange /path/to/agent-exchange --json
 The first command uses a synthetic `binary_run_inventory.v1`. The second accepts
 only the experimental `goppi.grounded_pilot_exchange_manifest.v1` repository-study
 profile. It verifies the three selected export files against the manifest before
-normalizing rows; the producer's schema file is hash-checked, not trusted as a
+normalizing rows. The declared total time and total cost must agree with the sums of
+the rows to a relative difference of 1e-9; all counts must be equal. The producer's schema file is hash-checked, not trusted as a
 runtime validator. This is not generic goppi compatibility. No producer process,
 model, credential, network request, or original artifact URI is used.
 
@@ -2587,8 +2588,13 @@ and post-publication failure semantics.
 
 For a saved native measurement, `records replay-measure --root ROOT --id ID --json`
 recalculates from verified retained inputs without reopening original paths.
-`measurement_replay.v1` reports complete canonical outcome `match` (exit 0) or
-`mismatch` (exit 1). A matching error reproduces a refusal, and a matching
+`measurement_replay.v2` reports complete outcome `match` (exit 0) or `mismatch`
+(exit 1). `match` means that `directional.e_upper`, `directional.e_lower`, and
+`diagnostics.brier.value` agree to a relative difference of 1e-9, and that all else is
+equal. `comparison.canonical_bytes_equal` says if the outcomes were equal to the byte;
+if not, the two `canonical_digest` values differ. A stored decision that is not the
+calculated one is always a `mismatch`. A correct record from another computer can also
+give `mismatch` if an e-value is almost equal to the threshold. A matching error reproduces a refusal, and a matching
 `not_measured` read still withholds inference. Incomplete captures and integrity,
 unsupported-content or configuration failures produce typed stderr with exit 2,
 not a comparison. Invocation metadata is never executed. This is current-code
