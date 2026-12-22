@@ -310,6 +310,11 @@ def test_report_binds_pair_bytes_and_preserves_missing_slots(run: Runner, tmp_pa
     assert "Primary-result slots in the paired analysis: 12." in out
     assert "Additional repeat slots excluded from the primary result: 12." in out
     assert "complete pairs: 5" in out
+    # One outcome is missing: the reason is shown, and the pairs without a change are not.
+    assert "Standalone primary transitions among 5 complete pairs. Fail to pass: " in out
+    assert "Unavailable outcomes by reason: infra 1." in out
+    assert "Both failed" not in out
+    assert "Both passed" not in out
     assert "private-" not in out
     pair.write_text(pair.read_text() + "\n")
     code, out, err = run(*args)

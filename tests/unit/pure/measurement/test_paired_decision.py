@@ -167,6 +167,18 @@ def test_an_exact_tie_with_the_threshold_gives_no_finding() -> None:
         assert decide(fixed([1] * 8, [change] * 8), 0.0, error=TIE_ERROR).state != "withheld"
 
 
+@pytest.mark.parametrize("size", (1, 4))
+def test_a_threshold_equal_to_a_rounded_bound_is_at_or_above_or_withheld(size: int) -> None:
+    """The lower bound can be equal to the threshold for a state. The upper bound cannot."""
+    units = fixed([size] * 40, [size] * 9 + [-size] * 6 + [0] * 25)
+    bounds = decide(units)
+    assert bounds.lower is not None and bounds.upper is not None
+    assert decide(units, bounds.lower).state == "at_or_above"
+    assert decide(units, math.nextafter(bounds.lower, 1)).state == "withheld"
+    assert decide(units, bounds.upper).state == "withheld"
+    assert decide(units, math.nextafter(bounds.upper, 1)).state == "below"
+
+
 def test_every_limit_is_rounded_outward() -> None:
     """The binomial tail at each limit is strictly inside the error of that limit."""
     error = -math.expm1(-DECISION_ERROR / 2)

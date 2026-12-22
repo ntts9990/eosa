@@ -12,8 +12,14 @@ from eosa_core.canonical import content_digest
 from eosa.cli.statistics_summary import (
     BOOTSTRAP_LIMIT,
     FINDING_TEXT,
+    LIMIT_HEAD,
     REASON_TEXT,
+    RESULT_CELLS,
+    conclusion_statement,
     decision_interval,
+    limit_statement,
+    pair_cells,
+    unavailable_reasons,
     violation_definition,
 )
 from eosa.instrument.evidence.statistics_cost import ARMS, ENDPOINTS, amount_text
@@ -59,18 +65,15 @@ START_CLOCK = "start_to_endpoint"
 GOAL_WORDING = {
     "compare_versions": (
         "The candidate is worse than the registered paired difference threshold.",
-        "The exact paired decision interval stays at or above the registered harm baseline.",
-    ),
-    "violation_rate": (
-        "The observed candidate violation count exceeds the registered allowed count.",
-        "The observed candidate violations and the worst case over missing opportunities stay "
-        "within the registered allowed count.",
+        "The paired decision interval stays at or above the registered harm baseline.",
     ),
     "cost_time": (
-        "An elapsed time or human touch interval exceeds its registered limit.",
-        "The relevant elapsed time and human touch intervals meet their registered limits.",
+        "An elapsed time or human touch interval is above its registered limit.",
+        "The elapsed time and human touch intervals are at or below their registered limits.",
     ),
 }
+DECIDED = ("harm_established", "limit_exceeded", "no_harm_found", "limit_not_exceeded")
+STANDALONE_CELLS = ("zero_to_one", "one_to_zero", "zero_to_zero", "one_to_one")
 REFUSAL_TEXT = {
     "INSUFFICIENT_PAIRS": "Too few complete pairs",
     "INSUFFICIENT_RUNS": "Too few repetitions",
@@ -113,7 +116,10 @@ def _cost_wording(policy: Document) -> tuple[str, str]:
     if len(registered) != 1:
         return GOAL_WORDING["cost_time"]
     subject = f"The {registered[0]} interval"
-    return f"{subject} exceeds its registered limit.", f"{subject} meets its registered limit."
+    return (
+        f"{subject} is above its registered limit.",
+        f"{subject} is at or below its registered limit.",
+    )
 
 
 def _finding(goal: Document, policy: Document) -> str:
@@ -121,9 +127,12 @@ def _finding(goal: Document, policy: Document) -> str:
     name = cast(str, goal["goal"])
     criterion = cast(str | None, goal["criterion"])
     table = _cost_wording(policy) if criterion == "cost_time" else GOAL_WORDING.get(name)
-    statement = FINDING_TEXT[code].capitalize() + "."
-    if table is not None and code in ("harm_established", "no_harm_found"):
-        statement = table[code == "no_harm_found"]
+    counts = limit_statement(goal, choices=policy.get("multiverse") is not None)
+    statement = counts or FINDING_TEXT[code].capitalize() + "."
+    if table is not None and code in DECIDED:
+        statement = table[DECIDED.index(code) // 2]
+        if code in LIMIT_HEAD:
+            statement = f"{LIMIT_HEAD[code]} {statement}"
     reasons = _tokens(goal["codes"], REASON_TEXT)
     return f"{name}: {statement} ({code})" + (f" {reasons}." if reasons else "")
 
@@ -136,10 +145,12 @@ def _paired(values: Document) -> str:
     )
 
 
-def _decisions(view: Document) -> list[str]:
-    """List the exact intervals that decided the goals of one synthesis or choice."""
+def _decisions(view: Document, margin: object) -> list[str]:
+    """List the intervals that decided the goals of one synthesis or choice."""
     return [
-        line for goal in rows_at(view["goals"]) if (line := decision_interval(goal)) is not None
+        line
+        for goal in rows_at(view["goals"])
+        if (line := decision_interval(goal, margin)) is not None
     ]
 
 
@@ -154,7 +165,7 @@ def _analysis(synthesis: Document, ledger: Document, ledgers: Sequence[Artifact]
         if margin is not None
         else []
     )
-    out.extend(_decisions(synthesis))
+    out.extend(_decisions(synthesis, margin))
     if policy.get("max_violations") is not None:
         out.append(f"Allowed violation count: {_number(policy['max_violations'])}.")
     for method in rows_at(synthesis["methods"]):
@@ -166,7 +177,7 @@ def _analysis(synthesis: Document, ledger: Document, ledgers: Sequence[Artifact]
                 f"Analysis choice {index}. {_finding(goal, policy)}"
                 for goal in rows_at(choice["goals"])
             )
-            out.extend(f"Analysis choice {index}. {line}" for line in _decisions(choice))
+            out.extend(f"Analysis choice {index}. {line}" for line in _decisions(choice, margin))
             for method in rows_at(choice["methods"]):
                 out.extend(
                     f"Analysis choice {index}. {line}"
@@ -282,22 +293,24 @@ def _violation(values: Document, result: Document) -> list[str]:
 
 
 def _primary_transitions(ledger: Document, pair: Artifact | None) -> list[str]:
+    result = object_at(_method_result(ledger, PAIRED_RULE).get("result", {}))
+    measured = result.get("state", "measured") == "measured"
+    reasons = unavailable_reasons(result.get("unavailable_by_reason", []))
     if pair is not None:
         accounting = object_at(pair.document["accounting"])
         values = object_at(accounting["primary_transitions"])
+        # The standalone file has no state. An incomplete pair or a paired result of the
+        # ledger that was not measured hides the counts of pairs without a change.
+        whole = measured and values["incomplete_pair_count"] == 0
         return [
             f"Standalone primary transitions among {_number(values['complete_pair_count'])} "
-            f"complete pairs: fail to pass {_number(values['zero_to_one'])}, "
-            f"pass to fail {_number(values['one_to_zero'])}."
+            f"complete pairs. {pair_cells(values, STANDALONE_CELLS, measured=whole)}",
+            *filter(None, [reasons]),
         ]
-    result = _method_result(ledger, PAIRED_RULE)
     if not result:
         return []
-    values = object_at(object_at(result["result"])["transitions"])
-    return [
-        f"Primary complete-pair transitions: fail to pass {_number(values['fail_pass'])}, "
-        f"pass to fail {_number(values['pass_fail'])}."
-    ]
+    cells = pair_cells(object_at(result["transitions"]), RESULT_CELLS, measured=measured)
+    return [f"Primary complete-pair transitions. {cells}", *filter(None, [reasons])]
 
 
 def _pair_not_given(synthesis: Document, pair: Artifact | None) -> list[str]:
@@ -539,7 +552,7 @@ def _section_lines(
             _identity("Decision table " + cast(str, table["id"]), table["digest"], labels),
         ],
         [
-            f"Recorded conclusion: {result['conclusion']}.",
+            f"Recorded conclusion: {conclusion_statement(result)}",
             *(
                 _finding(goal, object_at(result["policy"] or {}))
                 for goal in rows_at(result["goals"])

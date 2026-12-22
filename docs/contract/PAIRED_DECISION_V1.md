@@ -30,6 +30,9 @@ The net change of a unit is the number of cases that change from fail to pass, m
 `lowest` and `highest` are the smallest and the largest value that the net change can have. If all outcomes are available, they are equal.
 
 Refuse an input that does not agree with these conditions. Do not calculate a result for it.
+Refuse, for example: no units, `cases = 0`, `lowest > highest`, `highest > cases`, `t = 1`, `t = -1`, `e = 0`, `e = 0.0000009`, `e = 0.03`, and a value that is not a number or not finite.
+
+A threshold that is a whole number is permitted. The only one is 0. The Python function takes it as the float `0.0` and refuses the integer type. That is a condition of the Python function and not of this rule.
 
 `e` is the permitted probability of a wrong `at_or_above`, and also of a wrong `below`. It comes from a fixed rule, never from a measured value.
 A family of `k` comparisons can give each comparison `0.025 / k`.
@@ -49,6 +52,8 @@ Give each case the smallest and the largest change that its recorded outcomes pe
 `lowest` is the sum of the smallest changes in the unit. `highest` is the sum of the largest changes.
 A unit with no recorded outcome has `lowest = -cases` and `highest = cases`. Do not remove a case or a unit because its outcomes are missing.
 
+Example: a unit has four cases. One changes from fail to pass. One changes from pass to fail. One passed in the baseline and has no candidate outcome. One has no outcome. The smallest changes are +1, -1, -1, -1, and the largest are +1, -1, 0, +1. Thus `cases = 4`, `lowest = -2`, and `highest = 1`.
+
 ## Calculation
 
 Use binary floating-point numbers with 64 bits.
@@ -67,6 +72,7 @@ Use binary floating-point numbers with 64 bits.
 
 **Step 3. Error of each limit.** `a = 1 - exp(-e / 2)`. Each bound uses two limits, and each limit has the error `a`.
 The value is a little less than `e / 2`. For units with different probabilities, a binomial limit with the error `a` can miss with a probability of up to `-ln(1 - a)`, and that is `e / 2`.
+For a small `e`, the literal expression loses digits. Calculate it as `-expm1(-e / 2)`. For the same reason, calculate `1 - a^(1/K)` in step 5 as `-expm1(ln(a) / K)`.
 
 **Step 4. Four totals.** For each unit, use the positive part and the negative part of the net change:
 
@@ -83,6 +89,11 @@ The value is a little less than `e / 2`. For units with different probabilities,
 - If `T = K * S`, `U = 1`.
 - In the binomial method, `U` is the value `p` for which a binomial variable with `K` trials and the probability `p` is `T` or less with the probability `a`.
 - In the group method, `U` is the value `p` with `x < p < 1` and `K * (x * ln(x / p) + (1 - x) * ln((1 - x) / (1 - p))) = ln(1 / a)`.
+
+The group formula applies to each real share `x` with `0 < x < 1`. `x` does not have to come from a whole total.
+
+Each of the last two conditions has one solution. When `p` increases, the binomial probability decreases, and the expression of the group method increases. Thus bisection finds the solution: start with the interval from 0 to 1 for the binomial method, or from `x` to 1 for the group method. Stop when there is no floating-point number between the two ends.
+Another numerical method is permitted. The error of each `U` must be less than `1e-11 / c`. Then the error of each bound is less than the tolerance of 1e-10.
 
 **Step 6. Outward rounding and scale.** Let `d = 0.000000001` (1e-9). Move each limit outward by `d` first. Then multiply by `c`. Then apply the limit of 0 or 1:
 
@@ -106,7 +117,7 @@ The outward rounding is a part of the rule. Use this value at this step in each 
 | 4 | One of the two states is out of reach for these units | `withheld` | `too_few_independent_units` |
 | 5 | All other conditions | `withheld` | `interval_crosses_threshold` |
 
-In line 1, the two bounds have no value.
+In line 1, the two bounds have no value. Give all other output, also the method, the estimate, the size ratio, and the minimums.
 
 For line 4, run steps 4 to 7 two more times with the same planned units:
 
@@ -117,7 +128,7 @@ A withheld result leaves the position against the threshold open. The bounds can
 
 ## A bound that is equal to the threshold
 
-Compare the rounded bounds with `t` directly. `lower = t` gives `at_or_above`. `upper = t` does not give `below`.
+Compare the rounded bounds with `t` directly. `lower = t` gives `at_or_above`. `upper = t` does not give `below`. No shared sample shows this, because the smallest numerical difference changes the result there.
 If a bound is equal to the threshold before the outward rounding, the rounding moves it away. The result is then `withheld`.
 An estimate that is equal to the threshold has no special rule.
 
@@ -132,10 +143,14 @@ For the first two minimums, calculate this value for `n` units. `V_n(x)` is the 
 
 `B(n) = max(0, c * (1 - V_n(1 - 1/c) - d)) - min(1, c * (V_n(0) + d))`
 
+`1 - 1/c` is the share of a unit size that is not used. Calculate it as `(K * S - N) / (K * S)` with the planned `K`, so that it is exactly 0 if all units have the same size. It is usually not a whole total for `n` units. If it is 0, use the first line of step 5. If not, use the group formula.
+
 The first minimum is the smallest `n >= 1` with `B(n) >= t`. The second is the smallest `n >= 1` with `-B(n) < t`.
-The third minimum is the smallest `n >= 1` with `-min(1, c * (V_n(0) + d)) >= t`. It has no value if `t >= 0`. The shared samples do not contain it.
+The third minimum is the smallest `n >= 1` with `-min(1, c * (V_n(0) + d)) >= t`. It has no value if `t >= 0`. Only the three shared samples with a name that starts with `no-change-minimum-` contain it, as `minimum_units_no_change`.
+`B(n)` and `-min(1, c * (V_n(0) + d))` do not decrease when `n` increases. Thus you can double `n` until the condition is true, and then use bisection.
 If no `n` up to 2^40 is sufficient, the minimum has no value.
-The minimums are for the reader. They apply also if independence is not declared. They do not decide the result.
+Above 1,000,000 units, two correct implementations can give a different minimum, because the values for `n` and `n + 1` are too close. Do not compare such minimums exactly. eosa accepts 10,000 cases at most.
+The minimums are for the reader. Give them also if independence is not declared. They do not decide the result.
 
 ## Comparison of two implementations
 
@@ -156,6 +171,7 @@ A program that checks a result must refuse it if the `state` is different. The p
 
 [`samples.json`](../../fixtures/conformance/paired-decision-v1/samples.json) has inputs with their expected bounds, results, reasons, and methods.
 It is test material. No eosa command reads it.
+No sample has an input that must be refused, and the samples give `lowest` and `highest` directly. Test the refusals and the table for missing outcomes separately.
 
 - A row in `units` stands for `count` equal units.
 - The names that start with `edge-` have a threshold 1e-9 or 2e-9 from a bound. A missing, different, or misplaced outward rounding changes the result of one or more of them.

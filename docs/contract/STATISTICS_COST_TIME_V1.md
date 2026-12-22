@@ -106,13 +106,25 @@ recorded arm. Each cap needs only its own interval, so a touch cap remains
 evaluable when every endpoint outcome is missing. A finding needs an interval
 with an achieved coverage of at least `1 - 0.05 / k`, where `k` is the number of
 caps in the registered policy: 95% for one cap, and 97.5% for each of two caps.
-Harm follows if one interval is above its cap, so two caps share the error of one
-decision. The same level applies to both findings. Set `confidence` in the input
+The limit is exceeded if one interval is above its cap, so two caps share the error
+of one decision. The same level applies to both findings. Set `confidence` in the input
 to 0.95 for one cap or 0.975 for two caps. The input value does not change the
 necessary level. A lower coverage gives `undetermined` with
-`INTERVAL_LEVEL_BELOW_DECISION_LEVEL`. A lower bound
-strictly above its cap yields `HARM_COST_TIME_ABOVE_LIMIT`. The JSON records byte identities
-and requires human review for the decision.
+`INTERVAL_LEVEL_BELOW_DECISION_LEVEL`.
+
+A cap is a registered limit, so its findings have the words of a limit and do not
+say "harm":
+
+| Condition | Goal finding | Code |
+| --- | --- | --- |
+| The low end of one interval is above its cap | `limit_exceeded` | `COST_TIME_ABOVE_LIMIT` |
+| The high end of each interval is at or below its cap | `limit_not_exceeded` | none |
+| A cap is in its interval | `undetermined` | `INTERVAL_CROSSES_LIMIT` |
+
+In the present behaviour of eosa, `limit_exceeded` gives the conclusion `reject` and
+the evidence state `criteria_not_met`. See [Evidence state](STATISTICS_LEDGER_V1.md#evidence-state).
+The finding compares the interval of one arm with the cap. It does not compare the
+two arms. The JSON records byte identities and requires human review for the decision.
 
 Python callers can use `parse_cost_time_input` and `summarize_cost_time` from
 `eosa.instrument.evidence.statistics_cost`, supplying

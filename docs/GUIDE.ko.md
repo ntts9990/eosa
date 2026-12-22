@@ -218,6 +218,25 @@ eosa는 이 질문에 답할 수 있습니다. 후보가 기준보다 허용한 
 
 어떤 결론도 변경을 승인하지 않습니다. 결정은 사람이 합니다.
 
+`needs_human_review`가 나오는 까닭은 하나가 아닙니다. `evidence_state` 필드가 그 까닭을 나눕니다.
+출력의 첫 줄에 그 문장이 나옵니다.
+
+| `evidence_state` | 첫 줄의 문장 | 뜻 | 결론 |
+| --- | --- | --- | --- |
+| `criteria_not_met` | At least one registered criterion is not met. | 등록한 기준 중 하나 이상을 지키지 못했습니다. | `reject` |
+| `evidence_insufficient` | The evidence does not decide at least one registered criterion. | 등록한 기준 중 하나 이상을 이 근거로는 정할 수 없습니다. | `needs_human_review` |
+| `criteria_met` | Every registered criterion is met. A person makes the decision now. | 등록한 기준을 모두 지켰습니다. 이제 사람이 결정합니다. | `needs_human_review` |
+| `no_criterion_registered` | No goal has a registered criterion, so eosa makes no finding. | 기준을 등록한 목표가 없어서 eosa는 판단하지 않습니다. | `needs_human_review` |
+
+`criteria_met`은 승인이 아닙니다. `reject`일 때는 같은 줄에 지키지 못한 목표도 나옵니다. 예를 들면
+`Failed: violation_rate (above the limit).`입니다.
+
+목표에는 시험 전에 등록하는 한도도 둘 수 있습니다. 허용하는 가장 큰 위반 건수(`max_violations`)가
+그 예입니다. 이때 판단은 `limit_exceeded`와 `limit_not_exceeded`입니다. 후보의 위반 건수가 한도보다
+많으면 결론은 `reject`입니다. 기준 버전의 건수가 같거나 더 많아도 `reject`입니다. 출력은 두 버전의
+건수를 한도 옆에 함께 보여 줍니다. `limit_not_exceeded`는 건수가 한도 안에 있다는 뜻일 뿐입니다.
+위반율이 낮다는 뜻이 아닙니다.
+
 **서로 독립인 사례가 충분히 필요합니다.** 한 사례를 여러 번 실행해도 사례 수는 늘지 않습니다. 두
 버전에서 결과가 바뀐 사례가 하나도 없을 때, `no_harm_found`에는 허용값 0.05에서 86개, 0.1에서
 42개, 0.2에서 20개의 사례가 필요합니다. 바뀐 사례가 하나도 없을 때 사례가 이보다 적으면 판단은
@@ -293,7 +312,7 @@ Before the run, compare_versions (information only):
 `INSUFFICIENT_INDEPENDENT_UNITS`입니다. 마지막 명령의 출력은 이렇게 시작합니다.
 
 ```text
-Synthesis: needs_human_review
+Synthesis: needs_human_review. The evidence does not decide at least one registered criterion.
 compare_versions: evidence leaves the finding undetermined (harm_margin)
 ```
 

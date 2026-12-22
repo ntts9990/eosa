@@ -122,12 +122,12 @@ def test_cost_endpoint_harm_is_bound_to_arm_clock_and_strict_limit(
     _write(tmp_path / "policy.json", policy)
     synthesis = _run("statistics-ledger", options, capsys)
     assert synthesis["conclusion"] == "needs_human_review"
-    assert synthesis["goals"][0]["finding"] == "no_harm_found"
+    assert synthesis["goals"][0]["finding"] == "limit_not_exceeded"
     criterion["endpoint"] = "acceptance"
     _write(tmp_path / "policy.json", policy)
     synthesis = _run("statistics-ledger", options, capsys)
     assert synthesis["conclusion"] == "reject"
-    assert synthesis["reasons"] == ["HARM_COST_TIME_ABOVE_LIMIT"]
+    assert synthesis["reasons"] == ["COST_TIME_ABOVE_LIMIT"]
     selection_path = _write(tmp_path / "selection.json", selection)
     sealed = _run("statistics-ledger", [*options, "--report-ready"], capsys)
     synthesis_path = _write(tmp_path / "synthesis.json", sealed)
@@ -231,9 +231,9 @@ def test_invalid_cost_population_rejected(
 @pytest.mark.parametrize(
     "touches, elapsed_cap, finding, codes",
     [
-        (10, None, "harm_established", ["HARM_COST_TIME_ABOVE_LIMIT"]),
-        (1, None, "no_harm_found", []),
-        (10, 100, "harm_established", ["HARM_COST_TIME_ABOVE_LIMIT"]),
+        (10, None, "limit_exceeded", ["COST_TIME_ABOVE_LIMIT"]),
+        (1, None, "limit_not_exceeded", []),
+        (10, 100, "limit_exceeded", ["COST_TIME_ABOVE_LIMIT"]),
         (1, 100, "undetermined", ["METHOD_NOT_MEASURED"]),
         (None, None, "undetermined", ["METHOD_NOT_MEASURED"]),
     ],
@@ -273,25 +273,26 @@ def test_touch_cap_is_evaluated_when_endpoint_outcomes_are_missing(  # noqa: PLR
     )
     assert (synthesis["goals"][0]["finding"], synthesis["goals"][0]["codes"]) == (finding, codes)
     assert synthesis["conclusion"] == (
-        "reject" if finding == "harm_established" else "needs_human_review"
+        "reject" if finding == "limit_exceeded" else "needs_human_review"
     )
     assert "Not measured. Reason: all_endpoint_outcomes_missing." in text
     conclusion = text.split("## 1 ")[1].split("## 2 ")[0]
     if elapsed_cap is None:
         assert "elapsed time" not in conclusion.lower()
+    touch = "The human touch interval is"
     if codes == [] and elapsed_cap is None:
-        assert "The human touch interval meets its registered limit." in conclusion
-    if finding == "harm_established" and elapsed_cap is None:
-        assert "The human touch interval exceeds its registered limit." in conclusion
+        assert f"Limit not exceeded. {touch} at or below its registered limit." in conclusion
+    if finding == "limit_exceeded" and elapsed_cap is None:
+        assert f"Limit exceeded. {touch} above its registered limit." in conclusion
 
 
 @pytest.mark.parametrize(
     "elapsed, touches, statement",
     [
-        (20, None, "The elapsed time interval meets its registered limit."),
-        (19, None, "The elapsed time interval exceeds its registered limit."),
-        (20, 0, "The relevant elapsed time and human touch intervals meet"),
-        (19, 0, "An elapsed time or human touch interval exceeds its registered limit."),
+        (20, None, "The elapsed time interval is at or below its registered limit."),
+        (19, None, "The elapsed time interval is above its registered limit."),
+        (20, 0, "The elapsed time and human touch intervals are at or below"),
+        (19, 0, "An elapsed time or human touch interval is above its registered limit."),
     ],
 )
 def test_report_names_only_the_registered_caps(

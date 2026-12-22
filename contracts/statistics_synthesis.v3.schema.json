@@ -11,6 +11,7 @@
     "policy",
     "conclusion",
     "reasons",
+    "evidence_state",
     "goals",
     "methods",
     "refused_methods",
@@ -37,6 +38,9 @@
             "items": {
               "$ref": "#/$defs/reject_reason"
             }
+          },
+          "evidence_state": {
+            "const": "criteria_not_met"
           }
         }
       },
@@ -48,6 +52,147 @@
             },
             "items": {
               "$ref": "#/$defs/review_reason"
+            }
+          },
+          "evidence_state": {
+            "not": {
+              "const": "criteria_not_met"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "evidence_state": {
+            "const": "criteria_not_met"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "goals": {
+            "contains": {
+              "properties": {
+                "finding": {
+                  "enum": [
+                    "harm_established",
+                    "limit_exceeded"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "goals": {
+            "not": {
+              "contains": {
+                "properties": {
+                  "finding": {
+                    "enum": [
+                      "harm_established",
+                      "limit_exceeded"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "evidence_state": {
+            "const": "no_criterion_registered"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "goals": {
+            "items": {
+              "properties": {
+                "criterion": {
+                  "const": null
+                }
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "goals": {
+            "contains": {
+              "properties": {
+                "criterion": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "evidence_state": {
+            "const": "criteria_met"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "goals": {
+            "not": {
+              "contains": {
+                "properties": {
+                  "criterion": {
+                    "type": "string"
+                  },
+                  "finding": {
+                    "enum": [
+                      "undetermined",
+                      "no_method_selected"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "evidence_state": {
+            "const": "evidence_insufficient"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "goals": {
+            "contains": {
+              "properties": {
+                "criterion": {
+                  "type": "string"
+                },
+                "finding": {
+                  "enum": [
+                    "undetermined",
+                    "no_method_selected"
+                  ]
+                }
+              }
             }
           }
         }
@@ -230,19 +375,28 @@
       "maxItems": 10,
       "items": {
         "enum": [
-          "HARM_COST_TIME_ABOVE_LIMIT",
+          "COST_TIME_ABOVE_LIMIT",
           "NO_METHOD_SELECTED",
           "PRECONDITION_FAILED",
           "METHOD_NOT_MEASURED",
           "INTERVAL_LEVEL_BELOW_DECISION_LEVEL",
-          "INTERVAL_CROSSES_MARGIN",
+          "INTERVAL_CROSSES_LIMIT",
           "MISSINGNESS_CAN_FLIP",
           "MULTIVERSE_UNSTABLE",
-          "NO_HARM_CRITERION",
+          "NO_CRITERION_REGISTERED",
           "HUMAN_DECISION_REQUIRED"
         ]
       },
       "uniqueItems": true
+    },
+    "evidence_state": {
+      "description": "What the evidence did for the registered criteria. criteria_met: each registered criterion has a finding on the permitted side, and a person makes the decision. criteria_not_met: one or more criteria failed. evidence_insufficient: no criterion failed, and one or more are not decided. no_criterion_registered: no goal has a criterion. No value approves a change.",
+      "enum": [
+        "criteria_met",
+        "criteria_not_met",
+        "evidence_insufficient",
+        "no_criterion_registered"
+      ]
     },
     "goals": {
       "type": "array",
@@ -507,7 +661,7 @@
       "const": "compare_versions.cost_time_summary.v1"
     },
     "reject_reason": {
-      "const": "HARM_COST_TIME_ABOVE_LIMIT"
+      "const": "COST_TIME_ABOVE_LIMIT"
     },
     "review_reason": {
       "enum": [
@@ -515,10 +669,10 @@
         "PRECONDITION_FAILED",
         "METHOD_NOT_MEASURED",
         "INTERVAL_LEVEL_BELOW_DECISION_LEVEL",
-        "INTERVAL_CROSSES_MARGIN",
+        "INTERVAL_CROSSES_LIMIT",
         "MISSINGNESS_CAN_FLIP",
         "MULTIVERSE_UNSTABLE",
-        "NO_HARM_CRITERION",
+        "NO_CRITERION_REGISTERED",
         "HUMAN_DECISION_REQUIRED"
       ]
     },
@@ -531,6 +685,48 @@
         "finding",
         "codes"
       ],
+      "if": {
+          "properties": {
+            "criterion": {
+              "const": null
+            }
+          }
+        },
+        "then": {
+          "anyOf": [
+            {
+              "properties": {
+                "finding": {
+                  "enum": [
+                    "no_criterion",
+                    "no_method_selected"
+                  ]
+                }
+              }
+            },
+            {
+              "properties": {
+                "finding": {
+                  "const": "undetermined"
+                },
+                "codes": {
+                  "contains": {
+                    "const": "MULTIVERSE_UNSTABLE"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "else": {
+          "properties": {
+            "finding": {
+              "not": {
+                "const": "no_criterion"
+              }
+            }
+          }
+        },
       "properties": {
         "goal": {
           "const": "compare_versions"
@@ -543,8 +739,8 @@
         },
         "finding": {
           "enum": [
-            "harm_established",
-            "no_harm_found",
+            "limit_exceeded",
+            "limit_not_exceeded",
             "undetermined",
             "no_method_selected",
             "no_criterion"
@@ -555,14 +751,14 @@
           "maxItems": 8,
           "items": {
             "enum": [
-              "HARM_COST_TIME_ABOVE_LIMIT",
+              "COST_TIME_ABOVE_LIMIT",
               "NO_METHOD_SELECTED",
               "PRECONDITION_FAILED",
               "METHOD_NOT_MEASURED",
               "INTERVAL_LEVEL_BELOW_DECISION_LEVEL",
-              "INTERVAL_CROSSES_MARGIN",
+              "INTERVAL_CROSSES_LIMIT",
               "MISSINGNESS_CAN_FLIP",
-              "NO_HARM_CRITERION",
+              "NO_CRITERION_REGISTERED",
               "MULTIVERSE_UNSTABLE"
             ]
           },
@@ -1257,5 +1453,5 @@
       }
     }
   },
-  "description": "Harm assessment from a checked cost/time ledger."
+  "description": "Deterministic synthesis of one checked cost and time ledger. A registered limit is exceeded, not exceeded, or not decided. The conclusion is reject or needs_human_review. No value approves a change; a person makes every approval."
 }

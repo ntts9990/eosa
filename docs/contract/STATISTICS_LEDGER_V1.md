@@ -8,11 +8,12 @@ This step follows [statistics method selection v1](STATISTICS_SELECTION_V1.md).
 Each selected method runs on its own. The ledger records every result.
 The synthesis reads only the ledger and gives one conclusion.
 The conclusion is `reject` or `needs_human_review`. The synthesis cannot approve a change.
+`evidence_state` tells if a review has met criteria or evidence that is too weak. See [Evidence state](#evidence-state).
 
 ## Procedure
 
 1. Write the shape-only declaration. Run `eosa statistics-select` on it.
-2. Write the synthesis policy with the harm criteria. Do this before results exist.
+2. Write the synthesis policy with the criteria: the harm margin and the limit on violations. Do this before results exist.
 3. Run each selected command (`statistics-paired`, `statistics-bounds`, `statistics-rare`) on the same input file. Keep each `--json` output in its own file.
    For the case-by-repeat rule of `judge_reliability`, run `eosa statistics-ledger --case-repeat scores.json --json` on the score table.
    See [case-by-repeat method](STATISTICS_CASE_REPEAT_METHOD.md).
@@ -29,7 +30,7 @@ The conclusion is `reject` or `needs_human_review`. The synthesis cannot approve
    eosa statistics-ledger --ledger ledger.json --policy synthesis-policy.json --json
    ```
 
-The `--policy` option is optional. Without a policy, no harm criterion exists, and the conclusion is `needs_human_review`.
+The `--policy` option is optional. Without a policy, no criterion is registered. The conclusion is `needs_human_review`, and the evidence state is `no_criterion_registered`.
 `--result` and `--policy` belong to different modes. eosa refuses `--result` with `--ledger`, and `--policy` with `--declaration` or `--case-repeat`.
 For a multiverse, give one `--ledger` for each declared choice. See [Multiverse](#multiverse).
 
@@ -76,7 +77,8 @@ eosa refuses the results in these conditions:
 | `DUPLICATE_METHOD_RESULT` | `INPUT_BINDING_MISMATCH` | Two results are for the same method. |
 | `RESULT_INPUT_IDENTITY_MISMATCH` | `INPUT_BINDING_MISMATCH` | The results have different `source.identity` values. |
 | `RESULT_SELECTION_MISMATCH` | `INPUT_BINDING_MISMATCH` | The results have different stage or split selections. |
-| `PAIRED_COUNTS_MISMATCH` | `INPUT_BINDING_MISMATCH` | The transitions of the paired result do not agree with its own counts or with the missingness bounds. |
+| `PAIRED_COUNTS_MISMATCH` | `INPUT_BINDING_MISMATCH` | The transitions of the paired result do not agree with its own counts, effect, or direction, or with the missingness bounds. This includes a bound that is not its numerator divided by the planned cases. It also includes a violation result for the planned cohort with counts that cannot occur with the paired result of the same input. |
+| `COST_COVERAGE_MISMATCH` | `INPUT_BINDING_MISMATCH` | The coverage of a cost or time interval is not the coverage for its number of runs and the recorded `confidence`. |
 | `DECLARATION_COUNTS_MISMATCH` | `INPUT_BINDING_MISMATCH` | The planned cases, complete cases, or unavailable slots in a result differ from the declaration. For the case-by-repeat result: the cases differ from `planned_cases`, or the repeats differ from `runs`. For the known-label, stratum-rate, and rare-violation results: the unavailable counts cannot occur with the declared complete cases and unavailable slots. |
 
 ## Synthesis input checks
@@ -90,10 +92,12 @@ Then eosa does these checks. A failed check is an `INPUT_BINDING_MISMATCH` error
 | `LEDGER_SELECTION_MISMATCH` | The selection is not the selection of the declaration. |
 | `LEDGER_ENTRIES_MISMATCH` | The entries do not agree with the selected rules or with their results. This includes a `randomness` value that is not the value of the rule. |
 | `LEDGER_ENTRY_DIGEST_MISMATCH` | An embedded result does not have its recorded digest. |
-| `RESULT_INPUT_IDENTITY_MISMATCH`, `DECLARATION_COUNTS_MISMATCH`, `PAIRED_COUNTS_MISMATCH` | As for the ledger. |
+| `RESULT_INPUT_IDENTITY_MISMATCH`, `DECLARATION_COUNTS_MISMATCH`, `PAIRED_COUNTS_MISMATCH`, `COST_COVERAGE_MISMATCH` | As for the ledger. |
 | `CASE_REPEAT_SOURCES_MISMATCH` | As for the ledger. This check gives `INVALID_INPUT`. |
 
 These checks find changes that make the ledger inconsistent. They do not authenticate the ledger.
+For example, eosa cannot check the two ends of a cost or time interval, because the result does not record the ranks or the single run values. eosa cannot know of a case that is in no input and in no declaration.
+A synthesis file is not authenticated either, and its schema does not check that a finding agrees with its interval.
 
 If eosa refuses an older ledger, do these steps:
 
@@ -110,10 +114,14 @@ If eosa refuses an older ledger, do these steps:
 
 ## Synthesis policy
 
-| Field | Value | Harm criterion |
+| Field | Value | Criterion that fails |
 | --- | --- | --- |
-| `compare_versions` | `null`, or `{"harm_margin": m}` with `0 <= m < 1` | The candidate is worse than the baseline by more than `m`. |
-| `violation_rate` | `null`, or `{"max_violations": k}` with `0 <= k` | The candidate arm has more than `k` observed violations. The result must count the candidate arm. |
+| `compare_versions` | `null`, or `{"harm_margin": m}` with `0 <= m < 1` | Harm: the candidate is worse than the baseline by more than `m`. |
+| `violation_rate` | `null`, or `{"max_violations": k}` with `0 <= k` | Limit: the candidate arm has more than `k` observed violations. The result must count the candidate arm. |
+
+"Harm" is the word for the comparison of the two versions only. A limit compares one count with a registered number. It does not compare the candidate with the baseline.
+A criterion in the policy applies only to a goal of the declaration. A criterion for a goal that the declaration does not have applies to no goal.
+No evidence decides such a criterion. So the conclusion has the reason `CRITERION_WITHOUT_GOAL`, and the evidence state is `evidence_insufficient` if no criterion failed.
 
 The policy can also have these optional fields. Register them before results exist.
 
@@ -171,29 +179,114 @@ For `violation_rate` with limit `k`:
 | Condition | Goal finding | Code |
 | --- | --- | --- |
 | The result counts an arm that is not the candidate | `undetermined` | `VIOLATION_ARM_NOT_CANDIDATE` |
-| Observed violations are more than `k` | `harm_established` | `HARM_VIOLATIONS_ABOVE_LIMIT` |
+| Observed violations are more than `k` | `limit_exceeded` | `VIOLATIONS_ABOVE_LIMIT` |
 | Observed violations are `k` or less, and worst-case violations are more than `k` | `undetermined` | `MISSINGNESS_CAN_FLIP` |
+| Worst-case violations are `k` or less | `limit_not_exceeded` | none |
 | The result states `independent_units_unasserted`, or the method was refused | `undetermined` | `PRECONDITION_FAILED` |
 | The result counts one stratum only | `undetermined` | `PRECONDITION_FAILED` |
 | The method has no result | `undetermined` | `METHOD_NOT_MEASURED` |
 
 The method row shows `arm` and `violation_value`. Compare `violation_value` with the meaning of the outcome: eosa cannot check that this value is a violation.
-Missing outcomes can only add violations. Thus an observed count above `k` is harm for all missing values.
+Missing outcomes can only add violations. Thus an observed count above `k` stays above `k` for all missing values, and a count is within the limit only if the worst case is.
 
-A goal without a criterion gets `no_criterion` and `NO_HARM_CRITERION`.
-`judge_reliability` has no harm criterion. Thus it always gets `no_criterion` and `NO_HARM_CRITERION` when a method is selected.
+`max_violations` is a limit on the number of observed violations of the candidate. It is not a limit on the violation rate, and eosa makes no test of the rate for this finding.
+`limit_not_exceeded` says only that the candidate has `k` or fewer violations, also if each missing outcome is a violation. It does not say that the rate is low: with `k = 1`, 1 violation in 2 cases gives `limit_not_exceeded`, and the upper limit of the rate is 97.5%.
+The same limit is strict for a large cohort: 2 violations in 1,000 cases give `limit_exceeded`. So register `k` together with the planned number of cases. The finding shows the two numbers together.
+For the rate, read the upper limit in the method row. The finding does not use the baseline.
+
+A candidate with more violations than the limit that was registered before the test is rejected. This is a decision of the maintainer (2026-12-22) for the limit on violations. It also holds if the baseline has the same count or a larger count.
+
+### Counts of the two arms
+
+For a goal with a registered limit and a violation result for the planned cohort, the goal row has `limit_counts`. Without them it is `null`.
+
+| Field | Meaning |
+| --- | --- |
+| `limit`, `violation_value`, `planned_opportunities` | The registered `k`, the outcome value that the violation policy counts, and the planned cases of each arm. |
+| `candidate` | `observed_violations` and `unavailable_opportunities` of the candidate. It comes only from a violation result that counts the candidate, as the finding does. It is `null` if the result counts the baseline. |
+| `baseline` | The same two counts for the baseline, or `null` if the ledger has no source for them. |
+| `baseline_source` | `paired_result`, `violation_result`, or `null`. |
+| `rate_upper_limit`, `rate_confidence` | The one-sided upper limit of the candidate violation rate from the violation result, and its confidence. The limit is `null` if the violation result has no such limit or does not count the candidate. |
+
+The baseline count is for comparison by the reader. eosa does not test the difference of the two counts. The goal `compare_versions` with a harm margin does that.
+The count of each arm uses the same input, the same `violation_value`, and all observed outcomes of that arm.
+With `baseline_source: paired_result`, eosa calculates the baseline count from two results in the ledger. The paired result has the number of observed slots of the two arms with each value. The violation result has the count of the candidate. The difference is the count of the baseline.
+The ledger has no other source: the grouped paired result does not record these slots. eosa never reads a file that the ledger does not bind for this count.
+
+The text views show the finding in one sentence:
+
+```text
+Limit exceeded. Candidate: 3. Baseline: 20. Registered limit: 1. Planned cases: 20. This is a limit on the count, not evidence about the rate. eosa does not test the difference of the two counts.
+```
+
+The sentence starts with `Limit not exceeded.` for `limit_not_exceeded` and with `No finding on the limit.` for `undetermined`. An arm with unavailable outcomes shows their number, for example `Candidate: 1 (unavailable outcomes: 2)`.
+Without a source the text is `Baseline: not in the ledger`. A measured upper limit of the rate comes at the end of the sentence.
+
+### Goals without a finding
+
+A goal without a criterion gets `no_criterion` and `NO_CRITERION_REGISTERED`.
+`judge_reliability` has no criterion. Thus it always gets `no_criterion` and `NO_CRITERION_REGISTERED` when a method is selected.
 The method row shows the variance components and the coefficients.
 A goal with no selected method gets `no_method_selected` and `NO_METHOD_SELECTED`.
 
-The conclusion is `reject` if one or more goals have `harm_established`. Then `reasons` lists the harm codes.
+### Conclusion
+
+A criterion fails with `harm_established` or `limit_exceeded`. The conclusion is `reject` if one or more goals have one of these two findings. Then `reasons` lists the codes of the failed criteria:
+
+| Code | Failed criterion |
+| --- | --- |
+| `HARM_PAIRED_DIFFERENCE_BELOW_MARGIN` | The harm margin of `compare_versions`. |
+| `VIOLATIONS_ABOVE_LIMIT` | The limit on violations of `violation_rate`. |
+| `COST_TIME_ABOVE_LIMIT` | A limit on time or on human touches. See [cost and time](STATISTICS_COST_TIME_V1.md). |
+
+The rejection for `VIOLATIONS_ABOVE_LIMIT` is the decided rule above. The rejection for `COST_TIME_ABOVE_LIMIT` is the present behaviour of eosa. No decision of the maintainer covers it.
+
 Otherwise the conclusion is `needs_human_review`. Then `reasons` lists the goal codes in a fixed order and ends with `HUMAN_DECISION_REQUIRED`.
+`CRITERION_WITHOUT_GOAL` comes before it if the policy registers a criterion for a goal that the declaration does not have.
 `HUMAN_DECISION_REQUIRED` is always present for `needs_human_review`. All results can look good, and a person must still make the decision.
+
+### Evidence state
+
+`needs_human_review` has more than one cause. `evidence_state` separates them. It has one of four values:
+
+| `evidence_state` | Meaning | `conclusion` |
+| --- | --- | --- |
+| `criteria_not_met` | One or more criteria failed. | `reject` |
+| `evidence_insufficient` | No criterion failed, and the evidence does not decide one or more registered criteria. | `needs_human_review` |
+| `criteria_met` | Each registered criterion has the finding `no_harm_found` or `limit_not_exceeded`. Only the decision of a person is open. | `needs_human_review` |
+| `no_criterion_registered` | No goal has a criterion, so eosa makes no finding. | `needs_human_review` |
+
+eosa applies the rows in this order, and the first row that is true gives the value. So one failed criterion gives `criteria_not_met`, also if another criterion is not decided.
+Only goals with a criterion count. A goal with a criterion and no selected method is not decided, so it gives `evidence_insufficient`.
+A criterion of the policy for a goal that the declaration does not have is also not decided. It gives `evidence_insufficient`, also if no goal has a criterion. So a declaration without a goal cannot make the criterion of that goal look met.
+A goal without a criterion decides nothing. If one goal has a met criterion and another goal has no criterion, the value is `criteria_met`. The text then adds the number of goals without a criterion, and the goal row shows `no_criterion`.
+For a multiverse, eosa uses the combined goal findings.
+
+`criteria_met` is not an approval. It says only that the registered criteria are met on this evidence.
+The first line of each text view shows the conclusion and one of these sentences:
+
+| `evidence_state` | Sentence |
+| --- | --- |
+| `criteria_not_met` | At least one registered criterion is not met. |
+| `evidence_insufficient` | The evidence does not decide at least one registered criterion. |
+| `criteria_met` | Every registered criterion is met. A person makes the decision now. |
+| `no_criterion_registered` | No goal has a registered criterion, so eosa makes no finding. |
+
+After the sentence of `criteria_not_met`, the line names each failed goal with the words of its finding. So harm and a count above a limit have different words in the first line:
+
+```text
+Synthesis: reject. At least one registered criterion is not met. Failed: violation_rate (above the limit).
+Synthesis: reject. At least one registered criterion is not met. Failed: compare_versions (harm found under the registered criterion).
+```
+
+With `CRITERION_WITHOUT_GOAL`, the line adds: `The policy registers a criterion for a goal that the declaration does not have.`
+If some goals have no criterion and others have one, the line ends with their number, for example `Goals without a registered criterion: 1 of 3.`
 
 The schema has only `reject` and `needs_human_review` in the `conclusion` enum. A report with `approve` does not meet the contract.
 
 ### Paired decision interval
 
-The interval bounds the expected candidate-minus-baseline change for each planned case. Its level is fixed at 95%. No input, policy field, seed, or matrix can change it.
+The interval bounds the expected candidate-minus-baseline change for each planned case. Its coverage is at least 95%, and this level is fixed. No input, policy field, seed, or matrix can change it.
 
 - **Unit:** one case is one independent unit. The declaration and the paired policy must both state independence.
 - **Bounds:** for `g` cases that change from fail to pass and `r` cases that change from pass to fail, the low end is `L(g) - U(r)` and the high end is `U(g) - L(r)`. `L` and `U` are one-sided Clopper-Pearson limits.
@@ -209,7 +302,7 @@ The goal row shows the interval in `decision_interval`, with `independent_units`
 | `minimum_units_no_harm_unchanged` | `no_harm_found` | No case changes. |
 | `minimum_units_harm` | `harm_established` | Every case changes from pass to fail. |
 
-Other outcomes can need more units. A field is `null` if no number of units is sufficient. For example, `minimum_units_no_harm_unchanged` is `null` if `m = 0`. The text report says so. It also tells if a number is more than 10,000, the largest cohort that eosa accepts.
+Other outcomes can need more units. A field is `null` if no number of units is sufficient. For example, `minimum_units_no_harm_unchanged` is `null` if `m = 0`. The text report says so in words. It also tells if a number is more than 10,000, the largest cohort that eosa accepts, or more than 7,812, the largest number of cases for `statistics-paired`.
 With no change in any case, `no_harm_found` needs 86 cases at `m = 0.05`, 42 cases at `m = 0.1`, and 20 cases at `m = 0.2`.
 For a multiverse, the goal row shows the interval of the primary choice, and each choice shows its own interval.
 
@@ -265,7 +358,7 @@ A multiverse runs a small, declared set of analysis choices. Each choice is one 
 Examples of a choice are a different split, or infrastructure failures counted as failures instead of as missing outcomes.
 The multiverse is descriptive. Do not use it to find the specification that looks best. The policy names the primary choice before results exist.
 
-1. Write the policy with `multiverse` and the harm criteria before results exist.
+1. Write the policy with `multiverse` and the criteria before results exist.
 2. For each choice, prepare its input, run the selected methods, and assemble its ledger.
 3. Write one synthesis from all ledgers. Give the ledgers in the order of `multiverse.choices`:
 
@@ -284,9 +377,10 @@ eosa checks each ledger as for one ledger. Then eosa does these checks. A failed
 eosa applies the goal rules to each choice. Then eosa combines the findings for each goal:
 
 - If all choices have the same finding, the goal gets that finding. Its codes are the codes of all choices, without repeats, in choice order.
-- If the findings are different, the goal gets `undetermined`. Its codes are the codes of all choices without the harm codes, and then `MULTIVERSE_UNSTABLE`.
+- If the findings are different, the goal gets `undetermined`. Its codes are the codes of all choices without the codes of a failed criterion, and then `MULTIVERSE_UNSTABLE`. This also holds for a goal without a criterion, for example if only one choice selects a method.
+- The goal row has the `limit_counts` of the primary choice. The text then adds `These counts are of the primary choice.` Each choice row has its own counts.
 
-Thus `reject` needs harm in every choice. If the conclusion changes with the choice, the conclusion is `needs_human_review` with `MULTIVERSE_UNSTABLE`.
+Thus `reject` needs the same failed criterion in every choice: harm in every choice, or a count above the limit in every choice. If the conclusion changes with the choice, the conclusion is `needs_human_review` with `MULTIVERSE_UNSTABLE`.
 Two choices can give identical ledgers, for example when a choice changes no value in the data. eosa accepts this.
 
 eosa binds the ledgers to the choices in order. eosa cannot check that a ledger used the analysis choice that its label names.
@@ -299,12 +393,15 @@ eosa reads the `p_value` of the paired test in the ledger of that choice. If the
 eosa applies the Holm step-down adjustment, with the same arithmetic as R `stats::p.adjust(method = "holm")`.
 
 The Holm values are descriptive. The conclusion rules use the intervals and the bounds, not the p-values.
-A multiverse `reject` needs harm in every choice, so more choices cannot make a `reject` more likely.
+A multiverse `reject` needs a failed criterion in every choice, so more choices cannot make a `reject` more likely.
 
 ## Report
 
-The report has the ledger identity, the policy, the conclusion and reasons, one finding for each goal,
+The report has the ledger identity, the policy, the conclusion and reasons, the evidence state, one finding for each goal,
 one row for each ledger entry with fixed values, and the refused methods with their codes.
+The method row of `statistics-paired` has the four counts of complete pairs: `fail_pass_cases`, `pass_fail_cases`, `fail_fail_cases`, and `pass_pass_cases`. It also has `unavailable_by_reason`, the number of unavailable outcomes of the two arms for each reason.
+The text views show `Fail to pass: 0. Pass to fail: 0. Both failed: 3. Both passed: 3.` for a measured paired result. A difference of zero then does not look like a cohort in which each case passed.
+A paired result that is not measured shows only the two changes, because its complete pairs are not the planned cohort. With unavailable outcomes, the text adds `Unavailable outcomes by reason:` and the count for each reason.
 For a multiverse, the ledger, method rows, and refused methods are those of the primary choice.
 `multiverse` has one row for each choice with its goal findings and method rows, and `stable` (`false` when a goal has `MULTIVERSE_UNSTABLE`). It is `null` without a `multiverse` block.
 `multiplicity` has the Holm family members with the p-value, the counted p-value, and the adjusted p-value. It is `null` without a `test_family`.

@@ -216,7 +216,7 @@ def test_unchanged_cases_see_the_number_that_applies_to_them(bench: Bench, cases
 @pytest.mark.parametrize(
     "margin, statement",
     (
-        (0.0, "is not possible with any number of units if no case changes"),
+        (0.0, "With a margin of 0, pairs that do not change can never show this."),
         (0.0001, "needs more than the 10000 units that eosa accepts if no case changes"),
     ),
 )
@@ -263,13 +263,13 @@ def test_a_finding_starts_where_the_exact_bounds_reach_the_margin(
     "pairs, conclusion, finding, codes, sentence",
     (
         ([(1, 0)] * 8, "reject", "harm_established", ["HARM_PAIRED_DIFFERENCE_BELOW_MARGIN"],
-         "The exact paired decision interval falls below the allowed difference."),
+         "The paired decision interval falls below the allowed difference."),
         ([(1, 0)] * 2 + [(1, 1)] * 18, REVIEW, "undetermined", ["INTERVAL_CROSSES_MARGIN"],
          "The decision interval does not resolve the harm threshold."),
         ([(0, 1)] * 5, REVIEW, "undetermined", ["INSUFFICIENT_INDEPENDENT_UNITS"],
          "at least one of the two findings is out of reach."),
         ([(0, 1)] * 20, REVIEW, "no_harm_found", [],
-         "The exact paired decision interval stays at or above the registered harm baseline."),
+         "The paired decision interval stays at or above the registered harm baseline."),
     ),
 )
 def test_each_result_is_distinct_and_none_declares_an_improvement(  # noqa: PLR0913
@@ -350,21 +350,69 @@ def test_tied_groups_give_no_finding_from_their_pair_count(bench: Bench, sizes: 
     assert _outcome(report) == (REVIEW, "undetermined", ["GROUP_OUTCOMES_NOT_RECORDED"])
 
 
-@pytest.mark.parametrize("field", ("fail_pass", "lower_numerator"))
-def test_paired_counts_that_disagree_are_refused(bench: Bench, field: str) -> None:
+@pytest.mark.parametrize("cases, needed", ((6, 7), (7, 7), (60, 7)))
+def test_a_margin_of_zero_says_that_unchanged_pairs_can_never_show_no_harm(
+    bench: Bench, cases: int, needed: int
+) -> None:
+    """The smallest number is for pairs that change, so one more unchanged pair cannot help."""
+    report, summary, text = bench.compare([(1, 1)] * cases, 0.0)
+    goal = report["goals"][0]
+    assert goal["finding"] == "undetermined"
+    assert goal["decision_interval"]["minimum_units_no_harm"] == needed
+    assert goal["decision_interval"]["minimum_units_no_harm_unchanged"] is None
+    for shown in (summary, text):
+        assert "With a margin of 0, pairs that do not change can never show this." in shown
+        assert "Paired decision interval, coverage at least 95%:" in shown
+
+
+@pytest.mark.parametrize(
+    "result, block, field, value",
+    (
+        ("paired", "transitions", "fail_pass", 1),
+        # The sum of the transitions must be the number of complete cases.
+        ("paired", "transitions", "pass_pass", 9),
+        ("paired", None, "effect", 0.25),
+        ("paired", None, "direction", "positive"),
+        ("bounds", "bounds", "lower_numerator", -7),
+        ("bounds", "bounds", "lower", -0.5),
+        ("bounds", "bounds", "upper", -0.5),
+    ),
+)
+def test_paired_counts_that_disagree_are_refused(
+    bench: Bench, result: str, block: str | None, field: str, value: object
+) -> None:
     pairs: Sequence[Pair] = [(1, 0)] * 6 + [(1, 1)] * 4
     bench.compare(pairs, 0.1)
     ledger = bench.load(str(bench.root / "ledger.json"))
     paired, bounds = ledger["entries"]
-    if field == "fail_pass":
-        paired["result"]["result"]["transitions"] |= {"fail_pass": 6, "pass_fail": 0}
-    else:
-        bounds["result"]["bounds"]["lower_numerator"] = -7
+    document = paired["result"]["result"] if result == "paired" else bounds["result"]
+    target = document if block is None else document[block]
+    assert target[field] != value
+    target[field] = value
     for entry in (paired, bounds):
         entry["result_digest"] = content_digest(entry["result"])
     edited = bench.write("edited.json", ledger)
     assert main(["statistics-ledger", "--ledger", edited, "--json"]) == ERROR_EXIT
     assert json.loads(bench.capsys.readouterr().err)["reason"] == "PAIRED_COUNTS_MISMATCH"
+
+
+@pytest.mark.parametrize("name", ("reached_median_interval_ms", "human_touches_median_interval"))
+@pytest.mark.parametrize("coverage", (0.99, 0.98818206787109375))
+def test_a_coverage_that_the_runs_cannot_give_is_refused(
+    bench: Bench, name: str, coverage: float
+) -> None:
+    """Twenty runs at confidence 0.95 give 0.9586. The second value belongs to 0.975."""
+    _cost_report(bench, cost_inventory(20), 1)
+    ledger = bench.load(str(bench.root / "ledger.json"))
+    (entry,) = ledger["entries"]
+    arm = entry["result"]["arms"]["candidate"]
+    interval = (arm if name in arm else arm["endpoints"]["completion"])[name]
+    assert interval["coverage"] == pytest.approx(0.9586, abs=1e-4)
+    interval["coverage"] = coverage
+    entry["result_digest"] = content_digest(entry["result"])
+    edited = bench.write("edited.json", ledger)
+    assert main(["statistics-ledger", "--ledger", edited, "--json"]) == ERROR_EXIT
+    assert json.loads(bench.capsys.readouterr().err)["reason"] == "COST_COVERAGE_MISMATCH"
 
 
 def _cost_report(
@@ -396,10 +444,10 @@ def _cost_report(
          ["INTERVAL_LEVEL_BELOW_DECISION_LEVEL"]),
         (0.3, (100, 200, 1100, 1200, 6000, 7000), "undetermined",
          ["INTERVAL_LEVEL_BELOW_DECISION_LEVEL"]),
-        (0.95, (100, 200, 900, 950, 6000, 7000), "undetermined", ["INTERVAL_CROSSES_MARGIN"]),
-        (0.95, (100, 200, 300, 400, 500, 600), "no_harm_found", []),
+        (0.95, (100, 200, 900, 950, 6000, 7000), "undetermined", ["INTERVAL_CROSSES_LIMIT"]),
+        (0.95, (100, 200, 300, 400, 500, 600), "limit_not_exceeded", []),
         # The achieved coverage of this interval is 0.96875, the same as at 0.95.
-        (0.9, (100, 200, 300, 400, 500, 600), "no_harm_found", []),
+        (0.9, (100, 200, 300, 400, 500, 600), "limit_not_exceeded", []),
     ),
 )
 def test_a_cost_finding_needs_an_interval_at_the_decision_level(
@@ -414,7 +462,7 @@ def test_a_cost_finding_needs_an_interval_at_the_decision_level(
     assert _outcome(report) == (REVIEW, finding, codes)
 
 
-@pytest.mark.parametrize("touches, decided", ((0, "no_harm_found"), (10, "harm_established")))
+@pytest.mark.parametrize("touches, decided", ((0, "limit_not_exceeded"), (10, "limit_exceeded")))
 def test_two_cost_limits_share_the_error_of_one_decision(
     bench: Bench, touches: int, decided: str
 ) -> None:
@@ -433,11 +481,11 @@ def test_two_cost_limits_share_the_error_of_one_decision(
     # One registered limit has the whole error, so 95% is enough.
     inventory["confidence"] = 0.95
     alone, _ = _cost_report(bench, inventory, None)
-    assert _outcome(alone)[1] == "no_harm_found"
+    assert _outcome(alone)[1] == "limit_not_exceeded"
 
 
 WRONG_ARM = "VIOLATION_ARM_NOT_CANDIDATE"
-EXCEEDED = ("reject", "harm_established", ["HARM_VIOLATIONS_ABOVE_LIMIT"])
+EXCEEDED = ("reject", "limit_exceeded", ["VIOLATIONS_ABOVE_LIMIT"])
 
 
 @pytest.mark.parametrize("path", ("cases", "stratified", "grouped"))

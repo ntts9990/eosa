@@ -110,7 +110,7 @@ P0 결정 표 `eosa.statistics_decision_table.v1`은 Eosa에 이미 있는 기�
 ### 분석 계획 등록
 
 평가 전에 분석 계획을 등록한다. Goppi 실행이라면 Goppi 계획을 봉인할 때 함께 봉인하고, 외부 생산자 파일이라면 Eosa 입력과 함께 해시를 고정한다.
-계획에는 다음이 들어간다. P0는 입력 선언(`statistics_selection_input.v1`)과 해로움 기준(`statistics_synthesis_policy.v1`)만 계약으로 만든다.
+계획에는 다음이 들어간다. P0는 입력 선언(`statistics_selection_input.v1`)과 판단 기준(`statistics_synthesis_policy.v1`: 해로움 기준과 위반 한도)만 계약으로 만든다.
 검정군, 주 명세, 멀티버스 선택지, 결합 규칙은 후속 단계에서 더한다.
 
 - 목적과 입력 선언(2절)
@@ -161,9 +161,9 @@ P0의 세 기법은 서로 다른 추정 대상을 잰다. 그래서 P0 보고�
 
 ### 결론 규칙
 
-- `reject`: 계획에 등록한 해로움 기준이 전제를 모두 만족한 기법에서 성립하고, "견고성 필요"로 표시한 멀티버스 선택지 모두에서도 성립할 때.
-  P0 기준은 두 가지다. 첫째, 짝 개수로 계산한 정확 판단 구간의 상한이 `-harm_margin` 아래일 때(`HARM_PAIRED_DIFFERENCE_BELOW_MARGIN`). 부트스트랩 구간은 판단에 쓰지 않는다. 규칙은 [원장 계약](../contract/STATISTICS_LEDGER_V1.md#paired-decision-interval)에 있다.
-  둘째, 관측한 위반 수가 `max_violations`를 넘을 때(`HARM_VIOLATIONS_ABOVE_LIMIT`). 결측은 위반을 늘리기만 하므로 이 판단은 결측에 흔들리지 않는다.
+- `reject`: 계획에 등록한 기준이 전제를 모두 만족한 기법에서 성립하고, "견고성 필요"로 표시한 멀티버스 선택지 모두에서도 성립할 때.
+  P0 기준은 두 가지다. 첫째, 짝 개수로 계산한 판단 구간의 상한이 `-harm_margin` 아래일 때(`HARM_PAIRED_DIFFERENCE_BELOW_MARGIN`). 부트스트랩 구간은 판단에 쓰지 않는다. 규칙은 [원장 계약](../contract/STATISTICS_LEDGER_V1.md#paired-decision-interval)에 있다.
+  둘째, 후보 판에서 관측한 위반 수가 `max_violations`를 넘을 때(`VIOLATIONS_ABOVE_LIMIT`). 이것은 한도를 넘은 것이며 "해로움"이라고 부르지 않는다. 결측은 위반을 늘리기만 하므로 이 판단은 결측에 흔들리지 않는다.
   결측이 있으면 짝 결과가 `not_measured`이므로 첫째 기준은 성립하지 않는다.
 - 나머지는 모두 `needs_human_review`다. 사유 코드는 다음 중 하나 이상이다.
   - `NO_METHOD_SELECTED`: 고를 기법이 없음
@@ -173,7 +173,7 @@ P0의 세 기법은 서로 다른 추정 대상을 잰다. 그래서 P0 보고�
   - `INSUFFICIENT_INDEPENDENT_UNITS`: 독립 단위가 적어 두 판단 중 하나 이상에 이를 수 없음
   - `VIOLATION_ARM_NOT_CANDIDATE`: 위반 건수가 후보 판의 것이 아님
   - `MISSINGNESS_CAN_FLIP`: 결측 최악·최선 경계가 결론을 뒤집을 수 있음
-  - `NO_HARM_CRITERION`: 목적에 등록한 해로움 기준이 없음
+  - `NO_CRITERION_REGISTERED`: 목적에 등록한 기준이 없음
   - `HUMAN_DECISION_REQUIRED`: 모든 결과가 일관되게 좋아도 승인은 사람이 한다. `needs_human_review`에는 항상 들어간다
   - 후속 단계 코드: `METHODS_DISAGREE`(같은 추정 대상에서 방향이 다름), `MULTIVERSE_UNSTABLE`(멀티버스 선택지에 따라 결론이 바뀜)
 - 입력 무결성 오류는 보고서를 만들지 않고 지금처럼 오류로 끝낸다.
@@ -223,7 +223,7 @@ Eosa의 새 계산은 기존처럼 SciPy와 표준 라이브러리로 시작한�
 
 | 단계 | 내용 | 필요한 입력 |
 | --- | --- | --- |
-| P0(구현) | 입력 선언과 결정 표(기존 기법만), 결과 원장, 종합 보고서 틀과 결론 규칙 | 입력 선언, 기존 통계 명령의 결과, 해로움 기준 |
+| P0(구현) | 입력 선언과 결정 표(기존 기법만), 결과 원장, 종합 보고서 틀과 결론 규칙 | 입력 선언, 기존 통계 명령의 결과, 판단 기준 |
 | 다음(아직 구현 안 됨) | 사례×반복 G-이론과 Holm 검정군을 결정 표와 원장에 연결, 좁은 멀티버스 표. main에는 G-이론과 Holm의 순수 함수만 있고 명령과 계약은 없다 | Goppi 반복 자료(있음), 분석 계획의 검정군·멀티버스 필드(새로) |
 | P1 | PPI, 위험 통제 문턱, 판정자 축 G-이론과 판정자 앙상블, 차원 네트워크, 사전 등록 공변량 보정, 결과 결합 | 무작위 사람 label, 판정자별 원점수, 차원 점수, 사례 메타데이터 |
 | P2 | IRT·DIF, CFA·불변성, 관찰 로그의 인과 보정 | 서로 다른 에이전트 구성 수백 개, 집단당 수백 사례, 관찰 로그와 DAG |
@@ -234,4 +234,4 @@ Eosa의 새 계산은 기존처럼 SciPy와 표준 라이브러리로 시작한�
 - 결론 규칙의 "견고성 필요" 선택지를 무엇으로 둘지는 기법별로 정해야 한다.
 - 비권위 서술이 결론과 어긋날 때의 표시 방법은 설계하지 않았다.
 - 모의실험의 재현 스크립트는 [statistics-method-demos](statistics-method-demos/README.md)에 있다. 이 스크립트는 제품 실행 경로가 아니고, 실행 결과는 고정 fixture로 쓰지 않는다.
-- 해로움 기준이 결과보다 먼저 등록됐는지는 Eosa가 증명하지 못한다. 보고서는 이 한계를 `criteria_registration_time_not_verified`로 적는다.
+- 판단 기준이 결과보다 먼저 등록됐는지는 Eosa가 증명하지 못한다. 보고서는 이 한계를 `criteria_registration_time_not_verified`로 적는다.
