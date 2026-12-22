@@ -134,6 +134,7 @@ def _produce(args: argparse.Namespace) -> str:
         _read_labels(cast(Path | None, args.labels)),
         html=args.format == "html",
         local=args.local,
+        pinned=pin is not None,
     )
 
 

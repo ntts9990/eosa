@@ -5,11 +5,15 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Callable
+from html import unescape
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
 from _repo_paths import repo_root
+from eosa_core.canonical import content_digest
+from test_cli_statistics_cost import cost_declaration, cost_inventory
+from test_statistics_decision_rules import Bench, Pair
 
 from eosa.cli.main import main
 
@@ -429,3 +433,222 @@ def test_synthesis_explains_only_goal_local_refusal_conditions(
     )
     assert (code, err) == (0, ""), err
     assert "Current: 6" in out and "COLLECT_MORE_CASES" in out
+
+
+NO_REFUSAL = "No refusal and no missing method result is recorded."
+PARTIAL = "This number does not describe all planned cases."
+DOWNGRADED = (
+    "eosa also accepts a synthesis that somebody changed, if its digest was calculated again."
+)
+
+
+def _reports(run: Runner, tmp: Path, *ledgers: Path, extra: tuple[str | Path, ...] = ()) -> str:
+    """Render the last synthesis of `Bench` in both formats, and return the Markdown text."""
+    selection, synthesis = (tmp / f"report-{name}.json" for name in ("selection", "synthesis"))
+    chosen = [part for path in ledgers or (tmp / "ledger.json",) for part in ("--ledger", path)]
+    base = ("render-report", "--selection", selection, "--synthesis", synthesis, *chosen, *extra)
+    texts: list[str] = []
+    for fmt in ("md", "html"):
+        code, out, err = run(*base, "--format", fmt)
+        assert (code, err) == (0, ""), err
+        texts.append(out)
+    markdown, html = texts
+    lines = [unescape(line[2:]) for line in markdown.splitlines() if line.startswith("- ")]
+    shown = [unescape(line[3:-4]) for line in html.splitlines() if line.startswith("<p>")]
+    assert lines == shown
+    return unescape(markdown)
+
+
+def _stratum_rate(
+    tmp: Path, capsys: pytest.CaptureFixture[str], stratum: str | None, *,
+    asserted: bool = True, missing: bool = False, size: int = 2,
+) -> str:
+    """Count forty cases in groups of `size`. Ten cases of the second stratum fail."""
+    dependence = "independent" if size == 1 else "clustered"
+    bench = Bench(tmp, capsys)
+    first_pair: Pair = (1, None) if missing else (1, 1)
+    pairs = [first_pair, *[(1, 1)] * 19, *[(1, 0)] * 10, *[(1, 1)] * 10]
+    source = bench.pairs(pairs)
+    clusters = [range(start, start + size) for start in range(0, 40, size)]
+    first = "known_good" if stratum in (None, "known_bad") else stratum
+    strata = {first: range(20), "known_bad": range(20, 40)}
+    groups = bench.groups(source, clusters, strata)
+    rate = bench.run(
+        "rate.json", "statistics-rare", "--input", source, "--groups", groups,
+        "--policy", bench.write("rate-policy.json", {
+            "schema": "rare_violation_policy.v2", "arm": "candidate", "violation_value": 0,
+            "confidence": 0.95, "stratum": stratum, "dependence": dependence,
+            "independent_clusters": asserted and size > 1,
+        }),
+    )
+    declaration = bench.declaration(
+        pairs, "violation_rate", dependence=dependence,
+        clusters=len(clusters) if size > 1 else None,
+        strata=dict.fromkeys(strata, 20),
+    )
+    return bench.synthesis(bench.ledger(declaration, rate), limit=2)[1]
+
+
+def test_a_rate_for_one_stratum_does_not_look_like_the_rate_of_all_cases(
+    run: Runner, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    summary = _stratum_rate(tmp_path, capsys, "known_good")
+    result = _section(_reports(run, tmp_path), 4)
+    assert "Observed violations: 0/20 observed opportunities." in result
+    for shown, upper in ((summary, "25.8866%"), (result, "25.886555%")):
+        assert f"Counted stratum: known_good. {PARTIAL}" in shown
+        assert (
+            f"Upper limit of the any-violation cluster prevalence: {upper} "
+            f"(needs independent clusters). With missing as violations: {upper}."
+        ) in shown
+    summary = _stratum_rate(tmp_path, capsys, None)
+    result = _section(_reports(run, tmp_path), 4)
+    assert "Observed violations: 10/40 observed opportunities." in result
+    for shown in (summary, result):
+        assert "needs independent clusters" in shown
+        assert "Counted stratum" not in shown and PARTIAL not in shown
+
+
+@pytest.mark.parametrize("asserted", (True, False))
+def test_an_upper_limit_that_a_grouped_rate_cannot_give_is_not_hidden(
+    run: Runner, tmp_path: Path, capsys: pytest.CaptureFixture[str], asserted: bool
+) -> None:
+    summary = _stratum_rate(tmp_path, capsys, "known_good", asserted=asserted, missing=True)
+    result = _section(_reports(run, tmp_path), 4)
+    for shown, absent, upper in (
+        (summary, "unavailable", "39.4163%"), (result, "not measured", "39.416330%")
+    ):
+        assert (
+            f"cluster prevalence: {absent} (needs independent clusters). "
+            f"With missing as violations: {upper if asserted else absent}."
+        ) in shown
+
+
+def test_a_rate_of_independent_cases_names_that_independence(
+    run: Runner, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    summary = _stratum_rate(tmp_path, capsys, "known_good", size=1)
+    result = _section(_reports(run, tmp_path), 4)
+    for shown, upper in ((summary, "13.9108%"), (result, "13.910834%")):
+        assert (
+            f"Upper limit of the case violation rate: {upper} (needs independent cases). "
+            f"With missing as violations: {upper}."
+        ) in shown
+        assert "independent clusters" not in shown
+
+
+def test_a_private_stratum_name_stays_out_of_the_shared_report(
+    run: Runner, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    name = "private-customer\nviolation_rate: fine"
+    summary = _stratum_rate(tmp_path, capsys, name)
+    assert "Counted stratum: 'private-customer\\nviolation_rate: fine'." in summary
+    report = _reports(run, tmp_path)
+    digest = content_digest(name)
+    assert f"Counted stratum: {digest}. {PARTIAL}" in _section(report, 4)
+    assert "private-customer" not in report
+    labels = _save(tmp_path / "labels.json", {digest: "Local name"})
+    report = _reports(run, tmp_path, extra=("--local", "--labels", labels))
+    assert f"Counted stratum: {digest} (Local name). {PARTIAL}" in _section(report, 4)
+
+
+def test_the_report_says_if_a_trusted_digest_was_given(
+    run: Runner, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A changed synthesis with a new digest passes without the trusted digest only."""
+    Bench(tmp_path, capsys).compare([(1, 0)] * 20 + [(1, 1)] * 22, 0.1)
+    path = tmp_path / "report-synthesis.json"
+    trusted = _sha(path)
+    limits = _section(_reports(run, tmp_path), 9)
+    assert "No trusted digest of the synthesis file was given." in limits
+    assert DOWNGRADED in limits
+    limits = _section(_reports(run, tmp_path, extra=("--synthesis-sha256", trusted)), 9)
+    assert "The synthesis file has the trusted digest that was given." in limits
+    assert DOWNGRADED not in limits
+
+    changed = _load(path)
+    changed |= {
+        "conclusion": "needs_human_review", "reasons": ["HUMAN_DECISION_REQUIRED"],
+        "evidence_state": "criteria_met",
+    }
+    changed["goals"][0] |= {"finding": "no_harm_found", "codes": []}
+    seal = changed["report_binding"]
+    del seal["content_digest"]
+    seal["content_digest"] = content_digest(changed)
+    _save(path, changed)
+    assert DOWNGRADED in _section(_reports(run, tmp_path), 9)
+    code, out, err = run(
+        "render-report", "--selection", tmp_path / "report-selection.json", "--synthesis", path,
+        "--ledger", tmp_path / "ledger.json", "--synthesis-sha256", trusted, "--format", "md",
+    )
+    assert code == ERROR_EXIT and not out and "REPORT_SYNTHESIS_FILE_MISMATCH" in err
+
+
+def test_the_report_gives_the_reason_of_a_descriptive_cost_result(
+    run: Runner, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    bench = Bench(tmp_path, capsys)
+    inventory = bench.write("runs.json", cost_inventory() | {"fixed_sample": False})
+    cost = bench.run("cost.json", "statistics-cost", "--input", inventory)
+    ledger = bench.ledger(bench.write("declaration.json", cost_declaration()), cost)
+    limit = {
+        "arm": "candidate", "endpoint": "completion", "clock_scope": "start_to_endpoint",
+        "max_median_elapsed_ms": 1000, "max_human_touches": None,
+    }
+    policy = {"schema": "statistics_synthesis_policy.v2", "cost_time": limit}
+    bench.views(ledger, bench.write("policy.json", policy))
+    assert (
+        "compare_versions.cost_time_summary.v1: The result only describes the runs "
+        "(descriptive_only). Reason: inference_assumptions_unasserted."
+    ) in _section(_reports(run, tmp_path), 8)
+
+
+def test_a_report_without_a_refusal_says_so(
+    run: Runner, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    bench = Bench(tmp_path, capsys)
+    pairs = [(1, 1)] * 12
+    bench.compare(pairs, 0.1)
+    assert _section(_reports(run, tmp_path), 8).strip().splitlines()[2:] == [f"- {NO_REFUSAL}"]
+    bench.synthesis(bench.ledger(bench.declaration(pairs, "compare_versions")), margin=0.1)
+    refused = _section(_reports(run, tmp_path), 8)
+    assert NO_REFUSAL not in refused and "result_not_supplied" in refused
+
+
+@pytest.mark.parametrize("primary", (1, 2))
+@pytest.mark.parametrize("family", (True, False))
+def test_each_analysis_choice_keeps_its_number(
+    run: Runner, tmp_path: Path, capsys: pytest.CaptureFixture[str], primary: int, family: bool
+) -> None:
+    """Only the second choice has a result that nobody supplied."""
+    ledgers: list[Path] = []
+    for name in ("first", "second"):
+        folder = tmp_path / name
+        folder.mkdir()
+        bench = Bench(folder, capsys)
+        bench.compare([(1, 1)] * 12, 0.1)
+        if name == "second":
+            bench.ledger(str(folder / "declaration.json"), str(folder / "bounds.json"))
+        ledgers.append(folder / "ledger.json")
+    names = ["private_a", "private_b"]
+    rule = "compare_versions.paired_common.v1"
+    policy = _save(tmp_path / "policy.json", {
+        "schema": "statistics_synthesis_policy.v1",
+        "compare_versions": {"harm_margin": 0.1}, "violation_rate": None,
+        "multiverse": {"primary": names[primary - 1], "choices": names},
+        "test_family": [{"choice": name, "rule": rule} for name in names] if family else None,
+    })
+    _command_file(
+        run, tmp_path / "report-synthesis.json", "statistics-ledger",
+        "--ledger", ledgers[0], "--ledger", ledgers[1], "--policy", policy, "--report-ready",
+    )
+    _save(tmp_path / "report-selection.json", _load(ledgers[primary - 1])["selection"])
+    report = _reports(run, tmp_path, *ledgers)
+    note = f"Values without a choice number are from analysis choice {primary}, the primary choice."
+    assert [n for n in range(13) if note in _section(f"{report}\n", n)] == [2, 3, 4, 7]
+    assert _section(report, 8).strip().splitlines()[2:] == [
+        f"- Analysis choice 1. {NO_REFUSAL}",
+        f"- Analysis choice 2. {rule}: Not measured. Reason: result_not_supplied.",
+    ]
+    assert ("`multiplicity`" in _section(report, 4)) == family
+    assert "private_" not in report

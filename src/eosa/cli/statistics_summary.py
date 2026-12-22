@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import argparse
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Final, cast
 
 from eosa.cli.statistics_run_statement_text import ledger_statement, synthesis_statements
@@ -53,6 +53,9 @@ REASON_TEXT: Final = {
     "PRECONDITION_FAILED": "A method precondition failed or remained unasserted.",
     "VIOLATION_ARM_NOT_CANDIDATE": (
         "The recorded violation counts describe an arm other than the candidate."
+    ),
+    "COST_ARM_NOT_CANDIDATE": (
+        "The registered cost/time criterion names an arm other than the candidate."
     ),
     "GROUP_OUTCOMES_NOT_RECORDED": (
         "The grouped result does not record the change of each group that a decision needs."
@@ -357,6 +360,24 @@ def violation_definition(values: Mapping[str, object]) -> str:
     return f"Violation arm: {values['arm']}. Violation value: {values['violation_value']}."
 
 
+def stratum_scope(name: str) -> str:
+    """Say that a rate of one stratum is not the rate of the planned cohort."""
+    return f"Counted stratum: {name}. This number does not describe all planned cases."
+
+
+def rate_upper_limits(values: Mapping[str, object], shown: Callable[[object], str]) -> str:
+    """Give the upper limits of a rate with the independence that they need."""
+    block, subject, unit = _object(values["case_rate"]), "case violation rate", "cases"
+    if block["upper_missing_as_violation"] is None:
+        # Only a design with independent cases has limits for the case rate.
+        block = _object(values["cluster_prevalence"])
+        subject, unit = "any-violation cluster prevalence", "clusters"
+    return (
+        f"Upper limit of the {subject}: {shown(block['exact_upper'])} (needs independent {unit}). "
+        f"With missing as violations: {shown(block['upper_missing_as_violation'])}."
+    )
+
+
 def decision_interval(goal: Mapping[str, object], margin: object) -> str | None:
     """Describe the interval that decided a paired goal, when one exists."""
     if goal.get("decision_interval") is None:
@@ -391,14 +412,63 @@ def _needs(minimum: object) -> str:
     return f"needs at least {minimum} units"
 
 
+def cost_criterion(report: Mapping[str, object]) -> list[str]:
+    """Show each registered cost/time limit with the interval that decides it."""
+    criterion = _object(_object(report["policy"] or {}).get("cost_time") or {})
+    recorded = [
+        _object(method["values"])
+        for method in _rows(report["methods"])
+        if method["rule"] == COST_RULE and method["values"] is not None
+    ]
+    if not criterion or not recorded:
+        return []
+    (values,) = recorded
+    head = f"Cost and time criterion for the {criterion['arm']} arm."
+    arm = _object(values["arms"]).get(cast(str, criterion["arm"]))
+    if arm is None:
+        return [f"{head} The result has no runs of this arm."]
+    if _object(values["design"])["clock_scope"] != criterion["clock_scope"]:
+        return [f"{head} The result has a different clock scope."]
+    block, name = _object(arm), criterion["endpoint"]
+    endpoint = _object(_object(block["endpoints"])[cast(str, name)])
+    reached, planned = _object(endpoint["counts"])["reached"], block["planned_runs"]
+    lines: list[str] = []
+    if criterion["max_median_elapsed_ms"] is not None:
+        # The interval of the reached runs decides nothing if a planned run is not among them.
+        interval = endpoint["reached_median_interval_ms"] if reached == planned else None
+        lines.append(
+            f"{head} Median time to {name}: limit {criterion['max_median_elapsed_ms']} ms, "
+            f"{_median_interval(interval, ' ms')}. "
+            f"Runs that reached {name}: {reached} of {planned} planned."
+        )
+    if criterion["max_human_touches"] is not None:
+        lines.append(
+            f"{head} Median human touches: limit {criterion['max_human_touches']}, "
+            f"{_median_interval(block['human_touches_median_interval'], '')}."
+        )
+    return lines
+
+
+def _median_interval(interval: object, unit: str) -> str:
+    if interval is None:
+        return "no interval for all planned runs"
+    row = _object(interval)
+    low, high = (f"{cast(float, row[name]):.15g}" for name in ("low", "high"))
+    return f"interval [{low}, {high}]{unit}, coverage {_percent(row['coverage'])}"
+
+
 def _stratum_method_values(rule: object, values: dict[str, object]) -> str:
     if rule == STRATUM_RATE_RULE:
         case_block = _object(values["case_rate"])
         cluster_block = _object(values["cluster_prevalence"])
+        name = cast(str | None, values["stratum"])
+        # The name is operator text. A name with control characters could imitate a line.
+        scope = "" if name is None else stratum_scope(name if name.isprintable() else ascii(name))
         return (
-            f"{violation_definition(values)} "
+            f"{violation_definition(values)} {scope}{' ' if scope else ''}"
             f"Case violation rate {_percent(case_block['estimate'])}. "
-            f"Clusters with a violation {_percent(cluster_block['estimate'])}."
+            f"Clusters with a violation {_percent(cluster_block['estimate'])}. "
+            f"{rate_upper_limits(values, _percent)}"
         )
     else:
         return " ".join(
@@ -462,6 +532,7 @@ def _render_synthesis(report: dict[str, object]) -> str:
         for detail in (interval, counts):
             if detail is not None:
                 lines.append(f"  {detail}")
+    lines.extend(f"  {line}" for line in cost_criterion(report))
     if report["multiverse"] is not None:
         multiverse = _object(report["multiverse"])
         lines.append(

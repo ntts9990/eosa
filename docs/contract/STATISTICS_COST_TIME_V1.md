@@ -117,14 +117,17 @@ say "harm":
 
 | Condition | Goal finding | Code |
 | --- | --- | --- |
+| The policy names the baseline arm | `undetermined` | `COST_ARM_NOT_CANDIDATE` |
 | The low end of one interval is above its cap | `limit_exceeded` | `COST_TIME_ABOVE_LIMIT` |
 | The high end of each interval is at or below its cap | `limit_not_exceeded` | none |
 | A cap is in its interval | `undetermined` | `INTERVAL_CROSSES_LIMIT` |
 
 In the present behaviour of eosa, `limit_exceeded` gives the conclusion `reject` and
 the evidence state `criteria_not_met`. See [Evidence state](STATISTICS_LEDGER_V1.md#evidence-state).
-The finding compares the interval of one arm with the cap. It does not compare the
-two arms. The JSON records byte identities and requires human review for the decision.
+The finding is about the candidate: it compares the interval of that arm with the cap.
+It does not compare the two arms. The summary and the report show the arm, the endpoint,
+each cap, its interval, and the coverage of that interval. The JSON records byte
+identities and requires human review for the decision.
 
 Python callers can use `parse_cost_time_input` and `summarize_cost_time` from
 `eosa.instrument.evidence.statistics_cost`, supplying

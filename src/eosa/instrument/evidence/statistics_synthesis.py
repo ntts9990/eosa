@@ -36,6 +36,7 @@ from eosa.instrument.evidence.statistics_selection import (
     select_methods,
     table_identity,
 )
+from eosa.instrument.evidence.statistics_stratum import independence_asserted
 
 LEDGER_SCHEMA: Final = "statistics_ledger.v1"
 MC_LEDGER_SCHEMA: Final = "statistics_ledger.v2"
@@ -108,6 +109,7 @@ REVIEW_REASONS: Final = (
     "NO_METHOD_SELECTED",
     "PRECONDITION_FAILED",
     "VIOLATION_ARM_NOT_CANDIDATE",
+    "COST_ARM_NOT_CANDIDATE",
     "GROUP_OUTCOMES_NOT_RECORDED",
     "METHOD_NOT_MEASURED",
     "INSUFFICIENT_INDEPENDENT_UNITS",
@@ -861,9 +863,11 @@ def _stratum_summary(
             })
         return cast(str, result["state"]), result["reason"], {"strata": values}
     counts, policy = _mapping(result["counts"]), _mapping(result["policy"])
+    # An earlier result can name a missing outcome in place of the unasserted assumption.
+    asserted = independence_asserted(policy["dependence"], policy["independent_clusters"])
     return (
         cast(str, result["state"]),
-        result["reason"],
+        result["reason"] if asserted else "independence_unasserted",
         {
             **dict(counts),
             "arm": policy["arm"],
@@ -1188,6 +1192,8 @@ def _cost_finding(
         return name, "no_method_selected", ["NO_METHOD_SELECTED"]
     if criterion is None:
         return name, "no_criterion", ["NO_CRITERION_REGISTERED"]
+    if criterion.arm != DECISION_ARM:
+        return name, "undetermined", ["COST_ARM_NOT_CANDIDATE"]
     # A not_measured result lacks endpoint outcomes only. Each cap checks its own interval below.
     if method.values is None or method.result_state == "descriptive_only":
         return name, "undetermined", ["METHOD_NOT_MEASURED"]

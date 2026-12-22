@@ -18,9 +18,12 @@ from typing import Any, cast
 import pytest
 from _repo_paths import repo_root
 from _script_loader import load_module_from_path
+from eosa_core.canonical import canonical_bytes
 from jsonschema import Draft202012Validator
 
 from eosa.cli.main import main
+from eosa.instrument.evidence import goppi_baseline, goppi_trajectory
+from eosa.instrument.evidence.goppi_identity import length_prefixed_digest
 
 ROOT = repo_root(Path(__file__).resolve())
 COPY = ROOT / "fixtures/conformance/goppi-exchange-contract"
@@ -64,23 +67,30 @@ def _documents(member: str, example: Path) -> Iterator[Any]:
         yield _load(path)
 
 
-def schema_problems(entry: Json, example: Path, copy: Path = COPY) -> list[str]:
-    """List each missing member and each document that its contract schema refuses."""
+def schema_problems(entry: Json, example: Json, copy: Path = COPY) -> list[str]:
+    """List each missing member and each document that its contract schema refuses.
+
+    An example with a new value names the extended schema that replaces the base schema.
+    """
     problems: list[str] = []
+    overrides = cast(Json, example.get("schema_overrides", {}))
+    root = copy / example["path"]
     for member, rule in entry["members"].items():
-        if not member.startswith("#") and not (example / member).is_file():
+        if not member.startswith("#") and not (root / member).is_file():
             if not rule.get("optional"):
                 problems.append(f"{member}: missing")
             continue
         if "copy_of" in rule:
-            if (example / member).read_bytes() != (copy / rule["copy_of"]).read_bytes():
+            name = overrides.get(rule["copy_of"], rule["copy_of"])
+            if (root / member).read_bytes() != (copy / name).read_bytes():
                 problems.append(f"{member}: schema bytes differ")
             continue
         # The value at the pointer is a stand-alone schema document.
-        validator = Draft202012Validator(_pointer(_load(copy / rule["schema"]), rule["pointer"]))
-        for document in _documents(member, example):
+        name = overrides.get(rule["schema"], rule["schema"])
+        validator = Draft202012Validator(_pointer(_load(copy / name), rule["pointer"]))
+        for document in _documents(member, root):
             if not validator.is_valid(document):  # pyright: ignore[reportUnknownMemberType]
-                problems.append(f"{member}: refused by {rule['schema']}#{rule['pointer']}")
+                problems.append(f"{member}: refused by {name}#{rule['pointer']}")
     return problems
 
 
@@ -115,13 +125,22 @@ def read(capsys: pytest.CaptureFixture[str]) -> Read:
 
 
 def _baseline(read: Read, example: Json, verifier: Path) -> None:
-    result = read(["audit-baseline", "--exchange", str(COPY / example["path"])])
+    exchange = ["audit-baseline", "--exchange", str(COPY / example["path"])]
+    result = read(exchange)
+    usage = read([*exchange, "--view", "usage"])
+    producer_total = usage["producer_cost_total"]
     outcomes = Counter((item["availability"], item["value"]) for item in result["items"])
     assert example["facts"] == {
         "planned": result["population"]["planned_count"],
         "observed_true": outcomes["observed", True],
         "observed_false": outcomes["observed", False],
         "missing": outcomes["missing", None],
+        "usage": usage["usage_counts"],
+        "cost_total": {
+            "status": producer_total["status"],
+            "value": producer_total["value_usd"],
+            "source": producer_total["source"],
+        },
     }
 
 
@@ -142,7 +161,20 @@ def _paired(read: Read, example: Json, verifier: Path) -> None:
         for arm in ARMS
     )
     names = ("observed_true", "observed_false", "endpoint_failure", "missing")
+    # Only execution v2 declares the thinking level.
+    declared = result.get("producer_declarations", {}).get("runner")
+    thinking_level = (
+        {}
+        if declared is None
+        else {
+            "thinking_level": {
+                "value": declared["thinking_level"],
+                "source": declared["thinking_level_source"],
+            }
+        }
+    )
     assert example["facts"] == {
+        **thinking_level,
         "row_count": result["populations"]["paired_rows"],
         "cycle_status": result["cycle"]["status"],
         "capture_counts": result["capture_counts"],
@@ -232,7 +264,7 @@ def test_eosa_reads_the_example_as_recorded(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     if example["verdict"] == "accepted":
-        assert schema_problems(entry, COPY / example["path"]) == []
+        assert schema_problems(entry, example) == []
         READERS[entry["id"]](read, example, verifier)
         return
     # eosa finds the fault itself. It does not need the Goppi verifier to refuse the example.
@@ -243,6 +275,116 @@ def test_eosa_reads_the_example_as_recorded(
 
 
 # The cases below change one side. Each change must make the gate or the import fail.
+
+
+BASELINE_SCHEMA = "exchange-contract/schemas/goppi.baseline_case_exchange.v2"
+PAIRED_SCHEMA = "exchange-contract/schemas/goppi.paired_run_exchange.v2"
+
+
+def test_eosa_pins_the_extended_schemas_of_the_contract() -> None:
+    claims = CONTRACT["schemas"]
+    assert {
+        BASELINE_SCHEMA: goppi_baseline.EXTENDED_SCHEMA_DIGEST,
+        PAIRED_SCHEMA: goppi_trajectory.EXTENDED_PAIRED_SCHEMA_DIGEST,
+    } == {
+        name: importer.sha256((COPY / f"{name}.extended.schema.json").read_bytes())
+        for name in (BASELINE_SCHEMA, PAIRED_SCHEMA)
+        if f"{name}.extended.schema.json" in claims
+    }
+
+
+def _example(format_id: str, name: str) -> tuple[Json, Json]:
+    entry = next(item for item in CONTRACT["formats"] if item["id"] == format_id)
+    return entry, next(item for item in entry["examples"] if item["name"] == name)
+
+
+@pytest.mark.parametrize(
+    "format_id,name",
+    [
+        ("baseline-case-exchange.v2", "cost-unknown"),
+        ("baseline-case-exchange.v2", "declared-cost"),
+        ("paired-run-exchange.v2", "not-sent"),
+    ],
+)
+def test_the_base_schema_refuses_an_example_with_a_new_value(format_id: str, name: str) -> None:
+    entry, example = _example(format_id, name)
+    without_override = {key: item for key, item in example.items() if key != "schema_overrides"}
+    problems = schema_problems(entry, without_override)
+    assert any(problem.endswith("schema bytes differ") for problem in problems)
+    assert any(": refused by " in problem for problem in problems)
+
+
+@pytest.mark.parametrize(
+    "name,variant", [("cost-unknown", ""), ("declared-cost", ""), ("mixed", ".extended")]
+)
+def test_a_baseline_with_the_other_schema_is_refused(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], name: str, variant: str
+) -> None:
+    """Goppi makes both hashes again here, so only the schema and its content disagree."""
+    _, example = _example("baseline-case-exchange.v2", name)
+    exchange = tmp_path / "exchange"
+    shutil.copytree(COPY / example["path"], exchange)
+    schema = (COPY / f"{BASELINE_SCHEMA}{variant}.schema.json").read_bytes()
+    (exchange / "schema.json").write_bytes(schema)
+    manifest = _load(exchange / "manifest.json")
+    claim = next(item for item in manifest["files"] if item["path"] == "schema.json")
+    claim.update(sha256=importer.sha256(schema), bytes=len(schema))
+    del manifest["content_digest"]
+    manifest["content_digest"] = length_prefixed_digest(
+        ("goppi:baseline-case-exchange-manifest:v2", canonical_bytes(manifest).decode())
+    )
+    (exchange / "manifest.json").write_bytes(canonical_bytes(manifest) + b"\n")
+    for view in ("outcomes", "usage"):
+        argv = ["audit-baseline", "--exchange", str(exchange), "--view", view, "--json"]
+        assert main(argv) == ERROR_EXIT
+        assert json.loads(capsys.readouterr().err)["reason"] == "BASELINE_SCHEMA_CONTENT_MISMATCH"
+
+
+def _analyze(root: Path, *, schema: str | None = None, **runner: object) -> Json:
+    """Analyze an exchange without its verifier, with other schema bytes or runner values."""
+    execution = _load(root / "paired/execution.json")
+    execution["source"]["runner_declaration"].update(runner)
+    identities = {
+        name: (importer.sha256((root / name).read_bytes()), (root / name).stat().st_size)
+        for name in goppi_trajectory.MEMBERS
+    }
+    if schema is not None:
+        data = (COPY / schema).read_bytes()
+        identities["paired/schema.json"] = (importer.sha256(data), len(data))
+    rows = tuple(_documents("paired/rows.jsonl", root))
+    trajectory = _load(root / "trajectory/trajectory.json")
+    result = goppi_trajectory.analyze_goppi_trajectory(execution, rows, trajectory, identities)
+    return cast(Json, result)
+
+
+@pytest.mark.parametrize("name,variant", [("not-sent", ""), ("retained", ".extended")])
+def test_a_paired_run_with_the_other_schema_is_refused(name: str, variant: str) -> None:
+    _, example = _example("paired-run-exchange.v2", name)
+    root = COPY / example["path"]
+    assert _analyze(root)["state"] == "analyzed"
+    with pytest.raises(
+        goppi_trajectory.TrajectoryError, match="TRAJECTORY_SCHEMA_CONTENT_MISMATCH"
+    ):
+        _analyze(root, schema=f"{PAIRED_SCHEMA}{variant}.schema.json")
+
+
+@pytest.mark.parametrize(
+    "level,source",
+    [("max", "not_sent"), (None, "plan"), (None, "runner_default"), (None, None)],
+)
+def test_a_mixed_thinking_level_is_refused(level: str | None, source: str | None) -> None:
+    entry, example = _example("paired-run-exchange.v2", "not-sent")
+    root = COPY / example["path"]
+    execution = _load(root / "paired/execution.json")
+    execution["source"]["runner_declaration"].update(
+        thinking_level=level, thinking_level_source=source
+    )
+    base = entry["members"]["paired/schema.json"]["copy_of"]
+    schema = _load(COPY / example["schema_overrides"][base])
+    validator = Draft202012Validator(schema["$defs"]["execution"])
+    assert not validator.is_valid(execution)  # pyright: ignore[reportUnknownMemberType]
+    with pytest.raises(goppi_trajectory.TrajectoryError):
+        _analyze(root, thinking_level=level, thinking_level_source=source)
 
 
 def test_a_changed_or_added_file_breaks_the_pin(tmp_path: Path) -> None:
@@ -297,7 +439,7 @@ def test_a_goppi_format_change_needs_a_new_import(tmp_path: Path) -> None:
     assert importer.copy_problems(target) == []
     example = target / entry["examples"][0]["path"]
     (example / "scope.json").unlink()
-    assert schema_problems(entry, example, target) == [
+    assert schema_problems(entry, entry["examples"][0], target) == [
         "export.json: refused by "
         "exchange-contract/schemas/goppi.baseline_case_exchange.v2.schema.json#/$defs/export",
         "scope.json: missing",

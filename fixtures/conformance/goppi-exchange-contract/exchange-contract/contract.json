@@ -1,14 +1,20 @@
 {
   "schema": "goppi_eosa.exchange_contract.v1",
-  "contract_version": "1.0.0",
+  "contract_version": "1.1.0",
   "schemas": {
     "exchange-contract/schemas/goppi.baseline_case_exchange.v2.schema.json": {
+      "owner": "goppi"
+    },
+    "exchange-contract/schemas/goppi.baseline_case_exchange.v2.extended.schema.json": {
       "owner": "goppi"
     },
     "exchange-contract/schemas/goppi.paired_run_exchange.v1.schema.json": {
       "owner": "goppi"
     },
     "exchange-contract/schemas/goppi.paired_run_exchange.v2.schema.json": {
+      "owner": "goppi"
+    },
+    "exchange-contract/schemas/goppi.paired_run_exchange.v2.extended.schema.json": {
       "owner": "goppi"
     },
     "exchange-contract/schemas/goppi.paired_trajectory_exchange.v1.schema.json": {
@@ -81,7 +87,71 @@
             "planned": 12,
             "observed_true": 7,
             "observed_false": 4,
-            "missing": 1
+            "missing": 1,
+            "usage": {
+              "observed": 0,
+              "partial": 0,
+              "cost_unknown": 0,
+              "unknown": 0,
+              "not_stored_per_case": 12
+            },
+            "cost_total": {
+              "status": "known_zero",
+              "value": 0,
+              "source": "deterministic_runner_no_model_cost"
+            }
+          }
+        },
+        {
+          "name": "cost-unknown",
+          "path": "exchange-contract/examples/baseline-case-exchange.v2/cost-unknown",
+          "verdict": "accepted",
+          "schema_overrides": {
+            "exchange-contract/schemas/goppi.baseline_case_exchange.v2.schema.json": "exchange-contract/schemas/goppi.baseline_case_exchange.v2.extended.schema.json"
+          },
+          "facts": {
+            "planned": 2,
+            "observed_true": 2,
+            "observed_false": 0,
+            "missing": 0,
+            "usage": {
+              "observed": 0,
+              "partial": 0,
+              "cost_unknown": 2,
+              "unknown": 0,
+              "not_stored_per_case": 0
+            },
+            "cost_total": {
+              "status": "unknown",
+              "value": null,
+              "source": "source_result.runner_reported_cost_usd"
+            }
+          }
+        },
+        {
+          "name": "declared-cost",
+          "path": "exchange-contract/examples/baseline-case-exchange.v2/declared-cost",
+          "verdict": "accepted",
+          "schema_overrides": {
+            "exchange-contract/schemas/goppi.baseline_case_exchange.v2.schema.json": "exchange-contract/schemas/goppi.baseline_case_exchange.v2.extended.schema.json"
+          },
+          "facts": {
+            "planned": 2,
+            "observed_true": 2,
+            "observed_false": 0,
+            "missing": 0,
+            "usage": {
+              "observed": 2,
+              "partial": 0,
+              "cost_unknown": 0,
+              "unknown": 0,
+              "not_stored_per_case": 0
+            },
+            "cost_total": {
+              "status": "reported_estimate",
+              "value": 0.000005600000000000001,
+              "source": "user_declared_token_prices"
+            }
           }
         }
       ]
@@ -340,7 +410,11 @@
                   }
                 }
               }
-            ]
+            ],
+            "thinking_level": {
+              "value": "max",
+              "source": "runner_default"
+            }
           },
           "verifier": {
             "command": [
@@ -423,7 +497,11 @@
                   }
                 }
               }
-            ]
+            ],
+            "thinking_level": {
+              "value": null,
+              "source": null
+            }
           },
           "verifier": {
             "command": [
@@ -506,7 +584,11 @@
                   }
                 }
               }
-            ]
+            ],
+            "thinking_level": {
+              "value": null,
+              "source": null
+            }
           },
           "verifier": {
             "command": [
@@ -514,6 +596,96 @@
               "verify-paired"
             ],
             "result": "exchange-contract/examples/paired-run-exchange.v2/complete.verify-result.json"
+          }
+        },
+        {
+          "name": "not-sent",
+          "path": "exchange-contract/examples/paired-run-exchange.v2/not-sent",
+          "verdict": "accepted",
+          "schema_overrides": {
+            "exchange-contract/schemas/goppi.paired_run_exchange.v2.schema.json": "exchange-contract/schemas/goppi.paired_run_exchange.v2.extended.schema.json"
+          },
+          "facts": {
+            "row_count": 2,
+            "cycle_status": "stopped",
+            "capture_counts": {
+              "interrupted": 0,
+              "malformed": 0,
+              "not_retained": 0,
+              "retained": 2,
+              "storage_failure": 0,
+              "unsupported": 0
+            },
+            "stages": [
+              {
+                "stage": "same_batch",
+                "execution_status": "evaluated",
+                "rows": 2,
+                "outcomes": {
+                  "baseline": {
+                    "observed_true": 0,
+                    "observed_false": 1,
+                    "endpoint_failure": 0,
+                    "missing": 0
+                  },
+                  "candidate": {
+                    "observed_true": 1,
+                    "observed_false": 0,
+                    "endpoint_failure": 0,
+                    "missing": 0
+                  }
+                }
+              },
+              {
+                "stage": "held_in",
+                "execution_status": "closed",
+                "rows": 0,
+                "outcomes": {
+                  "baseline": {
+                    "observed_true": 0,
+                    "observed_false": 0,
+                    "endpoint_failure": 0,
+                    "missing": 0
+                  },
+                  "candidate": {
+                    "observed_true": 0,
+                    "observed_false": 0,
+                    "endpoint_failure": 0,
+                    "missing": 0
+                  }
+                }
+              },
+              {
+                "stage": "held_out",
+                "execution_status": "not_run",
+                "rows": 0,
+                "outcomes": {
+                  "baseline": {
+                    "observed_true": 0,
+                    "observed_false": 0,
+                    "endpoint_failure": 0,
+                    "missing": 0
+                  },
+                  "candidate": {
+                    "observed_true": 0,
+                    "observed_false": 0,
+                    "endpoint_failure": 0,
+                    "missing": 0
+                  }
+                }
+              }
+            ],
+            "thinking_level": {
+              "value": null,
+              "source": "not_sent"
+            }
+          },
+          "verifier": {
+            "command": [
+              "run",
+              "verify-paired"
+            ],
+            "result": "exchange-contract/examples/paired-run-exchange.v2/not-sent.verify-result.json"
           }
         }
       ]
@@ -756,6 +928,46 @@
     "conformance/operator-answer-exchange/ume1-schema.json": {
       "sha256": "sha256:871b3967641728aae20974368e382fb1b571b1432b873e704ad1aae52e645245",
       "bytes": 13042
+    },
+    "exchange-contract/examples/baseline-case-exchange.v2/cost-unknown/export.json": {
+      "sha256": "sha256:dfa19f8ea80d1e7a3769db8b74f76108be7072cb0f22d59481ead1eef44dfea7",
+      "bytes": 2202
+    },
+    "exchange-contract/examples/baseline-case-exchange.v2/cost-unknown/manifest.json": {
+      "sha256": "sha256:74b9ef9c08756ea4797cc4e887fc591360a565e389c3da91182fc9c8fc51643c",
+      "bytes": 968
+    },
+    "exchange-contract/examples/baseline-case-exchange.v2/cost-unknown/rows.jsonl": {
+      "sha256": "sha256:d82a592541909852e6f4de0d0aa4545f52b5bab766af71ee13e61c4495659ec8",
+      "bytes": 3232
+    },
+    "exchange-contract/examples/baseline-case-exchange.v2/cost-unknown/schema.json": {
+      "sha256": "sha256:f251aaaa2bd8ffa01699c2cd211c43dc994d45b6b53ff6f3583c911471363bba",
+      "bytes": 14991
+    },
+    "exchange-contract/examples/baseline-case-exchange.v2/cost-unknown/scope.json": {
+      "sha256": "sha256:782060e55f71d334c2e1a8fb366a877acb4e74fabd7745da47580bed60b6795e",
+      "bytes": 1635
+    },
+    "exchange-contract/examples/baseline-case-exchange.v2/declared-cost/export.json": {
+      "sha256": "sha256:f9a54549391524c302b1e2579bbc942a28862517949c6c29a1b9dc3df031e089",
+      "bytes": 2212
+    },
+    "exchange-contract/examples/baseline-case-exchange.v2/declared-cost/manifest.json": {
+      "sha256": "sha256:e723e6127e898c4a9371b3297dc701c26e8c08d3a8f4ac0871e4f5e91d32865f",
+      "bytes": 968
+    },
+    "exchange-contract/examples/baseline-case-exchange.v2/declared-cost/rows.jsonl": {
+      "sha256": "sha256:fb7c5e476535f4845c021c58e0e2dd4e55a10251ae9403908fce5e40d36ec6cf",
+      "bytes": 3278
+    },
+    "exchange-contract/examples/baseline-case-exchange.v2/declared-cost/schema.json": {
+      "sha256": "sha256:f251aaaa2bd8ffa01699c2cd211c43dc994d45b6b53ff6f3583c911471363bba",
+      "bytes": 14991
+    },
+    "exchange-contract/examples/baseline-case-exchange.v2/declared-cost/scope.json": {
+      "sha256": "sha256:782060e55f71d334c2e1a8fb366a877acb4e74fabd7745da47580bed60b6795e",
+      "bytes": 1635
     },
     "exchange-contract/examples/baseline-case-exchange.v2/mixed/export.json": {
       "sha256": "sha256:d777aacdaeab7efed0fce4b4530322b614779bed4d6a253e78f0b37b3197b7f3",
@@ -1013,6 +1225,38 @@
       "sha256": "sha256:539865770461b06ea8e8c5c462e1d24e959ccc4ba958cfd8c2bfb8492d5c0d7b",
       "bytes": 21120
     },
+    "exchange-contract/examples/paired-run-exchange.v2/not-sent.verify-result.json": {
+      "sha256": "sha256:9654d692a6eb219afdbc48187bc7ac0f1f1ada7caed92507566c12d2fd0cb2f1",
+      "bytes": 1681
+    },
+    "exchange-contract/examples/paired-run-exchange.v2/not-sent/paired/execution.json": {
+      "sha256": "sha256:fe112ce26275a8379816d2d1c23b201c4ee2089a8690a52e1433f762c4a0c0f0",
+      "bytes": 5039
+    },
+    "exchange-contract/examples/paired-run-exchange.v2/not-sent/paired/manifest.json": {
+      "sha256": "sha256:f9e797da4f0abbc7a501206d0b5c8282274d65171273a57e3361f63d2827658e",
+      "bytes": 794
+    },
+    "exchange-contract/examples/paired-run-exchange.v2/not-sent/paired/rows.jsonl": {
+      "sha256": "sha256:bb6c25d7ac50eac4edf8ad03a63a5637b18df84074fffd5504522e069d5ed4f6",
+      "bytes": 2599
+    },
+    "exchange-contract/examples/paired-run-exchange.v2/not-sent/paired/schema.json": {
+      "sha256": "sha256:97cdae9b91f245ad6562d4fcb816fbfd480c073f1d37d1b7db067a364e74ce54",
+      "bytes": 20352
+    },
+    "exchange-contract/examples/paired-run-exchange.v2/not-sent/trajectory/manifest.json": {
+      "sha256": "sha256:1fa003954b46438ea4a48c54655dc53718c78f8c4c689246e5333402230af4ad",
+      "bytes": 620
+    },
+    "exchange-contract/examples/paired-run-exchange.v2/not-sent/trajectory/schema.json": {
+      "sha256": "sha256:e322cf973985ce4ebc9b9d645f2ac3e73f0969d6b3f0be056a9294e0fb3e533d",
+      "bytes": 11601
+    },
+    "exchange-contract/examples/paired-run-exchange.v2/not-sent/trajectory/trajectory.json": {
+      "sha256": "sha256:b7e859df8344349c9332d351910c8ed9e4deb571081b1c1ee8d2af7417adba40",
+      "bytes": 8879
+    },
     "exchange-contract/examples/paired-run-exchange.v2/retained.verify-result.json": {
       "sha256": "sha256:70e4ac6492deccff7a67c6f733a0900ee6990b0a46ca3adc56ad112c0d29ba90",
       "bytes": 1684
@@ -1045,6 +1289,10 @@
       "sha256": "sha256:cc8830780a4f696811878bd9a24e80852d1693c5fd58e333d9f8c6a68b195653",
       "bytes": 79096
     },
+    "exchange-contract/schemas/goppi.baseline_case_exchange.v2.extended.schema.json": {
+      "sha256": "sha256:f251aaaa2bd8ffa01699c2cd211c43dc994d45b6b53ff6f3583c911471363bba",
+      "bytes": 14991
+    },
     "exchange-contract/schemas/goppi.baseline_case_exchange.v2.schema.json": {
       "sha256": "sha256:282a3e045ef14e6116624f036e7d709207e76fcbc814daf4f8d5584bab3ce421",
       "bytes": 14857
@@ -1056,6 +1304,10 @@
     "exchange-contract/schemas/goppi.paired_run_exchange.v1.schema.json": {
       "sha256": "sha256:72dd71c70e6677c774643952bdc52f8a26cb34bd36531c5bf1abfd6a76d27ab8",
       "bytes": 12346
+    },
+    "exchange-contract/schemas/goppi.paired_run_exchange.v2.extended.schema.json": {
+      "sha256": "sha256:97cdae9b91f245ad6562d4fcb816fbfd480c073f1d37d1b7db067a364e74ce54",
+      "bytes": 20352
     },
     "exchange-contract/schemas/goppi.paired_run_exchange.v2.schema.json": {
       "sha256": "sha256:4deb9e768f2e31e198955597a78a10dada2da9acbbe712a5c498af198ebc553e",

@@ -182,18 +182,19 @@ Read `finding` and `codes` in the JSON to separate the results:
 `INSUFFICIENT_INDEPENDENT_UNITS` says only that the evidence does not decide if the candidate is worse by more than `m`. The interval can still show a change in one direction. For example, if 7 of 7 cases change from pass to fail and `m = 0.1`, the interval is -100% to -6.8%.
 The clustered result records only the total change of all groups. A decision needs the change of each group, so a clustered design gets no finding.
 
-For `violation_rate` with limit `k`:
+For `violation_rate` with limit `k`, the first row that applies decides:
 
 | Condition | Goal finding | Code |
 | --- | --- | --- |
 | The result counts an arm that is not the candidate | `undetermined` | `VIOLATION_ARM_NOT_CANDIDATE` |
+| The result states `independent_units_unasserted` or `independence_unasserted`, or the method was refused | `undetermined` | `PRECONDITION_FAILED` |
+| The result counts one stratum only | `undetermined` | `PRECONDITION_FAILED` |
 | Observed violations are more than `k` | `limit_exceeded` | `VIOLATIONS_ABOVE_LIMIT` |
 | Observed violations are `k` or less, and worst-case violations are more than `k` | `undetermined` | `MISSINGNESS_CAN_FLIP` |
 | Worst-case violations are `k` or less | `limit_not_exceeded` | none |
-| The result states `independent_units_unasserted`, or the method was refused | `undetermined` | `PRECONDITION_FAILED` |
-| The result counts one stratum only | `undetermined` | `PRECONDITION_FAILED` |
 | The method has no result | `undetermined` | `METHOD_NOT_MEASURED` |
 
+A result that counts one stratum of another arm gives both codes.
 The method row shows `arm` and `violation_value`. Compare `violation_value` with the meaning of the outcome: eosa cannot check that this value is a violation.
 Missing outcomes can only add violations. Thus an observed count above `k` stays above `k` for all missing values, and a count is within the limit only if the worst case is.
 

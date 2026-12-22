@@ -182,6 +182,12 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 (),
                 (audit_baseline.RESULT_SCHEMA,),
             ),
+            profile(
+                "goppi-baseline-exchange-v2|usage",
+                ("exchange", "view"),
+                (),
+                (audit_baseline.USAGE_SCHEMA,),
+            ),
         ),
         _standalone(audit_baseline.main),
     ),

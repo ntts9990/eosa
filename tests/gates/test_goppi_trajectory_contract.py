@@ -19,12 +19,14 @@ from jsonschema import ValidationError
 from eosa.cli.local_json import Validator
 from eosa.instrument.evidence.goppi_trajectory import (
     AVAILABILITIES,
+    DECLARED_LEVEL_NOT_SENT_LIMIT,
     MEMBERS,
     OUTCOME_ACTIONS_SCHEMA_V3,
     RESULT_SCHEMA,
     RESULT_SCHEMA_V2,
     RESULT_SCHEMA_V3,
     RESULT_SCHEMA_V4,
+    THINKING_LEVEL_NOT_SENT_LIMIT,
     analyze_goppi_trajectory,
     review_goppi_trajectory,
 )
@@ -411,6 +413,65 @@ def test_v4_schema_binds_runner_and_split_declaration_conditions(mutation: str) 
         report["producer_declarations"]["split"]["limitations"] = []
     with pytest.raises(ValidationError):
         validator.validate(report)
+
+
+def _not_sent_report() -> dict[str, Any]:
+    """The review of the contract example in which Goppi sent no thinking level."""
+    root = (
+        ROOT / "fixtures/conformance/goppi-exchange-contract/exchange-contract/examples"
+        / "paired-run-exchange.v2/not-sent"
+    )
+    raw = {path: (root / path).read_bytes() for path in MEMBERS}
+    report = analyze_goppi_trajectory(
+        json.loads(raw["paired/execution.json"]),
+        tuple(json.loads(line) for line in raw["paired/rows.jsonl"].splitlines()),
+        json.loads(raw["trajectory/trajectory.json"]),
+        {
+            path: ("sha256:" + hashlib.sha256(data).hexdigest(), len(data))
+            for path, data in raw.items()
+        },
+    )
+    return cast(dict[str, Any], report)
+
+
+@pytest.mark.parametrize(
+    "level,source,limit,valid",
+    [
+        (None, "not_sent", THINKING_LEVEL_NOT_SENT_LIMIT, True),
+        (None, "not_sent", None, False),
+        (None, "not_sent", DECLARED_LEVEL_NOT_SENT_LIMIT, False),
+        ("max", "not_sent", THINKING_LEVEL_NOT_SENT_LIMIT, False),
+        (None, "plan", None, False),
+        (None, None, None, False),
+        ("max", "plan", THINKING_LEVEL_NOT_SENT_LIMIT, False),
+        ("max", "plan", DECLARED_LEVEL_NOT_SENT_LIMIT, True),
+        # A report that eosa 0.0.5 saved has no such limit. It stays valid.
+        ("max", "plan", None, True),
+    ],
+)
+def test_v4_schema_binds_the_thinking_level_and_its_limit(
+    level: str | None, source: str | None, limit: str | None, valid: bool
+) -> None:
+    report = _not_sent_report()
+    report["producer_declarations"]["runner"].update(
+        thinking_level=level, thinking_level_source=source
+    )
+    limits = report["interpretation_limits"]
+    assert limits.pop() == THINKING_LEVEL_NOT_SENT_LIMIT
+    if limit is not None:
+        limits.append(limit)
+    validator = packaged_validator(RESULT_SCHEMA_V4)
+    assert validator.is_valid(report) is valid  # pyright: ignore[reportUnknownMemberType]
+
+
+def test_v4_schema_limits_the_old_version_warning_to_its_provider() -> None:
+    report = _not_sent_report()
+    report["producer_declarations"]["runner"].update(
+        provider="example-provider", thinking_level="max", thinking_level_source="plan"
+    )
+    report["interpretation_limits"][-1] = DECLARED_LEVEL_NOT_SENT_LIMIT
+    with pytest.raises(ValidationError):
+        cast(Validator, packaged_validator(RESULT_SCHEMA_V4)).validate(report)
 
 
 def _v2_report(
