@@ -709,7 +709,8 @@
             "high",
             "independent_units",
             "minimum_units_no_harm",
-            "minimum_units_harm"
+            "minimum_units_harm",
+            "minimum_units_no_harm_unchanged"
           ],
           "properties": {
             "method": {
@@ -734,12 +735,17 @@
               "maximum": 10000
             },
             "minimum_units_no_harm": {
-              "description": "Smallest unit count whose best possible outcome gives no_harm_found. Null when no practical count does.",
+              "description": "Smallest unit count that gives no_harm_found if every case changes from fail to pass. Other outcomes need more units. Null when no practical count does.",
               "type": ["integer", "null"],
               "minimum": 1
             },
             "minimum_units_harm": {
-              "description": "Smallest unit count whose worst possible outcome gives harm_established. Null when no practical count does.",
+              "description": "Smallest unit count that gives harm_established if every case changes from pass to fail. Other outcomes need more units. Null when no practical count does.",
+              "type": ["integer", "null"],
+              "minimum": 1
+            },
+            "minimum_units_no_harm_unchanged": {
+              "description": "Smallest unit count that gives no_harm_found if no case changes. Null when no practical count does, as for a margin of zero.",
               "type": ["integer", "null"],
               "minimum": 1
             }

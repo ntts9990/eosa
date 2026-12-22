@@ -21,6 +21,7 @@ from eosa.instrument.evidence.statistics_selection import (
     CLUSTER_REPORT_SCHEMA,
     CLUSTER_RULE,
     JUDGE_VALIDITY_RULE,
+    MAX_COUNT,
     STRATUM_RATE_RULE,
 )
 from eosa.instrument.evidence.statistics_synthesis import (
@@ -36,7 +37,7 @@ from eosa.instrument.evidence.statistics_synthesis import (
 
 REASON_TEXT: Final = {
     "HARM_PAIRED_DIFFERENCE_BELOW_MARGIN": (
-        "The exact paired decision interval falls below the allowed difference."
+        "The paired decision interval falls below the allowed difference."
     ),
     "HARM_VIOLATIONS_ABOVE_LIMIT": "Observed violations exceed the registered count limit.",
     "HARM_COST_TIME_ABOVE_LIMIT": "A cost/time median interval exceeds the registered limit.",
@@ -51,7 +52,7 @@ REASON_TEXT: Final = {
     "METHOD_NOT_MEASURED": "The criterion needs a result that was unavailable.",
     "INSUFFICIENT_INDEPENDENT_UNITS": (
         "With this many independent units, at least one of the two findings is out of reach. "
-        "This is neither evidence of harm nor evidence of no harm."
+        "The evidence does not decide if the candidate is worse by more than the registered margin."
     ),
     "INTERVAL_LEVEL_BELOW_DECISION_LEVEL": (
         "A recorded interval has a level below the fixed decision level. "
@@ -241,17 +242,33 @@ def violation_definition(values: Mapping[str, object]) -> str:
     return f"Violation arm: {values['arm']}. Violation value: {values['violation_value']}."
 
 
-def decision_interval(goal: Mapping[str, object]) -> str | None:
-    """Describe the exact interval that decided a paired goal, when one exists."""
+def decision_interval(goal: Mapping[str, object], margin: object) -> str | None:
+    """Describe the interval that decided a paired goal, when one exists."""
     if goal.get("decision_interval") is None:
         return None
     row = _object(goal["decision_interval"])
-    return (
-        f"Exact paired decision interval at {_percent(row['level'])}: "
-        f"{_range(row['low'], row['high'])} from {row['independent_units']} independent units. "
-        f"Fewest units that could give no harm found: {row['minimum_units_no_harm'] or 'none'}. "
-        f"Fewest that could establish harm: {row['minimum_units_harm'] or 'none'}."
+    minimum = row["minimum_units_no_harm_unchanged"]
+    unchanged = (
+        f". With a margin of {_number(margin)}, pairs that do not change can never show this"
+        if minimum is None
+        else f", and {_needs(minimum)} if no case changes"
     )
+    return (
+        f"Paired decision interval, coverage at least {cast(float, row['level']):.0%}: "
+        f"{_range(row['low'], row['high'])} from {row['independent_units']} independent units. "
+        f"No harm found {_needs(row['minimum_units_no_harm'])} if every case changes from fail "
+        f"to pass{unchanged}. Harm established {_needs(row['minimum_units_harm'])} if every case "
+        "changes from pass to fail."
+    )
+
+
+def _needs(minimum: object) -> str:
+    """Say how many units a finding needs, also when no permitted number is sufficient."""
+    if minimum is None:
+        return "is not possible with any number of units"
+    if cast(int, minimum) > MAX_COUNT:
+        return f"needs more than the {MAX_COUNT} units that eosa accepts"
+    return f"needs at least {minimum} units"
 
 
 def _stratum_method_values(rule: object, values: dict[str, object]) -> str:
@@ -315,7 +332,7 @@ def _render_synthesis(report: dict[str, object]) -> str:
         finding = FINDING_TEXT[cast(str, goal["finding"])]
         criterion = "" if goal["criterion"] is None else f" ({goal['criterion']})"
         lines.append(f"{goal['goal']}: {finding}{criterion}")
-        interval = decision_interval(goal)
+        interval = decision_interval(goal, _object(report["policy"] or {}).get("harm_margin"))
         if interval is not None:
             lines.append(f"  {interval}")
     if report["multiverse"] is not None:

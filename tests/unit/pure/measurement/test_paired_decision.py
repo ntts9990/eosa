@@ -15,6 +15,7 @@ from eosa.instrument.evidence.paired_decision import (
     DECISION_LEVEL,
     GROUP_METHOD,
     OUTWARD,
+    SMALLEST_ERROR,
     PairedDecision,
     PairedDecisionError,
     PairedUnit,
@@ -138,6 +139,25 @@ def test_the_reason_and_the_minimum_agree_with_the_rule_on_best_outcomes(
         assert len(minimums) == 1
 
 
+@pytest.mark.parametrize("profile", PROFILES)
+@pytest.mark.parametrize("threshold", (-0.5, -0.2, -0.1, -0.05))
+def test_the_minimum_without_a_change_agrees_with_the_rule(
+    profile: tuple[int, ...], threshold: float
+) -> None:
+    for repeats in (*range(1, 60), 400):
+        sizes = profile * repeats
+        result = decide(fixed(sizes, [0] * len(sizes)), threshold)
+        minimum = result.minimum_units_no_change
+        assert minimum is not None
+        assert (result.state == "at_or_above") == (len(sizes) >= minimum)
+
+
+@pytest.mark.parametrize("threshold", (0.0, 0.1))
+def test_no_number_of_unchanged_units_reaches_a_threshold_of_zero_or_more(threshold: float) -> None:
+    result = decide(fixed([1] * UNIT_COUNT, [0] * UNIT_COUNT), threshold)
+    assert result.minimum_units_no_change is None
+
+
 def test_an_exact_tie_with_the_threshold_gives_no_finding() -> None:
     """Seven improved units put the lower bound at 1/2 - 1/2, which is the threshold."""
     for change in (1, -1):
@@ -145,6 +165,18 @@ def test_an_exact_tie_with_the_threshold_gives_no_finding() -> None:
         assert (tie.state, tie.reason) == ("withheld", "too_few_independent_units")
         assert (tie.minimum_units_at_or_above, tie.minimum_units_below) == (8, 8)
         assert decide(fixed([1] * 8, [change] * 8), 0.0, error=TIE_ERROR).state != "withheld"
+
+
+@pytest.mark.parametrize("size", (1, 4))
+def test_a_threshold_equal_to_a_rounded_bound_is_at_or_above_or_withheld(size: int) -> None:
+    """The lower bound can be equal to the threshold for a state. The upper bound cannot."""
+    units = fixed([size] * 40, [size] * 9 + [-size] * 6 + [0] * 25)
+    bounds = decide(units)
+    assert bounds.lower is not None and bounds.upper is not None
+    assert decide(units, bounds.lower).state == "at_or_above"
+    assert decide(units, math.nextafter(bounds.lower, 1)).state == "withheld"
+    assert decide(units, bounds.upper).state == "withheld"
+    assert decide(units, math.nextafter(bounds.upper, 1)).state == "below"
 
 
 def test_every_limit_is_rounded_outward() -> None:
@@ -382,6 +414,11 @@ def test_impossible_units_are_refused(cases: int, lowest: int, highest: int) -> 
         PairedUnit(cases, lowest, highest)
 
 
+def test_the_smallest_permitted_error_gives_a_decision() -> None:
+    result = decide(fixed([1] * UNIT_COUNT, [1] * UNIT_COUNT), error=SMALLEST_ERROR)
+    assert (result.state, result.error_per_direction) == ("at_or_above", SMALLEST_ERROR)
+
+
 @pytest.mark.parametrize(
     "units, threshold, error, code",
     (
@@ -390,6 +427,7 @@ def test_impossible_units_are_refused(cases: int, lowest: int, highest: int) -> 
         (2, math.nan, 0.025, "INVALID_DECISION_THRESHOLD"),
         (2, 0.0, 0.03, "INVALID_DECISION_ERROR"),
         (2, 0.0, 0.0, "INVALID_DECISION_ERROR"),
+        (2, 0.0, math.nextafter(SMALLEST_ERROR, 0), "INVALID_DECISION_ERROR"),
         (2, 0.0, math.nan, "INVALID_DECISION_ERROR"),
     ),
 )
