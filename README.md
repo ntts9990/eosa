@@ -2,10 +2,10 @@
 
 <h1>eosa</h1>
 
-**The evaluation is finished. Check the result separately.**
+**The evaluation is finished. Check the result with eosa, the checker in goppi.**
 
 eosa reads completed evaluation files and tells you, or your coding agent,
-what they establish, what is missing, and what to check next.
+what they establish, what they do not show, and what to check next.
 
 [![PyPI](https://img.shields.io/pypi/v/eosa)](https://pypi.org/project/eosa/)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)](https://pypi.org/project/eosa/)
@@ -18,47 +18,60 @@ what they establish, what is missing, and what to check next.
 
 </div>
 
-## How the two tools relate
+## What goppi does
 
-goppi runs the version before a change and the version after it. It uses the same cases and the same verifier. Then it records the differences.
+goppi has two commands. `goppi` runs the comparison. `eosa` checks the result.
 
-eosa is a tool that checks results separately. It reads finished evaluation files. If the files contain counts, it checks that they agree. It also tells you what the files do not show. It does not use a model, a network or credentials.
+`goppi` runs the version before a change and the version after it. It uses the same cases and the same verifier. Then it records the differences.
 
-| Your situation | Tool to use |
+`eosa` reads finished evaluation files. If the files contain counts, it checks that they agree. It also tells you what the files do not show. It cannot tell you if the recorded run occurred. It does not use a model, a network or credentials.
+
+| Your situation | What to install |
 | --- | --- |
-| You changed an agent's prompt or settings | goppi |
-| You want to check a goppi result separately | goppi, then eosa |
-| You have only DeepEval, Langfuse or Promptfoo result files | eosa |
+| You changed an agent's prompt or settings | `goppi` and `eosa` (default) |
+| You want only the comparison | `goppi` only |
+| You have only DeepEval, Langfuse or Promptfoo result files | `eosa` only |
 
-Install each tool separately. You can use only one of them. The tools do not approve a merge. A person makes that decision.
+The check does not start automatically. After `goppi`, run `eosa` with the commands in the [eosa usage guide](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#compare-a-goppi-paired-trajectory).
 
-The commands to check a goppi result with eosa are in the [eosa usage guide](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#compare-a-goppi-paired-trajectory).
+goppi does not approve a merge. A person makes that decision.
 
-## Installation sequence
+## Install goppi
 
-1. Install goppi. You must have Node.js 24.x, or 26.15.1 and later 26.x.
+For `goppi`, you must have Node.js 24.x or 26.x. On 26.x, use 26.15.1 or later. For `eosa`, you must have [uv](https://docs.astral.sh/uv/). If Python 3.12 or later is not installed, uv downloads it.
 
-   ```sh
-   npm install -g @ntts9990/goppi
-   ```
+On macOS and Linux, use one of these three procedures.
 
-2. Run the example that becomes worse. You do not need an API key.
+**`goppi` and `eosa` (default)**
 
-   ```sh
-   goppi try --scenario worse --human
-   cd goppi-try
-   goppi gate --run try-1 --human
-   ```
+```sh
+npm install -g @ntts9990/goppi
+uv tool install eosa
+```
 
-   `gate` prints `rejected` and returns exit code 3.
+**`goppi` only**
 
-3. Optional: to check results separately, install eosa. You must have Python 3.12 or later and uv.
+```sh
+npm install -g @ntts9990/goppi
+```
 
-   ```sh
-   uv tool install eosa
-   ```
+**`eosa` only**
 
-To use eosa without goppi, do step 3 only.
+```sh
+uv tool install eosa
+```
+
+The commands for DeepEval, Langfuse and Promptfoo files are in the [list of supported formats](https://github.com/ntts9990/eosa/blob/main/README.md#supported-formats).
+
+If you installed `goppi`, run the example that becomes worse. You do not need an API key. The example can take one to three minutes.
+
+```sh
+goppi try --scenario worse --human
+cd goppi-try
+goppi gate --run try-1 --human
+```
+
+`gate` prints `rejected` and returns exit code 3.
 
 ## Why eosa?
 
@@ -192,15 +205,16 @@ lists every MCP tool and CLI route with its limits.
 inspector (암행어사), the official who did not take reports on trust but looked into
 them in person.
 
-**How does eosa relate to Goppi?** *goppi holds the reins. eosa audits the ride.*
+**How does eosa relate to Goppi?** eosa is the checker in goppi.
+*goppi holds the reins. eosa audits the ride.*
 Goppi owns evaluation execution, local acceptance of external patches, and paired or
 trajectory exports; eosa reads completed local exports and describes what they support
 without executing tasks, calling a model, authenticating declared model/provider
-provenance, or authorizing merges. They are separate CLI packages. Each release uses
-the same version for both, such as Goppi 0.0.5 with eosa 0.0.5. eosa also reads other
-producers. For the Goppi handoff, install Goppi 0.0.5 from npm
-(`npm install -g @ntts9990/goppi@0.0.5`, Node.js 24.x, or 26.15.1 and later 26.x); it
-includes the paired export and verifier commands.
+provenance, or authorizing merges. The two packages have the same version in each release,
+such as Goppi 0.0.5 with eosa 0.0.5. eosa also reads other producers. For the Goppi
+handoff, install Goppi 0.0.5 from npm (`npm install -g @ntts9990/goppi@0.0.5`); it includes
+the paired export and verifier commands. You must have Node.js 24.x or 26.x. On 26.x, use
+26.15.1 or later.
 
 **Does eosa rerun evaluations or verify the producer's verdict?** No. It reads finished
 files. Source verdicts stay source claims, and content hashes identify bytes, not
