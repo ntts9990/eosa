@@ -1567,16 +1567,26 @@ and missing expected rows are refused. The output does not authenticate the
 original run. `human_review` remains `required`; `merge_authorized` stays false.
 The bounds and rare-violation results also set `execution_authorized` to false.
 
-`goppi run export-paired` makes a v1 exchange by default. This command refuses a v1
-exchange with `COMMON_EXECUTION_V2_REQUIRED`. To make a v2 exchange, add
+`goppi run export-paired` makes a v1 exchange by default. `statistics-paired`,
+`statistics-bounds`, `statistics-rare`, and `statistics-judge` refuse a v1 exchange with
+the code `INVALID_INPUT` and the reason `COMMON_EXECUTION_V2_REQUIRED`. To make a v2
+exchange, add
 `--exchange-format v2 --assignment-salt-output /absolute/path/to/new-salt-directory`
-to the export command. The salt directory must be new and outside the project. Keep it
-private, and never send it with the exchange.
+to the export command. The salt directory must be new, and its parent directory must
+exist. It must be outside the project and outside the output directory. If not, goppi
+stops with `PAIRED_EXPORT_SALT_OUTPUT_INVALID`, and its JSON does not give the cause. Keep
+the salt directory private, and never send it with the exchange.
+
+`--make-policy` needs `--input` and refuses `--exchange`. To make a policy for a stage of
+an exchange, use an input file with the same number of planned cases as that stage. eosa
+uses the number of cases in that file, not their outcomes. If the two numbers differ,
+`statistics-paired` refuses the policy.
 
 goppi writes an `execution.v3` exchange only with `--exchange-format v3`. This version of
-eosa does not read it. `statistics-paired`, `audit-trajectory`, and `records audit-trajectory`
-refuse it with the code `UNSUPPORTED_FORMAT` and the reason `TRAJECTORY_UNSUPPORTED_VALUE`
-at `/paired/execution.json/schema`. Export the same run again with `--exchange-format v2`,
+eosa does not read it. `statistics-paired`, `statistics-bounds`, `statistics-rare`,
+`statistics-judge`, `audit-trajectory`, and `records audit-trajectory` refuse it with the
+code `UNSUPPORTED_FORMAT` and the reason `TRAJECTORY_UNSUPPORTED_VALUE` at
+`/paired/execution.json/schema`. Export the same run again with `--exchange-format v2`,
 a new output directory, and a new salt directory. A v2 exchange does not contain the
 analysis plan.
 

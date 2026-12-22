@@ -60,10 +60,10 @@ The ledger has one entry for each selected method, in selection order. Each entr
 | Field | Meaning |
 | --- | --- |
 | `rule`, `goal`, `method`, `command`, `result_schema` | The decision-table row. The method identity includes its version, for example `paired_case_mean_percentile_sign_flip.v1`. |
-| `randomness` | `caller_supplied_resampling_indices` for `statistics-paired`, and for a `statistics-rare` or `statistics-judge` result that used `--cluster-policy`. The policy file holds the indices. Else `none`. `seed` is `null`; no registered method uses a seed. |
+| `randomness` | `caller_supplied_resampling_indices` for `statistics-paired`, and for a `statistics-rare` or `statistics-judge` result that used `--cluster-policy`. The indices are in the `--policy` file for `statistics-paired`, and in the `--cluster-policy` file for the other two. Else `none`. `seed` is `null`; no registered method uses a seed. |
 | `state`, `reason` | `recorded`, or `not_measured` with `result_not_supplied`. eosa does not fill a missing result from another method. |
 | `input_identity` | The `source.identity` of the result. |
-| `policy_sha256` | The policy file hash in the result, or `null` for `statistics-bounds`, `statistics-cost`, and the case-by-repeat result, which use no policy. |
+| `policy_sha256` | The hash of the `--policy` file in the result, or `null` for `statistics-bounds`, `statistics-cost`, and the case-by-repeat result, which use no policy. The hash of a `--cluster-policy` file is only in the result, in `policy.resampling_file_sha256`. |
 | `result_file_sha256` | The SHA-256 of the result file bytes. |
 | `result_digest` | The `eosa-canonical-json/v1` digest of the embedded result. |
 | `result` | The result object, unchanged. |
