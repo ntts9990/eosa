@@ -19,6 +19,9 @@ export PATH="$(uv tool dir --bin):$PATH"
 eosa --version
 ```
 
+The installation downloads numpy and scipy, up to about 50 MB. On a slow connection, this can take several
+minutes. Do not stop it. Set the time limit of your tool to 10 minutes.
+
 Keep `@latest`. Without it, uv does not replace an older `eosa` that is already installed. A terminal
 that is already open does not always find `eosa`. The second line corrects this for the current terminal.
 If your tool starts a new shell for each command, run `export PATH="$HOME/.local/bin:$PATH"` and then the
@@ -61,8 +64,11 @@ the commands with the paths of the user. Put quotes around a path that has a spa
   A stage in which the change was worse can have `screened`. The last stage of a run in which goppi observed an
   improvement can have `indeterminate`.
 - In `cycle`, the `status` `stopped` is usual. goppi gives it to each finished run that is not `confirmed`. It
-  does not tell you if a problem ended the run. Read `stages` and `comparisons` for that. If no stage has a
-  `reason_code` or a `not_run_reason`, the export does not say why the run stopped.
+  does not tell you if a problem ended the run. Read `stages` and `comparisons` for that. If the
+  `execution_status` of `same_batch`, `held_in` and `held_out` is `evaluated`, no stage was left out, also if
+  the output has `stopped_cycle_stop_reason_not_exported`. Results can still be missing. If one of these stages is
+  not `evaluated` or is not in `stages`, and no stage has a `reason_code` or a `not_run_reason`, the export does not
+  say why the run stopped.
 - In `comparisons`, read `outcome` of `baseline` and of `candidate`. If the `value_kind` is `binary`, the
   `scored_value` `true` is a pass, and `false` is a failure.
 - If the `status` of an `outcome` is `missing`, this version has no result in this pair. This is not a pass and not
@@ -72,8 +78,11 @@ the commands with the paths of the user. Put quotes around a path that has a spa
   first.
 - The `status` `endpoint_failure` means that the agent did not finish in its time or budget, or gave no answer that
   the grader could check. goppi counts it as a failure. If one version has more of them, it can look worse because
-  of them, and not because of wrong answers. Tell the user.
-- `reason` gives the cause of a `missing` result or an `endpoint_failure`, for example `agent_timeout`, or `infra`
+  of them, and not because of wrong answers. Tell the user. Find the cause before you use the result as evidence for
+  or against the change. In the new version, the cause can be the change itself. In both versions, it can be a limit
+  or a slow provider. `reason` alone does not show which of these it is. If you cannot find the cause, say so, and do
+  not use these failures as evidence for or against the change.
+- `reason` says what happened for a `missing` result or an `endpoint_failure`, for example `agent_timeout`, or `infra`
   for a problem of the environment. The counts in `populations` include all these pairs. Tell the user how many
   results of each version passed, failed, have an `endpoint_failure` and are `missing`.
 - Each entry in `comparisons` is one pair, and not always one more case. If `primary_inference` in `baseline` and
@@ -85,7 +94,8 @@ the commands with the paths of the user. Put quotes around a path that has a spa
   `different_context` in `reasons`. `unknown` means that the export does not have some fields, so `eosa` cannot tell
   if the conditions were the same for the two versions. This is usual for the goppi example. Tell the user this, but
   not the full list of fields. A pair with a `missing` result or an `endpoint_failure` is never `comparable`,
-  because one result has no value from the grader. If `reasons` has only `outcome.value_kind`, this is the only cause.
+  because at least one result has no value from the grader. If `reasons` has only `outcome.value_kind`, this is the
+  only cause.
 - A stage with the `execution_status` `closed` has no results in the export, so the comparison is not complete.
   Do not give a conclusion about the change, also if the `classification` of this stage is `rejected`. If an
   earlier stage is `evaluated`, give its outcomes, and say that they are only from the part that ran. If cases
