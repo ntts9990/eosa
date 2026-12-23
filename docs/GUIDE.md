@@ -287,10 +287,47 @@ background service.
 ## CLI
 
 Use `eosa <command> --help` for options and `eosa --version` for the installed
-version. Alongside the workflows above, `inspect` checks artifact manifests, `check`
+version and [code number](#installed-code-number). Alongside the workflows above, `inspect` checks artifact manifests, `check`
 examines release evidence linkage, `absence` checks population presence,
 `boundary scan` checks configured verdict vocabulary, and `drift check` /
 `pins refresh` work with supplied pin registries. [JSON contracts](../contracts/)
 define each command family's results and errors. For scan and pin resource limits
 and filesystem-selection caveats, see
 [scan and pin limits](../AGENT_USAGE.md#scan-and-pin-limits).
+
+### Installed code number
+
+Different code can have the same version. `eosa --version` prints the version and a
+number for the installed code, for example:
+
+```text
+eosa 0.0.6 (code 3f9a1c2b7d04)
+eosa 0.0.6 (code unknown)
+```
+
+If two installations print the same number, the same package files were installed.
+
+- **What it covers:** every file of the packages `eosa` and `eosa_core`, including the
+  JSON schemas. A change in one file of either package gives another number.
+- **What it does not cover:** Python, the other dependencies, and package metadata such
+  as the version. The number names the code that was installed. It does not prove that
+  the files were not changed afterwards.
+- **How it is made:** the first 12 hex digits of the SHA-256 over one line for each file,
+  `<SHA-256 of the file>  <path>`, sorted by path. The file hashes come from the
+  installation record (`RECORD`), so eosa does not read the files again.
+- **When it is `unknown`:** eosa runs from an editable installation or a source folder,
+  or the installation record is missing, damaged, incomplete, or without SHA-256 hashes.
+
+To find the commit that belongs to a number, run this in an up-to-date clone and look for
+the number; it prints the version line for the last 20 commits on `main` that changed
+the packages:
+
+```sh
+for commit in $(git log -20 --format=%H origin/main -- src/eosa contracts packages/eosa-core/src); do
+  echo "$commit $(uvx --from "git+file://$PWD@$commit" eosa --version)"
+done
+```
+
+For code from another branch, replace `origin/main` with that branch. Later commits that
+change only documentation or tests have the same number. `pip install git+https://...`
+takes `eosa-core` from PyPI, so its number can belong to no commit.

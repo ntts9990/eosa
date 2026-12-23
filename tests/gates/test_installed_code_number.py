@@ -1,0 +1,321 @@
+"""The number in `eosa --version` names the installed code, or it is unknown.
+
+These tests build wheels from the repository and install them with uv and pip.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+import shutil
+import subprocess
+import sysconfig
+import tomllib
+import venv
+import zipfile
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+from _repo_paths import repo_root
+
+ROOT = repo_root(Path(__file__).resolve())
+VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+CORE = Path("packages/eosa-core")
+APP_CODE = Path("src/eosa/cli/render.py")
+APP_DATA = Path("contracts/capabilities.v1.schema.json")
+CORE_CODE = CORE / "src/eosa_core/seal.py"
+UNKNOWN = f"eosa {VERSION} (code unknown)"
+Wheels = tuple[Path, Path]
+
+
+def _run(args: list[str], cwd: Path, **extra: str) -> subprocess.CompletedProcess[str]:
+    env = {
+        name: value
+        for name, value in os.environ.items()
+        if name not in {"PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV"}
+    }
+    return subprocess.run(
+        args, cwd=cwd, env={**env, **extra}, capture_output=True, text=True, check=False
+    )
+
+
+def _success(args: list[str], cwd: Path) -> None:
+    result = _run(args, cwd)
+    assert result.returncode == 0, result.stderr
+
+
+def _copy_source(target: Path) -> Path:
+    """Copy only what the two distributions are built from."""
+    target.mkdir()
+    for name in ("pyproject.toml", "uv.lock", "README.md", "LICENSE", "NOTICE"):
+        shutil.copy(ROOT / name, target / name)
+    ignored = shutil.ignore_patterns("__pycache__")
+    for name in ("src", "contracts", "packages"):
+        shutil.copytree(ROOT / name, target / name, symlinks=True, ignore=ignored)
+    return target
+
+
+def _build(source: Path) -> Wheels:
+    out = source / "dist"
+    _success(
+        ["uv", "build", "--offline", "--wheel", "--all-packages", "--out-dir", str(out)], source
+    )
+    (core,) = out.glob("eosa_core-*.whl")
+    (app,) = out.glob("eosa-*.whl")
+    return core, app
+
+
+def _expected(wheels: Wheels) -> str:
+    """Compute the documented rule from the packed files, not from any RECORD."""
+    lines: dict[str, str] = {}
+    for wheel in wheels:
+        with zipfile.ZipFile(wheel) as archive:
+            for name in archive.namelist():
+                if name.startswith(("eosa/", "eosa_core/")) and not name.endswith("/"):
+                    lines[name] = f"{hashlib.sha256(archive.read(name)).hexdigest()}  {name}\n"
+    digest = hashlib.sha256("".join(lines[name] for name in sorted(lines)).encode()).hexdigest()
+    return f"eosa {VERSION} (code {digest[:12]})"
+
+
+class Installation:
+    """One virtual environment that borrows only the third-party packages of this run."""
+
+    def __init__(self, folder: Path, *, with_pip: bool = False) -> None:
+        venv.create(folder, with_pip=with_pip, symlinks=True)
+        self.folder = folder
+        (self.site,) = folder.glob("lib/python*/site-packages")
+        borrowed = sysconfig.get_path("purelib")
+        (self.site / "third-party.pth").write_text(f"{borrowed}\n", encoding="utf-8")
+
+    @property
+    def python(self) -> str:
+        return str(self.folder / "bin/python")
+
+    def uv(self, *arguments: str | Path) -> Installation:
+        # A hard link would let a test damage the uv cache.
+        options = ["--offline", "--no-deps", "--link-mode", "copy", "--python", self.python]
+        _success(["uv", "pip", "install", *options, *map(str, arguments)], self.folder)
+        return self
+
+    def pip(self, *wheels: Path) -> Installation:
+        options = ["--disable-pip-version-check", "--no-index", "--no-deps"]
+        _success([self.python, "-m", "pip", "install", *options, *map(str, wheels)], self.folder)
+        return self
+
+    def record(self, distribution: str) -> Path:
+        return self.site / f"{distribution}-{VERSION}.dist-info/RECORD"
+
+    def version(self, **extra: str) -> str:
+        result = _run([self.python, "-m", "eosa.cli.main", "--version"], self.folder, **extra)
+        assert (result.returncode, result.stderr) == (0, "")
+        assert result.stdout.endswith("\n") and result.stdout.count("\n") == 1
+        return result.stdout.removesuffix("\n")
+
+
+@pytest.fixture(scope="module")
+def source(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    return _copy_source(tmp_path_factory.mktemp("source") / "eosa")
+
+
+@pytest.fixture(scope="module")
+def wheels(source: Path) -> Wheels:
+    return _build(source)
+
+
+@pytest.fixture(scope="module")
+def changed(tmp_path_factory: pytest.TempPathFactory) -> dict[Path, Wheels]:
+    """Build one pair of wheels for each single changed file."""
+    folder = tmp_path_factory.mktemp("changed")
+    result: dict[Path, Wheels] = {}
+    for index, path in enumerate((APP_CODE, APP_DATA, CORE_CODE)):
+        copy = _copy_source(folder / str(index))
+        with (copy / path).open("a", encoding="utf-8") as stream:
+            stream.write("\n")
+        result[path] = _build(copy)
+    return result
+
+
+@pytest.fixture(scope="module")
+def installed(tmp_path_factory: pytest.TempPathFactory, wheels: Wheels) -> Installation:
+    result = Installation(tmp_path_factory.mktemp("installed") / "venv").uv(*wheels)
+    assert result.version() == _expected(wheels)
+    return result
+
+
+def test_one_package_gives_one_number_with_uv_and_with_pip(
+    tmp_path: Path, installed: Installation, wheels: Wheels
+) -> None:
+    by_pip = Installation(tmp_path / "venv", with_pip=True).pip(*wheels)
+    assert "eosa/__pycache__/" in by_pip.record("eosa").read_text(encoding="utf-8")
+    assert "eosa/__pycache__/" not in installed.record("eosa").read_text(encoding="utf-8")
+    assert re.fullmatch(rf"eosa {re.escape(VERSION)} \(code [0-9a-f]{{12}}\)", _expected(wheels))
+    assert installed.version() == by_pip.version() == _expected(wheels)
+
+
+def test_source_archives_give_the_number_of_the_wheels(
+    tmp_path: Path, source: Path, wheels: Wheels
+) -> None:
+    out = tmp_path / "archives"
+    _success(
+        ["uv", "build", "--offline", "--sdist", "--all-packages", "--out-dir", str(out)], source
+    )
+    archives = sorted(out.glob("*.tar.gz"))
+    assert len(archives) == len(wheels)
+    assert Installation(tmp_path / "venv").uv(*archives).version() == _expected(wheels)
+
+
+def test_one_changed_file_in_either_package_gives_another_number(
+    tmp_path: Path, wheels: Wheels, changed: dict[Path, Wheels]
+) -> None:
+    lines = {_expected(wheels)}
+    for index, pair in enumerate(changed.values()):
+        line = Installation(tmp_path / str(index)).uv(*pair).version()
+        assert line == _expected(pair)
+        lines.add(line)
+    assert len(lines) == len(changed) + 1
+
+
+def test_a_mixed_pair_has_its_own_number(
+    tmp_path: Path, wheels: Wheels, changed: dict[Path, Wheels]
+) -> None:
+    pair = (changed[CORE_CODE][0], changed[APP_CODE][1])
+    line = Installation(tmp_path / "venv").uv(*pair).version()
+    assert line == _expected(pair)
+    assert line not in {_expected(wheels), *map(_expected, changed.values())}
+
+
+def test_the_first_copy_on_the_path_is_the_one_that_is_named(
+    tmp_path: Path, installed: Installation, changed: dict[Path, Wheels]
+) -> None:
+    first = tmp_path / "first"
+    installed.uv("--target", first, *changed[APP_CODE])
+    assert installed.version(PYTHONPATH=str(first)) == _expected(changed[APP_CODE])
+
+
+def test_editable_installation_is_unknown(tmp_path: Path, source: Path, wheels: Wheels) -> None:
+    both = Installation(tmp_path / "both").uv("-e", source, "-e", source / CORE)
+    assert both.version() == UNKNOWN
+    core_only = Installation(tmp_path / "core").uv(wheels[1], "-e", source / CORE)
+    assert core_only.version() == UNKNOWN
+
+
+def test_source_folder_is_unknown_beside_an_installed_copy(
+    installed: Installation, source: Path
+) -> None:
+    path = os.pathsep.join((str(source / "src"), str(source / CORE / "src")))
+    assert installed.version(PYTHONPATH=path) == UNKNOWN
+
+
+def test_source_folder_without_any_installed_copy_has_no_version(
+    tmp_path: Path, source: Path
+) -> None:
+    third_party = tmp_path / "third-party"
+    third_party.mkdir()
+    for path in Path(sysconfig.get_path("purelib")).iterdir():
+        if not path.name.startswith(("eosa", "_eosa")):
+            (third_party / path.name).symlink_to(path)
+    alone = Installation(tmp_path / "venv")
+    (alone.site / "third-party.pth").write_text(f"{third_party}\n", encoding="utf-8")
+    path = os.pathsep.join((str(source / "src"), str(source / CORE / "src")))
+    assert alone.version(PYTHONPATH=path) == "eosa unknown (code unknown)"
+
+
+def _package_rows(record: str) -> list[int]:
+    rows = record.splitlines()
+    return [index for index, row in enumerate(rows) if row.startswith(("eosa/", "eosa_core/"))]
+
+
+def _without_last_file(record: str) -> str:
+    rows = record.splitlines(keepends=True)
+    del rows[_package_rows(record)[-1]]
+    return "".join(rows)
+
+
+def _cut_inside_a_row(record: str) -> str:
+    return record[: record.index("sha256=") + 20]
+
+
+def _repeated_file(record: str) -> str:
+    return record + record.splitlines()[_package_rows(record)[0]] + "\n"
+
+
+def _without_hashes(record: str) -> str:
+    return re.sub(r"sha256=[^,]*", "", record)
+
+
+def _with_other_hashes(record: str) -> str:
+    return record.replace("sha256=", "sha384=")
+
+
+DAMAGE: dict[str, Callable[[str], str]] = {
+    "empty": lambda _: "",
+    "not-a-record": lambda _: "\x00\x01 no record \n",
+    "open-quote": lambda record: '"' + record,
+    "cut-inside-a-row": _cut_inside_a_row,
+    "lost-row": _without_last_file,
+    "repeated-row": _repeated_file,
+    "row-without-size": lambda record: re.sub(r",\d+\n", "\n", record, count=1),
+    "row-without-hash": lambda record: record + "eosa/absent.py,,\n",
+    "no-hashes": _without_hashes,
+    "other-hash-algorithm": _with_other_hashes,
+}
+
+
+@pytest.fixture
+def original(installed: Installation) -> dict[Path, bytes]:
+    """Give the intact records, so that a test can put them back."""
+    return {path: path.read_bytes() for path in map(installed.record, ("eosa", "eosa_core"))}
+
+
+@pytest.mark.parametrize("distribution", ["eosa", "eosa_core"])
+def test_missing_record_is_unknown(
+    distribution: str, installed: Installation, original: dict[Path, bytes]
+) -> None:
+    record = installed.record(distribution)
+    record.unlink()
+    try:
+        assert installed.version() == UNKNOWN
+    finally:
+        record.write_bytes(original[record])
+
+
+@pytest.mark.parametrize("damage", DAMAGE)
+def test_damaged_or_hash_free_record_is_unknown(
+    damage: str, installed: Installation, original: dict[Path, bytes]
+) -> None:
+    # Damage one distribution; the other one is intact and must not be enough.
+    record = installed.record("eosa_core" if damage == "no-hashes" else "eosa")
+    text = original[record].decode("utf-8")
+    assert DAMAGE[damage](text) != text
+    record.write_text(DAMAGE[damage](text), encoding="utf-8")
+    try:
+        assert installed.version() == UNKNOWN
+    finally:
+        record.write_bytes(original[record])
+
+
+def test_two_records_beside_one_package_are_unknown(
+    installed: Installation, original: dict[Path, bytes]
+) -> None:
+    left_over = installed.site / "eosa-0.0.1.dist-info"
+    shutil.copytree(installed.record("eosa").parent, left_over)
+    try:
+        assert installed.version().endswith(" (code unknown)")
+    finally:
+        shutil.rmtree(left_over)
+
+
+def test_row_order_and_path_signs_do_not_change_the_number(
+    installed: Installation, original: dict[Path, bytes], wheels: Wheels
+) -> None:
+    for record, raw in original.items():
+        rows = raw.decode("utf-8").splitlines()
+        rows = [row.replace("/", "\\", row.split(",")[0].count("/")) for row in reversed(rows)]
+        record.write_text("\r\n".join(rows) + "\r\n", encoding="utf-8", newline="")
+    try:
+        assert installed.version() == _expected(wheels)
+    finally:
+        for record, raw in original.items():
+            record.write_bytes(raw)

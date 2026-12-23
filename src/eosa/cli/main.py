@@ -5,8 +5,8 @@ from __future__ import annotations
 import argparse
 import sys
 from collections.abc import Callable
-from importlib.metadata import version
 from pathlib import Path
+from typing import Any
 
 from eosa.acceptance import claims as acceptance_claims
 from eosa.acceptance import decision as acceptance_decision
@@ -27,6 +27,7 @@ from eosa.cli import (
     compare_results,
     inspect_result,
     inspection,
+    installed_code,
     instrument,
     measure,
     pair_binary,
@@ -919,6 +920,14 @@ def _dispatch() -> dict[str, CommandDescriptor]:
 COMMANDS = _dispatch()
 
 
+class _VersionAction(argparse.Action):
+    """Read the installation records only when the caller asks for the version."""
+
+    def __call__(self, parser: argparse.ArgumentParser, *_: Any, **__: Any) -> None:
+        sys.stdout.write(installed_code.version_line() + "\n")
+        parser.exit()
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = EvidenceArgumentParser(
         prog="eosa",
@@ -927,7 +936,14 @@ def build_parser() -> argparse.ArgumentParser:
             "and what to check next."
         ),
     )
-    parser.add_argument("--version", action="version", version=f"%(prog)s {version('eosa')}")
+    parser.add_argument(
+        "--version",
+        action=_VersionAction,
+        nargs=0,
+        dest=argparse.SUPPRESS,
+        default=argparse.SUPPRESS,
+        help="show the version and the number of the installed code, then exit",
+    )
     subparsers = parser.add_subparsers(dest="command", required=True)
     for descriptor in COMMAND_DESCRIPTORS:
         child = subparsers.add_parser(

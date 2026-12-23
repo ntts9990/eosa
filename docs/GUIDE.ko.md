@@ -282,9 +282,45 @@ eosa는 서로 다른 종류의 근거를 구분합니다.
 
 ## CLI
 
-각 옵션은 `eosa <command> --help`로, 설치된 버전은 `eosa --version`으로 확인하세요.
+각 옵션은 `eosa <command> --help`로, 설치된 버전과 [코드 번호](#설치된-코드-번호)는
+`eosa --version`으로 확인하세요.
 위 작업 흐름 외에도 `inspect`는 아티팩트 매니페스트를 검사하고, `check`는 릴리스 근거의
 연결을, `absence`는 모집단의 존재 여부를, `boundary scan`은 설정된 판정 어휘를 검사합니다.
 `drift check` / `pins refresh`는 제공된 핀 등록부를 다룹니다. 각 명령 계열의 결과와 오류는
 [JSON 계약](../contracts/)에 정의되어 있습니다. 스캔과 핀의 자원 한도, 파일시스템 선택
 주의 사항은 [스캔과 핀 한도](../AGENT_USAGE.md#scan-and-pin-limits)를 참고하세요.
+
+### 설치된 코드 번호
+
+버전이 같아도 코드는 다를 수 있습니다. `eosa --version`은 버전과 설치된 코드의 번호를
+출력합니다. 예:
+
+```text
+eosa 0.0.6 (code 3f9a1c2b7d04)
+eosa 0.0.6 (code unknown)
+```
+
+두 설치의 번호가 같으면 설치된 패키지 파일이 같습니다.
+
+- **포함하는 것:** `eosa`와 `eosa_core` 패키지의 모든 파일(JSON 스키마 포함). 두 패키지 중
+  한 파일만 바뀌어도 번호가 달라집니다.
+- **포함하지 않는 것:** Python, 다른 의존성, 버전 같은 패키지 메타데이터. 번호는 설치된
+  코드를 가리킵니다. 설치 후 파일이 바뀌지 않았다는 증명은 아닙니다.
+- **만드는 방법:** 파일마다 `<파일의 SHA-256>  <경로>` 한 줄을 만들어 경로순으로 정렬하고,
+  그 전체의 SHA-256에서 앞 16진수 12자리를 씁니다. 파일 해시는 설치 기록(`RECORD`)에서
+  가져오며, eosa는 파일을 다시 읽지 않습니다.
+- **`unknown`인 경우:** editable 설치나 소스 폴더에서 실행할 때, 또는 설치 기록이 없거나
+  손상되었거나 불완전하거나 SHA-256 해시가 없을 때입니다.
+
+번호에 해당하는 커밋을 찾으려면 최신 상태의 클론에서 다음을 실행하고 번호를 찾으세요.
+`main`에서 패키지를 바꾼 최근 커밋 20개의 버전 줄을 출력합니다.
+
+```sh
+for commit in $(git log -20 --format=%H origin/main -- src/eosa contracts packages/eosa-core/src); do
+  echo "$commit $(uvx --from "git+file://$PWD@$commit" eosa --version)"
+done
+```
+
+다른 브랜치의 코드는 `origin/main`을 그 브랜치로 바꾸세요. 이후 문서나 테스트만 바꾼
+커밋은 번호가 같습니다. `pip install git+https://...`는 `eosa-core`를 PyPI에서 가져오므로
+그 번호에 해당하는 커밋이 없을 수 있습니다.
