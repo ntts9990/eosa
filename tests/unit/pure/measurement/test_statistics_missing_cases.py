@@ -26,6 +26,8 @@ BOTH, BASELINE, CANDIDATE, NONE = (1, 1), (1, 0), (0, 1), (0, 0)
 SLOTS: tuple[tuple[int, int], ...] = (NONE, BASELINE, CANDIDATE, BOTH)
 # Each case has a stratum and a cluster. No result shows overlap inside one cluster.
 CASES = (("known_good", 0), ("known_good", 0), ("known_bad", 1), ("other", 0), ("rest", 1))
+# A declaration that was locked before the run states no missing slot.
+LOCKED = (len(CASES), 0)
 PLANNED = {name: sum(stratum == name for stratum, _ in CASES) for name, _ in CASES}
 SHARED: dict[str, Any] = {
     "source": {"identity": SHA},
@@ -159,7 +161,7 @@ def test_ledger_accepts_exactly_the_declarations_that_can_occur(
         possible[key].add(_truth(missing))
     for key, results in observed.items():
         accepted = {row for row in _declarations() if _accepted(results, *row)}
-        assert accepted == possible[key]
+        assert accepted == possible[key] | {LOCKED}
 
 
 @pytest.mark.parametrize("arm", ARMS)
@@ -176,7 +178,7 @@ def test_rare_result_accepts_exactly_the_declarations_that_can_occur(arm: str) -
             },
         }
         accepted = {row for row in _declarations() if _accepted([result], *row, grouped=False)}
-        assert accepted == truths
+        assert accepted == truths | {LOCKED}
 
 
 @pytest.mark.parametrize(
@@ -191,7 +193,7 @@ def test_rare_result_accepts_exactly_the_declarations_that_can_occur(arm: str) -
             [(3, 2), (2, 3), (1, 4)], [(4, 2), (3, 3), (2, 4)], id="rate-of-the-baseline",
         ),
         pytest.param(
-            (BASELINE, CANDIDATE, NONE, NONE, NONE), None, [(3, 2), (4, 2)], [(5, 0), (4, 1)],
+            (BASELINE, CANDIDATE, NONE, NONE, NONE), None, [(3, 2), (4, 2), (5, 0)], [(4, 1)],
             id="two-cases-of-one-cluster",
         ),
     ],

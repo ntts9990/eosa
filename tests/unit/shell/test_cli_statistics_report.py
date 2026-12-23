@@ -682,3 +682,42 @@ def test_each_analysis_choice_keeps_its_number(
     ]
     assert ("`multiplicity`" in _section(report, 4)) == family
     assert "private_" not in report
+
+
+@pytest.mark.parametrize("with_results", (True, False))
+def test_a_pair_file_binds_to_a_locked_declaration_with_blanks(
+    run: Runner, tmp_path: Path, with_results: bool
+) -> None:
+    """Without a result that counts the cohort, the pair file is the one source of the counts."""
+    folder = tmp_path / "inputs"
+    selection, ledger, common = _ledger(run, folder, missing=True)
+    pair = _standalone_pair(run, tmp_path, common)
+    locked = _load(folder / "declaration.json")
+    locked["counts"].update(complete_cases=6, unavailable_slots=0)
+    declaration = _save(folder / "declaration.json", locked)
+    _command_file(run, selection, "statistics-select", "--input", declaration)
+    supplied = ("--result", folder / "bounds.json") if with_results else ()
+    _command_file(run, ledger, "statistics-ledger", "--declaration", declaration, *supplied)
+    synthesis = _synth(run, tmp_path, ledger, "--pair-binary", pair)
+    code, out, err = run(
+        "render-report", "--selection", selection, "--ledger", ledger, "--synthesis", synthesis,
+        "--pair-binary", pair, "--format", "md",
+    )
+    assert (code, err) == (0, ""), err
+    assert ("Complete cases: 6 declared, 5 counted." in out) == with_results
+    alone = (
+        "Counted by the standalone paired accounting: 5 complete pairs and 1 unavailable "
+        "primary slots."
+    )
+    assert (alone in out) != with_results
+
+
+def test_a_pair_file_must_have_the_counts_of_the_results(run: Runner, tmp_path: Path) -> None:
+    """The ledger counts all outcomes, so a pair file with a blank is another run."""
+    _, ledger, _ = _ledger(run, tmp_path / "whole")
+    _, _, common = _ledger(run, tmp_path / "blank", missing=True)
+    pair = _standalone_pair(run, tmp_path, common)
+    code, _, err = run(
+        "statistics-ledger", "--ledger", ledger, "--report-ready", "--pair-binary", pair, "--json"
+    )
+    assert code == ERROR_EXIT and "REPORT_PAIR_POPULATION_MISMATCH" in err

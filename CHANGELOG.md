@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Changed: a statistics result names every reason that blocks it. Before, an unavailable outcome hid a rule that nobody asserted, for example `fixed_sample_unasserted`. `statistics-paired`, `statistics-rare`, the synthesis, and the report show all reasons. The conclusions and the numbers stay the same.
+- Changed: `statistics-ledger` accepts a declaration that was locked before the run if outcomes stay unavailable. The ledger, the synthesis, and the report show the declared and the counted numbers side by side, and all answers use the counted numbers. Before, eosa refused the results with `DECLARATION_COUNTS_MISMATCH`. A declaration that states unavailable outcomes must still match exactly.
+- New contracts: `goppi_eosa.paired_binary_common_result.v3`, `goppi_eosa.paired_binary_common_report.v3`, `paired_binary_cluster_result.v2`, `paired_binary_cluster_report.v2`, `statistics_ledger.v6`, `statistics_ledger.v7`, `statistics_synthesis.v4`, and `statistics_synthesis.v5`. eosa writes them only for the two cases above. eosa 0.0.6 cannot read them.
+
 ## 0.0.6
 
 - Released on 2026-12-24. eosa and eosa-core 0.0.6 ship together. eosa requires eosa-core>=0.0.6,<0.0.7.

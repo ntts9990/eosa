@@ -314,7 +314,18 @@ def _every_ledger_command(bench: Bench) -> dict[str, tuple[list[str], list[str]]
         "strata": [{"stratum": "known_bad", "planned_cases": 2},
                    {"stratum": "known_good", "planned_cases": 4}],
     }
+    # Each of these two locked declarations states no blank, and the result counts one.
+    blank = bench.run("blank.json", "statistics-bounds", "--input", bench.pairs(
+        [*pairs[1:], (1, None)]
+    ))
+    inventory = cost_inventory()
+    inventory["runs"][0] |= {
+        name: {"state": "missing", "elapsed_ms": None} for name in ("completion", "acceptance")
+    }
+    late = bench.run("late.json", "statistics-cost", "--input", bench.write("in.json", inventory))
     return {
+        "statistics_ledger.v6": ([*declared("d1.json", first), "--result", blank], []),
+        "statistics_ledger.v7": ([*declared("d4.json", cost_declaration()), "--result", late], []),
         "statistics_ledger.v1": (declared("d1.json", first), []),
         "statistics_ledger.v2": ([*declared("d2.json", first), "--result", resolution], []),
         "statistics_ledger.v3": (declared("d3.json", design), []),

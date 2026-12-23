@@ -1856,6 +1856,18 @@ and the ledger version:
 | `statistics_selection_input.v2` | A declared dependence between cases, clusters, and strata | `statistics_ledger.v3`; `v5` with `--checklist` | `statistics_synthesis.v2` |
 | `statistics_selection_input.v3` | Cost and time | `statistics_ledger.v4` | `statistics_synthesis.v3` |
 
+Write the declaration before the run with `complete_cases` equal to `planned_cases` and
+`unavailable_slots` 0. Do not change it after the run. If outcomes are unavailable, the
+ledger is `statistics_ledger.v6` (`v7` for cost and time) and the synthesis is
+`statistics_synthesis.v4` (`v5`). Read `outcome_counts`: it has the declared and the
+counted numbers, and `counted` is `null` if no result counts the two arms of all planned
+cases. Tell the user both numbers. All findings use the counted ones. A declaration that
+states unavailable outcomes must match the results exactly. The same versions occur if two
+or more reasons block a result. `reasons` in the result and `result_reasons` in the method
+row then list each one, and `reason` stays the first. Tell the user all of them. eosa
+writes these versions only with this content. See
+[counted outcomes](docs/contract/STATISTICS_LEDGER_V1.md#counted-outcomes).
+
 The newer versions change neither the selection for a v1 declaration nor the default
 capability catalog. The rules for a finding are the same for all versions. A
 ledger records the digest of its decision table, and the synthesis refuses a ledger
@@ -1933,7 +1945,7 @@ eosa statistics-rare --input "$input" --groups "$work/case-groups.json" \
 
 These synthetic files assert every assumption. For real data, set each flag only
 if you have evidence for it. The grouped result is
-`paired_binary_cluster_report.v1`. Its effect weights cases equally. Its limitations
+`paired_binary_cluster_report.v1`, or `v2` with two or more reasons. Its effect weights cases equally. Its limitations
 state that the coverage of the interval is not established for the design.
 `rare_violation_upper.v2` reports the case violation rate and the share of clusters
 with a violation. These are different populations, so read each one with its own
@@ -1989,6 +2001,10 @@ example. `null` is not 0. With the paired result of independent cases, `baseline
 count. Register a limit below the number of planned cases. No result can exceed an equal
 or larger limit, so the finding is then `undetermined` with `LIMIT_CANNOT_BE_EXCEEDED`. See
 [counts of the two arms](docs/contract/STATISTICS_LEDGER_V1.md#counts-of-the-two-arms).
+
+The next two declarations state unavailable outcomes, so they were written after the
+run. They must match the results exactly. A declaration that you lock before the run
+states none.
 
 To record results from a checklist table, give the table with `--checklist` when
 you make the ledger and again when you read it. eosa projects the table again and

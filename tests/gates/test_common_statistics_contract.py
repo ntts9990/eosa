@@ -21,6 +21,7 @@ from scripts.build_common_statistics_report_contract import (
     build_grouped_report,
     build_mc_ledger,
     build_mc_result,
+    build_outcome_contracts,
 )
 
 ROOT = repo_root(Path(__file__).resolve())
@@ -64,6 +65,12 @@ def test_resolution_contracts_match_composed_documents() -> None:
         ("goppi_eosa.paired_binary_common_result.v2", build_mc_result()),
         ("statistics_ledger.v2", build_mc_ledger()),
     ):
+        path = ROOT / "contracts" / f"{stem}.schema.json"
+        assert json.loads(path.read_text()) == document
+
+
+def test_outcome_contracts_match_composed_documents() -> None:
+    for stem, document in build_outcome_contracts().items():
         path = ROOT / "contracts" / f"{stem}.schema.json"
         assert json.loads(path.read_text()) == document
 

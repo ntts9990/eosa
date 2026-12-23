@@ -341,6 +341,48 @@ Stated by the operator. eosa did not check it.
 맞습니다. 결과를 보고 실행을 멈췄다면 이 한도는 적용되지 않습니다.
 [실행 진술](contract/STATISTICS_RUN_STATEMENT_V1.md)을 참고하세요.
 
+선언은 시험을 돌리기 전에 잠그세요. 계획한 사례가 모두 온전하고 `unavailable_slots`가 0이라고 적은 뒤
+그 파일을 보관하세요. 시험을 돌린 뒤에는 고치지 마세요. 시간이 다 되는 것처럼 어떤 결과는 빈칸으로 남을
+수 있습니다. 그래도 eosa는 원장을 만들고, 선언한 수와 실제로 센 수를 나란히 보여 줍니다. eosa 0.0.6은 이런
+결과를 `DECLARATION_COUNTS_MISMATCH`로 거절했고, 그다음 버전부터 받습니다. 이 예제에서는 열두 사례 중
+하나의 두 결과가 모두 빠졌습니다. 사례 수를 미리 정했다고 아무도 말하지 않았으므로 첫 명령에
+`--fixed-sample`이 없습니다.
+
+```sh
+missing="$examples/common-missing-input.json"
+sed 's/"planned_cases": 6, "complete_cases": 6/"planned_cases": 12, "complete_cases": 12/' \
+  "$work/declaration.json" > "$work/locked-declaration.json"
+eosa statistics-paired --make-policy --input "$missing" \
+  --seed-from-declaration "$work/locked-declaration.json" --independent-units \
+  --sign-flip-invariance --pre-outcome-uniform-sampling \
+  --json > "$work/blank-policy.json"
+eosa statistics-paired --input "$missing" --policy "$work/blank-policy.json" \
+  --json > "$work/blank-paired.json"
+eosa statistics-bounds --input "$missing" --json > "$work/blank-bounds.json"
+eosa statistics-ledger --declaration "$work/locked-declaration.json" \
+  --result "$work/blank-paired.json" --result "$work/blank-bounds.json" \
+  --json > "$work/blank-ledger.json"
+eosa statistics-ledger --ledger "$work/blank-ledger.json" \
+  --policy "$work/harm-policy.json" --view summary
+```
+
+출력은 이렇게 시작합니다.
+
+```text
+Synthesis: needs_human_review. The evidence does not decide at least one registered criterion.
+  Complete cases: 12 declared, 11 counted. Unavailable outcomes: 0 declared, 2 counted. All findings use the counted numbers.
+```
+
+모든 답은 실제로 센 수를 씁니다. 빈칸이 있다고 답이 더 좋아지는 일은 없습니다. 빈칸이 하나라도 있으면
+`compare_versions`에는 판단이 나오지 않습니다. 계획한 사례 수처럼 미리 정한 다른 수는 그대로 맞아야
+합니다. 계획한 모든 사례의 양쪽 결과를 센 파일이 없으면, 센 수를 알 수 없다고 나옵니다.
+`statistics-paired` 줄에는 결과를 막은 이유가 모두 나옵니다. 그래서 빈칸이 있어도 말하지 않은 조건이
+가려지지 않습니다.
+
+```text
+statistics-paired: not_measured (primary_unavailable, fixed_sample_unasserted)
+```
+
 기본 옵션을 쓰면 `--make-policy`는 사례가 100개를 넘을 때 `COMPUTATION_LIMIT_EXCEEDED`로 멈춥니다.
 사례가 더 많으면 그 명령에 `--replicates 200 --sign-iterations 200`처럼 더 작은 값을 주세요. 이 두 옵션은
 판단을 바꾸지 않습니다.

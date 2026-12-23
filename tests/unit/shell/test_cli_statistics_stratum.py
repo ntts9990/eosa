@@ -289,7 +289,7 @@ def test_known_label_missingness_binds_to_the_declaration(
     result = _judge_result(tmp_path, capsys, unavailable=missing_in_result)
     result_file = _write(tmp_path / "judge.json", result)
     matching = _judge_declaration(*((2, 1) if missing_in_result else (3, 0)))
-    conflicting = _judge_declaration(*((3, 0) if missing_in_result else (2, 1)))
+    conflicting = _judge_declaration(*((1, 2) if missing_in_result else (2, 1)))
     declaration = _write(tmp_path / "declaration.json", matching)
     command = [
         "statistics-ledger", "--declaration", declaration, "--result", result_file, "--json",
@@ -309,7 +309,7 @@ def test_known_label_missingness_binds_to_the_declaration(
 
 @pytest.mark.parametrize(
     "complete, unavailable, accepted",
-    [(4, 0, False), (3, 1, True), (2, 2, True), (2, 3, True), (2, 4, False)],
+    [(4, 0, True), (3, 1, True), (2, 2, True), (2, 3, True), (2, 4, False)],
 )
 def test_known_label_missingness_allows_only_slots_outside_both_strata(
     tmp_path: Path,
@@ -318,7 +318,10 @@ def test_known_label_missingness_allows_only_slots_outside_both_strata(
     unavailable: int,
     accepted: bool,
 ) -> None:
-    """One known-label slot is missing. One case with two slots is in another stratum."""
+    """One known-label slot is missing. One case with two slots is in another stratum.
+
+    The first declaration was locked before the run, so it states no missing slot.
+    """
     result = _judge_result(tmp_path, capsys, unavailable=True)
     other = {"stratum": "unlabelled", "planned_cases": 1}
     result["case_groups"]["strata"].append(other | {"label_source": "operator_declared"})
@@ -398,10 +401,10 @@ OUTSIDE_SLOT = ("case-4", "candidate")
         # The judge proves one slot and the rate proves another in a third stratum.
         ({KNOWN_SLOT, OUTSIDE_SLOT}, "unlabelled", [(2, 2), (2, 3)], [(3, 1), (3, 2)]),
         # A whole-cohort rate contains the judged slot. It must not count twice.
-        ({KNOWN_SLOT}, None, [(3, 1)], [(4, 0), (2, 3)]),
+        ({KNOWN_SLOT}, None, [(3, 1), (4, 0)], [(2, 3)]),
         ({KNOWN_SLOT, OUTSIDE_SLOT}, None, [(2, 2), (2, 3)], [(3, 1), (3, 2)]),
         # Both results measure the same slot of the same stratum.
-        ({KNOWN_SLOT}, "known_good", [(3, 1), (2, 2)], [(4, 0)]),
+        ({KNOWN_SLOT}, "known_good", [(3, 1), (2, 2), (4, 0)], [(2, 4)]),
         # One missing slot in each known stratum leaves at most two complete cases.
         ({KNOWN_SLOT, OTHER_KNOWN_SLOT}, "known_good", [(2, 2), (1, 3)], [(3, 2)]),
         # Different arms are missing in different clusters, so two cases are incomplete.

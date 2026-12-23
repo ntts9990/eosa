@@ -88,6 +88,16 @@ uses `statistics_ledger.v2` to bind its exact schema and content digest. An
 updated synthesis reads both ledger versions and still emits the synthesis v1
 contract. Default CLI paths keep their existing versions and output bytes.
 
+Statistics reasons and counted outcomes update. These versions are new:
+`goppi_eosa.paired_binary_common_result.v3` and `_report.v3`,
+`paired_binary_cluster_result.v2` and `_report.v2`, `statistics_ledger.v6` and `v7`,
+and `statistics_synthesis.v4` and `v5`. eosa writes a new result or report version only
+if two or more reasons block the result. It writes a new ledger or synthesis version
+only for such a result, or if a declaration without unavailable outcomes meets results
+that have some. The released versions keep their schemas, and eosa still reads them. A
+consumer that checks the `schema` of `statistics-paired` must accept the new versions.
+The new fields are `reasons`, `test_reasons`, `result_reasons`, and `outcome_counts`.
+
 Scope: development changes across the entire repository. eosa 0.0.3 to 0.0.6
 release them. Published 0.2.0 remains unchanged. [Milestone #2](https://github.com/ntts9990/eosa/milestone/2)
 tracks checkpoint delivery and final verification. Package versions and publication
