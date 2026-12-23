@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eosa:contract:statistics_synthesis_policy.v2",
+  "title": "statistics_synthesis_policy.v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "cost_time"
+  ],
+  "properties": {
+    "schema": {
+      "const": "statistics_synthesis_policy.v2"
+    },
+    "cost_time": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "arm",
+        "endpoint",
+        "clock_scope",
+        "max_median_elapsed_ms",
+        "max_human_touches"
+      ],
+      "properties": {
+        "arm": {
+          "enum": [
+            "baseline",
+            "candidate"
+          ]
+        },
+        "endpoint": {
+          "enum": [
+            "completion",
+            "acceptance"
+          ]
+        },
+        "clock_scope": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}(?![\\s\\S])"
+        },
+        "max_median_elapsed_ms": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000000000
+            }
+          ]
+        },
+        "max_human_touches": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000000000
+            }
+          ]
+        }
+      },
+      "not": {
+        "properties": {
+          "max_median_elapsed_ms": {
+            "const": null
+          },
+          "max_human_touches": {
+            "const": null
+          }
+        }
+      }
+    }
+  },
+  "description": "Explicit thresholds for one cost/time arm and clock, with a named elapsed-time endpoint."
+}

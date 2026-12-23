@@ -29,8 +29,8 @@ No provider call or credential produced these bytes.
 Hashes establish byte identity. They do not establish independent provenance.
 
 The published npm 0.0.4 tarball has the same SHA-256 as the checked candidate.
-The `release` object in `pins.json` records the Goppi 0.0.5 release pin: the version, the confirmed candidate source commit, and the tarball hash.
+The `release` object in `pins.json` records the Goppi 0.0.6 release pin: the version, the confirmed candidate source commit, and the tarball hash.
 The `candidate_verification` object records the same candidate and its `package.json` hash.
-The `release_history` object retains the 0.0.4 and 0.0.3 release pins.
+The `release_history` object retains the 0.0.5, 0.0.4 and 0.0.3 release pins.
 The 0.0.3 source commit is unconfirmed in the archived fixture pin.
 These release pins do not change the fixture member hashes, the fixture tarball hash, or the fixture producer record.

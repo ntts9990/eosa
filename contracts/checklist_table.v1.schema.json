@@ -1,0 +1,228 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eosa:contract:checklist_table.v1",
+  "title": "checklist_table.v1",
+  "description": "An operator-declared run by checklist item table for evidence projection.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "source",
+    "stage",
+    "split",
+    "cluster_unit",
+    "planned_items",
+    "units"
+  ],
+  "properties": {
+    "schema": {
+      "const": "checklist_table.v1"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "format_version",
+        "raw_hash"
+      ],
+      "properties": {
+        "format": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9._-]{0,127}(?![\\s\\S])"
+        },
+        "format_version": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}(?![\\s\\S])"
+        },
+        "raw_hash": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])"
+        }
+      }
+    },
+    "stage": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "enum": [
+            "same_batch",
+            "held_in",
+            "held_out"
+          ]
+        }
+      ]
+    },
+    "split": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "enum": [
+            "explore",
+            "confirm"
+          ]
+        }
+      ]
+    },
+    "cluster_unit": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "enum": [
+            "producer_run",
+            "conversation",
+            "document",
+            "operator_declared"
+          ]
+        }
+      ]
+    },
+    "planned_items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/planned_item"
+      },
+      "minItems": 1,
+      "maxItems": 10000
+    },
+    "units": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/unit"
+      },
+      "minItems": 1,
+      "maxItems": 4096
+    }
+  },
+  "$defs": {
+    "planned_item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "item_id",
+        "stratum",
+        "label_source"
+      ],
+      "properties": {
+        "item_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}(?![\\s\\S])"
+        },
+        "stratum": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}(?![\\s\\S])"
+            }
+          ]
+        },
+        "label_source": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "enum": [
+                "reference_label",
+                "injected_mutation",
+                "operator_declared"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "unit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unit_id",
+        "arm",
+        "pair_id",
+        "cluster_id",
+        "items"
+      ],
+      "properties": {
+        "unit_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}(?![\\s\\S])"
+        },
+        "arm": {
+          "enum": [
+            "baseline",
+            "candidate"
+          ]
+        },
+        "pair_id": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}(?![\\s\\S])"
+            }
+          ]
+        },
+        "cluster_id": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}(?![\\s\\S])"
+            }
+          ]
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/cell"
+          },
+          "maxItems": 10000
+        }
+      }
+    },
+    "cell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "item_id",
+        "value",
+        "null_reason"
+      ],
+      "properties": {
+        "item_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}(?![\\s\\S])"
+        },
+        "value": {
+          "enum": [
+            true,
+            false,
+            null
+          ]
+        },
+        "null_reason": {
+          "enum": [
+            null,
+            "missing",
+            "abstained",
+            "error",
+            "not_applicable"
+          ]
+        }
+      }
+    }
+  }
+}

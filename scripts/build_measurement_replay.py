@@ -8,18 +8,21 @@ from typing import Any
 from _record_schema import schema_main
 from _schema_compose import embed_contracts, object_schema, reference, tagged
 
+from eosa._number_agreement import RELATIVE_TOLERANCE
 from eosa.cli.measure import OBSERVATION_MAX_BYTES, POLICY_MAX_BYTES
 from eosa.cli.replay_measure import (
+    COMPARISON_RULE,
     COMPARISON_SCOPE,
     ELIGIBLE_DIAGNOSTIC_CODES,
     EXECUTION_MODE,
     LIMITATIONS,
+    TOLERANT_NUMBERS,
     VERIFICATION_SCOPE,
 )
 from eosa.service.records import RECORD_READ_MAX_BYTES
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGET = ROOT / "contracts/measurement_replay.v1.schema.json"
+TARGET = ROOT / "contracts/measurement_replay.v2.schema.json"
 
 
 def build_schema() -> dict[str, Any]:
@@ -73,17 +76,18 @@ def build_schema() -> dict[str, Any]:
     ]
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "urn:eosa:contract:measurement_replay.v1",
-        "title": "measurement_replay.v1",
+        "$id": "urn:eosa:contract:measurement_replay.v2",
+        "title": "measurement_replay.v2",
         "description": (
             "Current in-process recalculation compared with a stored complete outcome. "
             "Selected-byte integrity and canonical agreement do not authenticate producers "
             "or establish historical implementation identity. Runtime owns digest correctness "
-            "and full canonical outcome equality."
+            "and outcome agreement: the tolerant numbers agree to the relative tolerance, "
+            "and all else is equal."
         ),
         **object_schema(
             {
-                "schema": {"const": "measurement_replay.v1"},
+                "schema": {"const": "measurement_replay.v2"},
                 "command": {"const": "records replay-measure"},
                 "record_id": reference("record_verification__record_id"),
                 "manifest_digest": reference("record_verification__digest"),
@@ -95,6 +99,10 @@ def build_schema() -> dict[str, Any]:
                     {
                         "state": {"enum": ["match", "mismatch"]},
                         "scope": {"const": COMPARISON_SCOPE},
+                        "rule": {"const": COMPARISON_RULE},
+                        "tolerant_numbers": {"const": list(TOLERANT_NUMBERS)},
+                        "relative_tolerance": {"const": RELATIVE_TOLERANCE},
+                        "canonical_bytes_equal": {"type": "boolean"},
                     }
                 ),
                 "execution_mode": {"const": EXECUTION_MODE},
@@ -108,6 +116,16 @@ def build_schema() -> dict[str, Any]:
                 "if": {"properties": {"comparison": {"properties": {"state": {"const": "match"}}}}},
                 "then": {"properties": {"exit_code": {"const": 0}}},
                 "else": {"properties": {"exit_code": {"const": 1}}},
+            },
+            {
+                "if": {
+                    "properties": {
+                        "comparison": {"properties": {"canonical_bytes_equal": {"const": True}}}
+                    }
+                },
+                "then": {
+                    "properties": {"comparison": {"properties": {"state": {"const": "match"}}}}
+                },
             },
             *[
                 {

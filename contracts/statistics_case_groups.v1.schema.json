@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eosa:contract:statistics_case_groups.v1",
+  "title": "statistics_case_groups.v1",
+  "description": "An operator-declared partition bound to the selected paired statistics input identity.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "input_identity",
+    "cluster_unit",
+    "clusters"
+  ],
+  "properties": {
+    "schema": {
+      "const": "statistics_case_groups.v1"
+    },
+    "input_identity": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+    },
+    "cluster_unit": {
+      "enum": [
+        "producer_run",
+        "conversation",
+        "document",
+        "operator_declared"
+      ]
+    },
+    "clusters": {
+      "$ref": "#/$defs/clusters"
+    },
+    "strata": {
+      "$ref": "#/$defs/strata"
+    }
+  },
+  "$defs": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "case_ids": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10000,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "clusters": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "group_id",
+          "case_ids"
+        ],
+        "properties": {
+          "group_id": {
+            "$ref": "#/$defs/name"
+          },
+          "case_ids": {
+            "$ref": "#/$defs/case_ids"
+          }
+        }
+      }
+    },
+    "strata": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "stratum",
+          "label_source",
+          "case_ids"
+        ],
+        "properties": {
+          "stratum": {
+            "$ref": "#/$defs/name"
+          },
+          "label_source": {
+            "enum": [
+              "reference_label",
+              "injected_mutation",
+              "operator_declared"
+            ]
+          },
+          "case_ids": {
+            "$ref": "#/$defs/case_ids"
+          }
+        }
+      }
+    }
+  }
+}

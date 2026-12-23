@@ -14,6 +14,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import cast
 
+from eosa.instrument.evidence._resampling import sign_flip_extremes
+
 INPUT_SCHEMA = "goppi_eosa.paired_binary_common_input.v1"
 POLICY_SCHEMA = "goppi_eosa.paired_binary_common_policy.v1"
 RESULT_SCHEMA = "goppi_eosa.paired_binary_common_result.v1"
@@ -39,11 +41,15 @@ MAX_CASES = 10_000
 MIN_REPLICATES = 64
 MAX_REPLICATES = 10_000
 MAX_WORK = 1_000_000
+# Above 12 cases, each case needs the smallest number of bootstrap rows and of sign rows.
+MAX_MEASURED_CASES = min(MAX_CASES, MAX_WORK // (2 * MIN_REPLICATES))
 MAX_SAFE_INTEGER = 2**53 - 1
 EXACT_MAX_CASES = 12
 MIN_MEASURED_CASES = 2
 MAX_ALPHA = 0.5
 DEFAULT_REPLICATES = 5000
+# The largest number of cases for which a policy with the default numbers of rows is possible.
+MAX_DEFAULT_POLICY_CASES = MAX_WORK // (2 * DEFAULT_REPLICATES)
 SEED_BYTES = 32
 GENERATOR_ID = "eosa.resample_sha256_counter.v1"
 ASSUMPTIONS = (
@@ -451,15 +457,8 @@ def _inference(
     )
     lower = _rank(samples, policy.alpha / 2)
     upper = _rank(samples, 1 - policy.alpha / 2)
-    observed = abs(sum(differences))
     signs = policy.sign_vectors
-    vectors = itertools.product((-1, 1), repeat=n) if signs is None else signs
-    extreme = sum(
-        abs(sum(sign * difference for sign, difference in zip(row, differences, strict=True)))
-        >= observed
-        for row in vectors
-    )
-    total = 2**n if signs is None else len(signs)
+    extreme, total = sign_flip_extremes(differences, signs)
     p_value = extreme / total if signs is None else (extreme + 1) / (total + 1)
     return (
         sum(differences) / n,

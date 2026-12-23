@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eosa:contract:judge_validity_policy.v1",
+  "title": "judge_validity_policy.v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "known_good_expected",
+    "known_bad_expected",
+    "confidence",
+    "dependence",
+    "independent_clusters"
+  ],
+  "properties": {
+    "schema": {
+      "const": "judge_validity_policy.v1"
+    },
+    "known_good_expected": {
+      "type": "integer",
+      "enum": [
+        0,
+        1
+      ]
+    },
+    "known_bad_expected": {
+      "type": "integer",
+      "enum": [
+        0,
+        1
+      ]
+    },
+    "confidence": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "exclusiveMaximum": 1
+    },
+    "dependence": {
+      "enum": [
+        "independent",
+        "clustered",
+        "unknown"
+      ]
+    },
+    "independent_clusters": {
+      "type": "boolean"
+    }
+  },
+  "if": {
+    "properties": {
+      "dependence": {
+        "const": "clustered"
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "independent_clusters": {
+        "const": false
+      }
+    }
+  }
+}
