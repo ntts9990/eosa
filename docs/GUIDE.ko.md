@@ -4,7 +4,7 @@
 
 이 안내서는 [README](../README.ko.md)의 세부 내용을 담습니다. 설치 방법, 빠른 시작
 결과 전체, 지원 프로필, 로컬 기록, 결과가 의미하는 것을 다룹니다. 대상은
-`eosa==0.0.5`입니다. 사용하는 실행 파일의 `eosa capabilities --json`으로 경로를
+`eosa==0.0.6`입니다. 사용하는 실행 파일의 `eosa capabilities --json`으로 경로를
 확인하세요. 패키지 버전만으로는 지원 경로를 판단할 수 없습니다. 도움말에
 `--schema-version`이 있으면 `eosa capabilities --schema-version v2 --json`으로 설치된 명령
 전체를 확인하세요. 기본값과 `v1`은 호환용 목록을 반환합니다.
@@ -19,7 +19,7 @@ macOS 26(arm64)에서 전체 검사를 돌립니다. 일반 아티팩트 읽기�
 ### CLI
 
 ```sh
-uv tool install 'eosa==0.0.5'
+uv tool install 'eosa==0.0.6'
 eosa --help
 eosa capabilities --json
 ```
@@ -27,7 +27,7 @@ eosa capabilities --json
 앱만 설치해도 호환되는 `eosa-core`가 함께 설치됩니다. 같은 `uv tool install` 명령으로
 uv가 설치한 이전 `eosa` 도구도 `--force` 없이 갱신됩니다. 셸에서 `eosa`를 찾지 못하면
 `uv tool update-shell`을 실행하고 새 셸을 여세요. 설치 없이 명령 하나만 실행하려면
-`uvx eosa@0.0.5 <command>`를 사용하세요.
+`uvx eosa@0.0.6 <command>`를 사용하세요.
 
 ### Python API
 
@@ -35,7 +35,7 @@ uv가 설치한 이전 `eosa` 도구도 `--force` 없이 갱신됩니다. 셸에
 
 ```sh
 uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python 'eosa==0.0.5'
+uv pip install --python .venv/bin/python 'eosa==0.0.6'
 .venv/bin/python - <<'PY'
 from pathlib import Path
 from eosa.instrument.ingest.deepeval_accounting import audit_deepeval_file
@@ -143,14 +143,14 @@ eosa는 0.0.3부터 페이로드 스키마 `eosa.evidence-bundle.v1`을 요구�
   비교합니다. 평가 실행과 외부 패치의 로컬 수용은 Goppi 소유이며, 이 선택형 경로는
   `run verify-paired`를 지원하는 Goppi 설치본의 오프라인 검증 보고를 읽을 뿐
   설정된 실행 파일의 신원, 실제 결속 검사, 선언된 모델·공급자 출처를 독립적으로
-  인증하지 않습니다. npm의 Goppi 0.0.5에 이 명령이 들어 있습니다:
-  `npm install -g @ntts9990/goppi@0.0.5` (Node.js 24.x 또는 26.15.1 이상의
+  인증하지 않습니다. npm의 Goppi 0.0.6에 이 명령이 들어 있습니다:
+  `npm install -g @ntts9990/goppi@0.0.6` (Node.js 24.x 또는 26.15.1 이상의
   26.x). eosa는 자체 작업이나 제공자를 실행하지 않고, 인과관계를 확립하거나 재시도 효과를 측정하지 않습니다.
   [`records audit-trajectory`](../STORAGE.md#retain-a-goppi-paired-trajectory)로 같은
   입력과 결과를 보관하고, `records read-trajectory`로 원본 내보내기와 Goppi 없이 다시
   확인할 수 있습니다.
 
-eosa 0.0.5는 v1 내보내기에는 `goppi_trajectory_review.v3`을, `execution.v2`
+eosa 0.0.6은 v1 내보내기에는 `goppi_trajectory_review.v3`을, `execution.v2`
 내보내기에는 `goppi_trajectory_review.v4`를 반환하며, 내보내기의 cycle 상태, 단계
 판정 상태, 선언된 실행기·공급자·모델 필드를 고정 공급자·모델 요구 없이 미검증 생산자
 주장으로 드러내고 `--view outcome-actions`도 제공합니다. 보기 선택과 검증기 상태 해석
@@ -158,6 +158,7 @@ eosa 0.0.5는 v1 내보내기에는 `goppi_trajectory_review.v3`을, `execution.
 
 | Goppi | eosa | 참고 |
 | --- | --- | --- |
+| 0.0.6 | 0.0.6 | 2026-12-24 배포. 결과가 나오기 전에 통계 방법을 고르는 `statistics-select`와, 결과를 기록하고 전체 결론 하나를 내는 `statistics-ledger`를 추가합니다. 결론은 `reject` 또는 `needs_human_review`이며 승인은 없습니다. [변경 기록](../CHANGELOG.md#006)을 참고하세요. |
 | 0.0.5 | 0.0.5 | 2026-12-18 배포. Goppi, `eosa`, `eosa-core`는 같은 버전을 씁니다. `statistics-paired`, `statistics-bounds`, `statistics-rare`를 추가합니다. `eosa`는 이제 `scipy==1.18.1`이 필요합니다. `claude_code_2_1_341_native` 실행 프로필을 받습니다. stderr 오류 출력은 `evidence_error.v2`를 씁니다. `ingest`와 `project` 오류는 `instrument_error.v2`를 씁니다. [변경 기록](../CHANGELOG.md#005)을 참고하세요. |
 | 0.0.4 | 0.0.4 | Goppi 공개 evalset authoring 교환을 검사하는 `audit-authoring`을 추가합니다. `eosa-core` 0.0.4가 `eosa` 0.0.4와 함께 배포됩니다. |
 | 0.0.3 | 0.0.3 | 앞으로 호환성을 유지할 최초 기준선(유지관리자 결정(2026-12-14))이며, 0.0.2와 Pi 1.5.0 기록을 포함한 이전 사양·기록의 호환성 및 마이그레이션은 보장 범위 밖입니다. `pi_1_8_0` / `native_pi_1_8_lifecycle.v1` trajectory 검토·기록 검증을 추가하며 `eosa-core` 0.0.3이 함께 배포됩니다. |

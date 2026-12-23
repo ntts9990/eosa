@@ -88,7 +88,7 @@ uses `statistics_ledger.v2` to bind its exact schema and content digest. An
 updated synthesis reads both ledger versions and still emits the synthesis v1
 contract. Default CLI paths keep their existing versions and output bytes.
 
-Scope: development changes across the entire repository. eosa 0.0.3 to 0.0.5
+Scope: development changes across the entire repository. eosa 0.0.3 to 0.0.6
 release them. Published 0.2.0 remains unchanged. [Milestone #2](https://github.com/ntts9990/eosa/milestone/2)
 tracks checkpoint delivery and final verification. Package versions and publication
 are outside this milestone. The decisions and migration boundaries below describe
