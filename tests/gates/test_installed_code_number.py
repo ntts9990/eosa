@@ -166,6 +166,22 @@ def test_source_archives_give_the_number_of_the_wheels(
     assert Installation(tmp_path / "venv").uv(*archives).version() == _expected(wheels)
 
 
+def test_installation_from_git_gives_the_number_of_the_wheels(
+    tmp_path: Path, source: Path, wheels: Wheels
+) -> None:
+    clone = tmp_path / "repository"
+    shutil.copytree(source, clone, symlinks=True, ignore=shutil.ignore_patterns("dist"))
+    identity = ["-c", "user.name=test", "-c", "user.email=test@example.invalid"]
+    _success(["git", "init", "--quiet"], clone)
+    _success(["git", "add", "--all"], clone)
+    _success(["git", *identity, "commit", "--quiet", "--no-gpg-sign", "-m", "test"], clone)
+    url = f"git+{clone.as_uri()}"
+    from_git = Installation(tmp_path / "venv").uv(url, f"{url}#subdirectory={CORE.as_posix()}")
+    direct_url = from_git.record("eosa").with_name("direct_url.json").read_text(encoding="utf-8")
+    assert '"vcs":"git"' in direct_url.replace(" ", "")
+    assert from_git.version() == _expected(wheels)
+
+
 def test_one_changed_file_in_either_package_gives_another_number(
     tmp_path: Path, wheels: Wheels, changed: dict[Path, Wheels]
 ) -> None:
@@ -294,6 +310,40 @@ def test_damaged_or_hash_free_record_is_unknown(
         assert installed.version() == UNKNOWN
     finally:
         record.write_bytes(original[record])
+
+
+def test_a_file_changed_after_the_installation(tmp_path: Path, wheels: Wheels) -> None:
+    """Hold the documented limit: RECORD does not show an edited or a deleted file."""
+    changed = Installation(tmp_path / "venv").uv(*wheels)
+    with (changed.site / "eosa/cli/render.py").open("a", encoding="utf-8") as stream:
+        stream.write("\n")
+    (changed.site / "eosa_core/py.typed").unlink()
+    assert changed.version() == _expected(wheels)
+    (changed.site / "eosa/added.py").touch()
+    assert changed.version() == UNKNOWN
+
+
+@pytest.mark.parametrize(
+    "content", [None, b"", b"\xff\xfe\n"], ids=["missing", "empty", "not-utf-8"]
+)
+def test_damaged_metadata_gives_an_unknown_version_and_no_error(
+    content: bytes | None, installed: Installation, wheels: Wheels
+) -> None:
+    metadata = installed.record("eosa").with_name("METADATA")
+    intact = metadata.read_bytes()
+    metadata.unlink()
+    if content is not None:
+        metadata.write_bytes(content)
+    try:
+        assert installed.version() == _expected(wheels).replace(VERSION, "unknown", 1)
+    finally:
+        metadata.write_bytes(intact)
+
+
+def test_closed_standard_output_is_not_an_error(installed: Installation) -> None:
+    command = f'exec "{installed.python}" -m eosa.cli.main --version >&-'
+    result = _run(["sh", "-c", command], installed.folder)
+    assert (result.returncode, result.stdout, result.stderr) == (0, "", "")
 
 
 def test_two_records_beside_one_package_are_unknown(

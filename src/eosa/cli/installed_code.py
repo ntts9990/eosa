@@ -2,8 +2,9 @@
 
 The number is the first 12 hex digits of a SHA-256 over one line for each file of the
 packages ``eosa`` and ``eosa_core``: ``<SHA-256 in hex>  <path>\\n``, sorted by path.
-The file hashes come from RECORD, so no package file is read. The result is
-``unknown`` when the records do not describe the code that is running.
+The file hashes come from RECORD, so no package file is read: a file that was edited or
+deleted after the installation does not change the number. The result is ``unknown`` when
+the records do not describe the code that is running.
 """
 
 from __future__ import annotations
@@ -98,7 +99,7 @@ def _code_number(app: Distribution | None) -> str:
 def _version(app: Distribution | None) -> str:
     try:
         return (version("eosa") if app is None else app.version) or UNKNOWN
-    except (PackageNotFoundError, KeyError, OSError):
+    except (PackageNotFoundError, KeyError, OSError, ValueError):
         return UNKNOWN
 
 

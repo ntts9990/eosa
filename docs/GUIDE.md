@@ -448,8 +448,8 @@ background service.
 ## CLI
 
 Use `eosa <command> --help` for options and `eosa --version` for the installed
-version and [code number](#installed-code-number). Alongside the workflows above, `inspect` checks artifact manifests, `check`
-examines release evidence linkage, `absence` checks population presence,
+version and [code number](#installed-code-number). Alongside the workflows above,
+`inspect` checks artifact manifests, `check` examines release evidence linkage, `absence` checks population presence,
 `boundary scan` checks configured verdict vocabulary, and `drift check` /
 `pins refresh` work with supplied pin registries. [JSON contracts](../contracts/)
 define each command family's results and errors. For scan and pin resource limits
@@ -466,13 +466,18 @@ eosa 0.0.6 (code 3f9a1c2b7d04)
 eosa 0.0.6 (code unknown)
 ```
 
+The 0.0.6 release on PyPI and earlier releases print only the version.
+
 If two installations print the same number, the same package files were installed.
 
 - **What it covers:** every file of the packages `eosa` and `eosa_core`, including the
   JSON schemas. A change in one file of either package gives another number.
 - **What it does not cover:** Python, the other dependencies, and package metadata such
-  as the version. The number names the code that was installed. It does not prove that
-  the files were not changed afterwards.
+  as the version.
+- **Files changed after the installation:** the number names the code that was installed,
+  not the files as they are now. If someone edits or deletes an installed file, the number
+  stays the same. If someone adds a file to a package folder, the result is `unknown`.
+  Install eosa again if you are not sure.
 - **How it is made:** the first 12 hex digits of the SHA-256 over one line for each file,
   `<SHA-256 of the file>  <path>`, sorted by path. The file hashes come from the
   installation record (`RECORD`), so eosa does not read the files again.
@@ -490,5 +495,6 @@ done
 ```
 
 For code from another branch, replace `origin/main` with that branch. Later commits that
-change only documentation or tests have the same number. `pip install git+https://...`
+change only documentation or tests have the same number. Commits from before this feature
+print no number. `pip install git+https://...`
 takes `eosa-core` from PyPI, so its number can belong to no commit.

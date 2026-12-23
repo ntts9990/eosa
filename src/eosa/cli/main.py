@@ -1134,7 +1134,8 @@ class _VersionAction(argparse.Action):
     """Read the installation records only when the caller asks for the version."""
 
     def __call__(self, parser: argparse.ArgumentParser, *_: Any, **__: Any) -> None:
-        sys.stdout.write(installed_code.version_line() + "\n")
+        # print, not sys.stdout.write: a closed standard output is None.
+        print(installed_code.version_line())
         parser.exit()
 
 
