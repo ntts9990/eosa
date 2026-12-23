@@ -19,8 +19,10 @@ from eosa.instrument.evidence.goppi_identity import length_prefixed_digest
 from eosa.instrument.evidence.goppi_trajectory import (
     AVAILABILITIES,
     CAPTURE_PROFILE_BY_RUNNER,
+    EXTENDED_PAIRED_SCHEMA_DIGEST,
     MAX_SPANS_PER_UNIT,
     STAGES,
+    THINKING_LEVEL_NOT_SENT,
 )
 
 type Json = dict[str, Any]
@@ -117,6 +119,7 @@ def check_v1(documents: ExchangeDocuments) -> None:
 def check_v2(documents: ExchangeDocuments) -> None:
     """Raise ExchangeInconsistency at the first rule that a v2 exchange breaks."""
     execution = documents.execution
+    _check_schema_selection(documents)
     _check_shared_rules(documents)
     _check_verdicts(execution)
     _check_builds(execution)
@@ -128,6 +131,18 @@ def check_v2(documents: ExchangeDocuments) -> None:
             "EXCHANGE_TRAJECTORY_BINDING_MISMATCH",
             f"/trajectory/units/{index}/context/runner_model",
         )
+
+
+def _check_schema_selection(documents: ExchangeDocuments) -> None:
+    """An exchange has the second v2 schema if, and only if, Goppi sent no thinking level."""
+    files = {item["path"]: item["sha256"] for item in documents.paired_manifest["files"]}
+    declaration = documents.execution["source"]["runner_declaration"]
+    _require(
+        (files["schema.json"] == EXTENDED_PAIRED_SCHEMA_DIGEST)
+        == (declaration["thinking_level_source"] == THINKING_LEVEL_NOT_SENT),
+        "EXCHANGE_SCHEMA_CONTENT_MISMATCH",
+        "/paired_manifest/files",
+    )
 
 
 def _check_shared_rules(documents: ExchangeDocuments) -> None:

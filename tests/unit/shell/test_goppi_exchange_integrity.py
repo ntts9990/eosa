@@ -142,15 +142,16 @@ def test_an_exchange_rewritten_as_a_whole_is_consistent() -> None:
     assert result.source_authentication == "not_checked"
 
 
-def test_pinned_schemas_are_the_contract_schemas() -> None:
-    for version in ("v1", "v2"):
-        contract = app.FORMATS[f"goppi.paired_run_exchange.execution.{version}"]
-        for family, accepted in (
-            ("run", contract.paired_schemas),
-            ("trajectory", contract.trajectory_schemas),
-        ):
-            name = f"schemas/goppi.paired_{family}_exchange.{version}.schema.json"
-            assert sha256((CONTRACT / name).read_bytes()) in accepted
+def test_every_paired_schema_of_the_contract_is_accepted() -> None:
+    """The next schema that Goppi adds to the contract fails here until eosa reads it."""
+    read_versions: set[str] = set()
+    for family, field in (("run", "paired_schemas"), ("trajectory", "trajectory_schemas")):
+        for path in (CONTRACT / "schemas").glob(f"goppi.paired_{family}_exchange.*.schema.json"):
+            version = path.name.split(".")[2]
+            contract = app.FORMATS[f"goppi.paired_run_exchange.execution.{version}"]
+            assert sha256(path.read_bytes()) in getattr(contract, field), path.name
+            read_versions.add(version)
+    assert read_versions == {contract.name for contract in app.FORMATS.values()}
 
 
 def test_retired_schemas_are_the_published_ones() -> None:

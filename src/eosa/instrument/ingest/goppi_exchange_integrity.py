@@ -34,7 +34,11 @@ from eosa.instrument.evidence.goppi_exchange_consistency import (
     check_v2,
 )
 from eosa.instrument.evidence.goppi_identity import goppi_canonical_bytes, length_prefixed_digest
-from eosa.instrument.evidence.goppi_trajectory import MAX_ROWS, MEMBERS
+from eosa.instrument.evidence.goppi_trajectory import (
+    EXTENDED_PAIRED_SCHEMA_DIGEST,
+    MAX_ROWS,
+    MEMBERS,
+)
 from eosa.instrument.ingest.local_capture import CaptureError, CapturePolicy, RootReader
 from eosa.instrument.ingest.transport import DecodeError, decode_json
 
@@ -90,8 +94,9 @@ class ExchangeFormat:
     check: Callable[[ExchangeDocuments], None]
 
 
-# A new format adds one entry here. Each digest names schema bytes that Goppi 0.0.5 reads. A
-# schema.json with that digest is a known schema, so it can validate the other members.
+# A new format adds one entry here. The published Goppi 0.0.6 verifier accepted an exchange with
+# each of these schemas. The published 0.0.5 verifier accepted all but the second paired v2 schema.
+# A schema.json with one of these digests is a known schema, so it can validate the other members.
 FORMATS: Final[Mapping[str, ExchangeFormat]] = MappingProxyType(
     {
         "goppi.paired_run_exchange.execution.v1": ExchangeFormat(
@@ -114,14 +119,21 @@ FORMATS: Final[Mapping[str, ExchangeFormat]] = MappingProxyType(
         ),
         "goppi.paired_run_exchange.execution.v2": ExchangeFormat(
             "v2",
-            frozenset({"sha256:4deb9e768f2e31e198955597a78a10dada2da9acbbe712a5c498af198ebc553e"}),
+            frozenset(
+                {
+                    "sha256:4deb9e768f2e31e198955597a78a10dada2da9acbbe712a5c498af198ebc553e",
+                    # Only for an exchange with "not_sent". `check_v2` refuses other combinations.
+                    EXTENDED_PAIRED_SCHEMA_DIGEST,
+                }
+            ),
             frozenset({"sha256:e322cf973985ce4ebc9b9d645f2ac3e73f0969d6b3f0be056a9294e0fb3e533d"}),
             check_v2,
         ),
     }
 )
-# Schema bytes that published npm packages of @ntts9990/goppi wrote and that Goppi 0.0.5 does
-# not read. The digests were computed from exports made with those packages.
+# Schema bytes that published npm packages of @ntts9990/goppi wrote. The published 0.0.5 and 0.0.6
+# verifiers refused an exchange with each of them. The digests were computed from exports made with
+# the packages that the values name.
 RETIRED_SCHEMAS: Final[Mapping[str, str]] = MappingProxyType(
     {
         "sha256:e083e91c53652c9f5b7f0847123f147fd4a62bb09a8bf6aaa6d625b7e5f1242c": (

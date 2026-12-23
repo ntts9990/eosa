@@ -21,17 +21,13 @@ from eosa.instrument.evidence.goppi_identity import goppi_canonical_bytes, lengt
 
 CONFORMANCE = repo_root(Path(__file__).resolve()) / "fixtures/conformance"
 CONTRACT = CONFORMANCE / "goppi-exchange-contract/exchange-contract"
+# Every paired example of the contract. A new one is read without a change here.
 EXAMPLES = {
-    f"{version}/{name}": CONTRACT / f"examples/paired-run-exchange.{version}" / name
-    for version, name in (
-        ("v1", "retained"),
-        ("v1", "incomplete"),
-        ("v2", "retained"),
-        ("v2", "incomplete"),
-        ("v2", "complete"),
-    )
+    f"{root.parent.name.removeprefix('paired-run-exchange.')}/{root.name}": root
+    for root in sorted(CONTRACT.glob("examples/paired-run-exchange.*/*"))
+    if root.is_dir()
 }
-# Exports with the older v1 schema bytes that Goppi 0.0.5 still reads.
+# Exports with the older v1 schema bytes. The Goppi 0.0.5 and 0.0.6 verifiers accepted them.
 OLDER_V1 = {
     "older-v1/original": CONFORMANCE / "goppi-trajectory/exchange",
     "older-v1/neutral": CONFORMANCE / "goppi-trajectory-neutral/exchange",
@@ -325,6 +321,7 @@ ROW_BINDING = "EXCHANGE_ROW_BINDING_MISMATCH"
 CYCLE = "EXCHANGE_CYCLE_STATUS_INVALID"
 POLICY = "EXCHANGE_REPEAT_POLICY_INVALID"
 DECLARATION = "EXCHANGE_SOURCE_DECLARATION_INVALID"
+SCHEMA_CONTENT = "EXCHANGE_SCHEMA_CONTENT_MISMATCH"
 SHAPE = "EXCHANGE_SHAPE_INVALID"
 STAGE = "EXCHANGE_STAGE_INVALID"
 STAGE_ORDER = "EXCHANGE_STAGE_ORDER_INVALID"
@@ -522,7 +519,8 @@ def _source_cases() -> Iterator[Case]:
 # The trajectory companion.
 
 
-# Goppi 0.0.5 refuses these prefixes in every label. It accepts the longer or other prefixes.
+# The Goppi 0.0.5 and 0.0.6 verifiers refused each of these labels, and accepted each of the labels
+# in ACCEPTED_LABELS.
 REFUSED_LABELS = [
     f"{prefix}{separator}example"
     for prefix in ("sk", "ghp", "github_pat", "npm", "xox")
@@ -807,7 +805,7 @@ FUTURE_MANIFESTS: dict[str, Callable[[Any], None]] = {
 
 def _format_cases() -> Iterator[Case]:
     mixed, unknown = "EXCHANGE_FORMATS_MIXED", "EXCHANGE_SCHEMA_NOT_IN_CONTRACT"
-    v1, v2 = "v1/retained", "v2/retained"
+    v1, v2, not_sent = "v1/retained", "v2/retained", "v2/not-sent"
     for base, other in ((v1, v2), (v2, v1)):
         yield _raw(f"the paired schema of {other}", mixed, _swap_schema(SCHEMA, other), base)
         yield _raw(f"the companion of {other}", mixed, _swap_companion(other), base)
@@ -817,6 +815,25 @@ def _format_cases() -> Iterator[Case]:
             unknown,
             lambda members, member=member: rebind({**members, member: members[member] + b" "}),
         )
+    # Goppi uses the second v2 schema only for an execution document with "not_sent".
+    yield _raw("not_sent with the base schema", SHAPE, _swap_schema(SCHEMA, v2), not_sent)
+    for base in (v2, "v2/complete"):
+        yield _raw(
+            "the second schema without not_sent",
+            SCHEMA_CONTENT,
+            _swap_schema(SCHEMA, not_sent),
+            base,
+        )
+    yield _sealed("not_sent has a level", SHAPE, _declare(thinking_level="max"), not_sent)
+    yield _sealed(
+        "no level has another source", SHAPE, _declare(thinking_level_source="plan"), not_sent
+    )
+    yield _sealed(
+        "a sent level keeps the second schema",
+        SCHEMA_CONTENT,
+        _declare(thinking_level="max", thinking_level_source="plan"),
+        not_sent,
+    )
     for name, (base, member, schema) in retired_schemas().items():
         yield _raw(
             f"the {name} schema",
