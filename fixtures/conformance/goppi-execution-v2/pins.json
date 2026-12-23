@@ -3,9 +3,9 @@
     "goppi_version": "0.0.6",
     "package_json_sha256": "4a0ab54cf6b8de0595d3cb924bd68baac0fd7f067a2c46b33d8ac754bba62359",
     "schema": "eosa.goppi_candidate_verification.v1",
-    "source_commit": "410e374dceae4fb501f1e532e5a31faa1af42b20",
+    "source_commit": "034895ee1aefb531eb7e990cd2a4dcdf108c9cc5",
     "status": "match",
-    "tarball_sha256": "52f9ac215a3d97cbaf3aa1ff5d4132af977eedcc772da36df58dbd7dfe6816a2"
+    "tarball_sha256": "5bed17fe73e32bd85f4e488491903d067128a54c9a767f44d539f0136e133a2a"
   },
   "goppi_tarball_sha256": "b997b717893b83832f2a8f35ad05d28c7dd521e9759747edc1625f321dd2ddad",
   "members": {
@@ -176,8 +176,8 @@
   },
   "release": {
     "goppi_version": "0.0.6",
-    "source_commit": "410e374dceae4fb501f1e532e5a31faa1af42b20",
-    "tarball_sha256": "52f9ac215a3d97cbaf3aa1ff5d4132af977eedcc772da36df58dbd7dfe6816a2"
+    "source_commit": "034895ee1aefb531eb7e990cd2a4dcdf108c9cc5",
+    "tarball_sha256": "5bed17fe73e32bd85f4e488491903d067128a54c9a767f44d539f0136e133a2a"
   },
   "release_history": {
     "0.0.3": {
