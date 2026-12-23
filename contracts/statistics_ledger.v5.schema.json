@@ -1,0 +1,420 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eosa:contract:statistics_ledger.v5",
+  "title": "statistics_ledger.v5",
+  "description": "The grouped statistics ledger bound to one replayable checklist projection.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "declaration",
+    "selection",
+    "input_identity",
+    "entries",
+    "human_review",
+    "merge_authorized",
+    "execution_authorized",
+    "limitations",
+    "checklist_binding"
+  ],
+  "properties": {
+    "schema": {
+      "const": "statistics_ledger.v5"
+    },
+    "declaration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "identity",
+        "document"
+      ],
+      "properties": {
+        "identity": {
+          "$ref": "#/$defs/digest"
+        },
+        "document": {
+          "type": "object"
+        }
+      }
+    },
+    "selection": {
+      "type": "object",
+      "required": [
+        "schema"
+      ],
+      "properties": {
+        "schema": {
+          "const": "statistics_selection.v2"
+        }
+      }
+    },
+    "input_identity": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])"
+    },
+    "entries": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "$ref": "#/$defs/entry"
+      }
+    },
+    "human_review": {
+      "const": "required"
+    },
+    "merge_authorized": {
+      "const": false
+    },
+    "execution_authorized": {
+      "const": false
+    },
+    "limitations": {
+      "const": [
+        "results_are_source_claims",
+        "independent_execution_not_verified",
+        "ledger_not_authenticated",
+        "no_approval_authority",
+        "registration_time_not_verified"
+      ]
+    },
+    "checklist_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "table_file_sha256",
+        "paired_input_identity",
+        "groups_file_sha256",
+        "selection",
+        "cluster_unit",
+        "counts"
+      ],
+      "properties": {
+        "table_file_sha256": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])"
+        },
+        "paired_input_identity": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])"
+        },
+        "groups_file_sha256": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])"
+        },
+        "selection": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "stage",
+            "split",
+            "primary_repeat_index"
+          ],
+          "properties": {
+            "stage": {
+              "enum": [
+                "same_batch",
+                "held_in",
+                "held_out"
+              ]
+            },
+            "split": {
+              "enum": [
+                "explore",
+                "confirm"
+              ]
+            },
+            "primary_repeat_index": {
+              "const": 0
+            }
+          }
+        },
+        "cluster_unit": {
+          "enum": [
+            "producer_run",
+            "conversation",
+            "document",
+            "operator_declared"
+          ]
+        },
+        "counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "planned_cases",
+            "complete_cases",
+            "unavailable_slots",
+            "clusters",
+            "strata"
+          ],
+          "properties": {
+            "planned_cases": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            },
+            "complete_cases": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            "unavailable_slots": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20000
+            },
+            "clusters": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            },
+            "strata": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "stratum",
+                  "planned_cases"
+                ],
+                "properties": {
+                  "stratum": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}(?![\\s\\S])"
+                  },
+                  "planned_cases": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10000
+                  }
+                }
+              },
+              "maxItems": 10000
+            }
+          }
+        }
+      }
+    },
+    "run_statement": {
+      "description": "What the operator states about the run. eosa does not check it, and no finding or conclusion reads it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file_sha256",
+        "statement_digest",
+        "claim_scope",
+        "statement"
+      ],
+      "properties": {
+        "file_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "statement_digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "claim_scope": {
+          "const": "operator_declared_unverified"
+        },
+        "statement": {
+          "type": "object",
+          "required": [
+            "schema"
+          ],
+          "properties": {
+            "schema": {
+              "const": "statistics_run_statement.v1"
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+    },
+    "nullable_digest": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/digest"
+        }
+      ]
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rule",
+        "goal",
+        "method",
+        "command",
+        "result_schema",
+        "randomness",
+        "state",
+        "reason",
+        "input_identity",
+        "policy_sha256",
+        "result_file_sha256",
+        "result_digest",
+        "result"
+      ],
+      "properties": {
+        "rule": {
+          "enum": [
+            "compare_versions.paired_common.v1",
+            "compare_versions.missingness_bounds.v1",
+            "violation_rate.rare_upper.v1",
+            "judge_reliability.case_repeat_gtheory.v1",
+            "compare_versions.paired_cluster.v1",
+            "violation_rate.rare_stratum.v2",
+            "judge_validity.known_label_confusion.v1"
+          ]
+        },
+        "goal": {
+          "enum": [
+            "compare_versions",
+            "violation_rate",
+            "judge_reliability",
+            "judge_validity"
+          ]
+        },
+        "method": {
+          "enum": [
+            "paired_case_mean_percentile_sign_flip.v1",
+            "planned_paired_binary_identification_bounds.v1",
+            "clopper_pearson_one_sided_upper.v1",
+            "balanced_case_repeat_expected_mean_squares.v1",
+            "paired_cluster_ratio_percentile_sign_flip.v1",
+            "rare_violation_case_and_cluster_rates.v1",
+            "known_label_confusion.v1"
+          ]
+        },
+        "command": {
+          "enum": [
+            "statistics-paired",
+            "statistics-bounds",
+            "statistics-rare",
+            "statistics-ledger",
+            "statistics-judge"
+          ]
+        },
+        "result_schema": {
+          "enum": [
+            "goppi_eosa.paired_binary_common_report.v1",
+            "paired_missingness_bounds.v1",
+            "rare_violation_upper.v1",
+            "statistics_case_repeat_reliability.v1",
+            "paired_binary_cluster_report.v1",
+            "rare_violation_upper.v2",
+            "judge_validity_known_label.v1",
+            "goppi_eosa.paired_binary_common_report.v2"
+          ]
+        },
+        "randomness": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "seed"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "caller_supplied_resampling_indices",
+                "none"
+              ]
+            },
+            "seed": {
+              "type": "null"
+            }
+          }
+        },
+        "state": {
+          "enum": [
+            "recorded",
+            "not_measured"
+          ]
+        },
+        "reason": {
+          "enum": [
+            null,
+            "result_not_supplied"
+          ]
+        },
+        "input_identity": {
+          "$ref": "#/$defs/nullable_digest"
+        },
+        "policy_sha256": {
+          "$ref": "#/$defs/nullable_digest"
+        },
+        "result_file_sha256": {
+          "$ref": "#/$defs/nullable_digest"
+        },
+        "result_digest": {
+          "$ref": "#/$defs/nullable_digest"
+        },
+        "result": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object"
+            }
+          ]
+        }
+      },
+      "if": {
+        "properties": {
+          "state": {
+            "const": "recorded"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "reason": {
+            "type": "null"
+          },
+          "input_identity": {
+            "$ref": "#/$defs/digest"
+          },
+          "result_file_sha256": {
+            "$ref": "#/$defs/digest"
+          },
+          "result_digest": {
+            "$ref": "#/$defs/digest"
+          },
+          "result": {
+            "type": "object"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "reason": {
+            "const": "result_not_supplied"
+          },
+          "input_identity": {
+            "type": "null"
+          },
+          "policy_sha256": {
+            "type": "null"
+          },
+          "result_file_sha256": {
+            "type": "null"
+          },
+          "result_digest": {
+            "type": "null"
+          },
+          "result": {
+            "type": "null"
+          }
+        }
+      }
+    }
+  }
+}

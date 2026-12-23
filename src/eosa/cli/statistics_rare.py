@@ -7,19 +7,27 @@ import math
 from pathlib import Path
 from typing import cast
 
-from eosa.cli.evidence import ReportOutput, run_cli
-from eosa.cli.statistics_input import common_input_error, validated_file
-from eosa.cli.statistics_paired import configure_source, read_common_input
+from eosa.cli.evidence import EvidenceError, ReportOutput, run_cli, usage_error
+from eosa.cli.local_json import validate
+from eosa.cli.statistics_groups import group_binding, read_resampling
+from eosa.cli.statistics_input import common_input_error, decoded_object
+from eosa.cli.statistics_paired import configure_source, read_common_input, read_grouped_input
 from eosa.cli.statistics_summary import configure_output, render_rare
 from eosa.instrument.evidence.common_paired import CommonPairedError, parse_common_input
 from eosa.instrument.evidence.paired_sensitivity import (
     PairedSensitivityError,
     rare_violation_counts,
 )
+from eosa.instrument.evidence.statistics_stratum import Arm, StratumError, count_events, slice_cases
+from eosa.instrument.ingest.schema import packaged_validator
 from eosa.instrument.service.rare_violation import RareViolationLimitError, exact_upper_limit
+from eosa.instrument.service.statistics_rates import RateDesign, rare_report
 
 POLICY_SCHEMA = "rare_violation_policy.v1"
+POLICY_SCHEMA_V2 = "rare_violation_policy.v2"
 RESULT_SCHEMA = "rare_violation_upper.v1"
+RESULT_SCHEMA_V2 = "rare_violation_upper.v2"
+METHOD_V2 = "rare_violation_case_and_cluster_rates.v1"
 METHOD = "clopper_pearson_one_sided_upper.v1"
 POLICY_MAX_BYTES = 64 * 1024
 
@@ -30,6 +38,8 @@ def configure(parser: argparse.ArgumentParser) -> None:
         "planned cases. Missing cases stay in the worst-case denominator."
     )
     configure_source(parser)
+    parser.add_argument("--groups", type=Path, metavar="FILE")
+    parser.add_argument("--cluster-policy", type=Path, metavar="FILE")
     parser.add_argument("--policy", type=Path, required=True, metavar="FILE")
     configure_output(parser)
 
@@ -60,11 +70,62 @@ def _policy(document: dict[str, object]) -> tuple[str, int, float, bool]:
     return arm, polarity, confidence, independent
 
 
+def _produce_v2(
+    args: argparse.Namespace, policy: dict[str, object], policy_hash: str,
+) -> dict[str, object]:
+    if args.groups is None:
+        raise usage_error()
+    groups, groups_hash, source = read_grouped_input(args)
+    design = RateDesign(cast(str, policy["dependence"]), cast(bool, policy["independent_clusters"]))
+    plan_path = cast(Path | None, args.cluster_policy)
+    if plan_path is not None and not design.clustered:
+        raise usage_error()
+    plan, plan_hash = read_resampling(plan_path, len(groups.clusters))
+    try:
+        population = slice_cases(groups, cast(str | None, policy["stratum"]))
+        arm, value = cast(Arm, policy["arm"]), cast(int, policy["violation_value"])
+        counts = count_events(population, arm, value)
+        report = rare_report(counts, design, float(cast(float, policy["confidence"])), plan)
+    except StratumError as exc:
+        raise common_input_error(str(exc), "/groups") from exc
+    except (PairedSensitivityError, RareViolationLimitError) as exc:
+        raise common_input_error(str(exc), "/policy") from exc
+    data = groups.data
+    return {
+        "schema": RESULT_SCHEMA_V2,
+        "method": METHOD_V2,
+        "source": source,
+        "policy": {**policy, "file_sha256": policy_hash, "resampling_file_sha256": plan_hash},
+        "case_groups": group_binding(groups, groups_hash),
+        "selection": {"stage": data.stage, "split": data.split, "primary_repeat_index": 0},
+        **report,
+        "limitations": [
+            "case_rate_and_cluster_prevalence_have_distinct_targets",
+            "independence_and_registration_time_not_verified",
+            "bootstrap_coverage_not_established_for_design",
+            "exact_endpoints_require_independent_units_and_target_their_mean_event_probability",
+            "no_approval_authority",
+        ],
+        "human_review": "required",
+        "merge_authorized": False,
+        "execution_authorized": False,
+    }
+
+
 def produce(args: argparse.Namespace) -> dict[str, object]:
-    document, source = read_common_input(args)
-    policy_doc, policy_sha = validated_file(
-        cast(Path, args.policy), schema=POLICY_SCHEMA, location="/policy", maximum=POLICY_MAX_BYTES
+    legacy = (
+        read_common_input(args) if args.groups is None and args.cluster_policy is None else None
     )
+    policy_doc, policy_sha = decoded_object(
+        cast(Path, args.policy), location="/policy", maximum=POLICY_MAX_BYTES
+    )
+    schema = POLICY_SCHEMA_V2 if policy_doc.get("schema") == POLICY_SCHEMA_V2 else POLICY_SCHEMA
+    validate(packaged_validator(schema), policy_doc, EvidenceError, "INVALID_INPUT", "/policy")
+    if schema == POLICY_SCHEMA_V2:
+        return _produce_v2(args, policy_doc, policy_sha)
+    if legacy is None:
+        raise usage_error()
+    document, source = legacy
     arm, polarity, confidence, independent = _policy(policy_doc)
     try:
         data = parse_common_input(document)
@@ -130,5 +191,5 @@ def main(argv: list[str]) -> int:
         argv,
         configure,
         produce,
-        ReportOutput(RESULT_SCHEMA, summary=render_rare),
+        ReportOutput((RESULT_SCHEMA, RESULT_SCHEMA_V2), summary=render_rare),
     )

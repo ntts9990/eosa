@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eosa:contract:rare_violation_policy.v2",
+  "title": "rare_violation_policy.v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "arm",
+    "violation_value",
+    "stratum",
+    "confidence",
+    "dependence",
+    "independent_clusters"
+  ],
+  "properties": {
+    "schema": {
+      "const": "rare_violation_policy.v2"
+    },
+    "arm": {
+      "enum": [
+        "baseline",
+        "candidate"
+      ]
+    },
+    "violation_value": {
+      "type": "integer",
+      "enum": [
+        0,
+        1
+      ]
+    },
+    "stratum": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      ]
+    },
+    "confidence": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "exclusiveMaximum": 1
+    },
+    "dependence": {
+      "enum": [
+        "independent",
+        "clustered",
+        "unknown"
+      ]
+    },
+    "independent_clusters": {
+      "type": "boolean"
+    }
+  },
+  "if": {
+    "properties": {
+      "dependence": {
+        "const": "clustered"
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "independent_clusters": {
+        "const": false
+      }
+    }
+  }
+}

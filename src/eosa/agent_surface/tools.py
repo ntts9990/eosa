@@ -34,9 +34,10 @@ def _description(value: str) -> str:
 
 
 def _capabilities_tool(descriptor: CommandDescriptor) -> dict[str, object]:
-    if len(descriptor.profiles) != 1:
+    profiles = descriptor.profiles_for("v1")
+    if len(profiles) != 1:
         raise ValueError("CAPABILITIES_TOOL_PROFILE_MISMATCH")
-    profile = descriptor.profiles[0]
+    profile = profiles[0]
     if (
         profile.name != "default"
         or profile.required_inputs
@@ -116,9 +117,11 @@ def _inspection_tools(descriptor: CommandDescriptor, view: str) -> list[dict[str
 
 
 def _baseline_tool(descriptor: CommandDescriptor) -> dict[str, object]:
-    if len(descriptor.profiles) != 1:
+    # The tool gives the default view only. The usage view stays a CLI option.
+    profiles = [row for row in descriptor.profiles if "view" not in row.required_inputs]
+    if len(profiles) != 1:
         raise ValueError("AUDIT_BASELINE_TOOL_PROFILE_MISMATCH")
-    profile = descriptor.profiles[0]
+    profile = profiles[0]
     if (
         profile.name != "goppi-baseline-exchange-v2"
         or profile.required_inputs != ("exchange",)

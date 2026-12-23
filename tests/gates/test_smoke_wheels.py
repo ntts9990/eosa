@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from _child_limit import CHILD_LIMIT_SECONDS
 
 from scripts import smoke_wheels
 
@@ -22,7 +23,7 @@ def test_direct_script_help_outside_checkout(tmp_path: Path) -> None:
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=CHILD_LIMIT_SECONDS,
     )
     assert result.returncode == 0
     assert result.stderr == ""

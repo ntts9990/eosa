@@ -3,45 +3,129 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable, Mapping
 from typing import Final, cast
 
+from eosa.cli.statistics_run_statement_text import ledger_statement, synthesis_statements
 from eosa.instrument.evidence.case_repeat_reliability import (
     RESULT_SCHEMA as CASE_REPEAT_SCHEMA,
 )
 from eosa.instrument.evidence.common_paired import (
+    MAX_WORK,
+    MIN_REPLICATES,
     POLICY_SCHEMA,
     monte_carlo_resolution,
 )
+from eosa.instrument.evidence.statistics_cluster_paired import (
+    POLICY_SCHEMA as CLUSTER_POLICY_SCHEMA,
+)
+from eosa.instrument.evidence.statistics_cost import RULE as COST_RULE
+from eosa.instrument.evidence.statistics_selection import (
+    CLUSTER_REPORT_SCHEMA,
+    CLUSTER_RULE,
+    JUDGE_VALIDITY_RULE,
+    MAX_COUNT,
+    STRATUM_RATE_RULE,
+)
 from eosa.instrument.evidence.statistics_synthesis import (
     BOUNDS_RULE,
+    CHECKLIST_LEDGER_SCHEMA,
+    COST_LEDGER_SCHEMA,
+    DECISION_ARM,
+    DESIGN_LEDGER_SCHEMA,
+    FAILED_FINDINGS,
     LEDGER_SCHEMA,
     MC_LEDGER_SCHEMA,
+    MET_FINDINGS,
     PAIRED_RULE,
     RARE_RULE,
+    has_criterion_without_goal,
 )
 
 REASON_TEXT: Final = {
     "HARM_PAIRED_DIFFERENCE_BELOW_MARGIN": (
-        "The paired interval and missingness bounds fall below the allowed difference."
+        "The paired decision interval falls below the allowed difference."
     ),
-    "HARM_VIOLATIONS_ABOVE_LIMIT": "Observed violations exceed the registered count limit.",
+    "VIOLATIONS_ABOVE_LIMIT": (
+        "The observed violations of the candidate are above the limit that was registered."
+    ),
+    "COST_TIME_ABOVE_LIMIT": (
+        "The interval of a cost or time median is above the limit that was registered."
+    ),
     "NO_METHOD_SELECTED": "The declaration did not qualify for a registered method.",
     "PRECONDITION_FAILED": "A method precondition failed or remained unasserted.",
+    "VIOLATION_ARM_NOT_CANDIDATE": (
+        "The recorded violation counts describe an arm other than the candidate."
+    ),
+    "COST_ARM_NOT_CANDIDATE": (
+        "The registered cost/time criterion names an arm other than the candidate."
+    ),
+    "GROUP_OUTCOMES_NOT_RECORDED": (
+        "The grouped result does not record the change of each group that a decision needs."
+    ),
     "METHOD_NOT_MEASURED": "The criterion needs a result that was unavailable.",
-    "INTERVAL_CROSSES_MARGIN": "The paired interval does not resolve the harm threshold.",
+    "INSUFFICIENT_INDEPENDENT_UNITS": (
+        "With this many independent units, at least one of the two findings is out of reach. "
+        "The evidence does not decide if the candidate is worse by more than the registered margin."
+    ),
+    "INTERVAL_LEVEL_BELOW_DECISION_LEVEL": (
+        "A recorded interval has a level below the fixed decision level. "
+        "Register an input confidence of 0.95 for one cost/time limit, "
+        "or 0.975 if the policy has two limits."
+    ),
+    "INTERVAL_CROSSES_MARGIN": "The decision interval does not resolve the harm threshold.",
+    "INTERVAL_CROSSES_LIMIT": (
+        "The interval of a cost or time median contains the registered limit."
+    ),
+    "LIMIT_CANNOT_BE_EXCEEDED": (
+        "The registered limit is equal to or above the number of planned cases, so no result "
+        "can exceed it. Register a limit below the number of planned cases before the next test."
+    ),
     "MISSINGNESS_CAN_FLIP": "The available outcomes leave room for a different finding.",
     "MULTIVERSE_UNSTABLE": "At least one goal finding differs across the analysis choices.",
-    "NO_HARM_CRITERION": "A goal has no registered harm criterion.",
+    "NO_CRITERION_REGISTERED": "A goal has no registered criterion.",
+    "CRITERION_WITHOUT_GOAL": (
+        "The policy registers a criterion for a goal that the declaration does not have."
+    ),
     "HUMAN_DECISION_REQUIRED": "A person must make the decision.",
+}
+# With several analysis choices, a goal has the codes of all of them next to the counts of one.
+CHOICES_REASON_TEXT: Final = REASON_TEXT | {
+    "LIMIT_CANNOT_BE_EXCEEDED": (
+        "In at least one analysis choice, the registered limit is equal to or above the number "
+        "of planned cases, so no result can exceed it. Register a limit below the number of "
+        "planned cases before the next test."
+    ),
 }
 FINDING_TEXT: Final = {
     "harm_established": "harm found under the registered criterion",
     "no_harm_found": "no harm found under the registered criterion",
+    "limit_exceeded": "above the limit",
+    "limit_not_exceeded": "not above the limit",
     "undetermined": "evidence leaves the finding undetermined",
-    "no_criterion": "no harm criterion registered",
+    "no_criterion": "no criterion registered",
     "no_method_selected": "no method selected",
 }
+# The first line separates a review with met criteria from a review with weak evidence.
+EVIDENCE_TEXT: Final = {
+    "criteria_met": "Every registered criterion is met. A person makes the decision now.",
+    "criteria_not_met": "At least one registered criterion is not met.",
+    "evidence_insufficient": "The evidence does not decide at least one registered criterion.",
+    "no_criterion_registered": "No goal has a registered criterion, so eosa makes no finding.",
+}
+LIMIT_HEAD: Final = {
+    "limit_exceeded": "Limit exceeded.",
+    "limit_not_exceeded": "Limit not exceeded.",
+}
+PRIMARY_NOTE: Final = " These counts are of the primary choice."
+LIMIT_NOTE = (
+    "This is a limit on the count, not evidence about the rate. "
+    "eosa does not test the difference of the two counts."
+)
+# statistics-paired needs this much work for each case, so it stops above this many cases.
+MAX_PAIRED_CASES: Final = MAX_WORK // (2 * MIN_REPLICATES)
 ADVISORY = "Human review required. This report grants no approval."
+BOOTSTRAP_LIMIT = "Coverage at this level is not established for small samples."
 MC_RESOLUTION_LIMIT = "This resolution gives no upper bound on the underlying p-value."
 
 
@@ -77,8 +161,144 @@ def _range(low: object, high: object) -> str:
     return f"[{_percent(low)}, {_percent(high)}]"
 
 
+def pair_cells(cells: Mapping[str, object], names: tuple[str, ...], *, measured: bool) -> str:
+    """Count the complete pairs by outcome. A difference of zero does not show these counts.
+
+    `names` gives the fields for fail to pass, pass to fail, both failed, and both passed.
+    A result that was not measured has complete pairs that are not the planned cohort,
+    so it shows only the two changes.
+    """
+    changed = f"Fail to pass: {cells[names[0]]}. Pass to fail: {cells[names[1]]}."
+    if not measured:
+        return changed
+    return f"{changed} Both failed: {cells[names[2]]}. Both passed: {cells[names[3]]}."
+
+
+def unavailable_reasons(rows: object) -> str | None:
+    """Count the unavailable outcomes of the two arms for each recorded reason."""
+    counted = [f"{row['reason']} {row['count']}" for row in _rows(rows)]
+    return f"Unavailable outcomes by reason: {', '.join(counted)}." if counted else None
+
+
+def _planned(report: Mapping[str, object], goal: Mapping[str, object]) -> str:
+    """Count the planned cases, or the planned runs, that the finding of a met goal covers."""
+    unit = "case"
+    if goal.get("limit_counts") is not None:
+        count = _object(goal["limit_counts"])["planned_opportunities"]
+    elif goal.get("decision_interval") is not None:
+        # Each planned case is one independent unit of the paired decision.
+        count = _object(goal["decision_interval"])["independent_units"]
+    else:
+        unit = "run"
+        arms = [
+            _object(_object(row["values"])["arms"])
+            for row in _rows(report["methods"])
+            if row["rule"] == COST_RULE and row["values"] is not None
+        ]
+        if not arms or DECISION_ARM not in arms[0]:
+            return ""
+        count = _object(arms[0][DECISION_ARM])["planned_runs"]
+    choice = "" if report["multiverse"] is None else " in the primary choice"
+    return f", {count} planned {unit}{'' if count == 1 else 's'}{choice}"
+
+
+def conclusion_statement(report: Mapping[str, object]) -> str:
+    """Say the conclusion with the state of the evidence, in the same words in each view.
+
+    A rejection names each failed criterion, so harm and a count above a limit differ here.
+    Met criteria show their number of cases, so one case does not look like many.
+    """
+    state = cast(str, report["evidence_state"])
+    goals = _rows(report["goals"])
+    failed = ", ".join(
+        f"{goal['goal']} ({FINDING_TEXT[cast(str, goal['finding'])]})"
+        for goal in goals
+        if goal["finding"] in FAILED_FINDINGS
+    )
+    named = f" Failed: {failed}." if failed else ""
+    if state == "criteria_met":
+        met = ", ".join(
+            f"{goal['goal']} ({FINDING_TEXT[cast(str, goal['finding'])]}{_planned(report, goal)})"
+            for goal in goals
+            if goal["finding"] in MET_FINDINGS
+        )
+        named = f" Met: {met}."
+    policy = _object(report["policy"] or {})
+    # The reasons of a rejection hold only failure codes, so the policy and the goals tell this.
+    if has_criterion_without_goal(policy.get("harm_margin"), policy.get("max_violations"), goals):
+        named += f" {REASON_TEXT['CRITERION_WITHOUT_GOAL']}"
+    open_goals = sum(goal["criterion"] is None for goal in goals)
+    mixed = (
+        f" Goals without a registered criterion: {open_goals} of {len(goals)}."
+        if open_goals and state != "no_criterion_registered"
+        else ""
+    )
+    return f"{report['conclusion']}. {EVIDENCE_TEXT[state]}{named}{mixed}"
+
+
+def limit_statement(goal: Mapping[str, object], *, choices: bool = False) -> str | None:
+    """Put the count of each arm next to the registered limit of a violation goal.
+
+    With several analysis choices, the goal row has the counts of the primary choice only.
+    """
+    if goal.get("limit_counts") is None:
+        return None
+    row = _object(goal["limit_counts"])
+
+    def arm(name: str, absent: str) -> str:
+        if row[name] is None:
+            return absent
+        counts = _object(row[name])
+        missing = counts["unavailable_opportunities"]
+        return f"{counts['observed_violations']}" + (
+            f" (unavailable outcomes: {missing})" if missing else ""
+        )
+
+    upper = (
+        ""
+        if row["rate_upper_limit"] is None
+        else f" {_percent(row['rate_confidence'])} one-sided upper limit of the candidate "
+        f"violation rate: {_percent(row['rate_upper_limit'])}."
+    )
+    return (
+        f"{LIMIT_HEAD.get(cast(str, goal['finding']), 'No finding on the limit.')} "
+        f"Candidate: {arm('candidate', 'not counted by the violation result')}. "
+        f"Baseline: {arm('baseline', 'not in the ledger')}. "
+        f"Registered limit: {row['limit']}. Planned cases: {row['planned_opportunities']}. "
+        f"Counted outcome value: {row['violation_value']}. "
+        f"{LIMIT_NOTE}{upper}{PRIMARY_NOTE if choices else ''}"
+    )
+
+
+RESULT_CELLS = ("fail_pass", "pass_fail", "fail_fail", "pass_pass")
+VALUE_CELLS = ("fail_pass_cases", "pass_fail_cases", "fail_fail_cases", "pass_pass_cases")
+
+
 def render_paired(report: dict[str, object]) -> str:
-    if report["schema"] == POLICY_SCHEMA:
+    if report["schema"] == CLUSTER_REPORT_SCHEMA:
+        result = _object(report["result"])
+        counts = _object(result["counts"])
+        interval = result["interval"]
+        test = result["test"]
+        lines = [
+            f"Grouped paired comparison: {result['state']}.",
+            f"Complete pairs: {counts['complete_cases']}/{counts['planned_cases']}. "
+            f"Clusters: {counts['clusters']}. Effect: {_percent(result['effect'])}.",
+        ]
+        if interval is None:
+            lines.append(f"Interval unavailable: {result['reason']}.")
+        else:
+            bounds = _object(interval)
+            lines.append(
+                f"Grouped bootstrap interval: {_range(bounds['low'], bounds['high'])}. "
+                "Coverage for this design is unestablished."
+            )
+        if test is not None:
+            lines.append(f"Sign-flip p = {_number(_object(test)['p_value'])}.")
+        else:
+            lines.append(f"Sign-flip test unavailable: {result['test_reason']}.")
+        return "\n".join([*lines, ADVISORY])
+    if report["schema"] in (POLICY_SCHEMA, CLUSTER_POLICY_SCHEMA):
         return (
             f"Paired policy generated with {report['bootstrap_replicates']} bootstrap rows.\n"
             "Use --json to save the policy. Assumptions reflect operator assertions."
@@ -89,7 +309,8 @@ def render_paired(report: dict[str, object]) -> str:
     lines = [
         f"Paired comparison: {result['state']}",
         f"Complete pairs: {counts['complete_cases']}/{counts['planned_cases']}. "
-        f"Fail to pass: {transitions['fail_pass']}. Pass to fail: {transitions['pass_fail']}.",
+        + pair_cells(transitions, RESULT_CELLS, measured=result["state"] == "measured"),
+        *filter(None, [unavailable_reasons(result["unavailable_by_reason"])]),
     ]
     if result["test"] is None:
         lines.append(f"Reason: {result['reason']}")
@@ -99,7 +320,7 @@ def render_paired(report: dict[str, object]) -> str:
         lines.append(
             f"Candidate minus baseline: {_percent(result['effect'])}. "
             f"{_percent(interval['level'])} bootstrap interval "
-            f"{_range(interval['low'], interval['high'])}. "
+            f"{_range(interval['low'], interval['high'])}. {BOOTSTRAP_LIMIT} "
             f"Sign-flip p = {_number(test['p_value'])} ({test['mode']}, {test['total']} vectors)."
         )
         if test["mode"] == "supplied_monte_carlo":
@@ -127,6 +348,22 @@ def render_bounds(report: dict[str, object]) -> str:
 
 
 def render_rare(report: dict[str, object]) -> str:
+    if report["schema"] == "rare_violation_upper.v2":
+        case_block = _object(report["case_rate"])
+        cluster_block = _object(report["cluster_prevalence"])
+        premise = (
+            ""
+            if cluster_block["exact_upper"] is None
+            else "It needs independent clusters and bounds the average probability of a violation "
+            "over the planned clusters. "
+        )
+        return (
+            f"Violation arm: {_object(report['policy'])['arm']}. "
+            f"Case violation rate: {_percent(case_block['estimate'])}. "
+            f"Clusters with a violation: {_percent(cluster_block['estimate'])}.\n"
+            f"Cluster-prevalence upper endpoint: {_percent(cluster_block['exact_upper'])} "
+            f"across {cluster_block['planned_clusters']} planned clusters. {premise}{ADVISORY}"
+        )
     counts = _object(report["counts"])
     policy = _object(report["policy"])
     reason = "" if report["reason"] is None else f" ({report['reason']})"
@@ -166,8 +403,147 @@ def _reliability(values: dict[str, object]) -> str:
     )
 
 
+def violation_definition(values: Mapping[str, object]) -> str:
+    """Name the counted arm and the value that counted as a violation."""
+    return f"Violation arm: {values['arm']}. Violation value: {values['violation_value']}."
+
+
+def stratum_scope(name: str) -> str:
+    """Say that a rate of one stratum is not the rate of the planned cohort."""
+    return f"Counted stratum: {name}. This number does not describe all planned cases."
+
+
+def rate_upper_limits(values: Mapping[str, object], shown: Callable[[object], str]) -> str:
+    """Give the upper limits of a rate with the independence that they need."""
+    block, subject, unit = _object(values["case_rate"]), "case violation rate", "cases"
+    if block["upper_missing_as_violation"] is None:
+        # Only a design with independent cases has limits for the case rate.
+        block = _object(values["cluster_prevalence"])
+        subject, unit = "any-violation cluster prevalence", "clusters"
+    return (
+        f"Upper limit of the {subject}: {shown(block['exact_upper'])} (needs independent {unit}). "
+        f"With missing as violations: {shown(block['upper_missing_as_violation'])}."
+    )
+
+
+def margin_statement(goal: Mapping[str, object], margin: object) -> str | None:
+    """Show the registered margin, because a large one permits a large loss without a harm."""
+    if goal["criterion"] != "harm_margin":
+        return None
+    shown = f"{cast(float, margin) * 100:.10g}"
+    return (
+        f"Registered margin: {shown} percentage points. "
+        "A loss up to this margin is not called harm."
+    )
+
+
+def decision_interval(goal: Mapping[str, object], margin: object) -> str | None:
+    """Describe the interval that decided a paired goal, when one exists."""
+    if goal.get("decision_interval") is None:
+        return None
+    row = _object(goal["decision_interval"])
+    minimum = row["minimum_units_no_harm_unchanged"]
+    unchanged = (
+        f". With a margin of {_number(margin)}, pairs that do not change can never show this"
+        if minimum is None
+        else f", and {_needs(minimum)} if no case changes"
+    )
+    return (
+        f"Paired decision interval, coverage at least {cast(float, row['level']):.0%}: "
+        f"{_range(row['low'], row['high'])} from {row['independent_units']} independent units. "
+        f"No harm found {_needs(row['minimum_units_no_harm'])} if every case changes from fail "
+        f"to pass{unchanged}. Harm established {_needs(row['minimum_units_harm'])} if every case "
+        "changes from pass to fail."
+    )
+
+
+def _needs(minimum: object) -> str:
+    """Say how many units a finding needs, also when no permitted number is sufficient."""
+    if minimum is None:
+        return "is not possible with any number of units"
+    if cast(int, minimum) > MAX_COUNT:
+        return f"needs more than the {MAX_COUNT} units that eosa accepts"
+    if cast(int, minimum) > MAX_PAIRED_CASES:
+        return (
+            f"needs at least {minimum} units (statistics-paired accepts at most "
+            f"{MAX_PAIRED_CASES} cases)"
+        )
+    return f"needs at least {minimum} units"
+
+
+def cost_criterion(report: Mapping[str, object]) -> list[str]:
+    """Show each registered cost/time limit with the interval that decides it."""
+    criterion = _object(_object(report["policy"] or {}).get("cost_time") or {})
+    recorded = [
+        _object(method["values"])
+        for method in _rows(report["methods"])
+        if method["rule"] == COST_RULE and method["values"] is not None
+    ]
+    if not criterion or not recorded:
+        return []
+    (values,) = recorded
+    head = f"Cost and time criterion for the {criterion['arm']} arm."
+    arm = _object(values["arms"]).get(cast(str, criterion["arm"]))
+    if arm is None:
+        return [f"{head} The result has no runs of this arm."]
+    if _object(values["design"])["clock_scope"] != criterion["clock_scope"]:
+        return [f"{head} The result has a different clock scope."]
+    block, name = _object(arm), criterion["endpoint"]
+    endpoint = _object(_object(block["endpoints"])[cast(str, name)])
+    reached, planned = _object(endpoint["counts"])["reached"], block["planned_runs"]
+    lines: list[str] = []
+    if criterion["max_median_elapsed_ms"] is not None:
+        # The interval of the reached runs decides nothing if a planned run is not among them.
+        interval = endpoint["reached_median_interval_ms"] if reached == planned else None
+        lines.append(
+            f"{head} Median time to {name}: limit {criterion['max_median_elapsed_ms']} ms, "
+            f"{_median_interval(interval, ' ms')}. "
+            f"Runs that reached {name}: {reached} of {planned} planned."
+        )
+    if criterion["max_human_touches"] is not None:
+        lines.append(
+            f"{head} Median human touches: limit {criterion['max_human_touches']}, "
+            f"{_median_interval(block['human_touches_median_interval'], '')}."
+        )
+    return lines
+
+
+def _median_interval(interval: object, unit: str) -> str:
+    if interval is None:
+        return "no interval for all planned runs"
+    row = _object(interval)
+    low, high = (f"{cast(float, row[name]):.15g}" for name in ("low", "high"))
+    return f"interval [{low}, {high}]{unit}, coverage {_percent(row['coverage'])}"
+
+
+def _stratum_method_values(rule: object, values: dict[str, object]) -> str:
+    if rule == STRATUM_RATE_RULE:
+        case_block = _object(values["case_rate"])
+        cluster_block = _object(values["cluster_prevalence"])
+        name = cast(str | None, values["stratum"])
+        # The name is operator text. A name with control characters could imitate a line.
+        scope = "" if name is None else stratum_scope(name if name.isprintable() else ascii(name))
+        return (
+            f"{violation_definition(values)} {scope}{' ' if scope else ''}"
+            f"Case violation rate {_percent(case_block['estimate'])}. "
+            f"Clusters with a violation {_percent(cluster_block['estimate'])}. "
+            f"{rate_upper_limits(values, _percent)}"
+        )
+    else:
+        return " ".join(
+            f"{row['estimand']}: baseline {_percent(row['baseline'])}, "
+            f"candidate {_percent(row['candidate'])}, both wrong {row['both_wrong']}."
+            for row in _rows(values["strata"])
+        )
+
+
 def _method_values(method: dict[str, object]) -> str:
     values = _object(method["values"])
+    if method["rule"] == CLUSTER_RULE:
+        return (
+            f"Effect {_percent(values['effect'])} across {values['clusters']} clusters. "
+            f"Grouped bootstrap interval {_range(values['interval_low'], values['interval_high'])}."
+        )
     if method["rule"] == PAIRED_RULE:
         caveat = (
             f" For Monte Carlo tests, the smallest attainable p describes resolution. "
@@ -175,30 +551,47 @@ def _method_values(method: dict[str, object]) -> str:
             if values["p_value"] is not None
             else ""
         )
+        counts = [
+            pair_cells(values, VALUE_CELLS, measured=method["result_state"] == "measured"),
+            unavailable_reasons(values["unavailable_by_reason"]),
+        ]
         return (
-            f"Effect {_percent(values['effect'])}, bootstrap interval "
+            f"Effect {_percent(values['effect'])}, "
+            f"{_percent(values['interval_level'])} bootstrap interval "
             f"{_range(values['interval_low'], values['interval_high'])}, "
-            f"p = {_number(values['p_value'])}.{caveat}"
+            f"p = {_number(values['p_value'])}."
+            + ("" if values["interval_level"] is None else f" {BOOTSTRAP_LIMIT}")
+            + caveat
+            + "".join(f" {text}" for text in counts if text is not None)
         )
     if method["rule"] == BOUNDS_RULE:
         return f"Missingness bounds {_range(values['lower'], values['upper'])}."
     if method["rule"] == RARE_RULE:
         return (
+            f"{violation_definition(values)} "
             f"{values['observed_violations']} observed violations in "
             f"{values['planned_opportunities']} planned opportunities. "
             f"Complete-cohort upper limit: {_percent(values['exact_upper_complete'])}. "
             "Upper limit counting missing as violations: "
             f"{_percent(values['upper_missing_as_violation'])}."
         )
+    if method["rule"] in (STRATUM_RATE_RULE, JUDGE_VALIDITY_RULE):
+        return _stratum_method_values(method["rule"], values)
     return _reliability(values)
 
 
 def _render_synthesis(report: dict[str, object]) -> str:
-    lines = [f"Synthesis: {report['conclusion']}"]
+    lines = [f"Synthesis: {conclusion_statement(report)}", *synthesis_statements(report)]
     for goal in _rows(report["goals"]):
         finding = FINDING_TEXT[cast(str, goal["finding"])]
         criterion = "" if goal["criterion"] is None else f" ({goal['criterion']})"
         lines.append(f"{goal['goal']}: {finding}{criterion}")
+        margin = _object(report["policy"] or {}).get("harm_margin")
+        counts = limit_statement(goal, choices=report["multiverse"] is not None)
+        for detail in (margin_statement(goal, margin), decision_interval(goal, margin), counts):
+            if detail is not None:
+                lines.append(f"  {detail}")
+    lines.extend(f"  {line}" for line in cost_criterion(report))
     if report["multiverse"] is not None:
         multiverse = _object(report["multiverse"])
         lines.append(
@@ -209,16 +602,28 @@ def _render_synthesis(report: dict[str, object]) -> str:
         state = method["result_state"] or method["ledger_state"]
         reason = "" if method["result_reason"] is None else f" ({method['result_reason']})"
         lines.append(f"{method['command']}: {state}{reason}")
-        if method["values"] is not None:
+        if method["rule"] == COST_RULE and method["values"] is not None:
+            counts = _object(_object(method["values"])["counts"])
+            lines.append(
+                f"  Planned runs: {counts['planned_runs']}. "
+                f"Unavailable slots: {counts['unavailable_slots']}."
+            )
+        elif method["values"] is not None:
             lines.append(f"  {_method_values(method)}")
     lines.append("Reasons for the conclusion:")
-    lines.extend(f"{code}: {REASON_TEXT[code]}" for code in cast(list[str], report["reasons"]))
+    wording = REASON_TEXT if report["multiverse"] is None else CHOICES_REASON_TEXT
+    lines.extend(f"{code}: {wording[code]}" for code in cast(list[str], report["reasons"]))
     return "\n".join([*lines, ADVISORY])
 
 
 def render_ledger(report: dict[str, object]) -> str:
-    if report["schema"] in (LEDGER_SCHEMA, MC_LEDGER_SCHEMA):
-        lines = ["Statistics ledger (recorded results are source claims)"]
+    if report["schema"] in (
+        LEDGER_SCHEMA, MC_LEDGER_SCHEMA, DESIGN_LEDGER_SCHEMA, COST_LEDGER_SCHEMA,
+        CHECKLIST_LEDGER_SCHEMA,
+    ):
+        lines = [
+            "Statistics ledger (recorded results are source claims)", *ledger_statement(report),
+        ]
         for entry in _rows(report["entries"]):
             reason = "" if entry["reason"] is None else f" ({entry['reason']})"
             lines.append(f"{entry['command']}: {entry['state']}{reason}")

@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eosa:contract:statistics_selection_input.v3",
+  "title": "statistics_selection_input.v3",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "goals",
+    "measurement",
+    "structure",
+    "counts"
+  ],
+  "properties": {
+    "schema": {
+      "const": "statistics_selection_input.v3"
+    },
+    "goals": {
+      "const": [
+        "compare_versions"
+      ]
+    },
+    "measurement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "levels",
+        "clock_scope"
+      ],
+      "properties": {
+        "kind": {
+          "const": "cost_time"
+        },
+        "levels": {
+          "const": null
+        },
+        "clock_scope": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}(?![\\s\\S])"
+        }
+      }
+    },
+    "structure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "arms",
+        "pairing",
+        "unit_of_analysis",
+        "planned_inventory",
+        "dependence",
+        "cluster_unit",
+        "strata_declared"
+      ],
+      "properties": {
+        "arms": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2
+        },
+        "pairing": {
+          "enum": [
+            "paired_by_case",
+            "unpaired"
+          ]
+        },
+        "unit_of_analysis": {
+          "enum": [
+            "case",
+            "repeat"
+          ]
+        },
+        "planned_inventory": {
+          "type": "boolean"
+        },
+        "dependence": {
+          "enum": [
+            "independent",
+            "clustered",
+            "unknown"
+          ]
+        },
+        "cluster_unit": {
+          "enum": [
+            null,
+            "producer_run",
+            "conversation",
+            "document",
+            "operator_declared"
+          ]
+        },
+        "strata_declared": {
+          "const": false
+        }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "planned_cases",
+        "complete_cases",
+        "unavailable_slots",
+        "repeats",
+        "judges",
+        "dimensions",
+        "agent_configs",
+        "clusters"
+      ],
+      "properties": {
+        "planned_cases": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "complete_cases": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "unavailable_slots": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 640000
+        },
+        "judges": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "dimensions": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "agent_configs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "repeats": {
+          "const": 1
+        },
+        "clusters": {
+          "type": [
+            "null",
+            "integer"
+          ],
+          "minimum": 1,
+          "maximum": 10000
+        }
+      }
+    }
+  },
+  "description": "Shape-only declaration for cost/time measurements."
+}

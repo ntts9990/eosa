@@ -1,0 +1,257 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eosa:contract:statistics_cost_time_input.v1",
+  "title": "statistics_cost_time_input.v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "dependence",
+    "cluster_unit",
+    "pairing",
+    "clock_scope",
+    "currency",
+    "confidence",
+    "fixed_sample",
+    "sign_flip_invariance",
+    "additional_repeat_slots_excluded",
+    "runs"
+  ],
+  "properties": {
+    "schema": {
+      "const": "statistics_cost_time_input.v1"
+    },
+    "dependence": {
+      "enum": [
+        "independent",
+        "clustered",
+        "unknown"
+      ]
+    },
+    "cluster_unit": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "enum": [
+            "producer_run",
+            "conversation",
+            "document",
+            "operator_declared"
+          ]
+        }
+      ]
+    },
+    "pairing": {
+      "enum": [
+        "unpaired",
+        "paired_by_case"
+      ]
+    },
+    "clock_scope": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}(?![\\s\\S])"
+    },
+    "currency": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "^[A-Z]{3}(?![\\s\\S])"
+        }
+      ]
+    },
+    "confidence": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "exclusiveMaximum": 1
+    },
+    "fixed_sample": {
+      "type": "boolean"
+    },
+    "sign_flip_invariance": {
+      "type": "boolean"
+    },
+    "additional_repeat_slots_excluded": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "runs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/run"
+      },
+      "minItems": 1,
+      "maxItems": 20000
+    }
+  },
+  "$defs": {
+    "endpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "elapsed_ms"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "reached",
+            "censored",
+            "failed_before_endpoint",
+            "missing"
+          ]
+        },
+        "elapsed_ms": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000000000
+            }
+          ]
+        }
+      },
+      "if": {
+        "properties": {
+          "state": {
+            "enum": [
+              "reached",
+              "censored"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "elapsed_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000000
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "elapsed_ms": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "run_id",
+        "case_id",
+        "arm",
+        "cluster_id",
+        "clock_scope",
+        "measurement_grade",
+        "completion",
+        "acceptance",
+        "human_touches",
+        "tokens_total",
+        "cost_amount",
+        "run_elapsed_ms"
+      ],
+      "properties": {
+        "run_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}(?![\\s\\S])"
+        },
+        "case_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}(?![\\s\\S])"
+        },
+        "arm": {
+          "enum": [
+            "baseline",
+            "candidate"
+          ]
+        },
+        "cluster_id": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}(?![\\s\\S])"
+            }
+          ]
+        },
+        "clock_scope": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}(?![\\s\\S])"
+        },
+        "measurement_grade": {
+          "type": "boolean"
+        },
+        "completion": {
+          "$ref": "#/$defs/endpoint"
+        },
+        "acceptance": {
+          "$ref": "#/$defs/endpoint"
+        },
+        "human_touches": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000000000
+            }
+          ]
+        },
+        "tokens_total": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000000000
+            }
+          ]
+        },
+        "cost_amount": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000000000000
+            }
+          ]
+        },
+        "run_elapsed_ms": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000000000
+            }
+          ]
+        }
+      }
+    }
+  },
+  "description": "One declared run (repeat 0) per planned arm slot with completion and acceptance observations. cost_amount is a decimal amount in the declared currency."
+}

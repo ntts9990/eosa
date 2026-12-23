@@ -24,7 +24,7 @@ LIMITATIONS: Final = (
     "input_is_operator_claim",
     "anova_estimates_can_be_negative",
     "repeats_are_exchangeable_draws",
-    "no_harm_criterion",
+    "no_registered_criterion",
 )
 
 
