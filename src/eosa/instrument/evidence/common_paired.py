@@ -10,7 +10,7 @@ import hashlib
 import itertools
 import math
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import cast
 
@@ -440,15 +440,16 @@ def _rank(ordered: Sequence[float], probability: float) -> float:
     return ordered[low] + (ordered[high] - ordered[low]) * (position - low)
 
 
-def _reason(data: CommonInput, policy: CommonPolicy, complete: int) -> str | None:
-    if len(data.cases) < MIN_MEASURED_CASES:
-        return "insufficient_cases"
-    if complete != len(data.cases):
-        return "primary_unavailable"
-    for name, holds in policy.assumptions:
-        if not holds:
-            return name + "_unasserted"
-    return None
+def _count_reasons(planned: int, complete: int) -> list[str]:
+    """List the reasons that the case counts alone show."""
+    return [
+        *(["insufficient_cases"] if planned < MIN_MEASURED_CASES else []),
+        *(["primary_unavailable"] if complete != planned else []),
+    ]
+
+
+def _direction(net: int) -> str:
+    return "positive" if net > 0 else "negative" if net < 0 else "zero"
 
 
 def _inference(
@@ -485,13 +486,11 @@ def _inference(
 
 
 def _all_reasons(data: CommonInput, policy: CommonPolicy, complete: int) -> list[str]:
-    """List every reason that blocks the result. The first is the one that `_reason` gives."""
-    blocked = (
-        ("insufficient_cases", len(data.cases) < MIN_MEASURED_CASES),
-        ("primary_unavailable", complete != len(data.cases)),
-        *((name + "_unasserted", not holds) for name, holds in policy.assumptions),
-    )
-    return [reason for reason, applies in blocked if applies]
+    """List every reason that blocks the result. A version 1 result names only the first."""
+    return [
+        *_count_reasons(len(data.cases), complete),
+        *(name + "_unasserted" for name, holds in policy.assumptions if not holds),
+    ]
 
 
 def compute_common_paired(
@@ -523,7 +522,8 @@ def compute_common_paired(
             differences.append(candidate - baseline)
     complete = len(differences)
     n = len(data.cases)
-    reason = _reason(data, policy, complete)
+    reasons = _all_reasons(data, policy, complete)
+    reason = reasons[0] if reasons else None
     effect: float | None = None
     direction: str | None = None
     interval: dict[str, object] | None = None
@@ -532,8 +532,7 @@ def compute_common_paired(
         effect, interval, test = _inference(tuple(differences), policy)
         if include_mc_resolution and policy.sign_vectors is not None:
             test["smallest_reachable_p"] = monte_carlo_resolution(len(policy.sign_vectors))
-        numerator = transitions["fail_pass"] - transitions["pass_fail"]
-        direction = "positive" if numerator > 0 else "negative" if numerator < 0 else "zero"
+        direction = _direction(transitions["fail_pass"] - transitions["pass_fail"])
     result: dict[str, object] = {
         "schema": MC_RESULT_SCHEMA
         if test is not None and "smallest_reachable_p" in test
@@ -570,10 +569,97 @@ def compute_common_paired(
         "merge_authorized": False,
         "execution_authorized": False,
     }
-    reasons = _all_reasons(data, policy, complete)
     if len(reasons) > 1:
         result |= {"schema": REASONS_RESULT_SCHEMA, "reasons": reasons}
     return result
+
+
+def _slots_consistent(
+    counts: Mapping[str, int], moves: Mapping[str, int], unavailable: Sequence[Mapping[str, object]]
+) -> bool:
+    """Compare the slot totals with the complete pairs and the unavailable groups."""
+    missing_cases = counts["missing_cases"]
+    changed = moves["fail_pass"] + moves["pass_fail"]
+    # Values outside complete pairs: at most one for each incomplete case.
+    spare_one = counts["observed_one_slots"] - 2 * moves["pass_pass"] - changed
+    spare_zero = counts["observed_zero_slots"] - 2 * moves["fail_fail"] - changed
+    groups = [(cast(str, item["source_status"]), cast(str, item["reason"])) for item in unavailable]
+    totals: Counter[str] = Counter()
+    for (status, _), item in zip(groups, unavailable, strict=True):
+        totals[status] += cast(int, item["count"])
+    return (
+        counts["planned_slots"] == 2 * counts["planned_cases"]
+        and counts["complete_cases"] + missing_cases == counts["planned_cases"]
+        and counts["complete_cases"] == sum(moves.values())
+        and min(spare_one, spare_zero) >= 0
+        and spare_one + spare_zero <= missing_cases
+        and spare_one + spare_zero + totals.total() == 2 * missing_cases
+        and totals["missing"] == counts["missing_slots"]
+        and totals["endpoint_failure"] == counts["endpoint_failure_slots"]
+        and groups == sorted(set(groups))
+        and all(
+            reason in (MISSING_REASONS if status == "missing" else ENDPOINT_REASONS)
+            for status, reason in groups
+        )
+    )
+
+
+def _test_consistent(
+    test: Mapping[str, object], level: float, differences: tuple[int, ...]
+) -> bool:
+    """Check the p-value and its decision; only the exact test can be counted again."""
+    extreme, total = test["extreme"], test["total"]
+    if type(extreme) is not int or type(total) is not int:
+        return False
+    if len(differences) <= EXACT_MAX_CASES:
+        holds = test["mode"] == "exact" and (extreme, total) == sign_flip_extremes(differences)
+        p_value = extreme / total
+    else:
+        holds = test["mode"] == "supplied_monte_carlo" and extreme <= total
+        p_value = (extreme + 1) / (total + 1)
+    # The report has 1 - alpha. Rounding keeps this order, so equality permits both decisions.
+    confidence = 1 - p_value
+    decided = (
+        confidence >= level if test["test_decision"] == "reject_null" else confidence <= level
+    )
+    return holds and test["p_value"] == p_value and decided
+
+
+def common_result_consistent(result: Mapping[str, object]) -> bool:
+    """Tell whether a schema-valid result agrees with its own whole numbers.
+
+    The interval depends on the policy matrix, so this check does not cover its ends.
+    """
+    counts = cast(Mapping[str, int], result["counts"])
+    moves = cast(Mapping[str, int], result["transitions"])
+    unavailable = cast(Sequence[Mapping[str, object]], result["unavailable_by_reason"])
+    numbers = (*counts.values(), *moves.values(), *(item["count"] for item in unavailable))
+    if any(type(number) is not int for number in numbers) or not _slots_consistent(
+        counts, moves, unavailable
+    ):
+        return False
+    planned, reason = counts["planned_cases"], result["reason"]
+    measured = result["state"] == "measured"
+    counted = _count_reasons(planned, counts["complete_cases"])
+    if counted or not measured:
+        # Version 3 lists two or more reasons. A result of another version has only `reason`.
+        named = cast(list[object], result.get("reasons", [reason]))
+        others = named[len(counted):]
+        return (
+            not measured
+            and named[:1] == [reason]
+            and named[:len(counted)] == counted
+            and others == [n for a in ASSUMPTIONS if (n := a + "_unasserted") in others]
+        )
+    gained, lost = moves["fail_pass"], moves["pass_fail"]
+    differences = (1,) * gained + (-1,) * lost + (0,) * (planned - gained - lost)
+    level = cast(Mapping[str, float], result["interval"])["level"]
+    return (
+        reason is None
+        and result["effect"] == (gained - lost) / planned
+        and result["direction"] == _direction(gained - lost)
+        and _test_consistent(cast(Mapping[str, object], result["test"]), level, differences)
+    )
 
 
 def evaluate_common_paired(

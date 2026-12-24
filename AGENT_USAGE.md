@@ -44,6 +44,7 @@ the commands with the paths of the user. Put quotes around a path that has a spa
 | A DeepEval test run | JSON with `testCases` | `eosa audit-deepeval test_run.json --view summary --json` | [DeepEval scores and errors](#account-for-deepeval-scores-and-evaluator-errors) |
 | Two Langfuse files | One file with observations and one with scores | `eosa audit-langfuse --observations observations.json --scores scores.json --view summary --json` | [Langfuse scores](#account-for-langfuse-score-kinds-and-associations) |
 | A goppi paired export | A directory with `paired/` and `trajectory/` | `eosa audit-trajectory --exchange goppi-export --json > eosa-result.json` | [Goppi paired trajectory](#compare-a-goppi-paired-trajectory) |
+| A goppi external export | The same two directories, but `paired/manifest.json` has `"format_scope": "external_declared_paired_run"` | `eosa statistics-paired --external` with a policy. eosa 0.0.6 does not have it. | [External declared paired runs](#external-declared-paired-runs) |
 | A goppi baseline export | A directory with `manifest.json`, `scope.json` and `rows.jsonl` | `eosa audit-baseline --exchange agent-exchange --json` | [Goppi baseline](#audit-a-completed-goppi-baseline-as-common-evidence) |
 | A common result | JSON with `"schema": "evidence_result.v1"` or `v2` | `eosa inspect-result evidence-result.json --view actions --json` | [External common result](#inspect-an-external-common-result) |
 | A different file | | `eosa capabilities --json` | [Get the right producer artifact](#get-the-right-producer-artifact) |
@@ -1724,6 +1725,95 @@ When a planned opportunity is unavailable, the complete upper limit is null.
 The command reports a separate upper limit with missing opportunities counted as
 violations. It keeps the planned denominator. The example policy is synthetic;
 review the event polarity and case independence for a real source.
+
+### External declared paired runs
+
+Use the external profile with a complete external paired v1 and trajectory v1 exchange
+and a Goppi executable. eosa asks that executable to check the exchange
+(`goppi run verify-paired`), so eosa alone cannot read it. The released versions
+0.0.6 of eosa and Goppi do not support this exchange.
+
+| Reason | What to do |
+| --- | --- |
+| `EXTERNAL_PAIRED_NEEDS_GOPPI_EXECUTABLE_SEE_HELP` | eosa did not find Goppi. Install it, or give its path with `--goppi-executable`. |
+| `EXTERNAL_PAIRED_GOPPI_REFUSED_OR_TOO_OLD_SEE_HELP` | Run `goppi --version`. Goppi 0.0.6 and earlier refuse each external exchange. If a newer Goppi refuses it, the exchange can be damaged or changed. Export it again, and do not repair it. |
+
+```sh
+eosa statistics-paired --external --exchange /physical/path/to/external-export \
+  --stage held_out --split confirm --policy /path/to/reviewed-common-policy.json \
+  --goppi-executable /path/to/installed/goppi --json > external-report.json
+eosa statistics-ledger --external-report external-report.json --view summary
+```
+
+`--make-policy` reads a common input, not an exchange. To make the policy, export
+the common input of the same import with `goppi external export-common`. Then
+follow the policy example in
+[optional common paired statistics](#optional-common-paired-statistics) with that
+`common-input.json` as the input. The policy takes only the case count from the
+file. Choose the seed, the replicates and `--alpha` before you see any outcome.
+The four assumption options are off by default. Assert one only if a reviewer can
+support it for these cases.
+
+An exchange that an earlier Goppi build wrote is refused with
+`EXTERNAL_PAIRED_EXPORT_AGAIN_REQUIRED`. Run `goppi external export-paired` again
+on the closed import with a current Goppi, and use the new directory.
+
+The `eosa.statistics_paired_external_report.v1` binds the external verifier's
+response to all seven captured files. The statistic uses repeat zero. All
+trajectory units are unsupported and external execution is unobserved by
+Goppi. The verifier profile describes the configured method. The grading
+counts classify each planned slot as transcribed, recomputed, or unevaluated.
+A fixed-condition exclusion can make a recorded grade unavailable to the
+statistic. Transcription scope is `none` at zero transcribed slots, `all` when
+every planned slot has a transcribed grade, and `partial` between those counts.
+The report keeps slot history in source order and omits
+source slot identifiers. Each entry records whether a reservation exists, the
+reservation count and limit, the terminal state, and the outcome origin. A
+slot marked `not_started` had no reservation in the supplied record. The
+reservation count gives no evidence of external starts or reruns. The exchange
+keeps a missing result's original reason even when the reservation history
+distinguishes why the slot was unavailable. This profile uses the seven
+exchange files. Goppi's separate common-input export carries its own history
+and manifest.
+
+One attached arm with another value than the declared fixed condition is a mismatch,
+also if the other arm is not attached. Goppi uses the same rule. With the source policy
+`exclude`, the pair does not enter the statistic. With `record`, the mismatch is only
+counted. `unassessed_cases` counts the pairs without a mismatch in which an arm is not
+attached, or all pairs if no condition is declared.
+An attached arm always has a graded slot at repeat zero. If the attached mark and the slot
+history disagree, eosa refuses the exchange with
+`EXTERNAL_PAIRED_ATTACHMENT_HISTORY_MISMATCH`. Do not edit the exchange. Run
+`goppi external export-paired` again on the closed import, and use the new directory. If the
+new export is also refused, keep it and report it to Goppi. The exchange has no attached
+mark for the other repeats, so eosa checks only their slot history and their result.
+
+Fixed-condition mismatches and pairs with both outcomes
+wrong have separate counts. The `confirm` selection is the producer's split
+label. The report leaves confirmation unestablished and preregistration
+unverified, and requires human review. The reviewer and the verifier are not
+authenticated. Leave any unsupported statistical assumption unasserted to keep
+inference at `not_measured`. The summary then gives each reason and a next step for it.
+The summary shows the cases of each arm that have a usable grade.
+
+The report only describes the difference. It is not a result of the comparison: it does not say
+better, unchanged or worse. In the JSON, `comparison_result` is always
+`not_given_description_only`. Do not read `direction`, the interval, the p-value or
+`test_decision` as a result. The interval and `test_decision` use the significance level of
+the policy.
+The coverage of the interval is not established for small samples.
+
+`statistics-ledger --external-report FILE --json` records the report and its raw
+file identity in `eosa.statistics_paired_external_ledger.v1` as a source claim.
+The external ledger is for advisory accounting of a single paired report.
+`statistics-ledger --ledger` and `render-report` refuse it with
+`EXTERNAL_PAIRED_LEDGER_UNSUPPORTED_HERE`.
+
+Before it records a report, the command checks that the state, reason, effect,
+direction, p-value and test decision agree with the counts, transitions and slot
+history in the same report. It refuses a contradiction with
+`INPUT_BINDING_MISMATCH`. It cannot check the interval ends or a Monte Carlo
+`extreme` count, because the report does not contain the resampling matrices.
 
 ## Checklist, known-label, cost, and report commands
 

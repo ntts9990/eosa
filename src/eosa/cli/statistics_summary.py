@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from typing import Final, cast
 
@@ -30,6 +31,12 @@ from eosa.instrument.evidence.statistics_cluster_paired import (
     REASONS_REPORT_SCHEMA as CLUSTER_REASONS_REPORT_SCHEMA,
 )
 from eosa.instrument.evidence.statistics_cost import RULE as COST_RULE
+from eosa.instrument.evidence.statistics_external_paired import (
+    LEDGER_SCHEMA as EXTERNAL_LEDGER_SCHEMA,
+)
+from eosa.instrument.evidence.statistics_external_paired import (
+    REPORT_SCHEMA as EXTERNAL_REPORT_SCHEMA,
+)
 from eosa.instrument.evidence.statistics_selection import (
     CLUSTER_REPORT_SCHEMA,
     CLUSTER_RULE,
@@ -130,6 +137,16 @@ FINDING_TEXT: Final = {
     "no_criterion": "no criterion registered",
     "no_method_selected": "no method selected",
 }
+EXTERNAL_LIMIT: Final = (
+    "This report only describes the difference. It is not a result of the comparison: "
+    "no number here says better, unchanged or worse."
+)
+EXTERNAL_NEXT_STEP: Final = {
+    "insufficient_cases": "Keep the comparison unmeasured. Declare at least two cases before a "
+    "new external run.",
+    "primary_unavailable": "Keep the comparison unmeasured. A new external run needs a graded "
+    "result for every planned slot of repeat zero.",
+}
 # The first line separates a review with met criteria from a review with weak evidence.
 EVIDENCE_TEXT: Final = {
     "criteria_met": "Every registered criterion is met. A person makes the decision now.",
@@ -183,6 +200,73 @@ def _percent(value: object) -> str:
 
 def _range(low: object, high: object) -> str:
     return f"[{_percent(low)}, {_percent(high)}]"
+
+
+def _render_external(report: dict[str, object]) -> str:
+    source = _object(report["source"])
+    conditions = _object(report["conditions"])
+    grading = _object(report["grading"])
+    counts = _object(_object(report["result"])["counts"])
+    slots = _rows(report["slot_history"])
+    states = Counter(slot["terminal_state"] for slot in slots)
+    # The slots are in the order case, arm, repeat. Only repeat zero enters the statistic.
+    primary = slots[::len(slots) // cast(int, counts["planned_slots"])]
+    used = {
+        arm: sum(slot["result_status"] == "observed" for slot in primary[index::len(ARMS)])
+        for index, arm in enumerate(ARMS)
+    }
+    reserved = sum(slot["reserved"] is True for slot in slots)
+    reservations = sum(cast(int, slot["reservation_count"]) for slot in slots)
+    outcome = (
+        "Declared verifier: Goppi exact-match."
+        if source["declared_outcome_origin"] == "goppi_verifier_recomputed"
+        else "Declared verifier: operator-supplied JSON."
+    )
+    return "\n".join([
+        "Graded cases that the comparison can use: "
+        + ", ".join(f"{arm} {used[arm]}/{counts['planned_cases']}" for arm in ARMS) + ".",
+        f"Unsupported trajectory units: {source['unsupported_units']}/{source['row_count']}.",
+        f"Execution unobserved by Goppi. {outcome}",
+        f"Transcription: {grading['transcription_scope']}. "
+        f"Transcribed judgment slots: {grading['transcribed_slots']}/{grading['planned_slots']}. "
+        f"Recomputed: {grading['recomputed_slots']}. "
+        f"Unevaluated: {grading['not_evaluated_slots']}.",
+        f"Recorded reservations: {reservations} across {reserved} slots. "
+        f"Declared infrastructure retry limit per slot: {source['max_infra_retries']}.",
+        f"Unreserved slots: {states['not_started']}. "
+        f"Reserved without an attachment: {states['abandoned'] + states['abandoned_retry_limit']}. "
+        f"Of those, reservation limit reached: {states['abandoned_retry_limit']}. "
+        f"Attached without a usable grade: {states['graded_missing']}.",
+        f"Reported fixed-condition mismatches: {conditions['reported_mismatch_cases']}. "
+        f"Excluded cases: {conditions['excluded_mismatch_cases']}. "
+        f"Cases without a mismatch but with an incomplete check: {conditions['unassessed_cases']}.",
+        "Reviewer and verifier identities are not authenticated.",
+        "Preregistration unverified. Confirmation unestablished.",
+    ])
+
+
+def _external_next_step(reason: str) -> str:
+    step = EXTERNAL_NEXT_STEP.get(reason)
+    if step is None:
+        assumption = reason.removesuffix("_unasserted")
+        step = (
+            f"Review whether {assumption} holds for these cases, and assert it in the policy "
+            "only if it does."
+        )
+    return f"Next step: {step}"
+
+
+def _external_notes(result: Mapping[str, object]) -> list[str]:
+    """Give a next step for each reason, or the significance level of the policy."""
+    if result["test"] is None:
+        return [
+            _external_next_step(reason)
+            for reason in cast(list[str], result.get("reasons", [result["reason"]]))
+        ]
+    level = 1 - cast(float, _object(result["interval"])["level"])
+    return [
+        f"Significance level of the supplied policy: {_percent(level)}."
+    ]
 
 
 def reason_words(first: object, reasons: object) -> str:
@@ -553,11 +637,13 @@ def render_paired(report: dict[str, object]) -> str:
     result = _object(report["result"])
     counts = _object(result["counts"])
     transitions = _object(result["transitions"])
+    external = report["schema"] == EXTERNAL_REPORT_SCHEMA
     lines = [
-        f"Paired comparison: {result['state']}",
+        f"Paired comparison: {result['state']}" + (f". {EXTERNAL_LIMIT}" if external else ""),
         f"Complete pairs: {counts['complete_cases']}/{counts['planned_cases']}. "
         + pair_cells(transitions, RESULT_CELLS, measured=result["state"] == "measured"),
         *filter(None, [unavailable_reasons(result["unavailable_by_reason"])]),
+        *([_render_external(report)] if external else []),
     ]
     if result["test"] is None:
         named = reason_words(result["reason"], result.get("reasons"))
@@ -581,7 +667,7 @@ def render_paired(report: dict[str, object]) -> str:
                 lines.append(
                     "The reported p is at this floor. Zero sampled vectors were as extreme."
                 )
-    return "\n".join([*lines, ADVISORY])
+    return "\n".join([*lines, *(_external_notes(result) if external else []), ADVISORY])
 
 
 def render_bounds(report: dict[str, object]) -> str:
@@ -924,6 +1010,11 @@ def _render_synthesis(report: dict[str, object]) -> str:
 
 
 def render_ledger(report: dict[str, object]) -> str:
+    if report["schema"] == EXTERNAL_LEDGER_SCHEMA:
+        return (
+            "External paired ledger (recorded source claim)\n"
+            + render_paired(_object(report["report"]))
+        )
     if report["schema"] in (
         LEDGER_SCHEMA, MC_LEDGER_SCHEMA, DESIGN_LEDGER_SCHEMA, COST_LEDGER_SCHEMA,
         CHECKLIST_LEDGER_SCHEMA, *EXTENDED_LEDGER_SCHEMAS,
