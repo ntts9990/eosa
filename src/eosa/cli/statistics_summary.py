@@ -28,8 +28,6 @@ from eosa.instrument.evidence.statistics_blanks import (
     ARMS,
     COUNT_AS_FAILURES,
     is_split,
-    reason_counts,
-    split_arm,
 )
 from eosa.instrument.evidence.statistics_cluster_paired import (
     POLICY_SCHEMA as CLUSTER_POLICY_SCHEMA,
@@ -57,12 +55,12 @@ from eosa.instrument.evidence.statistics_synthesis import (
     COST_LEDGER_SCHEMA,
     DECISION_ARM,
     DESIGN_LEDGER_SCHEMA,
-    EXTENDED_LEDGER_SCHEMAS,
     FAILED_FINDINGS,
     LEDGER_SCHEMA,
     MC_LEDGER_SCHEMA,
     MET_FINDINGS,
     OUTCOME_COUNTS,
+    OUTCOME_LEDGER_SCHEMAS,
     PAIRED_RULE,
     RARE_RULE,
     REJECTING_CODES,
@@ -421,34 +419,6 @@ def _not_compared(view: Mapping[str, object]) -> str | None:
     return None
 
 
-def _not_shown(arm: str, subject: str = "The violation result") -> str:
-    """Say that a result without the separate counts does not tell the outcomes of one arm."""
-    return (
-        f"{subject} does not show if the {arm} had timeouts or other unavailable outcomes. "
-        "To see them, run statistics-rare again with --split-blanks."
-    )
-
-
-def _candidate_beside_baseline(row: Mapping[str, object], view: Mapping[str, object]) -> str:
-    """Give the candidate beside a result that counts only the baseline, if the ledger has it.
-
-    A version 3 policy accepts such a result only if the baseline has every outcome. So all
-    unavailable outcomes of the paired result are of the candidate.
-    """
-    paired = next((m for m in _rows(view["methods"]) if m["rule"] == PAIRED_RULE), None)
-    if paired is None or paired["values"] is None:
-        return f"The violation result is for the baseline. {_not_shown('candidate', 'It')}"
-    values, value = _object(paired["values"]), cast(int, row["violation_value"])
-    word = ("fail", "pass")[value]
-    recorded = sum(cast(int, values[f"{before}_{word}_cases"]) for before in ("fail", "pass"))
-    arm = split_arm(recorded, reason_counts(values["unavailable_by_reason"]), value).report()
-    note = _endpoint_note({"violation_value": value, "candidate": arm, "baseline": None})
-    return (
-        f"{_arm_numbers(arm)} of the candidate. The violation result is for the baseline, so "
-        f"eosa does not compare them with the limit.{note}"
-    )
-
-
 def _blank_statement(goal: Mapping[str, object], view: Mapping[str, object]) -> str | None:
     """Put the failures and the blanks of the candidate next to what the policy says."""
     if goal["criterion"] != "max_violations":
@@ -457,9 +427,8 @@ def _blank_statement(goal: Mapping[str, object], view: Mapping[str, object]) -> 
     if row.get("blanks_rule") is None:
         return _not_compared(view)
     if row["candidate"] is None:
-        return _not_compared(view) or _candidate_beside_baseline(row, view)
-    unknown = f" {_not_shown('baseline')}" if row["baseline"] is None else ""
-    return _compared(row) + _endpoint_note(row) + unknown
+        return _not_compared(view)
+    return _compared(row) + _endpoint_note(row)
 
 
 def _compared(row: Mapping[str, object]) -> str:
@@ -1061,7 +1030,7 @@ def render_ledger(report: dict[str, object]) -> str:
         )
     if report["schema"] in (
         LEDGER_SCHEMA, MC_LEDGER_SCHEMA, DESIGN_LEDGER_SCHEMA, COST_LEDGER_SCHEMA,
-        CHECKLIST_LEDGER_SCHEMA, *EXTENDED_LEDGER_SCHEMAS, STATED_LEDGER_SCHEMA,
+        CHECKLIST_LEDGER_SCHEMA, *OUTCOME_LEDGER_SCHEMAS, STATED_LEDGER_SCHEMA,
     ):
         lines = [
             "Statistics ledger (recorded results are source claims)",

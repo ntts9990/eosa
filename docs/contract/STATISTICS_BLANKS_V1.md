@@ -1,7 +1,7 @@
 # Blanks and the limit on violations
 
 Status: implemented in `eosa statistics-rare` and `eosa statistics-ledger`.
-Contracts: `statistics_synthesis_policy.v3`, `rare_violation_upper.v3`, `rare_violation_upper.v4`, `statistics_ledger.v8`, `statistics_synthesis.v6`, and `evidence_error.v3`.
+Contracts: `statistics_synthesis_policy.v4`, `rare_violation_upper.v5`, `rare_violation_upper.v6`, `statistics_ledger.v9`, `statistics_synthesis.v7`, and `evidence_error.v3`.
 
 A blank is a planned outcome that is not available. The limit is `max_violations`.
 You choose how blanks count against the limit. eosa has no default for this choice and recommends no value.
@@ -9,14 +9,15 @@ You choose how blanks count against the limit. eosa has no default for this choi
 Write the choice into the policy before the test, together with the limit. eosa cannot check when a policy was written.
 Keep the SHA-256 of the policy file from before the test. The synthesis records the hash of the file that it read in `policy.file_sha256`, so a person can compare the two.
 
-`statistics_synthesis_policy.v4` has the same field `blanks` with the same rule. It reads results from version 2 of the paired input: `rare_violation_upper.v5` for cases and `rare_violation_upper.v6` for groups. `statistics-rare` always counts the failures and the blanks of these results separately, so the option `--split-blanks` is not needed.
+The rule is only for version 2 of the paired input. `statistics-rare` always counts the failures and the blanks of such an input separately.
 
 ## The choice
 
-`statistics_synthesis_policy.v3` has the same fields as version 1. A registered limit also needs `blanks`:
+In `statistics_synthesis_policy.v4`, a registered limit needs `blanks`:
 
 ```json
-{"schema": "statistics_synthesis_policy.v3",
+{"schema": "statistics_synthesis_policy.v4",
+ "one_means": "pass",
  "compare_versions": null,
  "violation_rate": {"max_violations": 1, "blanks": "count_as_failures"}}
 ```
@@ -45,7 +46,7 @@ This rule is the same for the two values of `blanks`, and for the candidate and 
 
 An endpoint failure has the outcome value 0. If the violation is the value 1, eosa does not know that the violation occurred. But an endpoint failure must not become a good outcome. So it stays a blank, and the text says why.
 
-The next version of the paired input adds two reasons ([comparison question v1](COMPARISON_QUESTION_V1.md#versions)). No command accepts them yet:
+Version 2 of the paired input has two more reasons than version 1 ([comparison question v1](COMPARISON_QUESTION_V1.md#versions)):
 
 - `agent_build`, a build failure, is an endpoint failure. If the policy counts the value 0, it is an observed failure. If it counts the value 1, it is a blank, and the output shows it with its reason.
 - `unplanned_image` says that the model opened an image itself and that the answer is wrong. The input has this reason and does not have the value. In a test of right answers, the policy counts the value 0, and the slot is an observed failure, with each value of `blanks`. In a test of bad events, the policy counts the value 1. A wrong answer does not say that the bad event occurred, so the slot is a blank. In the comparison of the two versions it is a blank too.
@@ -53,35 +54,27 @@ The next version of the paired input adds two reasons ([comparison question v1](
 The reason of a blank never changes the conclusion. eosa accepts only the reasons that the paired input format permits, and it shows the count for each reason.
 The reasons come from the producer of the input. eosa does not check them.
 
-Results of the earlier versions do not count an endpoint failure as a violation. For them it is an unavailable outcome.
+Results from version 1 of the paired input do not count an endpoint failure as a violation. For them it is an unavailable outcome.
 
 ## Procedure
 
 1. Write the policy before the test.
-2. After the test, run `statistics-rare` with `--split-blanks` on the same input as before:
+2. After the test, run `statistics-rare` on version 2 of the paired input:
 
    ```sh
    work=$(mktemp -d)
    examples=fixtures/examples/statistics
-   eosa statistics-rare --input "$examples/common-missing-input.json" \
-     --policy "$examples/rare-violation-policy.json" --split-blanks \
-     --json > "$work/rare.json"
+   eosa statistics-rare --input "$examples/comparison-input.json" \
+     --policy "$examples/rare-violation-policy.json" --json > "$work/rare.json"
    ```
 
 3. Make the ledger with `--result "$work/rare.json"`, and give the policy to `statistics-ledger --ledger`. See [statistics ledger and synthesis](STATISTICS_LEDGER_V1.md#procedure).
 
-Without `--split-blanks`, the output of `statistics-rare` stays the same as before.
+With version 1 of the paired input, the output of `statistics-rare` stays the same as before. A version 4 policy refuses a ledger from it with `VERSIONS_NOT_FOR_EACH_OTHER`, because its results do not say which outcomes are endpoint failures.
 
-| Policy | Violation result | What eosa does |
-| --- | --- | --- |
-| Version 3 with a limit | With `--split-blanks` | Uses it. |
-| Version 3 with a limit | Without `--split-blanks`, no unavailable outcome in the counted arm | Uses it. The conclusion is the same. The baseline is shown only if the ledger has the paired result of the same input. "No unavailable outcome" is about the arm that the violation policy counts. |
-| Version 3 with a limit | Without `--split-blanks`, with unavailable outcomes in the counted arm | Stops with `VIOLATION_RESULT_MUST_BE_MADE_AGAIN_WITH_SPLIT_BLANKS`. The result does not say which outcomes are endpoint failures. Run the command again on the same input. |
-| Version 1 with a limit | With `--split-blanks` | Stops with `SPLIT_BLANKS_NEED_SYNTHESIS_POLICY_V3`. Version 1 does not say how blanks count. |
+## Result of `statistics-rare`
 
-## Result of `statistics-rare --split-blanks`
-
-The result is `rare_violation_upper.v3`, or `rare_violation_upper.v4` with `--groups`.
+The result is `rare_violation_upper.v5`, or `rare_violation_upper.v6` with `--groups`.
 `counts` has `planned_opportunities`, `complete_cases`, and one block for each arm:
 
 | Field | Meaning |
@@ -118,7 +111,7 @@ The upper limits of the rate use the same counts. They also have new names:
 
 With the same outcomes, `count_as_failures` never gives a better answer than `person_decides`.
 With `count_as_failures`, a blank in the place of an observed failure does not remove a `reject` that comes from the limit.
-This is not true for a `reject` that comes only from `harm_margin`. The choice has no effect on the comparison of the two versions. A blank still blocks that comparison, so a `reject` from the margin can become `needs_human_review`.
+The choice has no effect on the comparison of the two versions. There, `missing_outcomes` of the policy is the rule for blanks. See [comparison question v1](COMPARISON_QUESTION_V1.md).
 
 A result that counts the baseline, one stratum, or cases without asserted independence decides nothing about the limit, with either value.
 
@@ -138,23 +131,9 @@ Synthesis: reject. At least one registered criterion is not met. Failed: violati
   Observed failures 1, blanks 2. The policy counts blanks as failures: 3 against the limit of 1.
 ```
 
-If the ledger has the reasons and the agent had a timeout or another endpoint failure, the line names each reason with its count, and it says how eosa counted it. This does not depend on the choice or on the limit. The names are the reasons of the paired input. The ledger has the reasons in these cases:
+If the agent had a timeout or another endpoint failure, the line names each reason with its count, and it says how eosa counted it. This does not depend on the choice or on the limit. The names are the reasons of the paired input. For one stratum, the line has only the reasons of that stratum. Without a violation result, or without a limit in the policy, there is no line.
 
-| Violation result with a version 3 policy | What the line shows |
-| --- | --- |
-| With `--split-blanks` | The reasons of the two arms. For one stratum, only those of that stratum. |
-| Without the option, for all planned cases, and the ledger has the paired result for independent cases | The same reasons. They come from the paired result. |
-| Without the option, for all planned cases, and the ledger does not have that paired result | The line says that the violation result does not show the outcomes of the other arm, and that `--split-blanks` shows them. The paired result for groups does not give the reasons. |
-| Without the option, for one stratum | No line. |
-| No violation result, or no limit in the policy | No line. |
-
-For example, the violation policy counts the baseline, three of six candidate outcomes are timeouts, and the result was made without the option. If the ledger has only this result:
-
-```text
-  The violation result is for the baseline. It does not show if the candidate had timeouts or other unavailable outcomes. To see them, run statistics-rare again with --split-blanks.
-```
-
-If the ledger also has the paired result, or if the result was made with the option:
+For example, the violation policy counts the baseline, and three of six candidate outcomes are timeouts:
 
 ```text
   Observed failures 3 (including agent_timeout 3), blanks 0 of the candidate. The violation result is for the baseline, so eosa does not compare them with the limit. agent_timeout is an observed failure here. The numbers of unavailable outcomes include it.
@@ -191,5 +170,5 @@ In the JSON, `policy.blanks` is the chosen value and `policy.file_sha256` is the
 
 ## Versions
 
-eosa writes `statistics_ledger.v8` only for a ledger with a `--split-blanks` result, and `statistics_synthesis.v6` only for such a ledger or a version 3 policy.
-For all other files the versions stay the same. eosa 0.0.6 cannot read the new versions.
+eosa writes these versions only for version 2 of the paired input. For all other files the versions stay the same. eosa 0.0.6 cannot read the new versions.
+`statistics_synthesis_policy.v3` was in no release. eosa refuses it with `VERSION_NOT_READ` and says to write version 4.

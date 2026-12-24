@@ -52,6 +52,7 @@ from eosa.instrument.evidence.case_repeat_reliability import (
 from eosa.instrument.evidence.checklist_table import ChecklistError, checklist_binding
 from eosa.instrument.evidence.comparison_lock import ComparisonRefusal
 from eosa.instrument.evidence.document_versions import (
+    NOT_READ,
     PAIRED_INPUT_V1,
     VersionRefusal,
     check_version,
@@ -94,17 +95,15 @@ from eosa.instrument.evidence.statistics_selection import (
 )
 from eosa.instrument.evidence.statistics_selection import RESULT_SCHEMA_V2 as SELECTION_SCHEMA_V2
 from eosa.instrument.evidence.statistics_synthesis import (
-    BLANKS_POLICY_SCHEMA,
-    BLANKS_SYNTHESIS_SCHEMA,
     CHECKLIST_LEDGER_SCHEMA,
     COST_LEDGER_SCHEMA,
     COST_POLICY_SCHEMA,
     COST_SYNTHESIS_SCHEMA,
     DESIGN_LEDGER_SCHEMA,
-    EXTENDED_LEDGER_SCHEMAS,
     LEDGER_SCHEMA,
     MC_LEDGER_SCHEMA,
     OUTCOME_COST_SYNTHESIS_SCHEMA,
+    OUTCOME_LEDGER_SCHEMAS,
     OUTCOME_SYNTHESIS_SCHEMA,
     POLICY_SCHEMA,
     RULE_BY_SCHEMA,
@@ -251,8 +250,7 @@ def checked_ledger(
         )
     known_schemas = (
         DESIGN_LEDGER_SCHEMA, MC_LEDGER_SCHEMA, COST_LEDGER_SCHEMA, CHECKLIST_LEDGER_SCHEMA,
-        *EXTENDED_LEDGER_SCHEMAS,
-        STATED_LEDGER_SCHEMA,
+        *OUTCOME_LEDGER_SCHEMAS, STATED_LEDGER_SCHEMA,
     )
     schema = cast(str, delivered_schema) if delivered_schema in known_schemas else LEDGER_SCHEMA
     validate(packaged_validator(schema), ledger, EvidenceError, "INVALID_INPUT", location)
@@ -348,7 +346,7 @@ def _policy(args: argparse.Namespace) -> SynthesisPolicy | None:
             cast(Path, args.policy), location="/policy", maximum=POLICY_MAX_BYTES
         )
         delivered = document.get("schema")
-        if delivered == POLICY_SCHEMA:
+        if isinstance(delivered, str) and delivered in (POLICY_SCHEMA, *NOT_READ):
             try:
                 check_version(
                     delivered, action="calculate", input_of_the_ledger=PAIRED_INPUT_V1,
@@ -359,7 +357,7 @@ def _policy(args: argparse.Namespace) -> SynthesisPolicy | None:
         stated = delivered == POLICY_SCHEMA_V4
         schema = (
             cast(str, delivered)
-            if stated or delivered in (COST_POLICY_SCHEMA, BLANKS_POLICY_SCHEMA)
+            if stated or delivered == COST_POLICY_SCHEMA
             else POLICY_SCHEMA
         )
         if stated:
@@ -447,7 +445,7 @@ def _output_schema(args: argparse.Namespace) -> OutputSchemas:
     if args.declaration is not None:
         return (
             LEDGER_SCHEMA, MC_LEDGER_SCHEMA, DESIGN_LEDGER_SCHEMA, COST_LEDGER_SCHEMA,
-            CHECKLIST_LEDGER_SCHEMA, *EXTENDED_LEDGER_SCHEMAS, STATED_LEDGER_SCHEMA,
+            CHECKLIST_LEDGER_SCHEMA, *OUTCOME_LEDGER_SCHEMAS, STATED_LEDGER_SCHEMA,
         )
     if args.case_repeat is not None:
         return CASE_REPEAT_RESULT_SCHEMA
@@ -455,8 +453,7 @@ def _output_schema(args: argparse.Namespace) -> OutputSchemas:
         return EXTERNAL_LEDGER_SCHEMA
     return (
         SYNTHESIS_SCHEMA, SYNTHESIS_SCHEMA_V2, COST_SYNTHESIS_SCHEMA,
-        OUTCOME_SYNTHESIS_SCHEMA, OUTCOME_COST_SYNTHESIS_SCHEMA, BLANKS_SYNTHESIS_SCHEMA,
-        STATED_SYNTHESIS_SCHEMA,
+        OUTCOME_SYNTHESIS_SCHEMA, OUTCOME_COST_SYNTHESIS_SCHEMA, STATED_SYNTHESIS_SCHEMA,
     )
 
 

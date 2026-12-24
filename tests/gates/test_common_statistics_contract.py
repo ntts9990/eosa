@@ -86,7 +86,7 @@ def test_outcome_contracts_match_composed_documents() -> None:
 
 def test_blanks_contracts_match_composed_documents() -> None:
     documents = build_blanks_contracts()
-    assert len(documents) == 6  # noqa: PLR2004
+    assert list(documents) == ["evidence_error.v3"]
     for stem, document in documents.items():
         path = ROOT / "contracts" / f"{stem}.schema.json"
         assert json.loads(path.read_text()) == document

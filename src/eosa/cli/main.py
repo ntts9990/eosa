@@ -93,7 +93,6 @@ from eosa.instrument.evidence.promptfoo_compat import (
 )
 from eosa.instrument.evidence.statistics_blanks import STATED_SCHEMAS as RARE_RESULTS
 from eosa.instrument.evidence.statistics_synthesis import (
-    BLANKS_LEDGER_SCHEMA,
     OUTCOME_LEDGER_SCHEMAS,
     RULE_BY_STATED_SCHEMA,
     STATED_LEDGER_SCHEMA,
@@ -848,18 +847,6 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 v2_only=True,
             ),
             profile(
-                "split-blanks",
-                ("input|exchange", "policy", "split_blanks"),
-                (
-                    "goppi_eosa.paired_binary_common_input.v1",
-                    "statistics_case_groups.v1",
-                    "rare_violation_policy.v1",
-                    "rare_violation_policy.v2",
-                ),
-                (statistics_rare.SPLIT_RESULT_SCHEMA, statistics_rare.SPLIT_GROUPED_RESULT_SCHEMA),
-                v2_only=True,
-            ),
-            profile(
                 "common-input-v2",
                 ("input", "policy"),
                 (
@@ -1033,29 +1020,6 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 v2_only=True,
             ),
             profile(
-                "assemble-with-split-blanks",
-                ("declaration", "result"),
-                (
-                    "statistics_selection_input.v1", "statistics_selection_input.v2",
-                    statistics_rare.SPLIT_RESULT_SCHEMA,
-                    statistics_rare.SPLIT_GROUPED_RESULT_SCHEMA,
-                ),
-                (BLANKS_LEDGER_SCHEMA,),
-                v2_only=True,
-            ),
-            profile(
-                "synthesis-with-blanks-rule",
-                ("ledger",),
-                (
-                    "statistics_ledger.v1", "statistics_ledger.v2", "statistics_ledger.v3",
-                    "statistics_ledger.v5", "statistics_ledger.v6",
-                    BLANKS_LEDGER_SCHEMA,
-                    statistics_ledger.BLANKS_POLICY_SCHEMA, "statistics_synthesis_policy.v1",
-                ),
-                (statistics_ledger.BLANKS_SYNTHESIS_SCHEMA,),
-                v2_only=True,
-            ),
-            profile(
                 "assemble-v2",
                 ("declaration",),
                 (
@@ -1091,7 +1055,7 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                  "statistics_selection_input.v3", "statistics_run_statement.v1"),
                 ("statistics_ledger.v1", "statistics_ledger.v2", "statistics_ledger.v3",
                  "statistics_ledger.v4", "statistics_ledger.v5",
-                 *statistics_ledger.EXTENDED_LEDGER_SCHEMAS), v2_only=True,
+                 *OUTCOME_LEDGER_SCHEMAS), v2_only=True,
             ),
             profile(
                 "synthesize-checklist", ("ledger", "checklist"),
@@ -1108,7 +1072,7 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 ("ledger", "explain_refusals"),
                 ("statistics_ledger.v1", "statistics_ledger.v2", "statistics_ledger.v3",
                  "statistics_ledger.v4", "statistics_ledger.v5",
-                 *statistics_ledger.EXTENDED_LEDGER_SCHEMAS),
+                 *OUTCOME_LEDGER_SCHEMAS),
                 statistics_report.SYNTHESIS_SCHEMAS,
                 v2_only=True,
             ),
@@ -1117,7 +1081,7 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 ("ledger", "report_ready"),
                 ("statistics_ledger.v1", "statistics_ledger.v2", "statistics_ledger.v3",
                  "statistics_ledger.v4", "statistics_ledger.v5",
-                 *statistics_ledger.EXTENDED_LEDGER_SCHEMAS, "paired_binary_evidence.v1"),
+                 *OUTCOME_LEDGER_SCHEMAS, "paired_binary_evidence.v1"),
                 statistics_report.SYNTHESIS_SCHEMAS,
                 v2_only=True,
             ),
@@ -1154,24 +1118,13 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 "statistics-report",
                 ("selection", "synthesis", "ledger", "format"),
                 (*statistics_report.SELECTION_SCHEMAS,
-                 *(name for name in statistics_report.SYNTHESIS_SCHEMAS
-                   if name != statistics_ledger.BLANKS_SYNTHESIS_SCHEMA),
+                 *statistics_report.SYNTHESIS_SCHEMAS,
                  "statistics_ledger.v1", "statistics_ledger.v2", "statistics_ledger.v3",
                  "statistics_ledger.v4", "statistics_ledger.v5",
                  *OUTCOME_LEDGER_SCHEMAS, "paired_binary_evidence.v1"),
                 (),
             ),
             # The capability contract permits 16 schemas in one profile.
-            profile(
-                "statistics-report-with-blanks-rule",
-                ("selection", "synthesis", "ledger", "format"),
-                ("statistics_selection.v1", "statistics_selection.v2",
-                 statistics_ledger.BLANKS_SYNTHESIS_SCHEMA,
-                 "statistics_ledger.v1", "statistics_ledger.v2", "statistics_ledger.v3",
-                 "statistics_ledger.v5", "statistics_ledger.v6", BLANKS_LEDGER_SCHEMA,
-                 "paired_binary_evidence.v1"),
-                (),
-            ),
             profile(
                 "statistics-report-of-the-comparison-question",
                 ("selection", "synthesis", "ledger", "format"),

@@ -21,8 +21,6 @@ from dataclasses import dataclass, replace
 from typing import Final, cast
 
 from eosa.instrument.evidence.common_paired import (
-    ENDPOINT_REASONS,
-    MISSING_REASONS,
     ArmValue,
     Case,
 )
@@ -30,12 +28,9 @@ from eosa.instrument.evidence.paired_input import ENDPOINT_REASONS_V2, MISSING_R
 from eosa.instrument.evidence.statistics_stratum import CaseSlice
 
 ARMS: Final = ("baseline", "candidate")
-SPLIT_RESULT_SCHEMA: Final = "rare_violation_upper.v3"
-SPLIT_GROUPED_RESULT_SCHEMA: Final = "rare_violation_upper.v4"
-# The results of version 2 of the paired input always have the separate counts.
+# Only the results of version 2 of the paired input have the separate counts.
 STATED_RESULT_SCHEMA: Final = "rare_violation_upper.v5"
 STATED_GROUPED_RESULT_SCHEMA: Final = "rare_violation_upper.v6"
-SPLIT_SCHEMAS: Final = (SPLIT_RESULT_SCHEMA, SPLIT_GROUPED_RESULT_SCHEMA)
 STATED_SCHEMAS: Final = (STATED_RESULT_SCHEMA, STATED_GROUPED_RESULT_SCHEMA)
 COUNT_AS_FAILURES: Final = "count_as_failures"
 PERSON_DECIDES: Final = "person_decides"
@@ -62,11 +57,6 @@ ENDPOINT: Final = "endpoint_failure"
 ENDPOINT_VALUE: Final = 0
 # The reasons that the input format permits, in the order in which a result lists them.
 REASON_ROWS: Final = tuple(
-    (status, reason)
-    for status, reasons in ((ENDPOINT, ENDPOINT_REASONS), ("missing", MISSING_REASONS))
-    for reason in sorted(reasons)
-)
-REASON_ROWS_V2: Final = tuple(
     (status, reason)
     for status, reasons in ((ENDPOINT, ENDPOINT_REASONS_V2), ("missing", MISSING_REASONS_V2))
     for reason in sorted(reasons)
@@ -124,10 +114,10 @@ def split_arm(
     recorded_failures: int, unavailable: Mapping[tuple[str, str], int], violation_value: int
 ) -> ArmSplit:
     """Divide the outcomes without a value by their recorded status and reason."""
-    if unknown := set(unavailable) - set(REASON_ROWS_V2):
+    if unknown := set(unavailable) - set(REASON_ROWS):
         # A blank that nobody counts could make a limit look met.
         raise ValueError(f"reasons outside the input format: {len(unknown)}")
-    present = [(*row, unavailable[row]) for row in REASON_ROWS_V2 if unavailable.get(row)]
+    present = [(*row, unavailable[row]) for row in REASON_ROWS if unavailable.get(row)]
     return ArmSplit(
         recorded_failures,
         tuple((reason, count) for status, reason, count in present
@@ -192,7 +182,7 @@ def _rows(value: object) -> Sequence[Mapping[str, object]]:
 
 def is_split(result: Mapping[str, object]) -> bool:
     """Tell if a violation result has the two arms with their failures, blanks and reasons."""
-    return result.get("schema") in (*SPLIT_SCHEMAS, *STATED_SCHEMAS)
+    return result.get("schema") in STATED_SCHEMAS
 
 
 def read_split(result: Mapping[str, object], arm: str) -> ArmSplit:

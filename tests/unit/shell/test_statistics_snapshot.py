@@ -25,12 +25,12 @@ FOLDER = ROOT / "tests/fixtures/statistics-before-comparison-question"
 VERSIONS = {
     *(f"goppi_eosa.paired_binary_common_report.v{n}" for n in (1, 2, 3)),
     *(f"paired_binary_cluster_report.v{n}" for n in (1, 2)),
-    *(f"rare_violation_upper.v{n}" for n in (1, 2, 3, 4)),
-    *(f"statistics_ledger.v{n}" for n in range(1, 9)),
-    *(f"statistics_synthesis.v{n}" for n in range(1, 7)),
+    *(f"rare_violation_upper.v{n}" for n in (1, 2)),
+    *(f"statistics_ledger.v{n}" for n in range(1, 8)),
+    *(f"statistics_synthesis.v{n}" for n in range(1, 6)),
     "paired_missingness_bounds.v1", "judge_validity_known_label.v1",
 }
-POLICIES = {f"statistics_synthesis_policy.v{n}" for n in (1, 2, 3)}
+POLICIES = {f"statistics_synthesis_policy.v{n}" for n in (1, 2)}
 
 
 # The computer that made the files. On another one, the last digit of a calculated limit can be
@@ -40,6 +40,8 @@ SAME_COMPUTER = (platform.system(), platform.machine()) == ("Darwin", "arm64")
 
 # The refusal of an unknown result lists the results that are read. The new ones are at the end.
 NEW_RESULTS = "".join(f',"{name}"' for name in RULE_BY_STATED_SCHEMA)
+# These were in that list, in no release, and are removed.
+REMOVED_RESULTS = ',"rare_violation_upper.v3","rare_violation_upper.v4"'
 
 
 # Each view of version 1 of the policy names its rule. The snapshot is from before this line.
@@ -84,7 +86,9 @@ def test_each_command_gives_the_saved_bytes(name: str, tmp_path: Path) -> None:
         assert new["exit"] == old["exit"], name_of_step
         for stream in ("stdout", "stderr"):
             shown = GATE_LINE.sub("", new[stream].replace(NEW_RESULTS, ""))
-            assert _comparable(shown) == _comparable(old[stream]), name_of_step
+            assert _comparable(shown) == _comparable(
+                old[stream].replace(REMOVED_RESULTS, "")
+            ), name_of_step
 
 
 def test_the_snapshot_has_each_version_and_no_other_file() -> None:

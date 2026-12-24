@@ -131,7 +131,7 @@ def test_the_stated_facts_cannot_change(tmp_path: Path) -> None:
         assert (_code(edited) is None) is (name == "source")
     old = copy.deepcopy(ledger)
     del old["paired_input"]
-    old["schema"] = "statistics_ledger.v8"
+    old["schema"] = "statistics_ledger.v6"
     assert _code(old) == "LEDGER_PAIRED_INPUT_MISMATCH"
 
 

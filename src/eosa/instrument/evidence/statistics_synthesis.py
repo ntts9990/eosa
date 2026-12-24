@@ -60,17 +60,12 @@ from eosa.instrument.evidence.stated_results import (
 from eosa.instrument.evidence.statistics_blanks import (
     BLANK_RULES,
     COUNT_AS_FAILURES,
-    SPLIT_GROUPED_RESULT_SCHEMA,
-    SPLIT_RESULT_SCHEMA,
-    SPLIT_SCHEMAS,
     STATED_GROUPED_RESULT_SCHEMA,
     STATED_RESULT_SCHEMA,
-    ArmSplit,
     is_split,
     read_split,
     reason_counts,
     result_reason_counts,
-    split_arm,
     split_counts_hold,
     unavailable_count,
     value_counts,
@@ -110,23 +105,18 @@ CHECKLIST_LEDGER_SCHEMA: Final = "statistics_ledger.v5"
 OUTCOME_LEDGER_SCHEMA: Final = "statistics_ledger.v6"
 OUTCOME_COST_LEDGER_SCHEMA: Final = "statistics_ledger.v7"
 OUTCOME_LEDGER_SCHEMAS: Final = (OUTCOME_LEDGER_SCHEMA, OUTCOME_COST_LEDGER_SCHEMA)
-# Only a ledger with a violation result that counts failures and blanks separately has it.
-BLANKS_LEDGER_SCHEMA: Final = "statistics_ledger.v8"
 # Only a ledger from version 2 of the paired input has it.
 STATED_LEDGER_SCHEMA: Final = "statistics_ledger.v9"
-EXTENDED_LEDGER_SCHEMAS: Final = (*OUTCOME_LEDGER_SCHEMAS, BLANKS_LEDGER_SCHEMA)
 SYNTHESIS_SCHEMA: Final = "statistics_synthesis.v1"
 SYNTHESIS_SCHEMA_V2: Final = "statistics_synthesis.v2"
 COST_SYNTHESIS_SCHEMA: Final = "statistics_synthesis.v3"
 OUTCOME_SYNTHESIS_SCHEMA: Final = "statistics_synthesis.v4"
 OUTCOME_COST_SYNTHESIS_SCHEMA: Final = "statistics_synthesis.v5"
-BLANKS_SYNTHESIS_SCHEMA: Final = "statistics_synthesis.v6"
 # Only a synthesis of a ledger of version 9 has it.
 STATED_SYNTHESIS_SCHEMA: Final = "statistics_synthesis.v7"
 OUTCOME_COUNTS: Final = "outcome_counts"
 POLICY_SCHEMA: Final = "statistics_synthesis_policy.v1"
 COST_POLICY_SCHEMA: Final = "statistics_synthesis_policy.v2"
-BLANKS_POLICY_SCHEMA: Final = "statistics_synthesis_policy.v3"
 
 PAIRED_RULE: Final = "compare_versions.paired_common.v1"
 BOUNDS_RULE: Final = "compare_versions.missingness_bounds.v1"
@@ -140,8 +130,6 @@ RULE_BY_SCHEMA: Final = {rule.result_schema: rule for rule in RULE_BY_ID.values(
     MC_REPORT_SCHEMA: RULE_BY_ID[PAIRED_RULE],
     REASONS_REPORT_SCHEMA: RULE_BY_ID[PAIRED_RULE],
     CLUSTER_REASONS_REPORT_SCHEMA: RULE_BY_ID[CLUSTER_RULE],
-    SPLIT_RESULT_SCHEMA: RULE_BY_ID[RARE_RULE],
-    SPLIT_GROUPED_RESULT_SCHEMA: RULE_BY_ID[STRATUM_RATE_RULE],
 }
 # The results of version 2 of the paired input. The decision table names the first version of a
 # result, and its digest binds the present ledgers, so it does not have these names.
@@ -314,11 +302,11 @@ def parse_policy(document: Mapping[str, object], file_sha256: str) -> SynthesisP
     if document.get("schema") == COST_POLICY_SCHEMA:
         return _parse_cost_policy(document, file_sha256)
     schema = cast(str, document.get("schema"))
-    if schema not in (POLICY_SCHEMA, BLANKS_POLICY_SCHEMA, POLICY_SCHEMA_V4):
+    if schema not in (POLICY_SCHEMA, POLICY_SCHEMA_V4):
         raise StatisticsLedgerError("INVALID_SYNTHESIS_POLICY")
-    states_blanks = schema != POLICY_SCHEMA
+    states_blanks = schema == POLICY_SCHEMA_V4
     # The comparison of version 4 is text, and `parse_comparison` reads it.
-    criterion = None if schema == POLICY_SCHEMA_V4 else document.get("compare_versions")
+    criterion = None if states_blanks else document.get("compare_versions")
     rate = document.get("violation_rate")
     margin = None if criterion is None else _number(_mapping(criterion)["harm_margin"])
     limit = None if rate is None else _int(_mapping(rate)["max_violations"])
@@ -370,9 +358,7 @@ def parse_policy_v4(
 def blanks_choice_missing(document: Mapping[str, object]) -> bool:
     """Tell if a policy has a limit, but does not say with a known value how blanks count."""
     rate = document.get("violation_rate")
-    if document.get("schema") not in (BLANKS_POLICY_SCHEMA, POLICY_SCHEMA_V4) or not (
-        isinstance(rate, dict)
-    ):
+    if document.get("schema") != POLICY_SCHEMA_V4 or not isinstance(rate, dict):
         return False
     value = cast(Mapping[str, object], rate).get("blanks")
     return type(value) is not str or value not in BLANK_RULES
@@ -1185,8 +1171,6 @@ def _ledger_schema(
         ledger_schema = MC_LEDGER_SCHEMA
     if stated:
         ledger_schema = STATED_LEDGER_SCHEMA
-    elif _has_split_blanks(by_rule):
-        ledger_schema = BLANKS_LEDGER_SCHEMA
     elif _has_outcome_content(outcomes, by_rule):
         ledger_schema = (
             OUTCOME_COST_LEDGER_SCHEMA if ledger_schema == COST_LEDGER_SCHEMA
@@ -1244,16 +1228,12 @@ def _has_outcome_content(
     )
 
 
-def _has_split_blanks(by_rule: Mapping[str, SuppliedResult]) -> bool:
-    return any(supplied.schema in SPLIT_SCHEMAS for supplied in by_rule.values())
-
-
 def ledger_profile(ledger: Mapping[str, object]) -> str:
     """Name the ledger version that has the same declaration and selection contracts."""
     schema = cast(str, ledger["schema"])
     if schema == OUTCOME_COST_LEDGER_SCHEMA:
         return COST_LEDGER_SCHEMA
-    if schema not in (OUTCOME_LEDGER_SCHEMA, BLANKS_LEDGER_SCHEMA, STATED_LEDGER_SCHEMA):
+    if schema not in (OUTCOME_LEDGER_SCHEMA, STATED_LEDGER_SCHEMA):
         return schema
     if "checklist_binding" in ledger:
         return CHECKLIST_LEDGER_SCHEMA
@@ -1318,15 +1298,14 @@ def check_ledger(ledger: Mapping[str, object], declaration: Declaration) -> None
     )
     identities, counted = _check_bindings(supplied, declaration, checklist)
     outcomes = _outcome_counts(declaration, counted, selection)
-    stated, split = _stated_input(supplied), _has_split_blanks(supplied)
+    stated = _stated_input(supplied)
     if ledger.get(PAIRED_INPUT) != stated or (
         (ledger["schema"] == STATED_LEDGER_SCHEMA) != (stated is not None)
     ):
         raise StatisticsLedgerError("LEDGER_PAIRED_INPUT_MISMATCH", binding=True)
     if ledger.get(OUTCOME_COUNTS) != outcomes or (
-        (ledger["schema"] == BLANKS_LEDGER_SCHEMA) != split
-        or (ledger["schema"] in OUTCOME_LEDGER_SCHEMAS)
-        != (stated is None and not split and _has_outcome_content(outcomes, supplied))
+        (ledger["schema"] in OUTCOME_LEDGER_SCHEMAS)
+        != (stated is None and _has_outcome_content(outcomes, supplied))
     ):
         raise StatisticsLedgerError("LEDGER_OUTCOME_COUNTS_MISMATCH", binding=True)
     expected_identity = next(iter(identities)) if len(identities) == 1 else None
@@ -1727,7 +1706,7 @@ def _limit_counts(
     if limit is None or rate is None or rate.result is None:
         return None
     if blanks is not None:
-        return _blank_limit_counts(limit, blanks, rate.result, methods.get(PAIRED_RULE))
+        return _blank_limit_counts(limit, blanks, rate.result)
     policy, counts = _mapping(rate.result["policy"]), _mapping(rate.result["counts"])
     own: dict[str, object] = {
         name: counts[name] for name in ("observed_violations", "unavailable_opportunities")
@@ -1756,84 +1735,38 @@ def _limit_counts(
     }
 
 
-def _recorded_arms(
-    rate: Mapping[str, object], paired: MethodView | None
-) -> tuple[dict[str, ArmSplit], str | None]:
-    """Return the separate counts of each arm that the ledger has, and the baseline source.
-
-    A result without the separate counts is only here if its own arm has every outcome. Then
-    all unavailable outcomes of the paired result, with their reasons, are of the other arm.
-    """
-    if is_split(rate):
-        return {arm: read_split(rate, arm) for arm in ARMS}, "violation_result"
-    policy = _mapping(rate["policy"])
-    value, own = _int(policy["violation_value"]), cast(str, policy["arm"])
-    arms = {own: split_arm(value_counts(rate)[0], {}, value)}
-    if paired is None or paired.result is None:
-        return arms, "violation_result" if own != DECISION_ARM else None
-    reasons = reason_counts(_mapping(paired.result["result"])["unavailable_by_reason"])
-    other = ARMS[ARMS.index(own) ^ 1]
-    arms[other] = split_arm(_other_arm_counts(paired.result, rate)[0], reasons, value)
-    return arms, "paired_result" if own == DECISION_ARM else "violation_result"
-
-
-def _blank_limit_counts(
-    limit: int, blanks: str, rate: Mapping[str, object], paired: MethodView | None
-) -> dict[str, object]:
+def _blank_limit_counts(limit: int, blanks: str, rate: Mapping[str, object]) -> dict[str, object]:
     """Show the observed failures and the blanks of each arm, and what counts against the limit.
 
     The upper limit of the rate is for the same count as the finding. So it is null if a
     person decides about blanks and the candidate has some.
     """
     policy = _mapping(rate["policy"])
-    arms, source = _recorded_arms(rate, paired)
-    baseline = arms.get("baseline")
-    candidate = arms[DECISION_ARM] if policy["arm"] == DECISION_ARM else None
+    candidate = read_split(rate, DECISION_ARM) if policy["arm"] == DECISION_ARM else None
     counted = exceeded = upper = None
     if candidate is not None:
         with_blanks = candidate.observed_failures + candidate.blank_count
         counted = with_blanks if blanks == COUNT_AS_FAILURES else candidate.observed_failures
         exceeded = with_blanks > limit
         rates = _mapping(rate["case_rate"]) if "case_rate" in rate else rate
-        if is_split(rate):
-            # Without a blank, the two limits are for the same count.
-            upper = rates[
-                "upper_blanks_as_violations" if blanks == COUNT_AS_FAILURES
-                else "upper_without_blanks"
-            ]
-        else:
-            upper = rates["exact_upper" if "case_rate" in rate else "exact_upper_complete"]
+        # Without a blank, the two limits are for the same count.
+        upper = rates[
+            "upper_blanks_as_violations" if blanks == COUNT_AS_FAILURES
+            else "upper_without_blanks"
+        ]
     return {
         "limit": limit,
         "violation_value": policy["violation_value"],
         "planned_opportunities": _mapping(rate["counts"])["planned_opportunities"],
         "blanks_rule": blanks,
         "candidate": None if candidate is None else candidate.report(),
-        "baseline": None if baseline is None else baseline.report(),
-        "baseline_source": source,
+        "baseline": read_split(rate, "baseline").report(),
+        "baseline_source": "violation_result",
         "counted_against_limit": counted,
         "limit_exceeded_with_blanks": exceeded,
         "rate_upper_limit": upper,
         "rate_confidence": policy["confidence"],
     }
-
-
-def _check_blank_reasons(
-    ledger: Mapping[str, object], policy: SynthesisPolicy | None
-) -> None:
-    """Refuse a limit and a violation result that count endpoint failures in different ways."""
-    if policy is None or policy.max_violations is None:
-        return
-    for entry in map(_mapping, _sequence(ledger["entries"])):
-        if entry["rule"] not in (RARE_RULE, STRATUM_RATE_RULE) or entry["state"] != "recorded":
-            continue
-        result = _mapping(entry["result"])
-        if policy.blanks is None and is_split(result):
-            raise StatisticsLedgerError("SPLIT_BLANKS_NEED_SYNTHESIS_POLICY_V3", binding=True)
-        if policy.blanks is not None and not is_split(result) and unavailable_count(result):
-            raise StatisticsLedgerError(
-                "VIOLATION_RESULT_MUST_BE_MADE_AGAIN_WITH_SPLIT_BLANKS", binding=True
-            )
 
 
 def _goal_finding(
@@ -2229,20 +2162,15 @@ def _limitations(ledgers: Sequence[tuple[Mapping[str, object], str]]) -> list[st
     return [*SYNTHESIS_LIMITATIONS, *([EXTERNAL_LIMITATION] if external else [])]
 
 
-def synthesis_schema(
-    profile: str, *, extended: bool, blanks: bool = False, stated: bool = False
-) -> str:
+def synthesis_schema(profile: str, *, extended: bool, stated: bool = False) -> str:
     """Name the synthesis version of a ledger profile.
 
     The extended version shows the counted outcomes of a locked declaration, or every
-    reason of a result that has two or more. The version for blanks has these too. It is
-    for a policy that states how blanks count, or a result that counts them separately.
+    reason of a result that has two or more.
     `stated` is for ledgers from version 2 of the paired input. Their version has all of these.
     """
     if stated:
         return STATED_SYNTHESIS_SCHEMA
-    if blanks:
-        return BLANKS_SYNTHESIS_SCHEMA
     if profile == COST_LEDGER_SCHEMA:
         return OUTCOME_COST_SYNTHESIS_SCHEMA if extended else COST_SYNTHESIS_SCHEMA
     if extended:
@@ -2269,8 +2197,6 @@ def synthesize_choices(
     cost_ledger = ledger_schema == COST_LEDGER_SCHEMA
     if policy is not None and (policy.cost_time is not None) != cost_ledger:
         raise StatisticsLedgerError("SYNTHESIS_POLICY_LEDGER_MISMATCH", binding=True)
-    for ledger, _ in ledgers:
-        _check_blank_reasons(ledger, policy)
     views = [_choice_view(ledger, policy, exact_upper) for ledger, _ in ledgers]
     primary = choices.index(primary_choice)
     primary_ledger, primary_identity = ledgers[primary]
@@ -2307,10 +2233,7 @@ def synthesize_choices(
         "result_reasons" in method for view in views for method in view.methods
     )
     return {
-        "schema": synthesis_schema(ledger_schema, extended=extended, stated=stated, blanks=(
-            policy is not None and policy.states_blanks
-            or any(ledger["schema"] == BLANKS_LEDGER_SCHEMA for ledger, _ in ledgers)
-        )),
+        "schema": synthesis_schema(ledger_schema, extended=extended, stated=stated),
         "ledger": {
             "identity": primary_identity,
             "input_identity": primary_ledger["input_identity"],

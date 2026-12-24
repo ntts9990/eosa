@@ -935,7 +935,6 @@ def test_each_schema_and_each_table_has_the_same_codes() -> None:
     absent = {
         "v1": COST_CODES | {"GROUP_OUTCOMES_NOT_RECORDED"} | blanks | outcomes,
         "v2": COST_CODES | blanks | outcomes, "v3": BINARY_CODES | blanks | outcomes,
-        "v6": COST_CODES | outcomes,
         "v7": COST_CODES | {
             "GROUP_OUTCOMES_NOT_RECORDED", "INSUFFICIENT_INDEPENDENT_UNITS",
             "INTERVAL_CROSSES_MARGIN",

@@ -29,7 +29,6 @@ from eosa.instrument.evidence.statistics_selection import (
     RESULT_SCHEMA_V2,
 )
 from eosa.instrument.evidence.statistics_synthesis import (
-    BLANKS_SYNTHESIS_SCHEMA,
     COST_SYNTHESIS_SCHEMA,
     OUTCOME_COST_SYNTHESIS_SCHEMA,
     OUTCOME_SYNTHESIS_SCHEMA,
@@ -43,7 +42,7 @@ from eosa.instrument.service.rare_violation import exact_upper_limit
 
 SYNTHESIS_SCHEMAS = (
     SYNTHESIS_SCHEMA, SYNTHESIS_SCHEMA_V2, COST_SYNTHESIS_SCHEMA,
-    OUTCOME_SYNTHESIS_SCHEMA, OUTCOME_COST_SYNTHESIS_SCHEMA, BLANKS_SYNTHESIS_SCHEMA,
+    OUTCOME_SYNTHESIS_SCHEMA, OUTCOME_COST_SYNTHESIS_SCHEMA,
 )
 # `capabilities` lists the last one in its own profile.
 READ_SCHEMAS = (*SYNTHESIS_SCHEMAS, STATED_SYNTHESIS_SCHEMA)

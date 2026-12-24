@@ -52,6 +52,7 @@ from eosa.instrument.evidence.statistics_synthesis import (
     STATED_LEDGER_SCHEMA,
     STATED_SYNTHESIS_SCHEMA,
 )
+from scripts import build_statistics_blanks_contracts as with_blanks
 from scripts.build_common_statistics_report_contract import ROOT, contract, count, renamed
 
 type Document = dict[str, Any]
@@ -198,7 +199,7 @@ def build_judge() -> Document:
 
 def build_rare(*, grouped: bool) -> Document:
     name = STATED_GROUPED_RESULT_SCHEMA if grouped else STATED_RESULT_SCHEMA
-    result = contract("rare_violation_upper.v4" if grouped else "rare_violation_upper.v3")
+    result = with_blanks.build_split_result(grouped=grouped)
     renamed(result, name, result["description"] + (
         " A wrong answer with the reason `unplanned_image` counts in the same way. The result "
         "also has what the input said about the test."
@@ -243,7 +244,7 @@ def build_error() -> Document:
 
 
 def build_ledger() -> Document:
-    ledger = renamed(contract("statistics_ledger.v8"), STATED_LEDGER_SCHEMA, (
+    ledger = renamed(with_blanks.build_ledger(), STATED_LEDGER_SCHEMA, (
         "A statistics ledger with results from version 2 of the paired input. All these results "
         "have the same `paired_input`. The counts of each result agree with the outcomes of the "
         "comparison result, if the ledger has one. The declaration, the selection, and each "
@@ -273,7 +274,7 @@ _HARM_MARGIN = {
 
 
 def build_policy() -> Document:
-    policy = renamed(contract("statistics_synthesis_policy.v3"), POLICY_SCHEMA_V4, (
+    policy = renamed(with_blanks.build_policy(), POLICY_SCHEMA_V4, (
         "The criteria of a test: what the recorded value 1 is, a harm margin for the comparison, "
         "and a limit on violations. Write them before the results exist. A null block registers "
         "no criterion for that goal. Without a multiverse block, the one ledger is the choice "
@@ -400,7 +401,7 @@ def _method_values(definitions: Document) -> None:
 
 
 def build_synthesis() -> Document:
-    synthesis = renamed(contract("statistics_synthesis.v6"), STATED_SYNTHESIS_SCHEMA, (
+    synthesis = renamed(with_blanks.build_synthesis(), STATED_SYNTHESIS_SCHEMA, (
         "A statistics synthesis of a ledger from version 2 of the paired input. The harm margin "
         "uses the outcomes of the planned cases with the rule goppi_eosa.comparison_question.v1. "
         "The synthesis grants no approval."

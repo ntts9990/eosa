@@ -137,8 +137,6 @@ source-include = [
     "contracts/judge_validity_policy.v1.schema.json",
     "contracts/rare_violation_policy.v2.schema.json",
     "contracts/rare_violation_upper.v1.schema.json",
-    "contracts/rare_violation_upper.v3.schema.json",
-    "contracts/rare_violation_upper.v4.schema.json",
     "contracts/rare_violation_upper.v5.schema.json",
     "contracts/rare_violation_upper.v6.schema.json",
     "contracts/statistics_case_groups.v1.schema.json",

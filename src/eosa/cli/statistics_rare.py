@@ -21,8 +21,6 @@ from eosa.instrument.evidence.paired_sensitivity import (
     rare_violation_counts,
 )
 from eosa.instrument.evidence.statistics_blanks import (
-    SPLIT_GROUPED_RESULT_SCHEMA,
-    SPLIT_RESULT_SCHEMA,
     STATED_SCHEMAS,
     split_slice,
 )
@@ -61,11 +59,6 @@ def configure(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--groups", type=Path, metavar="FILE")
     parser.add_argument("--cluster-policy", type=Path, metavar="FILE")
     parser.add_argument("--policy", type=Path, required=True, metavar="FILE")
-    parser.add_argument("--split-blanks", action="store_true", help=(
-        "Count observed failures and blanks separately for the two arms, with the reason of each "
-        "blank. A timeout, a cost overrun, a build failure or no acceptable answer is then an "
-        "observed failure. A limit in statistics_synthesis_policy.v3 needs this result."
-    ))
     configure_output(parser)
 
 
@@ -118,7 +111,7 @@ def _produce_v2(
         raise usage_error()
     plan, plan_hash = read_resampling(plan_path, len(groups.clusters))
     data = groups.data
-    split = _check_meaning(data, cast(int, policy["violation_value"])) or args.split_blanks
+    split = _check_meaning(data, cast(int, policy["violation_value"]))
     try:
         population = slice_cases(groups, cast(str | None, policy["stratum"]))
         arm, value = cast(Arm, policy["arm"]), cast(int, policy["violation_value"])
@@ -133,7 +126,7 @@ def _produce_v2(
     except (PairedSensitivityError, RareViolationLimitError) as exc:
         raise common_input_error(str(exc), "/policy") from exc
     return stated({
-        "schema": SPLIT_GROUPED_RESULT_SCHEMA if split else RESULT_SCHEMA_V2,
+        "schema": RESULT_SCHEMA_V2,
         "method": METHOD_V2,
         "source": source,
         "policy": {**policy, "file_sha256": policy_hash, "resampling_file_sha256": plan_hash},
@@ -169,7 +162,7 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
         raise usage_error()
     data, source = legacy
     arm, polarity, confidence, independent = _policy(policy_doc)
-    separate = _check_meaning(data, polarity) or args.split_blanks
+    separate = _check_meaning(data, polarity)
     try:
         split, population = split_slice(CaseSlice(None, None, (data.cases,)), polarity)
         cases = population.cluster_cases[0] if separate else data.cases
@@ -231,7 +224,6 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
         return result
     del result["exact_upper_complete"], result["upper_missing_as_violation"]
     return stated(result | {
-        "schema": SPLIT_RESULT_SCHEMA,
         "counts": split,
         "upper_without_blanks": exact,
         "upper_blanks_as_violations": sensitivity,
@@ -252,8 +244,7 @@ def main(argv: list[str]) -> int:
         produce,
         ReportOutput(
             (
-                RESULT_SCHEMA, RESULT_SCHEMA_V2, SPLIT_RESULT_SCHEMA, SPLIT_GROUPED_RESULT_SCHEMA,
-                *STATED_SCHEMAS,
+                RESULT_SCHEMA, RESULT_SCHEMA_V2, *STATED_SCHEMAS,
             ),
             summary=render_rare,
         ),

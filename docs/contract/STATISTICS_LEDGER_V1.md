@@ -15,7 +15,7 @@ The conclusion is `reject` or `needs_human_review`. The synthesis cannot approve
 1. Write the shape-only declaration before the run, with no unavailable outcome. Run `eosa statistics-select` on it.
    Do not change it after the run, also if some outcomes are unavailable. See [Counted outcomes](#counted-outcomes).
 2. Write the synthesis policy with the criteria: the harm margin and the limit on violations. Do this before results exist.
-   A version 3 policy also says how blanks count against the limit. See [blanks and the limit](STATISTICS_BLANKS_V1.md).
+   A version 4 policy also says how blanks count against the limit. See [blanks and the limit](STATISTICS_BLANKS_V1.md).
 3. Run each selected command (`statistics-paired`, `statistics-bounds`, `statistics-rare`) on the same input file. Keep each `--json` output in its own file.
    For the case-by-repeat rule of `judge_reliability`, run `eosa statistics-ledger --case-repeat scores.json --json` on the score table.
    See [case-by-repeat method](STATISTICS_CASE_REPEAT_METHOD.md).
@@ -55,13 +55,10 @@ to discover command registrations beyond the v1 catalog.
 | `case-repeat-reliability` | `--case-repeat` | `statistics_case_repeat_reliability.v1` |
 | `assemble-with-outcome-counts-or-all-reasons` (v2 catalog only) | `--declaration`, `--result` or `--checklist` | `statistics_ledger.v6`; `v7` for cost and time |
 | `synthesis-with-outcome-counts-or-all-reasons` (v2 catalog only) | `--ledger`, optional `--policy` | `statistics_synthesis.v4`; `v5` for cost and time |
-| `assemble-with-split-blanks` (v2 catalog only) | `--declaration`, `--result` | `statistics_ledger.v8` |
-| `synthesis-with-blanks-rule` (v2 catalog only) | `--ledger`, optional `--policy` | `statistics_synthesis.v6` |
 | `assemble-from-input-v2` (v2 catalog only) | `--declaration`, `--result` | `statistics_ledger.v9` |
 | `synthesis-of-the-comparison-question` (v2 catalog only) | `--ledger`, optional `--policy` | `statistics_synthesis.v7` |
 
 eosa writes the versions of the last two rows only for results from version 2 of the paired input. See [the ledger from version 2 of the paired input](#the-ledger-from-version-2-of-the-paired-input).
-eosa writes the versions of the two rows before them only for a result of `statistics-rare --split-blanks` or for a `statistics_synthesis_policy.v3` policy. See [blanks and the limit](STATISTICS_BLANKS_V1.md).
 eosa writes the versions of `assemble-with-outcome-counts-or-all-reasons` and `synthesis-with-outcome-counts-or-all-reasons` only if they have content: counted outcomes that a locked declaration does not have, or a result with two or more reasons.
 In all other cases the version stays the same as before, and the bytes too, with one exception: an `undetermined` goal now lists each code that applies. For example, a violation result for the baseline arm can have `LIMIT_CANNOT_BE_EXCEEDED` after `VIOLATION_ARM_NOT_CANDIDATE`. eosa 0.0.6 cannot read the new versions.
 
@@ -100,7 +97,7 @@ eosa refuses the results in these conditions:
 | `PAIRED_COUNTS_MISMATCH` | `INPUT_BINDING_MISMATCH` | The transitions of the paired result do not agree with its own counts, effect, or direction, or with the missingness bounds. This includes a bound that is not its numerator divided by the planned cases. It also includes a violation result for the planned cohort with counts that cannot occur with the paired result of the same input. With the missingness bounds in the ledger, only one count is possible for each number of unavailable outcomes. |
 | `COST_COVERAGE_MISMATCH` | `INPUT_BINDING_MISMATCH` | The coverage of a cost or time interval is not the coverage for its number of runs and the recorded `confidence`. |
 | `DECLARATION_COUNTS_MISMATCH` | `INPUT_BINDING_MISMATCH` | The planned cases, complete cases, or unavailable slots in a result differ from the declaration. For the case-by-repeat result: the cases differ from `planned_cases`, or the repeats differ from `runs`. For the known-label, stratum-rate, and rare-violation results: the unavailable counts cannot occur with the declared complete cases and unavailable slots. If the declaration states no unavailable outcome, the counted outcomes replace the declared ones in this check. |
-| `RESULT_BLANKS_MISMATCH` | `INPUT_BINDING_MISMATCH` | The numbers of failures, blanks, or reasons in a `--split-blanks` result do not agree with each other. This includes a result with a blank in the counted arm that is `measured` or has a value in `upper_without_blanks`. A disagreement with the paired result of the same input gives `PAIRED_COUNTS_MISMATCH`. |
+| `RESULT_BLANKS_MISMATCH` | `INPUT_BINDING_MISMATCH` | The numbers of failures, blanks, or reasons in a violation result from version 2 of the paired input do not agree with each other. This includes a result with a blank in the counted arm that is `measured` or has a value in `upper_without_blanks`. A disagreement with the paired result of the same input gives `PAIRED_COUNTS_MISMATCH`. |
 | `RESULT_COUNTS_MISMATCH` | `INPUT_BINDING_MISMATCH` | The declaration states no unavailable outcome, and two results count different complete cases or unavailable slots. |
 | `RESULT_REASONS_MISMATCH` | `INPUT_BINDING_MISMATCH` | The list of reasons in a paired result does not start with its `reason`, or it is not in the fixed order. For a grouped result, this includes `test_reasons`, which has the same reasons and can end with `cluster_sign_flip_invariance_unasserted`. It also includes a list that does not agree with the counts of the result for `primary_unavailable`, `insufficient_cases`, or `no_between_cluster_resampling`. The result does not record its policy assumptions, so eosa cannot check the reasons that end with `_unasserted`. |
 
@@ -126,8 +123,8 @@ If the counted numbers are not the declared ones, the ledger has the member `out
 The synthesis shows the same member, and each analysis choice of a multiverse has its own. The text views show the numbers side by side.
 With the same counted numbers, a locked declaration never gives a better answer than a declaration that states them: the conclusion and the evidence state are the same.
 A blank never makes a limit or a margin look met. But if it is in the place of a failure, `reject` can become `needs_human_review`, for example with `MISSINGNESS_CAN_FLIP`.
-A version 3 policy with `"blanks": "count_as_failures"` prevents this for the limit on violations, but not for the harm margin. See [blanks and the limit](STATISTICS_BLANKS_V1.md).
-If only one arm is counted and the blanks are in the other arm, no result shows them, so eosa cannot show them either. A result of `statistics-rare --split-blanks` counts the two arms, so it shows them.
+A version 4 policy with `"blanks": "count_as_failures"` prevents this for the limit on violations. Its `missing_outcomes` is the rule for the harm margin. See [blanks and the limit](STATISTICS_BLANKS_V1.md).
+If only one arm is counted and the blanks are in the other arm, no result shows them, so eosa cannot show them either. A result of `statistics-rare` from version 2 of the paired input counts the two arms, so it shows them.
 
 ## Synthesis input checks
 
@@ -265,7 +262,7 @@ For `violation_rate` with limit `k`, the first row that applies decides the find
 
 A result that counts one stratum of another arm gives both codes.
 The method row shows `arm` and `violation_value`. Compare `violation_value` with the meaning of the outcome: eosa cannot check that this value is a violation.
-This table is for a version 1 policy. With a version 3 policy, blanks can give two more codes: `VIOLATIONS_AND_BLANKS_ABOVE_LIMIT` for a failed criterion, and `BLANKS_WOULD_EXCEED_LIMIT` beside `MISSINGNESS_CAN_FLIP`. A timeout, a cost overrun, a build failure, or no acceptable answer is then an observed failure and not a missing outcome. See [the conclusion with blanks](STATISTICS_BLANKS_V1.md#conclusion).
+This table is for a version 1 policy. With a version 4 policy, blanks can give two more codes: `VIOLATIONS_AND_BLANKS_ABOVE_LIMIT` for a failed criterion, and `BLANKS_WOULD_EXCEED_LIMIT` beside `MISSINGNESS_CAN_FLIP`. A timeout, a cost overrun, a build failure, or no acceptable answer is then an observed failure and not a missing outcome. See [the conclusion with blanks](STATISTICS_BLANKS_V1.md#conclusion).
 Missing outcomes can only add violations. Thus an observed count above `k` stays above `k` for all missing values, and a count is within the limit only if the worst case is.
 
 `max_violations` is a limit on the number of observed violations of the candidate. It is not a limit on the violation rate, and eosa makes no test of the rate for this finding.
@@ -279,7 +276,7 @@ A candidate with more violations than the limit that was registered before the t
 ### Counts of the two arms
 
 For a goal with a registered limit and a violation result for the planned cohort, the goal row has `limit_counts`. Without them it is `null`.
-The fields below are for a version 1 policy. [Blanks and the limit](STATISTICS_BLANKS_V1.md#what-the-output-shows) gives the fields for a version 3 policy.
+The fields below are for a version 1 policy. [Blanks and the limit](STATISTICS_BLANKS_V1.md#what-the-output-shows) gives the fields for a version 4 policy.
 
 | Field | Meaning |
 | --- | --- |

@@ -266,16 +266,6 @@ def locked_with_blanks(run: Scenario) -> None:
         run.answer(ledger, run.policy(margin, limit))
 
 
-def split_blanks(run: Scenario) -> None:
-    source = run.pairs([*_worse(8, 2), ("infra", 1), ("agent_timeout", "agent_budget"),
-                        (1, "abstained"), ("agent_answer", 0)])
-    results = [run.paired(source), run.bounds(source), run.rare(source, "--split-blanks")]
-    ledger = run.ledger(run.declaration(12, BOTH), *results)
-    for rule in ("count_as_failures", "person_decides"):
-        run.answer(ledger, run.policy(0.1, 4, version=3, blanks=rule))
-    run.run("statistics-ledger", "--ledger", ledger, "--policy", run.policy(0.1, 4), "--json")
-
-
 def groups(run: Scenario) -> None:
     source = run.pairs(_worse(12, 3))
     file = run.groups(source, CLUSTERS)
@@ -292,14 +282,8 @@ def groups(run: Scenario) -> None:
 def groups_with_blanks(run: Scenario) -> None:
     source = run.pairs([*_worse(10, 3), ("infra", 1), (1, "agent_timeout")])
     file = run.groups(source, CLUSTERS)
-    results = [
-        run.paired(source, "--groups", file, flags=GROUPED_FLAGS[1:]), run.bounds(source),
-        run.rare(source, "--groups", file, "--split-blanks"),
-    ]
-    ledger = run.ledger(
-        run.declaration(12, BOTH, dependence="clustered", clusters=4), *results
-    )
-    run.answer(ledger, run.policy(0.1, 3, version=3, blanks="person_decides"))
+    run.paired(source, "--groups", file, flags=GROUPED_FLAGS[1:])
+    run.bounds(source)
 
 
 def strata(run: Scenario) -> None:
@@ -469,7 +453,6 @@ SCENARIOS: dict[str, Callable[[Scenario], None]] = {
     "resolution": resolution,
     "second-declaration": second_declaration,
     "locked-with-blanks": locked_with_blanks,
-    "split-blanks": split_blanks,
     "groups": groups,
     "groups-with-blanks": groups_with_blanks,
     "strata": strata,

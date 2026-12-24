@@ -2190,7 +2190,7 @@ declaration, the assumptions, and the producer of a ledger stay unverified. See
 
 ### Let the user choose how blanks count
 
-A blank is a planned outcome that is not available. `statistics_synthesis_policy.v3` needs
+A blank is a planned outcome that is not available. `statistics_synthesis_policy.v4` needs
 the field `blanks` next to `max_violations`. The user chooses its value before the test:
 
 | Value | Effect |
@@ -2203,22 +2203,23 @@ them the default. Tell the user to choose before the test, and that eosa cannot 
 the policy was written. If the field is not there, `statistics-ledger` stops with exit code 2
 and `evidence_error.v3`. Its `choice_required` has the two values.
 
-Make the violation result with `--split-blanks`. This example has one observed failure,
-two blanks, and a limit of 1:
+The violation result must be from version 2 of the paired input. This example has one
+observed failure, two blanks, and a limit of 1:
 
 ```sh
 cat > "$work/blanks-input.json" <<'JSON'
-{"schema": "goppi_eosa.paired_binary_common_input.v1", "stage": "held_out",
+{"schema": "goppi_eosa.paired_binary_common_input.v2", "stage": "held_out",
  "split": "confirm", "primary_repeat_index": 0, "additional_repeat_slots_excluded": 0,
+ "one_means": "pass", "mixed_order_kept": null, "source": "eosa",
  "cases": [
-  {"case_id": "c1", "baseline": {"status": "observed", "value": 1},
-   "candidate": {"status": "endpoint_failure", "reason": "agent_timeout"}},
-  {"case_id": "c2", "baseline": {"status": "observed", "value": 1},
-   "candidate": {"status": "missing", "reason": "infra"}},
-  {"case_id": "c3", "baseline": {"status": "observed", "value": 0},
-   "candidate": {"status": "missing", "reason": "unknown"}},
-  {"case_id": "c4", "baseline": {"status": "observed", "value": 1},
-   "candidate": {"status": "observed", "value": 1}}]}
+  {"case_id": "c1", "baseline": {"status": "observed", "value": 1, "run": null},
+   "candidate": {"status": "endpoint_failure", "reason": "agent_timeout", "run": null}},
+  {"case_id": "c2", "baseline": {"status": "observed", "value": 1, "run": null},
+   "candidate": {"status": "missing", "reason": "infra", "run": null}},
+  {"case_id": "c3", "baseline": {"status": "observed", "value": 0, "run": null},
+   "candidate": {"status": "missing", "reason": "unknown", "run": null}},
+  {"case_id": "c4", "baseline": {"status": "observed", "value": 1, "run": null},
+   "candidate": {"status": "observed", "value": 1, "run": null}}]}
 JSON
 cat > "$work/blanks-declaration.json" <<'JSON'
 {"schema": "statistics_selection_input.v1", "goals": ["violation_rate"],
@@ -2233,11 +2234,11 @@ cat > "$work/blanks-rate-policy.json" <<'JSON'
  "confidence": 0.95, "independent_units": true}
 JSON
 cat > "$work/blanks-policy.json" <<'JSON'
-{"schema": "statistics_synthesis_policy.v3", "compare_versions": null,
+{"schema": "statistics_synthesis_policy.v4", "one_means": "pass", "compare_versions": null,
  "violation_rate": {"max_violations": 1, "blanks": "person_decides"}}
 JSON
 eosa statistics-rare --input "$work/blanks-input.json" \
-  --policy "$work/blanks-rate-policy.json" --split-blanks --json > "$work/blanks-rare.json"
+  --policy "$work/blanks-rate-policy.json" --json > "$work/blanks-rare.json"
 eosa statistics-ledger --declaration "$work/blanks-declaration.json" \
   --result "$work/blanks-rare.json" --json > "$work/blanks-ledger.json"
 eosa statistics-ledger --ledger "$work/blanks-ledger.json" \
@@ -2253,13 +2254,11 @@ Synthesis: needs_human_review. The evidence does not decide at least one registe
 
 The timeout is an observed failure of the candidate, not a blank. If `violation_value` is 1,
 it stays a blank, because eosa must not read it as a good outcome. With either value, the
-line names each such reason with its count. Tell the user about it. If the line says that the
-violation result does not show the timeouts of an arm, make the result again with
-`--split-blanks`. In the JSON, read
+line names each such reason with its count. Tell the user about it. In the JSON, read
 `policy.blanks`, `policy.file_sha256`, and `limit_counts` of the goal `violation_rate`:
 `observed_failures`, `blanks`, and `blanks_by_reason` of each arm. Always tell the user the
 number of observed failures and the number of blanks separately. The ledger is
-`statistics_ledger.v8` and the synthesis is `statistics_synthesis.v6`. See
+`statistics_ledger.v9` and the synthesis is `statistics_synthesis.v7`. See
 [blanks and the limit](docs/contract/STATISTICS_BLANKS_V1.md).
 
 ## Inspect an external common result

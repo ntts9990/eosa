@@ -51,8 +51,8 @@ JUDGE_RESULT: Final = "judge_validity_known_label.v2"
 STATED_VERSIONS: Final = {
     "paired_missingness_bounds.v1": BOUNDS_RESULT,
     "judge_validity_known_label.v1": JUDGE_RESULT,
-    "rare_violation_upper.v3": STATED_RESULT_SCHEMA,
-    "rare_violation_upper.v4": STATED_GROUPED_RESULT_SCHEMA,
+    "rare_violation_upper.v1": STATED_RESULT_SCHEMA,
+    "rare_violation_upper.v2": STATED_GROUPED_RESULT_SCHEMA,
 }
 
 type Units = tuple[tuple[Case, ...], ...]
