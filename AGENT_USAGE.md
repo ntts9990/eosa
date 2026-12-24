@@ -1318,7 +1318,9 @@ decline. It does not verify the record.
 No flag does not mean that the claim is true.
 `eosa capabilities --schema-version v2 --json` lists the command.
 `declared_not_checked` in the report repeats the closed claim values, for example the
-permitted decline. Show them with your answer, also if there is no flag.
+permitted decline, and the run count, the task count, and the cost of each setting.
+Show them with your answer, also if there is no flag. Also show
+`better_basis_statement` if it is not `null`.
 See [comparison claim review v1](docs/contract/COMPARISON_CLAIM_V1.md).
 
 ```sh

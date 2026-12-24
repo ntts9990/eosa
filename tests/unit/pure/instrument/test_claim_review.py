@@ -13,9 +13,11 @@ import pytest
 from _repo_paths import repo_root
 
 from eosa.instrument.evidence.claim_review import (
+    BETTER_BASIS_STATEMENT,
     CODES,
     CORE_ATTRIBUTES,
     DECLARED_FIELDS,
+    DECLARED_SETTING_FIELDS,
     RULES,
     ClaimInputError,
     review_claim,
@@ -585,7 +587,49 @@ def test_the_declared_values_are_repeated_without_a_flag(clean: Document, points
         "not_worse_basis": "bound_within_decline",
         "bound_error_percent": 50,
         "simplest_method": "compared_setting",
+        "settings": [
+            {
+                "independent_runs": 5,
+                "tasks_per_run": 100,
+                "cost_per_run": {"amount": amount, "unit": "usd"},
+            }
+            for amount in (4.5, 12)
+        ],
     }
+
+
+def test_the_declared_numbers_of_each_setting_are_not_changed_or_judged(clean: Document) -> None:
+    small = {
+        "independent_runs": 2,
+        "tasks_per_run": 2,
+        "cost_per_run": {"amount": 0, "unit": "usd"},
+    }
+    large = {
+        "independent_runs": 1000,
+        "tasks_per_run": 2,
+        "cost_per_run": {"amount": 45000, "unit": "usd"},
+    }
+    clean["settings"][0] |= small
+    clean["settings"][1] |= large
+    report = cast(dict[str, Any], review_claim(clean, DIGEST))
+    assert report["flags"] == []
+    assert report["declared_not_checked"]["settings"] == [small, large]
+    unknown = dict.fromkeys(DECLARED_SETTING_FIELDS, "not_reported")
+    clean["settings"][1] |= unknown
+    report = cast(dict[str, Any], review_claim(clean, DIGEST))
+    assert report["declared_not_checked"]["settings"] == [small, unknown]
+
+
+def test_only_a_better_claim_has_the_statement_about_its_basis(clean: Document) -> None:
+    assert BETTER_BASIS_STATEMENT == (
+        'This record has no place for the basis of "better", so this check cannot tell '
+        "what it rests on."
+    )
+    report = review_claim(clean, DIGEST)
+    assert (report["better_basis_statement"], report["flags"]) == (BETTER_BASIS_STATEMENT, [])
+    for conclusion in ("not_worse", "not_reported"):
+        _not_worse(clean, MARGIN, conclusion)
+        assert review_claim(clean, DIGEST)["better_basis_statement"] is None
 
 
 def test_the_words_of_the_claim_are_not_read(clean: Document) -> None:
@@ -833,7 +877,10 @@ def test_both_contracts_have_the_same_declared_values() -> None:
         for name in ("comparison_claim", "comparison_claim_review")
     )
     declared = review["declared_not_checked"]
-    assert declared["required"] == list(DECLARED_FIELDS)
+    assert declared["required"] == [*DECLARED_FIELDS, "settings"]
+    setting = declared["properties"].pop("settings")["items"]
+    assert setting["required"] == list(setting["properties"]) == list(DECLARED_SETTING_FIELDS)
+    assert review["better_basis_statement"]["enum"] == [BETTER_BASIS_STATEMENT, None]
     fields = {name: claim["claim"]["properties"][name] for name in DECLARED_FIELDS}
     assert _without_descriptions(fields) == declared["properties"]
     assert set(claim["claim"]["required"]) == {"statement", "attribute", *DECLARED_FIELDS}

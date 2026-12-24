@@ -11,6 +11,7 @@
     "input_basis",
     "claim_state",
     "declared_not_checked",
+    "better_basis_statement",
     "rules_applied",
     "flags",
     "limitations",
@@ -26,10 +27,10 @@
       "enum": ["unconfirmed", "not_assessed"]
     },
     "declared_not_checked": {
-      "description": "The closed claim values as the operator declared them, with or without flags. eosa did not check them. comparison_claim.v1 defines each value.",
+      "description": "The closed claim values, and the counts and the cost of each setting, as the operator declared them, with or without flags. eosa did not check them and does not judge their size. comparison_claim.v1 defines each value.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["conclusion", "permitted_decline", "not_worse_basis", "bound_error_percent", "simplest_method"],
+      "required": ["conclusion", "permitted_decline", "not_worse_basis", "bound_error_percent", "simplest_method", "settings"],
       "properties": {
         "conclusion": {"enum": ["better", "not_worse", "not_reported"]},
         "permitted_decline": {
@@ -57,8 +58,41 @@
         },
         "simplest_method": {
           "enum": ["compared_setting", "third_method_compared", "not_compared", "not_reported"]
+        },
+        "settings": {
+          "description": "The two compared settings, in the order of the input.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["independent_runs", "tasks_per_run", "cost_per_run"],
+            "properties": {
+              "independent_runs": {"$ref": "#/$defs/count"},
+              "tasks_per_run": {"$ref": "#/$defs/count"},
+              "cost_per_run": {
+                "oneOf": [
+                  {"const": "not_reported"},
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["amount", "unit"],
+                    "properties": {
+                      "amount": {"type": "number", "minimum": 0, "maximum": 1000000000000},
+                      "unit": {"type": "string", "maxLength": 32, "pattern": "^[a-z][a-z0-9_]*(?![\\s\\S])"}
+                    }
+                  }
+                ]
+              }
+            }
+          }
         }
       }
+    },
+    "better_basis_statement": {
+      "description": "A fixed statement if the declared conclusion is better, and null otherwise. It is not a flag.",
+      "enum": ["This record has no place for the basis of \"better\", so this check cannot tell what it rests on.", null]
     },
     "rules_applied": {
       "type": "array",
@@ -94,6 +128,17 @@
     "human_review": {"const": "required"},
     "merge_authorized": {"const": false}
   },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "declared_not_checked": {"properties": {"conclusion": {"const": "better"}}}
+        }
+      },
+      "then": {"properties": {"better_basis_statement": {"type": "string"}}},
+      "else": {"properties": {"better_basis_statement": {"type": "null"}}}
+    }
+  ],
   "if": {
     "properties": {
       "flags": {
@@ -108,6 +153,12 @@
   "then": {"properties": {"claim_state": {"const": "unconfirmed"}}},
   "else": {"properties": {"claim_state": {"const": "not_assessed"}}},
   "$defs": {
+    "count": {
+      "oneOf": [
+        {"const": "not_reported"},
+        {"type": "integer", "minimum": 1, "maximum": 1000000}
+      ]
+    },
     "recorded": {
       "description": "The value at the pointer, as the operator wrote it.",
       "oneOf": [

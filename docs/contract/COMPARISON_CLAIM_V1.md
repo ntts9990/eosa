@@ -12,7 +12,8 @@ The command reads one local file. It uses no model, no network, and no credentia
 - The operator declares every input value. eosa does not verify them.
 - No flag does not mean that the claim is true.
 - The report has no score and no pass. It does not approve a change. A person makes the decision.
-- `declared_not_checked` repeats five declared claim values, with or without flags: `conclusion`, `permitted_decline`, `not_worse_basis`, `bound_error_percent`, and `simplest_method`. eosa did not check them. Read them also if there is no flag: a permitted decline of 99 percentage points gives no flag.
+- `declared_not_checked` repeats declared values, with or without flags: `conclusion`, `permitted_decline`, `not_worse_basis`, `bound_error_percent`, and `simplest_method`, and for each setting `independent_runs`, `tasks_per_run`, and `cost_per_run`. The settings have the order of the input. eosa did not check these values and does not judge their size. Read them also if there is no flag: a permitted decline of 99 percentage points gives no flag.
+- `better_basis_statement` is a fixed sentence if the conclusion is `better`, and `null` otherwise. It is not a flag: `This record has no place for the basis of "better", so this check cannot tell what it rests on.`
 - `claim_state` is `unconfirmed` when a setting ran once or its run count is not reported. Otherwise it is `not_assessed`. No value says that a claim is confirmed.
 
 ## Run the review
@@ -38,6 +39,12 @@ Declared values that eosa did not check:
   not_worse_basis: "no_significant_difference"
   bound_error_percent: "not_applicable"
   simplest_method: "not_reported"
+  settings/0/independent_runs: 4
+  settings/0/tasks_per_run: 80
+  settings/0/cost_per_run: {"amount": 21, "unit": "usd"}
+  settings/1/independent_runs: 4
+  settings/1/tasks_per_run: 80
+  settings/1/cost_per_run: {"amount": 13.5, "unit": "usd"}
 Flags: 3
 claim.missing_simplest_method.v1 SIMPLEST_METHOD_NOT_REPORTED
   /claim/simplest_method: "not_reported"
@@ -243,7 +250,9 @@ An error names a location in the contract. It does not repeat input text, operat
 - `NO_FLAG_DOES_NOT_MEAN_CLAIM_IS_TRUE`: the six rules do not find all weak points. For example, they do not test the size of the difference or the quality of the grader.
   The record has no results. Thus eosa does not check if a declared `bound_within_decline` is correct, if the permitted decline or the error probability is too large, if the third method had the better result, or if the number of tasks is enough.
   The record has no field that says which setting is the baseline, or which setting is the simplest method. It also has no field for the size of a permitted decline for a result that is not a pass rate.
-  A record can have only true values, say little, and get no flag. Examples: a `better` claim about a very small difference or one that rests only on the measured values, two runs on two tasks, or a much higher cost. The report does not show the run counts, the task counts, or the costs when they have no flag. Read the input.
+  The record has no field for the basis of `better`. Thus eosa cannot tell if a `better` claim rests on a test, only on the measured values, or on a very small difference.
+  A record can have only true values, say little, and get no flag, for example with two runs on two tasks or with a much higher cost. The report shows these numbers and does not judge them.
+  Two settings with the same vague text, for example `as usual`, get no flag. The report does not repeat such a text. Read the input.
   The last two rules find a weak point only if the author selects values that agree with the claim. If the text says "not worse" and the author writes `better`, no flag appears.
 - `ONLY_LISTED_VALUES_COMPARED`: eosa cannot find a difference that neither setting lists.
 - `NO_SCORE_OR_APPROVAL`: the report does not rank claims and does not approve a change.

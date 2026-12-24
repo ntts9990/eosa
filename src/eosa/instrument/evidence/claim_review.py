@@ -44,6 +44,12 @@ DECLARED_FIELDS: Final = (
     "bound_error_percent",
     "simplest_method",
 )
+DECLARED_SETTING_FIELDS: Final = ("independent_runs", "tasks_per_run", "cost_per_run")
+# A statement about the record, not a flag.
+BETTER_BASIS_STATEMENT: Final = (
+    'This record has no place for the basis of "better", '
+    "so this check cannot tell what it rests on."
+)
 LIMITATIONS: Final = (
     "INPUT_DECLARED_BY_OPERATOR_NOT_VERIFIED",
     "NO_FLAG_DOES_NOT_MEAN_CLAIM_IS_TRUE",
@@ -505,7 +511,16 @@ def review_claim(document: Record, input_digest: str) -> dict[str, object]:
         "input_digest": input_digest,
         "input_basis": "operator_declared_unverified",
         "claim_state": "unconfirmed" if unconfirmed else "not_assessed",
-        "declared_not_checked": {field: claim[field] for field in DECLARED_FIELDS},
+        "declared_not_checked": {
+            **{field: claim[field] for field in DECLARED_FIELDS},
+            "settings": [
+                {field: setting[field] for field in DECLARED_SETTING_FIELDS}
+                for setting in settings
+            ],
+        },
+        "better_basis_statement": (
+            BETTER_BASIS_STATEMENT if claim["conclusion"] == "better" else None
+        ),
         "rules_applied": list(RULES),
         "flags": [_flag(code, evidence) for code, evidence in findings],
         "limitations": list(LIMITATIONS),

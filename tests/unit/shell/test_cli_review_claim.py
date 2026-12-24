@@ -121,6 +121,37 @@ def test_both_outputs_show_a_large_decline_without_a_flag(
     assert "  bound_error_percent: 2.5" in out
 
 
+@pytest.mark.parametrize("path", (WEAK, CONTROLLED, NOT_WORSE, MARGIN))
+def test_text_shows_the_numbers_of_each_setting_and_the_statement_for_better(
+    capsys: pytest.CaptureFixture[str], path: Path
+) -> None:
+    document = _document(path)
+    _, out, _ = _run(path, capsys)
+    for index, setting in enumerate(document["settings"]):
+        for name in ("independent_runs", "tasks_per_run", "cost_per_run"):
+            value = json.dumps(setting[name], sort_keys=True)
+            assert f"  settings/{index}/{name}: {value}\n" in out
+    statement = 'This record has no place for the basis of "better", so this check cannot tell'
+    assert (statement in out) is (document["claim"]["conclusion"] == "better")
+
+
+@pytest.mark.parametrize("path,wrong", ((CONTROLLED, None), (MARGIN, "statement")))
+def test_contract_ties_the_statement_to_the_conclusion(
+    capsys: pytest.CaptureFixture[str], path: Path, wrong: str | None
+) -> None:
+    report = json.loads(_run(path, capsys, "--json")[1])
+    if wrong:
+        wrong = json.loads(_run(CONTROLLED, capsys, "--json")[1])["better_basis_statement"]
+    report["better_basis_statement"] = wrong
+    with pytest.raises(EvidenceError):
+        validate(
+            packaged_validator("comparison_claim_review.v1"),
+            report,
+            EvidenceError,
+            "INVALID_INPUT",
+        )
+
+
 def test_document_shows_the_real_output(capsys: pytest.CaptureFixture[str]) -> None:
     text = (ROOT / "docs/contract/COMPARISON_CLAIM_V1.md").read_text()
     code, out, _ = _run(NOT_WORSE, capsys)
