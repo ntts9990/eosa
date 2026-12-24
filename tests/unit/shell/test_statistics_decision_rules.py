@@ -351,13 +351,26 @@ def test_the_resampling_level_cannot_change_a_finding(bench: Bench) -> None:
     assert reports[0]["goals"] == reports[1]["goals"]
 
 
-def test_missing_outcomes_give_no_finding_when_assumptions_are_masked(bench: Bench) -> None:
-    """The paired result names the missing slot, not the assumption that nobody asserted."""
+def test_a_missing_outcome_does_not_hide_an_unasserted_assumption(bench: Bench) -> None:
+    """Two runs have the same blank. Only one has a broken rule, and it names both reasons."""
     pairs: Sequence[Pair] = [(1, 0)] * 40 + [(1, None)]
     policy = bench.paired_policy(bench.pairs(pairs), "--sign-iterations", "64")
-    report, _, _ = bench.compare(pairs, 0.1, policy | {"fixed_sample": False})
+    kept, kept_summary, kept_text = bench.compare(pairs, 0.1, policy)
+    report, summary, text = bench.compare(pairs, 0.1, policy | {"fixed_sample": False})
+    assert "result_reasons" not in kept["methods"][0]
+    assert _outcome(kept) == (REVIEW, "undetermined", ["METHOD_NOT_MEASURED"])
     assert report["methods"][0]["result_reason"] == "primary_unavailable"
-    assert _outcome(report) == (REVIEW, "undetermined", ["METHOD_NOT_MEASURED"])
+    assert report["methods"][0]["result_reasons"] == [
+        "primary_unavailable", "fixed_sample_unasserted"
+    ]
+    assert _outcome(report) == (
+        REVIEW, "undetermined", ["PRECONDITION_FAILED", "METHOD_NOT_MEASURED"]
+    )
+    assert report["evidence_state"] == kept["evidence_state"]
+    assert "(primary_unavailable, fixed_sample_unasserted)" in summary
+    assert "Reasons: primary_unavailable, fixed_sample_unasserted." in text
+    for shown in (kept_summary, kept_text):
+        assert "primary_unavailable" in shown and "unasserted" not in shown
 
 
 def test_undeclared_dependence_gives_no_finding(bench: Bench) -> None:
@@ -672,8 +685,11 @@ def test_a_removed_outcome_never_leads_to_a_met_limit(
         finding, codes = _outcome(report)[1:]
         assert finding != "limit_not_exceeded" or _outcome(whole)[1] == "limit_not_exceeded"
         if not asserted:
-            assert (finding, codes) == ("undetermined", ["PRECONDITION_FAILED"])
-            assert _outcome(whole) == _outcome(report)
+            assert _outcome(whole)[1:] == ("undetermined", ["PRECONDITION_FAILED"])
+            # The candidate fails one or two observed cases, and the blank can be one more.
+            failed = 1 if index == 0 else 2
+            blank = ["MISSINGNESS_CAN_FLIP"] if failed <= limit < failed + 1 else []
+            assert (finding, codes) == ("undetermined", ["PRECONDITION_FAILED", *blank])
 
 
 @pytest.mark.parametrize("asserted", (True, False))

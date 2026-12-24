@@ -33,7 +33,7 @@ The schema is closed. eosa refuses an unknown field.
 | `goals` | one or more goal names, no duplicates | The analysis questions. |
 | `measurement` | `kind`, `levels` | `kind` is `binary`, `ordinal`, `continuous`, or `cost_time`. `levels` is an integer from 2 to 100 for `ordinal`, else `null`. |
 | `structure` | `arms`, `pairing`, `unit_of_analysis`, `independent_units`, `planned_inventory` | Number of arms (1 to 64). `paired_by_case` or `unpaired`. `case` (repeat 0 of each case) or `repeat`. The independence declaration. Whether a planned case list exists. |
-| `counts` | `planned_cases`, `complete_cases`, `unavailable_slots`, `runs`, `judges`, `dimensions`, `agent_configs` | Sample counts. A complete case has all arms observed. |
+| `counts` | `planned_cases`, `complete_cases`, `unavailable_slots`, `runs`, `judges`, `dimensions`, `agent_configs` | Sample counts. A complete case has all arms observed. Before the run, state `complete_cases` equal to `planned_cases` and `unavailable_slots` 0. |
 
 The goal names are `compare_versions`, `violation_rate`, `judge_reliability`, `dimension_structure`,
 `case_difficulty`, `adjusted_effect`, `judge_validity`, and `review_routing`.
@@ -117,7 +117,7 @@ The preview runs the [paired decision rule](PAIRED_DECISION_V1.md) of the synthe
 
 `largest_possible_regression` has two significant digits and is always rounded up. Thus it is never smaller than the limit of the rule.
 For example, the limit for 12 pairs is 30.63 percentage points, and the preview shows 31.
-The statement needs all outcomes. If one outcome is missing after the run, the synthesis gives no finding.
+The statement needs all outcomes. If one outcome is missing after the run, the synthesis gives no finding. Do not change the declaration then: the ledger shows the declared and the [counted outcomes](STATISTICS_LEDGER_V1.md#counted-outcomes).
 If pairs change from pass to fail, the limit is larger and a margin needs more pairs. For example, a margin of 0.05 needs 86 unchanged pairs, but 126 pairs if one pair changes from pass to fail and no pair changes from fail to pass.
 The value 1 means that a regression of each possible size stays possible.
 The limit is not a recommended margin. The margin is the loss that you accept, and you choose it before the run without this number.

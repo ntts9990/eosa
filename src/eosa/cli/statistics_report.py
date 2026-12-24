@@ -30,6 +30,8 @@ from eosa.instrument.evidence.statistics_selection import (
 )
 from eosa.instrument.evidence.statistics_synthesis import (
     COST_SYNTHESIS_SCHEMA,
+    OUTCOME_COST_SYNTHESIS_SCHEMA,
+    OUTCOME_SYNTHESIS_SCHEMA,
     SYNTHESIS_SCHEMA,
     SYNTHESIS_SCHEMA_V2,
     StatisticsLedgerError,
@@ -37,7 +39,10 @@ from eosa.instrument.evidence.statistics_synthesis import (
 from eosa.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
 from eosa.instrument.service.rare_violation import exact_upper_limit
 
-SYNTHESIS_SCHEMAS = (SYNTHESIS_SCHEMA, SYNTHESIS_SCHEMA_V2, COST_SYNTHESIS_SCHEMA)
+SYNTHESIS_SCHEMAS = (
+    SYNTHESIS_SCHEMA, SYNTHESIS_SCHEMA_V2, COST_SYNTHESIS_SCHEMA,
+    OUTCOME_SYNTHESIS_SCHEMA, OUTCOME_COST_SYNTHESIS_SCHEMA,
+)
 SELECTION_SCHEMAS = (RESULT_SCHEMA, RESULT_SCHEMA_V2, COST_SELECTION_SCHEMA)
 SYNTHESIS_MAX_BYTES = 1_048_576
 _DIGEST = re.compile(r"sha256:[0-9a-f]{64}")

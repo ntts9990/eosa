@@ -1,6 +1,6 @@
 # Goppi and eosa exchange contract
 
-Source commit: `2c7892f80ef1b528243afd224e771ad2395bc84b`
+Source commit: `4f07787bfc42356d5793bac95c6d6f0cbb21aa82`
 
 This directory is a byte-for-byte copy of the exchange contract that Goppi keeps. The contract has
 the formats that the two programs exchange, with their schemas, examples and expected facts.
@@ -13,7 +13,7 @@ The source commit is in the Goppi development repository, which is private. The 
 sufficient for the checks in this repository. All examples are synthetic. They contain no live
 answer, model output, credential or private verifier material.
 
-eosa owns five schemas in the contract. The contract entry `eosa_path` names each source file in
+eosa owns seven schemas in the contract. The contract entry `eosa_path` names each source file in
 this repository. The gate checks that the two copies are equal.
 
 ## Update

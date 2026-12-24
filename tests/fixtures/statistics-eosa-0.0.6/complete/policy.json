@@ -1,0 +1,1 @@
+{"schema": "statistics_synthesis_policy.v1", "compare_versions": {"harm_margin": 0.1}, "violation_rate": {"max_violations": 1}}

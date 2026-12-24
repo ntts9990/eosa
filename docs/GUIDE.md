@@ -349,6 +349,52 @@ error limits of eosa need a fixed number of cases. If you stopped the run becaus
 results, they do not apply. See
 [run statement](contract/STATISTICS_RUN_STATEMENT_V1.md).
 
+Lock the declaration before the run: write it with all planned cases complete and with
+`unavailable_slots` 0, and keep the file. Do not change it after the run. An outcome can
+stay unavailable, for example because the time ran out. eosa then still makes the ledger,
+and it shows the declared and the counted numbers side by side. This is new after eosa
+0.0.6, which refused these results with `DECLARATION_COUNTS_MISMATCH`. In this example,
+the two outcomes of one of twelve cases are missing. Nobody stated that the number of
+cases was fixed, so `--fixed-sample` is not in the first command:
+
+```sh
+missing="$examples/common-missing-input.json"
+sed 's/"planned_cases": 6, "complete_cases": 6/"planned_cases": 12, "complete_cases": 12/' \
+  "$work/declaration.json" > "$work/locked-declaration.json"
+eosa statistics-paired --make-policy --input "$missing" \
+  --seed-from-declaration "$work/locked-declaration.json" --independent-units \
+  --sign-flip-invariance --pre-outcome-uniform-sampling \
+  --json > "$work/blank-policy.json"
+eosa statistics-paired --input "$missing" --policy "$work/blank-policy.json" \
+  --json > "$work/blank-paired.json"
+eosa statistics-bounds --input "$missing" --json > "$work/blank-bounds.json"
+eosa statistics-ledger --declaration "$work/locked-declaration.json" \
+  --result "$work/blank-paired.json" --result "$work/blank-bounds.json" \
+  --json > "$work/blank-ledger.json"
+eosa statistics-ledger --ledger "$work/blank-ledger.json" \
+  --policy "$work/harm-policy.json" --view summary
+```
+
+The output starts with:
+
+```text
+Synthesis: needs_human_review. The evidence does not decide at least one registered criterion.
+  Complete cases: 12 declared, 11 counted. Unavailable outcomes: 0 declared, 2 counted. All findings use the counted numbers.
+```
+
+All answers use the counted numbers. With the same counted
+numbers, a locked declaration never gives a better answer than a declaration that states
+them. A missing outcome never makes a limit or a margin look met: with one,
+`compare_versions` gets no finding. But it can turn a `reject` into `needs_human_review`,
+if the missing outcome is in the place of a failure. The other numbers of the plan must still match,
+for example the planned cases. If no result counts the two arms of all planned cases, the
+text says that the counted numbers are not known. The line of `statistics-paired` names
+each reason that blocks the result, so a missing outcome does not hide the open statement:
+
+```text
+statistics-paired: not_measured (primary_unavailable, fixed_sample_unasserted)
+```
+
 With the default options, `--make-policy` stops above 100 cases with
 `COMPUTATION_LIMIT_EXCEEDED`. For more cases, add smaller values to that command, such
 as `--replicates 200 --sign-iterations 200`. These two options do not change the finding.
