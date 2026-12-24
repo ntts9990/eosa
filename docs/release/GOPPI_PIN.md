@@ -5,7 +5,7 @@ The Goppi release gate must supply its candidate tarball, confirmed version, and
 ```sh
 python scripts/goppi_release_pin.py check --mode candidate \
   --tarball /path/to/goppi-candidate.tgz \
-  --version 0.0.5 \
+  --version 0.0.6 \
   --source-commit FULL_40_CHARACTER_GIT_SHA
 ```
 
@@ -14,11 +14,15 @@ Run this command to update the release pin after checking the candidate:
 ```sh
 python scripts/goppi_release_pin.py refresh --mode candidate \
   --tarball /path/to/goppi-candidate.tgz \
-  --version 0.0.5 \
+  --version 0.0.6 \
   --source-commit FULL_40_CHARACTER_GIT_SHA
 ```
 
 The Eosa package version must equal the Goppi version. Update the Eosa version through the separate release process before you refresh a new pin. The command keeps older release pins in `release_history`. It records the checked candidate in `candidate_verification`. It does not change fixture member hashes, the fixture tarball hash, or the fixture producer record.
+
+A new version also needs its own candidate fixture in the same PR. The tests fail without it. [Producer compatibility](../../CONTRIBUTING.md#producer-compatibility) gives the steps.
+
+After the refresh, update `fixtures/conformance/goppi-execution-v2/README.md` and `SOURCE.md` in the same PR: `release` names the new version, and `release_history` also keeps the previous one.
 
 Before PyPI approval, the publish workflow checks the committed candidate record:
 

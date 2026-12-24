@@ -10,6 +10,7 @@ import unicodedata
 from pathlib import Path
 from typing import Final, cast
 
+from eosa._number_agreement import numbers_agree
 from eosa.instrument.ingest.transport import (
     DecodeError,
     TransportError,
@@ -671,6 +672,16 @@ def _summary_integer(summary: dict[str, object], key: str) -> int:
     return cast(int, summary[key])
 
 
+def _total_agrees(values: list[int | float], declared: object) -> bool:
+    """The producer adds from the left and `sum` compensates, so the last digits can differ."""
+    if not values or declared is None:
+        return not values and declared is None
+    try:
+        return numbers_agree(sum(values), cast(int | float, declared))
+    except OverflowError:  # an integer that no float can represent, added to a float
+        return False
+
+
 def _reconcile_counts(rows: list[dict[str, object]], summary: dict[str, object]) -> None:
     location = "/goppi-grounded-pilot-exchange"
     if _summary_integer(summary, "rows") != len(rows) or _summary_integer(
@@ -690,11 +701,9 @@ def _reconcile_counts(rows: list[dict[str, object]], summary: dict[str, object])
     costs = [cast(int | float, row["cost"]) for row in rows if row["cost"] is not None]
     if _summary_integer(summary, "observed_cost_count") != len(costs):
         raise _fail("INVALID_INPUT", "GOPPI_EXCHANGE_COUNT_MISMATCH", location)
-    expected_duration = None if not durations else sum(durations)
-    expected_cost = None if not costs else sum(costs)
-    if summary["total_observed_duration_ms"] != expected_duration:
+    if not _total_agrees(durations, summary["total_observed_duration_ms"]):
         raise _fail("INVALID_INPUT", "GOPPI_EXCHANGE_COUNT_MISMATCH", location)
-    if summary["total_pi_reported_cost_usd"] != expected_cost:
+    if not _total_agrees(costs, summary["total_pi_reported_cost_usd"]):
         raise _fail("INVALID_INPUT", "GOPPI_EXCHANGE_COUNT_MISMATCH", location)
 
 

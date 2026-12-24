@@ -22,7 +22,7 @@ scores for each case. Declare the design and the decision repeats before results
 exist. Use the scores of one arm. The case IDs must be unique.
 The result keeps the input identity (the SHA-256 of the file bytes), the mean
 squares, the components, the names of the negative components, and the
-coefficients. The result has no harm criterion. The synthesis reports it and
+coefficients. The result has no criterion. The synthesis reports it and
 does not use it for the conclusion.
 The mean squares and the components have one row for each source, in a fixed
 order. For `case_x_repeat` the order is `case`, `repeat`, `residual`. For

@@ -13,6 +13,8 @@ LEDGER = ROOT / "contracts/statistics_ledger.v1.schema.json"
 MC_RESULT = "goppi_eosa.paired_binary_common_result.v2"
 MC_REPORT = "goppi_eosa.paired_binary_common_report.v2"
 MC_LEDGER = "statistics_ledger.v2"
+GROUPED_RESULT = "paired_binary_cluster_result.v1"
+GROUPED_REPORT = "paired_binary_cluster_report.v1"
 SHA = "^sha256:[0-9a-f]{64}$"
 LIMITATIONS = [
     "source_authentication_not_independently_verified",
@@ -131,12 +133,54 @@ def build(*, mc: bool = False) -> dict[str, Any]:
     }
 
 
+def build_grouped_report() -> dict[str, Any]:
+    report = build()
+    report.update({
+        "$id": f"urn:eosa:contract:{GROUPED_REPORT}",
+        "title": GROUPED_REPORT,
+        "description": "A grouped paired result bound to selected input, group file and policy.",
+        "required": ["schema", "source", "policy", "selection", "case_groups", "result"],
+    })
+    properties = report["properties"]
+    properties["schema"] = {"const": GROUPED_REPORT}
+    properties.pop("limitations")
+    properties["case_groups"] = {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["file_sha256", "strata"],
+        "properties": {
+            "file_sha256": {"type": "string", "pattern": SHA},
+            "strata": {
+                "type": "array",
+                "maxItems": 10000,
+                "items": {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "required": ["stratum", "planned_cases"],
+                    "properties": {
+                        "stratum": {"type": "string", "minLength": 1, "maxLength": 128},
+                        "planned_cases": {"type": "integer", "minimum": 1, "maximum": 10000},
+                    },
+                },
+            },
+        },
+    }
+    result = _read(RESULT.with_name(f"{GROUPED_RESULT}.schema.json"))
+    properties["result"] = {"$ref": "#/$defs/result"}
+    embedded = {
+        key: value for key, value in result.items() if key not in {"$schema", "$id", "title"}
+    }
+    report["$defs"] = {"result": embedded}
+    return report
+
+
 def main() -> None:
     for path, document in (
         (REPORT, build()),
         (RESULT.with_name(f"{MC_RESULT}.schema.json"), build_mc_result()),
         (REPORT.with_name(f"{MC_REPORT}.schema.json"), build(mc=True)),
         (LEDGER.with_name(f"{MC_LEDGER}.schema.json"), build_mc_ledger()),
+        (REPORT.with_name(f"{GROUPED_REPORT}.schema.json"), build_grouped_report()),
     ):
         path.write_text(json.dumps(document, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 

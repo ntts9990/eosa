@@ -4,8 +4,10 @@
 
 이 안내서는 [README](../README.ko.md)의 세부 내용을 담습니다. 설치 방법, 빠른 시작
 결과 전체, 지원 프로필, 로컬 기록, 결과가 의미하는 것을 다룹니다. 대상은
-`eosa==0.0.5`입니다. 사용하는 실행 파일의 `eosa capabilities --json`으로 경로를
-확인하세요. 패키지 버전만으로는 지원 경로를 판단할 수 없습니다.
+`eosa==0.0.6`입니다. 사용하는 실행 파일의 `eosa capabilities --json`으로 경로를
+확인하세요. 패키지 버전만으로는 지원 경로를 판단할 수 없습니다. 도움말에
+`--schema-version`이 있으면 `eosa capabilities --schema-version v2 --json`으로 설치된 명령
+전체를 확인하세요. 기본값과 `v1`은 호환용 목록을 반환합니다.
 
 ## 설치
 
@@ -17,7 +19,7 @@ macOS 26(arm64)에서 전체 검사를 돌립니다. 일반 아티팩트 읽기�
 ### CLI
 
 ```sh
-uv tool install 'eosa==0.0.5'
+uv tool install 'eosa==0.0.6'
 eosa --help
 eosa capabilities --json
 ```
@@ -25,7 +27,7 @@ eosa capabilities --json
 앱만 설치해도 호환되는 `eosa-core`가 함께 설치됩니다. 같은 `uv tool install` 명령으로
 uv가 설치한 이전 `eosa` 도구도 `--force` 없이 갱신됩니다. 셸에서 `eosa`를 찾지 못하면
 `uv tool update-shell`을 실행하고 새 셸을 여세요. 설치 없이 명령 하나만 실행하려면
-`uvx eosa@0.0.5 <command>`를 사용하세요.
+`uvx eosa@0.0.6 <command>`를 사용하세요.
 
 ### Python API
 
@@ -33,7 +35,7 @@ uv가 설치한 이전 `eosa` 도구도 `--force` 없이 갱신됩니다. 셸에
 
 ```sh
 uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python 'eosa==0.0.5'
+uv pip install --python .venv/bin/python 'eosa==0.0.6'
 .venv/bin/python - <<'PY'
 from pathlib import Path
 from eosa.instrument.ingest.deepeval_accounting import audit_deepeval_file
@@ -141,14 +143,14 @@ eosa는 0.0.3부터 페이로드 스키마 `eosa.evidence-bundle.v1`을 요구�
   비교합니다. 평가 실행과 외부 패치의 로컬 수용은 Goppi 소유이며, 이 선택형 경로는
   `run verify-paired`를 지원하는 Goppi 설치본의 오프라인 검증 보고를 읽을 뿐
   설정된 실행 파일의 신원, 실제 결속 검사, 선언된 모델·공급자 출처를 독립적으로
-  인증하지 않습니다. npm의 Goppi 0.0.5에 이 명령이 들어 있습니다:
-  `npm install -g @ntts9990/goppi@0.0.5` (Node.js 24 또는 26). eosa는 자체 작업이나
-  제공자를 실행하지 않고, 인과관계를 확립하거나 재시도 효과를 측정하지 않습니다.
+  인증하지 않습니다. npm의 Goppi 0.0.6에 이 명령이 들어 있습니다:
+  `npm install -g @ntts9990/goppi@0.0.6` (Node.js 24.x 또는 26.15.1 이상의
+  26.x). eosa는 자체 작업이나 제공자를 실행하지 않고, 인과관계를 확립하거나 재시도 효과를 측정하지 않습니다.
   [`records audit-trajectory`](../STORAGE.md#retain-a-goppi-paired-trajectory)로 같은
   입력과 결과를 보관하고, `records read-trajectory`로 원본 내보내기와 Goppi 없이 다시
   확인할 수 있습니다.
 
-eosa 0.0.5는 v1 내보내기에는 `goppi_trajectory_review.v3`을, `execution.v2`
+eosa 0.0.6은 v1 내보내기에는 `goppi_trajectory_review.v3`을, `execution.v2`
 내보내기에는 `goppi_trajectory_review.v4`를 반환하며, 내보내기의 cycle 상태, 단계
 판정 상태, 선언된 실행기·공급자·모델 필드를 고정 공급자·모델 요구 없이 미검증 생산자
 주장으로 드러내고 `--view outcome-actions`도 제공합니다. 보기 선택과 검증기 상태 해석
@@ -156,6 +158,7 @@ eosa 0.0.5는 v1 내보내기에는 `goppi_trajectory_review.v3`을, `execution.
 
 | Goppi | eosa | 참고 |
 | --- | --- | --- |
+| 0.0.6 | 0.0.6 | 2026-12-24 배포. 결과가 나오기 전에 통계 방법을 고르는 `statistics-select`와, 결과를 기록하고 전체 결론 하나를 내는 `statistics-ledger`를 추가합니다. 결론은 `reject` 또는 `needs_human_review`이며 승인은 없습니다. [변경 기록](../CHANGELOG.md#006)을 참고하세요. |
 | 0.0.5 | 0.0.5 | 2026-12-18 배포. Goppi, `eosa`, `eosa-core`는 같은 버전을 씁니다. `statistics-paired`, `statistics-bounds`, `statistics-rare`를 추가합니다. `eosa`는 이제 `scipy==1.18.1`이 필요합니다. `claude_code_2_1_341_native` 실행 프로필을 받습니다. stderr 오류 출력은 `evidence_error.v2`를 씁니다. `ingest`와 `project` 오류는 `instrument_error.v2`를 씁니다. [변경 기록](../CHANGELOG.md#005)을 참고하세요. |
 | 0.0.4 | 0.0.4 | Goppi 공개 evalset authoring 교환을 검사하는 `audit-authoring`을 추가합니다. `eosa-core` 0.0.4가 `eosa` 0.0.4와 함께 배포됩니다. |
 | 0.0.3 | 0.0.3 | 앞으로 호환성을 유지할 최초 기준선(유지관리자 결정(2026-12-14))이며, 0.0.2와 Pi 1.5.0 기록을 포함한 이전 사양·기록의 호환성 및 마이그레이션은 보장 범위 밖입니다. `pi_1_8_0` / `native_pi_1_8_lifecycle.v1` trajectory 검토·기록 검증을 추가하며 `eosa-core` 0.0.3이 함께 배포됩니다. |
@@ -201,6 +204,157 @@ uv run --frozen --no-sync eosa accept \
 유지됩니다. 필요한 주장마다 `--read`를 반복해 전달하세요.
 [측정의 의미](../AGENT_USAGE.md#measurement-meaning-and-migration)를 참고하세요.
 
+## 두 버전을 통계로 비교하기
+
+eosa는 이 질문에 답할 수 있습니다. 후보가 기준보다 허용한 만큼을 넘어 나빠졌나요? 허용할 가장
+큰 손실은 사용자가 정합니다. 이 값이 `harm_margin`입니다. 결과를 보기 전에 정하세요.
+
+답에는 판단(finding)과 결론(conclusion)이 있습니다. 이 비교의 판단은 다음과 같습니다.
+
+| 판단 | 뜻 | 결론 |
+| --- | --- | --- |
+| `harm_established` | 후보가 허용한 값을 넘어 나빠졌다는 근거가 있습니다. | `reject` |
+| `no_harm_found` | 손실이 허용한 값을 넘지 않는다는 근거가 있습니다. 후보가 더 좋다는 뜻은 아닙니다. | `needs_human_review` |
+| `undetermined` | 후보가 허용한 값을 넘어 나빠졌는지 이 근거로는 정해지지 않습니다. | `needs_human_review` |
+
+어떤 결론도 변경을 승인하지 않습니다. 결정은 사람이 합니다.
+
+`needs_human_review`가 나오는 까닭은 하나가 아닙니다. `evidence_state` 필드가 그 까닭을 나눕니다.
+출력의 첫 줄에 그 문장이 나옵니다.
+
+| `evidence_state` | 첫 줄의 문장 | 뜻 | 결론 |
+| --- | --- | --- | --- |
+| `criteria_not_met` | At least one registered criterion is not met. | 등록한 기준 중 하나 이상을 지키지 못했습니다. | `reject` |
+| `evidence_insufficient` | The evidence does not decide at least one registered criterion. | 등록한 기준 중 하나 이상을 이 근거로는 정할 수 없습니다. | `needs_human_review` |
+| `criteria_met` | Every registered criterion is met. A person makes the decision now. | 등록한 기준을 모두 지켰습니다. 이제 사람이 결정합니다. | `needs_human_review` |
+| `no_criterion_registered` | No goal has a registered criterion, so eosa makes no finding. | 기준을 등록한 목표가 없어서 eosa는 판단하지 않습니다. | `needs_human_review` |
+
+`criteria_met`은 승인이 아닙니다. 같은 줄에 지킨 목표와 계획 사례 수도 나옵니다. 예를 들면
+`Met: violation_rate (not above the limit, 1 planned case).`입니다.
+`reject`일 때는 지키지 못한 목표가 나옵니다. 예를 들면
+`Failed: violation_rate (above the limit).`입니다.
+
+목표에는 시험 전에 등록하는 한도도 둘 수 있습니다. 허용하는 가장 큰 위반 건수(`max_violations`)가
+그 예입니다. 이때 판단은 `limit_exceeded`와 `limit_not_exceeded`입니다. 후보의 위반 건수가 한도보다
+많으면 결론은 `reject`입니다. 기준 버전의 건수가 같거나 더 많아도 `reject`입니다. 출력은 두 버전의
+건수를 한도 옆에 함께 보여 줍니다. `limit_not_exceeded`는 건수가 한도 안에 있다는 뜻일 뿐입니다.
+위반율이 낮다는 뜻이 아닙니다. 한도는 계획 사례 수보다 작게 등록하세요. 한도가 계획 사례 수와
+같거나 그보다 크면 어떤 결과도 한도를 넘을 수 없어서, 판단은
+`undetermined`이고 까닭은 `LIMIT_CANNOT_BE_EXCEEDED`입니다.
+
+**서로 독립인 사례가 충분히 필요합니다.** 한 사례를 여러 번 실행해도 사례 수는 늘지 않습니다. 두
+버전에서 결과가 바뀐 사례가 하나도 없을 때, `no_harm_found`에는 허용값 0.05에서 86개, 0.1에서
+42개, 0.2에서 20개의 사례가 필요합니다. 바뀐 사례가 하나도 없을 때 사례가 이보다 적으면 판단은
+`undetermined`입니다. 나빠진 사례가 하나라도 있으면 더 많이 필요합니다. 한 사례가 통과에서
+실패로 바뀌고 실패에서 통과로 바뀐 사례가 없으면, `no_harm_found`에는 허용값 0.05에서 126개, 0.1에서
+62개의 사례가 필요합니다. 허용값이 0이면, 바뀐 사례가 없을 때는 사례가 아무리 많아도
+`no_harm_found`가 나오지 않습니다.
+
+**결과가 하나만 빠져도 판단이 나오지 않습니다.** 다른 사례가 나빠졌더라도 `undetermined`입니다.
+서로 의존하는 사례 묶음도 이 비교에서는 판단이 나오지 않습니다.
+
+`statistics-select`로 시작하세요. 이 명령은 데이터의 모양을 읽고 실행할 명령을 알려 줍니다. 결과는
+읽지 않습니다. 아래 예제는 [개발 체크아웃](#개발-체크아웃)의 루트에서 실행하세요. 그곳에서는 각 `eosa`
+명령 앞에 `uv run --frozen --no-sync`를 붙이세요. `statistics-select`와 `statistics-ledger`
+명령, `--make-policy` 옵션은 eosa 0.0.6에서 새로 생겼습니다. 예제 파일은 합성 자료입니다.
+
+```sh
+work=$(mktemp -d)
+examples=fixtures/examples/statistics
+cat > "$work/declaration.json" <<'JSON'
+{"schema": "statistics_selection_input.v1", "goals": ["compare_versions"],
+ "measurement": {"kind": "binary", "levels": null},
+ "structure": {"arms": 2, "pairing": "paired_by_case", "unit_of_analysis": "case",
+  "independent_units": true, "planned_inventory": true},
+ "counts": {"planned_cases": 6, "complete_cases": 6, "unavailable_slots": 0,
+  "runs": 1, "judges": 1, "dimensions": 1, "agent_configs": 2}}
+JSON
+cat > "$work/harm-policy.json" <<'JSON'
+{"schema": "statistics_synthesis_policy.v1",
+ "compare_versions": {"harm_margin": 0.1}, "violation_rate": null}
+JSON
+eosa statistics-select --input "$work/declaration.json" --human
+eosa statistics-paired --make-policy --input "$examples/report-paired-input.json" \
+  --seed-from-declaration "$work/declaration.json" --independent-units \
+  --sign-flip-invariance --fixed-sample --pre-outcome-uniform-sampling \
+  --json > "$work/paired-policy.json"
+eosa statistics-paired --input "$examples/report-paired-input.json" \
+  --policy "$work/paired-policy.json" --json > "$work/paired.json"
+eosa statistics-bounds --input "$examples/report-paired-input.json" \
+  --json > "$work/bounds.json"
+eosa statistics-ledger --declaration "$work/declaration.json" \
+  --result "$work/paired.json" --result "$work/bounds.json" \
+  --json > "$work/ledger.json"
+eosa statistics-ledger --ledger "$work/ledger.json" \
+  --policy "$work/harm-policy.json" --view summary
+```
+
+`statistics-select`는 이 사례 수로 어디까지 말할 수 있는지도 시험을 돌리기 전에 알려 줍니다. 출력의
+마지막 부분은 이렇습니다.
+
+```text
+Before the run, compare_versions (information only):
+  Declared independent pairs: 6.
+  If no pair changes and no outcome is missing, eosa can say at most: not worse by more than 52 percentage points.
+  This limit is rounded up. Each pair that changes from pass to fail makes it larger.
+  Smallest number of pairs that the rule of eosa needs for a margin in percentage points, if no pair changes: 86 for 5, 42 for 10, 20 for 20, 13 for 30.
+  For a margin of 0, no number of unchanged pairs is enough.
+  If pairs change from pass to fail, you need more pairs, for example 126 for 5 with one such pair.
+  The margin is the loss that you accept. Do not take it from this limit. Register it before the run as compare_versions.harm_margin in the policy for statistics-ledger.
+```
+
+바뀐 짝도 없고 빠진 결과도 없으면, 짝 여섯 개로는 "52퍼센트포인트 넘게 나빠지지는 않았다"까지만
+말할 수 있다는 뜻입니다. 이때 허용값 0.05(5퍼센트포인트)에는 짝 86개가 필요하고, 허용값 0에는 짝이
+몇 개여도 모자랍니다. 통과에서 실패로 바뀐 짝이 있으면 더 많이 필요합니다. 그런 짝이 하나면 허용값
+0.05에 126개가 필요합니다.
+
+허용값은 받아들일 수 있는 가장 큰 손실입니다. 이 숫자를 보고 정하지 마세요. 이 숫자는 시험을 돌린 뒤에
+비교를 판단하는 eosa의 규칙에서 그대로 나옵니다. Goppi는 자기 규칙을 쓰므로 필요한 짝의 수가 다릅니다.
+이 명령은 알려 주기만 하고, 짝이 적다고 막지 않습니다. JSON 출력에서는 `no_change_preview`에 같은
+숫자가 있습니다.
+
+이 예제에서는 여섯 사례 중 둘이 실패에서 통과로 바뀌고 넷은 그대로입니다. 이 결과로는 허용한 값을
+넘어 나빠졌는지 정해지지 않습니다. 그래서 판단은 `undetermined`이고 코드는
+`INSUFFICIENT_INDEPENDENT_UNITS`입니다. 마지막 명령의 출력은 이렇게 시작합니다.
+
+```text
+Synthesis: needs_human_review. The evidence does not decide at least one registered criterion.
+compare_versions: evidence leaves the finding undetermined (harm_margin)
+  Registered margin: 10 percentage points. A loss up to this margin is not called harm.
+```
+
+계획을 지켰는지, 바뀐 코드가 몇 번 실행됐는지는 eosa가 볼 수 없습니다. 두 가지를 파일에 적어 원장을
+만드는 명령에 `--run-statement "$examples/run-statement.json"`으로 더할 수 있습니다. 그러면 종합의
+첫 줄 다음에 적은 내용이 나옵니다.
+
+```text
+Synthesis: needs_human_review. The evidence does not decide at least one registered criterion.
+Stated by the operator. eosa did not check it.
+  Changed code executions: 0 of 6. The changed code did not run. These results say nothing about the effect of the change.
+  Plan followed: no. If the deviation changed which cases ran or when the run stopped, the stated coverage and error limits may not apply. Plan deviations: 1.
+  Plan deviation 1: The run did not stop after the third failure, as the plan said.
+  The statement does not name the declaration of this run.
+```
+
+적은 내용은 판단, 결론, 이유, 종료 코드를 바꾸지 않습니다. 모르는 값은 `null`로 쓰세요. 0은 바뀐 코드가
+실행되지 않았다는 것을 알 때만 쓰세요. eosa가 말하는 틀릴 확률의 한도는 사례 수를 미리 정했을 때만
+맞습니다. 결과를 보고 실행을 멈췄다면 이 한도는 적용되지 않습니다.
+[실행 진술](contract/STATISTICS_RUN_STATEMENT_V1.md)을 참고하세요.
+
+기본 옵션을 쓰면 `--make-policy`는 사례가 100개를 넘을 때 `COMPUTATION_LIMIT_EXCEEDED`로 멈춥니다.
+사례가 더 많으면 그 명령에 `--replicates 200 --sign-iterations 200`처럼 더 작은 값을 주세요. 이 두 옵션은
+판단을 바꾸지 않습니다.
+
+`--independent-units`, `--sign-flip-invariance`, `--fixed-sample`,
+`--pre-outcome-uniform-sampling` 옵션은 데이터에 대한 사용자의 선언입니다. eosa는 이 선언을 확인할
+수 없습니다. 근거가 있는 옵션만 쓰세요. 판단이 나오려면 네 옵션이 모두 필요합니다. 하나라도 빠지면
+판단은 `undetermined`이고 코드는 `PRECONDITION_FAILED`입니다. 사례가 서로 독립이고 사례 수를 미리 정했다면, 두 가지 틀린
+판단이 나올 확률은 각각 2.5% 이하입니다.
+
+전체 규칙은 [통계 원장](contract/STATISTICS_LEDGER_V1.md)과
+[방법 선택](contract/STATISTICS_SELECTION_V1.md)에 있습니다. 모든 옵션과 다른 예제는
+[에이전트 사용 안내](../AGENT_USAGE.md#optional-common-paired-statistics)를 참고하세요.
+
 ## 다시 찾아볼 수 있는 결과 보관
 
 분석과 선택한 원본 바이트를 함께 보관하려면 `records`를 사용하세요. 설치한 CLI와
@@ -219,7 +373,8 @@ eosa records read-json \
 `uv run --frozen --no-sync`를 붙이세요. 캡처할 때마다 새 ID를 사용하며 기존 기록은
 덮어쓰지 않습니다. `records verify`는 저장된 데이터의 무결성을 검사합니다.
 `records measure`는 네이티브 측정을 캡처하고, `records replay-measure`는 검증된 저장
-입력을 현재 엔진으로 다시 계산합니다. 원래 생성 도구를 실행하지 않습니다. 완료된 Goppi
+입력을 현재 엔진으로 다시 계산합니다. 원래 생성 도구를 실행하지 않습니다. `match`는
+두 e값과 Brier 점수가 상대 차이 1e-9 이내로 일치하고, 나머지는 모두 같다는 뜻입니다. 완료된 Goppi
 baseline v2 디렉터리는 `records audit-baseline`으로 다섯 파일과 설명용 결과를 함께
 보관할 수 있습니다. [Goppi 기록 안내](../STORAGE.md#retain-a-completed-goppi-baseline)를
 참고하세요.

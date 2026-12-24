@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from _child_limit import CHILD_LIMIT_SECONDS
 from _repo_paths import repo_root
 from drivers.goppi_trajectory_verifier_stub import verifier_response
 from eosa_core.canonical import canonical_bytes, digest_bytes
@@ -57,7 +58,7 @@ def _transcript(*messages: object) -> tuple[list[dict[str, Any]], bytes]:
         input=encoded,
         capture_output=True,
         cwd=ROOT,
-        timeout=10,
+        timeout=CHILD_LIMIT_SECONDS,
         check=False,
     )
     assert result.returncode == 0, result.stderr.decode(errors="replace")
@@ -108,7 +109,7 @@ def test_capabilities_tool_matches_cli_stdout_and_structure() -> None:
         [sys.executable, "-I", "-m", "eosa.cli.main", "capabilities", "--json"],
         capture_output=True,
         cwd=ROOT,
-        timeout=10,
+        timeout=CHILD_LIMIT_SECONDS,
         check=False,
     )
     assert cli.returncode == 0 and cli.stderr == b""
@@ -144,7 +145,7 @@ def test_inspect_tool_preserves_cli_result_including_not_created(
     assert stderr == b""
     cli = subprocess.run(
         [sys.executable, "-I", "-m", "eosa.cli.main", "inspect", str(case), "--json"],
-        capture_output=True, cwd=ROOT, timeout=10, check=False,
+        capture_output=True, cwd=ROOT, timeout=CHILD_LIMIT_SECONDS, check=False,
     )
     assert cli.returncode == (1 if mismatched_hash else 0) and cli.stderr == b""
     result = responses[1]["result"]
@@ -197,7 +198,7 @@ def test_promptfoo_tool_matches_summary_cli_and_omits_row_coordinates() -> None:
             sys.executable, "-I", "-m", "eosa.cli.main", "audit-promptfoo",
             str(source), "--view", "summary", "--json",
         ],
-        capture_output=True, cwd=ROOT, timeout=10, check=False,
+        capture_output=True, cwd=ROOT, timeout=CHILD_LIMIT_SECONDS, check=False,
     )
     assert cli.returncode == 0 and cli.stderr == b""
     result = responses[1]["result"]
@@ -249,7 +250,7 @@ def test_audit_counts_tool_matches_manifest_summary_cli() -> None:
             sys.executable, "-I", "-m", "eosa.cli.main", "audit-counts",
             str(case), "--view", "summary", "--json",
         ],
-        capture_output=True, cwd=ROOT, timeout=10, check=False,
+        capture_output=True, cwd=ROOT, timeout=CHILD_LIMIT_SECONDS, check=False,
     )
     assert cli.returncode == 0 and cli.stderr == b""
     result = responses[1]["result"]
@@ -304,7 +305,7 @@ def test_deepeval_tool_matches_bounded_accounting_cli_without_source_text() -> N
             sys.executable, "-I", "-m", "eosa.cli.main", "audit-deepeval",
             str(source), "--view", "summary", "--json",
         ],
-        capture_output=True, cwd=ROOT, timeout=10, check=False,
+        capture_output=True, cwd=ROOT, timeout=CHILD_LIMIT_SECONDS, check=False,
     )
     assert cli.returncode == 0 and cli.stderr == b""
     result = responses[1]["result"]
@@ -356,7 +357,7 @@ def test_deepeval_trace_tool_matches_bounded_cli_without_parent_pointers() -> No
             sys.executable, "-I", "-m", "eosa.cli.main", "audit-deepeval",
             str(source), "--view", "trace-summary", "--json",
         ],
-        capture_output=True, cwd=ROOT, timeout=10, check=False,
+        capture_output=True, cwd=ROOT, timeout=CHILD_LIMIT_SECONDS, check=False,
     )
     assert cli.returncode == 0 and cli.stderr == b""
     result = responses[1]["result"]
@@ -408,7 +409,7 @@ def test_deepeval_bound_tool_matches_cli_without_owner_text() -> None:
             sys.executable, "-I", "-m", "eosa.cli.main", "audit-deepeval",
             str(source), "--bindings", str(pack), "--view", "bound-summary", "--json",
         ],
-        capture_output=True, cwd=ROOT, timeout=10, check=False,
+        capture_output=True, cwd=ROOT, timeout=CHILD_LIMIT_SECONDS, check=False,
     )
     assert cli.returncode == 0 and cli.stderr == b""
     result = responses[1]["result"]
@@ -475,7 +476,7 @@ def test_langfuse_tool_matches_bounded_cli_without_rows(reader: str) -> None:
             "--observations", str(observations), "--scores", str(scores),
             "--view", "summary", "--json",
         ],
-        capture_output=True, cwd=ROOT, timeout=10, check=False,
+        capture_output=True, cwd=ROOT, timeout=CHILD_LIMIT_SECONDS, check=False,
     )
     assert cli.returncode == 0 and cli.stderr == b""
     result = responses[1]["result"]
@@ -537,7 +538,7 @@ def test_langfuse_score_source_tool_matches_existing_cli_summary() -> None:
             "--observations", str(observations), "--scores", str(scores),
             "--view", "score-source", "--json",
         ],
-        capture_output=True, cwd=ROOT, timeout=10, check=False,
+        capture_output=True, cwd=ROOT, timeout=CHILD_LIMIT_SECONDS, check=False,
     )
     assert cli.returncode == 0 and cli.stderr == b""
     result = responses[1]["result"]
@@ -624,7 +625,7 @@ def test_inspect_result_summary_tools_match_selected_cli_profile(
         command,
         capture_output=True,
         cwd=ROOT,
-        timeout=10,
+        timeout=CHILD_LIMIT_SECONDS,
         check=False,
     )
     assert cli.returncode == 0 and cli.stderr == b""
@@ -727,7 +728,7 @@ def test_goppi_baseline_tool_matches_cli_without_reflecting_input_path(tmp_path:
         ],
         capture_output=True,
         cwd=ROOT,
-        timeout=10,
+        timeout=CHILD_LIMIT_SECONDS,
         check=False,
     )
     assert cli.returncode == 0 and cli.stderr == b""
@@ -793,7 +794,9 @@ def test_paired_review_tool_matches_bounded_cli_without_declared_text(tmp_path: 
     for name, path in paths.items():
         cli_args.extend(("--" + name, str(path)))
     cli_args.extend(("--view", "summary", "--json"))
-    cli = subprocess.run(cli_args, capture_output=True, cwd=ROOT, timeout=10, check=False)
+    cli = subprocess.run(
+        cli_args, capture_output=True, cwd=ROOT, timeout=CHILD_LIMIT_SECONDS, check=False
+    )
     assert cli.returncode == 0 and cli.stderr == b""
     result = responses[1]["result"]
     assert result["isError"] is False
@@ -889,7 +892,7 @@ def test_cross_artifact_review_tool_matches_bounded_cli_and_omits_source_strings
             "--promptfoo", str(promptfoo),
             "--view", "summary", "--json",
         ],
-        capture_output=True, cwd=ROOT, timeout=10, check=False,
+        capture_output=True, cwd=ROOT, timeout=CHILD_LIMIT_SECONDS, check=False,
     )
     assert cli.returncode == 0 and cli.stderr == b""
     projected = responses[1]["result"]
@@ -962,7 +965,7 @@ def test_cross_artifact_readiness_tool_matches_cli_without_blocker_coordinates(
             "--promptfoo", arguments["promptfoo"],
             "--view", "readiness-summary", "--json",
         ],
-        capture_output=True, cwd=ROOT, timeout=10, check=False,
+        capture_output=True, cwd=ROOT, timeout=CHILD_LIMIT_SECONDS, check=False,
     )
     assert cli.returncode == 0 and cli.stderr == b""
     projected = responses[1]["result"]
@@ -1029,7 +1032,7 @@ def test_records_list_tool_matches_paged_cli_without_private_label(tmp_path: Pat
             sys.executable, "-I", "-m", "eosa.cli.main", "records", "list",
             "--root", str(root), "--view", "page", "--offset", "0", "--json",
         ],
-        capture_output=True, cwd=ROOT, timeout=10, check=False,
+        capture_output=True, cwd=ROOT, timeout=CHILD_LIMIT_SECONDS, check=False,
     )
     assert cli.returncode == 0 and cli.stderr == b""
     result = responses[1]["result"]
@@ -1098,7 +1101,7 @@ def test_records_show_tool_matches_manifest_summary_without_private_text(tmp_pat
             "--root", str(root), "--id", spec["record_id"], "--view", "summary",
             "--file-offset", "0", "--json",
         ],
-        capture_output=True, cwd=ROOT, timeout=10, check=False,
+        capture_output=True, cwd=ROOT, timeout=CHILD_LIMIT_SECONDS, check=False,
     )
     assert cli.returncode == 0 and cli.stderr == b""
     result = responses[1]["result"]
@@ -1171,7 +1174,7 @@ def test_records_verify_tool_matches_cli_and_keeps_invalid_result_as_data(
             sys.executable, "-I", "-m", "eosa.cli.main", "records", "verify",
             "--root", str(root), "--id", spec["record_id"], "--view", "summary", "--json",
         ],
-        capture_output=True, cwd=ROOT, timeout=10, check=False,
+        capture_output=True, cwd=ROOT, timeout=CHILD_LIMIT_SECONDS, check=False,
     )
     assert cli.returncode == 0 and cli.stderr == b""
     result = responses[1]["result"]
@@ -1243,7 +1246,7 @@ def test_records_read_json_tool_matches_bounded_cli_and_treats_content_as_data(
             "--root", str(root), "--id", spec["record_id"],
             "--name", "source/data.json", "--view", "bounded",
         ],
-        capture_output=True, cwd=ROOT, timeout=10, check=False,
+        capture_output=True, cwd=ROOT, timeout=CHILD_LIMIT_SECONDS, check=False,
     )
     assert cli.returncode == 0 and cli.stderr == b""
     result = responses[1]["result"]
@@ -1380,7 +1383,7 @@ def test_stored_trajectory_tool_reopens_bytes_without_running_verifier(
         ],
         capture_output=True,
         cwd=ROOT,
-        timeout=10,
+        timeout=CHILD_LIMIT_SECONDS,
         check=False,
     )
     assert cli.returncode == 0 and cli.stderr == b""
@@ -1747,7 +1750,7 @@ def test_stored_trajectory_output_limit_is_a_stdio_tool_error(tmp_path: Path) ->
         input=request,
         capture_output=True,
         cwd=ROOT,
-        timeout=10,
+        timeout=CHILD_LIMIT_SECONDS,
         check=False,
     )
     assert observed.returncode == 0 and observed.stderr == b""
@@ -2006,7 +2009,7 @@ def test_cli_output_limit_remains_a_stdio_tool_error_without_partial_result() ->
         input=request,
         capture_output=True,
         cwd=ROOT,
-        timeout=10,
+        timeout=CHILD_LIMIT_SECONDS,
         check=False,
     )
     assert observed.returncode == 0 and observed.stderr == b""
@@ -2059,7 +2062,7 @@ def test_inspect_result_output_limit_is_a_stdio_tool_error_without_partial_resul
         input=request,
         capture_output=True,
         cwd=ROOT,
-        timeout=10,
+        timeout=CHILD_LIMIT_SECONDS,
         check=False,
     )
     assert observed.returncode == 0 and observed.stderr == b""
@@ -2073,11 +2076,11 @@ def test_inspect_result_output_limit_is_a_stdio_tool_error_without_partial_resul
 def test_goppi_baseline_output_limit_is_a_stdio_tool_error_without_partial_result() -> None:
     script = (
         "from eosa.cli import audit_baseline\n"
-        "from eosa.cli.evidence import run_cli as original_run_cli\n"
-        "def bounded(command, argv, configure, produce, result_schema):\n"
-        "    return original_run_cli(command, argv, configure, produce, result_schema, "
-        "output_max_bytes=1)\n"
-        "audit_baseline.run_cli = bounded\n"
+        "from eosa.cli.evidence import ReportOutput as OriginalReportOutput\n"
+        "def bounded_report(*args, **kwargs):\n"
+        "    kwargs['max_bytes'] = 1\n"
+        "    return OriginalReportOutput(*args, **kwargs)\n"
+        "audit_baseline.ReportOutput = bounded_report\n"
         "from eosa.agent_surface.server import main\n"
         "raise SystemExit(main())\n"
     )
@@ -2102,7 +2105,7 @@ def test_goppi_baseline_output_limit_is_a_stdio_tool_error_without_partial_resul
         input=request,
         capture_output=True,
         cwd=ROOT,
-        timeout=10,
+        timeout=CHILD_LIMIT_SECONDS,
         check=False,
     )
     assert observed.returncode == 0 and observed.stderr == b""

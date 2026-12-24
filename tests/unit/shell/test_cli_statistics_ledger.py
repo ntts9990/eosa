@@ -15,6 +15,7 @@ import pytest
 from _repo_paths import repo_root
 from eosa_core.canonical import content_digest
 from jsonschema import Draft202012Validator
+from test_cli_statistics_design import report_from_ledger
 
 from eosa.cli.evidence import EvidenceError
 from eosa.cli.local_json import validate
@@ -417,12 +418,13 @@ def test_robust_harm_rejects(run: Runner, tmp_path: Path) -> None:
     assert report["conclusion"] == "reject"
     assert report["reasons"] == [
         "HARM_PAIRED_DIFFERENCE_BELOW_MARGIN",
-        "HARM_VIOLATIONS_ABOVE_LIMIT",
+        "VIOLATIONS_ABOVE_LIMIT",
     ]
     assert [goal["finding"] for goal in report["goals"]] == [
         "harm_established",
-        "harm_established",
+        "limit_exceeded",
     ]
+    assert report["evidence_state"] == "criteria_not_met"
     assert report["human_review"] == "required" and report["merge_authorized"] is False
 
 
@@ -435,20 +437,27 @@ def test_good_results_still_need_a_human_decision(run: Runner, tmp_path: Path) -
     ledger = _ledger(
         run, tmp_path, _declaration(tmp_path, complete_cases=12, unavailable_slots=0), results
     )
-    # The interval is [-1/12, 1/2]. A margin of 0.25 keeps it above the harm line.
-    report = _synthesis(run, ledger, _policy(tmp_path, 0.25, 12))
+    # Three improved and one regressed of twelve cases give a decision interval of
+    # [-0.385, 0.610]. A margin of 0.4 keeps it above the harm line.
+    report = _synthesis(run, ledger, _policy(tmp_path, 0.4, 11))
     assert report["conclusion"] == "needs_human_review"
     assert report["reasons"] == ["HUMAN_DECISION_REQUIRED"]
-    assert [goal["finding"] for goal in report["goals"]] == ["no_harm_found", "no_harm_found"]
+    assert [goal["finding"] for goal in report["goals"]] == [
+        "no_harm_found", "limit_not_exceeded",
+    ]
+    assert report["evidence_state"] == "criteria_met"
     crossing = _synthesis(run, ledger, _policy(tmp_path, 0.05, None))
     assert crossing["reasons"] == [
         "INTERVAL_CROSSES_MARGIN",
-        "NO_HARM_CRITERION",
+        "NO_CRITERION_REGISTERED",
         "HUMAN_DECISION_REQUIRED",
     ]
     no_policy = _synthesis(run, ledger)
     assert no_policy["policy"] is None
-    assert no_policy["reasons"] == ["NO_HARM_CRITERION", "HUMAN_DECISION_REQUIRED"]
+    assert no_policy["reasons"] == ["NO_CRITERION_REGISTERED", "HUMAN_DECISION_REQUIRED"]
+    assert (crossing["evidence_state"], no_policy["evidence_state"]) == (
+        "evidence_insufficient", "no_criterion_registered",
+    )
 
 
 def test_missing_outcomes_route_to_human_review(run: Runner, tmp_path: Path) -> None:
@@ -466,7 +475,17 @@ def test_missing_outcomes_route_to_human_review(run: Runner, tmp_path: Path) -> 
         "criterion": "max_violations",
         "finding": "undetermined",
         "codes": ["MISSINGNESS_CAN_FLIP"],
+        "decision_interval": None,
+        # The baseline fails its eleven observed cases. Each arm has one missing outcome.
+        "limit_counts": {
+            "limit": 0, "violation_value": 0, "planned_opportunities": 12,
+            "candidate": {"observed_violations": 0, "unavailable_opportunities": 1},
+            "baseline": {"observed_violations": 11, "unavailable_opportunities": 1},
+            "baseline_source": "paired_result",
+            "rate_upper_limit": None, "rate_confidence": 0.95,
+        },
     }
+    assert report["evidence_state"] == "evidence_insufficient"
 
 
 def test_unsupplied_and_refused_methods_stay_visible(run: Runner, tmp_path: Path) -> None:
@@ -530,6 +549,38 @@ def test_results_that_do_not_bind_are_refused(
     assert (status, out) == (ERROR_EXIT, "")
     error = json.loads(err)
     assert (error["reason"], error["code"]) == (reason, code)
+
+
+def test_rare_result_binds_missing_slots_of_one_arm_to_separate_cases(
+    run: Runner, tmp_path: Path
+) -> None:
+    source = json.loads((EXAMPLES / "common-input.json").read_text())
+    for case in source["cases"][:2]:
+        case["candidate"] = {"status": "missing", "reason": "infra"}
+    rare = _results(run, tmp_path, _write(tmp_path / "two-missing.json", source), "two")[2]
+    command = ["statistics-ledger", "--declaration"]
+    matching = _declaration(tmp_path, complete_cases=10, unavailable_slots=2)
+    assert run([*command, str(matching), "--result", str(rare), "--json"])[0] == 0
+    conflicting = _declaration(tmp_path, complete_cases=11, unavailable_slots=2)
+    code, out, err = run([*command, str(conflicting), "--result", str(rare), "--json"])
+    assert (code, out) == (ERROR_EXIT, "")
+    assert json.loads(err)["reason"] == "DECLARATION_COUNTS_MISMATCH"
+
+
+def test_rare_result_limits_the_missing_slots_of_the_other_arm(
+    run: Runner, tmp_path: Path
+) -> None:
+    """The measured arm is complete, so two slots of the other arm need two cases."""
+    source = json.loads((EXAMPLES / "common-input.json").read_text())
+    for case in source["cases"]:
+        for arm in ("baseline", "candidate"):
+            case[arm] = {"status": "observed", "value": 1}
+    rare = _results(run, tmp_path, _write(tmp_path / "complete.json", source), "full")[2]
+    command = ["statistics-ledger", "--declaration"]
+    conflicting = _declaration(tmp_path, complete_cases=11, unavailable_slots=2)
+    code, out, err = run([*command, str(conflicting), "--result", str(rare), "--json"])
+    assert (code, out) == (ERROR_EXIT, "")
+    assert json.loads(err)["reason"] == "DECLARATION_COUNTS_MISMATCH"
 
 
 @pytest.mark.parametrize("schema", ([], {}, 1, None))
@@ -627,7 +678,15 @@ def test_schema_refuses_a_report_that_claims_approve(run: Runner, tmp_path: Path
         assert not _valid(validator, report | {"conclusion": conclusion})
     review = report | {"conclusion": "needs_human_review"}
     assert not _valid(validator, review)
-    assert _valid(validator, review | {"reasons": ["HUMAN_DECISION_REQUIRED"]})
+    # A review cannot keep the state or the findings of a failed criterion.
+    assert not _valid(validator, review | {"reasons": ["HUMAN_DECISION_REQUIRED"]})
+    met = [goal | {"finding": "no_criterion", "criterion": None} for goal in report["goals"]]
+    for goal in met:
+        goal["decision_interval"] = goal["limit_counts"] = None
+    assert _valid(validator, review | {
+        "reasons": ["HUMAN_DECISION_REQUIRED"], "goals": met,
+        "evidence_state": "no_criterion_registered",
+    })
     assert not _valid(validator, report | {"reasons": ["HUMAN_DECISION_REQUIRED"]})
 
 
@@ -762,7 +821,9 @@ def test_ledger_records_reliability_next_to_paired_results(run: Runner, tmp_path
         "goal": "judge_reliability",
         "criterion": None,
         "finding": "no_criterion",
-        "codes": ["NO_HARM_CRITERION"],
+        "codes": ["NO_CRITERION_REGISTERED"],
+        "decision_interval": None,
+        "limit_counts": None,
     }
     row = report["methods"][-1]
     assert (row["rule"], row["estimand"], row["result_state"]) == (
@@ -772,6 +833,21 @@ def test_ledger_records_reliability_next_to_paired_results(run: Runner, tmp_path
     )
     assert row["values"]["repeats"] == EXAMPLE_REPEATS
     assert row["values"]["negative_components"] == []
+
+
+def test_report_shows_recorded_reliability(
+    run: Runner, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    reliability = _reliability_result(run, tmp_path)
+    ledger_path = _ledger(run, tmp_path, _reliability_declaration(tmp_path), [reliability])
+    synthesis, text = report_from_ledger(ledger_path, capsys)
+    values = next(row for row in synthesis["methods"] if row["rule"] == RELIABILITY)["values"]
+    line = next(line for line in text.splitlines() if RELIABILITY + ": relative" in line)
+    assert f"relative reliability {values['relative']}, " in line
+    assert f"absolute reliability {values['absolute']} " in line
+    assert "for 3 decision repeats" in line
+    assert "12 cases with 3 repeats per case" in line
+    assert "input_is_operator_claim" in text
 
 
 def test_reliability_without_a_result_stays_not_measured(run: Runner, tmp_path: Path) -> None:
@@ -818,8 +894,9 @@ def _multiverse_policy(
     choices: list[str],
     family: list[dict[str, str]] | None = None,
     limit: int | None = None,
+    margin: float = 0.1,
 ) -> Path:
-    document = json.loads(_policy(tmp_path, 0.1, limit).read_text())
+    document = json.loads(_policy(tmp_path, margin, limit).read_text())
     document["multiverse"] = {"primary": choices[0], "choices": choices}
     document["test_family"] = family
     return _write(tmp_path / "multiverse-policy.json", document)
@@ -859,7 +936,8 @@ def test_a_conclusion_that_changes_with_the_choice_needs_review(
         _choice_ledger(run, tmp_path, "regressed", _regressed_input(tmp_path)),
         _choice_ledger(run, tmp_path, "good", _good_input(tmp_path)),
     ]
-    policy = _multiverse_policy(tmp_path, ["complete_case", "held_out"])
+    # Both decision intervals clear this margin, on different sides.
+    policy = _multiverse_policy(tmp_path, ["complete_case", "held_out"], margin=0.385)
     code, out, err = _multiverse(run, ledgers, policy)
     assert (code, err) == (0, ""), err
     report = json.loads(out)
@@ -869,8 +947,9 @@ def test_a_conclusion_that_changes_with_the_choice_needs_review(
     assert report["reasons"][-1] == "HUMAN_DECISION_REQUIRED"
     assert not set(report["reasons"]) & {
         "HARM_PAIRED_DIFFERENCE_BELOW_MARGIN",
-        "HARM_VIOLATIONS_ABOVE_LIMIT",
+        "VIOLATIONS_ABOVE_LIMIT",
     }
+    assert report["evidence_state"] == "evidence_insufficient"
     assert report["goals"][0]["finding"] == "undetermined"
     assert report["goals"][0]["codes"][-1] == "MULTIVERSE_UNSTABLE"
     assert report["multiverse"]["stable"] is False
