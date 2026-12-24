@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eosa:contract:comparison_claim.v1",
+  "title": "comparison_claim.v1",
+  "description": "Operator-declared facts about one claim that compares two agent settings. A value that is not known must be written as not_reported. eosa does not verify these facts. The report repeats flagged values, the closed claim values, and the run count, the task count, and the cost of each setting. Do not put private names in attribute values, attribute names, or cost units.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "claim", "settings", "task_selection"],
+  "properties": {
+    "schema": {"const": "comparison_claim.v1"},
+    "claim": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["statement", "attribute", "conclusion", "permitted_decline", "not_worse_basis", "bound_error_percent", "simplest_method"],
+      "properties": {
+        "statement": {"$ref": "#/$defs/text", "maxLength": 1024},
+        "attribute": {
+          "description": "The attribute that the claim is about. One or both settings must list it.",
+          "$ref": "#/$defs/attribute_name"
+        },
+        "conclusion": {
+          "description": "What the claim says about the result of the task. better: one setting has the better result. not_worse: the decline is inside the permitted decline. Also write not_worse for a claim that the result is the same, equal, or kept.",
+          "enum": ["better", "not_worse", "not_reported"]
+        },
+        "permitted_decline": {
+          "description": "The limit for the decline of the pass rate. not_worse means that the decline is inside this value. not_a_pass_rate: the claim gives a permitted decline for another result, for example a score or a time. The command accepts not_applicable only with the conclusion better, and better only with not_applicable.",
+          "oneOf": [
+            {"enum": ["not_applicable", "not_a_pass_rate", "not_reported"]},
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["percentage_points", "fixed"],
+              "properties": {
+                "percentage_points": {
+                  "description": "Percentage points of the pass rate, not a fraction: write 10 for a margin of 0.1. Zero permits no decline.",
+                  "type": "number",
+                  "minimum": 0,
+                  "exclusiveMaximum": 100
+                },
+                "fixed": {
+                  "description": "When the value was fixed. before_compared_runs: before the first run that this comparison uses, and without knowledge of its results. after_a_compared_run: in all other cases.",
+                  "enum": ["before_compared_runs", "after_a_compared_run", "not_reported"]
+                }
+              }
+            }
+          ]
+        },
+        "not_worse_basis": {
+          "description": "What the conclusion not_worse rests on. bound_within_decline: the worst value of a confidence interval is inside the permitted decline, or a test for not worse with this permitted decline shows it. The method of the comparison decides whether a worst value exactly equal to the permitted decline is inside. With a permitted decline of zero, an equal value is not inside. no_significant_difference: a test found no significant difference. point_values_only: only the measured values were compared. The command accepts not_applicable only with the conclusion better, and better only with not_applicable.",
+          "enum": ["not_applicable", "bound_within_decline", "no_significant_difference", "point_values_only", "not_reported"]
+        },
+        "bound_error_percent": {
+          "description": "The error probability of the bound, in percent: the largest probability that the method says not worse although the decline is as large as the permitted decline or larger. For example, the lower end of a two-sided 95% interval has 2.5. Do not write the confidence level: a 95% interval is not 95 here. The command accepts a number or not_reported only with the basis bound_within_decline, and that basis only with one of them. Write not_applicable with each other basis.",
+          "oneOf": [
+            {"enum": ["not_applicable", "not_reported"]},
+            {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 50}
+          ]
+        },
+        "simplest_method": {
+          "description": "If the simplest method was compared. The simplest method is the one with the fewest added parts that can do the same tasks. For example, one agent without a team tool is simpler than one agent with it. compared_setting: one of the two settings is already the simplest method. third_method_compared: a third, simpler method ran on the same tasks, and its result is reported. not_compared: a simpler method exists, but it did not run on the same tasks, or its result is not reported.",
+          "enum": ["compared_setting", "third_method_compared", "not_compared", "not_reported"]
+        }
+      }
+    },
+    "settings": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {"$ref": "#/$defs/setting"}
+    },
+    "task_selection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["method", "results_from"],
+      "properties": {
+        "method": {
+          "enum": ["hardest_by_results", "other_by_results", "random", "fixed_before_any_run", "not_reported"]
+        },
+        "results_from": {
+          "description": "The system whose earlier results selected the tasks. Write compared_setting if one or more compared settings are a source.",
+          "enum": ["compared_setting", "other_system", "no_results", "not_reported"]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "text": {
+      "description": "Text with one or more visible characters. These characters are refused: control characters, line separators, U+00AD, U+061C, U+200B, U+200E, U+200F, U+202A to U+202E, U+2060 to U+206F, U+FEFF, U+FFF9 to U+FFFB, and U+E0000 to U+E01EF (tag characters and variation selectors). U+200C and U+200D are accepted in visible text.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?=[\\s\\S]*[^\\s\\u034f\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180f\\u200c\\u200d\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0])[^\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u061c\\u200b\\u200e\\u200f\\u2028-\\u202e\\u2060-\\u206f\\ufeff\\ufff9-\\ufffb]+(?![\\s\\S])",
+      "not": {"pattern": "[\udb40\udc00-\udb40\uddef]"}
+    },
+    "attribute_name": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9_.]*(?![\\s\\S])"
+    },
+    "attribute_value": {
+      "oneOf": [
+        {"$ref": "#/$defs/text", "maxLength": 256},
+        {"type": "number", "minimum": -1000000000000, "maximum": 1000000000000},
+        {"type": "boolean"}
+      ]
+    },
+    "count": {
+      "oneOf": [
+        {"const": "not_reported"},
+        {"type": "integer", "minimum": 1, "maximum": 1000000}
+      ]
+    },
+    "amount": {"type": "number", "minimum": 0, "maximum": 1000000000000},
+    "setting": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "attributes",
+        "independent_runs",
+        "tasks_per_run",
+        "gradings_per_output",
+        "cost_per_run",
+        "seconds_per_run"
+      ],
+      "properties": {
+        "label": {"$ref": "#/$defs/text", "maxLength": 128},
+        "attributes": {
+          "description": "How the setting ran. The command also refuses a text without a letter or digit, and a limited list of words for an unknown value.",
+          "type": "object",
+          "required": ["suite", "prompt_version", "model", "gen_params", "stop_method"],
+          "maxProperties": 32,
+          "propertyNames": {"$ref": "#/$defs/attribute_name"},
+          "additionalProperties": {"$ref": "#/$defs/attribute_value"}
+        },
+        "independent_runs": {
+          "description": "Complete, separate executions of the setting over its tasks. Repeated grading of one output is not a run.",
+          "$ref": "#/$defs/count"
+        },
+        "tasks_per_run": {"$ref": "#/$defs/count"},
+        "gradings_per_output": {"$ref": "#/$defs/count"},
+        "cost_per_run": {
+          "oneOf": [
+            {"const": "not_reported"},
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["amount", "unit"],
+              "properties": {
+                "amount": {"$ref": "#/$defs/amount"},
+                "unit": {"description": "The command also refuses a unit that means unknown, for example not_reported or none.", "type": "string", "maxLength": 32, "pattern": "^[a-z][a-z0-9_]*(?![\\s\\S])"}
+              }
+            }
+          ]
+        },
+        "seconds_per_run": {
+          "oneOf": [{"const": "not_reported"}, {"$ref": "#/$defs/amount"}]
+        }
+      }
+    }
+  }
+}
