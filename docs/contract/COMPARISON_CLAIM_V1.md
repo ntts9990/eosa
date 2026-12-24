@@ -66,7 +66,7 @@ eosa compared only the values that the input lists.
 Human review required. This report grants no approval.
 ```
 
-[not-worse-with-margin-claim.json](../../fixtures/examples/claims/not-worse-with-margin-claim.json) is the same claim with a permitted decline that was fixed before the runs, a confidence interval with its worst value inside the permitted decline, and a third, simpler method that was compared. It breaks no rule. All four files are synthetic.
+[not-worse-with-margin-claim.json](../../fixtures/examples/claims/not-worse-with-margin-claim.json) is the same claim with a permitted decline that was fixed before the runs, a confidence interval with its worst value inside the permitted decline, no confirmed worse result, and a third, simpler method that was compared. It breaks no rule. All four files are synthetic.
 
 Exit 0 means that eosa made a report, with or without flags.
 Exit 2 is a refusal. eosa then writes one `evidence_error.v2` object to stderr and no report.
@@ -93,7 +93,7 @@ One record compares two settings. For more settings, write one record for each p
 | `claim.attribute` | The name of the attribute that the claim is about. |
 | `claim.conclusion` | `better`, `not_worse`, or `not_reported`. See [Better or not worse](#better-or-not-worse). |
 | `claim.permitted_decline` | `not_applicable`, `not_a_pass_rate`, `not_reported`, or `{"percentage_points": 5, "fixed": "before_compared_runs"}`. The number is 0 or more and less than 100. `fixed` is `before_compared_runs`, `after_a_compared_run`, or `not_reported`. |
-| `claim.not_worse_basis` | `not_applicable`, `bound_within_decline`, `no_significant_difference`, `point_values_only`, or `not_reported`. |
+| `claim.not_worse_basis` | `not_applicable`, `bound_within_decline_worse_not_confirmed`, `bound_within_decline_worse_confirmed`, `bound_within_decline_worse_not_reported`, `no_significant_difference`, `point_values_only`, or `not_reported`. |
 | `claim.bound_error_percent` | A number above 0 and below 50, `not_reported`, or `not_applicable`. |
 | `claim.simplest_method` | `compared_setting`, `third_method_compared`, `not_compared`, or `not_reported`. See [The simplest method](#the-simplest-method). |
 | `settings[].label` | A name for the reader of the input, text of 1 to 128 characters. The report does not repeat it. |
@@ -121,7 +121,9 @@ Write `better` if the claim says that one setting has the better result.
 Write `not_worse` if the claim says that the result did not become worse. Also write `not_worse` if the claim says that the result is the same, equal, unchanged, or kept, for example "the same performance at a lower cost".
 If a claim says both, write one record for each statement.
 
-`not_worse` means that the decline is inside the permitted decline. It does not mean "better", and it does not mean "no difference".
+`not_worse` is right only if the decline is inside the permitted decline and the comparison did not confirm a worse result. A decline can be inside the permitted decline while a worse result is confirmed: with many tasks, a comparison can confirm a small decline. Then the result is worse.
+`conclusion` records what the claim says. If a claim says "not worse" although a worse result was confirmed, write `not_worse` and the basis `bound_within_decline_worse_confirmed`. A flag then tells the reader.
+`not_worse` does not mean "better", and it does not mean "no difference".
 The permitted decline is the limit for the decline of the pass rate. It is a number of percentage points of the pass rate, not a relative change. The harm margin of `eosa statistics-ledger` is a fraction: a margin of `0.1` is `10` here.
 Zero is a value. It permits no decline. Then equal results do not show "not worse", for any number of tasks.
 If the claim gives a permitted decline for another result, for example a score or a time, write `not_a_pass_rate`. eosa cannot read that value, and a flag says that a person must check it. If the claim gives no permitted decline, write `not_reported`.
@@ -130,15 +132,21 @@ If the claim gives a permitted decline for another result, for example a score o
 
 `not_worse_basis` says what the conclusion rests on:
 
-- `bound_within_decline`: the worst value of a confidence interval is inside the permitted decline, or a test for "not worse" with this permitted decline shows the same. The method of the comparison decides whether a worst value exactly equal to the permitted decline is inside. With a permitted decline of zero, an equal value is not inside.
+- The three values that start with `bound_within_decline`: the worst value of a confidence interval is inside the permitted decline, or a test for "not worse" with this permitted decline shows the same. The method of the comparison decides whether a worst value exactly equal to the permitted decline is inside. With a permitted decline of zero, an equal value is not inside. The end of the value says if the comparison also confirmed a worse result:
+  - `bound_within_decline_worse_not_confirmed`: the comparison checked this and did not confirm it.
+  - `bound_within_decline_worse_confirmed`: the comparison confirmed a worse result, although the decline is inside the permitted decline.
+  - `bound_within_decline_worse_not_reported`: the comparison did not check this, it has no rule for it, its rule cannot find a worse result inside the permitted decline, or you do not know.
 - `no_significant_difference`: a test for a difference found none that is significant.
 - `point_values_only`: only the measured values were compared, for example 71% and 70%.
 - `not_reported`: you do not know.
 
-Write `bound_within_decline` only if the comparison used the permitted decline of this claim. An interval that contains zero is not enough.
+Write a value that starts with `bound_within_decline` only if the comparison used the permitted decline of this claim. An interval that contains zero is not enough.
+The rule of the comparison decides what confirms a worse result. The rule can use a limit other than zero, but the limit must be smaller than a permitted decline above zero. A rule that can confirm only a decline larger than the permitted decline does not check for a worse result inside it. For example, `harm_established` in `eosa statistics-ledger` uses the harm margin as its limit. If the harm margin is the permitted decline, it does not answer this question. If the comparison has no such rule, or its limit is not smaller, write `bound_within_decline_worse_not_reported`, even if the full interval is below zero.
+"Not confirmed" is not evidence for "not worse": a comparison with few tasks often confirms nothing. The evidence is the bound inside the permitted decline.
+You declare if a worse result was confirmed. eosa does not calculate it and does not check it.
 
 `bound_error_percent` is the error probability of the bound, in percent: the largest probability that the method says "not worse" although the decline is as large as the permitted decline or larger. For example, the lower end of a two-sided 95% interval has `2.5`. Write a percentage, not a fraction. Do not write the confidence level: a 95% interval is not 95 here.
-Write a number or `not_reported` with `bound_within_decline`. Write `not_applicable` with each other basis, also with `not_reported`.
+Write a number or `not_reported` with each value that starts with `bound_within_decline`. Write `not_applicable` with each other basis, also with `not_reported`.
 
 With `better`, write `not_applicable` for `permitted_decline`, `not_worse_basis`, and `bound_error_percent`. eosa refuses `permitted_decline` and `not_worse_basis` with `not_applicable` if the conclusion is not `better`.
 
@@ -187,6 +195,8 @@ eosa accepts U+200C and U+200D in visible text, because some languages need them
 | | `NO_SIGNIFICANT_DIFFERENCE_ONLY` | The conclusion is not `better`, and it rests only on a difference that is not significant. |
 | | `POINT_VALUES_ONLY` | The conclusion is not `better`, and it rests only on the measured values. |
 | | `NOT_WORSE_BASIS_NOT_REPORTED` | The conclusion is not `better`, and it is not reported what it rests on. |
+| | `WORSE_RESULT_CONFIRMED_WITHIN_DECLINE` | The conclusion is not `better`, and its bound is inside the permitted decline, but the comparison confirmed a worse result. |
+| | `WORSE_RESULT_CHECK_NOT_REPORTED` | The conclusion is not `better`, and its bound is inside the permitted decline, but the record does not show that the comparison checked for a worse result inside it and did not confirm one. |
 | | `BOUND_ERROR_NOT_REPORTED` | The conclusion rests on a bound, and the error probability of the bound is not reported. |
 
 eosa compares attribute values exactly, with upper and lower case. The number `1` and the number `1.0` are equal. The number `1` and the text `"1"` are different.
@@ -216,7 +226,7 @@ The comparison of the two settings is then correct, but it does not show that th
 ### Why "no difference found" is not "equal"
 
 A test with few tasks often finds no difference, also if one setting is worse. A result that is not significant says only that the test did not find a difference.
-To say "not worse", fix the permitted decline before the runs, and then show that the worst value is inside the permitted decline. If you select the value after the results, you can always select one that fits.
+To say "not worse", fix the permitted decline before the runs, and then show that the worst value is inside the permitted decline and that a worse result is not confirmed. If you select the value after the results, you can always select one that fits.
 
 ## Flags
 
@@ -248,7 +258,9 @@ An error names a location in the contract. It does not repeat input text, operat
 
 - `INPUT_DECLARED_BY_OPERATOR_NOT_VERIFIED`: eosa did not compare the record with runs, traces, or bills.
 - `NO_FLAG_DOES_NOT_MEAN_CLAIM_IS_TRUE`: the six rules do not find all weak points. For example, they do not test the size of the difference or the quality of the grader.
-  The record has no results. Thus eosa does not check if a declared `bound_within_decline` is correct, if the permitted decline or the error probability is too large, if the third method had the better result, or if the number of tasks is enough.
+  The record has no results. Thus eosa does not check if a declared bound is correct, if a worse result was confirmed, if the permitted decline or the error probability is too large, if the third method had the better result, or if the number of tasks is enough.
+  The record has no field for the rule or the limit that confirms a worse result. Thus eosa cannot tell if that limit is too large to find a worse result inside the permitted decline.
+  Only a basis with a bound says if a worse result was confirmed. With each other basis, a flag appears, but it does not name a confirmed worse result.
   The record has no field that says which setting is the baseline, or which setting is the simplest method. It also has no field for the size of a permitted decline for a result that is not a pass rate.
   The record has no field for the basis of `better`. Thus eosa cannot tell if a `better` claim rests on a test, only on the measured values, or on a very small difference.
   A record can have only true values, say little, and get no flag, for example with two runs on two tasks or with a much higher cost. The report shows these numbers and does not judge them.
