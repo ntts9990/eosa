@@ -22,7 +22,10 @@ export PATH="$(uv tool dir --bin):$PATH"
 eosa --version
 ```
 
-Keep `@latest`. Without it, uv does not replace an older `eosa` that is already installed. A terminal
+Keep `@latest`. Without it, uv does not replace an older `eosa` that is already installed. If the user
+has a review that an older `eosa` started, finish it with that version before you update. Versions `0.0.x`
+do not keep backward compatibility; see [Versions and compatibility](README.md#versions-and-compatibility).
+A terminal
 that is already open does not always find `eosa`. The second line corrects this for the current terminal.
 If your tool starts a new shell for each command, run `export PATH="$HOME/.local/bin:$PATH"` and then the
 second line again before you use `eosa`.
@@ -2378,10 +2381,8 @@ The current checkout reviews an existing Goppi paired+trajectory export and
 returns review and outcome-action v3 with record/read v3, accepts the Goppi Pi 1.8.0
 native capture profile (`pi_1_8_0` / `native_pi_1_8_lifecycle.v1`), and offers `--view outcome-actions`. Inspect the selected executable's
 `capabilities --json` before using the v3 interpretation or action view described
-below. `0.0.3` is the first forward-compatibility baseline (maintainer decision,
-2026-12-14); compatibility with and migration from earlier specifications and
-records (including `0.0.2` and Pi `1.5.0` records) are outside the compatibility
-guarantee.
+below. Versions `0.0.x` do not keep backward compatibility; see
+[Versions and compatibility](README.md#versions-and-compatibility).
 
 The checkout also consumes the Goppi execution.v2 family only when
 `paired/execution.json` is execution.v2, `paired/rows.jsonl` contains row.v2, and
