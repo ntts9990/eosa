@@ -1,0 +1,1 @@
+{"schema": "statistics_synthesis_policy.v2", "cost_time": {"arm": "candidate", "endpoint": "acceptance", "clock_scope": "start_to_endpoint", "max_median_elapsed_ms": 5, "max_human_touches": null}}

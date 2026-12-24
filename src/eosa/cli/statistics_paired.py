@@ -25,6 +25,8 @@ from eosa.instrument.evidence.common_paired import (
     MC_REPORT_SCHEMA,
     MC_RESULT_SCHEMA,
     POLICY_SCHEMA,
+    REASONS_REPORT_SCHEMA,
+    REASONS_RESULT_SCHEMA,
     REPORT_SCHEMA,
     SEED_BYTES,
     CommonPairedError,
@@ -37,6 +39,9 @@ from eosa.instrument.evidence.statistics_case_groups import CaseGroups
 from eosa.instrument.evidence.statistics_cluster_paired import METHOD as CLUSTER_METHOD
 from eosa.instrument.evidence.statistics_cluster_paired import (
     POLICY_SCHEMA as CLUSTER_POLICY_SCHEMA,
+)
+from eosa.instrument.evidence.statistics_cluster_paired import (
+    REASONS_REPORT_SCHEMA as CLUSTER_REASONS_REPORT_SCHEMA,
 )
 from eosa.instrument.evidence.statistics_cluster_paired import (
     compute_cluster_paired,
@@ -303,7 +308,8 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
         except CommonPairedError as exc:
             raise _policy_error(exc) from exc
         return {
-            "schema": CLUSTER_REPORT_SCHEMA,
+            "schema": CLUSTER_REASONS_REPORT_SCHEMA if "reasons" in grouped
+            else CLUSTER_REPORT_SCHEMA,
             "source": source,
             "selection": grouped["selection"],
             "case_groups": group_binding(groups, groups_sha),
@@ -321,7 +327,9 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
         data, policy, include_mc_resolution=cast(bool, args.include_mc_resolution)
     )
     return {
-        "schema": MC_REPORT_SCHEMA if result["schema"] == MC_RESULT_SCHEMA else REPORT_SCHEMA,
+        "schema": {
+            MC_RESULT_SCHEMA: MC_REPORT_SCHEMA, REASONS_RESULT_SCHEMA: REASONS_REPORT_SCHEMA,
+        }.get(cast(str, result["schema"]), REPORT_SCHEMA),
         "source": source,
         "policy": {"file_sha256": policy_sha},
         "selection": {
@@ -336,10 +344,13 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
 
 def _output_schema(args: argparse.Namespace) -> OutputSchemas:
     if args.groups is not None:
-        return CLUSTER_POLICY_SCHEMA if args.make_policy else CLUSTER_REPORT_SCHEMA
+        return CLUSTER_POLICY_SCHEMA if args.make_policy else (
+            CLUSTER_REPORT_SCHEMA, CLUSTER_REASONS_REPORT_SCHEMA
+        )
     if args.make_policy:
         return POLICY_SCHEMA
-    return (REPORT_SCHEMA, MC_REPORT_SCHEMA) if args.include_mc_resolution else REPORT_SCHEMA
+    versions = (REPORT_SCHEMA, REASONS_REPORT_SCHEMA)
+    return (*versions, MC_REPORT_SCHEMA) if args.include_mc_resolution else versions
 
 
 def main(argv: list[str]) -> int:

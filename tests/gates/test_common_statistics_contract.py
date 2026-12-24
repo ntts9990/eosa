@@ -21,11 +21,13 @@ from scripts.build_common_statistics_report_contract import (
     build_grouped_report,
     build_mc_ledger,
     build_mc_result,
+    build_outcome_contracts,
 )
 
 ROOT = repo_root(Path(__file__).resolve())
 FIXTURES = ROOT / "fixtures/conformance/statistics-common-v1"
 PINNED_DOC_SHA = "3f175be1a20fe893b38ef4440b081544d347e819ea6ccb35231d85e82e462a9e"
+PINNED_REASONS_DOC_SHA = "6825d4e8b05a60d8bec18cd4095f288264e8a40cc4ce8658f829fb0858cc5f54"
 PINNED_FIXTURES = {
     "12": "b6339b80629d8aa98432aa1e8db3c7393a337d2a401624ddae237cc2f8daf88b",
     "13": "7418a8ddee829616007a14520bb17f05a58b869bacb7248591df3d2fa2be8c94",
@@ -47,6 +49,11 @@ def test_shared_spec_bytes_are_pinned() -> None:
     assert hashlib.sha256(path.read_bytes()).hexdigest() == PINNED_DOC_SHA
 
 
+def test_shared_reasons_supplement_bytes_are_pinned() -> None:
+    path = ROOT / "docs/contract/STATISTICS_COMMON_REASONS_V3.md"
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == PINNED_REASONS_DOC_SHA
+
+
 @pytest.mark.parametrize("name,expected", PINNED_FIXTURES.items())
 def test_shared_fixture_bytes_are_pinned(name: str, expected: str) -> None:
     path = FIXTURES / f"common-{name}-v1.json"
@@ -64,6 +71,12 @@ def test_resolution_contracts_match_composed_documents() -> None:
         ("goppi_eosa.paired_binary_common_result.v2", build_mc_result()),
         ("statistics_ledger.v2", build_mc_ledger()),
     ):
+        path = ROOT / "contracts" / f"{stem}.schema.json"
+        assert json.loads(path.read_text()) == document
+
+
+def test_outcome_contracts_match_composed_documents() -> None:
+    for stem, document in build_outcome_contracts().items():
         path = ROOT / "contracts" / f"{stem}.schema.json"
         assert json.loads(path.read_text()) == document
 
