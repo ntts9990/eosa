@@ -2020,7 +2020,8 @@ goals. `--report-ready` includes the same details.
 Register a limit on violations with `max_violations` before the test. Its two findings
 are `limit_exceeded`, which gives `reject`, and `limit_not_exceeded`. They compare the
 count of the candidate with the limit. They do not say "harm", and they say nothing
-about the violation rate. This policy has a margin and a limit of 2:
+about the violation rate. Register `harm_margin` only if the outcome value 1 means correct,
+because the conclusion is reversed if 1 means a bad event. This policy has a margin and a limit of 2:
 
 ```sh
 eosa statistics-ledger --ledger "$work/grouped-ledger.json" \
