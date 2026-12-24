@@ -16,6 +16,8 @@ from _repo_paths import repo_root
 from _statistics_snapshot import SCENARIOS, record, versions
 from jsonschema import Draft202012Validator
 
+from eosa.instrument.evidence.statistics_synthesis import RULE_BY_STATED_SCHEMA
+
 ROOT = repo_root(Path(__file__).resolve())
 FOLDER = ROOT / "tests/fixtures/statistics-before-comparison-question"
 # Each version that a present command can write for the old records.
@@ -33,6 +35,10 @@ POLICIES = {f"statistics_synthesis_policy.v{n}" for n in (1, 2, 3)}
 # The computer that made the files. On another one, the last digit of a calculated limit can be
 # different, and then each digest of a file with this limit is different too.
 SAME_COMPUTER = (platform.system(), platform.machine()) == ("Darwin", "arm64")
+
+
+# The refusal of an unknown result lists the results that are read. The new ones are at the end.
+NEW_RESULTS = "".join(f',"{name}"' for name in RULE_BY_STATED_SCHEMA)
 
 
 def _comparable(text: str) -> str:
@@ -72,7 +78,8 @@ def test_each_command_gives_the_saved_bytes(name: str, tmp_path: Path) -> None:
         name_of_step = " ".join(old["argv"])
         assert new["exit"] == old["exit"], name_of_step
         for stream in ("stdout", "stderr"):
-            assert _comparable(new[stream]) == _comparable(old[stream]), name_of_step
+            shown = new[stream].replace(NEW_RESULTS, "")
+            assert _comparable(shown) == _comparable(old[stream]), name_of_step
 
 
 def test_the_snapshot_has_each_version_and_no_other_file() -> None:

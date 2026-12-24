@@ -85,6 +85,10 @@ def write(path: Path, document: Mapping[str, object]) -> Path:
     return path
 
 
+def _read(path: Path) -> Document:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 def groups_of(document: Document, source: Path, sizes: Sequence[int], **more: Any) -> Document:
     """Put the cases into groups in their order. The sizes are the sizes of the groups."""
     names = [case["case_id"] for case in document["cases"]]
@@ -135,6 +139,7 @@ def declaration(
 def resampling_policy(
     folder: Path, source: Path, groups: Path | None = None, *, independent: bool = True
 ) -> Path:
+    units = _read(source)["cases"] if groups is None else _read(groups)["clusters"]
     named = [] if groups is None else ["--groups", groups]
     flags = ["--sign-flip-invariance", *(["--independent-units"] if independent else [])]
     if groups is not None:
@@ -143,8 +148,7 @@ def resampling_policy(
         ]
     return write(folder / "policy.json", result(
         "paired", "--input", source, "--make-policy", "--seed-hex", SEED, "--replicates", 64,
-        *([] if len(json.loads(source.read_text(encoding="utf-8"))["cases"]) <= EXACT_MAX_CASES
-          or groups is not None else ["--sign-iterations", 64]),
+        *(["--sign-iterations", 64] if len(units) > EXACT_MAX_CASES else []),
         *flags, "--fixed-sample", "--pre-outcome-uniform-sampling", *named,
     ))
 

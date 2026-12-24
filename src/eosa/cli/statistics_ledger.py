@@ -6,7 +6,6 @@ import argparse
 from pathlib import Path
 from typing import cast
 
-from eosa.cli import statistics_input
 from eosa.cli.evidence import (
     EvidenceError,
     OutputSchemas,
@@ -177,9 +176,7 @@ def _results(paths: list[Path]) -> list[SuppliedResult]:
         location = f"/result/{index}"
         document, identity = decoded_object(path, location=location, maximum=RESULT_MAX_BYTES)
         schema = document.get("schema")
-        accepted = (
-            *RULE_BY_SCHEMA, *(RULE_BY_STATED_SCHEMA if statistics_input.READS_VERSION_2 else ())
-        )
+        accepted = (*RULE_BY_SCHEMA, *RULE_BY_STATED_SCHEMA)
         if schema not in accepted:
             raise common_input_error(
                 "UNSUPPORTED_RESULT_SCHEMA", location, accepted_formats=accepted
@@ -244,7 +241,7 @@ def checked_ledger(
     known_schemas = (
         DESIGN_LEDGER_SCHEMA, MC_LEDGER_SCHEMA, COST_LEDGER_SCHEMA, CHECKLIST_LEDGER_SCHEMA,
         *EXTENDED_LEDGER_SCHEMAS,
-        *([STATED_LEDGER_SCHEMA] if statistics_input.READS_VERSION_2 else []),
+        STATED_LEDGER_SCHEMA,
     )
     schema = cast(str, delivered_schema) if delivered_schema in known_schemas else LEDGER_SCHEMA
     validate(packaged_validator(schema), ledger, EvidenceError, "INVALID_INPUT", location)
@@ -340,7 +337,7 @@ def _policy(args: argparse.Namespace) -> SynthesisPolicy | None:
             cast(Path, args.policy), location="/policy", maximum=POLICY_MAX_BYTES
         )
         delivered = document.get("schema")
-        stated = delivered == POLICY_SCHEMA_V4 and statistics_input.READS_VERSION_2
+        stated = delivered == POLICY_SCHEMA_V4
         schema = (
             cast(str, delivered)
             if stated or delivered in (COST_POLICY_SCHEMA, BLANKS_POLICY_SCHEMA)

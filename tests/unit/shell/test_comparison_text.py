@@ -9,7 +9,6 @@ from typing import get_args
 import pytest
 from _comparison_inputs import Document, make_ledger, paired_input, result, run, write
 
-from eosa.cli import statistics_input
 from eosa.cli.main import main
 from eosa.cli.statistics_comparison_text import (
     EXTERNAL_SENTENCE,
@@ -29,11 +28,6 @@ LINES = [
     "Question: is the new version worse by more than the margin? Margin: 7.5 percentage points. "
     "Planned cases: 30. Rule: single cases (30). A missing outcome counts against the new version.",
 ]
-
-
-@pytest.fixture(autouse=True)
-def version_2(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(statistics_input, "READS_VERSION_2", True)
 
 
 def _policy(folder: Path, **more: object) -> Path:

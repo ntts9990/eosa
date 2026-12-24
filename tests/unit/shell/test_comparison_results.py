@@ -16,7 +16,6 @@ from _comparison_inputs import (
     paired_input,
     refusal,
     result,
-    run,
     write,
 )
 from _repo_paths import repo_root
@@ -290,13 +289,3 @@ def test_a_refused_input_says_what_to_write(tmp_path: Path) -> None:
     validator: Any = packaged_validator("evidence_error.v4")
     for payload in (error, form):
         validator.validate(payload)
-
-
-def test_the_commands_do_not_read_version_2_yet(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.undo()
-    source = write(tmp_path / "input.json", paired_input(MIXED))
-    code, output, errors = run("bounds", "--input", source, "--json")
-    assert (code, output) == (2, "")
-    assert json.loads(errors)["reason"] == "SCHEMA_VALIDATION_FAILED"

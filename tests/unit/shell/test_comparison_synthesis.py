@@ -17,17 +17,26 @@ from _comparison_inputs import (
 )
 from _statistics_snapshot import record
 
-from eosa.cli import statistics_input
+from eosa.cli.main import main
 from eosa.instrument.evidence import harm_margin
+from eosa.instrument.evidence.document_versions import PAIRED_INPUT_V2
+from eosa.instrument.evidence.harm_margin import POLICY_SCHEMA_V4
+from eosa.instrument.evidence.paired_outcomes import (
+    BOUNDS_RESULT,
+    GROUPED_REPORT,
+    JUDGE_RESULT,
+    PAIRED_REPORT,
+)
+from eosa.instrument.evidence.statistics_blanks import STATED_SCHEMAS
+from eosa.instrument.evidence.statistics_synthesis import (
+    RULE_BY_STATED_SCHEMA,
+    STATED_LEDGER_SCHEMA,
+    STATED_SYNTHESIS_SCHEMA,
+)
 
 SAMPLES = Path(__file__).parents[3] / "fixtures/conformance/comparison-question-v1/samples.json"
 DOCUMENT = cast(dict[str, list[dict[str, Any]]], json.loads(SAMPLES.read_text(encoding="utf-8")))
 HARMS, POLICIES = DOCUMENT["harm_samples"], DOCUMENT["policies"]
-
-
-@pytest.fixture(autouse=True)
-def version_2(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(statistics_input, "READS_VERSION_2", True)
 
 
 def _policy(margin: str | None = "0.1", missing: str = "count_against_candidate",
@@ -260,3 +269,24 @@ def test_the_old_rule_does_not_use_the_new_function(
     steps = record(scenario, tmp_path / "old")
     assert any('"statistics_synthesis.v' in step["stdout"] for step in steps)
     assert not any("INTERNAL_ERROR" in step["stdout"] + step["stderr"] for step in steps)
+
+
+def test_capabilities_name_each_new_document(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["capabilities", "--json", "--schema-version", "v2"]) == 0
+    rows = json.loads(capsys.readouterr().out)["commands"]
+    listed = {
+        (row["command"], name)
+        for row in rows for profile in row["profiles"]
+        for name in (*profile["input_schemas"], *profile["output_schemas"])
+    }
+    made = {
+        "statistics-paired": [PAIRED_INPUT_V2, PAIRED_REPORT, GROUPED_REPORT],
+        "statistics-bounds": [PAIRED_INPUT_V2, BOUNDS_RESULT],
+        "statistics-rare": [PAIRED_INPUT_V2, *STATED_SCHEMAS],
+        "statistics-judge": [PAIRED_INPUT_V2, JUDGE_RESULT],
+        "statistics-ledger": [
+            *RULE_BY_STATED_SCHEMA, STATED_LEDGER_SCHEMA, POLICY_SCHEMA_V4, STATED_SYNTHESIS_SCHEMA,
+        ],
+        "render-report": [STATED_LEDGER_SCHEMA, STATED_SYNTHESIS_SCHEMA],
+    }
+    assert {(command, name) for command, names in made.items() for name in names} <= listed

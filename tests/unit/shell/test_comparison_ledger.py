@@ -17,12 +17,10 @@ from _comparison_inputs import (
     paired_input,
     refusal,
     result,
-    run,
     write,
 )
 from eosa_core.canonical import content_digest
 
-from eosa.cli import statistics_input
 from eosa.instrument.evidence.statistics_selection import parse_declaration
 from eosa.instrument.evidence.statistics_synthesis import StatisticsLedgerError, check_ledger
 
@@ -32,11 +30,6 @@ MIXED = [
 ]
 SIZES = [3, 3, 2]
 FORMS = pytest.mark.parametrize("sizes", [None, SIZES], ids=["cases", "groups"])
-
-
-@pytest.fixture(autouse=True)
-def version_2(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(statistics_input, "READS_VERSION_2", True)
 
 
 def _read(path: Path) -> Document:
@@ -172,18 +165,6 @@ def test_a_test_in_which_each_candidate_stopped_has_an_entry(tmp_path: Path) -> 
     assert _code(ledger) is None
     goals: list[Document] = ledger["selection"]["goals"]
     assert [row["codes"] for goal in goals for row in goal["refused"]] == [["INSUFFICIENT_PAIRS"]]
-
-
-def test_the_command_does_not_read_these_results_yet(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    document = paired_input(MIXED)
-    results = make_results(tmp_path, document)
-    declared = write(tmp_path / "declaration.json", declaration(document))
-    monkeypatch.undo()
-    code, output, errors = run("ledger", *ledger_arguments(declared, results), "--json")
-    assert (code, output) == (2, "")
-    assert json.loads(errors)["reason"] == "UNSUPPORTED_RESULT_SCHEMA"
 
 
 def test_only_the_outcomes_show_groups_that_were_mixed(tmp_path: Path) -> None:

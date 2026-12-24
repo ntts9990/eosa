@@ -66,6 +66,8 @@ from eosa.instrument.evidence.deepeval_compat import SOURCE_FORMAT as DEEPEVAL_S
 from eosa.instrument.evidence.deepeval_compat import (
     TRACE_SCHEMA as DEEPEVAL_AUTO_TRACE_SCHEMA,
 )
+from eosa.instrument.evidence.document_versions import PAIRED_INPUT_V2
+from eosa.instrument.evidence.harm_margin import POLICY_SCHEMA_V4
 from eosa.instrument.evidence.langfuse_compat import (
     ACCOUNTING_SCHEMA as LANGFUSE_ACCOUNTING_SCHEMA,
 )
@@ -73,6 +75,12 @@ from eosa.instrument.evidence.langfuse_compat import AUTO_PROFILE as LANGFUSE_AU
 from eosa.instrument.evidence.langfuse_compat import ROW_INDEX_SCHEMA as LANGFUSE_ROW_SCHEMA
 from eosa.instrument.evidence.langfuse_compat import (
     SCORE_SOURCE_SCHEMA as LANGFUSE_SCORE_SOURCE_SCHEMA,
+)
+from eosa.instrument.evidence.paired_outcomes import (
+    BOUNDS_RESULT,
+    GROUPED_REPORT,
+    JUDGE_RESULT,
+    PAIRED_REPORT,
 )
 from eosa.instrument.evidence.promptfoo_compat import (
     ACCOUNTING_SCHEMA as PROMPTFOO_AUTO_ACCOUNTING_SCHEMA,
@@ -83,9 +91,13 @@ from eosa.instrument.evidence.promptfoo_compat import (
 from eosa.instrument.evidence.promptfoo_compat import (
     ROW_INDEX_SCHEMA as PROMPTFOO_AUTO_ROW_INDEX_SCHEMA,
 )
+from eosa.instrument.evidence.statistics_blanks import STATED_SCHEMAS as RARE_RESULTS
 from eosa.instrument.evidence.statistics_synthesis import (
     BLANKS_LEDGER_SCHEMA,
     OUTCOME_LEDGER_SCHEMAS,
+    RULE_BY_STATED_SCHEMA,
+    STATED_LEDGER_SCHEMA,
+    STATED_SYNTHESIS_SCHEMA,
 )
 from eosa.instrument.ingest.codecs.promptfoo import SUPPORTED_VERSIONS as PROMPTFOO_VERSIONS
 
@@ -734,6 +746,42 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 ("paired_binary_cluster_policy.v1",),
                 v2_only=True,
             ),
+            profile(
+                "common-input-v2",
+                ("input", "policy"),
+                (
+                    PAIRED_INPUT_V2,
+                    "goppi_eosa.paired_binary_common_policy.v1",
+                ),
+                (PAIRED_REPORT,),
+                v2_only=True,
+            ),
+            profile(
+                "common-input-v2-clustered",
+                ("input", "groups", "policy"),
+                (
+                    PAIRED_INPUT_V2,
+                    "statistics_case_groups.v1",
+                    "paired_binary_cluster_policy.v1",
+                ),
+                (GROUPED_REPORT,),
+                v2_only=True,
+            ),
+            profile(
+                "policy-generate-for-input-v2",
+                ("make_policy", "input", "seed_hex|seed_from_declaration"),
+                (
+                    PAIRED_INPUT_V2,
+                    "statistics_case_groups.v1",
+                    "statistics_selection_input.v1",
+                    "statistics_selection_input.v2",
+                ),
+                (
+                    "goppi_eosa.paired_binary_common_policy.v1",
+                    "paired_binary_cluster_policy.v1",
+                ),
+                v2_only=True,
+            ),
         ),
         _standalone(statistics_paired.main),
     ),
@@ -753,6 +801,13 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 ("exchange", "stage", "split", "goppi_executable"),
                 (),
                 ("paired_missingness_bounds.v1",),
+            ),
+            profile(
+                "common-input-v2",
+                ("input",),
+                (PAIRED_INPUT_V2,),
+                (BOUNDS_RESULT,),
+                v2_only=True,
             ),
         ),
         _standalone(statistics_bounds.main),
@@ -804,6 +859,18 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 (statistics_rare.SPLIT_RESULT_SCHEMA, statistics_rare.SPLIT_GROUPED_RESULT_SCHEMA),
                 v2_only=True,
             ),
+            profile(
+                "common-input-v2",
+                ("input", "policy"),
+                (
+                    PAIRED_INPUT_V2,
+                    "statistics_case_groups.v1",
+                    "rare_violation_policy.v1",
+                    "rare_violation_policy.v2",
+                ),
+                RARE_RESULTS,
+                v2_only=True,
+            ),
         ),
         _standalone(statistics_rare.main),
     ),
@@ -827,6 +894,17 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 ("exchange", "stage", "split", "groups", "policy"),
                 ("statistics_case_groups.v1", "judge_validity_policy.v1"),
                 ("judge_validity_known_label.v1",),
+                v2_only=True,
+            ),
+            profile(
+                "common-input-v2",
+                ("input", "groups", "policy"),
+                (
+                    PAIRED_INPUT_V2,
+                    "statistics_case_groups.v1",
+                    "judge_validity_policy.v1",
+                ),
+                (JUDGE_RESULT,),
                 v2_only=True,
             ),
         ),
@@ -1043,6 +1121,27 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 statistics_report.SYNTHESIS_SCHEMAS,
                 v2_only=True,
             ),
+            profile(
+                "assemble-from-input-v2",
+                ("declaration", "result"),
+                (
+                    "statistics_selection_input.v1",
+                    "statistics_selection_input.v2",
+                    *RULE_BY_STATED_SCHEMA,
+                ),
+                (STATED_LEDGER_SCHEMA,),
+                v2_only=True,
+            ),
+            profile(
+                "synthesis-of-the-comparison-question",
+                ("ledger",),
+                (
+                    STATED_LEDGER_SCHEMA,
+                    POLICY_SCHEMA_V4,
+                ),
+                (STATED_SYNTHESIS_SCHEMA,),
+                v2_only=True,
+            ),
         ),
         _standalone(statistics_ledger.main),
     ),
@@ -1072,6 +1171,19 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                  "statistics_ledger.v5", "statistics_ledger.v6", BLANKS_LEDGER_SCHEMA,
                  "paired_binary_evidence.v1"),
                 (),
+            ),
+            profile(
+                "statistics-report-of-the-comparison-question",
+                ("selection", "synthesis", "ledger", "format"),
+                (
+                    "statistics_selection.v1",
+                    "statistics_selection.v2",
+                    STATED_SYNTHESIS_SCHEMA,
+                    STATED_LEDGER_SCHEMA,
+                    "paired_binary_evidence.v1",
+                ),
+                (),
+                v2_only=True,
             ),
         ),
         _standalone(statistics_report.main),
