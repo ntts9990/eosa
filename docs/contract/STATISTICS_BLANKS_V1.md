@@ -131,7 +131,23 @@ Synthesis: reject. At least one registered criterion is not met. Failed: violati
   Observed failures 1, blanks 2. The policy counts blanks as failures: 3 against the limit of 1.
 ```
 
-If an endpoint failure is counted, or stays a blank because the counted value is 1, the line also says so.
+If the agent had a timeout or another endpoint failure, the line names each reason with its count, and it says how eosa counted it. This does not depend on the choice or on the limit. The names are the reasons of the paired input. A line without them means that no endpoint failure was recorded for the arms that the ledger counts.
+
+For example, the counted value is 1, the limit is 2, and three of five candidate outcomes are timeouts. With `person_decides`:
+
+```text
+Synthesis: needs_human_review. The evidence does not decide at least one registered criterion.
+  Observed failures 0, blanks 3 (agent_timeout 3). With the blanks counted, the limit is exceeded. The limit is 2. The policy leaves blanks to a person. agent_timeout is a blank here, because the counted value is 1.
+```
+
+With `count_as_failures`:
+
+```text
+Synthesis: reject. At least one registered criterion is not met. Failed: violation_rate (above the limit with the blanks counted as failures).
+  Observed failures 0, blanks 3 (agent_timeout 3). The policy counts blanks as failures: 3 against the limit of 2. agent_timeout is a blank here, because the counted value is 1.
+```
+
+If the counted value is 0, the same timeouts are observed failures: `Observed failures 3 (including agent_timeout 3), blanks 0.`
 If the violation result counts one stratum or the baseline, the line gives the numbers of the candidate and says that eosa does not compare them with the limit. For one stratum they are the numbers of that stratum.
 
 In the JSON, `policy.blanks` is the chosen value and `policy.file_sha256` is the hash of the policy file. `limit_counts` of the goal `violation_rate` has these fields:

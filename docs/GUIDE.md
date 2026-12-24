@@ -259,6 +259,8 @@ version `statistics_synthesis_policy.v3` (after eosa 0.0.6) has the field `blank
 - `person_decides`: only observed failures above the limit give `reject`. If the blanks
   would take the count above the limit, the output says so below the conclusion.
 
+If the agent had a timeout, the same line gives the number, for example `agent_timeout 3`.
+
 The choice is only for the limit. A blank still prevents a finding for the comparison of the
 two versions, with either value.
 

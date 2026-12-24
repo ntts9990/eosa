@@ -349,13 +349,69 @@ def test_an_endpoint_failure_stays_a_blank_if_the_policy_counts_the_value_one(ru
     ))
     policy = run.policy(0, "person_decides")
     texts = run.texts(ledger, policy)
-    assert "stays a blank here, because the counted value is 1" in texts.pop("human")
+    assert "agent_timeout is a blank here, because the counted value is 1." in texts.pop("human")
     candidate = run.synthesis(ledger, policy)["goals"][0]["limit_counts"]["candidate"]
     assert (candidate["observed_failures"], candidate["blanks"]) == (0, 1)
     assert candidate["blanks_by_reason"][0]["source_status"] == "endpoint_failure"
     for text in texts.values():
         assert "blanks 1 (agent_timeout 1" in text
         assert "does not read it as a good outcome" in text
+
+
+type Line = tuple[int, list[Cell], list[Cell], str, str]
+LINES: list[Line] = [
+    # value, candidate, baseline, the two numbers with their reasons, the end of the line
+    (1, ["agent_timeout"] * 3 + [0] * 2, [0] * 5,
+     "Observed failures 0, blanks 3 (agent_timeout 3).",
+     " agent_timeout is a blank here, because the counted value is 1."),
+    (0, ["agent_timeout"] * 3 + [1] * 2, [1] * 5,
+     "Observed failures 3 (including agent_timeout 3), blanks 0.",
+     " agent_timeout is an observed failure here. The numbers of unavailable outcomes include it."),
+    (1, ["agent_timeout", "agent_budget", "agent_timeout", "infra", 0], ["agent_answer", *[0] * 4],
+     "Observed failures 0, blanks 4 (agent_budget 1, agent_timeout 2, infra 1).",
+     " Baseline: agent_answer 1. agent_answer, agent_budget and agent_timeout are blanks here, "
+     "because the counted value is 1."),
+    (0, ["agent_timeout", "agent_budget", 0, "infra", 1], ["agent_timeout", *[1] * 4],
+     "Observed failures 3 (including agent_budget 1, agent_timeout 1), blanks 1.",
+     " Baseline: agent_timeout 1. agent_budget and agent_timeout are observed failures here. "
+     "The numbers of unavailable outcomes include them."),
+    (1, [1, "infra", 0, 0, 0], [0] * 5, "Observed failures 1, blanks 1.", ""),
+    (0, [0, "infra", 1, 1, 1], [1] * 5, "Observed failures 1, blanks 1.", ""),
+]
+
+
+@pytest.mark.parametrize("limit", (0, 4))
+@pytest.mark.parametrize("rule", RULES)
+@pytest.mark.parametrize("line", LINES)
+def test_the_line_below_the_conclusion_names_each_timeout(
+    run: Run, line: Line, rule: str, limit: int
+) -> None:
+    """The reasons are there with each choice, above the limit and within it."""
+    value, candidate, baseline, numbers, note = line
+    source = run.source(candidate, baseline)
+    ledger = run.ledger(5, run.rare(source, "--split-blanks", violation_value=value))
+    policy = run.policy(limit, rule)
+    counts = run.synthesis(ledger, policy)["goals"][0]["limit_counts"]
+    total = counts["candidate"]["observed_failures"] + counts["candidate"]["blanks"]
+    if rule == RULES[0]:
+        told = f" The policy counts blanks as failures: {total} against the limit of {limit}."
+    else:
+        blanks_decide = counts["candidate"]["observed_failures"] <= limit < total
+        told = f" {SENTENCE}" if blanks_decide else ""
+        told += f" The limit is {limit}. The policy leaves blanks to a person."
+    for view in (("--view", "summary"), ("--human",)):
+        assert main(["statistics-ledger", "--ledger", ledger, "--policy", policy, *view]) == 0
+        lines = run.bench.capsys.readouterr().out.splitlines()
+        at = next(i for i, line in enumerate(lines) if line.startswith("Synthesis: "))
+        assert lines[at + 1].strip() == numbers + told + note
+
+
+def test_the_report_names_each_timeout_below_the_conclusion(run: Run) -> None:
+    source = run.source(["agent_timeout", "agent_timeout", 0])
+    ledger = run.ledger(3, run.rare(source, "--split-blanks", violation_value=1))
+    for rule in RULES:
+        for text in run.texts(ledger, run.policy(1, rule)).values():
+            assert "Observed failures 0, blanks 2 (agent_timeout 2)." in text
 
 
 @pytest.mark.parametrize("changes", ({"arm": "baseline"}, {"independent_units": False}))

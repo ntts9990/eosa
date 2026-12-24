@@ -235,19 +235,43 @@ def _kept_as_blank(counts: Mapping[str, object]) -> int:
     return sum(cast(int, r["count"]) for r in rows if r["source_status"] == "endpoint_failure")
 
 
+def _endpoint_rows(counts: Mapping[str, object]) -> list[dict[str, object]]:
+    """List the endpoint failures of one arm, counted as failures or kept as blanks."""
+    return [
+        *_rows(counts["endpoint_failures_by_reason"]),
+        *(r for r in _rows(counts["blanks_by_reason"]) if r["source_status"] == "endpoint_failure"),
+    ]
+
+
+def _arm_numbers(counts: Mapping[str, object]) -> str:
+    """Give the two numbers of an arm, and each reason beside the number that includes it."""
+    failed = _reasons(counts["endpoint_failures_by_reason"])
+    kept = _reasons(counts["blanks_by_reason"]) if _kept_as_blank(counts) else ""
+    return (
+        f"Observed failures {counts['observed_failures']}"
+        + (f" (including {failed})" if failed else "")
+        + f", blanks {counts['blanks']}"
+        + (f" ({kept})" if kept else "")
+    )
+
+
 def _endpoint_note(values: Mapping[str, object]) -> str:
-    """Say how endpoint failures are counted here, because other lines count them otherwise."""
-    if any(_object(values[arm] or {}).get("endpoint_failures_counted") for arm in ARMS):
-        return (
-            " A timeout, a cost overrun, a build failure or no acceptable answer is an observed "
-            "failure here. The numbers of unavailable outcomes include it."
+    """Say how the endpoint failures that occurred are counted. Other lines count them otherwise."""
+    arms = {arm: _endpoint_rows(_object(values[arm])) for arm in ARMS if values[arm] is not None}
+    names = sorted({cast(str, row["reason"]) for rows in arms.values() for row in rows})
+    if not names:
+        return ""
+    baseline = f" Baseline: {_reasons(arms['baseline'])}." if arms.get("baseline") else ""
+    one = len(names) == 1
+    subject = names[0] if one else f"{', '.join(names[:-1])} and {names[-1]}"
+    if values["violation_value"] == 1:
+        counted = f"{'is a blank' if one else 'are blanks'} here, because the counted value is 1."
+    else:
+        counted = (
+            f"{'is an observed failure' if one else 'are observed failures'} here. "
+            f"The numbers of unavailable outcomes include {'it' if one else 'them'}."
         )
-    if values["candidate"] is not None and _kept_as_blank(_object(values["candidate"])):
-        return (
-            " A timeout, a cost overrun, a build failure or no acceptable answer stays a blank "
-            "here, because the counted value is 1."
-        )
-    return ""
+    return f"{baseline} {subject} {counted}"
 
 
 def _not_compared(view: Mapping[str, object]) -> str | None:
@@ -264,9 +288,9 @@ def _not_compared(view: Mapping[str, object]) -> str | None:
         if stratum and values["arm"] != "candidate":
             subject = "one stratum of the baseline"
         return (
-            f"Observed failures {arm['observed_failures']}, blanks {arm['blanks']} of the "
-            f"candidate{' in this stratum' if stratum else ''}. The violation result is for "
-            f"{subject}, so eosa does not compare them with the limit.{_endpoint_note(values)}"
+            f"{_arm_numbers(arm)} of the candidate{' in this stratum' if stratum else ''}. "
+            f"The violation result is for {subject}, so eosa does not compare them with "
+            f"the limit.{_endpoint_note(values)}"
         )
     return None
 
@@ -278,14 +302,12 @@ def _blank_statement(goal: Mapping[str, object], view: Mapping[str, object]) -> 
     row = _object(goal.get("limit_counts") or {})
     if row.get("blanks_rule") is None or row["candidate"] is None:
         return _not_compared(view)
-    text = _compared(row)
-    return text + _endpoint_note(row)
+    return _compared(row) + _endpoint_note(row)
 
 
 def _compared(row: Mapping[str, object]) -> str:
     arm, limit = _object(row["candidate"]), cast(int, row["limit"])
-    observed, blanks = cast(int, arm["observed_failures"]), arm["blanks"]
-    shown = f"Observed failures {observed}, blanks {blanks}."
+    observed, shown = cast(int, arm["observed_failures"]), f"{_arm_numbers(arm)}."
     if row["blanks_rule"] == COUNT_AS_FAILURES:
         return (
             f"{shown} The policy counts blanks as failures: {row['counted_against_limit']} "
