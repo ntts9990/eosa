@@ -14,10 +14,14 @@ what they establish, what they do not show, and what to check next.
 
 For people: [Install goppi](https://github.com/ntts9990/eosa/blob/main/README.md#install-goppi), or let your agent do the work. Send it the address of its guide and a request:
 
+</div>
+
 ```text
 https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md
 Install eosa and tell me what my result file shows.
 ```
+
+<div align="center">
 
 For agents: read [AGENT_USAGE.md](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md) first. It has the commands for each task and tells you how to read the result.
 
