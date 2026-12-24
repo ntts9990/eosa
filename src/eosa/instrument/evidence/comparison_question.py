@@ -1,41 +1,42 @@
 """Answer the locked question of a test with two versions.
 
-The rule is `docs/contract/COMPARISON_QUESTION_V1.md`. This module has all of it except the
-outcome table, which is in `outcome_classes`. The two calculation rules give each position
-against a threshold. If a case needs a different answer, change the contract and its samples
-first, and do not add an exception here.
+The rule is `docs/contract/COMPARISON_QUESTION_V1.md`. This module has its readings, result
+tables, notices and conclusions. `outcome_classes` has the outcome table, `comparison_lock` the
+locked values and the refusals, and `document_versions` the refusals of other versions. If a
+case needs a different answer, change the contract and its samples first, and do not add an
+exception here.
 """
 
 from __future__ import annotations
 
-import re
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
-from decimal import Decimal
-from typing import Final, Literal, NoReturn
+from typing import Final, Literal, get_args
 
-from eosa.instrument.evidence.outcome_classes import Arm, Question, SlotClass, slot_class
-from eosa.instrument.evidence.paired_case_decision import (
-    MAX_CASES,
-    MAX_ERROR,
-    PairedCaseCounts,
-    paired_case_table,
+from eosa.instrument.evidence.comparison_lock import (
+    ComparisonInputError,
+    LockedValues,
+    PlannedStage,
+    Rule,
+    Stage,
+    refuse,
 )
-from eosa.instrument.evidence.paired_decision import PairedUnit, decide_paired_difference
+from eosa.instrument.evidence.outcome_classes import Arm, Question, SlotClass, slot_class
 
 RULE: Final = "goppi_eosa.comparison_question.v1"
-MAX_MARGIN: Final = Decimal("0.2")
 NO_RECORD: Final = "no_record"
-_DECIMAL: Final = re.compile(r"(0|[1-9][0-9]*)(\.[0-9]{0,5}[1-9])?")
 
-type Stage = Literal["held_in", "held_out"]
-# `strict_blanks_for` is `strict` with each blank as in `blanks_for`. Only a notice uses it.
-type Reading = Literal["blanks_for", "blanks_against", "strict", "strict_blanks_for"]
+type StageStatus = Literal["evaluated", "closed", "not_run"]
+# The two last readings are only for notices.
+type Reading = Literal[
+    "blanks_for", "blanks_against", "strict", "strict_without_blanks", "recorded_without_blanks"
+]
 type Result = Literal["better", "worse", "unchanged", "not_worse", "inconclusive", "not_available"]
 type Reason = Literal[
     "independence_not_declared",
     "decline_confirmed",
+    "stage_not_evaluated",
     "missing_outcome_refused",
     "decline_with_blanks_counted",
     "decline_with_stopped_baseline_as_pass",
@@ -43,6 +44,9 @@ type Reason = Literal[
     "margin_not_met",
     "improvement_met",
     "stopped_baseline_without_mixed_order",
+    "held_in_screen_not_passed",
+    "minimum_pairs_not_met",
+    "last_stage_not_positive",
     "improvement_not_met",
 ]
 type Notice = Literal[
@@ -55,206 +59,48 @@ type Notice = Literal[
     "failure_without_reason",
     "order_not_kept",
 ]
-type LockNotice = Literal["not_worse_not_reachable"]
 type Source = Literal["goppi", "external", "eosa"]
-type EosaCheck = Literal["passed", "worsening_not_assessed", "failed"]
-type RefusalCode = Literal[
-    "OUTCOME_MEANING_REQUIRED",
-    "OUTCOME_MEANING_MISMATCH",
-    "COMPARISON_NEEDS_PASS_OUTCOMES",
-    "QUESTION_REQUIRED",
-    "HARM_MARGIN_WITH_QUESTION",
-    "MARGIN_TOO_LARGE",
-    "MARGIN_REQUIRED",
-    "MARGIN_NOT_ALLOWED",
-    "IMPROVEMENT_THRESHOLD_INVALID",
-    "ERROR_INVALID",
-    "MISSING_OUTCOMES_INVALID",
-    "TOO_MANY_CASES",
-    "DECLINE_NOT_REACHABLE",
-    "CONTROL_ARM_NOT_ALLOWED",
-    "OUTCOME_NOT_DECIDED",
-    "ONE_RUN_FOR_TWO_ARMS",
-    "DECIMAL_TEXT",
-]
-# The baseline outcome and the candidate outcome of one planned case that has a record.
-type Pair = tuple[str, str]
+type EosaCheck = Literal["passed", "failed"]
 
-
-class ComparisonInputError(ValueError):
-    """The input does not define one comparison. The contract has no code for this input."""
-
-
-class ComparisonRefusal(ComparisonInputError):
-    """The contract refuses this input before the calculation. It is not a result."""
-
-    def __init__(self, code: RefusalCode, message: str) -> None:
-        super().__init__(f"{code}: {message}")
-        self.code: RefusalCode = code
-
-
-def _refuse(code: RefusalCode, message: str) -> NoReturn:
-    raise ComparisonRefusal(code, message)
-
-
-def check_outcome_meaning(one_means: object, violation_value: object = None) -> None:
-    """Refuse a record or a policy that does not say what the recorded value 1 is."""
-    if one_means not in ("pass", "bad_event"):
-        _refuse("OUTCOME_MEANING_REQUIRED", "write `pass` or `bad_event` in `one_means`")
-    if violation_value is None:
-        return
-    if type(violation_value) is not int or violation_value not in (0, 1):
-        raise ComparisonInputError("the violation value is not 0 or 1")
-    if violation_value != (0 if one_means == "pass" else 1):
-        _refuse("OUTCOME_MEANING_MISMATCH", "`one_means` does not agree with `violation_value`")
-
-
-def _decimal(name: str, text: object) -> Decimal:
-    """Read a decimal value in its only form: the shortest text, without a sign."""
-    if not isinstance(text, str) or _DECIMAL.fullmatch(text) is None:
-        _refuse("DECIMAL_TEXT", f'write `{name}` as the shortest text: "0.1", not "0.10" or 0.1')
-    return Decimal(text)
-
-
-@dataclass(frozen=True, slots=True)
-class LockedValues:
-    """The values that are fixed before the first outcome is known.
-
-    `question` is for a plan with a question. `harm_margin` is for a policy of eosa, which has
-    no question. `unit_sizes` has the planned cases of each independent unit: 1 for a single
-    case. `stage` is for a test with two stages: each stage has its own object. The checks run
-    again each time that a reader makes an object, and the first code is reported.
-    """
-
-    one_means: str | None
-    question: str | None
-    unit_sizes: tuple[int, ...]
-    error_per_direction: str | None
-    missing_outcomes: str | None
-    independence_declared: bool | None
-    improvement_threshold: str | None = None
-    margin: str | None = None
-    harm_margin: str | None = None
-    violation_value: int | None = None
-    control_arm: bool = False
-    stage: Stage | None = None
-
-    def __post_init__(self) -> None:
-        check_outcome_meaning(self.one_means, self.violation_value)
-        if self.one_means == "bad_event":
-            _refuse(
-                "COMPARISON_NEEDS_PASS_OUTCOMES",
-                "1 is a bad event, so a larger value is worse. Use a limit on the number of bad "
-                "events: `violation_rate.max_violations`",
-            )
-        self._check_question()
-        self._check_values()
-        self._check_units()
-        if self.control_arm and self.question == "non_regression":
-            _refuse("CONTROL_ARM_NOT_ALLOWED", "`non_regression` compares two arms only")
-
-    def _check_question(self) -> None:
-        if self.harm_margin is not None:
-            if self.question is not None:
-                _refuse("HARM_MARGIN_WITH_QUESTION", "use a question or a harm margin, not the two")
-            if self.margin is not None or self.improvement_threshold is not None:
-                raise ComparisonInputError("a harm margin has no other margin and no threshold")
-        elif self.question not in ("improvement", "non_regression"):
-            _refuse("QUESTION_REQUIRED", "write `improvement` or `non_regression`")
-
-    def _check_values(self) -> None:
-        for name, text in (("margin", self.margin), ("harm_margin", self.harm_margin)):
-            if text is not None and _decimal(name, text) > MAX_MARGIN:
-                _refuse("MARGIN_TOO_LARGE", f"`{name}` is above {MAX_MARGIN}")
-        if self.question == "non_regression" and self.margin is None:
-            _refuse("MARGIN_REQUIRED", "`non_regression` needs a margin")
-        if self.question == "improvement" and self.margin is not None:
-            _refuse("MARGIN_NOT_ALLOWED", "`improvement` has no margin")
-        if self.d is None or _decimal("improvement_threshold", self.d) >= 1:
-            _refuse("IMPROVEMENT_THRESHOLD_INVALID", "write a threshold from 0 to below 1")
-        error = self.error_per_direction
-        if error is None or not 0 < _decimal("error_per_direction", error) <= MAX_ERROR:
-            _refuse("ERROR_INVALID", f"write an error above 0 and at most {MAX_ERROR}")
-        if self.missing_outcomes not in ("count_against_candidate", "refuse"):
-            _refuse("MISSING_OUTCOMES_INVALID", "write `count_against_candidate` or `refuse`")
-
-    def _check_units(self) -> None:
-        if not self.unit_sizes or any(
-            type(size) is not int or size < 1 for size in self.unit_sizes
-        ):
-            raise ComparisonInputError("there is no planned case, or a group has no planned case")
-        if self.single_cases and self.planned_cases > MAX_CASES:
-            _refuse(
-                "TOO_MANY_CASES",
-                f"more than {MAX_CASES} single independent units. Use the rule for groups",
-            )
-        # The stage `held_out` gives the answer, so only it must be able to give `worse`.
-        if (
-            self.question == "non_regression"
-            and self.stage != "held_in"
-            and not self.decline_reachable()
-        ):
-            _refuse("DECLINE_NOT_REACHABLE", "no result of the planned cases can be `worse`")
-
-    @property
-    def single_cases(self) -> bool:
-        return max(self.unit_sizes) == 1
-
-    @property
-    def planned_cases(self) -> int:
-        return sum(self.unit_sizes)
-
-    @property
-    def d(self) -> str | None:
-        """The threshold of "worse". A harm margin is `d` and also `m`."""
-        return self.improvement_threshold if self.harm_margin is None else self.harm_margin
-
-    @property
-    def m(self) -> str | None:
-        """The loss that the author accepts. The question `improvement` has none."""
-        return self.margin if self.harm_margin is None else self.harm_margin
-
-    @property
-    def table(self) -> Question:
-        """The result table, and the columns of the outcome table."""
-        return "improvement" if self.question == "improvement" else "non_regression"
-
-    def decline_reachable(self) -> bool:
-        """Tell if the planned units can give `worse` when each case gets worse."""
-        return _is_above(self, self.unit_sizes, _known(self.d))
-
-    def notices(self) -> tuple[LockNotice, ...]:
-        """Give the notices for the author at the lock.
-
-        The planned units possibly cannot give `not_worse`, also when no case changes.
-        """
-        if self.question != "non_regression" or self.stage == "held_in":
-            return ()
-        same = [0] * len(self.unit_sizes)
-        return () if _is_above(self, same, _minus(self.m)) else ("not_worse_not_reachable",)
-
-
-# The class, the arm, and the value in each reading, in the order of `_READING_NAMES`.
-# True is a pass.
-_READING_NAMES: Final[tuple[Reading, ...]] = (
-    "blanks_for",
-    "blanks_against",
-    "strict",
-    "strict_blanks_for",
+# The class, the arm, and the value in each reading, in the order of `Reading`.
+# "joint" is a pass if the candidate slot of the case is a blank, and a fail if it is not.
+type _Value = Literal["pass", "fail", "joint"]
+_READING_NAMES: Final[tuple[Reading, ...]] = get_args(Reading.__value__)
+_READING_ROWS: Final[
+    tuple[tuple[SlotClass, Arm, tuple[_Value, _Value, _Value, _Value, _Value]], ...]
+] = (
+    ("pass", "baseline", ("pass", "pass", "pass", "pass", "pass")),
+    ("pass", "candidate", ("pass", "pass", "pass", "pass", "pass")),
+    ("fail", "baseline", ("fail", "fail", "fail", "fail", "fail")),
+    ("fail", "candidate", ("fail", "fail", "fail", "fail", "fail")),
+    ("stopped", "baseline", ("fail", "fail", "pass", "pass", "joint")),
+    ("blank", "candidate", ("pass", "fail", "fail", "pass", "pass")),
+    ("blank", "baseline", ("fail", "pass", "pass", "joint", "joint")),
 )
-_READING_ROWS: Final[tuple[tuple[SlotClass, Arm, tuple[bool, bool, bool, bool]], ...]] = (
-    ("pass", "baseline", (True, True, True, True)),
-    ("pass", "candidate", (True, True, True, True)),
-    ("fail", "baseline", (False, False, False, False)),
-    ("fail", "candidate", (False, False, False, False)),
-    ("stopped", "baseline", (False, False, True, True)),
-    ("blank", "candidate", (True, False, False, True)),
-    ("blank", "baseline", (False, True, True, False)),
-)
-_READINGS: Final[dict[tuple[SlotClass, Arm], dict[Reading, bool]]] = {
+_READINGS: Final[dict[tuple[SlotClass, Arm], dict[Reading, _Value]]] = {
     (kind, arm): dict(zip(_READING_NAMES, values, strict=True))
     for kind, arm, values in _READING_ROWS
 }
+
+
+@dataclass(frozen=True, slots=True)
+class SlotRecord:
+    """One recorded outcome of one arm of one case. `run` is null if it is not known."""
+
+    case: str
+    arm: Arm
+    outcome: str
+    repeat: int = 0
+    run: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class StageRecord:
+    """The record of one planned stage. `screen_passed` is what the producer recorded."""
+
+    slots: tuple[SlotRecord, ...] = ()
+    status: StageStatus = "evaluated"
+    screen_passed: bool | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -274,269 +120,377 @@ class ArmSlots:
 
 
 @dataclass(frozen=True, slots=True)
+class StageCounts:
+    """What the output shows for one evaluated stage. Only repeat 0 has an effect on it."""
+
+    stage: Stage | None
+    rule: Rule
+    units: int
+    planned_cases: int
+    readings: dict[Reading, ReadingCounts]
+    baseline: ArmSlots
+    candidate: ArmSlots
+    other_repeats: int
+
+
+@dataclass(frozen=True, slots=True)
 class Answer:
     """The answer to the locked question. It approves no change.
 
-    `locked` has the question, the thresholds, the planned units, and the stage.
+    `stage` is the stage that decided the result, or null for a test with one stage.
     """
 
     locked: LockedValues
     result: Result
     reason: Reason
+    stage: Stage | None
     notices: tuple[Notice, ...]
-    readings: dict[Reading, ReadingCounts]
-    baseline: ArmSlots
-    candidate: ArmSlots
+    evaluated: tuple[StageCounts, ...]
 
-
-def _known(text: str | None) -> str:
-    if text is None:
-        raise ComparisonInputError("this question has no such value")
-    return text
-
-
-def _minus(text: str | None) -> str:
-    return "0" if _known(text) == "0" else f"-{text}"
-
-
-def _no_single_case_limit(events: int, trials: int, *, confidence: float) -> float:
-    raise ComparisonInputError(f"groups need no binomial limit: {events}, {trials}, {confidence}")
-
-
-def _is_above(locked: LockedValues, changes: Sequence[int], threshold: str) -> bool:
-    """Tell if the calculation rule puts the net changes of the units above the threshold.
-
-    The planned units choose the rule. A net change is improved minus worsened cases.
-    """
-    if locked.single_cases:
-        improved = sum(change > 0 for change in changes)
-        worsened = sum(change < 0 for change in changes)
-        table = paired_case_table(
-            len(changes),
-            threshold=threshold,
-            error_per_direction=_known(locked.error_per_direction),
-        )
-        return table.state(PairedCaseCounts(len(changes), improved, worsened)) == "above"
-    decision = decide_paired_difference(
-        [
-            PairedUnit(size, change, change)
-            for size, change in zip(locked.unit_sizes, changes, strict=True)
-        ],
-        independence_declared=True,
-        threshold=float(threshold),
-        error_per_direction=float(_known(locked.error_per_direction)),
-        exact_upper=_no_single_case_limit,
-    )
-    return decision.state == "at_or_above"
+    @property
+    def counts(self) -> StageCounts | None:
+        """The counts of the stage of the result, or null if it was not evaluated."""
+        return next((counts for counts in self.evaluated if counts.stage == self.stage), None)
 
 
 @dataclass(frozen=True, slots=True)
-class _Values:
-    """One reading: the values of the two slots of each planned case of each unit."""
+class _Evidence:
+    """One stage: the baseline and the candidate outcome of each planned case of each unit."""
 
     locked: LockedValues
-    units: tuple[tuple[tuple[bool, bool], ...], ...]
+    plan: PlannedStage
+    record: StageRecord
+    units: tuple[tuple[tuple[str, str], ...], ...]
 
-    def counts(self) -> ReadingCounts:
-        cases = [case for unit in self.units for case in unit]
-        return ReadingCounts(cases.count((False, True)), cases.count((True, False)))
-
-    def _changes(self) -> list[int]:
-        return [sum(after - before for before, after in unit) for unit in self.units]
-
-    def exceeds(self, threshold: str) -> bool:
-        """Ask if the candidate is better than the baseline by more than the threshold."""
-        return _is_above(self.locked, self._changes(), threshold)
-
-    def declines(self) -> bool:
-        """Ask the same at `d` with the two arms exchanged."""
-        return _is_above(
-            self.locked, [-change for change in self._changes()], _known(self.locked.d)
-        )
-
-
-@dataclass(frozen=True, slots=True)
-class _Slots:
-    """The recorded outcome of each planned slot. A case with no record has two blanks."""
-
-    locked: LockedValues
-    units: tuple[tuple[Pair, ...], ...]
-
-    def class_of(self, outcome: str, arm: Arm) -> SlotClass:
+    def _class_of(self, outcome: str, arm: Arm) -> SlotClass:
         return slot_class(outcome, self.locked.table, arm)
 
-    def of(self, arm: Arm) -> list[str]:
+    def _change(self, old: str, new: str, reading: Reading) -> int:
+        """1 for an improved case, -1 for a worsened case, 0 for each other case."""
+        candidate = self._class_of(new, "candidate")
+        before = _READINGS[self._class_of(old, "baseline"), "baseline"][reading]
+        after = _READINGS[candidate, "candidate"][reading]
+        passed = candidate == "blank" if before == "joint" else before == "pass"
+        return (after == "pass") - passed
+
+    def _changes(self, reading: Reading) -> list[list[int]]:
+        return [[self._change(old, new, reading) for old, new in unit] for unit in self.units]
+
+    def counts(self, reading: Reading) -> ReadingCounts:
+        changes = [change for unit in self._changes(reading) for change in unit]
+        return ReadingCounts(changes.count(1), changes.count(-1))
+
+    def exceeds(self, reading: Reading, threshold: str) -> bool:
+        """Ask if the candidate is better than the baseline by more than the threshold."""
+        changes = [sum(unit) for unit in self._changes(reading)]
+        return self.locked.is_above(self.plan, changes, threshold)
+
+    def declines(self, reading: Reading) -> bool:
+        """Ask the same at `d` with the two arms exchanged."""
+        changes = [-sum(unit) for unit in self._changes(reading)]
+        return self.locked.is_above(self.plan, changes, self.locked.d)
+
+    def outcomes(self, arm: Arm) -> list[str]:
         place = 0 if arm == "baseline" else 1
         return [pair[place] for unit in self.units for pair in unit]
 
-    def read(self, reading: Reading) -> _Values:
-        def value(outcome: str, arm: Arm) -> bool:
-            return _READINGS[self.class_of(outcome, arm), arm][reading]
+    def without_answer(self, arm: Arm) -> ArmSlots:
+        found = Counter(self.outcomes(arm))
+        blanks = {
+            outcome: count
+            for outcome, count in sorted(found.items())
+            if self._class_of(outcome, arm) == "blank"
+        }
+        stopped = {
+            outcome: count
+            for outcome, count in sorted(found.items())
+            if outcome not in ("pass", "fail", *blanks)
+        }
+        return ArmSlots(stopped, blanks)
 
-        return _Values(
-            self.locked,
-            tuple(
-                tuple((value(old, "baseline"), value(new, "candidate")) for old, new in unit)
-                for unit in self.units
-            ),
+    def has_blank(self) -> bool:
+        return bool(
+            self.without_answer("baseline").blanks or self.without_answer("candidate").blanks
         )
 
-    def without_answer(self, arm: Arm) -> ArmSlots:
-        stopped: Counter[str] = Counter()
-        blanks: Counter[str] = Counter()
-        for outcome in self.of(arm):
-            if self.class_of(outcome, arm) == "blank":
-                blanks[outcome] += 1
-            elif outcome not in ("pass", "fail"):
-                stopped[outcome] += 1
-        return ArmSlots(dict(sorted(stopped.items())), dict(sorted(blanks.items())))
+    def complete_pairs(self) -> int:
+        """The planned cases without a blank."""
+        return sum(
+            "blank" not in (self._class_of(old, "baseline"), self._class_of(new, "candidate"))
+            for unit in self.units
+            for old, new in unit
+        )
+
+    def with_failed_candidate(self) -> _Evidence:
+        units = tuple(tuple((old, "fail") for old, _ in unit) for unit in self.units)
+        return replace(self, units=units)
+
+    def shown(self) -> StageCounts:
+        return StageCounts(
+            self.plan.name,
+            self.plan.rule,
+            len(self.units),
+            len(self.plan.cases),
+            {reading: self.counts(reading) for reading in _READING_NAMES},
+            self.without_answer("baseline"),
+            self.without_answer("candidate"),
+            sum(slot.repeat > 0 for slot in self.record.slots),
+        )
 
 
-def _planned_slots(locked: LockedValues, recorded: Sequence[Sequence[Pair]]) -> _Slots:
-    if len(recorded) != len(locked.unit_sizes):
-        raise ComparisonInputError("the outcomes do not describe the planned units")
-    units: list[tuple[Pair, ...]] = []
-    for size, pairs in zip(locked.unit_sizes, recorded, strict=True):
-        if len(pairs) > size:
-            raise ComparisonInputError("there are more outcomes than planned cases")
-        units.append((*pairs, *[(NO_RECORD, NO_RECORD)] * (size - len(pairs))))
-    slots = _Slots(locked, tuple(units))
-    arms: tuple[Arm, Arm] = ("baseline", "candidate")
-    for arm in arms:
-        for outcome in slots.of(arm):
-            if type(outcome) is not str:
-                raise ComparisonInputError("an outcome is not text")
-            if slots.class_of(outcome, arm) == "refused":
-                _refuse("OUTCOME_NOT_DECIDED", f"the contract has no class for `{outcome}`")
-    return slots
+def _check_shape(locked: LockedValues, recorded: Sequence[StageRecord]) -> None:
+    """Refuse a record that is not a record of these stages. The contract has no code for it."""
+    if len(recorded) != len(locked.stages):
+        raise ComparisonInputError("the record does not have the planned stages")
+    for record in recorded:
+        if record.status not in ("evaluated", "closed", "not_run"):
+            raise ComparisonInputError("the state of a stage is unknown")
+        if record.status != "evaluated" and record.slots:
+            raise ComparisonInputError("a stage that was not evaluated has outcomes")
+        for slot in record.slots:
+            if (
+                slot.arm not in ("baseline", "candidate")
+                or type(slot.outcome) is not str
+                or type(slot.repeat) is not int
+                or slot.repeat < 0
+            ):
+                raise ComparisonInputError("a recorded slot has no arm, outcome or repeat")
 
 
-type _Line = tuple[Result, Reason]
+def _check_record(locked: LockedValues, recorded: Sequence[StageRecord]) -> None:
+    """Refuse a record that does not agree with the plan, in the order of the contract."""
+    stages = list(zip(locked.stages, recorded, strict=True))
+    for plan, record in stages:
+        planned = {case for case, _ in plan.cases}
+        for slot in record.slots:
+            if slot.case not in planned:
+                refuse("CASE_NOT_PLANNED", f"the plan does not have the case `{slot.case}`")
+    for _, record in stages:
+        keys = Counter((slot.case, slot.arm, slot.repeat) for slot in record.slots)
+        for (case, arm, repeat), count in keys.items():
+            if count > 1:
+                refuse(
+                    "SLOT_RECORDED_TWICE",
+                    f"the {arm} of the case `{case}` has two outcomes for the repeat {repeat}",
+                )
+    locked.check_groups()
+    for _, record in stages:
+        old, new = (
+            {(slot.case, slot.run) for slot in record.slots if slot.run and slot.arm == arm}
+            for arm in ("baseline", "candidate")
+        )
+        for case, run in sorted(old & new):
+            refuse("ONE_RUN_FOR_TWO_ARMS", f"the two slots of the case `{case}` name `{run}`")
 
 
-def _lines_4_to_7(against: _Values, strict: _Values) -> _Line:
-    """The end of the table for `non_regression`. Three notices ask it with other readings."""
-    if against.declines():
-        return "inconclusive", "decline_with_blanks_counted"
-    if strict.declines():
-        return "inconclusive", "decline_with_stopped_baseline_as_pass"
-    if strict.exceeds(_minus(against.locked.m)):
-        return "not_worse", "margin_met"
-    return "inconclusive", "margin_not_met"
-
-
-def _improvement_lines(against: _Values, strict: _Values, order_kept: bool) -> _Line:
-    """The end of the table for `improvement`, from line 4."""
-    d = _known(against.locked.d)
-    if strict.exceeds(d):
-        return "better", "improvement_met"
-    if against.exceeds(d):
-        if order_kept:
-            return "better", "improvement_met"
-        return "not_available", "stopped_baseline_without_mixed_order"
-    if against.declines():
-        return "unchanged", "decline_with_blanks_counted"
-    return "unchanged", "improvement_not_met"
-
-
-def _blocked(slots: _Slots, against: _Values) -> Notice | None:
-    """Tell what prevents `not_worse`: the first replacement that gives it."""
-    helped, filled = slots.read("blanks_for"), slots.read("strict_blanks_for")
-    replaced: tuple[tuple[Notice, _Values, _Values], ...] = (
-        ("blocked_by_stopped_baseline", against, against),
-        ("blocked_by_blanks", helped, filled),
-        ("blocked_by_stopped_baseline_and_blanks", helped, helped),
+def _evidence(locked: LockedValues, plan: PlannedStage, record: StageRecord) -> _Evidence:
+    """Give each planned case its two outcomes of repeat 0. A slot with no record is a blank."""
+    known = {(slot.case, slot.arm): slot.outcome for slot in record.slots if slot.repeat == 0}
+    units = tuple(
+        tuple(
+            (known.get((case, "baseline"), NO_RECORD), known.get((case, "candidate"), NO_RECORD))
+            for case in unit
+        )
+        for unit in plan.units
     )
-    for notice, new_against, new_strict in replaced:
-        if _lines_4_to_7(new_against, new_strict)[0] == "not_worse":
-            return notice
+    return _Evidence(locked, plan, record, units)
+
+
+type _Line = tuple[Result, Reason, Stage | None]
+
+
+@dataclass(frozen=True, slots=True)
+class _Test:
+    """The stages of one test. The tables read outcomes only from the evaluated stages."""
+
+    locked: LockedValues
+    stages: tuple[_Evidence, ...]
+    order_kept: bool
+
+    @property
+    def evaluated(self) -> list[_Evidence]:
+        return [stage for stage in self.stages if stage.record.status == "evaluated"]
+
+    @property
+    def main(self) -> _Evidence:
+        return self.stages[self.locked.stages.index(self.locked.main_stage)]
+
+    def first(self, condition: Callable[[_Evidence], bool]) -> _Evidence | None:
+        """Look at `held_in` first and then at `held_out`."""
+        return next((stage for stage in self.evaluated if condition(stage)), None)
+
+    def not_evaluated(self) -> _Evidence | None:
+        """Give the first stage whose state prevents each answer other than `worse`.
+
+        A test can end after `held_in`. Then `held_out` is `not_run`, and the lines below give
+        the reason if `held_in` is the cause.
+        """
+        for stage in self.stages:
+            status = stage.record.status
+            if status == "closed" or (
+                status == "not_run"
+                and (
+                    stage is self.stages[0]
+                    or (self.locked.table == "improvement" and self.screen_passed())
+                )
+            ):
+                return stage
+        return None
+
+    def screen_passed(self) -> bool:
+        """A test with one stage has no screen."""
+        return len(self.stages) == 1 or self.main.record.screen_passed is True
+
+    def enough_pairs(self) -> bool:
+        return self.main.complete_pairs() >= (self.locked.minimum_pairs or 0)
+
+    def met(self, reading: Reading) -> bool:
+        """The conditions of `better` for one reading."""
+        last = self.stages[-1].counts(reading)
+        return (
+            self.main.exceeds(reading, self.locked.d)
+            and self.screen_passed()
+            and self.enough_pairs()
+            and last.improved > last.worsened
+        )
+
+    def clear(self, reading: Reading) -> bool:
+        """Tell if one reading alone gives `not_worse`. Only the notices ask it."""
+        return (
+            self.main.record.status == "evaluated"
+            and self.first(lambda stage: stage.declines(reading)) is None
+            and self.main.exceeds(reading, self.locked.minus_m)
+        )
+
+
+def _line(test: _Test) -> _Line:
+    """Give the first line that applies. Lines 1 to 4 are the same in the two tables."""
+    if test.locked.independence_declared is not True:
+        return "not_available", "independence_not_declared", test.main.plan.name
+    if stage := test.first(lambda stage: stage.declines("blanks_for")):
+        return "worse", "decline_confirmed", stage.plan.name
+    if stage := test.not_evaluated():
+        return "not_available", "stage_not_evaluated", stage.plan.name
+    if test.locked.missing_outcomes == "refuse" and (stage := test.first(_Evidence.has_blank)):
+        return "not_available", "missing_outcome_refused", stage.plan.name
+    if test.locked.table == "improvement":
+        return _improvement_line(test)
+    return _non_regression_line(test)
+
+
+def _hidden_decline(test: _Test, result: Result) -> _Line | None:
+    """Find a decline that only the blanks or the stopped baselines hide."""
+    if stage := test.first(lambda stage: stage.declines("blanks_against")):
+        return result, "decline_with_blanks_counted", stage.plan.name
+    if stage := test.first(lambda stage: stage.declines("strict")):
+        return result, "decline_with_stopped_baseline_as_pass", stage.plan.name
     return None
+
+
+def _non_regression_line(test: _Test) -> _Line:
+    """The table for `non_regression`, from line 5."""
+    if hidden := _hidden_decline(test, "inconclusive"):
+        return hidden
+    if test.main.record.status != "evaluated":
+        return "not_available", "stage_not_evaluated", test.main.plan.name
+    if test.main.exceeds("strict", test.locked.minus_m):
+        return "not_worse", "margin_met", test.main.plan.name
+    return "inconclusive", "margin_not_met", test.main.plan.name
+
+
+def _improvement_line(test: _Test) -> _Line:
+    """The table for `improvement`, from line 5."""
+    main = test.main.plan.name
+    if test.met("strict"):
+        return "better", "improvement_met", main
+    if test.met("blanks_against"):
+        if test.order_kept:
+            return "better", "improvement_met", main
+        return "not_available", "stopped_baseline_without_mixed_order", main
+    if hidden := _hidden_decline(test, "unchanged"):
+        return hidden
+    if not test.main.exceeds("blanks_against", test.locked.d):
+        return "unchanged", "improvement_not_met", main
+    return _missing_condition(test)
+
+
+def _missing_condition(test: _Test) -> _Line:
+    """The cases improve enough, so name the first stage condition of `better` that fails."""
+    main = test.main.plan.name
+    if not test.screen_passed():
+        return "unchanged", "held_in_screen_not_passed", main
+    if not test.enough_pairs():
+        return "unchanged", "minimum_pairs_not_met", main
+    return "unchanged", "last_stage_not_positive", test.stages[-1].plan.name
+
+
+def _blocked(test: _Test) -> list[Notice]:
+    """Tell what prevents `not_worse`: the stops, the blanks, or only the two together."""
+    alone: tuple[tuple[Notice, Reading], ...] = (
+        ("blocked_by_stopped_baseline", "blanks_against"),
+        ("blocked_by_blanks", "strict_without_blanks"),
+    )
+    found: list[Notice] = [notice for notice, reading in alone if test.clear(reading)]
+    if not found and test.clear("recorded_without_blanks"):
+        return ["blocked_by_stopped_baseline_and_blanks"]
+    return found
+
+
+def _is_weak(test: _Test) -> bool:
+    """Tell if the result stays `not_worse` when the candidate passes no case."""
+    stages = tuple(
+        stage.with_failed_candidate() if stage is test.main else stage for stage in test.stages
+    )
+    return _line(replace(test, stages=stages))[0] == "not_worse"
+
+
+def _notices(test: _Test, result: Result, source: Source) -> tuple[Notice, ...]:
+    """Give the notices that apply, in the order of the contract. They change no result."""
+    locked = test.locked
+    outcomes = [
+        outcome
+        for stage in test.evaluated
+        for arm in ("baseline", "candidate")
+        for outcome in stage.outcomes(arm)
+    ]
+    blocked = _blocked(test) if result == "inconclusive" else []
+    after: tuple[tuple[Notice, bool], ...] = (
+        ("weak_baseline", result == "not_worse" and _is_weak(test)),
+        ("harm_not_reachable", locked.harm_margin is not None and not locked.decline_reachable()),
+        ("failure_without_reason", source != "goppi" and "fail" in outcomes),
+        ("order_not_kept", not test.order_kept),
+    )
+    depends: list[Notice] = ["depends_on_stopped_baseline"]
+    return (
+        *(depends if result == "better" and not test.met("strict") else ()),
+        *blocked,
+        *(notice for notice, applies in after if applies),
+    )
 
 
 def answer_question(
     locked: LockedValues,
-    recorded: Sequence[Sequence[Pair]],
+    recorded: Sequence[StageRecord],
     *,
     mixed_order_kept: bool | None,
     source: Source,
-    cases_with_one_run_for_two_arms: int = 0,
 ) -> Answer:
-    """Answer the locked question from the outcome of each slot.
+    """Answer the locked question from the record of each planned stage.
 
-    `recorded` has one entry for each planned unit: the outcomes of its cases that have a
-    record. `mixed_order_kept` is null if this is not known.
+    `mixed_order_kept` is null if this is not known.
     """
-    slots = _planned_slots(locked, recorded)
-    if cases_with_one_run_for_two_arms:
-        _refuse("ONE_RUN_FOR_TWO_ARMS", "the two slots of a case name the same run")
     if source not in ("goppi", "external", "eosa"):
         raise ComparisonInputError("the source of the outcomes is unknown")
-    order_kept = mixed_order_kept is True
-    helped, against, strict = map(slots.read, ("blanks_for", "blanks_against", "strict"))
-    baseline, candidate = slots.without_answer("baseline"), slots.without_answer("candidate")
-    result: Result
-    reason: Reason
-    # Lines 1 to 3 are the same in the two tables.
-    if locked.independence_declared is not True:
-        result, reason = "not_available", "independence_not_declared"
-    elif helped.declines():
-        result, reason = "worse", "decline_confirmed"
-    elif locked.missing_outcomes == "refuse" and (baseline.blanks or candidate.blanks):
-        result, reason = "not_available", "missing_outcome_refused"
-    elif locked.table == "improvement":
-        result, reason = _improvement_lines(against, strict, order_kept)
-    else:
-        result, reason = _lines_4_to_7(against, strict)
-
-    old = slots.of("baseline")
-    blocked = _blocked(slots, against) if result == "inconclusive" else None
-    applies: tuple[tuple[Notice | None, bool], ...] = (
-        (
-            "depends_on_stopped_baseline",
-            result == "better" and not strict.exceeds(_known(locked.d)),
-        ),
-        (blocked, blocked is not None),
-        (
-            "weak_baseline",
-            result == "not_worse"
-            and old.count("pass") <= Decimal(_known(locked.m)) * locked.planned_cases,
-        ),
-        ("harm_not_reachable", locked.harm_margin is not None and not locked.decline_reachable()),
-        (
-            "failure_without_reason",
-            source != "goppi" and "fail" in (*old, *slots.of("candidate")),
-        ),
-        ("order_not_kept", not order_kept),
+    _check_shape(locked, recorded)
+    _check_record(locked, recorded)
+    stages = tuple(
+        _evidence(locked, plan, record)
+        for plan, record in zip(locked.stages, recorded, strict=True)
     )
-    return Answer(
-        locked,
-        result,
-        reason,
-        tuple(notice for notice, applied in applies if applied and notice),
-        {
-            "blanks_for": helped.counts(),
-            "blanks_against": against.counts(),
-            "strict": strict.counts(),
-        },
-        baseline,
-        candidate,
-    )
-
-
-def non_regression_from_stages(held_in: Answer, held_out: Answer) -> Answer:
-    """Answer `non_regression` for a test with two stages. The answer names its stage.
-
-    The stage `held_out` gives the answer, but `held_in` gives it in two conditions: its
-    decline is confirmed, or it has a blank and the plan refuses missing outcomes.
-    """
-    first, last = held_in.locked, held_out.locked
-    if (first.stage, last.stage, last.question) != ("held_in", "held_out", "non_regression"):
-        raise ComparisonInputError("the answers are not the two stages of `non_regression`")
-    if replace(first, stage=last.stage, unit_sizes=last.unit_sizes) != last:
-        raise ComparisonInputError("the two stages have different locked values")
-    if held_in.result == "worse" or held_in.reason == "missing_outcome_refused":
-        return held_in
-    return held_out
+    test = _Test(locked, stages, mixed_order_kept is True)
+    result, reason, stage = _line(test)
+    shown = tuple(evidence.shown() for evidence in test.evaluated)
+    return Answer(locked, result, reason, stage, _notices(test, result, source), shown)
 
 
 @dataclass(frozen=True, slots=True)
@@ -580,7 +534,6 @@ def harm_finding(answer: Answer) -> HarmFinding:
 _FOR_A_PERSON: Final[frozenset[tuple[Question, Result, EosaCheck]]] = frozenset(
     {
         ("improvement", "better", "passed"),
-        ("improvement", "better", "worsening_not_assessed"),
         ("non_regression", "not_worse", "passed"),
     }
 )

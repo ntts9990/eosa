@@ -1,6 +1,6 @@
 # Comparison question v1
 
-Status: specification and shared samples. No program implements it yet.
+Status: specification and shared samples. Eosa has the function `eosa.instrument.evidence.comparison_question`. No command uses it.
 The name of the rule in a record is `goppi_eosa.comparison_question.v1`.
 
 This text says how a test with two versions answers the question that was locked before the start.

@@ -10,7 +10,7 @@ from typing import Final, Literal
 
 type Arm = Literal["baseline", "candidate"]
 type Question = Literal["improvement", "non_regression"]
-type SlotClass = Literal["pass", "fail", "stopped", "blank", "refused"]
+type SlotClass = Literal["pass", "fail", "stopped", "blank"]
 type _Row = dict[tuple[Question, Arm], SlotClass]
 
 
@@ -37,7 +37,7 @@ OUTCOME_TABLE: Final[dict[str, _Row]] = {
     "agent_answer": _row("stopped", "fail", "stopped", "fail"),
     "agent_build": _row("stopped", "fail", "stopped", "fail"),
     "unplanned_image": _row("blank", "blank", "blank", "blank"),
-    "asked": _row("refused", "refused", "refused", "refused"),
+    "abstained": _row("blank", "blank", "blank", "blank"),
 }
 # Each other reason, and a planned case with no record.
 OTHER_OUTCOMES: Final = _row("blank", "blank", "blank", "blank")
