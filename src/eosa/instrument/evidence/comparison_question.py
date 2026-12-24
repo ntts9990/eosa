@@ -12,9 +12,12 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
+from decimal import Decimal
 from typing import Final, Literal, get_args
 
 from eosa.instrument.evidence.comparison_lock import (
+    DATA_COMPLETENESS,
+    TARGET_IMPROVEMENT,
     ComparisonInputError,
     LockedValues,
     PlannedStage,
@@ -96,10 +99,16 @@ class SlotRecord:
 
 @dataclass(frozen=True, slots=True)
 class StageRecord:
-    """The record of one planned stage. `screen_passed` is what the producer recorded."""
+    """The record of one planned stage.
+
+    The two last values are for `held_in`. `other_claims_passed` is for the claims of the screen
+    that the outcomes do not show. `screen_passed` is the recorded mark of the screen. It is
+    compared with the calculation, and it is never an input of a result.
+    """
 
     slots: tuple[SlotRecord, ...] = ()
     status: StageStatus = "evaluated"
+    other_claims_passed: bool | None = None
     screen_passed: bool | None = None
 
 
@@ -221,6 +230,12 @@ class _Evidence:
             for old, new in unit
         )
 
+    def is_complete(self) -> bool:
+        """Compare the share of the cases with a blank with the limit of the plan."""
+        cases = len(self.plan.cases)
+        limit = Decimal(self.locked.maximum_case_drop_rate or 0)
+        return cases - self.complete_pairs() <= limit * cases
+
     def with_failed_candidate(self) -> _Evidence:
         units = tuple(tuple((old, "fail") for old, _ in unit) for unit in self.units)
         return replace(self, units=units)
@@ -245,20 +260,29 @@ def _check_shape(locked: LockedValues, recorded: Sequence[StageRecord]) -> None:
     for record in recorded:
         if record.status not in ("evaluated", "closed", "not_run"):
             raise ComparisonInputError("the state of a stage is unknown")
-        if record.status != "evaluated" and record.slots:
-            raise ComparisonInputError("a stage that was not evaluated has outcomes")
         for slot in record.slots:
             if (
                 slot.arm not in ("baseline", "candidate")
                 or type(slot.outcome) is not str
                 or type(slot.repeat) is not int
                 or slot.repeat < 0
+                or (slot.run is not None and type(slot.run) is not str)
             ):
-                raise ComparisonInputError("a recorded slot has no arm, outcome or repeat")
+                raise ComparisonInputError(
+                    "a recorded slot has no arm, outcome or repeat, or no text as its run"
+                )
 
 
-def _check_record(locked: LockedValues, recorded: Sequence[StageRecord]) -> None:
-    """Refuse a record that does not agree with the plan, in the order of the contract."""
+def _check_stages(locked: LockedValues, recorded: Sequence[StageRecord], source: Source) -> None:
+    if len(recorded) > 1 and source != "goppi":
+        refuse("STAGES_NOT_ALLOWED", "only a test of goppi has two stages")
+    for plan, record in zip(locked.stages, recorded, strict=True):
+        if record.status != "evaluated" and record.slots:
+            refuse("OUTCOMES_WITHOUT_EVALUATION", f"`{plan.name}` is `{record.status}`")
+
+
+def _check_slots(locked: LockedValues, recorded: Sequence[StageRecord]) -> None:
+    """Refuse slots that do not agree with the plan, in the order of the contract."""
     stages = list(zip(locked.stages, recorded, strict=True))
     for plan, record in stages:
         planned = {case for case, _ in plan.cases}
@@ -276,7 +300,11 @@ def _check_record(locked: LockedValues, recorded: Sequence[StageRecord]) -> None
     locked.check_groups()
     for _, record in stages:
         old, new = (
-            {(slot.case, slot.run) for slot in record.slots if slot.run and slot.arm == arm}
+            {
+                (slot.case, slot.run)
+                for slot in record.slots
+                if slot.run is not None and slot.arm == arm
+            }
             for arm in ("baseline", "candidate")
         )
         for case, run in sorted(old & new):
@@ -338,8 +366,32 @@ class _Test:
         return None
 
     def screen_passed(self) -> bool:
-        """A test with one stage has no screen."""
-        return len(self.stages) == 1 or self.main.record.screen_passed is True
+        """Calculate the screen of `held_in`. A test with one stage has no screen."""
+        if len(self.stages) == 1:
+            return True
+        held_in, locked = self.stages[0], self.locked
+        if held_in.record.other_claims_passed is not True:
+            return False
+        if locked.table == "non_regression":
+            refused = locked.missing_outcomes == "refuse" and held_in.has_blank()
+            # A decline in one of the two other readings is always a decline in `strict` too.
+            return not refused and not held_in.declines("strict")
+        required = locked.screen_requires
+        improved = self.enough_pairs() and held_in.exceeds("blanks_against", locked.d)
+        return (TARGET_IMPROVEMENT not in required or improved) and (
+            DATA_COMPLETENESS not in required or held_in.is_complete()
+        )
+
+    def check_screen(self) -> None:
+        """Refuse a record in which the mark of the screen is not the calculated one."""
+        record = self.stages[0].record
+        if len(self.stages) == 1 or record.status != "evaluated":
+            return
+        if record.screen_passed is not self.screen_passed():
+            refuse(
+                "SCREEN_DOES_NOT_AGREE",
+                f"the record says {record.screen_passed}, and the outcomes give the opposite",
+            )
 
     def enough_pairs(self) -> bool:
         return self.main.complete_pairs() >= (self.locked.minimum_pairs or 0)
@@ -417,10 +469,10 @@ def _improvement_line(test: _Test) -> _Line:
 def _missing_condition(test: _Test) -> _Line:
     """The cases improve enough, so name the first stage condition of `better` that fails."""
     main = test.main.plan.name
-    if not test.screen_passed():
-        return "unchanged", "held_in_screen_not_passed", main
     if not test.enough_pairs():
         return "unchanged", "minimum_pairs_not_met", main
+    if not test.screen_passed():
+        return "unchanged", "held_in_screen_not_passed", main
     return "unchanged", "last_stage_not_positive", test.stages[-1].plan.name
 
 
@@ -482,12 +534,14 @@ def answer_question(
     if source not in ("goppi", "external", "eosa"):
         raise ComparisonInputError("the source of the outcomes is unknown")
     _check_shape(locked, recorded)
-    _check_record(locked, recorded)
+    _check_stages(locked, recorded, source)
     stages = tuple(
         _evidence(locked, plan, record)
         for plan, record in zip(locked.stages, recorded, strict=True)
     )
     test = _Test(locked, stages, mixed_order_kept is True)
+    test.check_screen()
+    _check_slots(locked, recorded)
     result, reason, stage = _line(test)
     shown = tuple(evidence.shown() for evidence in test.evaluated)
     return Answer(locked, result, reason, stage, _notices(test, result, source), shown)

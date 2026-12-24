@@ -83,8 +83,11 @@ def plan(sizes: Sequence[int], name: Stage | None = None) -> PlannedStage:
     )
 
 
-def record(units: Units, screen_passed: bool | None = None) -> StageRecord:
-    """Record the outcomes. A case at the end of a unit can have no record."""
+def record(units: Units, other: bool | None = None, mark: bool | None = None) -> StageRecord:
+    """Record the outcomes. A case at the end of a unit can have no record.
+
+    `other` tells if the other claims of the screen passed, and `mark` is the recorded screen.
+    """
     return StageRecord(
         tuple(
             SlotRecord(f"{unit}-{case}", arm, outcome)
@@ -92,7 +95,8 @@ def record(units: Units, screen_passed: bool | None = None) -> StageRecord:
             for case, pair in enumerate(cases)
             for arm, outcome in zip(("baseline", "candidate"), pair, strict=True)
         ),
-        screen_passed=screen_passed,
+        other_claims_passed=other,
+        screen_passed=mark,
     )
 
 
@@ -106,6 +110,7 @@ NAMES = {
     "margin",
     "harm_margin",
     "minimum_pairs",
+    "maximum_case_drop_rate",
     "control_arm",
     "violation_value",
 }
@@ -124,6 +129,7 @@ def locked_values(given: dict[str, Any], stages: Sequence[PlannedStage]) -> Lock
     values |= {name: value for name, value in given.items() if name in NAMES}
     if "one_means_of_the_input" in given:
         values["input_meanings"] = (given["one_means_of_the_input"],)
+    values["screen_requires"] = tuple(given.get("screen_requires", ()))
     return LockedValues(stages=tuple(stages), exact_upper=exact_upper_limit, **values)
 
 
@@ -131,16 +137,20 @@ def sample_stage(given: dict[str, Any], name: Stage | None) -> tuple[PlannedStag
     """Read the planned cases and the record of one stage of a sample."""
     status = given.get("status", "evaluated")
     if status != "evaluated":
-        # The sample does not have the planned cases of a stage that was not evaluated.
-        assert set(given) == {"status"}
-        return plan([1] * 30, name), StageRecord(status=status)
+        # Only a refused sample has the planned cases of a stage that was not evaluated.
+        assert set(given) in ({"status"}, {"status", "planned_cases", "outcomes"})
+        slots = record([[pair] for pair in pairs(given.get("outcomes", []))]).slots
+        return plan([1] * 30, name), StageRecord(slots, status=status)
     if "groups" in given:
         units = [pairs(row["outcomes"]) for row in given["groups"] for _ in range(row["count"])]
         sizes = [row["planned_cases"] for row in given["groups"] for _ in range(row["count"])]
     else:
         units = [[pair] for pair in pairs(given["outcomes"])]
         sizes = [1] * given["planned_cases"]
-    return plan(sizes, name), record(units, given.get("screen_passed"))
+    screen = given.get("screen", {})
+    assert set(screen) <= {"other_claims_passed", "passed"}
+    recorded = record(units, screen.get("other_claims_passed"), screen.get("passed"))
+    return plan(sizes, name), recorded
 
 
 def with_problem(
@@ -164,6 +174,7 @@ def with_problem(
 
 READ_INPUTS = NAMES | {
     "one_means_of_the_input",
+    "screen_requires",
     "stages",
     "groups",
     "planned_cases",
@@ -216,20 +227,7 @@ def shown(answer: Answer) -> dict[str, Any]:
     return found
 
 
-# The next version of the specification changes this sample: the two stages are necessary.
-CHANGES_NEXT = {"stages-better-held-out-not-run"}
-
-
-@pytest.mark.parametrize(
-    "sample",
-    [
-        pytest.param(row, marks=pytest.mark.xfail(strict=True, raises=AssertionError))
-        if row["name"] in CHANGES_NEXT
-        else row
-        for row in SAMPLES
-    ],
-    ids=name_of,
-)
+@pytest.mark.parametrize("sample", SAMPLES, ids=name_of)
 def test_each_shared_sample_gives_its_expected_answer(sample: dict[str, Any]) -> None:
     """The two sides must have the same fields, so a new field of `expected` is a failure."""
     assert shown(answer_sample(sample["input"])) == sample["expected"]
@@ -239,8 +237,8 @@ def test_each_shared_sample_gives_its_expected_answer(sample: dict[str, Any]) ->
 KINDS = {
     "samples": {"name", "text", "input", "expected"},
     "harm_samples": {"name", "text", "input", "expected"},
-    "planning": {"name", "units", "margin", "notices"},
-    "refused": {"name", "input", "code"},
+    "planning": {"name", "units", "margin", "improvement_threshold", "notices"},
+    "refused": {"name", "input", "code", "eosa_check"},
     "versions": {"input", "code"},
     "conclusions": {
         "question",
@@ -272,6 +270,9 @@ def test_each_refused_sample_gives_its_code(sample: dict[str, Any]) -> None:
             assert set(given) == {"one_means", "violation_rate", "violation_value"}
             check_outcome_meaning(given["one_means"], given["violation_value"])
     assert refusal.value.code == sample["code"]
+    # Only this refusal is also an answer of the check of eosa.
+    check = "failed" if refusal.value.code == "SCREEN_DOES_NOT_AGREE" else None
+    assert sample.get("eosa_check") == check
 
 
 def test_each_refusal_code_has_a_sample_and_the_order_of_the_contract() -> None:
@@ -284,8 +285,9 @@ def test_each_refusal_code_has_a_sample_and_the_order_of_the_contract() -> None:
 @pytest.mark.parametrize("row", DOCUMENT["planning"], ids=name_of)
 def test_each_planned_sample_gives_its_notices_at_the_lock(row: dict[str, Any]) -> None:
     sizes = [unit["cases"] for unit in row["units"] for _ in range(unit["count"])]
-    # The smallest threshold, so that each of these plans can give `worse`.
-    locked = lock(sizes=sizes, margin=row["margin"], improvement_threshold="0")
+    locked = lock(
+        sizes=sizes, margin=row["margin"], improvement_threshold=row["improvement_threshold"]
+    )
     assert list(locked.lock_notices()) == row["notices"]
 
 
@@ -307,15 +309,16 @@ def test_each_version_is_read_or_refused_with_its_code(row: dict[str, Any]) -> N
 
 def test_the_versions_that_are_not_read_are_the_table_of_the_contract() -> None:
     written: dict[str, str] = {}
-    advice = ""
+    advice = before = ""
     for row in table_after("### Not read any more"):
         advice = advice if row[3] == "The same" else row[3]
         # Two versions of one document have one row: `name.v1`, `.v2`.
-        names = re.findall(r"`([\w.]+)`", row[0])
-        whole = [
-            name if "." in name.strip(".") else names[0].rsplit(".", 1)[0] + name for name in names
-        ]
-        written |= dict.fromkeys(whole, advice)
+        text = re.sub(r"\.v1` to `\.v5`", ".v1`, `.v2`, `.v3`, `.v4`, `.v5`", row[0])
+        names = re.findall(r"`([\w.]+)`", text)
+        for name in names:
+            whole = name if "." in name.strip(".") else f"{before}{name}"
+            before = whole.rsplit(".", 1)[0]
+            written[whole] = advice
     # Only its groups are not read any more.
     grouped = written.pop(document_versions.PAIRED_INPUT_V1)
     assert written == document_versions.NOT_READ
@@ -323,12 +326,19 @@ def test_the_versions_that_are_not_read_are_the_table_of_the_contract() -> None:
         check_version(document_versions.PAIRED_INPUT_V1, groups=True)
 
 
-def test_a_test_with_the_policy_of_the_gate_cannot_start_without_its_statement() -> None:
-    policy = document_versions.GATE_POLICY
-    with pytest.raises(VersionRefusal, match="`improvement_threshold`") as refusal:
-        check_version(policy, action="start")
-    assert refusal.value.code == "VERSION_ONLY_FOR_THE_GATE"
-    check_version(policy, action="start", stated_for_the_gate=True)
+def test_the_policies_of_the_gate_need_its_statement_except_to_show_a_result() -> None:
+    for policy, advice in (
+        ("goppi.measurement_policy.v2", "`improvement_threshold`"),
+        ("statistics_synthesis_policy.v1", "`statistics_synthesis_policy.v4`"),
+    ):
+        for action in get_args(document_versions.Action.__value__):
+            check_version(policy, action=action, stated_for_the_gate=True)
+            if action == "show":
+                check_version(policy, action=action)
+                continue
+            with pytest.raises(VersionRefusal, match=advice) as refusal:
+                check_version(policy, action=action)
+            assert refusal.value.code == "VERSION_ONLY_FOR_THE_GATE"
 
 
 @pytest.mark.parametrize(
@@ -858,19 +868,36 @@ def in_stages(
     screen: bool | None = True,
     **change: Any,
 ) -> Answer:
-    """Ask a test with two stages. A stage that was not evaluated has 30 planned cases."""
+    """Ask a test with two stages. A stage that was not evaluated has 30 planned cases.
+
+    `screen` tells if the other claims of the screen passed. The function accepts one of the two
+    marks of the screen, and it refuses the opposite one.
+    """
     sizes = [
         [1] * (30 if isinstance(stage, StageRecord) else len(stage)) for stage in (first, last)
     ]
-    records = [
-        stage if isinstance(stage, StageRecord) else record(stage, passed)
-        for stage, passed in ((first, screen), (last, None))
-    ]
+    change = {"screen_requires": ("target_improvement",) if question == "improvement" else ()} | (
+        change
+    )
     locked = lock(question, held_in=sizes[0], sizes=sizes[1], **change)
-    return answer_question(locked, records, mixed_order_kept=order, source="goppi")
+    end = last if isinstance(last, StageRecord) else record(last)
+    marks = (None,) if isinstance(first, StageRecord) else (True, False)
+    answers: list[Answer] = []
+    for mark in marks:
+        start = first if isinstance(first, StageRecord) else record(first, screen, mark)
+        try:
+            answers.append(
+                answer_question(locked, [start, end], mixed_order_kept=order, source="goppi")
+            )
+        except ComparisonRefusal as refusal:
+            if refusal.code != "SCREEN_DOES_NOT_AGREE":
+                raise
+    (answer,) = answers
+    return answer
 
 
 COUNT, REFUSE = "count_against_candidate", "refuse"
+TARGET, COMPLETE = ("target_improvement",), ("data_completeness",)
 
 
 @pytest.mark.parametrize(
@@ -964,7 +991,8 @@ STOPS_UP = singles(("agent_timeout", "pass", 12), ("pass", "pass", 18))
         (UP, MANY_STOPS, {}, "held_in", "improvement_met"),
         (UP, MANY_STOPS, {"order": False}, "held_in", "stopped_baseline_without_mixed_order"),
         # The first condition that is not met gives the reason.
-        (UP, SAME, {"screen": False, "minimum_pairs": 31}, "held_in", "held_in_screen_not_passed"),
+        (UP, SAME, {"screen": False, "minimum_pairs": 31}, "held_in", "minimum_pairs_not_met"),
+        (UP, SAME, {"screen": False}, "held_in", "held_in_screen_not_passed"),
         (UP, SAME, {"minimum_pairs": 31}, "held_in", "minimum_pairs_not_met"),
         (SAME, SAME, {"screen": False, "minimum_pairs": 31}, "held_in", "improvement_not_met"),
         # The blanks of `held_out` do not count for the smallest number of pairs.
@@ -1067,7 +1095,11 @@ def test_the_limits_on_the_cases_in_each_stage() -> None:
         ({"question": "improvement", "margin": "0.3"}, "MARGIN_NOT_ALLOWED"),
         ({"margin": None, "missing_outcomes": None}, "MARGIN_REQUIRED"),
         ({"margin": "0.3", "missing_outcomes": None}, "MARGIN_TOO_LARGE"),
-        ({"missing_outcomes": None, "sizes": [1] * 2}, "MISSING_OUTCOMES_INVALID"),
+        ({"missing_outcomes": None, "minimum_pairs": 1}, "MISSING_OUTCOMES_INVALID"),
+        ({"minimum_pairs": 1, "screen_requires": TARGET}, "MINIMUM_PAIRS_INVALID"),
+        ({"screen_requires": COMPLETE, "sizes": [1] * 2}, "SCREEN_CLAIM_NOT_ALLOWED"),
+        ({"screen_requires": TARGET}, "SCREEN_CLAIM_NOT_ALLOWED"),
+        ({"maximum_case_drop_rate": "0.10", "margin": None}, "DECIMAL_TEXT"),
     ],
 )
 def test_a_locked_value_that_the_rule_refuses_gives_its_code(change: Any, code: str) -> None:
@@ -1083,6 +1115,15 @@ def test_a_locked_value_that_the_rule_refuses_gives_its_code(change: Any, code: 
         ("improvement", {"error_per_direction": "0.050001"}, "ERROR_INVALID"),
         ("improvement", {"improvement_threshold": None}, "IMPROVEMENT_THRESHOLD_INVALID"),
         ("improvement", {"improvement_threshold": "1"}, "IMPROVEMENT_THRESHOLD_INVALID"),
+        ("improvement", {"minimum_pairs": 0}, "MINIMUM_PAIRS_INVALID"),
+        ("improvement", {"minimum_pairs": True}, "MINIMUM_PAIRS_INVALID"),
+        ("improvement", {"minimum_pairs": 0, "screen_requires": COMPLETE}, "MINIMUM_PAIRS_INVALID"),
+        ("improvement", {"screen_requires": COMPLETE}, "CASE_DROP_RATE_INVALID"),
+        (
+            "improvement",
+            {"screen_requires": COMPLETE, "maximum_case_drop_rate": "1"},
+            "CASE_DROP_RATE_INVALID",
+        ),
         ("harm", {"error_per_direction": "0.01"}, "ERROR_INVALID"),
         ("harm", {"harm_margin": "0.200001"}, "MARGIN_TOO_LARGE"),
         ("harm", {"missing_outcomes": None}, "MISSING_OUTCOMES_INVALID"),
@@ -1112,9 +1153,6 @@ def test_the_values_at_the_limits_are_accepted() -> None:
         ("non_regression", {"violation_value": False}),
         ("non_regression", {"sizes": []}),
         ("non_regression", {"held_in": []}),
-        ("non_regression", {"minimum_pairs": 1}),
-        ("improvement", {"minimum_pairs": 0}),
-        ("improvement", {"minimum_pairs": True}),
         ("harm", {"margin": "0.1"}),
         ("harm", {"improvement_threshold": "0.1"}),
         ("harm", {"held_in": [1] * 30}),
@@ -1223,6 +1261,8 @@ def test_a_slot_of_one_arm_only_gives_one_blank() -> None:
         ((slot(),), "SLOT_RECORDED_TWICE"),
         ((slot(repeat=2), slot(repeat=2)), "SLOT_RECORDED_TWICE"),
         ((slot(repeat=1, run="a"), slot(arm="candidate", repeat=2, run="a")), "ONE_RUN"),
+        # An empty text is a name too.
+        ((slot(repeat=1, run=""), slot(arm="candidate", repeat=1, run="")), "ONE_RUN"),
         # The first code of the table is reported.
         ((slot(), slot("other")), "CASE_NOT_PLANNED"),
         (
@@ -1247,8 +1287,6 @@ def test_a_run_can_be_the_same_in_different_cases_and_in_the_repeats_of_one_arm(
         slot(repeat=1, run="a"),
         slot(repeat=2, run="a"),
         slot("1-0", "candidate", repeat=1, run="a"),
-        slot("2-0", repeat=1, run=""),
-        slot("2-0", "candidate", repeat=1, run=""),
     )
 
 
@@ -1272,20 +1310,95 @@ def test_a_case_without_a_group_is_refused_at_the_lock_and_in_the_record() -> No
 
 @pytest.mark.parametrize("status", ["closed", "not_run"])
 def test_a_stage_that_was_not_evaluated_has_no_outcomes(status: Any) -> None:
+    filled = StageRecord((slot("other"),), status)
     for question in ("non_regression", "improvement"):
-        for stages in (
-            (DOWN, StageRecord((slot(),), status)),
-            (StageRecord((slot(),), status), DOWN),
-        ):
-            with pytest.raises(ComparisonInputError, match="not evaluated"):
+        for stages in ((DOWN, filled), (filled, DOWN)):
+            with pytest.raises(ComparisonRefusal) as refusal:
                 in_stages(*stages, question)
+            assert refusal.value.code == "OUTCOMES_WITHOUT_EVALUATION"
         empty = in_stages(SAME, StageRecord(status=status), question)
-        assert (empty.reason, empty.stage, empty.counts) == (
-            "stage_not_evaluated",
-            "held_out",
-            None,
-        )
         assert [counts.stage for counts in empty.evaluated] == ["held_in"]
+    # The screen of an improvement did not pass, so `held_in` gives the reason.
+    assert (empty.stage, empty.reason) == (
+        ("held_in", "improvement_not_met")
+        if status == "not_run"
+        else ("held_out", "stage_not_evaluated")
+    )
+
+
+def ask_marked(
+    locked: LockedValues, first: StageRecord, last: Units = SAME, source: Source = "goppi"
+) -> Answer:
+    return answer_question(locked, [first, record(last)], mixed_order_kept=True, source=source)
+
+
+@pytest.mark.parametrize("mark", [None, "yes", 1])
+def test_a_mark_that_is_not_true_or_false_does_not_agree(mark: Any) -> None:
+    locked = lock(held_in=[1] * 30)
+    for other in (True, False, None):
+        with pytest.raises(ComparisonRefusal) as refusal:
+            ask_marked(locked, record(SAME, other, mark))
+        assert refusal.value.code == "SCREEN_DOES_NOT_AGREE"
+
+
+def blanks(count: int) -> Units:
+    return [*UP[: 30 - count], *singles(("infrastructure", "pass", count))]
+
+
+@pytest.mark.parametrize(
+    ("question", "first", "change", "other", "passed"),
+    [
+        ("improvement", UP, {}, True, True),
+        ("improvement", UP, {}, False, False),
+        ("improvement", UP, {}, None, False),
+        ("improvement", SAME, {}, True, False),
+        # Without the claim, the screen does not need an improvement.
+        ("improvement", SAME, {"screen_requires": ()}, True, True),
+        ("improvement", UP, {"minimum_pairs": 30}, True, True),
+        ("improvement", blanks(1), {"minimum_pairs": 30}, True, False),
+        ("improvement", blanks(1), {"minimum_pairs": 30, "screen_requires": ()}, True, True),
+        # 3 of 30 cases are exactly the limit. A blank in each arm of one case is one case.
+        ("improvement", blanks(3), DROP := {"maximum_case_drop_rate": "0.1"}, True, True),
+        ("improvement", blanks(3), DROP | {"screen_requires": COMPLETE}, True, True),
+        ("improvement", blanks(4), DROP | {"screen_requires": COMPLETE}, True, False),
+        ("improvement", blanks(4), DROP | {"screen_requires": TARGET}, True, True),
+        ("improvement", SAME, DROP | {"screen_requires": (*TARGET, *COMPLETE)}, True, False),
+        ("non_regression", SAME, {}, True, True),
+        ("non_regression", SAME, {}, False, False),
+        ("non_regression", SOME_DOWN, {}, True, True),
+        ("non_regression", DOWN, {}, True, False),
+        ("non_regression", HIDDEN_BLANK, {}, True, False),
+        ("non_regression", HIDDEN_STOP, {}, True, False),
+        ("non_regression", ONE_BLANK, {}, True, True),
+        ("non_regression", ONE_BLANK, {"missing_outcomes": REFUSE}, True, False),
+    ],
+)
+def test_the_screen_is_calculated_and_the_opposite_mark_is_refused(
+    question: str, first: Units, change: dict[str, Any], other: bool | None, passed: bool
+) -> None:
+    requires: dict[str, Any] = {"screen_requires": TARGET} if question == "improvement" else {}
+    locked = lock(question, held_in=[1] * 30, **(requires | change))
+    ask_marked(locked, record(first, other, passed))
+    with pytest.raises(ComparisonRefusal) as refusal:
+        ask_marked(locked, record(first, other, not passed))
+    assert refusal.value.code == "SCREEN_DOES_NOT_AGREE"
+
+
+def test_the_refusals_of_a_record_with_two_stages_have_the_order_of_the_contract() -> None:
+    locked = lock(held_in=[1] * 30)
+    wrong = record(SAME, True, False)
+    added = replace(wrong, slots=(*wrong.slots, slot("other")))
+    closed = StageRecord((slot("other"),), "closed")
+    for first, source, code in (
+        (closed, "external", "STAGES_NOT_ALLOWED"),
+        (closed, "goppi", "OUTCOMES_WITHOUT_EVALUATION"),
+        (added, "goppi", "SCREEN_DOES_NOT_AGREE"),
+        (replace(added, screen_passed=True), "goppi", "CASE_NOT_PLANNED"),
+    ):
+        for given in {source, "eosa" if source == "external" else source}:
+            with pytest.raises(ComparisonRefusal) as refusal:
+                ask_marked(locked, first, source=cast(Source, given))
+            assert refusal.value.code == code
 
 
 @pytest.mark.parametrize(
@@ -1295,9 +1408,10 @@ def test_a_stage_that_was_not_evaluated_has_no_outcomes(status: Any) -> None:
         {"outcome": cast(str, None)},
         {"repeat": -1},
         {"repeat": True},
+        {"run": cast(str, 7)},
     ],
 )
-def test_a_slot_without_an_arm_an_outcome_or_a_repeat_is_an_input_error(change: Any) -> None:
+def test_a_slot_with_a_value_of_another_form_is_an_input_error(change: Any) -> None:
     with pytest.raises(ComparisonInputError) as refusal:
         ask_slots(lock(), replace(slot(repeat=3), **change))
     assert not isinstance(refusal.value, ComparisonRefusal)

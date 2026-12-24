@@ -30,6 +30,16 @@ MAX_ERROR: Final = Decimal("0.05")
 MIN_ERROR: Final = Decimal("0.000001")
 # The largest improvement threshold of `non_regression`.
 MAX_WORSE_THRESHOLD: Final = Decimal("0.05")
+# The claims of the screen of `held_in` that are calculated from the outcomes.
+TARGET_IMPROVEMENT: Final = "target_improvement"
+DATA_COMPLETENESS: Final = "data_completeness"
+_DECIMAL_NAMES: Final = (
+    "error_per_direction",
+    "improvement_threshold",
+    "margin",
+    "harm_margin",
+    "maximum_case_drop_rate",
+)
 _DECIMAL: Final = re.compile(r"(0|[1-9][0-9]*)(\.[0-9]{0,5}[1-9])?")
 
 type Stage = Literal["held_in", "held_out"]
@@ -49,7 +59,13 @@ type RefusalCode = Literal[
     "MARGIN_NOT_ALLOWED",
     "MARGIN_TOO_LARGE",
     "MISSING_OUTCOMES_INVALID",
+    "MINIMUM_PAIRS_INVALID",
+    "SCREEN_CLAIM_NOT_ALLOWED",
+    "CASE_DROP_RATE_INVALID",
     "DECLINE_NOT_REACHABLE",
+    "STAGES_NOT_ALLOWED",
+    "OUTCOMES_WITHOUT_EVALUATION",
+    "SCREEN_DOES_NOT_AGREE",
     "CASE_NOT_PLANNED",
     "SLOT_RECORDED_TWICE",
     "GROUP_REQUIRED",
@@ -139,8 +155,9 @@ class LockedValues:
     """The values that are fixed before the first outcome is known.
 
     `question` is for a plan with a question. `harm_margin` is for a policy of eosa, which has
-    no question. `stages` has one stage without a name, or `held_in` and `held_out`. The checks
-    run again each time that a reader makes an object.
+    no question. `stages` has one stage without a name, or `held_in` and `held_out`.
+    `screen_requires` has the claims that the plan requires for `held_in`. The checks run again
+    each time that a reader makes an object.
     """
 
     one_means: str | None
@@ -155,6 +172,8 @@ class LockedValues:
     margin: str | None = None
     harm_margin: str | None = None
     minimum_pairs: int | None = None
+    screen_requires: tuple[str, ...] = ()
+    maximum_case_drop_rate: str | None = None
     control_arm: bool = False
     violation_value: int | None = None
     input_meanings: tuple[str | None, ...] = ()
@@ -162,13 +181,14 @@ class LockedValues:
     def __post_init__(self) -> None:
         check_outcome_meaning(self.one_means, self.violation_value, self.input_meanings)
         self._check_question()
-        for name in ("error_per_direction", "improvement_threshold", "margin", "harm_margin"):
+        for name in _DECIMAL_NAMES:
             if getattr(self, name) is not None:
                 _check_decimal(name, getattr(self, name))
         self._check_error_and_threshold()
         self._check_margins()
         if self.missing_outcomes not in ("count_against_candidate", "refuse"):
             refuse("MISSING_OUTCOMES_INVALID", "write `count_against_candidate` or `refuse`")
+        self._check_stage_conditions()
         self._check_plan()
         if self.question == "non_regression" and not self.decline_reachable():
             refuse("DECLINE_NOT_REACHABLE", "no result of the planned cases can be `worse`")
@@ -212,16 +232,25 @@ class LockedValues:
             if text is not None and Decimal(text) > MAX_MARGIN:
                 refuse("MARGIN_TOO_LARGE", f"`{name}` is above {MAX_MARGIN}")
 
+    def _check_stage_conditions(self) -> None:
+        pairs, rate = self.minimum_pairs, self.maximum_case_drop_rate
+        if pairs is not None and (
+            self.question != "improvement" or type(pairs) is not int or pairs < 1
+        ):
+            refuse("MINIMUM_PAIRS_INVALID", "write an integer from 1, only for `improvement`")
+        calculated = {TARGET_IMPROVEMENT, DATA_COMPLETENESS} & set(self.screen_requires)
+        if self.question == "non_regression" and calculated:
+            refuse(
+                "SCREEN_CLAIM_NOT_ALLOWED",
+                f"`non_regression` cannot require {sorted(calculated)} for `held_in`",
+            )
+        if DATA_COMPLETENESS in calculated and (rate is None or Decimal(rate) >= 1):
+            refuse("CASE_DROP_RATE_INVALID", "write `maximum_case_drop_rate` from 0 to below 1")
+
     def _check_plan(self) -> None:
         """Refuse values that describe no plan. The contract has no code for them."""
         if self.harm_margin is not None and (self.margin or self.improvement_threshold):
             raise ComparisonInputError("a harm margin has no other margin and no threshold")
-        if self.minimum_pairs is not None and (
-            self.question != "improvement"
-            or type(self.minimum_pairs) is not int
-            or self.minimum_pairs < 1
-        ):
-            raise ComparisonInputError("the smallest number of pairs is for `improvement`, from 1")
         names = tuple(stage.name for stage in self.stages)
         if names != (None,) and (names != ("held_in", "held_out") or self.harm_margin is not None):
             raise ComparisonInputError("the stages are not one stage, or `held_in` and `held_out`")
@@ -230,9 +259,9 @@ class LockedValues:
                 raise ComparisonInputError("a stage has no planned case, or one case two times")
 
     def check_groups(self) -> None:
-        """Refuse a plan with groups in which a case has no group.
+        """Refuse a plan with groups in any stage in which a case of any stage has no group.
 
-        A record has two conditions that come first, so the lock and the record both ask it.
+        A record has other conditions that come first, so the lock and the record both ask it.
         """
         groups = [group for stage in self.stages for _, group in stage.cases]
         if None in groups and any(group is not None for group in groups):
