@@ -175,6 +175,24 @@ def test_a_blank_in_one_of_two_stages_never_helps_the_candidate(
     assert any(seen)
 
 
+@pytest.mark.parametrize("make", ["not_worse", "better"])
+@pytest.mark.parametrize("stop", ["not_run", "closed"])
+def test_a_stage_that_is_not_evaluated_never_helps_the_candidate(
+    reference: ModuleType, make: str, stop: str
+) -> None:
+    """A changed mark of the screen has no effect either."""
+    draw, known = random.Random(23), _tables()
+    for _ in range(DRAWS // 4):
+        text = " ".join([str(CASES), *_texts(_draw(draw, make == "better"))])
+        other = draw.choice((True, True, True, False))
+        given = reference.staged(getattr(reference, make)(0), text, stop, other)
+        answer = reference.expected(given, known)
+        assert answer["result"] not in ("better", "not_worse"), text
+        changed = reference.marked(given, known, wrong=True)
+        assert reference.expected(changed, known) == answer
+        assert reference.refusal(changed, known) == "SCREEN_DOES_NOT_AGREE"
+
+
 @pytest.mark.parametrize("make", ["not_worse", "better", "harm"])
 def test_a_confirmed_decline_stays_for_each_value_of_the_blanks(
     reference: ModuleType, make: str

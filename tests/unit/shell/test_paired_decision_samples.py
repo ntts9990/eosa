@@ -260,6 +260,21 @@ def test_small_errors_keep_the_bounds_within_the_tolerance(name: str, error: flo
     )
 
 
+@pytest.mark.parametrize("row", ((1, 5, 4, 4), (1, 40, 39, 39), (2, 10, 9, 9), (3, 40, 39, 39)))
+def test_few_groups_and_a_small_error_do_not_need_a_context(row: tuple[int, ...]) -> None:
+    """With the 28 digits of Python, a limit near 1 was 1, and the script divided by zero."""
+    reference = _reference()
+    found = [float(bound) for bound in reference.Rule([row], SMALLEST_ERROR).bounds([row])]
+    result = decide_paired_difference(
+        [PairedUnit(*row[1:])] * row[0],
+        independence_declared=True, threshold=0.0, error_per_direction=SMALLEST_ERROR,
+        exact_upper=exact_upper_limit,
+    )
+    assert [result.lower, result.upper] == pytest.approx(
+        found, rel=0, abs=DOCUMENT["tolerance"]["absolute"]
+    )
+
+
 @pytest.mark.parametrize("threshold", (-0.05, -0.1, -0.2))
 @pytest.mark.parametrize("error", (0.025, 0.0125))
 @pytest.mark.parametrize("sizes", ((1,), (1, 3), (1, 1, 1, 20)))

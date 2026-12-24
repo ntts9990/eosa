@@ -16,6 +16,7 @@ import re
 import sys
 from collections.abc import Callable, Iterator
 from decimal import Decimal, localcontext
+from functools import wraps
 from typing import Any
 
 DIGITS = 50
@@ -36,6 +37,18 @@ type Row = tuple[int, int, int, int]
 type Slots = tuple[str, str, int]
 # A number of equal units, the planned cases of one unit, and its recorded cases.
 type OutcomeRow = tuple[int, int, list[Slots]]
+
+
+def _with_digits[**P, R](function: Callable[P, R]) -> Callable[P, R]:
+    """Use `DIGITS` for each caller. With the 28 digits of Python, a limit near 1 becomes 1."""
+
+    @wraps(function)
+    def run(*args: P.args, **kwargs: P.kwargs) -> R:
+        with localcontext() as context:
+            context.prec = DIGITS
+            return function(*args, **kwargs)
+
+    return run
 
 
 def _bisect(is_low: Callable[[Decimal], bool], low: Decimal) -> Decimal:
@@ -60,6 +73,7 @@ def _divergence(share: Decimal, rate: Decimal) -> Decimal:
     return share * (share / rate).ln() + (1 - share) * ((1 - share) / (1 - rate)).ln()
 
 
+@_with_digits
 def upper_limit(events: int, slots: int, units: int, error: Decimal) -> Decimal:
     """Give the one-sided upper limit for the share `events / slots` of `units` units."""
     if events == 0:
@@ -75,6 +89,7 @@ def upper_limit(events: int, slots: int, units: int, error: Decimal) -> Decimal:
 class Rule:
     """One size profile and one error for each limit."""
 
+    @_with_digits
     def __init__(self, rows: list[Row], error_per_direction: float) -> None:
         self.count = sum(row[0] for row in rows)
         self.cases = sum(row[0] * row[1] for row in rows)
@@ -83,14 +98,17 @@ class Rule:
         self.ratio = Decimal(self.slots) / self.cases
         self.error = 1 - (-Decimal(error_per_direction) / 2).exp()
 
+    @_with_digits
     def high(self, total: int) -> Decimal:
         limit = upper_limit(total, self.slots, self.count, self.error)
         return min(ONE, self.ratio * (limit + OUTWARD))
 
+    @_with_digits
     def low(self, total: int) -> Decimal:
         limit = upper_limit(self.slots - total, self.slots, self.count, self.error)
         return max(ZERO, self.ratio * (1 - limit - OUTWARD))
 
+    @_with_digits
     def bounds(self, rows: list[Row]) -> tuple[Decimal, Decimal]:
         def total(column: int, sign: int) -> int:
             return sum(row[0] * max(sign * row[column], 0) for row in rows)
@@ -98,6 +116,7 @@ class Rule:
         lower = self.low(total(2, 1)) - self.high(total(2, -1))
         return lower, self.high(total(3, 1)) - self.low(total(3, -1))
 
+    @_with_digits
     def best(self, units: int) -> Decimal:
         """Give the lower bound for `units` units if each case changes from fail to pass."""
         rest, slots = self.slots - self.cases, self.slots
@@ -111,6 +130,7 @@ class Rule:
         low = max(ZERO, self.ratio * (1 - limit - OUTWARD))
         return low - min(ONE, self.ratio * (none + OUTWARD))
 
+    @_with_digits
     def no_change(self, limit: Decimal) -> int | None:
         """Give the smallest number of units for `at_or_above` if no case changes."""
         if limit >= 0:
