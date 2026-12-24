@@ -136,9 +136,29 @@ Synthesis: reject. At least one registered criterion is not met. Failed: violati
   Observed failures 1, blanks 2. The policy counts blanks as failures: 3 against the limit of 1.
 ```
 
-If the agent had a timeout or another endpoint failure, the line names each reason with its count, and it says how eosa counted it. This does not depend on the choice or on the limit. The names are the reasons of the paired input. A line without them means that no endpoint failure was recorded for the arms that the ledger counts.
+If the ledger has the reasons and the agent had a timeout or another endpoint failure, the line names each reason with its count, and it says how eosa counted it. This does not depend on the choice or on the limit. The names are the reasons of the paired input. The ledger has the reasons in these cases:
 
-For example, the counted value is 1, the limit is 2, and three of five candidate outcomes are timeouts. With `person_decides`:
+| Violation result with a version 3 policy | What the line shows |
+| --- | --- |
+| With `--split-blanks` | The reasons of the two arms. For one stratum, only those of that stratum. |
+| Without the option, for all planned cases, and the ledger has the paired result for independent cases | The same reasons. They come from the paired result. |
+| Without the option, for all planned cases, and the ledger does not have that paired result | The line says that the violation result does not show the outcomes of the other arm, and that `--split-blanks` shows them. The paired result for groups does not give the reasons. |
+| Without the option, for one stratum | No line. |
+| No violation result, or no limit in the policy | No line. |
+
+For example, the violation policy counts the baseline, three of six candidate outcomes are timeouts, and the result was made without the option. If the ledger has only this result:
+
+```text
+  The violation result is for the baseline. It does not show if the candidate had timeouts or other unavailable outcomes. To see them, run statistics-rare again with --split-blanks.
+```
+
+If the ledger also has the paired result, or if the result was made with the option:
+
+```text
+  Observed failures 3 (including agent_timeout 3), blanks 0 of the candidate. The violation result is for the baseline, so eosa does not compare them with the limit. agent_timeout is an observed failure here. The numbers of unavailable outcomes include it.
+```
+
+In the next example, the counted value is 1, the limit is 2, and three of five candidate outcomes are timeouts. With `person_decides`:
 
 ```text
 Synthesis: needs_human_review. The evidence does not decide at least one registered criterion.
