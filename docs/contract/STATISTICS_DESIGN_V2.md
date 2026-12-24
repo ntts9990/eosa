@@ -44,8 +44,16 @@ whose group shape matches the supplied input and sidecar. Policy assumptions
 default to unasserted. State them explicitly where the design supports them.
 The seed and declaration binding do not establish registration timing.
 
+If two or more reasons block the sign-flip test, the report is
+`paired_binary_cluster_report.v2`. `reasons` lists each reason of the interval, and
+`test_reasons` lists each reason of the test. `reason` and `test_reason` stay the
+first ones. In all other cases the report is `paired_binary_cluster_report.v1`.
+
 Select a declared v2 design, record its results through `statistics-ledger`,
 and pass the resulting `statistics_ledger.v3` back to the command for synthesis.
+The ledger is `statistics_ledger.v6` if it has
+[counted outcomes](STATISTICS_LEDGER_V1.md#counted-outcomes) that the locked
+declaration does not have, or a result with two or more reasons.
 The grouped method is descriptive in that synthesis. Its percentile interval has
 no established coverage for the design, and its result does not record the
 change of each group. The finding is `undetermined` with

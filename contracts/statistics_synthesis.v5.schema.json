@@ -1,0 +1,1756 @@
+{
+  "$defs": {
+    "amount_summary": {
+      "additionalProperties": false,
+      "properties": {
+        "max": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "maximum": 1000000000000,
+              "minimum": 0,
+              "type": "number"
+            }
+          ]
+        },
+        "median": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "maximum": 1000000000000,
+              "minimum": 0,
+              "type": "number"
+            }
+          ]
+        },
+        "recorded": {
+          "maximum": 20000,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "recorded",
+        "median",
+        "max"
+      ],
+      "type": "object"
+    },
+    "arm": {
+      "additionalProperties": false,
+      "properties": {
+        "clusters": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "maximum": 20000,
+              "minimum": 0,
+              "type": "integer"
+            }
+          ]
+        },
+        "cost_amount": {
+          "$ref": "#/$defs/amount_summary"
+        },
+        "endpoints": {
+          "additionalProperties": false,
+          "properties": {
+            "acceptance": {
+              "$ref": "#/$defs/endpoint_summary"
+            },
+            "completion": {
+              "$ref": "#/$defs/endpoint_summary"
+            }
+          },
+          "required": [
+            "completion",
+            "acceptance"
+          ],
+          "type": "object"
+        },
+        "human_touches": {
+          "$ref": "#/$defs/quantity_summary"
+        },
+        "human_touches_median_interval": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/median_interval"
+            }
+          ]
+        },
+        "planned_runs": {
+          "maximum": 20000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "run_elapsed_ms": {
+          "$ref": "#/$defs/quantity_summary"
+        },
+        "tokens_total": {
+          "$ref": "#/$defs/quantity_summary"
+        }
+      },
+      "required": [
+        "planned_runs",
+        "clusters",
+        "endpoints",
+        "human_touches",
+        "human_touches_median_interval",
+        "tokens_total",
+        "cost_amount",
+        "run_elapsed_ms"
+      ],
+      "type": "object"
+    },
+    "digest": {
+      "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])",
+      "type": "string"
+    },
+    "endpoint_summary": {
+      "additionalProperties": false,
+      "properties": {
+        "clopper_pearson": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/rate_bounds"
+            }
+          ]
+        },
+        "counts": {
+          "additionalProperties": false,
+          "properties": {
+            "censored": {
+              "maximum": 20000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "failed_before_endpoint": {
+              "maximum": 20000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "missing": {
+              "maximum": 20000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "reached": {
+              "maximum": 20000,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "reached",
+            "censored",
+            "failed_before_endpoint",
+            "missing"
+          ],
+          "type": "object"
+        },
+        "kaplan_meier_median": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "elapsed_ms": {
+                  "maximum": 1000000000000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "survival": {
+                  "maximum": 0.5,
+                  "minimum": 0,
+                  "type": "number"
+                }
+              },
+              "required": [
+                "elapsed_ms",
+                "survival"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "observed_reached_fraction": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        "possible_reach_fraction": {
+          "$ref": "#/$defs/rate_bounds"
+        },
+        "reached_elapsed_ms": {
+          "$ref": "#/$defs/quantity_summary"
+        },
+        "reached_median_interval_ms": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/median_interval"
+            }
+          ]
+        }
+      },
+      "required": [
+        "counts",
+        "observed_reached_fraction",
+        "possible_reach_fraction",
+        "clopper_pearson",
+        "reached_elapsed_ms",
+        "reached_median_interval_ms",
+        "kaplan_meier_median"
+      ],
+      "type": "object"
+    },
+    "goal_report": {
+      "additionalProperties": false,
+      "else": {
+        "properties": {
+          "finding": {
+            "not": {
+              "const": "no_criterion"
+            }
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "criterion": {
+            "const": null
+          }
+        }
+      },
+      "properties": {
+        "codes": {
+          "items": {
+            "enum": [
+              "COST_TIME_ABOVE_LIMIT",
+              "NO_METHOD_SELECTED",
+              "PRECONDITION_FAILED",
+              "COST_ARM_NOT_CANDIDATE",
+              "METHOD_NOT_MEASURED",
+              "INTERVAL_LEVEL_BELOW_DECISION_LEVEL",
+              "INTERVAL_CROSSES_LIMIT",
+              "MISSINGNESS_CAN_FLIP",
+              "NO_CRITERION_REGISTERED",
+              "MULTIVERSE_UNSTABLE"
+            ]
+          },
+          "maxItems": 8,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "criterion": {
+          "enum": [
+            null,
+            "cost_time"
+          ]
+        },
+        "finding": {
+          "enum": [
+            "limit_exceeded",
+            "limit_not_exceeded",
+            "undetermined",
+            "no_method_selected",
+            "no_criterion"
+          ]
+        },
+        "goal": {
+          "const": "compare_versions"
+        }
+      },
+      "required": [
+        "goal",
+        "criterion",
+        "finding",
+        "codes"
+      ],
+      "then": {
+        "anyOf": [
+          {
+            "properties": {
+              "finding": {
+                "enum": [
+                  "no_criterion",
+                  "no_method_selected"
+                ]
+              }
+            }
+          },
+          {
+            "properties": {
+              "codes": {
+                "contains": {
+                  "const": "MULTIVERSE_UNSTABLE"
+                }
+              },
+              "finding": {
+                "const": "undetermined"
+              }
+            }
+          }
+        ]
+      },
+      "type": "object"
+    },
+    "median_interval": {
+      "additionalProperties": false,
+      "properties": {
+        "coverage": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        "high": {
+          "maximum": 1000000000000,
+          "minimum": 0,
+          "type": "number"
+        },
+        "low": {
+          "maximum": 1000000000000,
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "low",
+        "high",
+        "coverage"
+      ],
+      "type": "object"
+    },
+    "method_report": {
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "const": "statistics-cost"
+        },
+        "estimand": {
+          "const": "run_cost_and_endpoint_time"
+        },
+        "ledger_state": {
+          "enum": [
+            "recorded",
+            "not_measured"
+          ]
+        },
+        "result_reason": {
+          "enum": [
+            null,
+            "runs_not_measurement_grade",
+            "inference_assumptions_unasserted",
+            "all_endpoint_outcomes_missing",
+            "result_not_supplied"
+          ]
+        },
+        "result_reasons": {
+          "description": "Every reason that blocks the result. `result_reason` is the first one.",
+          "items": {
+            "enum": [
+              "runs_not_measurement_grade",
+              "inference_assumptions_unasserted",
+              "all_endpoint_outcomes_missing"
+            ]
+          },
+          "maxItems": 3,
+          "minItems": 2,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "result_state": {
+          "enum": [
+            null,
+            "measured",
+            "descriptive_only",
+            "not_measured"
+          ]
+        },
+        "rule": {
+          "$ref": "#/$defs/rule"
+        },
+        "values": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "arms": {
+                  "additionalProperties": false,
+                  "minProperties": 1,
+                  "properties": {
+                    "baseline": {
+                      "$ref": "#/$defs/arm"
+                    },
+                    "candidate": {
+                      "$ref": "#/$defs/arm"
+                    }
+                  },
+                  "type": "object"
+                },
+                "counts": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "additional_repeat_slots_excluded": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "clusters": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "maximum": 20000,
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "complete_cases": {
+                      "maximum": 20000,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "measurement_grade_runs": {
+                      "maximum": 20000,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "planned_cases": {
+                      "maximum": 20000,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "planned_runs": {
+                      "maximum": 20000,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "unavailable_slots": {
+                      "maximum": 20000,
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "planned_cases",
+                    "complete_cases",
+                    "unavailable_slots",
+                    "measurement_grade_runs",
+                    "planned_runs",
+                    "clusters",
+                    "additional_repeat_slots_excluded"
+                  ],
+                  "type": "object"
+                },
+                "design": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "clock_scope": {
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}(?![\\s\\S])",
+                      "type": "string"
+                    },
+                    "cluster_unit": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "enum": [
+                            "producer_run",
+                            "conversation",
+                            "document",
+                            "operator_declared"
+                          ]
+                        }
+                      ]
+                    },
+                    "confidence": {
+                      "exclusiveMaximum": 1,
+                      "exclusiveMinimum": 0,
+                      "type": "number"
+                    },
+                    "cost_unit": {
+                      "const": "currency_unit"
+                    },
+                    "currency": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "pattern": "^[A-Z]{3}(?![\\s\\S])",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "dependence": {
+                      "enum": [
+                        "independent",
+                        "clustered",
+                        "unknown"
+                      ]
+                    },
+                    "elapsed_unit": {
+                      "const": "ms"
+                    },
+                    "fixed_sample": {
+                      "type": "boolean"
+                    },
+                    "pairing": {
+                      "enum": [
+                        "unpaired",
+                        "paired_by_case"
+                      ]
+                    },
+                    "sign_flip_invariance": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "dependence",
+                    "cluster_unit",
+                    "pairing",
+                    "clock_scope",
+                    "currency",
+                    "confidence",
+                    "fixed_sample",
+                    "sign_flip_invariance",
+                    "elapsed_unit",
+                    "cost_unit"
+                  ],
+                  "type": "object"
+                },
+                "next_actions": {
+                  "enum": [
+                    [
+                      "review_cost_time_evidence"
+                    ],
+                    [
+                      "review_cost_time_evidence",
+                      "collect_missing_observations"
+                    ]
+                  ]
+                },
+                "paired": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "acceptance": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "exact_sign_flip": {
+                              "oneOf": [
+                                {
+                                  "type": "null"
+                                },
+                                {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "extreme": {
+                                      "maximum": 4096,
+                                      "minimum": 1,
+                                      "type": "integer"
+                                    },
+                                    "p_value": {
+                                      "maximum": 1,
+                                      "minimum": 0,
+                                      "type": "number"
+                                    },
+                                    "total": {
+                                      "maximum": 4096,
+                                      "minimum": 1,
+                                      "type": "integer"
+                                    }
+                                  },
+                                  "required": [
+                                    "extreme",
+                                    "total",
+                                    "p_value"
+                                  ],
+                                  "type": "object"
+                                }
+                              ]
+                            },
+                            "mean_candidate_minus_baseline_ms": {
+                              "oneOf": [
+                                {
+                                  "type": "null"
+                                },
+                                {
+                                  "maximum": 1000000000000,
+                                  "minimum": -1000000000000,
+                                  "type": "number"
+                                }
+                              ]
+                            },
+                            "planned_pairs": {
+                              "maximum": 20000,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "reached_pairs": {
+                              "maximum": 20000,
+                              "minimum": 0,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "planned_pairs",
+                            "reached_pairs",
+                            "mean_candidate_minus_baseline_ms",
+                            "exact_sign_flip"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    },
+                    "completion": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "exact_sign_flip": {
+                              "oneOf": [
+                                {
+                                  "type": "null"
+                                },
+                                {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "extreme": {
+                                      "maximum": 4096,
+                                      "minimum": 1,
+                                      "type": "integer"
+                                    },
+                                    "p_value": {
+                                      "maximum": 1,
+                                      "minimum": 0,
+                                      "type": "number"
+                                    },
+                                    "total": {
+                                      "maximum": 4096,
+                                      "minimum": 1,
+                                      "type": "integer"
+                                    }
+                                  },
+                                  "required": [
+                                    "extreme",
+                                    "total",
+                                    "p_value"
+                                  ],
+                                  "type": "object"
+                                }
+                              ]
+                            },
+                            "mean_candidate_minus_baseline_ms": {
+                              "oneOf": [
+                                {
+                                  "type": "null"
+                                },
+                                {
+                                  "maximum": 1000000000000,
+                                  "minimum": -1000000000000,
+                                  "type": "number"
+                                }
+                              ]
+                            },
+                            "planned_pairs": {
+                              "maximum": 20000,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "reached_pairs": {
+                              "maximum": 20000,
+                              "minimum": 0,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "planned_pairs",
+                            "reached_pairs",
+                            "mean_candidate_minus_baseline_ms",
+                            "exact_sign_flip"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "completion",
+                    "acceptance"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "design",
+                "counts",
+                "arms",
+                "paired",
+                "next_actions"
+              ],
+              "type": "object"
+            }
+          ]
+        }
+      },
+      "required": [
+        "rule",
+        "command",
+        "estimand",
+        "ledger_state",
+        "result_state",
+        "result_reason",
+        "values"
+      ],
+      "type": "object"
+    },
+    "outcome_counts": {
+      "additionalProperties": false,
+      "description": "The outcomes of a declaration that states no unavailable outcome, next to the outcomes that the results count. `counted` is null if the results have unavailable outcomes, but no result counts both arms of all planned cases. `refused_methods` names each selected method that the counted numbers do not permit.",
+      "properties": {
+        "counted": {
+          "additionalProperties": false,
+          "properties": {
+            "complete_cases": {
+              "maximum": 10000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "unavailable_slots": {
+              "maximum": 640000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "complete_cases",
+            "unavailable_slots"
+          ],
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "declared": {
+          "additionalProperties": false,
+          "properties": {
+            "complete_cases": {
+              "maximum": 10000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "unavailable_slots": {
+              "const": 0
+            }
+          },
+          "required": [
+            "complete_cases",
+            "unavailable_slots"
+          ],
+          "type": "object"
+        },
+        "refused_methods": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "codes": {
+                "items": {
+                  "enum": [
+                    "MEASUREMENT_TYPE_MISMATCH",
+                    "DESIGN_MISMATCH",
+                    "NO_PLANNED_INVENTORY",
+                    "UNIT_OF_ANALYSIS_MISMATCH",
+                    "NOT_INDEPENDENT_UNITS",
+                    "INSUFFICIENT_PAIRS",
+                    "INSUFFICIENT_RUNS",
+                    "INSUFFICIENT_CASES",
+                    "NOT_CLUSTERED_DESIGN",
+                    "STRATUM_METHOD_REQUIRED",
+                    "NO_CLUSTER_OR_STRATUM",
+                    "DEPENDENCE_UNKNOWN",
+                    "NO_DECLARED_STRATA"
+                  ]
+                },
+                "maxItems": 6,
+                "minItems": 1,
+                "type": "array",
+                "uniqueItems": true
+              },
+              "rule": {
+                "$ref": "#/$defs/rule"
+              }
+            },
+            "required": [
+              "rule",
+              "codes"
+            ],
+            "type": "object"
+          },
+          "maxItems": 8,
+          "type": "array"
+        }
+      },
+      "required": [
+        "declared",
+        "counted",
+        "refused_methods"
+      ],
+      "type": "object"
+    },
+    "quantity_summary": {
+      "additionalProperties": false,
+      "properties": {
+        "max": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "maximum": 1000000000000,
+              "minimum": 0,
+              "type": "integer"
+            }
+          ]
+        },
+        "median": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "maximum": 1000000000000,
+              "minimum": 0,
+              "type": "number"
+            }
+          ]
+        },
+        "recorded": {
+          "maximum": 20000,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "recorded",
+        "median",
+        "max"
+      ],
+      "type": "object"
+    },
+    "rate_bounds": {
+      "additionalProperties": false,
+      "properties": {
+        "high": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        "low": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "low",
+        "high"
+      ],
+      "type": "object"
+    },
+    "refusal_value": {
+      "oneOf": [
+        {
+          "maxLength": 48,
+          "type": [
+            "null",
+            "string",
+            "integer",
+            "boolean"
+          ]
+        },
+        {
+          "items": {
+            "maxLength": 48,
+            "type": "string"
+          },
+          "maxItems": 4,
+          "type": "array"
+        },
+        {
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "any_of": {
+              "items": {
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "dependence": {
+                    "const": "clustered"
+                  },
+                  "strata_declared": {
+                    "const": true
+                  }
+                },
+                "type": "object"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "arms": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "declared": {
+              "type": "boolean"
+            },
+            "dependence": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "known_bad": {
+              "type": "boolean"
+            },
+            "known_good": {
+              "type": "boolean"
+            },
+            "minimum": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "pairing": {
+              "maxLength": 48,
+              "type": "string"
+            },
+            "strata_declared": {
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        }
+      ]
+    },
+    "reject_reason": {
+      "const": "COST_TIME_ABOVE_LIMIT"
+    },
+    "review_reason": {
+      "enum": [
+        "NO_METHOD_SELECTED",
+        "PRECONDITION_FAILED",
+        "COST_ARM_NOT_CANDIDATE",
+        "METHOD_NOT_MEASURED",
+        "INTERVAL_LEVEL_BELOW_DECISION_LEVEL",
+        "INTERVAL_CROSSES_LIMIT",
+        "MISSINGNESS_CAN_FLIP",
+        "MULTIVERSE_UNSTABLE",
+        "NO_CRITERION_REGISTERED",
+        "HUMAN_DECISION_REQUIRED"
+      ]
+    },
+    "rule": {
+      "const": "compare_versions.cost_time_summary.v1"
+    }
+  },
+  "$id": "urn:eosa:contract:statistics_synthesis.v5",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "else": {
+        "properties": {
+          "evidence_state": {
+            "not": {
+              "const": "criteria_not_met"
+            }
+          },
+          "reasons": {
+            "contains": {
+              "const": "HUMAN_DECISION_REQUIRED"
+            },
+            "items": {
+              "$ref": "#/$defs/review_reason"
+            }
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "conclusion": {
+            "const": "reject"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "evidence_state": {
+            "const": "criteria_not_met"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/$defs/reject_reason"
+            },
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "else": {
+        "properties": {
+          "goals": {
+            "not": {
+              "contains": {
+                "properties": {
+                  "finding": {
+                    "enum": [
+                      "harm_established",
+                      "limit_exceeded"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "evidence_state": {
+            "const": "criteria_not_met"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "goals": {
+            "contains": {
+              "properties": {
+                "finding": {
+                  "enum": [
+                    "harm_established",
+                    "limit_exceeded"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "else": {
+        "properties": {
+          "goals": {
+            "contains": {
+              "properties": {
+                "criterion": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "evidence_state": {
+            "const": "no_criterion_registered"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "goals": {
+            "items": {
+              "properties": {
+                "criterion": {
+                  "const": null
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "evidence_state": {
+            "const": "criteria_met"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "goals": {
+            "not": {
+              "contains": {
+                "properties": {
+                  "criterion": {
+                    "type": "string"
+                  },
+                  "finding": {
+                    "enum": [
+                      "undetermined",
+                      "no_method_selected"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "evidence_state": {
+            "const": "evidence_insufficient"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "goals": {
+            "contains": {
+              "properties": {
+                "criterion": {
+                  "type": "string"
+                },
+                "finding": {
+                  "enum": [
+                    "undetermined",
+                    "no_method_selected"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "description": "A statistics synthesis that shows the counted outcomes of a locked declaration, or every reason of a result that two or more reasons block. The conclusion rules are those of the earlier versions. The synthesis grants no approval.",
+  "properties": {
+    "conclusion": {
+      "enum": [
+        "reject",
+        "needs_human_review"
+      ]
+    },
+    "decision_table": {
+      "additionalProperties": false,
+      "properties": {
+        "digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "id": {
+          "const": "eosa.statistics_decision_table.v3"
+        }
+      },
+      "required": [
+        "id",
+        "digest"
+      ],
+      "type": "object"
+    },
+    "evidence_state": {
+      "description": "What the evidence did for the registered criteria. criteria_met: each registered criterion has a finding on the permitted side, and a person makes the decision. criteria_not_met: one or more criteria failed. evidence_insufficient: no criterion failed, and one or more are not decided. no_criterion_registered: no goal has a criterion. No value approves a change.",
+      "enum": [
+        "criteria_met",
+        "criteria_not_met",
+        "evidence_insufficient",
+        "no_criterion_registered"
+      ]
+    },
+    "execution_authorized": {
+      "const": false
+    },
+    "goals": {
+      "items": {
+        "$ref": "#/$defs/goal_report"
+      },
+      "maxItems": 1,
+      "minItems": 1,
+      "type": "array"
+    },
+    "human_review": {
+      "const": "required"
+    },
+    "ledger": {
+      "additionalProperties": false,
+      "properties": {
+        "identity": {
+          "$ref": "#/$defs/digest"
+        },
+        "input_identity": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/digest"
+            }
+          ]
+        }
+      },
+      "required": [
+        "identity",
+        "input_identity"
+      ],
+      "type": "object"
+    },
+    "limitations": {
+      "const": [
+        "deterministic_rules_only",
+        "criteria_registration_time_not_verified",
+        "ledger_not_authenticated",
+        "no_approval_authority"
+      ]
+    },
+    "merge_authorized": {
+      "const": false
+    },
+    "methods": {
+      "items": {
+        "$ref": "#/$defs/method_report"
+      },
+      "maxItems": 1,
+      "type": "array"
+    },
+    "multiplicity": {
+      "const": null
+    },
+    "multiverse": {
+      "const": null
+    },
+    "outcome_counts": {
+      "$ref": "#/$defs/outcome_counts"
+    },
+    "policy": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "cost_time": {
+              "additionalProperties": false,
+              "not": {
+                "properties": {
+                  "max_human_touches": {
+                    "const": null
+                  },
+                  "max_median_elapsed_ms": {
+                    "const": null
+                  }
+                }
+              },
+              "properties": {
+                "arm": {
+                  "enum": [
+                    "baseline",
+                    "candidate"
+                  ]
+                },
+                "clock_scope": {
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}(?![\\s\\S])",
+                  "type": "string"
+                },
+                "endpoint": {
+                  "enum": [
+                    "completion",
+                    "acceptance"
+                  ]
+                },
+                "max_human_touches": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "maximum": 1000000000000,
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "max_median_elapsed_ms": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "maximum": 1000000000000,
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "arm",
+                "endpoint",
+                "clock_scope",
+                "max_median_elapsed_ms",
+                "max_human_touches"
+              ],
+              "type": "object"
+            },
+            "file_sha256": {
+              "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])",
+              "type": "string"
+            }
+          },
+          "required": [
+            "file_sha256",
+            "cost_time"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "reasons": {
+      "items": {
+        "enum": [
+          "COST_TIME_ABOVE_LIMIT",
+          "NO_METHOD_SELECTED",
+          "PRECONDITION_FAILED",
+          "COST_ARM_NOT_CANDIDATE",
+          "METHOD_NOT_MEASURED",
+          "INTERVAL_LEVEL_BELOW_DECISION_LEVEL",
+          "INTERVAL_CROSSES_LIMIT",
+          "MISSINGNESS_CAN_FLIP",
+          "MULTIVERSE_UNSTABLE",
+          "NO_CRITERION_REGISTERED",
+          "HUMAN_DECISION_REQUIRED"
+        ]
+      },
+      "maxItems": 10,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "refusal_details": {
+      "description": "Goal-local explanation of the primary selection's refusals.",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "conditions": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "check": {
+                  "pattern": "^[a-z_]{1,48}$",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "code": {
+                  "pattern": "^[A-Z_]{1,64}$",
+                  "type": "string"
+                },
+                "current": {
+                  "$ref": "#/$defs/refusal_value"
+                },
+                "next_action": {
+                  "pattern": "^[A-Z_]{1,64}$",
+                  "type": "string"
+                },
+                "required": {
+                  "$ref": "#/$defs/refusal_value"
+                }
+              },
+              "required": [
+                "code",
+                "check",
+                "current",
+                "required",
+                "next_action"
+              ],
+              "type": "object"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "type": "array"
+          },
+          "goal": {
+            "$ref": "#/$defs/goal_report/properties/goal"
+          },
+          "other_goals": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "goal": {
+                  "$ref": "#/$defs/goal_report/properties/goal"
+                },
+                "state": {
+                  "enum": [
+                    "no_method_selected",
+                    "methods_selected"
+                  ]
+                }
+              },
+              "required": [
+                "goal",
+                "state"
+              ],
+              "type": "object"
+            },
+            "maxItems": 7,
+            "type": "array"
+          },
+          "rule": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/$defs/rule"
+              }
+            ]
+          },
+          "state": {
+            "enum": [
+              "no_method_selected",
+              "methods_selected"
+            ]
+          }
+        },
+        "required": [
+          "goal",
+          "state",
+          "rule",
+          "conditions",
+          "other_goals"
+        ],
+        "type": "object"
+      },
+      "maxItems": 16,
+      "type": "array"
+    },
+    "refused_methods": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "codes": {
+            "items": {
+              "enum": [
+                "MEASUREMENT_TYPE_MISMATCH",
+                "DESIGN_MISMATCH",
+                "NO_PLANNED_INVENTORY",
+                "UNIT_OF_ANALYSIS_MISMATCH",
+                "NOT_INDEPENDENT_UNITS",
+                "INSUFFICIENT_PAIRS",
+                "INSUFFICIENT_RUNS",
+                "INSUFFICIENT_CASES",
+                "NOT_CLUSTERED_DESIGN",
+                "STRATUM_METHOD_REQUIRED",
+                "NO_CLUSTER_OR_STRATUM",
+                "DEPENDENCE_UNKNOWN",
+                "NO_DECLARED_STRATA"
+              ]
+            },
+            "maxItems": 6,
+            "minItems": 1,
+            "type": "array",
+            "uniqueItems": true
+          },
+          "rule": {
+            "$ref": "#/$defs/rule"
+          }
+        },
+        "required": [
+          "rule",
+          "codes"
+        ],
+        "type": "object"
+      },
+      "maxItems": 1,
+      "type": "array"
+    },
+    "report_binding": {
+      "additionalProperties": false,
+      "properties": {
+        "content_digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "ledgers": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "declaration_digest": {
+                "$ref": "#/$defs/digest"
+              },
+              "declaration_identity": {
+                "$ref": "#/$defs/digest"
+              },
+              "input_identity": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/$defs/digest"
+                  }
+                ]
+              },
+              "ledger_identity": {
+                "$ref": "#/$defs/digest"
+              },
+              "selection_digest": {
+                "$ref": "#/$defs/digest"
+              }
+            },
+            "required": [
+              "ledger_identity",
+              "declaration_identity",
+              "declaration_digest",
+              "input_identity",
+              "selection_digest"
+            ],
+            "type": "object"
+          },
+          "maxItems": 8,
+          "minItems": 1,
+          "type": "array"
+        },
+        "pair_binary": {
+          "additionalProperties": false,
+          "properties": {
+            "identity": {
+              "$ref": "#/$defs/digest"
+            },
+            "input_digest": {
+              "$ref": "#/$defs/digest"
+            },
+            "policy_digest": {
+              "$ref": "#/$defs/digest"
+            }
+          },
+          "required": [
+            "identity",
+            "input_digest",
+            "policy_digest"
+          ],
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "ledgers",
+        "pair_binary",
+        "content_digest"
+      ],
+      "type": "object"
+    },
+    "run_statements": {
+      "description": "What the operator states about the run (statistics_run_statement.v1). One row for each ledger that has a statement, in ledger order. Absent if no ledger has one. eosa does not check a statement. No finding, conclusion, reason, or evidence_state reads it.",
+      "items": {
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "else": {
+              "properties": {
+                "codes": {
+                  "not": {
+                    "contains": {
+                      "const": "PLAN_NOT_FOLLOWED"
+                    }
+                  }
+                }
+              }
+            },
+            "if": {
+              "properties": {
+                "plan_followed": {
+                  "const": "no"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "codes": {
+                  "contains": {
+                    "const": "PLAN_NOT_FOLLOWED"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "else": {
+              "properties": {
+                "codes": {
+                  "not": {
+                    "contains": {
+                      "const": "CHANGED_CODE_DID_NOT_RUN"
+                    }
+                  }
+                }
+              }
+            },
+            "if": {
+              "properties": {
+                "changed_code_executions": {
+                  "const": 0
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "codes": {
+                  "contains": {
+                    "const": "CHANGED_CODE_DID_NOT_RUN"
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "properties": {
+          "changed_code_executions": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "changed_code_opportunities": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "choice": {
+            "const": "primary"
+          },
+          "claim_scope": {
+            "const": "operator_declared_unverified"
+          },
+          "codes": {
+            "description": "PLAN_NOT_FOLLOWED: plan_followed is no. CHANGED_CODE_DID_NOT_RUN: the stated number of executions is 0. A null count gives no code. The codes are not reasons for the conclusion.",
+            "items": {
+              "enum": [
+                "PLAN_NOT_FOLLOWED",
+                "CHANGED_CODE_DID_NOT_RUN"
+              ]
+            },
+            "maxItems": 2,
+            "type": "array",
+            "uniqueItems": true
+          },
+          "declaration_identity": {
+            "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "file_sha256": {
+            "$ref": "#/$defs/digest"
+          },
+          "plan_deviations": {
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 16,
+            "type": "array"
+          },
+          "plan_followed": {
+            "enum": [
+              "yes",
+              "no",
+              null
+            ]
+          },
+          "statement_digest": {
+            "$ref": "#/$defs/digest"
+          }
+        },
+        "required": [
+          "choice",
+          "file_sha256",
+          "statement_digest",
+          "claim_scope",
+          "declaration_identity",
+          "plan_followed",
+          "plan_deviations",
+          "changed_code_executions",
+          "changed_code_opportunities",
+          "codes"
+        ],
+        "type": "object"
+      },
+      "maxItems": 1,
+      "minItems": 1,
+      "type": "array"
+    },
+    "schema": {
+      "const": "statistics_synthesis.v5"
+    }
+  },
+  "required": [
+    "schema",
+    "ledger",
+    "decision_table",
+    "policy",
+    "conclusion",
+    "reasons",
+    "evidence_state",
+    "goals",
+    "methods",
+    "refused_methods",
+    "multiverse",
+    "multiplicity",
+    "human_review",
+    "merge_authorized",
+    "execution_authorized",
+    "limitations"
+  ],
+  "title": "statistics_synthesis.v5",
+  "type": "object"
+}

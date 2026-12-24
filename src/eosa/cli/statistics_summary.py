@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import argparse
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from typing import Final, cast
 
 from eosa.cli.statistics_run_statement_text import ledger_statement, synthesis_statements
@@ -18,6 +18,9 @@ from eosa.instrument.evidence.common_paired import (
 )
 from eosa.instrument.evidence.statistics_cluster_paired import (
     POLICY_SCHEMA as CLUSTER_POLICY_SCHEMA,
+)
+from eosa.instrument.evidence.statistics_cluster_paired import (
+    REASONS_REPORT_SCHEMA as CLUSTER_REASONS_REPORT_SCHEMA,
 )
 from eosa.instrument.evidence.statistics_cost import RULE as COST_RULE
 from eosa.instrument.evidence.statistics_selection import (
@@ -37,9 +40,12 @@ from eosa.instrument.evidence.statistics_synthesis import (
     LEDGER_SCHEMA,
     MC_LEDGER_SCHEMA,
     MET_FINDINGS,
+    OUTCOME_COUNTS,
+    OUTCOME_LEDGER_SCHEMAS,
     PAIRED_RULE,
     RARE_RULE,
     has_criterion_without_goal,
+    result_reasons,
 )
 
 REASON_TEXT: Final = {
@@ -161,6 +167,52 @@ def _range(low: object, high: object) -> str:
     return f"[{_percent(low)}, {_percent(high)}]"
 
 
+def reason_words(first: object, reasons: object) -> str:
+    """Write every reason of a result, or the one reason that it names."""
+    return ", ".join(cast(Sequence[str], reasons)) if reasons else str(first)
+
+
+def outcome_statement(outcomes: Mapping[str, object]) -> str:
+    """Put the outcomes of the locked declaration next to the outcomes that were counted."""
+    declared = _object(outcomes["declared"])
+    if outcomes["counted"] is None:
+        shown = (
+            f"Complete cases: {declared['complete_cases']} declared, not known after the run. "
+            f"Unavailable outcomes: {declared['unavailable_slots']} declared, not known after the "
+            "run. The results have unavailable outcomes, but no result counts both arms of all "
+            "planned cases."
+        )
+    else:
+        counted = _object(outcomes["counted"])
+        shown = (
+            f"Complete cases: {declared['complete_cases']} declared, "
+            f"{counted['complete_cases']} counted. "
+            f"Unavailable outcomes: {declared['unavailable_slots']} declared, "
+            f"{counted['unavailable_slots']} counted. All findings use the counted numbers."
+        )
+    refused = ", ".join(
+        f"{row['rule']} ({', '.join(cast(list[str], row['codes']))})"
+        for row in _rows(outcomes["refused_methods"])
+    )
+    return shown + (f" The counted numbers do not permit: {refused}." if refused else "")
+
+
+def outcome_statements(report: Mapping[str, object], *, numbered: bool = False) -> list[str]:
+    """Write the counted outcomes of one ledger, or of each analysis choice that has them."""
+    if report.get("multiverse") is None:
+        rows = [("", report)]
+    else:
+        choices = _rows(_object(report["multiverse"])["choices"])
+        rows = [
+            (f"Analysis choice {index if numbered else choice['choice']}. ", choice)
+            for index, choice in enumerate(choices, 1)
+        ]
+    return [
+        prefix + outcome_statement(_object(row[OUTCOME_COUNTS]))
+        for prefix, row in rows if OUTCOME_COUNTS in row
+    ]
+
+
 def pair_cells(cells: Mapping[str, object], names: tuple[str, ...], *, measured: bool) -> str:
     """Count the complete pairs by outcome. A difference of zero does not show these counts.
 
@@ -275,7 +327,7 @@ VALUE_CELLS = ("fail_pass_cases", "pass_fail_cases", "fail_fail_cases", "pass_pa
 
 
 def render_paired(report: dict[str, object]) -> str:
-    if report["schema"] == CLUSTER_REPORT_SCHEMA:
+    if report["schema"] in (CLUSTER_REPORT_SCHEMA, CLUSTER_REASONS_REPORT_SCHEMA):
         result = _object(report["result"])
         counts = _object(result["counts"])
         interval = result["interval"]
@@ -286,7 +338,8 @@ def render_paired(report: dict[str, object]) -> str:
             f"Clusters: {counts['clusters']}. Effect: {_percent(result['effect'])}.",
         ]
         if interval is None:
-            lines.append(f"Interval unavailable: {result['reason']}.")
+            named = reason_words(result["reason"], result.get("reasons"))
+            lines.append(f"Interval unavailable: {named}.")
         else:
             bounds = _object(interval)
             lines.append(
@@ -296,7 +349,8 @@ def render_paired(report: dict[str, object]) -> str:
         if test is not None:
             lines.append(f"Sign-flip p = {_number(_object(test)['p_value'])}.")
         else:
-            lines.append(f"Sign-flip test unavailable: {result['test_reason']}.")
+            named = reason_words(result["test_reason"], result.get("test_reasons"))
+            lines.append(f"Sign-flip test unavailable: {named}.")
         return "\n".join([*lines, ADVISORY])
     if report["schema"] in (POLICY_SCHEMA, CLUSTER_POLICY_SCHEMA):
         return (
@@ -313,7 +367,8 @@ def render_paired(report: dict[str, object]) -> str:
         *filter(None, [unavailable_reasons(result["unavailable_by_reason"])]),
     ]
     if result["test"] is None:
-        lines.append(f"Reason: {result['reason']}")
+        named = reason_words(result["reason"], result.get("reasons"))
+        lines.append(f"{'Reasons' if 'reasons' in result else 'Reason'}: {named}")
     else:
         interval = _object(result["interval"])
         test = _object(result["test"])
@@ -351,6 +406,8 @@ def render_rare(report: dict[str, object]) -> str:
     if report["schema"] == "rare_violation_upper.v2":
         case_block = _object(report["case_rate"])
         cluster_block = _object(report["cluster_prevalence"])
+        reasons = result_reasons(STRATUM_RATE_RULE, report)
+        named = f"Reasons: {', '.join(reasons)}.\n" if len(reasons) > 1 else ""
         premise = (
             ""
             if cluster_block["exact_upper"] is None
@@ -360,13 +417,14 @@ def render_rare(report: dict[str, object]) -> str:
         return (
             f"Violation arm: {_object(report['policy'])['arm']}. "
             f"Case violation rate: {_percent(case_block['estimate'])}. "
-            f"Clusters with a violation: {_percent(cluster_block['estimate'])}.\n"
+            f"Clusters with a violation: {_percent(cluster_block['estimate'])}.\n{named}"
             f"Cluster-prevalence upper endpoint: {_percent(cluster_block['exact_upper'])} "
             f"across {cluster_block['planned_clusters']} planned clusters. {premise}{ADVISORY}"
         )
     counts = _object(report["counts"])
     policy = _object(report["policy"])
-    reason = "" if report["reason"] is None else f" ({report['reason']})"
+    named = reason_words(report["reason"], result_reasons(RARE_RULE, report))
+    reason = "" if report["reason"] is None else f" ({named})"
     return (
         f"Violation rate: {report['state']}{reason}. Arm: {policy['arm']}.\n"
         f"Observed violations: {counts['observed_violations']}/{counts['observed_opportunities']}. "
@@ -581,7 +639,11 @@ def _method_values(method: dict[str, object]) -> str:
 
 
 def _render_synthesis(report: dict[str, object]) -> str:
-    lines = [f"Synthesis: {conclusion_statement(report)}", *synthesis_statements(report)]
+    lines = [
+        f"Synthesis: {conclusion_statement(report)}",
+        *(f"  {line}" for line in outcome_statements(report)),
+        *synthesis_statements(report),
+    ]
     for goal in _rows(report["goals"]):
         finding = FINDING_TEXT[cast(str, goal["finding"])]
         criterion = "" if goal["criterion"] is None else f" ({goal['criterion']})"
@@ -600,7 +662,8 @@ def _render_synthesis(report: dict[str, object]) -> str:
         )
     for method in _rows(report["methods"]):
         state = method["result_state"] or method["ledger_state"]
-        reason = "" if method["result_reason"] is None else f" ({method['result_reason']})"
+        named = reason_words(method["result_reason"], method.get("result_reasons"))
+        reason = "" if method["result_reason"] is None else f" ({named})"
         lines.append(f"{method['command']}: {state}{reason}")
         if method["rule"] == COST_RULE and method["values"] is not None:
             counts = _object(_object(method["values"])["counts"])
@@ -619,10 +682,11 @@ def _render_synthesis(report: dict[str, object]) -> str:
 def render_ledger(report: dict[str, object]) -> str:
     if report["schema"] in (
         LEDGER_SCHEMA, MC_LEDGER_SCHEMA, DESIGN_LEDGER_SCHEMA, COST_LEDGER_SCHEMA,
-        CHECKLIST_LEDGER_SCHEMA,
+        CHECKLIST_LEDGER_SCHEMA, *OUTCOME_LEDGER_SCHEMAS,
     ):
         lines = [
-            "Statistics ledger (recorded results are source claims)", *ledger_statement(report),
+            "Statistics ledger (recorded results are source claims)",
+            *(f"  {line}" for line in outcome_statements(report)), *ledger_statement(report),
         ]
         for entry in _rows(report["entries"]):
             reason = "" if entry["reason"] is None else f" ({entry['reason']})"
