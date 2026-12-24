@@ -30,6 +30,8 @@ The units can have different probabilities of a change. The target is the averag
 The net change of a unit is the number of cases that change from fail to pass, minus the number that change from pass to fail.
 `lowest` and `highest` are the smallest and the largest value that the net change can have. If all outcomes are available, they are equal.
 
+Refuse a record that uses one run for the two arms. For a negative threshold it gives `at_or_above` if there are sufficient units. The function cannot see this.
+
 Refuse an input that does not agree with these conditions. Do not calculate a result for it.
 Refuse, for example: no units, `cases = 0`, `lowest > highest`, `highest > cases`, `t = 1`, `t = -1`, `e = 0`, `e = 0.0000009`, `e = 0.051`, and a value that is not a number or not finite.
 
