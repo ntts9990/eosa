@@ -111,6 +111,19 @@ read them as the earlier `observed_violations` and `unavailable_opportunities`. 
 cannot read the new versions. See
 [blanks and the limit](docs/contract/STATISTICS_BLANKS_V1.md).
 
+The comparison question. Version 2 of the paired input starts a separate path:
+`goppi_eosa.paired_binary_common_input.v2`, the result and report versions
+`goppi_eosa.paired_binary_common_*.v4`, `paired_binary_cluster_*.v3`,
+`paired_missingness_bounds.v2`, `rare_violation_upper.v5` and `v6`,
+`judge_validity_known_label.v2`, then `statistics_ledger.v9`,
+`statistics_synthesis_policy.v4`, and `statistics_synthesis.v7`. `evidence_error.v4` has
+the fields of version 2 and a `message` that says what to write. No program changes an old
+document into a new one: write the input again with `one_means`, `mixed_order_kept`, `source`,
+and the `run` of each slot. A ledger has results from one version of the input, and each
+policy reads one version. `statistics_synthesis_policy.v1` now needs the option
+`--for-self-improvement-gate`. Its calculation and its JSON output do not change. See
+[the versions](docs/contract/COMPARISON_QUESTION_V1.md#versions).
+
 Scope: development changes across the entire repository. eosa 0.0.3 to 0.0.6
 release them. Published 0.2.0 remains unchanged. [Milestone #2](https://github.com/ntts9990/eosa/milestone/2)
 tracks checkpoint delivery and final verification. Package versions and publication

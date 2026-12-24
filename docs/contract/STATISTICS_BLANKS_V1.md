@@ -9,6 +9,8 @@ You choose how blanks count against the limit. eosa has no default for this choi
 Write the choice into the policy before the test, together with the limit. eosa cannot check when a policy was written.
 Keep the SHA-256 of the policy file from before the test. The synthesis records the hash of the file that it read in `policy.file_sha256`, so a person can compare the two.
 
+`statistics_synthesis_policy.v4` has the same field `blanks` with the same rule. It reads results from version 2 of the paired input: `rare_violation_upper.v5` for cases and `rare_violation_upper.v6` for groups. `statistics-rare` always counts the failures and the blanks of these results separately, so the option `--split-blanks` is not needed.
+
 ## The choice
 
 `statistics_synthesis_policy.v3` has the same fields as version 1. A registered limit also needs `blanks`:

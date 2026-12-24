@@ -57,9 +57,12 @@ to discover command registrations beyond the v1 catalog.
 | `synthesis-with-outcome-counts-or-all-reasons` (v2 catalog only) | `--ledger`, optional `--policy` | `statistics_synthesis.v4`; `v5` for cost and time |
 | `assemble-with-split-blanks` (v2 catalog only) | `--declaration`, `--result` | `statistics_ledger.v8` |
 | `synthesis-with-blanks-rule` (v2 catalog only) | `--ledger`, optional `--policy` | `statistics_synthesis.v6` |
+| `assemble-from-input-v2` (v2 catalog only) | `--declaration`, `--result` | `statistics_ledger.v9` |
+| `synthesis-of-the-comparison-question` (v2 catalog only) | `--ledger`, optional `--policy` | `statistics_synthesis.v7` |
 
-eosa writes the versions of the last two rows only for a result of `statistics-rare --split-blanks` or for a `statistics_synthesis_policy.v3` policy. See [blanks and the limit](STATISTICS_BLANKS_V1.md).
-eosa writes the versions of the two rows before them only if they have content: counted outcomes that a locked declaration does not have, or a result with two or more reasons.
+eosa writes the versions of the last two rows only for results from version 2 of the paired input. See [the ledger from version 2 of the paired input](#the-ledger-from-version-2-of-the-paired-input).
+eosa writes the versions of the two rows before them only for a result of `statistics-rare --split-blanks` or for a `statistics_synthesis_policy.v3` policy. See [blanks and the limit](STATISTICS_BLANKS_V1.md).
+eosa writes the versions of `assemble-with-outcome-counts-or-all-reasons` and `synthesis-with-outcome-counts-or-all-reasons` only if they have content: counted outcomes that a locked declaration does not have, or a result with two or more reasons.
 In all other cases the version stays the same as before, and the bytes too, with one exception: an `undetermined` goal now lists each code that applies. For example, a violation result for the baseline arm can have `LIMIT_CANNOT_BE_EXCEEDED` after `VIOLATION_ARM_NOT_CANDIDATE`. eosa 0.0.6 cannot read the new versions.
 
 ## Ledger
@@ -163,9 +166,28 @@ If eosa refuses an older ledger, do these steps:
    For a ledger that binds a checklist, give the same `--checklist` file when you make the ledger and when you read it.
 3. Review the selection and the conclusion again. A changed decision table can select or refuse different methods, and a new result can hold other values or limits, so the earlier conclusion does not carry over.
 
+## The ledger from version 2 of the paired input
+
+`statistics_ledger.v9` records only results from version 2 of the paired input. Each of them has two new members:
+
+| Member | Content |
+| --- | --- |
+| `paired_input` | The version of the input, what the recorded value 1 is, if the mixed order was kept, and where the test ran. All results of one ledger have the same values, and the ledger shows them. |
+| `outcomes` (paired and grouped comparison only) | The number of cases for each pair of outcomes, in each planned unit. Equal units are one row with a count. It has no case names. |
+
+eosa counts each number of the results again from `outcomes` when it makes or reads the ledger. It refuses a ledger in which one of them is different.
+The ledger can include the paired result also if the decision table refuses it only for `INSUFFICIENT_PAIRS`, because version 4 of the policy uses the outcomes and not the interval.
+
+`statistics_synthesis_policy.v4` is the policy for this ledger. [The comparison question](COMPARISON_QUESTION_V1.md#the-new-policy-of-eosa) has its fields and [its rule](COMPARISON_QUESTION_V1.md#harm-margin-in-eosa-alone). In `statistics_synthesis.v7`:
+
+- The goal `compare_versions` has `comparison` in place of `decision_interval`: the result and its reason, the calculation, the number of units, the changed cases of each reading, the stops and the blanks of each arm, the notices, and the locked values.
+- The other intervals and tests describe the difference. They decide nothing.
+- `limitations` has `external_test_not_a_comparison_result` if the test ran outside goppi.
+- In a multiverse, the goal rejects if each choice rejects. The finding is the common one. It is `harm_with_blanks` if the choices have different findings of harm. If not each choice rejects, the goal does not reject, and different findings or conclusions give `MULTIVERSE_UNSTABLE`. The limit on violations keeps the rule of [Multiverse](#multiverse).
+
 ## Synthesis policy
 
-This section is about `statistics_synthesis_policy.v1`. A version 3 policy has the same fields, and a limit also needs the field `blanks`. See [blanks and the limit](STATISTICS_BLANKS_V1.md).
+This section is about `statistics_synthesis_policy.v1`. It is only for the gate of an agent that improves itself: eosa calculates with it only with the option `--for-self-improvement-gate`, and it reads only ledgers from version 1 of the paired input. A version 3 policy has the same fields, and a limit also needs the field `blanks`. See [blanks and the limit](STATISTICS_BLANKS_V1.md).
 
 | Field | Value | Criterion that fails |
 | --- | --- | --- |

@@ -209,9 +209,9 @@ uv run --frozen --no-sync eosa accept \
 eosa는 이 질문에 답할 수 있습니다. 후보가 기준보다 허용한 만큼을 넘어 나빠졌나요? 허용할 가장
 큰 손실은 사용자가 정합니다. 이 값이 `harm_margin`입니다. 결과를 보기 전에 정하세요.
 
-**`harm_margin`은 결과 값 1이 맞음일 때만 쓰세요.** 비밀 유출처럼 1이 나쁜 일인 시험에서는 결론이
-거꾸로 나옵니다. 나쁜 일이 줄어도 `reject`가, 늘어도 `no_harm_found`가 나올 수 있습니다. 이런
-시험에는 `max_violations`를 쓰고, `statistics-rare` 정책에 `"violation_value": 1`을 적으세요. 이
+**`harm_margin`은 결과 값 1이 맞음일 때만 쓰세요.** 입력과 정책은 둘 다 `one_means`에 이 뜻을
+적습니다. 값은 `pass`나 `bad_event`입니다. 비밀 유출처럼 1이 나쁜 일이면(`bad_event`) eosa는
+`harm_margin`을 거절합니다. 이런 시험에는 `max_violations`를 쓰고, `statistics-rare` 정책에 `"violation_value": 1`을 적으세요. 이
 기준이 답하는 물음은 다릅니다. 후보의 나쁜 일 건수가 한도를 넘었는지 봅니다. 후보가 기준보다
 나빠졌는지는 판단하지 않습니다.
 
@@ -220,6 +220,7 @@ eosa는 이 질문에 답할 수 있습니다. 후보가 기준보다 허용한 
 | 판단 | 뜻 | 결론 |
 | --- | --- | --- |
 | `harm_established` | 후보가 허용한 값을 넘어 나빠졌다는 근거가 있습니다. | `reject` |
+| `harm_with_blanks` | 빠진 결과를 후보에게 불리하게 세면 허용한 값을 넘어 나빠졌습니다. | `reject` |
 | `no_harm_found` | 손실이 허용한 값을 넘지 않는다는 근거가 있습니다. 후보가 더 좋다는 뜻은 아닙니다. | `needs_human_review` |
 | `undetermined` | 후보가 허용한 값을 넘어 나빠졌는지 이 근거로는 정해지지 않습니다. | `needs_human_review` |
 
@@ -248,27 +249,110 @@ eosa는 이 질문에 답할 수 있습니다. 후보가 기준보다 허용한 
 같거나 그보다 크면 어떤 결과도 한도를 넘을 수 없어서, 판단은
 `undetermined`이고 까닭은 `LIMIT_CANNOT_BE_EXCEEDED`입니다.
 
-**빈칸을 이 한도에 어떻게 셀지는 직접 고릅니다.** 한도를 적는 새 정책은 버전 3을
-쓰세요. 빈칸은 계획했지만 얻지 못한 결과입니다. 정책 버전 `statistics_synthesis_policy.v3`(eosa 0.0.6
+**빈칸을 이 한도에 어떻게 셀지는 직접 고릅니다.** 빈칸은 계획했지만
+얻지 못한 결과입니다. 정책 버전 `statistics_synthesis_policy.v4`(eosa 0.0.6
 다음 버전)에는 `max_violations` 옆에 `blanks` 필드가 있습니다.
 
 - `count_as_failures`: 관측한 실패와 빈칸을 더한 수가 한도를 넘으면 `reject`입니다.
 - `person_decides`: 관측한 실패만으로 한도를 넘을 때만 `reject`입니다. 빈칸까지 세면 한도를 넘는
   경우에는 결론 바로 아래에 그 사실이 나옵니다.
 
-위반 결과를 `--split-blanks`로 만들었고 시간 초과가 있었으면 같은 줄에 건수가 나옵니다. 예를 들면
-`agent_timeout 3`입니다. 이 옵션 없이 만들었으면, 같은 장부에 독립 사례의 짝 비교 결과가 있을 때만
-eosa가 시간 초과를 읽을 수 있습니다. 그 결과가 없으면 시간 초과가 있었는지 모른다는 말과 이 옵션으로
-다시 만들라는 안내가 나옵니다. 위반 결과가 한 층만 다루면 이 옵션을 써도 그 층의 시간 초과만 나오고,
-옵션이 없으면 줄이 나오지 않습니다. 장부에 위반 결과가 없을 때도 줄이 나오지 않습니다.
+시간 초과가 있었으면 같은 줄에 건수가 나옵니다. 예를 들면 `agent_timeout 3`입니다. 장부에 위반
+결과가 없으면 줄이 나오지 않습니다.
 
-이 선택은 한도에만 적용됩니다. 어느 값을 골라도, 빈칸이 있으면 두 버전의 비교는 판단이 나오지 않습니다.
+이 선택은 한도에만 적용됩니다. 두 버전의 비교에서 빈칸을 어떻게 셀지는 `missing_outcomes`가 정합니다.
 
 기본값은 없습니다. 이 필드가 없으면 eosa는 멈추고 고를 수 있는 두 값을 보여 줍니다. 시험 전에 고르고,
-정책 파일의 SHA-256을 따로 적어 두세요. eosa는 정책을 언제 썼는지 확인할 수 없습니다. 위반 결과는
-`statistics-rare --split-blanks`로 만드세요. 이 정책에서는 시간 초과, 비용 초과, 빌드 실패, 받을 수 있는
+정책 파일의 SHA-256을 따로 적어 두세요. eosa는 정책을 언제 썼는지 확인할 수 없습니다. 짝 입력
+버전 2를 쓰면 `statistics-rare`는 실패와 빈칸을 늘 따로 셉니다. 값 1이 맞음이면 시간 초과, 비용 초과, 빌드 실패, 받을 수 있는
 답이 없는 경우를 빈칸이 아니라 관측한 실패로 셉니다.
 [빈칸과 한도](contract/STATISTICS_BLANKS_V1.md)에 자세한 규칙이 있습니다.
+
+### 기록된 결과로 비교하기
+
+새 시험은 모두 이 길을 씁니다. 규칙은
+[비교 질문](contract/COMPARISON_QUESTION_V1.md#harm-margin-in-eosa-alone)에 있습니다. 시험을 돌리기
+전에 다음 값을 적으세요.
+
+| 적는 곳 | 필드 | 값 |
+| --- | --- | --- |
+| 짝 입력 버전 2와 정책 버전 4 | `one_means` | `pass`: 기록한 값 1이 맞음입니다. `bad_event`: 1이 나쁜 일입니다. |
+| 정책 버전 4 | `harm_margin` | 허용할 손실입니다. `"0"`부터 `"0.2"`까지 글자로 적습니다. `"0.1"`은 10퍼센트포인트입니다. |
+| 정책 버전 4 | `missing_outcomes` | `count_against_candidate`: 빠진 결과를 후보에게 불리하게 셉니다. `refuse`: 하나라도 빠지면 `reject`입니다. |
+
+짝 입력에서 시간 초과, 예산 초과, 빌드 실패, 쓸 수 있는 답이 없는 경우는 `endpoint_failure`입니다.
+빠진 결과가 아니라 그 버전의 실패로 셉니다. 다른 까닭은 모두 빠진 결과입니다. 기준 버전이 멈춘
+사례 때문에 후보가 더 좋아 보이는 일은 없습니다. `mixed_order_kept`와 각 칸의 `run`은 모르면
+`null`로 적으세요.
+
+**서로 독립인 사례가 충분히 필요합니다.** 바뀐 사례가 하나도 없을 때 `no_harm_found`에는 허용값
+0.05에서 63개, 0.1에서 31개, 0.2에서 15개의 사례가 필요합니다. 한 사례가 통과에서 실패로 바뀌고
+실패에서 통과로 바뀐 사례가 없으면 각각 97개, 47개, 23개가 필요합니다. 사례 30개에 허용값 0.1이면,
+나빠진 사례가 8개일 때 `reject`이고 7개일 때는 아닙니다. 한 사례를 여러 번 실행해도 사례 수는 늘지
+않습니다. 서로 의존하는 사례 묶음도 판단이 나옵니다. 이때는 묶음끼리 독립이어야 하고, eosa는 사례가
+아니라 묶음을 셉니다.
+
+아래 예제는 [개발 체크아웃](#개발-체크아웃)의 루트에서 실행하세요. 그곳에서는 각 `eosa` 명령 앞에
+`uv run --frozen --no-sync`를 붙이세요. 예제 파일은 합성 자료입니다. 사례 30개 중 새 버전에 시간 초과가
+둘, 빠진 결과가 하나 있습니다.
+
+```sh
+work=$(mktemp -d)
+examples=fixtures/examples/statistics
+cat > "$work/plan.json" <<'JSON'
+{"schema": "statistics_selection_input.v1", "goals": ["compare_versions"],
+ "measurement": {"kind": "binary", "levels": null},
+ "structure": {"arms": 2, "pairing": "paired_by_case", "unit_of_analysis": "case",
+  "independent_units": true, "planned_inventory": true},
+ "counts": {"planned_cases": 30, "complete_cases": 30, "unavailable_slots": 0,
+  "runs": 1, "judges": 1, "dimensions": 1, "agent_configs": 2}}
+JSON
+cat > "$work/criteria.json" <<'JSON'
+{"schema": "statistics_synthesis_policy.v4", "one_means": "pass",
+ "compare_versions": {"harm_margin": "0.1", "missing_outcomes": "count_against_candidate"},
+ "violation_rate": null}
+JSON
+eosa statistics-paired --make-policy --input "$examples/comparison-input.json" \
+  --seed-from-declaration "$work/plan.json" --independent-units \
+  --sign-flip-invariance --pre-outcome-uniform-sampling \
+  --json > "$work/new-paired-policy.json"
+eosa statistics-paired --input "$examples/comparison-input.json" \
+  --policy "$work/new-paired-policy.json" --json > "$work/new-paired.json"
+eosa statistics-bounds --input "$examples/comparison-input.json" \
+  --json > "$work/new-bounds.json"
+eosa statistics-ledger --declaration "$work/plan.json" \
+  --result "$work/new-paired.json" --result "$work/new-bounds.json" \
+  --json > "$work/new-ledger.json"
+eosa statistics-ledger --ledger "$work/new-ledger.json" \
+  --policy "$work/criteria.json" --view summary
+```
+
+출력은 두 버전이 멈춘 수와 빠진 결과로 시작합니다. 이 수에 따라 답이 달라질 수 있기 때문입니다.
+
+```text
+Synthesis: needs_human_review. The evidence does not decide at least one registered criterion.
+  Time limits: new version 2, old version 0. No usable answer: old version 1.
+  Missing outcomes: new version 1 (infra).
+  Question: is the new version worse by more than the margin? Margin: 10 percentage points. Planned cases: 30. Rule: single cases (30). A missing outcome counts against the new version.
+  A failure without a reason can be a time limit. The programs cannot see this.
+```
+
+허용값을 넘었다는 근거도, 넘지 않았다는 근거도 모자랍니다. 그래서 판단은 `undetermined`이고 코드는
+`MARGIN_NOT_MET`이며, 사람이 결정합니다.
+
+goppi 밖에서 돌린 시험이면 짝 입력에 `"source": "external"`을 적으세요. 계산은 바뀌지 않습니다. 대신
+모든 화면에 봉인된 결과가 없는 시험이고 비교의 결과가 아니라는 문장이 나옵니다.
+
+단위가 서로 독립이고 그 수를 미리 정했다면, 두 가지 틀린 판단이 나올 확률은 각각 5% 이하입니다.
+`--independent-units`는 근거가 있을 때만 쓰세요. 이 옵션이 없으면 판단은 `undetermined`이고 코드는
+`PRECONDITION_FAILED`입니다. 나머지 옵션은 `statistics-paired` 결과에 나오는 구간을 설명할 뿐, 이
+판단을 바꾸지 않습니다.
+
+### 옛 규칙: 스스로 고치는 에이전트의 관문에만 씁니다
+
+정책 버전 1은 짝 입력 버전 1만 읽습니다. `--for-self-improvement-gate`를 더해야 eosa가 이 정책으로
+계산합니다. 그 말이 사실인지는 eosa가 볼 수 없습니다. 이 옵션이 없으면 정책을 거절하고 무엇을 적어야
+하는지 알려 줍니다. 이 절의 나머지는 이 규칙과, 두 규칙이 함께 쓰는 명령을 설명합니다.
 
 **서로 독립인 사례가 충분히 필요합니다.** 한 사례를 여러 번 실행해도 사례 수는 늘지 않습니다. 두
 버전에서 결과가 바뀐 사례가 하나도 없을 때, `no_harm_found`에는 허용값 0.05에서 86개, 0.1에서
@@ -314,7 +398,7 @@ eosa statistics-ledger --declaration "$work/declaration.json" \
   --result "$work/paired.json" --result "$work/bounds.json" \
   --json > "$work/ledger.json"
 eosa statistics-ledger --ledger "$work/ledger.json" \
-  --policy "$work/harm-policy.json" --view summary
+  --for-self-improvement-gate --policy "$work/harm-policy.json" --view summary
 ```
 
 `statistics-select`는 이 사례 수로 어디까지 말할 수 있는지도 시험을 돌리기 전에 알려 줍니다. 출력의
@@ -336,8 +420,8 @@ Before the run, compare_versions (information only):
 몇 개여도 모자랍니다. 통과에서 실패로 바뀐 짝이 있으면 더 많이 필요합니다. 그런 짝이 하나면 허용값
 0.05에 126개가 필요합니다.
 
-허용값은 받아들일 수 있는 가장 큰 손실입니다. 이 숫자를 보고 정하지 마세요. 이 숫자는 시험을 돌린 뒤에
-비교를 판단하는 eosa의 규칙에서 그대로 나옵니다. Goppi는 자기 규칙을 쓰므로 필요한 짝의 수가 다릅니다.
+허용값은 받아들일 수 있는 가장 큰 손실입니다. 이 숫자를 보고 정하지 마세요. 이 숫자는 틀린 판단의
+확률을 각각 2.5%로 두는 옛 규칙에서 나옵니다. 정책 버전 4에서는 위에 적은 더 적은 수로 충분합니다. Goppi는 자기 규칙을 쓰므로 필요한 짝의 수가 다릅니다.
 이 명령은 알려 주기만 하고, 짝이 적다고 막지 않습니다. JSON 출력에서는 `no_change_preview`에 같은
 숫자가 있습니다.
 
@@ -347,6 +431,7 @@ Before the run, compare_versions (information only):
 
 ```text
 Synthesis: needs_human_review. The evidence does not decide at least one registered criterion.
+  This is the old rule of the self-improvement gate. For another test, use statistics_synthesis_policy.v4.
 compare_versions: evidence leaves the finding undetermined (harm_margin)
   Registered margin: 10 percentage points. A loss up to this margin is not called harm.
 ```
@@ -357,6 +442,7 @@ compare_versions: evidence leaves the finding undetermined (harm_margin)
 
 ```text
 Synthesis: needs_human_review. The evidence does not decide at least one registered criterion.
+  This is the old rule of the self-improvement gate. For another test, use statistics_synthesis_policy.v4.
 Stated by the operator. eosa did not check it.
   Changed code executions: 0 of 6. The changed code did not run. These results say nothing about the effect of the change.
   Plan followed: no. If the deviation changed which cases ran or when the run stopped, the stated coverage and error limits may not apply. Plan deviations: 1.
@@ -391,13 +477,14 @@ eosa statistics-ledger --declaration "$work/locked-declaration.json" \
   --result "$work/blank-paired.json" --result "$work/blank-bounds.json" \
   --json > "$work/blank-ledger.json"
 eosa statistics-ledger --ledger "$work/blank-ledger.json" \
-  --policy "$work/harm-policy.json" --view summary
+  --for-self-improvement-gate --policy "$work/harm-policy.json" --view summary
 ```
 
 출력은 이렇게 시작합니다.
 
 ```text
 Synthesis: needs_human_review. The evidence does not decide at least one registered criterion.
+  This is the old rule of the self-improvement gate. For another test, use statistics_synthesis_policy.v4.
   Complete cases: 12 declared, 11 counted. Unavailable outcomes: 0 declared, 2 counted. All findings use the counted numbers.
 ```
 
