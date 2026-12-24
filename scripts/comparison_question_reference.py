@@ -36,6 +36,8 @@ SHORTEST = re.compile(r"(0|[1-9][0-9]*)(\.[0-9]{0,5}[1-9])?")
 STAGES = ("held_in", "held_out")
 LOCKED_TEXTS = ("error_per_direction", "improvement_threshold", "margin", "harm_margin")
 ARMS = ("baseline", "candidate")
+CASES = {"planned_cases", "outcomes"}
+CALCULATED_CLAIMS = ("target_improvement", "data_completeness")
 RESULTS = {
     "improvement": ("better", "worse", "unchanged", "not_available"),
     "non_regression": ("not_worse", "worse", "inconclusive", "not_available"),
@@ -243,7 +245,7 @@ class Test:
         if seen is None or not self.given["stages"]["held_in"]["screen"]["other_claims_passed"]:
             return False
         if self.question == "non_regression":
-            return self._held_in_permits(seen)
+            return self.held_in_permits(seen)
         required = self.given["screen_requires"]
         if "data_completeness" in required:
             rate = Decimal(self.given["maximum_case_drop_rate"])
@@ -253,14 +255,14 @@ class Test:
             self.enough(seen) and seen.exceeds("blanks_against", self.decline)
         )
 
-    def _held_in_permits(self, seen: Evidence) -> bool:
+    def held_in_permits(self, seen: Evidence) -> bool:
         if self.given["missing_outcomes"] == "refuse" and seen.has_blank():
             return False
         readings = ("blanks_for", "blanks_against", "strict")
         return not any(seen.declines(reading, self.decline) for reading in readings)
 
     def enough(self, seen: Evidence) -> bool:
-        return seen.complete_pairs() >= self.given.get("minimum_pairs", 1)
+        return seen.complete_pairs() >= self.given["minimum_pairs"]
 
     def first_stage(self, holds: Callable[[Evidence], bool]) -> list[str | None]:
         """Give the first evaluated stage for which the condition holds, or no stage."""
@@ -307,6 +309,8 @@ def non_regression(test: Test) -> Answer:
     known = _common(test) or _hidden_decline(test, "inconclusive")
     if known:
         return known
+    if not test.screen:
+        return "not_available", "held_in_screen_not_passed", "held_in"
     if test.main not in test.seen:
         return "not_available", "stage_not_evaluated", test.main
     if test.seen[test.main].exceeds("strict", below(str(test.margin))):
@@ -434,19 +438,22 @@ def refusal(  # noqa: C901, PLR0911, PLR0912 - one branch for each line of the c
     """Give the first code of the table of refusals, or nothing."""
     harm, question = given.get("harm_margin"), given.get("question")
     means, counted = given.get("one_means"), given.get("violation_value")
+    stated = given.get("one_means_of_the_input", None if question is None and harm else means)
     if means not in ("pass", "bad_event"):
         return "OUTCOME_MEANING_REQUIRED"
-    if given.get("one_means_of_the_input", means) not in ("pass", "bad_event"):
+    if stated not in ("pass", "bad_event"):
         return "OUTCOME_MEANING_REQUIRED"
-    if given.get("one_means_of_the_input", means) != means:
+    if stated != means:
         return "OUTCOME_MEANING_MISMATCH"
-    if counted is not None and counted != (means == "bad_event"):
+    if "violation_value" in given and (
+        type(counted) is not int or counted != (means == "bad_event")
+    ):
         return "OUTCOME_MEANING_MISMATCH"
     if means == "bad_event" and (question is not None or harm is not None):
         return "COMPARISON_NEEDS_PASS_OUTCOMES"
     if harm is not None and question is not None:
         return "HARM_MARGIN_WITH_QUESTION"
-    if harm is None and question not in RESULTS:
+    if harm is None and question not in tuple(RESULTS):
         return "QUESTION_REQUIRED"
     if given.get("control_arm") and question == "non_regression":
         return "CONTROL_ARM_NOT_ALLOWED"
@@ -473,39 +480,160 @@ def refusal(  # noqa: C901, PLR0911, PLR0912 - one branch for each line of the c
     if given.get("missing_outcomes") not in ("count_against_candidate", "refuse"):
         return "MISSING_OUTCOMES_INVALID"
     pairs = given.get("minimum_pairs")
-    if pairs is not None and (question != "improvement" or type(pairs) is not int or pairs < 1):
+    if (question == "improvement") != _is_count(pairs):
         return "MINIMUM_PAIRS_INVALID"
-    if question == "non_regression" and given.get("screen_requires"):
-        return "SCREEN_CLAIM_NOT_ALLOWED"
-    rate = number.get("maximum_case_drop_rate")
-    if "data_completeness" in given.get("screen_requires", ()) and (rate is None or rate >= 1):
-        return "CASE_DROP_RATE_INVALID"
-    if question == "non_regression":
-        test = Test(given, tables)
-        held_out = test.seen.get(test.main)
-        if held_out and not _reachable(held_out, test.decline):
-            return "DECLINE_NOT_REACHABLE"
-    if "stages" in given and given["source"] != "goppi":
+    return _stage_refusal(given, number.get("maximum_case_drop_rate")) or _record_refusal(
+        given, tables
+    )
+
+
+def _is_a(value: object, kind: type) -> bool:
+    return isinstance(value, kind)
+
+
+def _is_count(value: object) -> bool:
+    return type(value) is int and value > 0
+
+
+def _stage_refusal(given: dict[str, Any], rate: Decimal | None) -> str | None:
+    stages: Any = given.get("stages")
+    source = given.get("source")
+    if source == "goppi" and (not _is_a(stages, dict) or set(stages) != set(STAGES)):
+        return "STAGES_REQUIRED"
+    if source in ("external", "eosa") and "stages" in given:
         return "STAGES_NOT_ALLOWED"
-    if any(
-        stage["status"] != "evaluated" and ("outcomes" in stage or "groups" in stage)
-        for stage in given.get("stages", {}).values()
+    required = given.get("screen_requires", [])
+    allowed = CALCULATED_CLAIMS if given.get("question") == "improvement" else ()
+    if not _is_a(required, list) or any(name not in allowed for name in required):
+        return "SCREEN_CLAIM_NOT_ALLOWED"
+    if "data_completeness" in required and (rate is None or rate >= 1):
+        return "CASE_DROP_RATE_INVALID"
+    if source == "goppi" and any(
+        _is_a(stage, dict)
+        and stage.get("status") in ("not_run", "closed")
+        and set(stage) & {"outcomes", "groups"}
+        for stage in given["stages"].values()
     ):
         return "OUTCOMES_WITHOUT_EVALUATION"
-    if marked(given, tables) != given:
-        return "SCREEN_DOES_NOT_AGREE"
-    evaluated = [s for s in given.get("stages", {}).values() if s["status"] == "evaluated"]
-    if len({"groups" in stage for stage in evaluated}) > 1:
-        problem = "case_without_group_in_a_plan_with_groups"
+    return None
+
+
+def _record_refusal(given: dict[str, Any], tables: Tables) -> str | None:
+    if not _has_form(given):
+        return "RECORD_FORM_INVALID"
+    evaluated = [s for s in given.get("stages", {"": given}).values() if "outcomes" in s]
+    if given["grouped"] and evaluated:
+        return "GROUP_REQUIRED"
+    cases = [group for stage in evaluated for group in stage.get("groups", [stage])]
+    if any(sum(row["cases"] for row in c["outcomes"]) > c["planned_cases"] for c in cases):
+        return "CASE_NOT_PLANNED"
+    problem = PROBLEMS[given["record_problem"]] if "record_problem" in given else None
+    if problem:
+        return problem
+    test = Test(given, tables)
+    held_out = test.seen.get(test.main)
+    if (
+        given.get("question") == "non_regression"
+        and held_out
+        and not _reachable(held_out, test.decline)
+    ):
+        return "DECLINE_NOT_REACHABLE"
+    return "SCREEN_DOES_NOT_AGREE" if marked(given, tables) != given else None
+
+
+PROBLEMS = {
+    "slot_without_a_run": "RECORD_FORM_INVALID",
+    "case_that_is_not_planned": "CASE_NOT_PLANNED",
+    "two_records_for_one_slot": "SLOT_RECORDED_TWICE",
+    "case_without_group_in_a_plan_with_groups": "GROUP_REQUIRED",
+    "one_run_for_two_arms": "ONE_RUN_FOR_TWO_ARMS",
+}
+
+
+def _has_form(given: dict[str, Any]) -> bool:
+    """Check that a record has each field of its kind, no other field, and only known values."""
+    fields = {
+        "one_means",
+        "error_per_direction",
+        "missing_outcomes",
+        "independence_declared",
+        "mixed_order_kept",
+        "source",
+        "control_arm",
+        "grouped",
+    }
+    question = given.get("question")
+    if question is None:
+        fields |= {"harm_margin", "one_means_of_the_input"}
     else:
-        problem = given.get("record_problem")
-    return {
-        None: None,
-        "case_that_is_not_planned": "CASE_NOT_PLANNED",
-        "two_records_for_one_slot": "SLOT_RECORDED_TWICE",
-        "case_without_group_in_a_plan_with_groups": "GROUP_REQUIRED",
-        "one_run_for_two_arms": "ONE_RUN_FOR_TWO_ARMS",
-    }[problem]
+        fields |= {"question", "improvement_threshold"}
+        fields |= {"margin"} if question == "non_regression" else {"minimum_pairs"}
+    shown = given
+    if given.get("source") == "goppi":
+        fields |= {"stages", "screen_requires"}
+        if "data_completeness" in given.get("screen_requires", []):
+            fields.add("maximum_case_drop_rate")
+    else:
+        fields |= CASES if "groups" not in given else {"groups"}
+        shown = {name: given[name] for name in ("groups", *CASES) if name in given}
+    return (
+        set(given) - {"violation_value", "violation_rate", "record_problem"} == fields
+        and given["source"] in (("eosa",) if question is None else ("goppi", "external", "eosa"))
+        and all(_is_mark(given[name]) for name in ("independence_declared", "mixed_order_kept"))
+        and all(type(given[name]) is bool for name in ("control_arm", "grouped"))
+        and ("groups" not in given or given["grouped"])
+        and (
+            all(_stage_has_form(name, stage, given) for name, stage in given["stages"].items())
+            if given["source"] == "goppi"
+            else _cases_have_form(shown)
+        )
+    )
+
+
+def _is_mark(value: object) -> bool:
+    return value is None or type(value) is bool
+
+
+def _stage_has_form(name: str, stage: Any, given: dict[str, Any]) -> bool:
+    if not _is_a(stage, dict) or stage.get("status") not in ("evaluated", "not_run", "closed"):
+        return False
+    rest = {key: value for key, value in stage.items() if key != "status"}
+    if stage["status"] != "evaluated":
+        return not rest
+    if name == "held_in":
+        screen: Any = rest.pop("screen", None)
+        if not _is_a(screen, dict) or set(screen) != {"passed", "other_claims_passed"}:
+            return False
+        if any(type(value) is not bool for value in screen.values()):
+            return False
+    return ("groups" not in rest or given["grouped"]) and _cases_have_form(rest)
+
+
+def _cases_have_form(shown: dict[str, Any]) -> bool:
+    if set(shown) == {"groups"}:
+        groups = shown["groups"]
+        return (
+            _is_a(groups, list)
+            and bool(groups)
+            and all(
+                _is_a(group, dict)
+                and _is_count(group.get("count"))
+                and _cases_have_form({k: v for k, v in group.items() if k != "count"})
+                for group in groups
+            )
+        )
+    return (
+        set(shown) == CASES
+        and _is_count(shown["planned_cases"])
+        and _is_a(shown["outcomes"], list)
+        and all(
+            _is_a(row, dict)
+            and set(row) == {*ARMS, "cases"}
+            and _is_count(row["cases"])
+            and all(type(row[arm]) is str for arm in ARMS)
+            for row in shown["outcomes"]
+        )
+    )
 
 
 HARM = {
@@ -537,23 +665,30 @@ def _base(source: str) -> dict[str, Any]:
         "error_per_direction": ERROR,
         "missing_outcomes": "count_against_candidate",
         "independence_declared": True,
-        "mixed_order_kept": True if source == "goppi" else None,
+        "mixed_order_kept": True if source == "external" else None,
         "source": source,
+        "control_arm": False,
+        "grouped": False,
     }
 
 
 def not_worse(cases: int, *rows: str, **changes: Any) -> dict[str, Any]:
     locked = {"question": "non_regression", "improvement_threshold": "0.05", "margin": "0.2"}
-    return _base("goppi") | locked | _planned(cases, rows) | changes
+    return _base("external") | locked | _planned(cases, rows) | changes
 
 
 def better(cases: int, *rows: str, **changes: Any) -> dict[str, Any]:
-    locked = {"question": "improvement", "improvement_threshold": "0.05"}
-    return _base("goppi") | locked | _planned(cases, rows) | changes
+    locked = {"question": "improvement", "improvement_threshold": "0.05", "minimum_pairs": 1}
+    return _base("external") | locked | _planned(cases, rows) | changes
 
 
 def harm(cases: int, *rows: str, **changes: Any) -> dict[str, Any]:
-    return _base("eosa") | {"harm_margin": "0.1"} | _planned(cases, rows) | changes
+    return (
+        _base("eosa")
+        | {"harm_margin": "0.1", "one_means_of_the_input": "pass"}
+        | _planned(cases, rows)
+        | changes
+    )
 
 
 def _without_cases(given: dict[str, Any]) -> dict[str, Any]:
@@ -566,7 +701,7 @@ def _group_rows(groups: tuple[tuple[int, int, str], ...]) -> list[dict[str, Any]
 
 def grouped(given: dict[str, Any], *groups: tuple[int, int, str]) -> dict[str, Any]:
     """Replace the single cases by groups: a count, a size, and the outcomes."""
-    return _without_cases(given) | {"groups": _group_rows(groups)}
+    return _without_cases(given) | {"grouped": True, "groups": _group_rows(groups)}
 
 
 def staged(given: dict[str, Any], held_in: str, held_out: str, other: bool = True) -> Any:
@@ -586,7 +721,8 @@ def staged(given: dict[str, Any], held_in: str, held_out: str, other: bool = Tru
         first["screen"] = {"other_claims_passed": other}
     requires = ["target_improvement"] if given["question"] == "improvement" else []
     stages = {"held_in": first, "held_out": stage(held_out)}
-    return {"screen_requires": requires} | _without_cases(given) | {"stages": stages}
+    record = _without_cases(given) | {"source": "goppi", "stages": stages}
+    return {"screen_requires": requires} | record
 
 
 def marked(given: dict[str, Any], tables: Tables, wrong: bool = False) -> dict[str, Any]:
@@ -904,8 +1040,11 @@ def _groups() -> Iterator[Named]:
 def _stages_non_regression() -> Iterator[Named]:
     base, equal = not_worse(0), "30 pass>pass*30"
 
-    def case(name: str, text: str, held_in: str, held_out: str, **changes: Any) -> Named:
-        return f"stages-not-worse-{name}", text, staged(base | changes, held_in, held_out)
+    def case(
+        name: str, text: str, held_in: str, held_out: str, other: bool = True, **changes: Any
+    ) -> Named:
+        given = staged(base | changes, held_in, held_out, other)
+        return f"stages-not-worse-{name}", text, given
 
     yield case("equal", "The two stages are equal.", equal, equal)
     yield case("held-in-worse", "held_in confirms a decline.", "30 pass>pass*23 pass>fail*7", equal)
@@ -986,6 +1125,27 @@ def _stages_non_regression() -> Iterator[Named]:
         "closed",
     )
     yield case("held-in-closed", "held_in was closed before its evaluation.", "closed", equal)
+    for name, state in (("evaluated", equal), ("not-run", "not_run")):
+        yield case(
+            f"screen-not-passed-held-out-{name}",
+            "held_in is equal, but another claim failed, such as no critical failure.",
+            equal,
+            state,
+            other=False,
+        )
+    yield case(
+        "screen-not-passed-and-hidden-decline",
+        "Another claim failed, and the blanks of held_in prevent not_worse. The blanks are named.",
+        "30 pass>pass*23 pass>fail*6 pass>infra",
+        "not_run",
+        other=False,
+    )
+    yield case(
+        "held-in-not-run-held-out-closed",
+        "A closed stage comes first.",
+        "not_run",
+        "closed",
+    )
     yield case(
         "held-in-worse-held-out-not-run",
         "A confirmed decline does not need the other stage.",
@@ -1208,7 +1368,47 @@ def _groups_in(given: dict[str, Any], stage: str) -> dict[str, Any]:
     groups = _group_rows(((15, 2, "pass>pass*2"),))
     rest = _without_cases(record["stages"][stage])
     record["stages"][stage] = rest | {"groups": groups}
-    return record
+    return record | {"grouped": True}
+
+
+def _without_stage(record: dict[str, Any]) -> dict[str, Any]:
+    return record | {"stages": {"held_in": record["stages"]["held_in"]}}
+
+
+def _wrong_forms(
+    one: dict[str, Any], up: dict[str, Any], two: dict[str, Any]
+) -> Iterator[tuple[str, dict[str, Any], tuple[str, ...]]]:
+    """Give one record for each way to hide a condition: no field, another type, a new name."""
+    for name in ("independence_declared", "mixed_order_kept", "source", "control_arm", "grouped"):
+        yield f"form-no-{name.replace('_', '-')}", one, (name,)
+    yield "form-no-planned-cases", one, ("planned_cases",)
+    yield "form-no-outcomes", one, ("outcomes",)
+    yield "form-independence-is-text", one | {"independence_declared": "true"}, ()
+    yield "form-order-is-1", up | {"mixed_order_kept": 1}, ()
+    yield "form-source-unknown", one | {"source": "goppi2"}, ()
+    yield "form-new-field", one | {"harm_margins": "0.1"}, ()
+    yield (
+        "form-groups-in-a-plan-without-groups",
+        grouped(one, (15, 2, "pass>pass*2")) | {"grouped": False},
+        (),
+    )
+    yield "form-slot-without-a-run", one | {"record_problem": "slot_without_a_run"}, ()
+    yield "groups-left-out", one | {"grouped": True}, ()
+    yield "more-outcomes-than-planned", one | {"planned_cases": 29}, ()
+    yield "form-no-screen-requires", two, ("screen_requires",)
+    held_in, held_out = two["stages"]["held_in"], two["stages"]["held_out"]
+    changes: dict[str, dict[str, Any]] = {
+        "no-screen": {key: value for key, value in held_in.items() if key != "screen"},
+        "no-mark": held_in | {"screen": {"other_claims_passed": True}},
+        "no-other-claims": held_in | {"screen": {"passed": False}},
+        "other-claims-is-text": held_in
+        | {"screen": held_in["screen"] | {"other_claims_passed": "no"}},
+        "no-status": {key: value for key, value in held_in.items() if key != "status"},
+        "status-unknown": held_in | {"status": "paused"},
+    }
+    for name, changed in changes.items():
+        stages = {"held_in": changed, "held_out": held_out}
+        yield f"form-{name}", two | {"stages": stages}, ()
 
 
 def _refused(tables: Tables) -> list[dict[str, Any]]:
@@ -1216,22 +1416,24 @@ def _refused(tables: Tables) -> list[dict[str, Any]]:
     equal_30, bad_loss = f"30 {equal}", "pass>pass*22 pass>infra*8"
     complete = {"screen_requires": ["data_completeness"]}
     one, up = not_worse(30, equal), better(30, equal)
-    bad = {"one_means": "bad_event"}
+    two = staged(up, equal_30, equal_30)
+    bad, bad_input = {"one_means": "bad_event"}, {"one_means_of_the_input": "bad_event"}
     limited = {"violation_rate": {"max_violations": 1, "blanks": "count_as_failures"}}
     cases: list[tuple[str, dict[str, Any], tuple[str, ...]]] = [
         ("meaning-absent", one, ("one_means",)),
         ("meaning-unknown", one | {"one_means": "good"}, ()),
         ("meaning-pass-violation-1", one | {"violation_value": 1}, ()),
+        ("meaning-violation-value-null", one | {"violation_value": None}, ()),
         ("meaning-bad-event-violation-0", bad | limited | {"violation_value": 0}, ()),
         ("meaning-of-the-input-absent", harm(30, equal) | {"one_means_of_the_input": None}, ()),
         (
             "meaning-of-the-input-is-different",
-            harm(30, equal) | {"one_means_of_the_input": "bad_event"},
+            harm(30, equal) | bad_input,
             (),
         ),
         ("bad-event-non-regression", one | bad, ()),
         ("bad-event-improvement", up | bad, ()),
-        ("bad-event-harm-margin", harm(30, equal) | bad, ()),
+        ("bad-event-harm-margin", harm(30, equal) | bad | bad_input, ()),
         ("harm-margin-with-question", one | {"harm_margin": "0.1"}, ()),
         ("question-absent", one, ("question",)),
         ("three-arms", one | {"control_arm": True}, ()),
@@ -1254,7 +1456,7 @@ def _refused(tables: Tables) -> list[dict[str, Any]]:
         ("decline-not-reachable", not_worse(2, "pass>pass*2"), ()),
         (
             "decline-not-reachable-in-held-out",
-            staged(one, "30 pass>pass*30", "3 pass>pass*3"),
+            marked(staged(one, equal_30, "3 pass>pass*3"), tables),
             (),
         ),
         ("minimum-pairs-0", up | {"minimum_pairs": 0}, ()),
@@ -1272,8 +1474,14 @@ def _refused(tables: Tables) -> list[dict[str, Any]]:
             staged(up | complete | {"maximum_case_drop_rate": "1"}, equal_30, equal_30),
             (),
         ),
-        ("two-stages-external", staged(one | {"source": "external"}, equal_30, equal_30), ()),
-        ("two-stages-eosa", staged(up | {"source": "eosa"}, equal_30, equal_30), ()),
+        ("goppi-without-stages", one | {"source": "goppi"}, ()),
+        ("goppi-without-stages-improvement", up | {"source": "goppi"}, ()),
+        ("goppi-without-held-out", _without_stage(staged(up, equal_30, equal_30)), ()),
+        ("screen-claim-unknown", two | {"screen_requires": ["critical"]}, ()),
+        ("minimum-pairs-absent", up, ("minimum_pairs",)),
+        *_wrong_forms(one, up, marked(staged(up, equal_30, equal_30), tables)),
+        ("two-stages-external", staged(one, equal_30, equal_30) | {"source": "external"}, ()),
+        ("two-stages-eosa", staged(up, equal_30, equal_30) | {"source": "eosa"}, ()),
         ("groups-only-in-held-in", marked(_groups_in(one, "held_in"), tables), ()),
         ("groups-only-in-held-out", marked(_groups_in(up, "held_out"), tables), ()),
         ("outcomes-of-a-stage-not-run", _not_evaluated(up, "held_out", "not_run"), ()),
@@ -1365,10 +1573,6 @@ NOT_READ = {
     "goppi.local_run_result.v1",
     "goppi.local_run_result.v2",
     "goppi.local_run_result.v3",
-    "goppi.external_paired_plan.v1",
-    "goppi.external_paired_plan.v2",
-    "goppi.external_paired_submission.v1",
-    "goppi.external_paired_submission.v2",
     "goppi.local_run_view.v1",
     "goppi.local_run_view.v2",
     "goppi.local_run_view.v3",
@@ -1387,24 +1591,40 @@ PAIRS = {
     "statistics_synthesis_policy.v1": INPUT_V1,
     "statistics_synthesis_policy.v4": "goppi_eosa.paired_binary_common_input.v2",
 }
+COUNTS_ONLY = {
+    f"goppi.external_paired_{kind}.v{number}"
+    for kind in ("plan", "submission")
+    for number in (1, 2)
+}
+READ = {
+    *FOR_THE_GATE,
+    *PAIRS,
+    *PAIRS.values(),
+    *COUNTS_ONLY,
+    "statistics_synthesis_policy.v2",
+}
+STATED, LEDGER = "stated_for_the_gate", "input_of_the_ledger"
 
 
 def version_refusal(given: dict[str, Any]) -> str | None:
     """Give the code of the table of versions, or nothing if the document is read."""
-    version = given["version"]
-    if version in NOT_READ or version == INPUT_V1 and given["groups"]:
+    version = given.get("version")
+    if version not in READ or version == INPUT_V1 and given.get("groups") is not False:
         return "VERSION_NOT_READ"
-    if version in FOR_THE_GATE and given["action"] != "show" and not given["stated_for_the_gate"]:
+    if version in FOR_THE_GATE and given["action"] != "show" and given.get(STATED) is not True:
         return "VERSION_ONLY_FOR_THE_GATE"
-    if "input_of_the_ledger" in given and PAIRS[version] != given["input_of_the_ledger"]:
+    if version in PAIRS and given["action"] == "calculate" and PAIRS[version] != given.get(LEDGER):
         return "VERSIONS_NOT_FOR_EACH_OTHER"
     return None
 
 
 def _versions() -> Iterator[dict[str, Any]]:
     cases: list[dict[str, Any]] = [
-        {"version": version, "action": "read"} for version in sorted(NOT_READ)
+        {"version": version, "action": "read"}
+        for version in (*sorted(NOT_READ), "statistics_synthesis_policy.v99", None)
     ]
+    cases.append({"version": "goppi.measurement_policy.v2", "action": "lock"})
+    cases.append({"version": "statistics_synthesis_policy.v4", "action": "calculate"})
     for action in ("lock", "continue", "show"):
         for stated in (True, False):
             gate = {"version": "goppi.measurement_policy.v2", "action": action}

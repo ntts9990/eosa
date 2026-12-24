@@ -27,10 +27,12 @@ These values are locked before the first outcome is known. A program refuses a r
 | `improvement_threshold`, `d` | Decimal text | Required. `non_regression`: from `0` to `0.05`. `improvement`: from `0` to below `1`. |
 | `margin`, `m` | Decimal text, from `0` to `0.2` | Required for `non_regression`. Refused for `improvement`. |
 | `missing_outcomes` | `count_against_candidate` or `refuse` | The producer writes `count_against_candidate` into the locked record if the author writes nothing. |
-| `minimum_pairs` | An integer, 1 or more | Only for `improvement`. See [Stages](#stages). |
-| Required claims of `held_in`, and `maximum_case_drop_rate` | Names of claims, and decimal text from `0` to below `1` | From the plan. See [the screen](#the-screen-of-held_in). |
-| Planned cases of each stage, and their groups | | From the plan. The outcomes never change them. |
-| `independence_declared` | True, false, or unknown | For the cases, or for the groups. |
+| `minimum_pairs` | An integer, 1 or more | Required for `improvement`, refused for `non_regression`. The producer writes `1` into the locked record if the author writes nothing. See [Stages](#stages). |
+| `screen_requires` | A list of names, also if it is empty | Only for `source` `goppi`. The [calculated claims](#the-screen-of-held_in) that the plan requires for `held_in`. |
+| `maximum_case_drop_rate` | Decimal text from `0` to below `1` | Required if `screen_requires` has `data_completeness`. If not, it is refused, because it would have no effect. |
+| Planned cases of each stage, and their groups | | From the plan. The outcomes never change them. The plan says if it has groups: true or false. |
+| Third arm | True or false | From the plan. |
+| `independence_declared` | True, false, or `null` for unknown | For the cases, or for the groups. |
 
 `margin` is the loss in the pass rate that the author accepts. `0.2` is 20 percentage points: two cases in ten.
 `margin` and `improvement_threshold` are different values with different work. The margin decides only "not worse". The improvement threshold decides "better" and "worse".
@@ -40,13 +42,28 @@ These values are facts of the run. The author does not lock them. They are in th
 
 | Field | Values | Condition |
 | --- | --- | --- |
-| `source` | `goppi`, `external`, or `eosa` | Who ran the test, or that only eosa reads it. |
+| `source` | `goppi`, `external`, or `eosa` | Who ran the test, or that only eosa reads it. Each use of `harm_margin` is `eosa`. |
+| `stages` | `held_in` and `held_out` | Required for `goppi`, refused for the others. See [Stages](#stages). |
+| Outcomes of the cases | [Names of outcomes](#outcomes) | For the one stage, or for each stage that is `evaluated`. |
 | `mixed_order_kept` | True, false, or `null` for unknown | If the run kept the registered mixed order. |
-| `run` of each slot | Text, or `null` for unknown | The same text in the two slots of a case is a refusal. |
+| `run` of each slot | Text, or `null` | The same text in the two slots of a case is a refusal. `null` is for a slot with no record. In a test that goppi did not run, it is also for unknown. |
 
 `one_means` is locked in the plan or in the policy. The input file has it too, and the two values must be equal.
 
 A policy of eosa has `harm_margin` and no question. Its error is always `0.05`. See [Harm margin in eosa alone](#harm-margin-in-eosa-alone).
+
+### Form of a record
+
+This rule is for each field of a record, also for the fields inside `stages` and `screen`. No condition of this text is left out because a field is not there.
+
+- **Each field of the two tables is there.** A field that its table refuses for this question or source is not there. A field that neither this text nor the format of the document names is refused.
+- **Each field has exactly the permitted type and one of the permitted values.** True and false are not a text such as `"no"` and not a number such as `1`.
+- **`null` is permitted only where the table says so.** Then the condition is not met: the independence is not declared, and the order was not kept.
+- **Only the producer writes a value that the author left out.** It writes it before the lock. A reader never adds a value.
+- **An outcome with a name that the [outcome table](#outcomes) does not have is a blank.** A planned case with no record has two blanks.
+
+All other records are refused. If a line of the table [below](#refused-before-the-calculation) names the field, that code is used. If not, the code is `RECORD_FORM_INVALID`.
+The field names inside the versions of goppi and eosa can be different. The rule is the same.
 
 ### Form of a value
 
@@ -61,7 +78,7 @@ Check the conditions in the order of this table. Report the first code that appl
 | Code | Condition | Where |
 | --- | --- | --- |
 | `OUTCOME_MEANING_REQUIRED` | `one_means` is absent or has another value, in the plan, in the policy, or in the input. | Lock, record, policy |
-| `OUTCOME_MEANING_MISMATCH` | The `one_means` of the policy is not the one of the input, or it does not agree with `violation_value`. | When the two values are first read together |
+| `OUTCOME_MEANING_MISMATCH` | The `one_means` of the policy is not the one of the input, or there is a `violation_value` and it does not agree. | When the two values are first read together |
 | `COMPARISON_NEEDS_PASS_OUTCOMES` | `one_means` is `bad_event`, and the plan has a `question`, or a policy has `harm_margin`. | Lock, record, policy |
 | `HARM_MARGIN_WITH_QUESTION` | One document has `harm_margin` and `question`. | Lock, record, policy |
 | `QUESTION_REQUIRED` | A plan or its record has no `question`, or it has another value. | Lock, record |
@@ -74,18 +91,20 @@ Check the conditions in the order of this table. Report the first code that appl
 | `MARGIN_TOO_LARGE` | `margin` or `harm_margin` is above `0.2`. | Lock, record, policy |
 | `MISSING_OUTCOMES_INVALID` | `missing_outcomes` is absent in the record or in a policy with `harm_margin`, or it has another value. | Lock, record, policy |
 | `MINIMUM_PAIRS_INVALID` | `minimum_pairs` is not an integer of 1 or more, or it is there without the question `improvement`. | Lock, record, policy |
-| `SCREEN_CLAIM_NOT_ALLOWED` | The question is `non_regression`, and `held_in` requires `target_improvement` or `data_completeness`. | Lock, record |
+| `STAGES_REQUIRED` | The `source` is `goppi`, and the record does not have exactly the two stages `held_in` and `held_out`. A stage that did not run is there as `not_run`. | Record |
+| `STAGES_NOT_ALLOWED` | The record has stages, and its `source` is `external` or `eosa`. | Record |
+| `SCREEN_CLAIM_NOT_ALLOWED` | `screen_requires` has a name that is not `target_improvement` or `data_completeness`, or it has one of them and the question is `non_regression`. | Lock, record |
 | `CASE_DROP_RATE_INVALID` | `held_in` requires `data_completeness`, and `maximum_case_drop_rate` is absent, or it is 1 or more. | Lock, record |
-| `DECLINE_NOT_REACHABLE` | The question is `non_regression`, and no result of the planned units of `held_out` can be a confirmed decline at `d`. | Lock, record |
-| `STAGES_NOT_ALLOWED` | The record has two stages, and its `source` is not `goppi`. | Record |
 | `OUTCOMES_WITHOUT_EVALUATION` | A stage that is `not_run` or `closed` has outcomes in the record. | Record |
-| `SCREEN_DOES_NOT_AGREE` | The recorded mark of the screen is absent or is not the calculated one. | Record. In eosa the check is `failed`. |
-| `CASE_NOT_PLANNED` | The record has a case that the plan does not have. | Record |
+| `RECORD_FORM_INVALID` | The record breaks the [rule for its form](#form-of-a-record), and no other line of this table names the field. | Lock, record, policy |
+| `GROUP_REQUIRED` | The plan has groups, and a case of any stage has no group. | Lock, record |
+| `CASE_NOT_PLANNED` | The record has a case that the plan does not have, or more cases than the plan. | Record |
 | `SLOT_RECORDED_TWICE` | The record has two outcomes for the same slot and the same repeat. | Record |
-| `GROUP_REQUIRED` | The plan has groups in any stage, and a case of any stage has no group. | Lock, record |
 | `ONE_RUN_FOR_TWO_ARMS` | The two slots of a case name the same run, attempt, or receipt. | Record |
+| `DECLINE_NOT_REACHABLE` | The question is `non_regression`, and no result of the planned units of `held_out` can be a confirmed decline at `d`. | Lock, record |
+| `SCREEN_DOES_NOT_AGREE` | The recorded mark of the screen is not the calculated one. | Record. In eosa the check is `failed`. |
 
-"Lock" is the lock of a plan of the new version, and the declaration of an external test. "Record" is each record of the new version, before its calculation. "Policy" is each time that eosa reads a policy of the new version.
+"Lock" is the lock of a plan of the new version. "Record" is each record of the new version, before its calculation. "Policy" is each time that eosa reads a policy of the new version.
 The table applies only to documents of the new version. The version comes first: see [Versions](#versions).
 A refusal refuses the full document. It is an input error. It is not a result, and it has no conclusion.
 A reader checks these conditions again. It does not trust that the producer checked them.
@@ -173,12 +192,14 @@ All other rules of this text are the same for cases and for groups.
 ## Result
 
 The conditions are in the order of the tables. Use the first line that applies. If a line reads more than one stage, look at `held_in` first and then at `held_out`. Go to the next line only if no stage meets the condition.
+There is one exception: in the line for `stage_not_evaluated`, a closed stage comes first. If `held_in` is `not_run` and `held_out` is `closed`, the stage of the result is `held_out`.
 So a confirmed decline of `held_out` comes before a closed stage, a refused blank, or a hidden decline of `held_in`.
 The result has the name of the stage that decided it. The counts of a result are those of this stage.
 
 ### Stages
 
-A plan of goppi has the stages `held_in` and `held_out`. An external test, and an input that eosa reads alone, has one stage. Two stages there are a refusal.
+A record of goppi always has the two stages `held_in` and `held_out`, also if one of them did not run. An external test, and an input that eosa reads alone, has one stage. Stages there are a refusal.
+Goppi gives no result for an external test yet: it shows the counts. Eosa uses the rules for one stage for its own input.
 
 | Question | Main stage | Work of the other stage |
 | --- | --- | --- |
@@ -189,12 +210,12 @@ A stage is `evaluated`, `closed` (it stopped before its evaluation) or `not_run`
 `better` and `not_worse` always need the two stages of the plan evaluated. So a run that was paused after `held_in` cannot give one of them.
 Goppi does not start `held_out` if `held_in` did not pass its [screen](#the-screen-of-held_in). Then the result shows the reason that `held_in` gives. The result tables have the exact conditions.
 
-If there is one stage, it is the main stage, and there is no screen. Condition 3 below then reads this stage.
+If there is one stage, it is the main stage, and there is no screen. Conditions 2 and 3 below then read this stage.
 
 **Stage conditions of `better`**, for a reading `X`. `met(X)` is true if `exceeds(X, d)` is true in the main stage and all three conditions apply:
 
 1. `held_in` passed its [screen](#the-screen-of-held_in).
-2. `held_in` has at least `minimum_pairs` complete pairs, if the plan has this value. A complete pair has no blank.
+2. `held_in`, or the one stage of the test, has at least `minimum_pairs` complete pairs. A complete pair has no blank.
 3. In `held_out`, or in the one stage of the test, `X` has more improved cases than worsened cases.
 
 These conditions come from the present comparison of goppi, with these differences:
@@ -223,9 +244,11 @@ The screen decides if goppi goes on to `held_out`. It passes if each of its clai
 | `target_improvement` | `improvement`, and the plan requires it | `held_in` has `minimum_pairs` complete pairs, and `exceeds(blanks_against, d)` is true |
 | `data_completeness` | `improvement`, and the plan requires it | The share of the planned cases of `held_in` with a blank is not above `maximum_case_drop_rate` of the plan |
 | `held_in` does not prevent `not_worse` | `non_regression`, always | No line 2, 4, 5 or 6 of its table applies to `held_in` |
-| Each other claim that the plan requires, such as no critical failure | The two questions | The producer records it: `other_claims_passed`. The outcomes do not show it. |
+| Each other claim that the plan requires, and no critical failure | The two questions | The producer records it: `other_claims_passed`. The outcomes do not show it. |
 
 - A plan with the question `non_regression` cannot require `target_improvement` or `data_completeness` for `held_in`. An improvement is not its question, and `missing_outcomes` already says what a blank does.
+- `other_claims_passed` is false if one of these claims did not pass, was not measured, or is not known. It is also false if there was a critical failure, also if the plan does not require that claim.
+- `screen_requires` names only the two calculated claims. Each other claim of the plan goes into `other_claims_passed`.
 - Goppi and eosa calculate the screen again from the outcomes, the locked values and `other_claims_passed`. The recorded mark `passed` is never an input of a result.
 - If the mark is different from the calculation, goppi refuses the record with `SCREEN_DOES_NOT_AGREE`, and the check of eosa is `failed`.
 
@@ -248,15 +271,17 @@ If the independence is declared, line 2 of the two tables comes before each othe
 | 4 | `missing_outcomes` is `refuse`, and a slot is a blank | Each evaluated | `not_available` | `missing_outcome_refused` |
 | 5 | `declines(blanks_against, d)` | Each evaluated | `inconclusive` | `decline_with_blanks_counted` |
 | 6 | `declines(strict, d)` | Each evaluated | `inconclusive` | `decline_with_stopped_baseline_as_pass` |
-| 7 | `held_out` is `not_run` | `held_out` | `not_available` | `stage_not_evaluated` |
-| 8 | `exceeds(strict, -m)` | `held_out` | `not_worse` | `margin_met` |
-| 9 | All other conditions | `held_out` | `inconclusive` | `margin_not_met` |
+| 7 | `held_in` did not pass its screen | `held_in` | `not_available` | `held_in_screen_not_passed` |
+| 8 | `held_out` is `not_run` | `held_out` | `not_available` | `stage_not_evaluated` |
+| 9 | `exceeds(strict, -m)` | `held_out` | `not_worse` | `margin_met` |
+| 10 | All other conditions | `held_out` | `inconclusive` | `margin_not_met` |
 
-If `m` is `0`, the threshold `-m` of line 8 is `0`. Then "not worse" needs an improvement. The value of `d` does not change.
+If `m` is `0`, the threshold `-m` of line 9 is `0`. Then "not worse" needs an improvement. The value of `d` does not change.
 
-- Line 2 is before line 8. A confirmed decline inside the margin is `worse`, not `not_worse`.
+- Line 2 is before line 9. A confirmed decline inside the margin is `worse`, not `not_worse`.
 - Lines 5 and 6 are necessary for the same reason. Without them, a blank in the place of a failure changes `worse` to `not_worse`. The example has 82 cases, `d = 0.05`, `m = 0.2`: 10 worsened cases are `worse`. If one of them is a blank, line 2 does not apply, and the margin is met.
 - The two stages need this too. With 7 worsened cases of 30 in `held_in`, the result is `worse`. With 6 and one blank it is `inconclusive`, also if `held_out` has no change.
+- Line 7 is after the lines that name the exact cause: a decline or a blank in `held_in`. So it applies only if `other_claims_passed` is false, for example after a critical failure.
 - `inconclusive` is never shown as "unchanged" or "the same". It says that the test does not answer the question.
 - `not_worse` does not say that the two versions are equal, and not that the candidate is better.
 
@@ -367,9 +392,9 @@ Check the version before all other conditions. Use the first line that applies.
 
 | Code | Condition |
 | --- | --- |
-| `VERSION_NOT_READ` | The version is in the table below. |
+| `VERSION_NOT_READ` | The document has no version, the program does not know the version, or the version is in the table below. |
 | `VERSION_ONLY_FOR_THE_GATE` | A person locks, starts, or continues a test with `goppi.measurement_policy.v2`, or calculates a conclusion with `statistics_synthesis_policy.v1`, and does not say that it is for the gate of an agent that improves itself. |
-| `VERSIONS_NOT_FOR_EACH_OTHER` | A policy of eosa and the ledger are for different versions of the paired input. |
+| `VERSIONS_NOT_FOR_EACH_OTHER` | A policy of eosa and the ledger are for different versions of the paired input, or the ledger does not say its version. |
 
 ### Not read any more
 
@@ -379,7 +404,6 @@ Check the version before all other conditions. Use the first line that applies.
 | `goppi.local_docker_cycle_plan.v1`, `.v2` | goppi | They can have only that policy. | The same |
 | `goppi.local_run_result.v1`, `.v2`, `.v3` | goppi | Each needs its own check of the stages and of the evidence. | Read the run with goppi 0.0.6. |
 | `goppi.local_run_view.v1` to `.v5` | goppi | Only version 6 is written. The others need their own conditions. | Make the view again from the run. |
-| `goppi.external_paired_plan.v1`, `.v2`, `goppi.external_paired_submission.v1`, `.v2` | goppi | They have no question and no kind of test. | Read the test with the version that made it. For a new test, declare it with the new version. |
 | `statistics_synthesis_policy.v3` | eosa | Version 4 has each of its fields. It was in no release. | Write version 4. |
 | `rare_violation_upper.v2` | eosa | It does not show the failures and the blanks separately. | Make the input again with the new version, and run the command again. |
 | `goppi_eosa.paired_binary_common_input.v1` with groups, for the comparison and for the violation rate | eosa | Its results have no outcomes of the groups. So no comparison of groups was possible. | Write the new version of the paired input. |
@@ -391,11 +415,12 @@ Check the version before all other conditions. Use the first line that applies.
 | --- | --- |
 | `goppi.measurement_policy.v2`, its plans, runs, and views | The gate of an agent that improves itself uses them, and its calculation does not change. |
 | `statistics_synthesis_policy.v1`, the paired input version 1 for single cases, and their results and ledgers | The same. The error stays 0.025 in each direction. |
+| `goppi.external_paired_plan.v1`, `.v2`, `goppi.external_paired_submission.v1`, `.v2` | Nothing takes their place. Goppi shows only counts for them, and says that they are no result. |
 | `statistics_synthesis_policy.v2` | It has only cost and time. This text does not change it. |
 
 - A new test with `goppi.measurement_policy.v2` is possible only for that gate. The person who locks the plan says so in the command, and goppi records it next to the plan. Goppi cannot see if it is true. For each other use, the message says what to change in the plan: write the new policy version, add `one_means`, `question`, and `improvement_threshold`, and for "did it not get worse?" add `margin`.
 - A finished run with `goppi.measurement_policy.v2` can be shown, with the rule of its version, for each use.
-- `statistics_synthesis_policy.v1` starts a calculation only for that gate too. The caller says so with one option of the command, `--for-self-improvement-gate`. Goppi uses the same name for its lock. Eosa cannot see if it is true. Without the option, eosa refuses the policy, says that it is the old rule, and says to write `statistics_synthesis_policy.v4` with `one_means` and, for a comparison, `harm_margin` as decimal text and `missing_outcomes`.
+- `statistics_synthesis_policy.v1` starts a calculation only for that gate too. The caller says so with one option of the command, `--for-self-improvement-gate`. Goppi uses the same name for its lock. Eosa cannot see if it is true. Without the option, eosa refuses the policy, says that it is the old rule, and says to write `statistics_synthesis_policy.v4` with `one_means` and, for a comparison, `harm_margin` as decimal text and `missing_outcomes`. The message also says to make the paired input and the ledger again, because version 4 refuses a ledger from version 1 of the paired input.
 - With the option, the calculation and the JSON output do not change. In the text for a person, the line directly below the conclusion is: `This is the old rule of the self-improvement gate. For another test, use statistics_synthesis_policy.v4.` The program finds the rule in the result, so each command that shows a saved result has this line too.
 - A saved result of `statistics_synthesis_policy.v1` can be shown without the option, because no command calculates it again. A new calculation from a saved ledger needs the option: eosa cannot see how old the test is.
 - `statistics_synthesis_policy.v1` reads only ledgers from version 1 of the paired input. `statistics_synthesis_policy.v4` reads only ledgers from version 2. So no old rule judges a new record, and the new rule judges no old one.
@@ -438,7 +463,7 @@ The significance test and the resampling interval of `statistics-paired` stay a 
 A release of goppi or eosa has all of these parts or none of them:
 
 1. The outcome table, the readings, the stages, and the two result tables, as one function for each program. Each command that shows one of these results uses that function.
-2. The refusals before the calculation, at each place where a plan, a declaration, a record, or a policy enters.
+2. The refusals before the calculation, at each place where a plan, a record, or a policy enters.
 3. The kind of test, and the new reasons in the paired input.
 4. The conclusion table and the notices.
 5. The new versions of the records and policies, and the refusals of the [versions](#versions) that are not read.
@@ -450,12 +475,14 @@ A release of goppi or eosa has all of these parts or none of them:
 - If `one_means` is true. The programs compare it only with `violation_value`.
 - If a failure without a reason was a time limit.
 - If an outcome of the baseline was falsely written as a time limit. In the place of a blank, it can change `unchanged` to `better`, and in eosa alone `reject` to `needs_human_review`. In the place of a pass, it can do the same.
-- If `other_claims_passed` of the screen is true. Eosa reads it. Goppi can see it only for its own runs.
+- If `other_claims_passed` of the screen agrees with the run. Eosa reads it. Goppi can see it only for its own runs.
 - If the two arms were exchanged.
 - If the time limit was chosen so that the old version stops.
 - If a case was removed from the plan and from the record together, before eosa reads them.
 - If the groups are true. One declared group of two cases selects the rule for groups for all cases, and that rule needs more changed cases. With 30 cases and `harm_margin` `0.1`, 8 worsened cases then give `needs_human_review` in the place of `reject`. The output shows the rule and the number of units.
 - If an external test used the registered order. The programs compare only the numbers that the user gives.
+- If a test that goppi ran is written as `external`. Then the rules for the two stages do not apply.
+- If the two slots of a case are the same run, and the `run` is `null`.
 - If two records with different names are copies of one run.
 - If the cases are independent. The author declares it.
 - If a version gets worse by a small amount in each of many tests. Each test can be `not_worse`. Compare with the first version from time to time.
@@ -474,7 +501,7 @@ A release of goppi or eosa has all of these parts or none of them:
 - `samples`: results for a question. `input` has the locked values and the outcomes. `expected` has the result, the reason, the stage, the notices, the rule, the number of units, the counts of each reading, and the number of stopped or failed slots and of blanks for each arm and reason.
 - `harm_samples`: results of `harm_margin` in eosa alone, with the finding, the code, and the conclusion.
 - `planning`: planned units, margin and improvement threshold, with the notice at the lock.
-- `refused`: inputs that are refused before the calculation, with the code. `record_problem` and `control_arm` describe the record or the plan. They are not field names of a contract.
+- `refused`: inputs that are refused before the calculation, with the code. `record_problem`, `control_arm` (a third arm) and `grouped` (the plan has groups) describe the record or the plan. They are not field names of a contract. `one_means_of_the_input` is there if a policy and an input are read together.
 - `versions`: documents of other versions, with the code, or `null` if the document is read. `stated_for_the_gate` says if the lock or the command names the gate.
 - `conclusions`: the conclusion table, one entry for each combination.
 - `tables`: the arrays `required_improved` that the samples use.
