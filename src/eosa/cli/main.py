@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import sys
 from collections.abc import Callable
-from importlib.metadata import version
 from pathlib import Path
+from typing import Any
 
 from eosa.acceptance import claims as acceptance_claims
 from eosa.acceptance import decision as acceptance_decision
@@ -27,6 +28,7 @@ from eosa.cli import (
     compare_results,
     inspect_result,
     inspection,
+    installed_code,
     instrument,
     measure,
     pair_binary,
@@ -44,6 +46,7 @@ from eosa.cli import (
     release,
     render,
     review_artifacts,
+    review_claim,
     review_pair,
     statistics_bounds,
     statistics_cost,
@@ -79,6 +82,10 @@ from eosa.instrument.evidence.promptfoo_compat import (
 )
 from eosa.instrument.evidence.promptfoo_compat import (
     ROW_INDEX_SCHEMA as PROMPTFOO_AUTO_ROW_INDEX_SCHEMA,
+)
+from eosa.instrument.evidence.statistics_synthesis import (
+    BLANKS_LEDGER_SCHEMA,
+    OUTCOME_LEDGER_SCHEMAS,
 )
 from eosa.instrument.ingest.codecs.promptfoo import SUPPORTED_VERSIONS as PROMPTFOO_VERSIONS
 
@@ -181,6 +188,12 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 ("exchange",),
                 (),
                 (audit_baseline.RESULT_SCHEMA,),
+            ),
+            profile(
+                "goppi-baseline-exchange-v2|usage",
+                ("exchange", "view"),
+                (),
+                (audit_baseline.USAGE_SCHEMA,),
             ),
         ),
         _standalone(audit_baseline.main),
@@ -381,7 +394,7 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 (),
                 (record_baseline.SCHEMA,),
             ),
-            profile("replay-measure", ("root", "id"), (), ("measurement_replay.v1",)),
+            profile("replay-measure", ("root", "id"), (), ("measurement_replay.v2",)),
             profile(
                 "audit-trajectory",
                 ("exchange", "root", "id"),
@@ -674,6 +687,16 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 ("goppi_eosa.paired_binary_common_policy.v1",),
             ),
             profile(
+                "common-paired-with-all-reasons",
+                ("input|exchange", "policy"),
+                (
+                    "goppi_eosa.paired_binary_common_input.v1",
+                    "goppi_eosa.paired_binary_common_policy.v1",
+                ),
+                (statistics_paired.REASONS_REPORT_SCHEMA,),
+                v2_only=True,
+            ),
+            profile(
                 "common-input-clustered",
                 ("input", "groups", "policy"),
                 (
@@ -681,14 +704,16 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                     "statistics_case_groups.v1",
                     "paired_binary_cluster_policy.v1",
                 ),
-                ("paired_binary_cluster_report.v1",),
+                ("paired_binary_cluster_report.v1",
+                 statistics_paired.CLUSTER_REASONS_REPORT_SCHEMA),
                 v2_only=True,
             ),
             profile(
                 "exchange-clustered",
                 ("exchange", "stage", "split", "groups", "policy"),
                 ("statistics_case_groups.v1", "paired_binary_cluster_policy.v1"),
-                ("paired_binary_cluster_report.v1",),
+                ("paired_binary_cluster_report.v1",
+                 statistics_paired.CLUSTER_REASONS_REPORT_SCHEMA),
                 v2_only=True,
             ),
             profile(
@@ -758,6 +783,18 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 ("exchange", "stage", "split", "groups", "policy"),
                 ("statistics_case_groups.v1", "rare_violation_policy.v2"),
                 ("rare_violation_upper.v2",),
+                v2_only=True,
+            ),
+            profile(
+                "split-blanks",
+                ("input|exchange", "policy", "split_blanks"),
+                (
+                    "goppi_eosa.paired_binary_common_input.v1",
+                    "statistics_case_groups.v1",
+                    "rare_violation_policy.v1",
+                    "rare_violation_policy.v2",
+                ),
+                (statistics_rare.SPLIT_RESULT_SCHEMA, statistics_rare.SPLIT_GROUPED_RESULT_SCHEMA),
                 v2_only=True,
             ),
         ),
@@ -886,6 +923,49 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 ("statistics_case_repeat_reliability.v1",),
             ),
             profile(
+                "assemble-with-outcome-counts-or-all-reasons",
+                ("declaration", "result|checklist"),
+                (
+                    "statistics_selection_input.v1", "statistics_selection_input.v2",
+                    "statistics_selection_input.v3", statistics_paired.REASONS_REPORT_SCHEMA,
+                    statistics_paired.CLUSTER_REASONS_REPORT_SCHEMA,
+                ),
+                OUTCOME_LEDGER_SCHEMAS,
+                v2_only=True,
+            ),
+            profile(
+                "synthesis-with-outcome-counts-or-all-reasons",
+                ("ledger",),
+                (*OUTCOME_LEDGER_SCHEMAS, "statistics_synthesis_policy.v1",
+                 "statistics_synthesis_policy.v2"),
+                (statistics_ledger.OUTCOME_SYNTHESIS_SCHEMA,
+                 statistics_ledger.OUTCOME_COST_SYNTHESIS_SCHEMA),
+                v2_only=True,
+            ),
+            profile(
+                "assemble-with-split-blanks",
+                ("declaration", "result"),
+                (
+                    "statistics_selection_input.v1", "statistics_selection_input.v2",
+                    statistics_rare.SPLIT_RESULT_SCHEMA,
+                    statistics_rare.SPLIT_GROUPED_RESULT_SCHEMA,
+                ),
+                (BLANKS_LEDGER_SCHEMA,),
+                v2_only=True,
+            ),
+            profile(
+                "synthesis-with-blanks-rule",
+                ("ledger",),
+                (
+                    "statistics_ledger.v1", "statistics_ledger.v2", "statistics_ledger.v3",
+                    "statistics_ledger.v5", "statistics_ledger.v6",
+                    BLANKS_LEDGER_SCHEMA,
+                    statistics_ledger.BLANKS_POLICY_SCHEMA, "statistics_synthesis_policy.v1",
+                ),
+                (statistics_ledger.BLANKS_SYNTHESIS_SCHEMA,),
+                v2_only=True,
+            ),
+            profile(
                 "assemble-v2",
                 ("declaration",),
                 (
@@ -916,6 +996,14 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 ("statistics_ledger.v5",), v2_only=True,
             ),
             profile(
+                "assemble-with-run-statement", ("declaration", "run_statement"),
+                ("statistics_selection_input.v1", "statistics_selection_input.v2",
+                 "statistics_selection_input.v3", "statistics_run_statement.v1"),
+                ("statistics_ledger.v1", "statistics_ledger.v2", "statistics_ledger.v3",
+                 "statistics_ledger.v4", "statistics_ledger.v5",
+                 *statistics_ledger.EXTENDED_LEDGER_SCHEMAS), v2_only=True,
+            ),
+            profile(
                 "synthesize-checklist", ("ledger", "checklist"),
                 ("statistics_ledger.v5", "checklist_table.v1", "statistics_synthesis_policy.v1"),
                 ("statistics_synthesis.v2",), v2_only=True,
@@ -929,7 +1017,8 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 "synthesis-with-refusal-details",
                 ("ledger", "explain_refusals"),
                 ("statistics_ledger.v1", "statistics_ledger.v2", "statistics_ledger.v3",
-                 "statistics_ledger.v4", "statistics_ledger.v5"),
+                 "statistics_ledger.v4", "statistics_ledger.v5",
+                 *statistics_ledger.EXTENDED_LEDGER_SCHEMAS),
                 statistics_report.SYNTHESIS_SCHEMAS,
                 v2_only=True,
             ),
@@ -937,7 +1026,8 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 "report-ready-synthesis",
                 ("ledger", "report_ready"),
                 ("statistics_ledger.v1", "statistics_ledger.v2", "statistics_ledger.v3",
-                 "statistics_ledger.v4", "statistics_ledger.v5", "paired_binary_evidence.v1"),
+                 "statistics_ledger.v4", "statistics_ledger.v5",
+                 *statistics_ledger.EXTENDED_LEDGER_SCHEMAS, "paired_binary_evidence.v1"),
                 statistics_report.SYNTHESIS_SCHEMAS,
                 v2_only=True,
             ),
@@ -952,9 +1042,23 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
             profile(
                 "statistics-report",
                 ("selection", "synthesis", "ledger", "format"),
-                (*statistics_report.SELECTION_SCHEMAS, *statistics_report.SYNTHESIS_SCHEMAS,
+                (*statistics_report.SELECTION_SCHEMAS,
+                 *(name for name in statistics_report.SYNTHESIS_SCHEMAS
+                   if name != statistics_ledger.BLANKS_SYNTHESIS_SCHEMA),
                  "statistics_ledger.v1", "statistics_ledger.v2", "statistics_ledger.v3",
-                 "statistics_ledger.v4", "statistics_ledger.v5", "paired_binary_evidence.v1"),
+                 "statistics_ledger.v4", "statistics_ledger.v5",
+                 *OUTCOME_LEDGER_SCHEMAS, "paired_binary_evidence.v1"),
+                (),
+            ),
+            # The capability contract permits 16 schemas in one profile.
+            profile(
+                "statistics-report-with-blanks-rule",
+                ("selection", "synthesis", "ledger", "format"),
+                ("statistics_selection.v1", "statistics_selection.v2",
+                 statistics_ledger.BLANKS_SYNTHESIS_SCHEMA,
+                 "statistics_ledger.v1", "statistics_ledger.v2", "statistics_ledger.v3",
+                 "statistics_ledger.v5", "statistics_ledger.v6", BLANKS_LEDGER_SCHEMA,
+                 "paired_binary_evidence.v1"),
                 (),
             ),
         ),
@@ -988,6 +1092,21 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
             ),
         ),
         _standalone(review_pair.main),
+    ),
+    CommandDescriptor(
+        "review-claim",
+        "Flag weak points in one declared claim that compares two agent settings.",
+        review_claim.configure,
+        (
+            profile(
+                "comparison-claim",
+                ("input",),
+                ("comparison_claim.v1",),
+                ("comparison_claim_review.v1",),
+            ),
+        ),
+        _standalone(review_claim.main),
+        v2_only=True,
     ),
     CommandDescriptor(
         "inspect",
@@ -1116,6 +1235,18 @@ def _dispatch() -> dict[str, CommandDescriptor]:
 COMMANDS = _dispatch()
 
 
+class _VersionAction(argparse.Action):
+    """Read the installation records only when the caller asks for the version."""
+
+    def __call__(self, parser: argparse.ArgumentParser, *_: Any, **__: Any) -> None:
+        line = installed_code.version_line()
+        # Like the version action of argparse: a closed standard output is None, and an
+        # output that nobody reads is not an error of this command.
+        with contextlib.suppress(OSError):
+            print(line, file=sys.stdout or sys.stderr)
+        parser.exit()
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = EvidenceArgumentParser(
         prog="eosa",
@@ -1124,7 +1255,14 @@ def build_parser() -> argparse.ArgumentParser:
             "and what to check next."
         ),
     )
-    parser.add_argument("--version", action="version", version=f"%(prog)s {version('eosa')}")
+    parser.add_argument(
+        "--version",
+        action=_VersionAction,
+        nargs=0,
+        dest=argparse.SUPPRESS,
+        default=argparse.SUPPRESS,
+        help="show the version and the number of the installed code, then exit",
+    )
     subparsers = parser.add_subparsers(dest="command", required=True)
     for descriptor in COMMAND_DESCRIPTORS:
         child = subparsers.add_parser(

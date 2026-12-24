@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Sequence
 from pathlib import Path
 from typing import cast
 
@@ -27,9 +28,15 @@ DECLARATION_MAX_BYTES = 64 * 1024
 JSON_DECODER_MAX_DEPTH = 17
 
 
-def common_input_error(reason: str, location: str, *, code: str = "INVALID_INPUT") -> EvidenceError:
+def common_input_error(
+    reason: str,
+    location: str,
+    *,
+    code: str = "INVALID_INPUT",
+    accepted_formats: Sequence[str] = (),
+) -> EvidenceError:
     """Use one bounded error projection for the new statistics commands."""
-    return EvidenceError(code, reason, location)
+    return EvidenceError(code, reason, location, accepted_formats=accepted_formats)
 
 
 def _sha(raw: bytes) -> str:

@@ -39,9 +39,9 @@ SAMPLES = cast(list[dict[str, Any]], DOCUMENT["samples"])
 OUTCOME_SAMPLES = cast(list[dict[str, Any]], DOCUMENT["outcome_samples"])
 EDGES = [row for row in SAMPLES if row["name"].startswith("edge-")]
 CLOSE = cast(list[str], DOCUMENT["tolerance"]["applies_to"])
-# The samples of the first version of the file. Their error is 0.025 or less.
-FIRST_SAMPLES = 56
-FIRST_DIGEST = "018c138f0656dfea843ba645f047eeac623762aeb7e7330b0715fa925cc9ec6e"
+# The samples of the earlier version of the file. Their error is 0.025 or less.
+FIRST_SAMPLES = 59
+FIRST_DIGEST = "10403e33da851792585b372b54671549344c4ce3576b4786b8382a37713118bb"
 
 
 def _decide(sample: dict[str, Any]) -> PairedDecision:
@@ -71,7 +71,7 @@ def test_the_function_gives_the_shared_sample(sample: dict[str, Any]) -> None:
             assert actual == expected, name
 
 
-def test_the_samples_of_the_first_version_do_not_change() -> None:
+def test_the_samples_of_the_earlier_version_do_not_change() -> None:
     """A result that an older eosa gave with an error of 0.025 or less stays the same."""
     first = SAMPLES[:FIRST_SAMPLES]
     text = json.dumps(first, sort_keys=True, separators=(",", ":"))

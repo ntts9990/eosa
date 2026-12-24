@@ -33,7 +33,7 @@ The schema is closed. eosa refuses an unknown field.
 | `goals` | one or more goal names, no duplicates | The analysis questions. |
 | `measurement` | `kind`, `levels` | `kind` is `binary`, `ordinal`, `continuous`, or `cost_time`. `levels` is an integer from 2 to 100 for `ordinal`, else `null`. |
 | `structure` | `arms`, `pairing`, `unit_of_analysis`, `independent_units`, `planned_inventory` | Number of arms (1 to 64). `paired_by_case` or `unpaired`. `case` (repeat 0 of each case) or `repeat`. The independence declaration. Whether a planned case list exists. |
-| `counts` | `planned_cases`, `complete_cases`, `unavailable_slots`, `runs`, `judges`, `dimensions`, `agent_configs` | Sample counts. A complete case has all arms observed. |
+| `counts` | `planned_cases`, `complete_cases`, `unavailable_slots`, `runs`, `judges`, `dimensions`, `agent_configs` | Sample counts. A complete case has all arms observed. Before the run, state `complete_cases` equal to `planned_cases` and `unavailable_slots` 0. |
 
 The goal names are `compare_versions`, `violation_rate`, `judge_reliability`, `dimension_structure`,
 `case_difficulty`, `adjusted_effect`, `judge_validity`, and `review_routing`.
@@ -95,6 +95,67 @@ The result keeps goals in table order, not in input order.
 The same input bytes give the same output bytes.
 The result always has `result_values_read: false`, `human_review: required`,
 `merge_authorized: false`, and `execution_authorized: false`.
+
+## What the declared number of cases can show
+
+The output of `statistics-select` has a preview for two goals. The preview reads the declaration only.
+It is information. It does not change the selected methods, it does not refuse a small test, and it does not say that a test is large enough.
+
+### `no_change_preview` in the goal `compare_versions`
+
+The preview runs the [paired decision rule](PAIRED_DECISION_V1.md) of the synthesis for the declared units, with no change in any unit.
+
+| Field | Meaning |
+| --- | --- |
+| `state`, `reason` | `available` with the reason `null`, or `unavailable` with a reason. `rule_only` is for [groups](STATISTICS_DESIGN_V2.md#preview-for-groups). |
+| `unit`, `independent_units` | `case` or `group`, and the number of independent units. |
+| `smallest_unit_cases`, `largest_unit_cases` | The number of cases in the smallest and in the largest unit of the calculation. |
+| `error_per_direction` | The error of the decision rule. The value is always `0.025`. |
+| `largest_possible_regression` | The largest regression that stays possible if no pair changes. It is a share: `0.52` is 52 percentage points. If you register this value as `harm_margin` and no pair changes, the rule gives `at_or_above`. |
+| `minimum_unchanged_units` | The smallest number of units for the margins 0, 0.05, 0.1, 0.2, and 0.3 if no pair changes. For a margin of 0 the number is `null`, because no number of unchanged pairs is enough. |
+| `limitations` | Limits for a declaration with groups. See [design declarations v2](STATISTICS_DESIGN_V2.md#preview-for-groups). |
+
+`largest_possible_regression` has two significant digits and is always rounded up. Thus it is never smaller than the limit of the rule.
+For example, the limit for 12 pairs is 30.63 percentage points, and the preview shows 31.
+The statement needs all outcomes. If one outcome is missing after the run, the synthesis gives no finding. Do not change the declaration then: the ledger shows the declared and the [counted outcomes](STATISTICS_LEDGER_V1.md#counted-outcomes).
+If pairs change from pass to fail, the limit is larger and a margin needs more pairs. For example, a margin of 0.05 needs 86 unchanged pairs, but 126 pairs if one pair changes from pass to fail and no pair changes from fail to pass.
+The value 1 means that a regression of each possible size stays possible.
+The limit is not a recommended margin. The margin is the loss that you accept, and you choose it before the run without this number.
+
+| Reason | Condition |
+| --- | --- |
+| `method_not_selected` | The measurement, the arms, the inventory, or the unit of analysis does not fit the paired method. |
+| `independence_not_declared` | `independent_units` is false. The number of independent units is then unknown. |
+| `dependence_unknown` | A v2 declaration has the dependence `unknown`. |
+| `incomplete_cases_declared` | `complete_cases` is less than `planned_cases`. The synthesis gives no finding for an incomplete comparison. |
+| `too_few_complete_pairs` | The declaration has one pair. The paired method needs two. |
+| `too_many_pairs` | The declaration has more than 7812 pairs. The [common policy](STATISTICS_COMMON_POLICY_V1.md) limits the work of the paired method, so the method cannot calculate them and the synthesis gives no finding. |
+
+For the last three reasons, `minimum_unchanged_units` keeps its numbers. For the first three reasons, the preview has no number.
+
+This command does not read a margin. Register the margin before the run as `compare_versions.harm_margin` in
+`statistics_synthesis_policy.v1`. `statistics-ledger --policy` reads that file.
+
+### `zero_count_preview` in the goal `violation_rate`
+
+If one version has no violation in all its cases, `largest_possible_rate` is the violation rate that stays possible.
+It is the one-sided exact upper limit that `statistics-rare` calculates, at the confidence `0.95`, also rounded up to two significant digits.
+`statistics-rare` uses the confidence of its own policy. If that confidence is different, its limit is different.
+The preview needs independent cases, complete cases, and no strata. If not, `reason` says why there is no number.
+The value `groups_or_strata_declared` means that the policy of `statistics-rare` selects the population.
+The synthesis compares the number of violations with `max_violations`. It does not use this rate.
+
+`limit_cannot_be_exceeded_from` is the number of planned cases. A `max_violations` of this number or more tests nothing, because the planned cases cannot have more violations.
+The finding after the run is then `undetermined` with `LIMIT_CANNOT_BE_EXCEEDED`. For one planned case, only the limit 0 can be exceeded.
+The number is also there for incomplete cases and for groups or strata, because the synthesis counts all planned cases. If the policy of `statistics-rare` selects one stratum, the synthesis gives no finding for the limit.
+The number is `null` if the method is not selected or the cases are not declared as independent. This command does not read `max_violations`, so compare the two numbers before the run.
+
+### The ledger does not record a preview
+
+A ledger keeps the selection without the previews. Thus, a ledger or a selection file without previews stays valid.
+`render-report` accepts a selection file without previews, or with the previews of the recorded declaration. It refuses other preview values with `REPORT_SELECTION_MISMATCH`.
+
+## Limits of the result
 
 The result has these limits:
 

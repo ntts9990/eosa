@@ -55,7 +55,10 @@ eosa statistics-ledger --ledger LEDGER.json --checklist TABLE.json --json
 
 The ledger verifies the raw checklist byte identity when replayed. It also
 checks the projected paired input, selection and groups file identities against
-the recorded results that consume those artifacts. The producer and its
+the recorded results that consume those artifacts. The declaration is always
+clustered, so this ledger never gives a finding for `compare_versions`. That goal
+is `undetermined` with `GROUP_OUTCOMES_NOT_RECORDED` if the policy has a margin.
+The producer and its
 reported decisions remain source claims. Python callers can use
 `project_checklist` and `checklist_binding` in
 `eosa.instrument.evidence.checklist_table`.

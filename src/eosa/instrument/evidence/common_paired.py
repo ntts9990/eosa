@@ -22,6 +22,9 @@ RESULT_SCHEMA = "goppi_eosa.paired_binary_common_result.v1"
 MC_RESULT_SCHEMA = "goppi_eosa.paired_binary_common_result.v2"
 REPORT_SCHEMA = "goppi_eosa.paired_binary_common_report.v1"
 MC_REPORT_SCHEMA = "goppi_eosa.paired_binary_common_report.v2"
+# Only a result with two or more reasons has these versions.
+REASONS_RESULT_SCHEMA = "goppi_eosa.paired_binary_common_result.v3"
+REASONS_REPORT_SCHEMA = "goppi_eosa.paired_binary_common_report.v3"
 METHOD = "paired_case_mean_percentile_sign_flip.v1"
 CASE_ORDER = "utf8_bytewise_ascending"
 STAGE_SPLIT = {"same_batch": "explore", "held_in": "explore", "held_out": "confirm"}
@@ -41,11 +44,15 @@ MAX_CASES = 10_000
 MIN_REPLICATES = 64
 MAX_REPLICATES = 10_000
 MAX_WORK = 1_000_000
+# Above 12 cases, each case needs the smallest number of bootstrap rows and of sign rows.
+MAX_MEASURED_CASES = min(MAX_CASES, MAX_WORK // (2 * MIN_REPLICATES))
 MAX_SAFE_INTEGER = 2**53 - 1
 EXACT_MAX_CASES = 12
 MIN_MEASURED_CASES = 2
 MAX_ALPHA = 0.5
 DEFAULT_REPLICATES = 5000
+# The largest number of cases for which a policy with the default numbers of rows is possible.
+MAX_DEFAULT_POLICY_CASES = MAX_WORK // (2 * DEFAULT_REPLICATES)
 SEED_BYTES = 32
 GENERATOR_ID = "eosa.resample_sha256_counter.v1"
 ASSUMPTIONS = (
@@ -477,6 +484,16 @@ def _inference(
     )
 
 
+def _all_reasons(data: CommonInput, policy: CommonPolicy, complete: int) -> list[str]:
+    """List every reason that blocks the result. The first is the one that `_reason` gives."""
+    blocked = (
+        ("insufficient_cases", len(data.cases) < MIN_MEASURED_CASES),
+        ("primary_unavailable", complete != len(data.cases)),
+        *((name + "_unasserted", not holds) for name, holds in policy.assumptions),
+    )
+    return [reason for reason, applies in blocked if applies]
+
+
 def compute_common_paired(
     data: CommonInput, policy: CommonPolicy, *, include_mc_resolution: bool = False
 ) -> dict[str, object]:
@@ -517,7 +534,7 @@ def compute_common_paired(
             test["smallest_reachable_p"] = monte_carlo_resolution(len(policy.sign_vectors))
         numerator = transitions["fail_pass"] - transitions["pass_fail"]
         direction = "positive" if numerator > 0 else "negative" if numerator < 0 else "zero"
-    return {
+    result: dict[str, object] = {
         "schema": MC_RESULT_SCHEMA
         if test is not None and "smallest_reachable_p" in test
         else RESULT_SCHEMA,
@@ -553,6 +570,10 @@ def compute_common_paired(
         "merge_authorized": False,
         "execution_authorized": False,
     }
+    reasons = _all_reasons(data, policy, complete)
+    if len(reasons) > 1:
+        result |= {"schema": REASONS_RESULT_SCHEMA, "reasons": reasons}
+    return result
 
 
 def evaluate_common_paired(

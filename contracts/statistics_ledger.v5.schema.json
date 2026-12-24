@@ -193,6 +193,39 @@
           }
         }
       }
+    },
+    "run_statement": {
+      "description": "What the operator states about the run. eosa does not check it, and no finding or conclusion reads it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file_sha256",
+        "statement_digest",
+        "claim_scope",
+        "statement"
+      ],
+      "properties": {
+        "file_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "statement_digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "claim_scope": {
+          "const": "operator_declared_unverified"
+        },
+        "statement": {
+          "type": "object",
+          "required": [
+            "schema"
+          ],
+          "properties": {
+            "schema": {
+              "const": "statistics_run_statement.v1"
+            }
+          }
+        }
+      }
     }
   },
   "$defs": {

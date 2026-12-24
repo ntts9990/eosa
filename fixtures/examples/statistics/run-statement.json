@@ -1,0 +1,10 @@
+{
+  "schema": "statistics_run_statement.v1",
+  "declaration_identity": null,
+  "plan_followed": "no",
+  "plan_deviations": [
+    "The run did not stop after the third failure, as the plan said."
+  ],
+  "changed_code_executions": 0,
+  "changed_code_opportunities": 6
+}

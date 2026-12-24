@@ -12,7 +12,11 @@ Each cluster row uses its zero-based index in the canonical cluster order.
 The state `measured` says that every planned known-label outcome is available.
 It does not say that an interval exists. With `dependence: unknown`, the result
 has point estimates, no interval, and a null `reason`. For the same declaration,
-`statistics-rare` reports `not_measured` with `independence_unasserted`.
+`statistics-rare` reports `not_measured` with `independence_unasserted`. It gives
+this reason also when outcomes are missing. In a synthesis, for the candidate arm
+and a registered limit, an assumption that nobody asserted gives
+`PRECONDITION_FAILED`, also when outcomes are missing. This is also true for an
+earlier result that gives `unavailable_opportunities` for the same policy.
 
 Use `statistics-rare --input INPUT --groups GROUPS --policy POLICY --json`
 with `rare_violation_policy.v2` to select one stratum or the whole planned
@@ -42,7 +46,9 @@ designed labels to other populations are unverified.
 
 Use a v2 declaration with planned stratum counts when recording a selected
 stratum result in `statistics-ledger`. A known-label selection requires both
-known strata. The declared `unavailable_slots` must match the unavailable
+known strata. A declaration that you write before the run states no unavailable
+slot. The ledger accepts it if some numbers can agree with all results. If the
+declaration states unavailable slots, `unavailable_slots` must match the unavailable
 slots of both arms in the two known strata. Slots beyond that count must fit
 in the cases of other declared strata. A stratum-rate result in the same ledger
 adds the missing slots of its arm in the cases that the known-label result did

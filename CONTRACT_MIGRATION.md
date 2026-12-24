@@ -70,6 +70,16 @@ emit `instrument_error.v2`. Saved record diagnostics keep `evidence_error.v1`
 without the new details. The v1 contracts and the record contracts that embed
 `evidence_error.v1` keep their earlier bytes.
 
+Measurement replay update (2026-12-22). In `measurement_replay.v1`, `match` meant equal
+canonical bytes. A correct record from another computer then gave `mismatch`, because
+the last digits of `directional.e_upper`, `directional.e_lower`, and
+`diagnostics.brier.value` depend on its C library. `records replay-measure` now emits
+`measurement_replay.v2`. The v1 `comparison` has a closed shape and cannot state the new
+rule. v2 adds `rule`, `tolerant_numbers`, `relative_tolerance`, and
+`canonical_bytes_equal` to `comparison`. All members of v1 keep their names, and
+`comparison.state` and the exit codes keep their values. The v1 contract keeps its
+bytes. Stored records do not change, because a record does not contain a replay report.
+
 Paired statistics resolution update. `--include-mc-resolution` emits a v2 common
 report and embedded v2 result for measured Monte Carlo tests. The existing
 report and result v1 schemas have closed shapes and keep their bytes. Consumers
@@ -78,7 +88,30 @@ uses `statistics_ledger.v2` to bind its exact schema and content digest. An
 updated synthesis reads both ledger versions and still emits the synthesis v1
 contract. Default CLI paths keep their existing versions and output bytes.
 
-Scope: development changes across the entire repository. eosa 0.0.3 to 0.0.5
+Statistics reasons and counted outcomes update. These versions are new:
+`goppi_eosa.paired_binary_common_result.v3` and `_report.v3`,
+`paired_binary_cluster_result.v2` and `_report.v2`, `statistics_ledger.v6` and `v7`,
+and `statistics_synthesis.v4` and `v5`. eosa writes a new result or report version only
+if two or more reasons block the result. It writes a new ledger or synthesis version
+only for such a result, or if a declaration without unavailable outcomes meets results
+that have some. The released versions keep their schemas, and eosa still reads them. A
+consumer that checks the `schema` of `statistics-paired` must accept the new versions.
+Goppi and eosa share [version 3 of the paired result](docs/contract/STATISTICS_COMMON_REASONS_V3.md).
+The new fields are `reasons`, `test_reasons`, `result_reasons`, and `outcome_counts`.
+
+Blanks and the violation limit. The new versions are `statistics_synthesis_policy.v3`,
+`rare_violation_upper.v3` and `v4`, `statistics_ledger.v8`, `statistics_synthesis.v6`, and
+`evidence_error.v3`. eosa writes a violation result of these versions only with
+`statistics-rare --split-blanks`, the ledger only for such a result, and the synthesis only
+for such a ledger or a version 3 policy. `evidence_error.v3` is only for a version 3 policy
+without a permitted `blanks` value. It has the fields of version 2 and `choice_required`.
+Policies of version 1 and 2 and their outputs do not change. In the new results,
+`observed_failures` includes the counted endpoint failures and `blanks` excludes them. Do not
+read them as the earlier `observed_violations` and `unavailable_opportunities`. eosa 0.0.6
+cannot read the new versions. See
+[blanks and the limit](docs/contract/STATISTICS_BLANKS_V1.md).
+
+Scope: development changes across the entire repository. eosa 0.0.3 to 0.0.6
 release them. Published 0.2.0 remains unchanged. [Milestone #2](https://github.com/ntts9990/eosa/milestone/2)
 tracks checkpoint delivery and final verification. Package versions and publication
 are outside this milestone. The decisions and migration boundaries below describe
@@ -513,7 +546,7 @@ need their full schema/CLI/API/installed/migration acceptance.
 | `measurement_policy.v2` | RETIRE | S1/S6 | Superseded native engine/resource; current helper extraction and current builder independence first. |
 | `measurement_policy.v3` | KEEP_CURRENT_NATIVE | S1/S6/S7 | Current event/acceptance path; own generation and digest domain; no obsolete alternative writer. |
 | `measurement_record.v1` | KEEP_CURRENT_NATIVE | S1/S6/S7 | Current event/acceptance path; own generation and digest domain; no obsolete alternative writer. |
-| `measurement_replay.v1` | KEEP_CURRENT_NATIVE | S1/S6/S7 | Current event/acceptance path; own generation and digest domain; no obsolete alternative writer. |
+| `measurement_replay.v1` | KEEP_CURRENT_NATIVE | S1/S6/S7 | Earlier `records replay-measure` output of eosa 0.0.3 to 0.0.5. Bytes stay as published. |
 | `measurement_semantics.v1` | KEEP_CURRENT_NATIVE | S1/S6/S7 | Current event/acceptance path; own generation and digest domain; no obsolete alternative writer. |
 | `metric_definition.v1` | KEEP_CURRENT_SEMANTIC | S2/S4 | Independent single current declaration/meaning owner, not producer accounting generation. |
 | `observation.v1` | KEEP_CURRENT_ENVELOPE | S7 | Single current transport/error/catalog result, distinct semantics; no cosmetic rename. |
@@ -560,6 +593,7 @@ New schema decisions (not hidden in initial denominator):
 | `goppi_trajectory_outcome_actions.v3` | Trajectory disclosure | Sole direct action view with the same disclosures; writer-less v2 is retired. |
 | `trajectory_record.v3` | Trajectory disclosure | Sole record writer embedding review v3; the `trajectory-record.v2` file layout and stored bytes are unchanged; v2 envelope retired. |
 | `trajectory_record_read.v3` | Trajectory disclosure | Sole full reader; v1 stays historical and layout-v2 analyses dispatch by exact review v2/v3 schema; v2 envelope retired. |
+| `measurement_replay.v2` | Measurement replay | Sole replay writer; states its comparison rule and if the bytes were equal; v1 stays packaged as the published earlier output. |
 | `declared_claims.v3` | S7 amendment | Shared measured-subject admission, separate candidate/claim grammar, new actual tagged seal. |
 | `acceptance_decision.v3` | S7 amendment | Sole decision writer admits exact shared subject IDs and retains policy/semantic/seal binding and human-review boundary. |
 

@@ -1497,6 +1497,89 @@
       }
     },
     {
+      "name": "no-change-minimum-cases",
+      "description": "The smallest number of units without a change is 42.",
+      "input": {
+        "units": [
+          {"count": 2, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 1, "cases": 1, "lowest": -1, "highest": -1},
+          {"count": 9, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "independence_declared": true,
+        "threshold": -0.1,
+        "error_per_direction": 0.025
+      },
+      "expected": {
+        "state": "withheld",
+        "reason": "interval_crosses_threshold",
+        "method": "clopper_pearson_paired_union.v1",
+        "independent_units": 12,
+        "planned_cases": 12,
+        "size_ratio": 1.0000000000000000e+00,
+        "estimate": 8.3333333333333329e-02,
+        "lower": -4.1276023757548563e-01,
+        "upper": 5.2438875698785081e-01,
+        "minimum_units_at_or_above": 6,
+        "minimum_units_below": 8,
+        "minimum_units_no_change": 42
+      }
+    },
+    {
+      "name": "no-change-minimum-none",
+      "description": "With a threshold of zero, units without a change never give at_or_above.",
+      "input": {
+        "units": [
+          {"count": 2, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 1, "cases": 1, "lowest": -1, "highest": -1},
+          {"count": 9, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "independence_declared": true,
+        "threshold": 0.0,
+        "error_per_direction": 0.025
+      },
+      "expected": {
+        "state": "withheld",
+        "reason": "interval_crosses_threshold",
+        "method": "clopper_pearson_paired_union.v1",
+        "independent_units": 12,
+        "planned_cases": 12,
+        "size_ratio": 1.0000000000000000e+00,
+        "estimate": 8.3333333333333329e-02,
+        "lower": -4.1276023757548563e-01,
+        "upper": 5.2438875698785081e-01,
+        "minimum_units_at_or_above": 7,
+        "minimum_units_below": 7,
+        "minimum_units_no_change": null
+      }
+    },
+    {
+      "name": "no-change-minimum-sizes-differ",
+      "description": "The smallest number of units without a change is 401.",
+      "input": {
+        "units": [
+          {"count": 10, "cases": 1, "lowest": 0, "highest": 0},
+          {"count": 1, "cases": 50, "lowest": 0, "highest": 0}
+        ],
+        "independence_declared": true,
+        "threshold": -0.1,
+        "error_per_direction": 0.025
+      },
+      "expected": {
+        "state": "withheld",
+        "reason": "too_few_independent_units",
+        "method": "chernoff_kl_group_union.v1",
+        "independent_units": 11,
+        "planned_cases": 60,
+        "size_ratio": 9.1666666666666661e+00,
+        "estimate": 0.0000000000000000e+00,
+        "lower": -1.0000000000000000e+00,
+        "upper": 1.0000000000000000e+00,
+        "minimum_units_at_or_above": 90,
+        "minimum_units_below": 127,
+        "minimum_units_no_change": 401
+      }
+    },
+    {
       "name": "wide-declared",
       "description": "The sample `declared` with the largest permitted error.",
       "input": {

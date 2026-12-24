@@ -41,6 +41,10 @@ reports the plus-one calculation's resolution floor. Depending on the observed
 cluster sums, the floor can be unreachable.
 The result's nominal interval level describes the percentile computation.
 Assumption declarations and document timing are unverified.
+This result never gives a finding for `compare_versions` in a synthesis. It records
+the total change of all clusters, and a decision needs the change of each cluster.
+With a registered margin, the goal is `undetermined` with
+`GROUP_OUTCOMES_NOT_RECORDED`.
 
 ## Synthetic simulation of the resampling idea
 

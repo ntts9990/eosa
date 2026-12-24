@@ -1,4 +1,4 @@
-"""Card: measurement-replay | Paper: measurement_replay.v1 | Stage: C31.
+"""Card: measurement-replay | Paper: measurement_replay.v2 | Stage: C31.
 
 Compare current in-process calculation with a retained outcome from verified bytes.
 """
@@ -6,11 +6,13 @@ Compare current in-process calculation with a retained outcome from verified byt
 from __future__ import annotations
 
 import argparse
+import copy
 from pathlib import Path
 from typing import Any, cast
 
 from eosa_core.canonical import canonical_bytes, content_digest
 
+from eosa._number_agreement import RELATIVE_TOLERANCE, numbers_agree
 from eosa.cli import measurement_flow
 from eosa.cli.evidence import EvidenceError, ReportOutput, output_limit_error, run_cli
 from eosa.cli.local_json import Validator, decode_document, validate
@@ -26,13 +28,19 @@ from eosa.service.records import (
     read_record_file,
 )
 
-SCHEMA = "measurement_replay.v1"
+SCHEMA = "measurement_replay.v2"
 COMMAND = "records replay-measure"
 ELIGIBLE_DIAGNOSTIC_CODES = frozenset(
     {"INVALID_OBSERVATION", "INVALID_POLICY", "UNSUPPORTED_PROFILE", "INPUT_LIMIT_EXCEEDED"}
 )
 VERIFICATION_SCOPE = "selected_files_against_one_manifest"
 COMPARISON_SCOPE = "canonical_outcome_kind_and_full_document"
+COMPARISON_RULE = "tolerant_numbers_agree_within_relative_tolerance_and_all_else_is_equal"
+# Only these three numbers come from functions of the C library whose last digits depend on the
+# computer: `lgamma`, `log`, and `exp` for the e-values, and `pow` for the squares in `brier`.
+# An e-value next to the threshold can also change the decision or the number of cases until the
+# stop. These are always compared exactly, so such a record is a mismatch.
+TOLERANT_NUMBERS = ("directional.e_upper", "directional.e_lower", "diagnostics.brier.value")
 EXECUTION_MODE = "current_implementation_in_process"
 LIMITATIONS = (
     "Current calculation agreement does not establish historical environment identity.",
@@ -56,10 +64,13 @@ class _RecordFailure(EvidenceError):
 def configure(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--root", type=Path, required=True, help="Explicit private record root.")
     parser.add_argument("--id", required=True, help="Retained measurement record ID.")
-    parser.add_argument("--json", action="store_true", help="Emit measurement_replay.v1 JSON.")
+    parser.add_argument("--json", action="store_true", help="Emit measurement_replay.v2 JSON.")
     parser.description = (
         "Recalculate from fixed retained observation/policy bytes without invoking a producer. "
         "Compare the entire current outcome with the saved read or deterministic diagnostic. "
+        "A match means that directional.e_upper, directional.e_lower, and diagnostics.brier.value "
+        "agree to a relative difference of 1e-9 and that all else is equal. "
+        "canonical_bytes_equal says if the two outcomes were equal to the byte. "
         "Exit 0 means agreement, 1 disagreement, and 2 refusal; agreement is not approval "
         "or proof of the historical environment. Only selected files are verified."
     )
@@ -124,6 +135,24 @@ def _calculate(sources: dict[measurement_flow.InputRole, RecordFileSnapshot]) ->
         return {"state": "error", "error": error.payload}
 
 
+def _agrees(stored: dict[str, Any], current: dict[str, Any]) -> bool:
+    """Put each calculated tolerant number in the place of its agreeing stored one.
+
+    Then the two outcomes must be equal to the byte, so all else is exact.
+    """
+    if stored["state"] == current["state"] == "result":
+        stored = copy.deepcopy(stored)
+        for place in TOLERANT_NUMBERS:
+            *path, name = place.split(".")
+            saved, calculated = stored["report"], current["report"]
+            for key in path:
+                saved, calculated = saved[key], calculated[key]
+            values = calculated[name], saved[name]
+            if None not in values and numbers_agree(*values):
+                saved[name] = calculated[name]
+    return canonical_bytes(stored) == canonical_bytes(current)
+
+
 def run_replay_measure(root: Path, identifier: str) -> dict[str, object]:
     """Read three fixed files against one manifest, then compare complete outcomes."""
     aggregate = packaged_validator(SCHEMA)
@@ -172,7 +201,7 @@ def run_replay_measure(root: Path, identifier: str) -> dict[str, object]:
         raise _RecordFailure(exc, record_error) from None
     stored = _stored_outcome(saved, read_validator, error_validator)
     current = _calculate(sources)
-    matches = canonical_bytes(stored) == canonical_bytes(current)
+    matches = _agrees(stored, current)
     report: dict[str, object] = {
         "schema": SCHEMA,
         "command": COMMAND,
@@ -186,7 +215,14 @@ def run_replay_measure(root: Path, identifier: str) -> dict[str, object]:
             "outcome": stored,
         },
         "recomputed": {"canonical_digest": content_digest(current), "outcome": current},
-        "comparison": {"state": "match" if matches else "mismatch", "scope": COMPARISON_SCOPE},
+        "comparison": {
+            "state": "match" if matches else "mismatch",
+            "scope": COMPARISON_SCOPE,
+            "rule": COMPARISON_RULE,
+            "tolerant_numbers": list(TOLERANT_NUMBERS),
+            "relative_tolerance": RELATIVE_TOLERANCE,
+            "canonical_bytes_equal": canonical_bytes(stored) == canonical_bytes(current),
+        },
         "execution_mode": EXECUTION_MODE,
         "limitations": list(LIMITATIONS),
         "exit_code": 0 if matches else 1,

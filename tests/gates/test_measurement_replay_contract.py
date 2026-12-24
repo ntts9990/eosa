@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import subprocess
 import sys
@@ -12,19 +13,24 @@ from typing import Any, Protocol, cast
 import pytest
 from jsonschema import Draft202012Validator, ValidationError
 
+from eosa._number_agreement import RELATIVE_TOLERANCE
 from eosa.cli.measure import OBSERVATION_MAX_BYTES, POLICY_MAX_BYTES
 from eosa.cli.replay_measure import (
+    COMPARISON_RULE,
     COMPARISON_SCOPE,
     ELIGIBLE_DIAGNOSTIC_CODES,
     EXECUTION_MODE,
     LIMITATIONS,
+    TOLERANT_NUMBERS,
     VERIFICATION_SCOPE,
 )
 from eosa.service.records import RECORD_READ_MAX_BYTES
 
 ROOT = Path(__file__).resolve().parents[2]
-NAME = "measurement_replay.v1.schema.json"
+NAME = "measurement_replay.v2.schema.json"
 DIGEST = "sha256:" + "0" * 64
+# Published with eosa 0.0.3 to 0.0.5.
+PUBLISHED_V1_SHA256 = "644113fb4fe23c68f08992f56087c1b3bfde8b0f0b927cb2c62fc84fba20f5a2"
 
 
 class Validator(Protocol):
@@ -64,7 +70,7 @@ def _outcome(state: str) -> dict[str, Any]:
 def _envelope(stored: str = "result", current: str = "result") -> dict[str, Any]:
     match = stored == current
     return {
-        "schema": "measurement_replay.v1",
+        "schema": "measurement_replay.v2",
         "command": "records replay-measure",
         "record_id": "sample",
         "manifest_digest": DIGEST,
@@ -81,7 +87,14 @@ def _envelope(stored: str = "result", current: str = "result") -> dict[str, Any]
             "outcome": _outcome(stored),
         },
         "recomputed": {"canonical_digest": DIGEST, "outcome": _outcome(current)},
-        "comparison": {"state": "match" if match else "mismatch", "scope": COMPARISON_SCOPE},
+        "comparison": {
+            "state": "match" if match else "mismatch",
+            "scope": COMPARISON_SCOPE,
+            "rule": COMPARISON_RULE,
+            "tolerant_numbers": list(TOLERANT_NUMBERS),
+            "relative_tolerance": RELATIVE_TOLERANCE,
+            "canonical_bytes_equal": match,
+        },
         "execution_mode": EXECUTION_MODE,
         "limitations": list(LIMITATIONS),
         "exit_code": 0 if match else 1,
@@ -97,6 +110,38 @@ def test_generated_replay_and_packaged_asset_are_current() -> None:
     assert packaged.readlink() == Path("../../../contracts") / NAME
     assert packaged.read_bytes() == (ROOT / "contracts" / NAME).read_bytes()
     Draft202012Validator.check_schema(_schema())
+
+
+def test_published_v1_contract_keeps_its_bytes() -> None:
+    name = "measurement_replay.v1.schema.json"
+    raw = (ROOT / "contracts" / name).read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == PUBLISHED_V1_SHA256
+    assert (ROOT / "src/eosa/_contracts" / name).read_bytes() == raw
+
+
+def test_comparison_states_its_rule_and_if_the_bytes_were_equal() -> None:
+    validator = _validator()
+    envelope = _envelope()
+    envelope["comparison"]["canonical_bytes_equal"] = False
+    validator.validate(envelope)  # a match with other last digits
+    different = _envelope("result", "error")
+    different["comparison"]["canonical_bytes_equal"] = True
+    with pytest.raises(ValidationError):
+        validator.validate(different)
+    changes: tuple[tuple[str, object], ...] = (
+        ("rule", "all_equal"),
+        ("tolerant_numbers", ["directional.e_upper"]),
+        ("relative_tolerance", 1e-6),
+        ("canonical_bytes_equal", None),
+    )
+    for name, value in changes:
+        envelope = _envelope()
+        envelope["comparison"][name] = value
+        with pytest.raises(ValidationError):
+            validator.validate(envelope)
+        del envelope["comparison"][name]
+        with pytest.raises(ValidationError):
+            validator.validate(envelope)
 
 
 @pytest.mark.parametrize("stored", ["result", "error"])

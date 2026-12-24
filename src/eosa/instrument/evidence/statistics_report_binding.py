@@ -3,22 +3,25 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import cast
 
 from eosa_core.canonical import content_digest
 
+from eosa.instrument.evidence.paired_decision import ExactUpper
+from eosa.instrument.evidence.statistics_preview import with_previews
 from eosa.instrument.evidence.statistics_refusals import refusal_details
-from eosa.instrument.evidence.statistics_selection import parse_declaration
+from eosa.instrument.evidence.statistics_run_statement import ROWS, statement_rows
+from eosa.instrument.evidence.statistics_selection import parse_declaration, select_methods
 from eosa.instrument.evidence.statistics_synthesis import (
-    CHECKLIST_LEDGER_SCHEMA,
-    COST_LEDGER_SCHEMA,
-    COST_SYNTHESIS_SCHEMA,
-    DESIGN_LEDGER_SCHEMA,
+    BLANKS_LEDGER_SCHEMA,
+    OUTCOME_COUNTS,
+    OUTCOME_LEDGER_SCHEMAS,
     PAIRED_RULE,
-    SYNTHESIS_SCHEMA,
-    SYNTHESIS_SCHEMA_V2,
     StatisticsLedgerError,
+    ledger_profile,
+    outcomes_possible,
+    synthesis_schema,
 )
 
 type Document = Mapping[str, object]
@@ -95,16 +98,29 @@ def primary_index(synthesis: Document, ledgers: Sequence[Artifact]) -> int:
         )
         index = names.index(block["primary"])
     selected = ledgers[index]
-    expected_schema = {
-        COST_LEDGER_SCHEMA: COST_SYNTHESIS_SCHEMA,
-        DESIGN_LEDGER_SCHEMA: SYNTHESIS_SCHEMA_V2,
-        CHECKLIST_LEDGER_SCHEMA: SYNTHESIS_SCHEMA_V2,
-    }.get(cast(str, selected.document["schema"]), SYNTHESIS_SCHEMA)
+    views = [synthesis] if multiverse is None else rows_at(object_at(multiverse)["choices"])
+    extended = any(item.document["schema"] in OUTCOME_LEDGER_SCHEMAS for item in ledgers) or any(
+        "result_reasons" in method for view in views for method in rows_at(view["methods"])
+    )
+    blanks = "blanks" in object_at(synthesis["policy"] or {}) or any(
+        item.document["schema"] == BLANKS_LEDGER_SCHEMA for item in ledgers
+    )
+    expected_schema = synthesis_schema(
+        ledger_profile(selected.document), extended=extended, blanks=blanks
+    )
     require(
         primary["identity"] == selected.identity
         and primary["input_identity"] == selected.document["input_identity"]
         and synthesis["schema"] == expected_schema,
         "REPORT_PRIMARY_LEDGER_MISMATCH",
+    )
+    require(
+        synthesis.get(OUTCOME_COUNTS) == selected.document.get(OUTCOME_COUNTS)
+        and all(
+            view.get(OUTCOME_COUNTS) == item.document.get(OUTCOME_COUNTS)
+            for view, item in zip(views, ledgers, strict=True)
+        ),
+        "REPORT_OUTCOME_COUNTS_MISMATCH",
     )
     require(
         all(
@@ -133,8 +149,7 @@ def _pair_reference(pair: Artifact | None, ledger: Artifact) -> dict[str, object
         and accounting["primary_case_count"] is not None
         and accounting["primary_case_count"] == counts.get("planned_cases")
         and object_at(accounting["primary_repeat_zero"])["planned"] is not None
-        and transitions is not None
-        and object_at(transitions)["complete_pair_count"] == counts.get("complete_cases"),
+        and transitions is not None,
         "REPORT_PAIR_POPULATION_MISMATCH",
     )
     primary_slots = object_at(accounting["primary_repeat_zero"])
@@ -143,7 +158,10 @@ def _pair_reference(pair: Artifact | None, ledger: Artifact) -> dict[str, object
     )
     require(
         planned == PAIR_ARM_COUNT * cast(int, counts["planned_cases"])
-        and planned - observed_one - observed_zero == counts.get("unavailable_slots"),
+        and outcomes_possible(
+            ledger.document, parse_declaration(declared),
+            object_at(transitions)["complete_pair_count"], planned - observed_one - observed_zero,
+        ),
         "REPORT_PAIR_POPULATION_MISMATCH",
     )
     _check_primary_transitions(ledger.document, object_at(transitions))
@@ -171,8 +189,28 @@ def _check_primary_transitions(ledger: Document, transitions: Document) -> None:
 
 
 def explain_primary_refusals(ledger: Document) -> list[dict[str, object]]:
+    """Explain each refused method, also one that only the counted outcomes do not permit."""
     declaration = parse_declaration(object_at(ledger["declaration"])["document"])
-    return refusal_details(declaration, object_at(ledger["selection"]))
+    selection = object_at(ledger["selection"])
+    outcomes = object_at(ledger.get(OUTCOME_COUNTS, {"refused_methods": []}))
+    if not outcomes["refused_methods"]:
+        return refusal_details(declaration, selection)
+    counted = object_at(outcomes["counted"] or {
+        "complete_cases": 0, "unavailable_slots": declaration.arms * declaration.planned_cases,
+    })
+    declaration = replace(
+        declaration, complete_cases=cast(int, counted["complete_cases"]),
+        unavailable_slots=cast(int, counted["unavailable_slots"]),
+    )
+    identity = cast(str, object_at(selection["input"])["identity"])
+    details = refusal_details(declaration, select_methods(declaration, identity))
+    if outcomes["counted"] is None:
+        # The results show that the pairs are too few, but they do not show the number.
+        for row in details:
+            for condition in cast(list[dict[str, object]], row["conditions"]):
+                if condition["check"] == "two_complete_pairs":
+                    condition["current"] = None
+    return details
 
 
 def bind_report(
@@ -195,18 +233,32 @@ def verify_report(
     ledgers: Sequence[Artifact],
     selection: Document,
     pair: Artifact | None,
+    exact_upper: ExactUpper,
     *,
     pinned: bool,
 ) -> int:
-    """Verify a projection commitment and joins. The recorded findings stay opaque."""
+    """Verify a projection commitment and joins. The recorded findings stay opaque.
+
+    The ledger keeps the selection without its previews. A selection file can have none,
+    or exactly the previews of the recorded declaration.
+    """
     index = primary_index(synthesis, ledgers)
     main = ledgers[index]
-    require(selection == main.document["selection"], "REPORT_SELECTION_MISMATCH")
+    recorded = object_at(main.document["selection"])
+    declaration = parse_declaration(object_at(main.document["declaration"])["document"])
+    require(
+        selection in (recorded, with_previews(recorded, declaration, exact_upper)),
+        "REPORT_SELECTION_MISMATCH",
+    )
     if "refusal_details" in synthesis:
         require(
             synthesis["refusal_details"] == explain_primary_refusals(main.document),
             "REPORT_REFUSAL_DETAILS_MISMATCH",
         )
+    require(
+        synthesis.get(ROWS, []) == statement_rows(synthesis, [item.document for item in ledgers]),
+        "REPORT_RUN_STATEMENT_MISMATCH",
+    )
     seal = synthesis.get("report_binding")
     if seal is None:
         require(pinned and pair is None, "REPORT_SYNTHESIS_BINDING_REQUIRED")

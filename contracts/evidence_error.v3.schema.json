@@ -1,0 +1,90 @@
+{
+  "$id": "urn:eosa:contract:evidence_error.v3",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "An evidence command stopped because the user must make a choice that eosa does not make. No successful report was emitted. This is not a measurement verdict.",
+  "properties": {
+    "choice_required": {
+      "additionalProperties": false,
+      "description": "Each permitted value with its effect. The order is not a recommendation.",
+      "properties": {
+        "choices": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "effect": {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              "value": {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "value",
+              "effect"
+            ],
+            "type": "object"
+          },
+          "maxItems": 8,
+          "minItems": 2,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "path": {
+          "description": "The field of the input document that must have one of the values.",
+          "maxLength": 512,
+          "pattern": "^(?:/(?:[A-Za-z_][A-Za-z0-9_.-]*|0|[1-9][0-9]*))*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "choices"
+      ],
+      "type": "object"
+    },
+    "code": {
+      "enum": [
+        "INVALID_INPUT"
+      ]
+    },
+    "exit_code": {
+      "const": 2
+    },
+    "location": {
+      "maxLength": 512,
+      "type": "string"
+    },
+    "next_action": {
+      "const": "CORRECT_INPUT"
+    },
+    "reason": {
+      "maxLength": 128,
+      "minLength": 1,
+      "pattern": "^[A-Z][A-Z0-9_]*(?![\\s\\S])",
+      "type": "string"
+    },
+    "retryable": {
+      "const": false
+    },
+    "schema": {
+      "const": "evidence_error.v3"
+    }
+  },
+  "required": [
+    "schema",
+    "code",
+    "reason",
+    "location",
+    "next_action",
+    "retryable",
+    "exit_code",
+    "choice_required"
+  ],
+  "title": "evidence_error.v3",
+  "type": "object"
+}

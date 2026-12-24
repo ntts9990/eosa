@@ -4,7 +4,7 @@
 
 This guide holds the details behind the [README](../README.md): install options,
 the full quickstart result, supported profiles, local records and what each result
-means. It targets `eosa==0.0.5`. Run `eosa capabilities --json` on the executable you
+means. It targets `eosa==0.0.6`. Run `eosa capabilities --json` on the executable you
 use to confirm its routes; the package version alone does not identify them.
 When its help lists `--schema-version`, use `eosa capabilities --schema-version v2 --json`
 for the full installed catalog. The default and explicit `v1` selection return the
@@ -20,7 +20,7 @@ including for ordinary artifact reads.
 ### CLI
 
 ```sh
-uv tool install 'eosa==0.0.5'
+uv tool install 'eosa==0.0.6'
 eosa --help
 eosa capabilities --json
 ```
@@ -28,7 +28,7 @@ eosa capabilities --json
 The app-only install resolves a compatible `eosa-core` automatically. The same
 `uv tool install` command updates an older uv-managed `eosa` tool without `--force`.
 If your shell cannot find `eosa`, run `uv tool update-shell` and open a new shell.
-To run a single command without installing, use `uvx eosa@0.0.5 <command>`.
+To run a single command without installing, use `uvx eosa@0.0.6 <command>`.
 
 ### Python API
 
@@ -36,7 +36,7 @@ Install the same app version into a Python 3.12 environment:
 
 ```sh
 uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python 'eosa==0.0.5'
+uv pip install --python .venv/bin/python 'eosa==0.0.6'
 .venv/bin/python - <<'PY'
 from pathlib import Path
 from eosa.instrument.ingest.deepeval_accounting import audit_deepeval_file
@@ -146,14 +146,15 @@ regenerate derived observations, hashes, seals, receipts, and case IDs. See
   local acceptance of external patches; this optional route requires installed
   Goppi with `run verify-paired` for an offline verifier report, and eosa does not
   authenticate the configured executable, its closure work, or declared
-  model/provider provenance. Goppi 0.0.5 on npm supplies it:
-  `npm install -g @ntts9990/goppi@0.0.5` (Node.js 24 or 26). eosa does not run
-  tasks or providers, establish causality, or measure retry effects.
+  model/provider provenance. Goppi 0.0.6 on npm supplies it:
+  `npm install -g @ntts9990/goppi@0.0.6` (Node.js 24.x, or 26.15.1 or
+  later on 26.x). eosa does not run tasks or providers, establish causality, or
+  measure retry effects.
   [`records audit-trajectory`](../STORAGE.md#retain-a-goppi-paired-trajectory) retains
   the same inputs and result; `records read-trajectory` reopens them without Goppi or
   the original export.
 
-eosa 0.0.5 returns `goppi_trajectory_review.v3` for v1 exports and
+eosa 0.0.6 returns `goppi_trajectory_review.v3` for v1 exports and
 `goppi_trajectory_review.v4` for `execution.v2` exports, reporting the export's cycle
 status, stage verdict states, and declared runner/provider/model fields strictly as
 unverified producer claims (with no fixed provider or model requirement), and offers
@@ -162,6 +163,7 @@ selecting a view or interpreting a verifier label.
 
 | Goppi | eosa | Notes |
 | --- | --- | --- |
+| 0.0.6 | 0.0.6 | Released 2026-12-24. Adds `statistics-select`, which selects statistics methods before a result exists, and `statistics-ledger`, which records the results and gives one overall conclusion. The conclusion is `reject` or `needs_human_review`; it is never an approval. See the [changelog](../CHANGELOG.md#006). |
 | 0.0.5 | 0.0.5 | Released 2026-12-18. Goppi, `eosa`, and `eosa-core` use the same version. Adds `statistics-paired`, `statistics-bounds`, and `statistics-rare`; `eosa` now requires `scipy==1.18.1`. Accepts the `claude_code_2_1_341_native` runner profile. Error output on stderr uses `evidence_error.v2`, and `ingest` and `project` errors use `instrument_error.v2`. See the [changelog](../CHANGELOG.md#005). |
 | 0.0.4 | 0.0.4 | Adds `audit-authoring` for Goppi public evalset authoring exchanges. `eosa-core` 0.0.4 ships with `eosa` 0.0.4. |
 | 0.0.3 | 0.0.3 | First forward-compatibility baseline (maintainer decision, 2026-12-14); compatibility with and migration from earlier specifications and records (including 0.0.2 and Pi 1.5.0) are outside the guarantee. Adds `pi_1_8_0` / `native_pi_1_8_lifecycle.v1` trajectory review and record validation; `eosa-core` 0.0.3 ships with `eosa` 0.0.3. |
@@ -208,6 +210,227 @@ vote on its verdict. The final classification is `screened`, requires human revi
 and keeps `merge_authorized` false. Repeat `--read` for each required claim. See
 [measurement meaning](../AGENT_USAGE.md#measurement-meaning-and-migration).
 
+## Compare two versions with statistics
+
+eosa can answer this question: did the candidate become worse than the baseline by
+more than you accept? You set the largest loss that you accept. This is the
+`harm_margin`. Set it before you see the results.
+
+The answer has a finding and a conclusion. For this comparison, the findings are:
+
+| Finding | Meaning | Conclusion |
+| --- | --- | --- |
+| `harm_established` | The evidence shows that the candidate is worse by more than the margin. | `reject` |
+| `no_harm_found` | The evidence shows that the loss is not more than the margin. This does not mean that the candidate is better. | `needs_human_review` |
+| `undetermined` | The evidence does not decide if the candidate is worse by more than the margin. | `needs_human_review` |
+
+No conclusion approves a change. A person decides.
+
+`needs_human_review` has more than one cause. The field `evidence_state` separates
+them, and the first line of the output shows its sentence:
+
+| `evidence_state` | Sentence in the first line | Conclusion |
+| --- | --- | --- |
+| `criteria_not_met` | At least one registered criterion is not met. | `reject` |
+| `evidence_insufficient` | The evidence does not decide at least one registered criterion. | `needs_human_review` |
+| `criteria_met` | Every registered criterion is met. A person makes the decision now. | `needs_human_review` |
+| `no_criterion_registered` | No goal has a registered criterion, so eosa makes no finding. | `needs_human_review` |
+
+`criteria_met` is not an approval. The line also names each met goal with its number of
+planned cases, for example `Met: violation_rate (not above the limit, 1 planned case).`
+For `reject`, it names each failed goal, for example
+`Failed: violation_rate (above the limit).`
+
+A goal can also have a limit that you register before the test, such as the largest
+number of violations (`max_violations`). Its findings are `limit_exceeded` and
+`limit_not_exceeded`. A candidate with more violations than the limit gets `reject`,
+also if the baseline has the same number or more. The output shows the count of each
+version next to the limit. `limit_not_exceeded` says only that the count is within the
+limit. It does not say that the violation rate is low. Register a limit below the number
+of planned cases. No result can exceed an equal or larger limit, so eosa then gives `undetermined`
+with the code `LIMIT_CANNOT_BE_EXCEEDED`.
+
+**You choose how blanks count against this limit.** Use policy version 3 for a new policy
+that registers a limit. A blank is a planned outcome that is not available. The policy
+version `statistics_synthesis_policy.v3` (after eosa 0.0.6) has the field `blanks` next to
+`max_violations`:
+
+- `count_as_failures`: observed failures plus blanks above the limit give `reject`.
+- `person_decides`: only observed failures above the limit give `reject`. If the blanks
+  would take the count above the limit, the output says so below the conclusion.
+
+If the agent had a timeout, the same line gives the number, for example `agent_timeout 3`.
+
+The choice is only for the limit. A blank still prevents a finding for the comparison of the
+two versions, with either value.
+
+eosa has no default. Without the field, it stops and shows the two values. Choose before the
+test, and keep the SHA-256 of the policy file. eosa cannot check when you wrote the policy.
+Make the violation result with `statistics-rare --split-blanks`. With this policy, a timeout,
+a cost overrun, a build failure, or no acceptable answer is an observed failure, not a blank.
+See [blanks and the limit](contract/STATISTICS_BLANKS_V1.md).
+
+**You need enough independent cases.** Repeated runs of one case are not more cases.
+If no case changes between the two versions, `no_harm_found` needs 86 cases for a
+margin of 0.05, 42 cases for 0.1, and 20 cases for 0.2. If no case changes, fewer
+cases give `undetermined`. Each case that becomes worse increases these numbers. If one
+case changes from pass to fail and no case changes from fail to pass, `no_harm_found`
+needs 126 cases for a margin of 0.05 and 62 cases for 0.1. With a margin of 0,
+unchanged cases alone never give `no_harm_found`, however many you have.
+
+**One missing outcome is enough to prevent a finding.** The finding is then
+`undetermined`, also if the other cases became worse. Groups of dependent cases also
+get no finding for this comparison.
+
+Start with `statistics-select`. It reads the shape of your data and names the commands
+to run. It reads no results. Run this example from the root of a
+[development checkout](#development-checkout). There, put `uv run --frozen --no-sync`
+before each `eosa` command. The commands `statistics-select` and `statistics-ledger`
+and the option `--make-policy` are new in eosa 0.0.6. The files are synthetic:
+
+```sh
+work=$(mktemp -d)
+examples=fixtures/examples/statistics
+cat > "$work/declaration.json" <<'JSON'
+{"schema": "statistics_selection_input.v1", "goals": ["compare_versions"],
+ "measurement": {"kind": "binary", "levels": null},
+ "structure": {"arms": 2, "pairing": "paired_by_case", "unit_of_analysis": "case",
+  "independent_units": true, "planned_inventory": true},
+ "counts": {"planned_cases": 6, "complete_cases": 6, "unavailable_slots": 0,
+  "runs": 1, "judges": 1, "dimensions": 1, "agent_configs": 2}}
+JSON
+cat > "$work/harm-policy.json" <<'JSON'
+{"schema": "statistics_synthesis_policy.v1",
+ "compare_versions": {"harm_margin": 0.1}, "violation_rate": null}
+JSON
+eosa statistics-select --input "$work/declaration.json" --human
+eosa statistics-paired --make-policy --input "$examples/report-paired-input.json" \
+  --seed-from-declaration "$work/declaration.json" --independent-units \
+  --sign-flip-invariance --fixed-sample --pre-outcome-uniform-sampling \
+  --json > "$work/paired-policy.json"
+eosa statistics-paired --input "$examples/report-paired-input.json" \
+  --policy "$work/paired-policy.json" --json > "$work/paired.json"
+eosa statistics-bounds --input "$examples/report-paired-input.json" \
+  --json > "$work/bounds.json"
+eosa statistics-ledger --declaration "$work/declaration.json" \
+  --result "$work/paired.json" --result "$work/bounds.json" \
+  --json > "$work/ledger.json"
+eosa statistics-ledger --ledger "$work/ledger.json" \
+  --policy "$work/harm-policy.json" --view summary
+```
+
+`statistics-select` also says, before the run, what this number of cases can show. The
+last lines of its output are:
+
+```text
+Before the run, compare_versions (information only):
+  Declared independent pairs: 6.
+  If no pair changes and no outcome is missing, eosa can say at most: not worse by more than 52 percentage points.
+  This limit is rounded up. Each pair that changes from pass to fail makes it larger.
+  Smallest number of pairs that the rule of eosa needs for a margin in percentage points, if no pair changes: 86 for 5, 42 for 10, 20 for 20, 13 for 30.
+  For a margin of 0, no number of unchanged pairs is enough.
+  If pairs change from pass to fail, you need more pairs, for example 126 for 5 with one such pair.
+  The margin is the loss that you accept. Do not take it from this limit. Register it before the run as compare_versions.harm_margin in the policy for statistics-ledger.
+```
+
+The margin is the largest loss that you accept. Do not take it from these numbers. The
+numbers come from the rule that decides the comparison after the run. They are
+information only. Goppi uses its own rule, so it needs other numbers of pairs. The
+command does not refuse a small test. The JSON output has the same
+numbers in `no_change_preview`.
+
+In this example, two of the six cases change from fail to pass and four do not change.
+This does not decide the question of the margin, so the finding is `undetermined` with
+the code `INSUFFICIENT_INDEPENDENT_UNITS`. The output of the last command starts with:
+
+```text
+Synthesis: needs_human_review. The evidence does not decide at least one registered criterion.
+compare_versions: evidence leaves the finding undetermined (harm_margin)
+  Registered margin: 10 percentage points. A loss up to this margin is not called harm.
+```
+
+eosa cannot see if you followed your plan or how often the changed code ran. You can
+state both in a file and add it to the command that makes the ledger:
+`--run-statement "$examples/run-statement.json"`. The synthesis then shows your statement
+after its first line:
+
+```text
+Synthesis: needs_human_review. The evidence does not decide at least one registered criterion.
+Stated by the operator. eosa did not check it.
+  Changed code executions: 0 of 6. The changed code did not run. These results say nothing about the effect of the change.
+  Plan followed: no. If the deviation changed which cases ran or when the run stopped, the stated coverage and error limits may not apply. Plan deviations: 1.
+  Plan deviation 1: The run did not stop after the third failure, as the plan said.
+  The statement does not name the declaration of this run.
+```
+
+The statement changes no finding, conclusion, reason, or exit code. If a value is
+unknown, write `null`. Use 0 only if you know that the changed code did not run. The
+error limits of eosa need a fixed number of cases. If you stopped the run because of its
+results, they do not apply. See
+[run statement](contract/STATISTICS_RUN_STATEMENT_V1.md).
+
+Lock the declaration before the run: write it with all planned cases complete and with
+`unavailable_slots` 0, and keep the file. Do not change it after the run. An outcome can
+stay unavailable, for example because the time ran out. eosa then still makes the ledger,
+and it shows the declared and the counted numbers side by side. This is new after eosa
+0.0.6, which refused these results with `DECLARATION_COUNTS_MISMATCH`. In this example,
+the two outcomes of one of twelve cases are missing. Nobody stated that the number of
+cases was fixed, so `--fixed-sample` is not in the first command:
+
+```sh
+missing="$examples/common-missing-input.json"
+sed 's/"planned_cases": 6, "complete_cases": 6/"planned_cases": 12, "complete_cases": 12/' \
+  "$work/declaration.json" > "$work/locked-declaration.json"
+eosa statistics-paired --make-policy --input "$missing" \
+  --seed-from-declaration "$work/locked-declaration.json" --independent-units \
+  --sign-flip-invariance --pre-outcome-uniform-sampling \
+  --json > "$work/blank-policy.json"
+eosa statistics-paired --input "$missing" --policy "$work/blank-policy.json" \
+  --json > "$work/blank-paired.json"
+eosa statistics-bounds --input "$missing" --json > "$work/blank-bounds.json"
+eosa statistics-ledger --declaration "$work/locked-declaration.json" \
+  --result "$work/blank-paired.json" --result "$work/blank-bounds.json" \
+  --json > "$work/blank-ledger.json"
+eosa statistics-ledger --ledger "$work/blank-ledger.json" \
+  --policy "$work/harm-policy.json" --view summary
+```
+
+The output starts with:
+
+```text
+Synthesis: needs_human_review. The evidence does not decide at least one registered criterion.
+  Complete cases: 12 declared, 11 counted. Unavailable outcomes: 0 declared, 2 counted. All findings use the counted numbers.
+```
+
+All answers use the counted numbers. With the same counted
+numbers, a locked declaration never gives a better answer than a declaration that states
+them. A missing outcome never makes a limit or a margin look met: with one,
+`compare_versions` gets no finding. But it can turn a `reject` into `needs_human_review`,
+if the missing outcome is in the place of a failure. The other numbers of the plan must still match,
+for example the planned cases. If no result counts the two arms of all planned cases, the
+text says that the counted numbers are not known. The line of `statistics-paired` names
+each reason that blocks the result, so a missing outcome does not hide the open statement:
+
+```text
+statistics-paired: not_measured (primary_unavailable, fixed_sample_unasserted)
+```
+
+With the default options, `--make-policy` stops above 100 cases with
+`COMPUTATION_LIMIT_EXCEEDED`. For more cases, add smaller values to that command, such
+as `--replicates 200 --sign-iterations 200`. These two options do not change the finding.
+
+The options `--independent-units`, `--sign-flip-invariance`, `--fixed-sample`, and
+`--pre-outcome-uniform-sampling` are your statements about the data. eosa cannot check
+them. Set each option only if you have evidence for it. A finding needs all four
+options: without one of them, the finding is `undetermined` with the code
+`PRECONDITION_FAILED`. If the cases are independent
+and their number was fixed in advance, each of the two possible wrong findings has a
+probability of 2.5% or less.
+
+For the full rules, see [Statistics ledger](contract/STATISTICS_LEDGER_V1.md) and
+[Method selection](contract/STATISTICS_SELECTION_V1.md). For all options and more
+examples, see [Agent usage](../AGENT_USAGE.md#optional-common-paired-statistics).
+
 ## Keep results you can return to
 
 Use `records` when you want the analysis and its selected source bytes retained
@@ -227,7 +450,8 @@ with `uv run --frozen --no-sync`. Use a fresh ID for each capture; existing reco
 never overwritten. `records verify` checks stored integrity. `records measure`
 captures a native measurement, and `records replay-measure` recalculates it from
 verified saved inputs using the current engine, without executing the original
-producer. For an exact completed Goppi baseline v2 directory, `records audit-baseline`
+producer. `match` means that the two e-values and the Brier score agree to a relative
+difference of 1e-9, and that all else is equal. For an exact completed Goppi baseline v2 directory, `records audit-baseline`
 captures its five files and the descriptive result together in one call; see
 [the Goppi record workflow](../STORAGE.md#retain-a-completed-goppi-baseline).
 
@@ -290,10 +514,59 @@ background service.
 ## CLI
 
 Use `eosa <command> --help` for options and `eosa --version` for the installed
-version. Alongside the workflows above, `inspect` checks artifact manifests, `check`
-examines release evidence linkage, `absence` checks population presence,
+version and [code number](#installed-code-number). Alongside the workflows above,
+`inspect` checks artifact manifests, `check` examines release evidence linkage, `absence` checks population presence,
 `boundary scan` checks configured verdict vocabulary, and `drift check` /
 `pins refresh` work with supplied pin registries. [JSON contracts](../contracts/)
 define each command family's results and errors. For scan and pin resource limits
 and filesystem-selection caveats, see
 [scan and pin limits](../AGENT_USAGE.md#scan-and-pin-limits).
+
+### Installed code number
+
+Different code can have the same version. `eosa --version` prints the version and a
+number for the installed code, for example:
+
+```text
+eosa 0.0.6 (code 3f9a1c2b7d04)
+eosa 0.0.6 (code unknown)
+```
+
+The 0.0.6 release on PyPI and earlier releases print only the version.
+
+If two installations print the same number, you can treat their package files as the same.
+This is not a security check.
+
+- **What it covers:** every file of the packages `eosa` and `eosa_core`, including the
+  JSON schemas. A change in one file of either package gives another number.
+- **What it does not cover:** Python, the other dependencies, and package metadata such
+  as the version. Compiled files in `__pycache__` are also not covered: if someone
+  changes only a `.pyc` file, the number stays the same. The opposite can also occur: if
+  someone edits a `.py` file and keeps its size and time, Python can still run the old
+  `.pyc` file. The number then names the edited file, but the old code runs.
+- **Files changed after the installation:** eosa reads the files as they are now. An edited
+  file gives another number. A deleted or added file gives `unknown`.
+  For example, Finder on macOS can add a `.DS_Store` file to a package folder.
+- **How it is made:** the first 12 hex digits of the SHA-256 over one line for each file,
+  `<SHA-256 of the file>  <path>`, sorted by path. The installation record (`RECORD`)
+  tells eosa which files must be there.
+- **When it is `unknown`:** eosa runs from an editable installation or a source folder;
+  the installation record is missing, damaged, or without SHA-256 hashes; a package file
+  is missing, added, not readable, or has a control character in its name; a file changes
+  while eosa reads it; or the package files have more than 64 MiB.
+
+To find the commit that belongs to a number, run this in an up-to-date clone and look for
+the number; it prints the version line for the last 20 commits on `main` that changed
+the packages:
+
+```sh
+for commit in $(git log -20 --format=%H origin/main -- src/eosa contracts packages/eosa-core/src); do
+  echo "$commit $(uvx --from "git+file://$PWD@$commit" eosa --version)"
+done
+```
+
+For code from another branch, replace `origin/main` with that branch. Later commits that
+change only documentation or tests have the same number. Commits from before this feature
+print no number. If someone edited the installed files, no commit has the number.
+`pip install git+https://...` takes `eosa-core` from PyPI, so its number can also belong
+to no commit.
