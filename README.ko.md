@@ -14,10 +14,14 @@ eosa는 완료된 평가 파일을 읽고, 그 파일로 확인된 사실, 파�
 
 사람용: [goppi 설치](https://github.com/ntts9990/eosa/blob/main/README.ko.md#goppi-설치). 에이전트에게 맡겨도 됩니다. 안내 주소와 부탁할 말을 이렇게 보내세요.
 
+</div>
+
 ```text
 https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md
 eosa 설치해서 내 결과 파일을 봐 줘.
 ```
+
+<div align="center">
 
 에이전트용: [AGENT_USAGE.md](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md)를 먼저 읽으세요. 일마다 쓸 명령과, 결과를 읽는 방법이 있습니다.
 
