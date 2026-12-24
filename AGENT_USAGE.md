@@ -22,7 +22,10 @@ export PATH="$(uv tool dir --bin):$PATH"
 eosa --version
 ```
 
-Keep `@latest`. Without it, uv does not replace an older `eosa` that is already installed. A terminal
+Keep `@latest`. Without it, uv does not replace an older `eosa` that is already installed. If the user
+has a review that an older `eosa` started, finish it with that version before you update. Versions `0.0.x`
+do not keep backward compatibility; see [Versions and compatibility](README.md#versions-and-compatibility).
+A terminal
 that is already open does not always find `eosa`. The second line corrects this for the current terminal.
 If your tool starts a new shell for each command, run `export PATH="$HOME/.local/bin:$PATH"` and then the
 second line again before you use `eosa`.
@@ -1314,8 +1317,9 @@ that the supplied declarations match. Both `actual_conditions_verified` and
 `review-claim` reads one operator-declared record of a comparison and flags weak
 points: one run, extra differences, task selection on earlier results, missing
 cost, a simpler method that was not compared, and a "not worse" claim without a
-permitted decline that was fixed before the runs, or without a check against that
-decline. It does not verify the record.
+permitted decline that was fixed before the runs, without a check against that
+decline, or without a check that found no confirmed worse result inside it. It does
+not verify the record.
 No flag does not mean that the claim is true.
 `eosa capabilities --schema-version v2 --json` lists the command.
 `declared_not_checked` in the report repeats the closed claim values, for example the
@@ -1335,7 +1339,17 @@ source does not say if a simpler method was compared, or when the permitted decl
 was fixed, write `not_reported`. For a "not worse" claim that rests on a p-value
 above a limit, write `"not_worse_basis": "no_significant_difference"`. If the claim
 rests on a bound and the source gives no confidence level, write
-`"bound_error_percent": "not_reported"`. Do not fill in a value that the source does not give.
+`"bound_error_percent": "not_reported"`. The basis for a bound also says if the
+comparison confirmed a worse result. If the source confirms one inside the permitted
+decline, write `"not_worse_basis": "bound_within_decline_worse_confirmed"`. If the
+permitted decline is above zero or not known, write
+`"bound_within_decline_worse_not_reported"` in two cases: the source does not say, or
+its rule for a worse result can confirm only a decline larger than the permitted
+decline. Write
+`"bound_within_decline_worse_not_confirmed"` only in two cases: the source says that it
+checked for a worse result inside the permitted decline and did not confirm one, or the
+permitted decline is zero. With a permitted decline of zero, a bound inside it already
+excludes a worse result. Do not fill in a value that the source does not give.
 
 <a id="source-checkout-pilot-paired-binary-evidence"></a>
 
@@ -2457,10 +2471,8 @@ The current checkout reviews an existing Goppi paired+trajectory export and
 returns review and outcome-action v3 with record/read v3, accepts the Goppi Pi 1.8.0
 native capture profile (`pi_1_8_0` / `native_pi_1_8_lifecycle.v1`), and offers `--view outcome-actions`. Inspect the selected executable's
 `capabilities --json` before using the v3 interpretation or action view described
-below. `0.0.3` is the first forward-compatibility baseline (maintainer decision,
-2026-12-14); compatibility with and migration from earlier specifications and
-records (including `0.0.2` and Pi `1.5.0` records) are outside the compatibility
-guarantee.
+below. Versions `0.0.x` do not keep backward compatibility; see
+[Versions and compatibility](README.md#versions-and-compatibility).
 
 The checkout also consumes the Goppi execution.v2 family only when
 `paired/execution.json` is execution.v2, `paired/rows.jsonl` contains row.v2, and
