@@ -1338,11 +1338,14 @@ rests on a bound and the source gives no confidence level, write
 `"bound_error_percent": "not_reported"`. The basis for a bound also says if the
 comparison confirmed a worse result. If the source confirms one inside the permitted
 decline, write `"not_worse_basis": "bound_within_decline_worse_confirmed"`. If the
-source does not say, or its rule for a worse result can confirm only a decline larger
-than the permitted decline, write `"bound_within_decline_worse_not_reported"`. Write
-`"bound_within_decline_worse_not_confirmed"` only if the source says that it checked
-for a worse result inside the permitted decline and did not confirm one. Do not fill
-in a value that the source does not give.
+permitted decline is above zero or not known, write
+`"bound_within_decline_worse_not_reported"` in two cases: the source does not say, or
+its rule for a worse result can confirm only a decline larger than the permitted
+decline. Write
+`"bound_within_decline_worse_not_confirmed"` only in two cases: the source says that it
+checked for a worse result inside the permitted decline and did not confirm one, or the
+permitted decline is zero. With a permitted decline of zero, a bound inside it already
+excludes a worse result. Do not fill in a value that the source does not give.
 
 <a id="source-checkout-pilot-paired-binary-evidence"></a>
 

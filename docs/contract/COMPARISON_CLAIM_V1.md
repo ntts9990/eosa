@@ -133,15 +133,18 @@ If the claim gives a permitted decline for another result, for example a score o
 `not_worse_basis` says what the conclusion rests on:
 
 - The three values that start with `bound_within_decline`: the worst value of a confidence interval is inside the permitted decline, or a test for "not worse" with this permitted decline shows the same. The method of the comparison decides whether a worst value exactly equal to the permitted decline is inside. With a permitted decline of zero, an equal value is not inside. The end of the value says if the comparison also confirmed a worse result:
-  - `bound_within_decline_worse_not_confirmed`: the comparison checked this and did not confirm it.
+  - `bound_within_decline_worse_not_confirmed`: the comparison checked this and did not confirm it, or the permitted decline is zero.
   - `bound_within_decline_worse_confirmed`: the comparison confirmed a worse result, although the decline is inside the permitted decline.
-  - `bound_within_decline_worse_not_reported`: the comparison did not check this, it has no rule for it, its rule cannot find a worse result inside the permitted decline, or you do not know.
+  - `bound_within_decline_worse_not_reported`: the permitted decline is above zero or not known, and the comparison did not check this, it has no rule for it, its rule cannot find a worse result inside the permitted decline, or you do not know.
 - `no_significant_difference`: a test for a difference found none that is significant.
 - `point_values_only`: only the measured values were compared, for example 71% and 70%.
 - `not_reported`: you do not know.
 
 Write a value that starts with `bound_within_decline` only if the comparison used the permitted decline of this claim. An interval that contains zero is not enough.
-The rule of the comparison decides what confirms a worse result. The rule can use a limit other than zero, but the limit must be smaller than a permitted decline above zero. A rule that can confirm only a decline larger than the permitted decline does not check for a worse result inside it. For example, `harm_established` in `eosa statistics-ledger` uses the harm margin as its limit. If the harm margin is the permitted decline, it does not answer this question. If the comparison has no such rule, or its limit is not smaller, write `bound_within_decline_worse_not_reported`, even if the full interval is below zero.
+With a permitted decline of zero, a bound inside it already excludes a worse result. Then write `bound_within_decline_worse_not_confirmed`, even if the comparison has no rule for a worse result. The next paragraph is only for a permitted decline that is above zero or not known.
+
+The rule of the comparison decides what confirms a worse result. The rule can use a limit other than zero, but the limit must be smaller than the permitted decline. A rule that can confirm only a decline larger than the permitted decline does not check for a worse result inside it. For example, `harm_established` in `eosa statistics-ledger` uses the harm margin as its limit. If the harm margin is the permitted decline, it does not answer this question. If the comparison has no such rule, or its limit is not smaller, write `bound_within_decline_worse_not_reported`, even if the full interval is below zero.
+
 "Not confirmed" is not evidence for "not worse": a comparison with few tasks often confirms nothing. The evidence is the bound inside the permitted decline.
 You declare if a worse result was confirmed. eosa does not calculate it and does not check it.
 

@@ -910,8 +910,9 @@ STATEMENTS = {
         "larger decline is excluded."
     ),
     "WORSE_RESULT_CONFIRMED_WITHIN_DECLINE": (
-        "The claim says that the decline is inside the permitted decline, but the comparison "
-        "confirmed a worse result. The reader cannot conclude that the result is not worse."
+        "The claim says that the decline is inside the permitted decline, but the record "
+        "says that the comparison confirmed a worse result. The reader cannot conclude that "
+        "the result is not worse."
     ),
     "WORSE_RESULT_CHECK_NOT_REPORTED": (
         "The record does not show that the comparison checked for a worse result inside the "

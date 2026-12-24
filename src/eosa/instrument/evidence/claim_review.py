@@ -255,7 +255,7 @@ CODES: Final[dict[str, Code]] = {
     "WORSE_RESULT_CONFIRMED_WITHIN_DECLINE": Code(
         _EQUAL,
         "The claim says that the decline is inside the permitted decline, "
-        "but the comparison confirmed a worse result. "
+        "but the record says that the comparison confirmed a worse result. "
         "The reader cannot conclude that the result is not worse.",
         "REPORT_WORSE_RESULT",
     ),
