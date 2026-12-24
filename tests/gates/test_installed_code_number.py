@@ -38,8 +38,15 @@ def _run(args: list[str], cwd: Path, **extra: str) -> subprocess.CompletedProces
         for name, value in os.environ.items()
         if name not in {"PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV"}
     }
+    # A command that waits for a pipe must fail the test, not stop the test run.
     return subprocess.run(
-        args, cwd=cwd, env={**env, **extra}, capture_output=True, text=True, check=False
+        args,
+        cwd=cwd,
+        env={**env, **extra},
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=120,
     )
 
 
@@ -328,8 +335,9 @@ def test_an_edited_file_gives_another_number(own: Installation, wheels: Wheels) 
         original = (own.site / name).read_bytes()
         edited[name] = original + b"\n"
         (own.site / name).write_bytes(edited[name])
-        assert own.version() == _expected(wheels, edited)
-        lines.add(own.version())
+        line = own.version()
+        assert line == _expected(wheels, edited)
+        lines.add(line)
     assert len(lines) == len(edited) + 1
     own.uv("--reinstall", *wheels)
     assert own.version() == _expected(wheels)
