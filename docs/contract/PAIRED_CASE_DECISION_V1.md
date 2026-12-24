@@ -324,6 +324,7 @@ If they are different, the record does not agree with this rule. A difference in
 ### Largest case count and time
 
 The rule calculates a table for 200 cases or fewer. For more cases the result is withheld with the reason `too_many_cases`.
+A caller that follows [comparison question v1](COMPARISON_QUESTION_V1.md#exceeds-and-declines) uses the rule for groups with one case in each unit for such a test.
 A table is necessary one time for each planned case count, threshold, and error. With the table, a result is a comparison of two integers.
 
 The eosa function is Python and uses one process. On one desktop computer it needed this processor time for one table: 0.05 s for 50 cases, 0.4 s for 100 cases, 1.8 s for 150 cases, and 4 to 6 s for 200 cases.
