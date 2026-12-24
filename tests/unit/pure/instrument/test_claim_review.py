@@ -15,6 +15,7 @@ from _repo_paths import repo_root
 from eosa.instrument.evidence.claim_review import (
     CODES,
     CORE_ATTRIBUTES,
+    DECLARED_FIELDS,
     RULES,
     ClaimInputError,
     review_claim,
@@ -365,8 +366,6 @@ def test_costs_in_different_units_cannot_be_compared(clean: Document) -> None:
 
 # Rule 5: the simplest method.
 
-LABELS = ("agent without team tool", "no-tool agent", "notebook agent", "agent, not a team")
-
 
 @pytest.mark.parametrize(
     "value,code",
@@ -390,43 +389,16 @@ def test_a_simplest_method_that_is_missing_or_unknown_is_flagged(
     ]
 
 
-@pytest.mark.parametrize("value", ("compared_setting", *({"label": x} for x in LABELS)))
-def test_a_simplest_method_that_was_compared_is_not_flagged(
-    clean: Document, value: object
-) -> None:
+@pytest.mark.parametrize("value", ("compared_setting", "third_method_compared"))
+def test_a_simplest_method_that_was_compared_is_not_flagged(clean: Document, value: str) -> None:
     clean["claim"]["simplest_method"] = value
     assert _found(clean) == []
-
-
-@pytest.mark.parametrize(
-    "label",
-    (
-        *("unknown", "not_reported", "N/A", "-", "none", " None ", "없음"),
-        *("not_compared", "not compared", "Not run", "not stated", "not_applicable"),
-        *("compared_setting", "no simpler method", "do not know", "don't know"),
-    ),
-)
-def test_an_unknown_third_method_cannot_avoid_the_flag(clean: Document, label: str) -> None:
-    clean["claim"]["simplest_method"] = {"label": label}
-    with pytest.raises(ClaimInputError) as caught:
-        review_claim(clean, DIGEST)
-    assert caught.value.reason == "USE_NOT_REPORTED"
-    assert caught.value.location == "/claim/simplest_method/label"
-
-
-@pytest.mark.parametrize("label", ("one-agent", "Agent-Team", " one-agent"))
-def test_a_compared_setting_is_not_a_third_method(clean: Document, label: str) -> None:
-    clean["claim"]["simplest_method"] = {"label": label}
-    with pytest.raises(ClaimInputError) as caught:
-        review_claim(clean, DIGEST)
-    assert caught.value.reason == "SIMPLEST_METHOD_IS_COMPARED_SETTING"
-    assert caught.value.location == "/claim/simplest_method"
 
 
 # Rule 6: no difference found, read as equal.
 
 
-MARGIN = {"percentage_points": 5, "fixed": "before_any_run"}
+MARGIN = {"percentage_points": 5, "fixed": "before_compared_runs"}
 
 
 def _not_worse(
@@ -434,11 +406,15 @@ def _not_worse(
     decline: object,
     conclusion: str = "not_worse",
     basis: str = "bound_within_decline",
+    error: object = None,
 ) -> None:
+    if error is None:
+        error = 2.5 if basis == "bound_within_decline" else "not_applicable"
     document["claim"] |= {
         "conclusion": conclusion,
         "permitted_decline": decline,
         "not_worse_basis": basis,
+        "bound_error_percent": error,
     }
 
 
@@ -463,8 +439,8 @@ def test_not_worse_without_a_permitted_decline_is_flagged(clean: Document) -> No
 @pytest.mark.parametrize(
     "fixed,code",
     (
-        ("before_any_run", None),
-        ("after_a_run", "PERMITTED_DECLINE_FIXED_AFTER_A_RUN"),
+        ("before_compared_runs", None),
+        ("after_a_compared_run", "PERMITTED_DECLINE_FIXED_AFTER_A_RUN"),
         ("not_reported", "PERMITTED_DECLINE_TIME_NOT_REPORTED"),
     ),
 )
@@ -477,7 +453,7 @@ def test_only_a_decline_that_was_fixed_before_the_runs_gives_no_flag(
 
 def test_an_unknown_conclusion_is_flagged_with_and_without_a_decline(clean: Document) -> None:
     unknown = (READ_AS_EQUAL, "CONCLUSION_NOT_REPORTED", ("/claim/conclusion",))
-    _not_worse(clean, {"percentage_points": 5, "fixed": "before_any_run"}, "not_reported")
+    _not_worse(clean, {"percentage_points": 5, "fixed": "before_compared_runs"}, "not_reported")
     assert _found(clean) == [unknown]
     _not_worse(clean, "not_reported", "not_reported")
     assert [code for _, code, _ in _found(clean)] == [
@@ -490,7 +466,7 @@ def test_an_unknown_conclusion_is_flagged_with_and_without_a_decline(clean: Docu
     "conclusion,decline",
     (
         ("better", "not_reported"),
-        ("better", {"percentage_points": 5, "fixed": "before_any_run"}),
+        ("better", {"percentage_points": 5, "fixed": "before_compared_runs"}),
         ("not_worse", "not_applicable"),
         ("not_reported", "not_applicable"),
     ),
@@ -550,13 +526,75 @@ def test_a_basis_that_contradicts_the_conclusion_is_refused(
     assert caught.value.location == "/claim/not_worse_basis"
 
 
+@pytest.mark.parametrize("conclusion", ("not_worse", "not_reported"))
+def test_a_decline_of_another_measure_has_its_own_flag(clean: Document, conclusion: str) -> None:
+    _not_worse(clean, "not_a_pass_rate", conclusion)
+    found = [flag for flag in _found(clean) if flag[1] != "CONCLUSION_NOT_REPORTED"]
+    pointers = ("/claim/conclusion", "/claim/permitted_decline")
+    assert found == [(READ_AS_EQUAL, "PERMITTED_DECLINE_NOT_A_PASS_RATE", pointers)]
+
+
+@pytest.mark.parametrize("error", (0.001, 2.5, 5, 99.9))
+def test_the_size_of_the_error_probability_is_not_judged(clean: Document, error: float) -> None:
+    _not_worse(clean, MARGIN, error=error)
+    assert _found(clean) == []
+
+
+def test_an_unknown_error_probability_is_flagged(clean: Document) -> None:
+    _not_worse(clean, MARGIN, error="not_reported")
+    pointers = ("/claim/not_worse_basis", "/claim/bound_error_percent")
+    assert _found(clean) == [(READ_AS_EQUAL, "BOUND_ERROR_NOT_REPORTED", pointers)]
+
+
+@pytest.mark.parametrize(
+    "conclusion,basis,error",
+    (
+        ("not_worse", "bound_within_decline", "not_applicable"),
+        *(
+            (conclusion, basis, error)
+            for conclusion, basis in (
+                ("better", "not_applicable"),
+                ("not_worse", "no_significant_difference"),
+                ("not_worse", "point_values_only"),
+                ("not_worse", "not_reported"),
+            )
+            for error in (2.5, "not_reported")
+        ),
+    ),
+)
+def test_an_error_probability_that_contradicts_the_basis_is_refused(
+    clean: Document, conclusion: str, basis: str, error: object
+) -> None:
+    decline = "not_applicable" if conclusion == "better" else MARGIN
+    _not_worse(clean, decline, conclusion, basis, error)
+    with pytest.raises(ClaimInputError) as caught:
+        review_claim(clean, DIGEST)
+    assert caught.value.reason == "BOUND_ERROR_INCONSISTENT"
+    assert caught.value.location == "/claim/bound_error_percent"
+
+
+@pytest.mark.parametrize("points", (0, 5, 99))
+def test_the_declared_values_are_repeated_without_a_flag(clean: Document, points: int) -> None:
+    decline = {"percentage_points": points, "fixed": "before_compared_runs"}
+    _not_worse(clean, decline, error=50)
+    report = review_claim(clean, DIGEST)
+    assert report["flags"] == []
+    assert report["declared_not_checked"] == {
+        "conclusion": "not_worse",
+        "permitted_decline": decline,
+        "not_worse_basis": "bound_within_decline",
+        "bound_error_percent": 50,
+        "simplest_method": "compared_setting",
+    }
+
+
 def test_the_words_of_the_claim_are_not_read(clean: Document) -> None:
     clean["claim"]["statement"] = "The result is not worse, and no simpler method was compared."
     assert _found(clean) == []
 
 
 def test_a_permitted_decline_does_not_hide_a_small_sample(clean: Document) -> None:
-    _not_worse(clean, {"percentage_points": 5, "fixed": "before_any_run"})
+    _not_worse(clean, {"percentage_points": 5, "fixed": "before_compared_runs"})
     clean["settings"][1] |= {"independent_runs": 1, "tasks_per_run": 1}
     assert [code for _, code, _ in _found(clean)] == [
         "SINGLE_RUN",
@@ -639,7 +677,7 @@ def test_evidence_repeats_the_recorded_value_at_its_pointer(clean: Document) -> 
     everything_unknown["claim"]["simplest_method"] = "not_reported"
     _not_worse(everything_unknown, "not_reported", "not_reported", "not_reported")
     late = copy.deepcopy(clean)
-    _not_worse(late, {"percentage_points": 5, "fixed": "after_a_run"})
+    _not_worse(late, {"percentage_points": 5, "fixed": "after_a_compared_run"})
     units = copy.deepcopy(clean)
     units["settings"][0]["cost_per_run"]["unit"] = "tokens"
     for document in (_example("weak-claim"), everything_unknown, late, units):
@@ -656,11 +694,149 @@ def test_review_does_not_change_its_input(clean: Document) -> None:
     assert clean == before
 
 
-def test_statements_hold_for_every_input_that_gives_them() -> None:
-    """The same sentence is used with one task or many, and with a claimed value or none."""
-    assert CODES["EXTRA_DIFFERENCE"].statement.startswith("The settings differ here.")
-    assert "without a conversion" in CODES["COST_UNITS_DIFFER"].statement
-    assert CODES["REPEATED_GRADING_IS_NOT_A_RUN"].statement.startswith("Each output was graded")
+# The public statement of each flag. A change here is a change for the reader.
+STATEMENTS = {
+    "SINGLE_RUN": "The setting ran once. The difference can be chance.",
+    "RUN_COUNT_NOT_REPORTED": (
+        "The run count is not reported. The reader cannot conclude that the setting ran "
+        "more than once."
+    ),
+    "REPEATED_GRADING_IS_NOT_A_RUN": (
+        "Each output was graded more than once. The reader cannot count repeated grading as "
+        "a second run."
+    ),
+    "GRADING_COUNT_NOT_REPORTED": (
+        "The grading count is not reported. The reader cannot conclude that the run count "
+        "excludes repeated grading."
+    ),
+    "SINGLE_TASK": (
+        "The setting ran on one task. The reader cannot conclude anything about other "
+        "tasks."
+    ),
+    "TASK_COUNT_NOT_REPORTED": (
+        "The task count is not reported. The reader cannot conclude that the result covers "
+        "more than one task."
+    ),
+    "EXTRA_DIFFERENCE": (
+        "The settings differ here. The reader cannot conclude that the claimed attribute "
+        "alone caused a different result."
+    ),
+    "ATTRIBUTE_NOT_REPORTED": (
+        "This attribute is not reported. The reader cannot conclude if the settings agree "
+        "or differ here."
+    ),
+    "ATTRIBUTE_LISTED_ONCE": (
+        "Only this setting lists the attribute, so it is not reported for the other "
+        "setting. The reader cannot conclude if the settings agree or differ here."
+    ),
+    "CLAIMED_ATTRIBUTE_SAME": (
+        "The claimed attribute has the same value in both settings, or differs only in "
+        "form. The reader cannot conclude that it caused a different result."
+    ),
+    "SELECTED_ON_COMPARED_SETTING": (
+        "The tasks were selected on results of a compared setting. A new result can move "
+        "toward the mean without a real change."
+    ),
+    "SELECTED_ON_OTHER_SYSTEM": (
+        "The tasks were selected on results of another system. The reader cannot conclude "
+        "that the difference holds for other tasks."
+    ),
+    "SELECTION_SOURCE_NOT_REPORTED": (
+        "It is not reported which earlier results, if any, the task selection used. The "
+        "reader cannot conclude that the selection is neutral between the settings."
+    ),
+    "SELECTION_NOT_REPORTED": (
+        "The task selection is not reported. The reader cannot conclude that the tasks were "
+        "selected without earlier results."
+    ),
+    "COST_NOT_REPORTED": (
+        "The claim gives no cost. The reader cannot conclude that the result is worth its "
+        "cost."
+    ),
+    "COST_FOR_ONE_SETTING_ONLY": (
+        "The claim gives the cost of one setting only. The reader cannot compare the costs."
+    ),
+    "COST_UNITS_DIFFER": (
+        "The costs have different units. The reader cannot compare the costs without a "
+        "conversion."
+    ),
+    "TIME_NOT_REPORTED": (
+        "The claim gives no time. The reader cannot conclude how long each setting takes."
+    ),
+    "TIME_FOR_ONE_SETTING_ONLY": (
+        "The claim gives the time of one setting only. The reader cannot compare the times."
+    ),
+    "SIMPLEST_METHOD_NOT_COMPARED": (
+        "A simpler method exists, but no result of it on the same tasks is reported. The "
+        "reader cannot conclude that a compared setting is better than the simpler method."
+    ),
+    "SIMPLEST_METHOD_NOT_REPORTED": (
+        "It is not reported if the simplest method was compared. The reader cannot conclude "
+        "that a compared setting is better than a simpler method."
+    ),
+    "CONCLUSION_NOT_REPORTED": (
+        "It is not reported if the claim says better or not worse. The reader cannot "
+        "conclude if the claim needs a permitted decline."
+    ),
+    "PERMITTED_DECLINE_NOT_REPORTED": (
+        "The permitted decline is not reported. The reader cannot conclude from a "
+        "difference that was not found that the result is not worse."
+    ),
+    "PERMITTED_DECLINE_NOT_A_PASS_RATE": (
+        "The permitted decline is for a result that is not a pass rate. This check cannot "
+        "read it. A person must check its value and when it was fixed."
+    ),
+    "PERMITTED_DECLINE_FIXED_AFTER_A_RUN": (
+        "The permitted decline was not fixed before the first run that this comparison "
+        "uses, or its results were known. The reader cannot conclude that it was selected "
+        "without the results."
+    ),
+    "PERMITTED_DECLINE_TIME_NOT_REPORTED": (
+        "It is not reported when the permitted decline was fixed. The reader cannot "
+        "conclude that it was selected without the results."
+    ),
+    "NO_SIGNIFICANT_DIFFERENCE_ONLY": (
+        "The claim rests only on a difference that is not significant. The reader cannot "
+        "conclude that the result is not worse."
+    ),
+    "POINT_VALUES_ONLY": (
+        "The claim rests only on the measured values. The reader cannot conclude that a "
+        "larger decline is excluded."
+    ),
+    "NOT_WORSE_BASIS_NOT_REPORTED": (
+        "It is not reported what the conclusion rests on. The reader cannot conclude that a "
+        "larger decline is excluded."
+    ),
+    "BOUND_ERROR_NOT_REPORTED": (
+        "The error probability of the bound is not reported. The reader cannot conclude how "
+        "often the method says not worse by mistake."
+    ),
+}
+
+
+def test_every_public_statement_is_fixed() -> None:
+    assert {name: code.statement for name, code in CODES.items()} == STATEMENTS
+
+
+def _without_descriptions(node: object) -> object:
+    if isinstance(node, dict):
+        items = cast(dict[str, object], node).items()
+        return {key: _without_descriptions(value) for key, value in items if key != "description"}
+    if isinstance(node, list):
+        return [_without_descriptions(value) for value in cast(list[object], node)]
+    return node
+
+
+def test_both_contracts_have_the_same_declared_values() -> None:
+    claim, review = (
+        json.loads((ROOT / f"contracts/{name}.v1.schema.json").read_text())["properties"]
+        for name in ("comparison_claim", "comparison_claim_review")
+    )
+    declared = review["declared_not_checked"]
+    assert declared["required"] == list(DECLARED_FIELDS)
+    fields = {name: claim["claim"]["properties"][name] for name in DECLARED_FIELDS}
+    assert _without_descriptions(fields) == declared["properties"]
+    assert set(claim["claim"]["required"]) == {"statement", "attribute", *DECLARED_FIELDS}
 
 
 def test_code_table_matches_the_output_contract() -> None:

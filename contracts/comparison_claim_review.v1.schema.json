@@ -10,6 +10,7 @@
     "input_digest",
     "input_basis",
     "claim_state",
+    "declared_not_checked",
     "rules_applied",
     "flags",
     "limitations",
@@ -23,6 +24,41 @@
     "claim_state": {
       "description": "unconfirmed: a setting ran once, or its run count is not reported. not_assessed: all other records. eosa does not assess if the claim is true, and no value says that a claim is confirmed.",
       "enum": ["unconfirmed", "not_assessed"]
+    },
+    "declared_not_checked": {
+      "description": "The closed claim values as the operator declared them, with or without flags. eosa did not check them. comparison_claim.v1 defines each value.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["conclusion", "permitted_decline", "not_worse_basis", "bound_error_percent", "simplest_method"],
+      "properties": {
+        "conclusion": {"enum": ["better", "not_worse", "not_reported"]},
+        "permitted_decline": {
+          "oneOf": [
+            {"enum": ["not_applicable", "not_a_pass_rate", "not_reported"]},
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["percentage_points", "fixed"],
+              "properties": {
+                "percentage_points": {"type": "number", "minimum": 0, "exclusiveMaximum": 100},
+                "fixed": {"enum": ["before_compared_runs", "after_a_compared_run", "not_reported"]}
+              }
+            }
+          ]
+        },
+        "not_worse_basis": {
+          "enum": ["not_applicable", "bound_within_decline", "no_significant_difference", "point_values_only", "not_reported"]
+        },
+        "bound_error_percent": {
+          "oneOf": [
+            {"enum": ["not_applicable", "not_reported"]},
+            {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 100}
+          ]
+        },
+        "simplest_method": {
+          "enum": ["compared_setting", "third_method_compared", "not_compared", "not_reported"]
+        }
+      }
     },
     "rules_applied": {
       "type": "array",
@@ -129,11 +165,13 @@
             "SIMPLEST_METHOD_NOT_REPORTED",
             "CONCLUSION_NOT_REPORTED",
             "PERMITTED_DECLINE_NOT_REPORTED",
+            "PERMITTED_DECLINE_NOT_A_PASS_RATE",
             "PERMITTED_DECLINE_FIXED_AFTER_A_RUN",
             "PERMITTED_DECLINE_TIME_NOT_REPORTED",
             "NO_SIGNIFICANT_DIFFERENCE_ONLY",
             "POINT_VALUES_ONLY",
-            "NOT_WORSE_BASIS_NOT_REPORTED"
+            "NOT_WORSE_BASIS_NOT_REPORTED",
+            "BOUND_ERROR_NOT_REPORTED"
           ]
         },
         "evidence": {
@@ -168,7 +206,8 @@
             "USE_ONE_COST_UNIT",
             "COMPARE_SIMPLEST_METHOD",
             "FIX_PERMITTED_DECLINE_BEFORE_RUNS",
-            "TEST_AGAINST_PERMITTED_DECLINE"
+            "TEST_AGAINST_PERMITTED_DECLINE",
+            "CHECK_PERMITTED_DECLINE_BY_HAND"
           ]
         }
       }

@@ -6,6 +6,7 @@
     "conclusion": "better",
     "permitted_decline": "not_applicable",
     "not_worse_basis": "not_applicable",
+    "bound_error_percent": "not_applicable",
     "simplest_method": "compared_setting"
   },
   "settings": [

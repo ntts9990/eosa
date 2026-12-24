@@ -27,7 +27,7 @@ def configure(parser: argparse.ArgumentParser) -> None:
         "The input is an operator declaration that eosa does not verify. "
         "Exit 0 means that a report was made, with or without flags. "
         "No flag does not mean that the claim is true. "
-        "The report repeats flagged values. "
+        "The report repeats flagged values and the closed claim values. "
         "Do not put private names in attribute values, attribute names, or cost units."
     )
     parser.add_argument(
@@ -48,7 +48,13 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
 
 def render(report: dict[str, object]) -> str:
     flags = cast(list[dict[str, Any]], report["flags"])
-    lines = [f"Claim state: {report['claim_state']}", f"Flags: {len(flags) or 'none'}"]
+    declared = cast(dict[str, object], report["declared_not_checked"])
+    lines = [
+        f"Claim state: {report['claim_state']}",
+        "Declared values that eosa did not check:",
+        *(f"  {name}: {display(value)}" for name, value in declared.items()),
+        f"Flags: {len(flags) or 'none'}",
+    ]
     for flag in flags:
         lines.append(f"{flag['rule']} {flag['code']}")
         lines.extend(

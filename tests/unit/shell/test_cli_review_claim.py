@@ -101,6 +101,26 @@ def test_human_output_states_the_limits_with_and_without_flags(
     assert ("The setting ran once. The difference can be chance." in out) is (path == WEAK)
 
 
+def test_both_outputs_show_a_large_decline_without_a_flag(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    document = _document(MARGIN)
+    decline = {"percentage_points": 99, "fixed": "before_compared_runs"}
+    document["claim"]["permitted_decline"] = decline
+    path = _write(tmp_path, document)
+    _, out, _ = _run(path, capsys, "--json")
+    report = json.loads(out)
+    validate(
+        packaged_validator("comparison_claim_review.v1"), report, EvidenceError, "INVALID_INPUT"
+    )
+    assert report["flags"] == []
+    assert report["declared_not_checked"]["permitted_decline"] == decline
+    _, out, _ = _run(path, capsys)
+    assert "Declared values that eosa did not check:" in out and "Flags: none" in out
+    assert '"percentage_points": 99' in out
+    assert "  bound_error_percent: 2.5" in out
+
+
 def test_document_shows_the_real_output(capsys: pytest.CaptureFixture[str]) -> None:
     text = (ROOT / "docs/contract/COMPARISON_CLAIM_V1.md").read_text()
     code, out, _ = _run(NOT_WORSE, capsys)
@@ -155,11 +175,10 @@ SECRET = "private-payload"
         _set("claim", "verdict", value=SECRET),
         _set("settings", 0, "score", value=1),
         _set("task_selection", "note", value=SECRET),
-        _set("claim", "simplest_method", value={"label": "a", "note": SECRET}),
         _set(
             "claim",
             "permitted_decline",
-            value={"percentage_points": 5, "fixed": "before_any_run", "note": SECRET},
+            value={"percentage_points": 5, "fixed": "before_compared_runs", "note": SECRET},
         ),
         _set("settings", 0, "cost_per_run", "note", value=SECRET),
         # Missing fields. A value that is not known must be written.
@@ -168,9 +187,9 @@ SECRET = "private-payload"
         _drop("claim", "permitted_decline"),
         _drop("claim", "simplest_method"),
         _drop("claim", "not_worse_basis"),
+        _drop("claim", "bound_error_percent"),
         _set("claim", "permitted_decline", value={"percentage_points": 5}),
-        _set("claim", "permitted_decline", value={"fixed": "before_any_run"}),
-        _set("claim", "simplest_method", value={}),
+        _set("claim", "permitted_decline", value={"fixed": "before_compared_runs"}),
         _drop("settings", 0, "independent_runs"),
         _drop("settings", 0, "cost_per_run"),
         _drop("settings", 0, "seconds_per_run"),
@@ -185,15 +204,17 @@ SECRET = "private-payload"
         _set("claim", "not_worse_basis", value=["not_reported"]),
         _set("claim", "simplest_method", value=SECRET),
         _set("claim", "simplest_method", value=True),
-        _set("claim", "simplest_method", value={"label": 1}),
-        _set("claim", "simplest_method", value={"label": ""}),
-        _set("claim", "simplest_method", value={"label": "a" * 129}),
+        _set("claim", "simplest_method", value={"label": SECRET}),
+        *(
+            _set("claim", "bound_error_percent", value=error)
+            for error in (0, -1, 100, "2.5", SECRET, None, True, [2.5])
+        ),
         _set("claim", "permitted_decline", value=5),
         *(
             _set(
                 "claim",
                 "permitted_decline",
-                value={"percentage_points": points, "fixed": "before_any_run"},
+                value={"percentage_points": points, "fixed": "before_compared_runs"},
             )
             for points in (-1, 100, "5", "not_reported", None, True)
         ),
@@ -397,7 +418,6 @@ def test_output_omits_the_claim_text_labels_path_and_unflagged_values(
     for setting in document["settings"]:
         setting["label"] = "private-label"
         setting["attributes"]["model"] = "private-model"
-    document["claim"]["simplest_method"] = {"label": "private-method"}
     code, out, err = _run(_write(tmp_path, document), capsys, *options)
     assert (code, err) == (0, "")
     assert "idle_detector" in out

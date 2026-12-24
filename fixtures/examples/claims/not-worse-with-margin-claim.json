@@ -4,9 +4,10 @@
     "statement": "The early stop rule keeps the pass rate and lowers the cost.",
     "attribute": "stop_method",
     "conclusion": "not_worse",
-    "permitted_decline": {"percentage_points": 5, "fixed": "before_any_run"},
+    "permitted_decline": {"percentage_points": 5, "fixed": "before_compared_runs"},
     "not_worse_basis": "bound_within_decline",
-    "simplest_method": {"label": "one-agent"}
+    "bound_error_percent": 2.5,
+    "simplest_method": "third_method_compared"
   },
   "settings": [
     {

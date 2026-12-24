@@ -1317,6 +1317,8 @@ permitted decline that was fixed before the runs, or without a check against tha
 decline. It does not verify the record.
 No flag does not mean that the claim is true.
 `eosa capabilities --schema-version v2 --json` lists the command.
+`declared_not_checked` in the report repeats the closed claim values, for example the
+permitted decline. Show them with your answer, also if there is no flag.
 See [comparison claim review v1](docs/contract/COMPARISON_CLAIM_V1.md).
 
 ```sh
@@ -1328,7 +1330,9 @@ Select the values from what the source says. If the source says that the result 
 the same, equal, or kept, write `"conclusion": "not_worse"`, not `better`. If the
 source does not say if a simpler method was compared, or when the permitted decline
 was fixed, write `not_reported`. For a "not worse" claim that rests on a p-value
-above a limit, write `"not_worse_basis": "no_significant_difference"`. Do not fill in a value that the source does not give.
+above a limit, write `"not_worse_basis": "no_significant_difference"`. If the claim
+rests on a bound and the source gives no confidence level, write
+`"bound_error_percent": "not_reported"`. Do not fill in a value that the source does not give.
 
 <a id="source-checkout-pilot-paired-binary-evidence"></a>
 

@@ -36,9 +36,13 @@ _UNKNOWN_WORDS: Final = frozenset(
         "미상 모름 알수없음 不明 未知 unbekannt inconnu desconocido"
     ).split()
 )
-# Labels that name no third method. A label that starts with the word "not" is one too.
-_NO_METHOD_WORDS: Final = frozenset(
-    "none nothing comparedsetting nosimplermethod nosimplestmethod donotknow dontknow 없음".split()
+# Closed claim values. The report repeats them also without a flag.
+DECLARED_FIELDS: Final = (
+    "conclusion",
+    "permitted_decline",
+    "not_worse_basis",
+    "bound_error_percent",
+    "simplest_method",
 )
 LIMITATIONS: Final = (
     "INPUT_DECLARED_BY_OPERATOR_NOT_VERIFIED",
@@ -177,7 +181,7 @@ CODES: Final[dict[str, Code]] = {
     ),
     "SIMPLEST_METHOD_NOT_COMPARED": Code(
         _SIMPLEST,
-        "A simpler method exists, but it did not run on the same tasks. "
+        "A simpler method exists, but no result of it on the same tasks is reported. "
         "The reader cannot conclude that a compared setting is better than the simpler method.",
         "COMPARE_SIMPLEST_METHOD",
     ),
@@ -200,9 +204,16 @@ CODES: Final[dict[str, Code]] = {
         "that the result is not worse.",
         "FIX_PERMITTED_DECLINE_BEFORE_RUNS",
     ),
+    "PERMITTED_DECLINE_NOT_A_PASS_RATE": Code(
+        _EQUAL,
+        "The permitted decline is for a result that is not a pass rate. "
+        "This check cannot read it. A person must check its value and when it was fixed.",
+        "CHECK_PERMITTED_DECLINE_BY_HAND",
+    ),
     "PERMITTED_DECLINE_FIXED_AFTER_A_RUN": Code(
         _EQUAL,
-        "The permitted decline was fixed after a run. "
+        "The permitted decline was not fixed before the first run that this comparison uses, "
+        "or its results were known. "
         "The reader cannot conclude that it was selected without the results.",
         "FIX_PERMITTED_DECLINE_BEFORE_RUNS",
     ),
@@ -228,6 +239,12 @@ CODES: Final[dict[str, Code]] = {
         _EQUAL,
         "It is not reported what the conclusion rests on. "
         "The reader cannot conclude that a larger decline is excluded.",
+        "REPORT_MISSING_VALUE",
+    ),
+    "BOUND_ERROR_NOT_REPORTED": Code(
+        _EQUAL,
+        "The error probability of the bound is not reported. "
+        "The reader cannot conclude how often the method says not worse by mistake.",
         "REPORT_MISSING_VALUE",
     ),
 }
@@ -276,18 +293,8 @@ def _means_unknown(text: str) -> bool:
     return not word or word in _UNKNOWN_WORDS
 
 
-def _names_no_method(label: str) -> bool:
-    """A label must name a method. Another text would avoid the flag of a missing method."""
-    folded = unicodedata.normalize("NFKC", label).casefold()
-    words = "".join(c if c.isalnum() else " " for c in folded).split()
-    return _means_unknown(label) or words[0] == "not" or "".join(words) in _NO_METHOD_WORDS
-
-
-def _unknown_locations(claim: Record, settings: list[Record]) -> Iterator[str]:
+def _unknown_locations(settings: list[Record]) -> Iterator[str]:
     """Find the places where another text stands for a value that is not known."""
-    simplest = claim["simplest_method"]
-    if type(simplest) is not str and _names_no_method(simplest["label"]):
-        yield "/claim/simplest_method/label"
     for index, setting in enumerate(settings):
         for name, value in sorted(setting["attributes"].items()):
             if type(value) is str and value != NOT_REPORTED and _means_unknown(value):
@@ -309,20 +316,17 @@ def _check(claim: Record, settings: list[Record], selection: Record) -> None:
             # JSON Schema accepts 1.0 as an integer.
             if setting[field] != NOT_REPORTED and type(setting[field]) is not int:
                 raise ClaimInputError("INTEGER_REQUIRED", f"/settings/{index}/{field}")
-    for location in _unknown_locations(claim, settings):
+    for location in _unknown_locations(settings):
         raise ClaimInputError("USE_NOT_REPORTED", location)
-    simplest = claim["simplest_method"]
-    if type(simplest) is not str and any(
-        _same_form(simplest["label"], setting["label"]) for setting in settings
-    ):
-        # The value compared_setting says this without a third method.
-        raise ClaimInputError("SIMPLEST_METHOD_IS_COMPARED_SETTING", "/claim/simplest_method")
     for field, reason in (
         ("permitted_decline", "PERMITTED_DECLINE_INCONSISTENT"),
         ("not_worse_basis", "NOT_WORSE_BASIS_INCONSISTENT"),
     ):
         if (claim["conclusion"] == "better") != (claim[field] == "not_applicable"):
             raise ClaimInputError(reason, f"/claim/{field}")
+    has_bound = claim["not_worse_basis"] == "bound_within_decline"
+    if has_bound == (claim["bound_error_percent"] == "not_applicable"):
+        raise ClaimInputError("BOUND_ERROR_INCONSISTENT", "/claim/bound_error_percent")
     method, source = selection["method"], selection["results_from"]
     consistent = {
         NOT_REPORTED: source == NOT_REPORTED,
@@ -434,9 +438,14 @@ def _equal_findings(claim: Record) -> Iterator[Finding]:
             "PERMITTED_DECLINE_NOT_REPORTED",
             (conclusion, Evidence("/claim/permitted_decline", decline)),
         )
-    elif decline["fixed"] != "before_any_run":
+    elif decline == "not_a_pass_rate":
+        yield (
+            "PERMITTED_DECLINE_NOT_A_PASS_RATE",
+            (conclusion, Evidence("/claim/permitted_decline", decline)),
+        )
+    elif decline["fixed"] != "before_compared_runs":
         code = {
-            "after_a_run": "PERMITTED_DECLINE_FIXED_AFTER_A_RUN",
+            "after_a_compared_run": "PERMITTED_DECLINE_FIXED_AFTER_A_RUN",
             NOT_REPORTED: "PERMITTED_DECLINE_TIME_NOT_REPORTED",
         }[decline["fixed"]]
         yield (
@@ -454,6 +463,14 @@ def _equal_findings(claim: Record) -> Iterator[Finding]:
                 NOT_REPORTED: "NOT_WORSE_BASIS_NOT_REPORTED",
             }[claim["not_worse_basis"]],
             (conclusion, Evidence("/claim/not_worse_basis", claim["not_worse_basis"])),
+        )
+    elif claim["bound_error_percent"] == NOT_REPORTED:
+        yield (
+            "BOUND_ERROR_NOT_REPORTED",
+            tuple(
+                Evidence(f"/claim/{field}", claim[field])
+                for field in ("not_worse_basis", "bound_error_percent")
+            ),
         )
 
 
@@ -488,6 +505,7 @@ def review_claim(document: Record, input_digest: str) -> dict[str, object]:
         "input_digest": input_digest,
         "input_basis": "operator_declared_unverified",
         "claim_state": "unconfirmed" if unconfirmed else "not_assessed",
+        "declared_not_checked": {field: claim[field] for field in DECLARED_FIELDS},
         "rules_applied": list(RULES),
         "flags": [_flag(code, evidence) for code, evidence in findings],
         "limitations": list(LIMITATIONS),
