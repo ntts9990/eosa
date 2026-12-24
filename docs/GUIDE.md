@@ -265,7 +265,12 @@ version `statistics_synthesis_policy.v3` (after eosa 0.0.6) has the field `blank
 - `person_decides`: only observed failures above the limit give `reject`. If the blanks
   would take the count above the limit, the output says so below the conclusion.
 
-If the agent had a timeout, the same line gives the number, for example `agent_timeout 3`.
+If the violation result was made with `--split-blanks` and the agent had a timeout, the same
+line gives the number, for example `agent_timeout 3`. Without the option, eosa can read the
+timeouts only from an independent paired result in the same ledger. If it is not there, the
+line says that the timeouts are not known and tells you to use the option. If the result is
+for one stratum, the option gives only the timeouts of that stratum, and without the option
+there is no line. There is also no line if the ledger has no violation result.
 
 The choice is only for the limit. A blank still prevents a finding for the comparison of the
 two versions, with either value.

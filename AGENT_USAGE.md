@@ -2163,7 +2163,9 @@ Synthesis: needs_human_review. The evidence does not decide at least one registe
 
 The timeout is an observed failure of the candidate, not a blank. If `violation_value` is 1,
 it stays a blank, because eosa must not read it as a good outcome. With either value, the
-line names each such reason with its count. Tell the user about it. In the JSON, read
+line names each such reason with its count. Tell the user about it. If the line says that the
+violation result does not show the timeouts of an arm, make the result again with
+`--split-blanks`. In the JSON, read
 `policy.blanks`, `policy.file_sha256`, and `limit_counts` of the goal `violation_rate`:
 `observed_failures`, `blanks`, and `blanks_by_reason` of each arm. Always tell the user the
 number of observed failures and the number of blanks separately. The ledger is
