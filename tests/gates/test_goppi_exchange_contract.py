@@ -240,6 +240,8 @@ READERS: dict[str, Callable[[Read, Json, Path], None]] = {
     "operator-answer-exchange.v1": _operator_answer,
     "paired-binary-common.v1": _common_statistics,
     "paired-binary-common-report.v1": _common_report,
+    "paired-binary-common.v3": _common_statistics,
+    "paired-binary-common-report.v3": _common_report,
 }
 
 

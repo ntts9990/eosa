@@ -1866,7 +1866,7 @@ states unavailable outcomes must match the results exactly. The same versions oc
 or more reasons block a result. `reasons` in the result and `result_reasons` in the method
 row then list each one, and `reason` stays the first. The paired report is then
 `goppi_eosa.paired_binary_common_report.v3`, so a program that accepts only v1 must add
-that version. Tell the user all of them. eosa
+that version. See [common paired result version 3](docs/contract/STATISTICS_COMMON_REASONS_V3.md). Tell the user all of them. eosa
 writes these versions only with this content. See
 [counted outcomes](docs/contract/STATISTICS_LEDGER_V1.md#counted-outcomes).
 

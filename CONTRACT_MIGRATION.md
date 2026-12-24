@@ -96,6 +96,7 @@ if two or more reasons block the result. It writes a new ledger or synthesis ver
 only for such a result, or if a declaration without unavailable outcomes meets results
 that have some. The released versions keep their schemas, and eosa still reads them. A
 consumer that checks the `schema` of `statistics-paired` must accept the new versions.
+Goppi and eosa share [version 3 of the paired result](docs/contract/STATISTICS_COMMON_REASONS_V3.md).
 The new fields are `reasons`, `test_reasons`, `result_reasons`, and `outcome_counts`.
 
 Scope: development changes across the entire repository. eosa 0.0.3 to 0.0.6

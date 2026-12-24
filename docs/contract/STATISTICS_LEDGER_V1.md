@@ -202,7 +202,7 @@ For `compare_versions` with margin `m`, eosa computes one decision interval from
 
 Both `statistics-paired` and `statistics-bounds` are needed methods.
 If an outcome is missing, the paired result is `not_measured`, and there is no finding.
-That result names each reason that blocks it: the missing outcome and each assumption that the operator did not assert. The goal then has `PRECONDITION_FAILED` and `METHOD_NOT_MEASURED`.
+That result names each reason that blocks it: the missing outcome and each assumption that the operator did not assert. See [version 3 of the paired result](STATISTICS_COMMON_REASONS_V3.md). The goal then has `PRECONDITION_FAILED` and `METHOD_NOT_MEASURED`.
 A paired result of eosa 0.0.6 names only the first reason. The ledger cannot show the others. Run `statistics-paired` again on the same input and policy files to see them.
 A goal can have more than one code. Each code occurs one time only.
 
