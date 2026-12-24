@@ -6,6 +6,8 @@ import itertools
 import json
 import math
 import os
+import random
+from decimal import Decimal
 from functools import cache
 from pathlib import Path
 from typing import Any, cast
@@ -578,6 +580,83 @@ def test_the_comparison_uses_the_upper_limit_and_not_the_best_value_that_was_fou
 
 
 # --- Inputs that are easy to get wrong ---
+
+
+def test_the_quick_check_gives_the_answer_of_the_full_calculation() -> None:
+    """Ask at levels near the largest probability of random sets of results."""
+    rule = cast(Any, paired_case_decision)
+    draw = random.Random(31)
+    answers: set[bool] = set()
+    for _ in range(120):
+        cases = draw.randint(1, 26)
+        mean = draw.choice((-0.2, 0.0, 0.05, 0.1, round(draw.uniform(-0.99, 0.99), 3)))
+        rows = rule._ordered(cases, mean)
+        region = rule._region(cases, rows, draw.choice(rows)[0])
+        limit = rule._Search(region, mean).limit()
+        for step in (-1e-3, -1e-6, -1e-9, 1e-9, 1e-6, 1e-3):
+            answer = rule._Search(region, mean).is_at_most(limit + step)
+            assert answer is (step > 0), (cases, mean, step)
+            answers.add(answer)
+    assert answers == {True, False}
+
+
+def test_the_two_quick_limits_are_above_each_truth_of_their_range() -> None:
+    rule = cast(Any, paired_case_decision)
+    draw = random.Random(32)
+    decided = 0
+    for _ in range(300):
+        cases = draw.randint(2, 40)
+        mean = round(draw.uniform(-0.6, 0.6), 3)
+        rows = rule._ordered(cases, mean)
+        region = rule._region(cases, rows, draw.choice(rows)[0])
+        sign, varying = draw.choice((1, -1)), draw.randint(1, cases - 1)
+        view = region.forward if sign > 0 else region.mirror
+        family = rule._family(cases, varying, sign * mean, view)
+        known = rule._steps(view, sign)
+        assert known is not None
+        if family is None:
+            continue
+        steps = [
+            min(cases - varying + 1, max(0, known[varying - improved] - improved))
+            for improved in range(varying + 1)
+        ]
+        quick = rule._Quick(cases, varying, sign, sign * mean, steps)
+        first, last = sorted(draw.uniform(family.low, family.high) for _ in range(2))
+        last = first + (last - first) * draw.choice((1.0, 0.1, 0.01))
+        largest = max(family.value(first + (last - first) * place / 40) for place in range(41))
+        ends = quick.truth(first), quick.truth(last)
+        assert ends[0][3] == pytest.approx(family.value(first), abs=1e-12)
+        assert not quick.is_below(*ends, largest - 1e-12)
+        decided += quick.is_below(*ends, largest + 0.002)
+    assert decided > 50  # noqa: PLR2004
+
+
+@pytest.mark.parametrize("threshold", ["-0.2", "0", "0.05"])
+def test_the_table_does_not_depend_on_the_quick_check(
+    monkeypatch: pytest.MonkeyPatch, threshold: str
+) -> None:
+    rule = cast(Any, paired_case_decision)
+    calculate = rule._required_improved.__wrapped__
+    error = Decimal("0.05")
+    for cases in (1, 7, 24):
+        quick = calculate(cases, Decimal(threshold), error)
+        with monkeypatch.context() as change:
+            # Without a truth to try, each family needs the full calculation.
+            change.setattr(rule, "QUICK_TRUTHS", 0)
+            assert calculate(cases, Decimal(threshold), error) == quick
+
+
+def test_a_set_that_is_not_monotone_gets_the_full_calculation() -> None:
+    """Only the result 1 to 1 is in the set. One case can always improve and one get worse."""
+    rule = cast(Any, paired_case_decision)
+    forward = ([0.0, 0.0, 0.0], [0.0, 1.0], [0.0])
+    region = rule._Region(2, forward, forward)
+    assert rule._steps(([1.0, 0.0],), 1) is None
+    assert rule._steps(([0.0, 1.0],), -1) is None
+    limit = rule._Search(region, 0.0).limit()
+    assert limit == pytest.approx(1.0, abs=1e-9)
+    assert rule._Search(region, 0.0).is_at_most(limit)
+    assert not rule._Search(region, 0.0).is_at_most(limit - 1e-6)
 
 
 def test_the_largest_case_count_has_a_table_and_one_more_case_has_a_reason() -> None:
