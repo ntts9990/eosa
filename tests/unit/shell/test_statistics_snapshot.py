@@ -1,0 +1,90 @@
+"""Old records give the same bytes as before the comparison question had a command."""
+
+from __future__ import annotations
+
+import functools
+import hashlib
+import json
+import platform
+import re
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+
+import pytest
+from _repo_paths import repo_root
+from _statistics_snapshot import SCENARIOS, record, versions
+from jsonschema import Draft202012Validator
+
+ROOT = repo_root(Path(__file__).resolve())
+FOLDER = ROOT / "tests/fixtures/statistics-before-comparison-question"
+# Each version that a present command can write for the old records.
+VERSIONS = {
+    *(f"goppi_eosa.paired_binary_common_report.v{n}" for n in (1, 2, 3)),
+    *(f"paired_binary_cluster_report.v{n}" for n in (1, 2)),
+    *(f"rare_violation_upper.v{n}" for n in (1, 2, 3, 4)),
+    *(f"statistics_ledger.v{n}" for n in range(1, 9)),
+    *(f"statistics_synthesis.v{n}" for n in range(1, 7)),
+    "paired_missingness_bounds.v1", "judge_validity_known_label.v1",
+}
+POLICIES = {f"statistics_synthesis_policy.v{n}" for n in (1, 2, 3)}
+
+
+# The computer that made the files. On another one, the last digit of a calculated limit can be
+# different, and then each digest of a file with this limit is different too.
+SAME_COMPUTER = (platform.system(), platform.machine()) == ("Darwin", "arm64")
+
+
+def _comparable(text: str) -> str:
+    if SAME_COMPUTER:
+        return text
+    text = re.sub(r"[0-9a-f]{64}", "digest", text)
+    return re.sub(r"\d+\.\d{12,}", lambda found: f"{float(found[0]):.10g}", text)
+
+
+def _saved(name: str) -> list[dict[str, Any]]:
+    return json.loads((FOLDER / f"{name}.json").read_text(encoding="utf-8"))
+
+
+@pytest.fixture(name="quick_contracts", autouse=True)
+def _quick_contracts(  # pyright: ignore[reportUnusedFunction]
+    monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The commands check their own contracts again at each start. Once is enough here."""
+    check = Draft202012Validator.check_schema
+
+    @functools.cache
+    def checked(text: str) -> None:
+        check(json.loads(text))
+
+    def once(schema: Mapping[str, Any], *_: object, **__: object) -> None:
+        checked(json.dumps(schema, sort_keys=True))
+
+    monkeypatch.setattr(Draft202012Validator, "check_schema", once)
+
+
+@pytest.mark.parametrize("name", SCENARIOS)
+def test_each_command_gives_the_saved_bytes(name: str, tmp_path: Path) -> None:
+    saved = _saved(name)
+    made = record(name, tmp_path / name)
+    assert [step["argv"] for step in made] == [step["argv"] for step in saved]
+    for new, old in zip(made, saved, strict=True):
+        name_of_step = " ".join(old["argv"])
+        assert new["exit"] == old["exit"], name_of_step
+        for stream in ("stdout", "stderr"):
+            assert _comparable(new[stream]) == _comparable(old[stream]), name_of_step
+
+
+def test_the_snapshot_has_each_version_and_no_other_file() -> None:
+    found = set[str]().union(*(versions(_saved(name)) for name in SCENARIOS))
+    assert found >= VERSIONS
+    assert {path.stem for path in FOLDER.glob("*.json")} == {*SCENARIOS, "contracts"}
+
+
+def test_no_old_contract_changed() -> None:
+    listed = json.loads((FOLDER / "contracts.json").read_text(encoding="utf-8"))
+    assert listed.keys() >= VERSIONS | POLICIES
+    for name, digest in listed.items():
+        for folder in ("contracts", "src/eosa/_contracts"):
+            raw = (ROOT / folder / f"{name}.schema.json").read_bytes()
+            assert hashlib.sha256(raw).hexdigest() == digest, f"{folder}: {name}"
