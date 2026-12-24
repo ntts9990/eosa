@@ -13,6 +13,7 @@ from typing import Any, Final, cast
 
 from eosa.cli.evidence import EvidenceError, ReportOutput, display, run_cli
 from eosa.cli.installed_code import installed_version
+from eosa.cli.statistics_input import common_input_error
 from eosa.instrument.evidence.comparison_lock import ComparisonRefusal
 from eosa.instrument.evidence.goppi_result_check import RESULT_SCHEMA, report
 from eosa.instrument.ingest.goppi_result_exchange import (
@@ -69,10 +70,12 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
             exact_upper=exact_upper_limit,
         )
     except ExchangeRefusal as refusal:
-        raise EvidenceError(_CODES[refusal.reason], refusal.reason, refusal.location) from None
+        raise common_input_error(
+            refusal.reason, refusal.location, code=_CODES[refusal.reason]
+        ) from None
     except ComparisonRefusal as refusal:
         # The message can name a case, so only the code is shown.
-        raise EvidenceError("INVALID_INPUT", refusal.code, "/paired") from None
+        raise common_input_error(refusal.code, "/paired") from None
     return report(checked.files, checked.outcome, installed_version())
 
 

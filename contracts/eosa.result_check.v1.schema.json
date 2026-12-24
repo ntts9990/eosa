@@ -51,8 +51,8 @@
     "reasons": {
       "description": "record_ is about the files, and result_ is about the calculation.",
       "type": "array",
-      "uniqueItems": true,
       "items": {
+        "type": "string",
         "enum": [
           "record_pin_mismatch",
           "record_file_missing",
@@ -68,7 +68,8 @@
           "result_count_mismatch",
           "result_notice_mismatch"
         ]
-      }
+      },
+      "uniqueItems": true
     },
     "differences": {
       "type": "array",
@@ -131,51 +132,47 @@
     },
     "recomputed": {
       "description": "What eosa calculated. It is null if the check ended before the calculation, or if the screen does not agree.",
-      "oneOf": [
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "result",
-            "reason",
-            "stage",
-            "notices"
-          ],
-          "properties": {
-            "result": {
-              "enum": [
-                "better",
-                "worse",
-                "unchanged",
-                "not_worse",
-                "inconclusive",
-                "not_available"
-              ]
-            },
-            "reason": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9_]{0,127}$"
-            },
-            "stage": {
-              "enum": [
-                "held_in",
-                "held_out"
-              ]
-            },
-            "notices": {
-              "type": "array",
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "pattern": "^[a-z][a-z0-9_]{0,127}$"
-              }
-            }
-          }
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "result",
+        "reason",
+        "stage",
+        "notices"
+      ],
+      "properties": {
+        "result": {
+          "enum": [
+            "better",
+            "worse",
+            "unchanged",
+            "not_worse",
+            "inconclusive",
+            "not_available"
+          ]
         },
-        {
-          "type": "null"
+        "reason": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,127}$"
+        },
+        "stage": {
+          "enum": [
+            "held_in",
+            "held_out"
+          ]
+        },
+        "notices": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,127}$"
+          },
+          "uniqueItems": true
         }
-      ]
+      }
     },
     "conclusion": {
       "enum": [
