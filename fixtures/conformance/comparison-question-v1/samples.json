@@ -2638,7 +2638,7 @@
   },
   {
    "name": "blocked-by-stops-and-blanks",
-   "text": "Neither the stops nor the blanks alone prevent the answer.",
+   "text": "It is not enough to remove only the stops or only the blanks. The two must be removed.",
    "input": {
     "one_means": "pass",
     "error_per_direction": "0.05",
@@ -2723,7 +2723,7 @@
   },
   {
    "name": "blocked-by-a-stop-or-a-blank",
-   "text": "One stop and one blank. If one of them is removed, the answer is given. Two notices.",
+   "text": "It is enough to remove the stop, and it is also enough to remove the blank. Two notices.",
    "input": {
     "one_means": "pass",
     "error_per_direction": "0.05",
@@ -2809,7 +2809,7 @@
   },
   {
    "name": "blocked-by-stops-alone",
-   "text": "Two stops of the old version prevent the answer. There is no blank.",
+   "text": "It is enough to remove the two stops of the old version. There is no blank.",
    "input": {
     "one_means": "pass",
     "error_per_direction": "0.05",
@@ -2885,7 +2885,7 @@
   },
   {
    "name": "blocked-by-blanks-alone",
-   "text": "Two blanks prevent the answer. No version stopped.",
+   "text": "It is enough to remove the two blanks. No version stopped.",
    "input": {
     "one_means": "pass",
     "error_per_direction": "0.05",
@@ -2963,6 +2963,7 @@
    "name": "blocked-in-two-stages",
    "text": "The stops prevent the answer in held_in, and the blanks prevent it in held_out.",
    "input": {
+    "screen_requires": [],
     "one_means": "pass",
     "error_per_direction": "0.05",
     "missing_outcomes": "count_against_candidate",
@@ -2988,7 +2989,10 @@
         "cases": 8
        }
       ],
-      "screen_passed": true
+      "screen": {
+       "other_claims_passed": true,
+       "passed": false
+      }
      },
      "held_out": {
       "status": "evaluated",
@@ -9446,6 +9450,7 @@
    "name": "stages-not-worse-equal",
    "text": "The two stages are equal.",
    "input": {
+    "screen_requires": [],
     "one_means": "pass",
     "error_per_direction": "0.05",
     "missing_outcomes": "count_against_candidate",
@@ -9466,7 +9471,10 @@
         "cases": 30
        }
       ],
-      "screen_passed": true
+      "screen": {
+       "other_claims_passed": true,
+       "passed": true
+      }
      },
      "held_out": {
       "status": "evaluated",
@@ -9528,6 +9536,7 @@
    "name": "stages-not-worse-held-in-worse",
    "text": "held_in confirms a decline.",
    "input": {
+    "screen_requires": [],
     "one_means": "pass",
     "error_per_direction": "0.05",
     "missing_outcomes": "count_against_candidate",
@@ -9553,7 +9562,10 @@
         "cases": 7
        }
       ],
-      "screen_passed": true
+      "screen": {
+       "other_claims_passed": true,
+       "passed": false
+      }
      },
      "held_out": {
       "status": "evaluated",
@@ -9615,6 +9627,7 @@
    "name": "stages-not-worse-held-in-worse-with-a-blank",
    "text": "As before, but one failure of held_in is a blank. The blank does not give not_worse.",
    "input": {
+    "screen_requires": [],
     "one_means": "pass",
     "error_per_direction": "0.05",
     "missing_outcomes": "count_against_candidate",
@@ -9645,7 +9658,10 @@
         "cases": 1
        }
       ],
-      "screen_passed": true
+      "screen": {
+       "other_claims_passed": true,
+       "passed": false
+      }
      },
      "held_out": {
       "status": "evaluated",
@@ -9711,6 +9727,7 @@
    "name": "stages-not-worse-held-in-worse-with-a-stop",
    "text": "In held_in, the two versions stopped on one case.",
    "input": {
+    "screen_requires": [],
     "one_means": "pass",
     "error_per_direction": "0.05",
     "missing_outcomes": "count_against_candidate",
@@ -9741,7 +9758,10 @@
         "cases": 1
        }
       ],
-      "screen_passed": true
+      "screen": {
+       "other_claims_passed": true,
+       "passed": false
+      }
      },
      "held_out": {
       "status": "evaluated",
@@ -9809,6 +9829,7 @@
    "name": "stages-not-worse-held-in-small-loss",
    "text": "A loss in held_in that is not confirmed does not prevent the answer.",
    "input": {
+    "screen_requires": [],
     "one_means": "pass",
     "error_per_direction": "0.05",
     "missing_outcomes": "count_against_candidate",
@@ -9834,7 +9855,10 @@
         "cases": 6
        }
       ],
-      "screen_passed": true
+      "screen": {
+       "other_claims_passed": true,
+       "passed": true
+      }
      },
      "held_out": {
       "status": "evaluated",
@@ -9896,6 +9920,7 @@
    "name": "stages-not-worse-held-in-refuse-blank",
    "text": "The plan refuses missing outcomes, and only held_in has one.",
    "input": {
+    "screen_requires": [],
     "one_means": "pass",
     "error_per_direction": "0.05",
     "missing_outcomes": "refuse",
@@ -9921,7 +9946,10 @@
         "cases": 1
        }
       ],
-      "screen_passed": true
+      "screen": {
+       "other_claims_passed": true,
+       "passed": false
+      }
      },
      "held_out": {
       "status": "evaluated",
@@ -9985,6 +10013,7 @@
    "name": "stages-not-worse-held-out-worse",
    "text": "A confirmed decline of held_out comes before the blanks of held_in.",
    "input": {
+    "screen_requires": [],
     "one_means": "pass",
     "error_per_direction": "0.05",
     "missing_outcomes": "count_against_candidate",
@@ -10010,7 +10039,10 @@
         "cases": 8
        }
       ],
-      "screen_passed": true
+      "screen": {
+       "other_claims_passed": true,
+       "passed": false
+      }
      },
      "held_out": {
       "status": "evaluated",
@@ -10077,6 +10109,7 @@
    "name": "stages-not-worse-held-out-worse-refuse-blank",
    "text": "The plan refuses missing outcomes. The decline of held_out still comes first.",
    "input": {
+    "screen_requires": [],
     "one_means": "pass",
     "error_per_direction": "0.05",
     "missing_outcomes": "refuse",
@@ -10102,7 +10135,10 @@
         "cases": 1
        }
       ],
-      "screen_passed": true
+      "screen": {
+       "other_claims_passed": true,
+       "passed": false
+      }
      },
      "held_out": {
       "status": "evaluated",
@@ -10169,6 +10205,7 @@
    "name": "stages-not-worse-held-in-worse-with-refused-blank",
    "text": "As before, with the decline and the blank in the same stage.",
    "input": {
+    "screen_requires": [],
     "one_means": "pass",
     "error_per_direction": "0.05",
     "missing_outcomes": "refuse",
@@ -10199,7 +10236,10 @@
         "cases": 1
        }
       ],
-      "screen_passed": true
+      "screen": {
+       "other_claims_passed": true,
+       "passed": false
+      }
      },
      "held_out": {
       "status": "evaluated",
@@ -10261,8 +10301,9 @@
   },
   {
    "name": "stages-not-worse-held-out-not-run",
-   "text": "held_out was not run.",
+   "text": "held_in passed its screen, and held_out was not run.",
    "input": {
+    "screen_requires": [],
     "one_means": "pass",
     "error_per_direction": "0.05",
     "missing_outcomes": "count_against_candidate",
@@ -10283,7 +10324,10 @@
         "cases": 30
        }
       ],
-      "screen_passed": true
+      "screen": {
+       "other_claims_passed": true,
+       "passed": true
+      }
      },
      "held_out": {
       "status": "not_run"
@@ -10302,9 +10346,328 @@
    }
   },
   {
+   "name": "stages-not-worse-held-in-blanks-held-out-not-run",
+   "text": "The blanks of held_in prevent not_worse, so held_out was not run.",
+   "input": {
+    "screen_requires": [],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 23
+       },
+       {
+        "baseline": "pass",
+        "candidate": "fail",
+        "cases": 6
+       },
+       {
+        "baseline": "pass",
+        "candidate": "infra",
+        "cases": 1
+       }
+      ],
+      "screen": {
+       "other_claims_passed": true,
+       "passed": false
+      }
+     },
+     "held_out": {
+      "status": "not_run"
+     }
+    }
+   },
+   "expected": {
+    "result": "inconclusive",
+    "reason": "decline_with_blanks_counted",
+    "stage": "held_in",
+    "notices": [],
+    "rule": "cases",
+    "units": 30,
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 6
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 7
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 7
+     },
+     "strict_without_blanks": {
+      "improved": 0,
+      "worsened": 6
+     },
+     "recorded_without_blanks": {
+      "improved": 0,
+      "worsened": 6
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "stopped_or_failed": {},
+      "blanks": {}
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "stopped_or_failed": {},
+      "blanks": {
+       "infra": 1
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "stages-not-worse-held-in-stops-held-out-not-run",
+   "text": "The stops of the old version in held_in prevent not_worse, so held_out was not run.",
+   "input": {
+    "screen_requires": [],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 22
+       },
+       {
+        "baseline": "agent_timeout",
+        "candidate": "agent_timeout",
+        "cases": 8
+       }
+      ],
+      "screen": {
+       "other_claims_passed": true,
+       "passed": false
+      }
+     },
+     "held_out": {
+      "status": "not_run"
+     }
+    }
+   },
+   "expected": {
+    "result": "inconclusive",
+    "reason": "decline_with_stopped_baseline_as_pass",
+    "stage": "held_in",
+    "notices": [],
+    "rule": "cases",
+    "units": 30,
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 8
+     },
+     "strict_without_blanks": {
+      "improved": 0,
+      "worsened": 8
+     },
+     "recorded_without_blanks": {
+      "improved": 0,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 8,
+      "stopped_or_failed": {
+       "agent_timeout": 8
+      },
+      "blanks": {}
+     },
+     "candidate": {
+      "agent_timeout": 8,
+      "stopped_or_failed": {
+       "agent_timeout": 8
+      },
+      "blanks": {}
+     }
+    }
+   }
+  },
+  {
+   "name": "stages-not-worse-held-in-refuse-blank-held-out-not-run",
+   "text": "The plan refuses missing outcomes, and held_in has one.",
+   "input": {
+    "screen_requires": [],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "refuse",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 29
+       },
+       {
+        "baseline": "pass",
+        "candidate": "infra",
+        "cases": 1
+       }
+      ],
+      "screen": {
+       "other_claims_passed": true,
+       "passed": false
+      }
+     },
+     "held_out": {
+      "status": "not_run"
+     }
+    }
+   },
+   "expected": {
+    "result": "not_available",
+    "reason": "missing_outcome_refused",
+    "stage": "held_in",
+    "notices": [],
+    "rule": "cases",
+    "units": 30,
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 1
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 1
+     },
+     "strict_without_blanks": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "recorded_without_blanks": {
+      "improved": 0,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "stopped_or_failed": {},
+      "blanks": {}
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "stopped_or_failed": {},
+      "blanks": {
+       "infra": 1
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "stages-not-worse-held-in-hidden-decline-held-out-closed",
+   "text": "A closed stage comes before the hidden decline of held_in.",
+   "input": {
+    "screen_requires": [],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 23
+       },
+       {
+        "baseline": "pass",
+        "candidate": "fail",
+        "cases": 6
+       },
+       {
+        "baseline": "pass",
+        "candidate": "infra",
+        "cases": 1
+       }
+      ],
+      "screen": {
+       "other_claims_passed": true,
+       "passed": false
+      }
+     },
+     "held_out": {
+      "status": "closed"
+     }
+    }
+   },
+   "expected": {
+    "result": "not_available",
+    "reason": "stage_not_evaluated",
+    "stage": "held_out",
+    "notices": [],
+    "rule": null,
+    "units": null,
+    "readings": null,
+    "slots": null
+   }
+  },
+  {
    "name": "stages-not-worse-held-in-closed",
    "text": "held_in was closed before its evaluation.",
    "input": {
+    "screen_requires": [],
     "one_means": "pass",
     "error_per_direction": "0.05",
     "missing_outcomes": "count_against_candidate",
@@ -10346,6 +10709,7 @@
    "name": "stages-not-worse-held-in-worse-held-out-not-run",
    "text": "A confirmed decline does not need the other stage.",
    "input": {
+    "screen_requires": [],
     "one_means": "pass",
     "error_per_direction": "0.05",
     "missing_outcomes": "count_against_candidate",
@@ -10371,7 +10735,10 @@
         "cases": 8
        }
       ],
-      "screen_passed": true
+      "screen": {
+       "other_claims_passed": true,
+       "passed": false
+      }
      },
      "held_out": {
       "status": "not_run"
@@ -10425,6 +10792,7 @@
    "name": "stages-not-worse-held-in-small",
    "text": "held_in is too small for a decline. Only held_out must permit one.",
    "input": {
+    "screen_requires": [],
     "one_means": "pass",
     "error_per_direction": "0.05",
     "missing_outcomes": "count_against_candidate",
@@ -10445,7 +10813,10 @@
         "cases": 3
        }
       ],
-      "screen_passed": true
+      "screen": {
+       "other_claims_passed": true,
+       "passed": true
+      }
      },
      "held_out": {
       "status": "evaluated",
@@ -10507,6 +10878,9 @@
    "name": "stages-better-met",
    "text": "held_in meets the rule, and held_out is positive.",
    "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
     "one_means": "pass",
     "error_per_direction": "0.05",
     "missing_outcomes": "count_against_candidate",
@@ -10531,7 +10905,10 @@
         "cases": 18
        }
       ],
-      "screen_passed": true
+      "screen": {
+       "other_claims_passed": true,
+       "passed": true
+      }
      },
      "held_out": {
       "status": "evaluated",
@@ -10598,6 +10975,9 @@
    "name": "stages-better-held-out-equal",
    "text": "held_out has no difference.",
    "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
     "one_means": "pass",
     "error_per_direction": "0.05",
     "missing_outcomes": "count_against_candidate",
@@ -10622,7 +11002,10 @@
         "cases": 18
        }
       ],
-      "screen_passed": true
+      "screen": {
+       "other_claims_passed": true,
+       "passed": true
+      }
      },
      "held_out": {
       "status": "evaluated",
@@ -10684,6 +11067,9 @@
    "name": "stages-better-held-out-negative",
    "text": "held_out has one worsened case.",
    "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
     "one_means": "pass",
     "error_per_direction": "0.05",
     "missing_outcomes": "count_against_candidate",
@@ -10708,7 +11094,10 @@
         "cases": 18
        }
       ],
-      "screen_passed": true
+      "screen": {
+       "other_claims_passed": true,
+       "passed": true
+      }
      },
      "held_out": {
       "status": "evaluated",
@@ -10773,8 +11162,11 @@
   },
   {
    "name": "stages-better-held-out-not-run",
-   "text": "held_out was not run. held_in is last.",
+   "text": "The run was paused after held_in. held_in alone does not give better.",
    "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
     "one_means": "pass",
     "error_per_direction": "0.05",
     "missing_outcomes": "count_against_candidate",
@@ -10799,7 +11191,10 @@
         "cases": 18
        }
       ],
-      "screen_passed": true
+      "screen": {
+       "other_claims_passed": true,
+       "passed": true
+      }
      },
      "held_out": {
       "status": "not_run"
@@ -10807,32 +11202,84 @@
     }
    },
    "expected": {
-    "result": "better",
-    "reason": "improvement_met",
+    "result": "not_available",
+    "reason": "stage_not_evaluated",
+    "stage": "held_out",
+    "notices": [],
+    "rule": null,
+    "units": null,
+    "readings": null,
+    "slots": null
+   }
+  },
+  {
+   "name": "stages-better-held-in-worse-held-out-not-run",
+   "text": "A confirmed decline does not need the other stage.",
+   "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "fail",
+        "cases": 12
+       },
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 18
+       }
+      ],
+      "screen": {
+       "other_claims_passed": true,
+       "passed": false
+      }
+     },
+     "held_out": {
+      "status": "not_run"
+     }
+    }
+   },
+   "expected": {
+    "result": "worse",
+    "reason": "decline_confirmed",
     "stage": "held_in",
     "notices": [],
     "rule": "cases",
     "units": 30,
     "readings": {
      "blanks_for": {
-      "improved": 12,
-      "worsened": 0
+      "improved": 0,
+      "worsened": 12
      },
      "blanks_against": {
-      "improved": 12,
-      "worsened": 0
+      "improved": 0,
+      "worsened": 12
      },
      "strict": {
-      "improved": 12,
-      "worsened": 0
+      "improved": 0,
+      "worsened": 12
      },
      "strict_without_blanks": {
-      "improved": 12,
-      "worsened": 0
+      "improved": 0,
+      "worsened": 12
      },
      "recorded_without_blanks": {
-      "improved": 12,
-      "worsened": 0
+      "improved": 0,
+      "worsened": 12
      }
     },
     "slots": {
@@ -10853,6 +11300,9 @@
    "name": "stages-better-held-out-closed",
    "text": "held_out was closed before its evaluation.",
    "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
     "one_means": "pass",
     "error_per_direction": "0.05",
     "missing_outcomes": "count_against_candidate",
@@ -10877,7 +11327,10 @@
         "cases": 18
        }
       ],
-      "screen_passed": true
+      "screen": {
+       "other_claims_passed": true,
+       "passed": true
+      }
      },
      "held_out": {
       "status": "closed"
@@ -10899,6 +11352,9 @@
    "name": "stages-better-held-in-closed",
    "text": "held_in was closed before its evaluation.",
    "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
     "one_means": "pass",
     "error_per_direction": "0.05",
     "missing_outcomes": "count_against_candidate",
@@ -10929,8 +11385,11 @@
   },
   {
    "name": "stages-better-screen-not-passed",
-   "text": "held_in did not pass its screen.",
+   "text": "A required claim of held_in failed.",
    "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
     "one_means": "pass",
     "error_per_direction": "0.05",
     "missing_outcomes": "count_against_candidate",
@@ -10955,7 +11414,10 @@
         "cases": 18
        }
       ],
-      "screen_passed": false
+      "screen": {
+       "other_claims_passed": false,
+       "passed": false
+      }
      },
      "held_out": {
       "status": "evaluated",
@@ -11019,9 +11481,271 @@
    }
   },
   {
-   "name": "stages-better-minimum-pairs",
-   "text": "held_in has 28 complete pairs, and the plan needs 29.",
+   "name": "stages-better-screen-not-passed-held-out-not-run",
+   "text": "A required claim of held_in failed, so held_out was not run.",
    "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "fail",
+        "candidate": "pass",
+        "cases": 12
+       },
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 18
+       }
+      ],
+      "screen": {
+       "other_claims_passed": false,
+       "passed": false
+      }
+     },
+     "held_out": {
+      "status": "not_run"
+     }
+    }
+   },
+   "expected": {
+    "result": "unchanged",
+    "reason": "held_in_screen_not_passed",
+    "stage": "held_in",
+    "notices": [],
+    "rule": "cases",
+    "units": 30,
+    "readings": {
+     "blanks_for": {
+      "improved": 12,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 12,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 12,
+      "worsened": 0
+     },
+     "strict_without_blanks": {
+      "improved": 12,
+      "worsened": 0
+     },
+     "recorded_without_blanks": {
+      "improved": 12,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "stopped_or_failed": {},
+      "blanks": {}
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "stopped_or_failed": {},
+      "blanks": {}
+     }
+    }
+   }
+  },
+  {
+   "name": "stages-better-not-met-held-out-not-run",
+   "text": "held_in has no improvement, so its screen did not pass and held_out was not run.",
+   "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "fail",
+        "candidate": "pass",
+        "cases": 3
+       },
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 27
+       }
+      ],
+      "screen": {
+       "other_claims_passed": true,
+       "passed": false
+      }
+     },
+     "held_out": {
+      "status": "not_run"
+     }
+    }
+   },
+   "expected": {
+    "result": "unchanged",
+    "reason": "improvement_not_met",
+    "stage": "held_in",
+    "notices": [],
+    "rule": "cases",
+    "units": 30,
+    "readings": {
+     "blanks_for": {
+      "improved": 3,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 3,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 3,
+      "worsened": 0
+     },
+     "strict_without_blanks": {
+      "improved": 3,
+      "worsened": 0
+     },
+     "recorded_without_blanks": {
+      "improved": 3,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "stopped_or_failed": {},
+      "blanks": {}
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "stopped_or_failed": {},
+      "blanks": {}
+     }
+    }
+   }
+  },
+  {
+   "name": "stages-better-hidden-decline-held-out-not-run",
+   "text": "One failure of held_in is a blank. The reason of held_in is shown.",
+   "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "fail",
+        "cases": 6
+       },
+       {
+        "baseline": "pass",
+        "candidate": "infra",
+        "cases": 1
+       },
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 23
+       }
+      ],
+      "screen": {
+       "other_claims_passed": true,
+       "passed": false
+      }
+     },
+     "held_out": {
+      "status": "not_run"
+     }
+    }
+   },
+   "expected": {
+    "result": "unchanged",
+    "reason": "decline_with_blanks_counted",
+    "stage": "held_in",
+    "notices": [],
+    "rule": "cases",
+    "units": 30,
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 6
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 7
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 7
+     },
+     "strict_without_blanks": {
+      "improved": 0,
+      "worsened": 6
+     },
+     "recorded_without_blanks": {
+      "improved": 0,
+      "worsened": 6
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "stopped_or_failed": {},
+      "blanks": {}
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "stopped_or_failed": {},
+      "blanks": {
+       "infra": 1
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "stages-better-minimum-pairs-held-out-not-run",
+   "text": "held_in has too few complete pairs, so its screen did not pass.",
+   "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
     "one_means": "pass",
     "error_per_direction": "0.05",
     "missing_outcomes": "count_against_candidate",
@@ -11052,7 +11776,301 @@
         "cases": 2
        }
       ],
-      "screen_passed": true
+      "screen": {
+       "other_claims_passed": true,
+       "passed": false
+      }
+     },
+     "held_out": {
+      "status": "not_run"
+     }
+    }
+   },
+   "expected": {
+    "result": "unchanged",
+    "reason": "minimum_pairs_not_met",
+    "stage": "held_in",
+    "notices": [],
+    "rule": "cases",
+    "units": 30,
+    "readings": {
+     "blanks_for": {
+      "improved": 12,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 12,
+      "worsened": 2
+     },
+     "strict": {
+      "improved": 12,
+      "worsened": 2
+     },
+     "strict_without_blanks": {
+      "improved": 12,
+      "worsened": 0
+     },
+     "recorded_without_blanks": {
+      "improved": 12,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "stopped_or_failed": {},
+      "blanks": {}
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "stopped_or_failed": {},
+      "blanks": {
+       "infra": 2
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "stages-better-completeness-held-out-not-run",
+   "text": "The plan requires complete data, and one of 30 cases is not complete.",
+   "input": {
+    "screen_requires": [
+     "target_improvement",
+     "data_completeness"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "maximum_case_drop_rate": "0.03",
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "fail",
+        "candidate": "pass",
+        "cases": 12
+       },
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 17
+       },
+       {
+        "baseline": "pass",
+        "candidate": "infra",
+        "cases": 1
+       }
+      ],
+      "screen": {
+       "other_claims_passed": true,
+       "passed": false
+      }
+     },
+     "held_out": {
+      "status": "not_run"
+     }
+    }
+   },
+   "expected": {
+    "result": "unchanged",
+    "reason": "held_in_screen_not_passed",
+    "stage": "held_in",
+    "notices": [],
+    "rule": "cases",
+    "units": 30,
+    "readings": {
+     "blanks_for": {
+      "improved": 12,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 12,
+      "worsened": 1
+     },
+     "strict": {
+      "improved": 12,
+      "worsened": 1
+     },
+     "strict_without_blanks": {
+      "improved": 12,
+      "worsened": 0
+     },
+     "recorded_without_blanks": {
+      "improved": 12,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "stopped_or_failed": {},
+      "blanks": {}
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "stopped_or_failed": {},
+      "blanks": {
+       "infra": 1
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "stages-better-completeness-at-the-limit",
+   "text": "The plan permits 0.1. Three of 30 cases are not complete.",
+   "input": {
+    "screen_requires": [
+     "target_improvement",
+     "data_completeness"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "maximum_case_drop_rate": "0.1",
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "fail",
+        "candidate": "pass",
+        "cases": 18
+       },
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 9
+       },
+       {
+        "baseline": "pass",
+        "candidate": "infra",
+        "cases": 3
+       }
+      ],
+      "screen": {
+       "other_claims_passed": true,
+       "passed": true
+      }
+     },
+     "held_out": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "fail",
+        "candidate": "pass",
+        "cases": 1
+       },
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 29
+       }
+      ]
+     }
+    }
+   },
+   "expected": {
+    "result": "better",
+    "reason": "improvement_met",
+    "stage": "held_in",
+    "notices": [],
+    "rule": "cases",
+    "units": 30,
+    "readings": {
+     "blanks_for": {
+      "improved": 18,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 18,
+      "worsened": 3
+     },
+     "strict": {
+      "improved": 18,
+      "worsened": 3
+     },
+     "strict_without_blanks": {
+      "improved": 18,
+      "worsened": 0
+     },
+     "recorded_without_blanks": {
+      "improved": 18,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "stopped_or_failed": {},
+      "blanks": {}
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "stopped_or_failed": {},
+      "blanks": {
+       "infra": 3
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "stages-better-minimum-pairs",
+   "text": "held_in has 28 complete pairs, and the plan needs 29.",
+   "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "minimum_pairs": 29,
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "fail",
+        "candidate": "pass",
+        "cases": 12
+       },
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 16
+       },
+       {
+        "baseline": "pass",
+        "candidate": "infra",
+        "cases": 2
+       }
+      ],
+      "screen": {
+       "other_claims_passed": true,
+       "passed": false
+      }
      },
      "held_out": {
       "status": "evaluated",
@@ -11121,6 +12139,9 @@
    "name": "stages-better-only-held-out",
    "text": "Only held_out meets the rule.",
    "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
     "one_means": "pass",
     "error_per_direction": "0.05",
     "missing_outcomes": "count_against_candidate",
@@ -11145,7 +12166,10 @@
         "cases": 29
        }
       ],
-      "screen_passed": true
+      "screen": {
+       "other_claims_passed": true,
+       "passed": false
+      }
      },
      "held_out": {
       "status": "evaluated",
@@ -11212,6 +12236,9 @@
    "name": "stages-better-held-out-worse",
    "text": "held_out confirms a decline.",
    "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
     "one_means": "pass",
     "error_per_direction": "0.05",
     "missing_outcomes": "count_against_candidate",
@@ -11236,7 +12263,10 @@
         "cases": 18
        }
       ],
-      "screen_passed": true
+      "screen": {
+       "other_claims_passed": true,
+       "passed": true
+      }
      },
      "held_out": {
       "status": "evaluated",
@@ -11303,6 +12333,9 @@
    "name": "stages-better-held-out-worse-refuse-blank",
    "text": "The plan refuses missing outcomes, and held_in has one. The decline comes first.",
    "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
     "one_means": "pass",
     "error_per_direction": "0.05",
     "missing_outcomes": "refuse",
@@ -11332,7 +12365,10 @@
         "cases": 1
        }
       ],
-      "screen_passed": true
+      "screen": {
+       "other_claims_passed": true,
+       "passed": true
+      }
      },
      "held_out": {
       "status": "evaluated",
@@ -11399,6 +12435,9 @@
    "name": "stages-better-held-out-worse-with-a-blank",
    "text": "As before, but one failure of held_out is a blank.",
    "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
     "one_means": "pass",
     "error_per_direction": "0.05",
     "missing_outcomes": "count_against_candidate",
@@ -11423,7 +12462,10 @@
         "cases": 18
        }
       ],
-      "screen_passed": true
+      "screen": {
+       "other_claims_passed": true,
+       "passed": true
+      }
      },
      "held_out": {
       "status": "evaluated",
@@ -11497,6 +12539,9 @@
    "name": "stages-better-held-out-blank",
    "text": "A blank in held_out removes the positive difference.",
    "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
     "one_means": "pass",
     "error_per_direction": "0.05",
     "missing_outcomes": "count_against_candidate",
@@ -11521,7 +12566,10 @@
         "cases": 18
        }
       ],
-      "screen_passed": true
+      "screen": {
+       "other_claims_passed": true,
+       "passed": true
+      }
      },
      "held_out": {
       "status": "evaluated",
@@ -11595,6 +12643,9 @@
    "name": "stages-better-held-out-by-a-stop",
    "text": "The positive difference of held_out depends on a stopped old version.",
    "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
     "one_means": "pass",
     "error_per_direction": "0.05",
     "missing_outcomes": "count_against_candidate",
@@ -11619,7 +12670,10 @@
         "cases": 18
        }
       ],
-      "screen_passed": true
+      "screen": {
+       "other_claims_passed": true,
+       "passed": true
+      }
      },
      "held_out": {
       "status": "evaluated",
@@ -11688,6 +12742,9 @@
    "name": "stages-better-held-out-by-a-stop-order-unknown",
    "text": "As before, but it is not known if the mixed order was kept.",
    "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
     "one_means": "pass",
     "error_per_direction": "0.05",
     "missing_outcomes": "count_against_candidate",
@@ -11712,7 +12769,10 @@
         "cases": 18
        }
       ],
-      "screen_passed": true
+      "screen": {
+       "other_claims_passed": true,
+       "passed": true
+      }
      },
      "held_out": {
       "status": "evaluated",
@@ -14000,6 +15060,7 @@
   {
    "name": "decline-not-reachable-in-held-out",
    "input": {
+    "screen_requires": [],
     "one_means": "pass",
     "error_per_direction": "0.05",
     "missing_outcomes": "count_against_candidate",
@@ -14020,7 +15081,9 @@
         "cases": 30
        }
       ],
-      "screen_passed": true
+      "screen": {
+       "other_claims_passed": true
+      }
      },
      "held_out": {
       "status": "evaluated",
@@ -14036,6 +15099,390 @@
     }
    },
    "code": "DECLINE_NOT_REACHABLE"
+  },
+  {
+   "name": "minimum-pairs-0",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ],
+    "minimum_pairs": 0
+   },
+   "code": "MINIMUM_PAIRS_INVALID"
+  },
+  {
+   "name": "minimum-pairs-1.5",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ],
+    "minimum_pairs": 1.5
+   },
+   "code": "MINIMUM_PAIRS_INVALID"
+  },
+  {
+   "name": "minimum-pairs-for-non-regression",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ],
+    "minimum_pairs": 20
+   },
+   "code": "MINIMUM_PAIRS_INVALID"
+  },
+  {
+   "name": "minimum-pairs-for-harm-margin",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": null,
+    "source": "eosa",
+    "harm_margin": "0.1",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ],
+    "minimum_pairs": 20
+   },
+   "code": "MINIMUM_PAIRS_INVALID"
+  },
+  {
+   "name": "screen-claim-for-non-regression",
+   "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "screen": {
+       "other_claims_passed": true
+      }
+     },
+     "held_out": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ]
+     }
+    }
+   },
+   "code": "SCREEN_CLAIM_NOT_ALLOWED"
+  },
+  {
+   "name": "case-drop-rate-absent",
+   "input": {
+    "screen_requires": [
+     "data_completeness"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "screen": {
+       "other_claims_passed": true
+      }
+     },
+     "held_out": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ]
+     }
+    }
+   },
+   "code": "CASE_DROP_RATE_INVALID"
+  },
+  {
+   "name": "case-drop-rate-1",
+   "input": {
+    "screen_requires": [
+     "data_completeness"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "maximum_case_drop_rate": "1",
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "screen": {
+       "other_claims_passed": true
+      }
+     },
+     "held_out": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ]
+     }
+    }
+   },
+   "code": "CASE_DROP_RATE_INVALID"
+  },
+  {
+   "name": "outcomes-of-a-stage-not-run",
+   "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "fail",
+        "candidate": "pass",
+        "cases": 12
+       },
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 18
+       }
+      ],
+      "screen": {
+       "other_claims_passed": true
+      }
+     },
+     "held_out": {
+      "status": "not_run",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "fail",
+        "cases": 10
+       },
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 20
+       }
+      ]
+     }
+    }
+   },
+   "code": "OUTCOMES_WITHOUT_EVALUATION"
+  },
+  {
+   "name": "outcomes-of-a-closed-stage",
+   "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "fail",
+        "candidate": "pass",
+        "cases": 12
+       },
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 18
+       }
+      ],
+      "screen": {
+       "other_claims_passed": true
+      }
+     },
+     "held_out": {
+      "status": "closed",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "fail",
+        "cases": 10
+       },
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 20
+       }
+      ]
+     }
+    }
+   },
+   "code": "OUTCOMES_WITHOUT_EVALUATION"
+  },
+  {
+   "name": "outcomes-of-a-closed-held-in",
+   "input": {
+    "screen_requires": [],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "stages": {
+     "held_in": {
+      "status": "closed",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "fail",
+        "candidate": "pass",
+        "cases": 12
+       },
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 18
+       }
+      ]
+     },
+     "held_out": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "fail",
+        "cases": 10
+       },
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 20
+       }
+      ]
+     }
+    }
+   },
+   "code": "OUTCOMES_WITHOUT_EVALUATION"
   },
   {
    "name": "first-code-kind-before-margin",
@@ -14429,6 +15876,142 @@
     "record_problem": "one_run_for_two_arms"
    },
    "code": "ONE_RUN_FOR_TWO_ARMS"
+  },
+  {
+   "name": "screen-mark-changed-to-passed",
+   "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "fail",
+        "candidate": "pass",
+        "cases": 12
+       },
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 18
+       }
+      ],
+      "screen": {
+       "other_claims_passed": false,
+       "passed": true
+      }
+     },
+     "held_out": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ]
+     }
+    }
+   },
+   "code": "SCREEN_DOES_NOT_AGREE",
+   "eosa_check": "failed"
+  },
+  {
+   "name": "screen-mark-changed-to-not-passed",
+   "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "fail",
+        "candidate": "pass",
+        "cases": 12
+       },
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 18
+       }
+      ],
+      "screen": {
+       "other_claims_passed": true,
+       "passed": false
+      }
+     },
+     "held_out": {
+      "status": "not_run"
+     }
+    }
+   },
+   "code": "SCREEN_DOES_NOT_AGREE",
+   "eosa_check": "failed"
+  },
+  {
+   "name": "screen-mark-changed-to-passed-non-regression",
+   "input": {
+    "screen_requires": [],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 22
+       },
+       {
+        "baseline": "pass",
+        "candidate": "infra",
+        "cases": 8
+       }
+      ],
+      "screen": {
+       "other_claims_passed": true,
+       "passed": true
+      }
+     },
+     "held_out": {
+      "status": "not_run"
+     }
+    }
+   },
+   "code": "SCREEN_DOES_NOT_AGREE",
+   "eosa_check": "failed"
   }
  ],
  "conclusions": [
@@ -14674,6 +16257,20 @@
   },
   {
    "input": {
+    "version": "goppi.external_paired_submission.v1",
+    "action": "read"
+   },
+   "code": "VERSION_NOT_READ"
+  },
+  {
+   "input": {
+    "version": "goppi.external_paired_submission.v2",
+    "action": "read"
+   },
+   "code": "VERSION_NOT_READ"
+  },
+  {
+   "input": {
     "version": "goppi.local_docker_cycle_plan.v1",
     "action": "read"
    },
@@ -14709,6 +16306,41 @@
   },
   {
    "input": {
+    "version": "goppi.local_run_view.v1",
+    "action": "read"
+   },
+   "code": "VERSION_NOT_READ"
+  },
+  {
+   "input": {
+    "version": "goppi.local_run_view.v2",
+    "action": "read"
+   },
+   "code": "VERSION_NOT_READ"
+  },
+  {
+   "input": {
+    "version": "goppi.local_run_view.v3",
+    "action": "read"
+   },
+   "code": "VERSION_NOT_READ"
+  },
+  {
+   "input": {
+    "version": "goppi.local_run_view.v4",
+    "action": "read"
+   },
+   "code": "VERSION_NOT_READ"
+  },
+  {
+   "input": {
+    "version": "goppi.local_run_view.v5",
+    "action": "read"
+   },
+   "code": "VERSION_NOT_READ"
+  },
+  {
+   "input": {
     "version": "goppi.measurement_policy.v1",
     "action": "read"
    },
@@ -14724,6 +16356,20 @@
   {
    "input": {
     "version": "paired_binary_cluster_report.v2",
+    "action": "read"
+   },
+   "code": "VERSION_NOT_READ"
+  },
+  {
+   "input": {
+    "version": "paired_binary_cluster_result.v1",
+    "action": "read"
+   },
+   "code": "VERSION_NOT_READ"
+  },
+  {
+   "input": {
+    "version": "paired_binary_cluster_result.v2",
     "action": "read"
    },
    "code": "VERSION_NOT_READ"
@@ -14793,23 +16439,41 @@
   {
    "input": {
     "version": "statistics_synthesis_policy.v1",
-    "action": "read",
-    "input_of_the_ledger": "goppi_eosa.paired_binary_common_input.v1"
+    "action": "calculate",
+    "stated_for_the_gate": false
+   },
+   "code": "VERSION_ONLY_FOR_THE_GATE"
+  },
+  {
+   "input": {
+    "version": "statistics_synthesis_policy.v1",
+    "action": "show",
+    "stated_for_the_gate": false
    },
    "code": null
   },
   {
    "input": {
     "version": "statistics_synthesis_policy.v1",
-    "action": "read",
-    "input_of_the_ledger": "goppi_eosa.paired_binary_common_input.v2"
+    "action": "calculate",
+    "input_of_the_ledger": "goppi_eosa.paired_binary_common_input.v1",
+    "stated_for_the_gate": true
+   },
+   "code": null
+  },
+  {
+   "input": {
+    "version": "statistics_synthesis_policy.v1",
+    "action": "calculate",
+    "input_of_the_ledger": "goppi_eosa.paired_binary_common_input.v2",
+    "stated_for_the_gate": true
    },
    "code": "VERSIONS_NOT_FOR_EACH_OTHER"
   },
   {
    "input": {
     "version": "statistics_synthesis_policy.v4",
-    "action": "read",
+    "action": "calculate",
     "input_of_the_ledger": "goppi_eosa.paired_binary_common_input.v1"
    },
    "code": "VERSIONS_NOT_FOR_EACH_OTHER"
@@ -14817,7 +16481,7 @@
   {
    "input": {
     "version": "statistics_synthesis_policy.v4",
-    "action": "read",
+    "action": "calculate",
     "input_of_the_ledger": "goppi_eosa.paired_binary_common_input.v2"
    },
    "code": null
