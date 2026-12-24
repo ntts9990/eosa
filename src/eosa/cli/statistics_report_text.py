@@ -22,8 +22,11 @@ from eosa.cli.statistics_summary import (
     decision_interval,
     limit_statement,
     margin_statement,
+    outcome_statement,
+    outcome_statements,
     pair_cells,
     rate_upper_limits,
+    reason_words,
     stratum_scope,
     unavailable_reasons,
     violation_definition,
@@ -46,6 +49,7 @@ from eosa.instrument.evidence.statistics_selection import (
 from eosa.instrument.evidence.statistics_stratum import KNOWN_LABELS
 from eosa.instrument.evidence.statistics_synthesis import (
     BOUNDS_RULE,
+    OUTCOME_COUNTS,
     PAIRED_RULE,
     RARE_RULE,
     RELIABILITY_RULE,
@@ -388,6 +392,8 @@ def _flows(
         f"Declared planned cases: {_number(counts.get('planned_cases'))}. "
         f"Declared complete {population}: {_number(counts.get('complete_cases'))}. "
         f"Declared unavailable slots: {_number(counts.get('unavailable_slots'))}.",
+        *([outcome_statement(object_at(ledger[OUTCOME_COUNTS]))]
+          if OUTCOME_COUNTS in ledger else []),
         *_primary_slots(ledger),
         f"Execution attempts and retries: {NOT_MEASURED}",
     ]
@@ -400,6 +406,18 @@ def _flows(
             f"Reported slots (all repeats): {_number(accounting['slot_record_count'])}. "
             f"Unreported planned primary slots: {_number(primary['unreported_planned'])}."
         )
+        whole = object_at(accounting["primary_transitions"])["complete_pair_count"]
+        blank = sum(
+            sign * cast(int, primary[key])
+            for key, sign in (("planned", 1), ("observed_one", -1), ("observed_zero", -1))
+        )
+        recorded = object_at(ledger.get(OUTCOME_COUNTS, {})).get("counted")
+        declared = (counts.get("complete_cases"), counts.get("unavailable_slots"))
+        if recorded is None and (whole, blank) != declared:
+            flow.append(
+                f"Counted by the standalone paired accounting: {_number(whole)} complete pairs "
+                f"and {_number(blank)} unavailable primary slots."
+            )
         missing = object_at(primary["missing_by_reason"])
         health.append(
             "Reported missing primary slots: "
@@ -479,11 +497,13 @@ def _refusals(synthesis: Document, ledger: Document) -> list[str]:
     for method in rows_at(synthesis["methods"]):
         descriptive = method["result_state"] == "descriptive_only"
         if method["values"] is None or method["result_state"] == "not_measured" or descriptive:
+            reasons = method.get("result_reasons")
             reason = method["result_reason"]
+            head = "Reasons" if reasons else "Reason"
             state = "The result only describes the runs (descriptive_only)."
             lines.append(
                 f"{method['rule']}: {state if descriptive else NOT_MEASURED}"
-                + (f" Reason: {reason}." if reason is not None else "")
+                + (f" {head}: {reason_words(reason, reasons)}." if reason is not None else "")
             )
     return lines or [NO_REFUSAL]
 
@@ -621,6 +641,7 @@ def _section_lines(  # noqa: PLR0913 - independent admitted projection inputs
         ],
         [
             f"Recorded conclusion: {conclusion_statement(result)}",
+            *outcome_statements(result, numbered=True),
             # The line of a choice has its number, as in section 4.
             *render_statements(
                 choice_statements(result, "Operator statement. ", numbered=True), show_texts=local

@@ -1,6 +1,6 @@
 {
   "schema": "goppi_eosa.exchange_contract.v1",
-  "contract_version": "1.1.0",
+  "contract_version": "1.2.0",
   "schemas": {
     "exchange-contract/schemas/goppi.baseline_case_exchange.v2.schema.json": {
       "owner": "goppi"
@@ -48,6 +48,14 @@
     "exchange-contract/schemas/goppi_eosa.paired_binary_common_report.v1.schema.json": {
       "owner": "eosa",
       "eosa_path": "contracts/goppi_eosa.paired_binary_common_report.v1.schema.json"
+    },
+    "exchange-contract/schemas/goppi_eosa.paired_binary_common_result.v3.schema.json": {
+      "owner": "eosa",
+      "eosa_path": "contracts/goppi_eosa.paired_binary_common_result.v3.schema.json"
+    },
+    "exchange-contract/schemas/goppi_eosa.paired_binary_common_report.v3.schema.json": {
+      "owner": "eosa",
+      "eosa_path": "contracts/goppi_eosa.paired_binary_common_report.v3.schema.json"
     }
   },
   "formats": [
@@ -878,6 +886,11 @@
           "name": "common-zeros",
           "path": "statistics-contract/common-zeros-v1.json",
           "verdict": "accepted"
+        },
+        {
+          "name": "common-one-rule",
+          "path": "statistics-contract/common-one-rule-v1.json",
+          "verdict": "accepted"
         }
       ]
     },
@@ -903,6 +916,80 @@
             "stage": "same_batch",
             "split": "explore",
             "policy": "exchange-contract/examples/paired-binary-common.v1/policy.json"
+          }
+        }
+      ]
+    },
+    {
+      "id": "paired-binary-common.v3",
+      "producer": "both",
+      "consumer": "both",
+      "goppi_command": "goppi run statistics-paired --input",
+      "eosa_command": "eosa statistics-paired --input",
+      "members": {
+        "#/input": {
+          "schema": "exchange-contract/schemas/goppi_eosa.paired_binary_common_input.v1.schema.json",
+          "pointer": ""
+        },
+        "#/policy": {
+          "schema": "exchange-contract/schemas/goppi_eosa.paired_binary_common_policy.v1.schema.json",
+          "pointer": ""
+        },
+        "#/expected": {
+          "schema": "exchange-contract/schemas/goppi_eosa.paired_binary_common_result.v3.schema.json",
+          "pointer": ""
+        }
+      },
+      "examples": [
+        {
+          "name": "common-blank-one-rule",
+          "path": "statistics-contract/common-blank-one-rule-v3.json",
+          "verdict": "accepted"
+        },
+        {
+          "name": "common-blank-all-rules",
+          "path": "statistics-contract/common-blank-all-rules-v3.json",
+          "verdict": "accepted"
+        },
+        {
+          "name": "common-one-case-one-rule",
+          "path": "statistics-contract/common-one-case-one-rule-v3.json",
+          "verdict": "accepted"
+        },
+        {
+          "name": "common-one-case-blank-all-rules",
+          "path": "statistics-contract/common-one-case-blank-all-rules-v3.json",
+          "verdict": "accepted"
+        },
+        {
+          "name": "common-two-rules",
+          "path": "statistics-contract/common-two-rules-v3.json",
+          "verdict": "accepted"
+        }
+      ]
+    },
+    {
+      "id": "paired-binary-common-report.v3",
+      "producer": "both",
+      "consumer": "both",
+      "goppi_command": "goppi run statistics-paired --exchange",
+      "eosa_command": "eosa statistics-paired --exchange",
+      "members": {
+        "#": {
+          "schema": "exchange-contract/schemas/goppi_eosa.paired_binary_common_report.v3.schema.json",
+          "pointer": ""
+        }
+      },
+      "examples": [
+        {
+          "name": "report",
+          "path": "exchange-contract/examples/paired-binary-common.v3/report.json",
+          "verdict": "accepted",
+          "inputs": {
+            "exchange": "exchange-contract/examples/paired-run-exchange.v2/retained",
+            "stage": "same_batch",
+            "split": "explore",
+            "policy": "exchange-contract/examples/paired-binary-common.v3/policy.json"
           }
         }
       ]
@@ -1096,6 +1183,14 @@
     "exchange-contract/examples/paired-binary-common.v1/report.json": {
       "sha256": "sha256:b98bccab5aebf8300c62c31887628296af7aa4027b82391b98d7f3d1205fe0f7",
       "bytes": 1999
+    },
+    "exchange-contract/examples/paired-binary-common.v3/policy.json": {
+      "sha256": "sha256:f73f04a0f32be927247187e46d285722c407470af9741fea650ee68128f38aa0",
+      "bytes": 2122
+    },
+    "exchange-contract/examples/paired-binary-common.v3/report.json": {
+      "sha256": "sha256:f299ff137df27a08dba1299172dd65719eb130dcd5f84a3624bfe48dc8a1d9d8",
+      "bytes": 1771
     },
     "exchange-contract/examples/paired-run-exchange.v1/incomplete.verify-result.json": {
       "sha256": "sha256:b1fb453bc0be459130474ab10333a9566af3e273181a817fa857b1bd46d29a28",
@@ -1333,9 +1428,17 @@
       "sha256": "sha256:c60206995cd9e6cc27aab4aa08c6d2d057c853bbf662d5e335e71d48ca444cfa",
       "bytes": 12822
     },
+    "exchange-contract/schemas/goppi_eosa.paired_binary_common_report.v3.schema.json": {
+      "sha256": "sha256:8cbbf3bb9a7d00053cb9aa9e78e3c671c2396e747b339d21edd8fa96ac5dfb7b",
+      "bytes": 13365
+    },
     "exchange-contract/schemas/goppi_eosa.paired_binary_common_result.v1.schema.json": {
       "sha256": "sha256:a5dc696454b729a1cea46ccd2eb859227db5a9663c6ce34f67ad747656d8df86",
       "bytes": 5369
+    },
+    "exchange-contract/schemas/goppi_eosa.paired_binary_common_result.v3.schema.json": {
+      "sha256": "sha256:ff2a71c1dda0464cdb4dfb2d83a204d5bbc16084bbf881cb9f060219ec3aaf2e",
+      "bytes": 8738
     },
     "statistics-contract/common-12-v1.json": {
       "sha256": "sha256:b6339b80629d8aa98432aa1e8db3c7393a337d2a401624ddae237cc2f8daf88b",
@@ -1344,6 +1447,14 @@
     "statistics-contract/common-13-v1.json": {
       "sha256": "sha256:7418a8ddee829616007a14520bb17f05a58b869bacb7248591df3d2fa2be8c94",
       "bytes": 11625
+    },
+    "statistics-contract/common-blank-all-rules-v3.json": {
+      "sha256": "sha256:6e9eda23612fe3ce220786232a31d99cb0daa2f1aa0a989c86d8c847c9398d53",
+      "bytes": 3490
+    },
+    "statistics-contract/common-blank-one-rule-v3.json": {
+      "sha256": "sha256:de2969eb45b5ef83a071a50c99911c524957cc24ad7c8277d582eef4c614202a",
+      "bytes": 3202
     },
     "statistics-contract/common-endpoint-v1.json": {
       "sha256": "sha256:26fd206dcd45865508caa3cca51d3e1120b3fba2b1037aa527f7b81515bd5939",
@@ -1357,9 +1468,21 @@
       "sha256": "sha256:1824e4c8811fb6f43fae3a0dcb9b6d30a9f30ddf6a749811100602e5b10d43a1",
       "bytes": 3328
     },
+    "statistics-contract/common-one-case-blank-all-rules-v3.json": {
+      "sha256": "sha256:ef62a0025b53a5bff8e7ee0f6a4272c3ed59e37e1e3f3ea6fd0cb7b53becd565",
+      "bytes": 2877
+    },
+    "statistics-contract/common-one-case-one-rule-v3.json": {
+      "sha256": "sha256:fc28669eda15750016e8906300569854ddd1c505f74b53642ed6fc5182b536d8",
+      "bytes": 2598
+    },
     "statistics-contract/common-one-case-v1.json": {
       "sha256": "sha256:f758bcb5dd65cfb8363ba45e82a7430a9a090eb0220e403f7561029b3673de46",
       "bytes": 2523
+    },
+    "statistics-contract/common-one-rule-v1.json": {
+      "sha256": "sha256:809335921fa42beeb1080f2607837bbe2a4e66b495a8a79a9ae67ba0e4409f75",
+      "bytes": 3030
     },
     "statistics-contract/common-threshold-below-v1.json": {
       "sha256": "sha256:a439110bc2604dbb7f67580866decf5e348cdf6c03a76d46a34bcfbecd67d51d",
@@ -1368,6 +1491,10 @@
     "statistics-contract/common-threshold-equal-v1.json": {
       "sha256": "sha256:fe9b5b4c4281f6ad43307e97ca6c81175fdc99ec54b32994bf98ebe3313fa5c9",
       "bytes": 4978
+    },
+    "statistics-contract/common-two-rules-v3.json": {
+      "sha256": "sha256:c73103d6629c677b727c0a39b1b6e6f881212c50e4c8a2da37597971271d4dcf",
+      "bytes": 3128
     },
     "statistics-contract/common-zeros-v1.json": {
       "sha256": "sha256:5230fbd14969111627435364158a525dd043670b6b43df8bafd4291677cbbcff",

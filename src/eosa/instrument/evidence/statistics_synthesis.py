@@ -9,12 +9,17 @@ The synthesis reads only the ledger. Its conclusion is `reject` or
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final, cast
 
 from eosa_core.canonical import content_digest
 
-from eosa.instrument.evidence.common_paired import MC_REPORT_SCHEMA, monte_carlo_resolution
+from eosa.instrument.evidence.common_paired import (
+    ASSUMPTIONS,
+    MC_REPORT_SCHEMA,
+    REASONS_REPORT_SCHEMA,
+    monte_carlo_resolution,
+)
 from eosa.instrument.evidence.multiplicity import holm_adjust
 from eosa.instrument.evidence.paired_decision import (
     DECISION_ERROR,
@@ -23,12 +28,22 @@ from eosa.instrument.evidence.paired_decision import (
     PairedUnit,
     decide_paired_difference,
 )
-from eosa.instrument.evidence.statistics_cost import ARMS, ENDPOINTS, LIMIT, median_interval
+from eosa.instrument.evidence.statistics_cluster_paired import (
+    REASONS_REPORT_SCHEMA as CLUSTER_REASONS_REPORT_SCHEMA,
+)
+from eosa.instrument.evidence.statistics_cost import (
+    ARMS,
+    ENDPOINTS,
+    LIMIT,
+    descriptive_reasons,
+    median_interval,
+)
 from eosa.instrument.evidence.statistics_cost import RULE as COST_RULE
 from eosa.instrument.evidence.statistics_selection import (
     CLUSTER_RULE,
     COST_RULES,
     JUDGE_VALIDITY_RULE,
+    RESULT_SCHEMA_V2,
     RULES_V2,
     STRATUM_RATE_RULE,
     Declaration,
@@ -43,9 +58,17 @@ MC_LEDGER_SCHEMA: Final = "statistics_ledger.v2"
 DESIGN_LEDGER_SCHEMA: Final = "statistics_ledger.v3"
 COST_LEDGER_SCHEMA: Final = "statistics_ledger.v4"
 CHECKLIST_LEDGER_SCHEMA: Final = "statistics_ledger.v5"
+# Only a ledger with counted outcomes that the locked declaration does not have, or with a
+# result that has two or more reasons, has one of these versions.
+OUTCOME_LEDGER_SCHEMA: Final = "statistics_ledger.v6"
+OUTCOME_COST_LEDGER_SCHEMA: Final = "statistics_ledger.v7"
+OUTCOME_LEDGER_SCHEMAS: Final = (OUTCOME_LEDGER_SCHEMA, OUTCOME_COST_LEDGER_SCHEMA)
 SYNTHESIS_SCHEMA: Final = "statistics_synthesis.v1"
 SYNTHESIS_SCHEMA_V2: Final = "statistics_synthesis.v2"
 COST_SYNTHESIS_SCHEMA: Final = "statistics_synthesis.v3"
+OUTCOME_SYNTHESIS_SCHEMA: Final = "statistics_synthesis.v4"
+OUTCOME_COST_SYNTHESIS_SCHEMA: Final = "statistics_synthesis.v5"
+OUTCOME_COUNTS: Final = "outcome_counts"
 POLICY_SCHEMA: Final = "statistics_synthesis_policy.v1"
 COST_POLICY_SCHEMA: Final = "statistics_synthesis_policy.v2"
 
@@ -58,8 +81,20 @@ GROUP_BOUND_RULES: Final = frozenset({CLUSTER_RULE, STRATUM_RATE_RULE, JUDGE_VAL
 PAIRED_INPUT_RULES: Final = GROUP_BOUND_RULES | {PAIRED_RULE, BOUNDS_RULE, RARE_RULE}
 RULE_BY_ID: Final = {rule.rule: rule for rule in (*RULES_V2, *COST_RULES)}
 RULE_BY_SCHEMA: Final = {rule.result_schema: rule for rule in RULE_BY_ID.values()} | {
-    MC_REPORT_SCHEMA: RULE_BY_ID[PAIRED_RULE]
+    MC_REPORT_SCHEMA: RULE_BY_ID[PAIRED_RULE],
+    REASONS_REPORT_SCHEMA: RULE_BY_ID[PAIRED_RULE],
+    CLUSTER_REASONS_REPORT_SCHEMA: RULE_BY_ID[CLUSTER_RULE],
 }
+REASONS_SCHEMAS: Final = frozenset({REASONS_REPORT_SCHEMA, CLUSTER_REASONS_REPORT_SCHEMA})
+# The fixed order in which each paired method lists its reasons.
+PAIRED_REASONS: Final = (
+    "insufficient_cases", "primary_unavailable", *(f"{name}_unasserted" for name in ASSUMPTIONS),
+)
+CLUSTER_REASONS: Final = (
+    "primary_unavailable", "no_between_cluster_resampling", "independent_clusters_unasserted",
+    "fixed_sample_unasserted", "pre_outcome_uniform_sampling_unasserted",
+    "cluster_sign_flip_invariance_unasserted",
+)
 RANDOMNESS: Final = {
     PAIRED_RULE: "caller_supplied_resampling_indices",
     CLUSTER_RULE: "caller_supplied_resampling_indices",
@@ -353,10 +388,27 @@ def _declared_stratum_counts_hold(
     )
 
 
+def _cohort_outcomes(rule_id: str, document: Mapping[str, object]) -> tuple[int, int] | None:
+    """Return the complete cases and the unavailable slots of the planned cohort.
+
+    A violation result counts one arm, and a known-label result counts two strata. So
+    neither gives these numbers.
+    """
+    if rule_id not in (PAIRED_RULE, CLUSTER_RULE, BOUNDS_RULE, COST_RULE):
+        return None
+    inner = document["result"] if rule_id in (PAIRED_RULE, CLUSTER_RULE) else document
+    counts = _mapping(_mapping(inner)["counts"])
+    if rule_id != PAIRED_RULE:
+        return _int(counts["complete_cases"]), _int(counts["unavailable_slots"])
+    observed = _int(counts["observed_zero_slots"]) + _int(counts["observed_one_slots"])
+    return _int(counts["complete_cases"]), _int(counts["planned_slots"]) - observed
+
+
 def _declared_counts_hold(
     rule: Rule, document: Mapping[str, object], declaration: Declaration
 ) -> bool:
     """Compare the shape declaration with the counts that the method observed."""
+    outcomes = (declaration.complete_cases, declaration.unavailable_slots)
     if rule.rule == RELIABILITY_RULE:
         counts = _mapping(document["counts"])
         return (
@@ -368,8 +420,7 @@ def _declared_counts_hold(
         counts = _mapping(inner["counts"])
         return (
             _int(counts["planned_cases"]) == declaration.planned_cases
-            and _int(counts["complete_cases"]) == declaration.complete_cases
-            and _int(counts["unavailable_slots"]) == declaration.unavailable_slots
+            and _cohort_outcomes(rule.rule, document) == outcomes
             and counts["clusters"] == declaration.clusters
             and inner["cluster_unit"] == declaration.cluster_unit
             and _declared_groups_hold(document, declaration)
@@ -378,22 +429,15 @@ def _declared_counts_hold(
         return _declared_stratum_counts_hold(rule.rule, document, declaration)
     if rule.rule == PAIRED_RULE:
         counts = _mapping(_mapping(document["result"])["counts"])
-        unavailable = (
-            _int(counts["planned_slots"])
-            - _int(counts["observed_zero_slots"])
-            - _int(counts["observed_one_slots"])
-        )
         return (
             _int(counts["planned_cases"]) == declaration.planned_cases
-            and _int(counts["complete_cases"]) == declaration.complete_cases
-            and unavailable == declaration.unavailable_slots
+            and _cohort_outcomes(rule.rule, document) == outcomes
         )
     counts = _mapping(document["counts"])
     if rule.rule == BOUNDS_RULE:
         return (
             _int(counts["planned_cases"]) == declaration.planned_cases
-            and _int(counts["complete_cases"]) == declaration.complete_cases
-            and _int(counts["unavailable_slots"]) == declaration.unavailable_slots
+            and _cohort_outcomes(rule.rule, document) == outcomes
         )
     # Each arm has at most one slot per case, so each arm limits the incomplete cases.
     missing = _int(counts["unavailable_opportunities"])
@@ -441,6 +485,32 @@ def _case_repeat_sources_hold(document: Mapping[str, object]) -> bool:
     return True
 
 
+def _reasons_hold(rule_id: str, result: Mapping[str, object]) -> bool:
+    """Check the fixed order of the listed reasons and each reason that the counts show.
+
+    The result does not record its policy assumptions, so the others stay unchecked.
+    """
+    counts, reasons = _mapping(result["counts"]), list(_sequence(result["reasons"]))
+    listed, order = reasons, PAIRED_REASONS
+    shown = {"primary_unavailable": counts["complete_cases"] != counts["planned_cases"]}
+    if rule_id == CLUSTER_RULE:
+        listed, order = list(_sequence(result["test_reasons"])), CLUSTER_REASONS
+        shown["no_between_cluster_resampling"] = counts["clusters"] == 1
+        # Each reason of the interval blocks the test too. Only the last one is for the test.
+        if (
+            result["test_reason"] != listed[0]
+            or reasons != [reason for reason in listed if reason != order[-1]]
+        ):
+            return False
+    else:
+        shown["insufficient_cases"] = counts["planned_cases"] == 1
+    return (
+        listed == [reason for reason in order if reason in listed]
+        and result["reason"] == reasons[0]
+        and all((reason in listed) == applies for reason, applies in shown.items())
+    )
+
+
 def _check_result_shape(rule: Rule, document: Mapping[str, object]) -> None:
     if rule.rule == CLUSTER_RULE:
         inner = _mapping(document["result"])
@@ -451,6 +521,9 @@ def _check_result_shape(rule: Rule, document: Mapping[str, object]) -> None:
             raise StatisticsLedgerError("RESULT_INPUT_IDENTITY_MISMATCH", binding=True)
     if rule.rule == RELIABILITY_RULE and not _case_repeat_sources_hold(document):
         raise StatisticsLedgerError("CASE_REPEAT_SOURCES_MISMATCH")
+    if document.get("schema") in REASONS_SCHEMAS:
+        if not _reasons_hold(rule.rule, _mapping(document["result"])):
+            raise StatisticsLedgerError("RESULT_REASONS_MISMATCH", binding=True)
     if document.get("schema") == MC_REPORT_SCHEMA:
         raw_test = _mapping(document["result"]).get("test")
         test: Mapping[str, object] = (
@@ -586,10 +659,22 @@ def _check_cost_coverage(cost: Mapping[str, object]) -> None:
                 raise StatisticsLedgerError("COST_COVERAGE_MISMATCH", binding=True)
 
 
-def _missing_cases_hold(
-    by_rule: Mapping[str, SuppliedResult], declaration: Declaration
-) -> bool:
-    """Refuse missing counts that the judge and rate results together rule out.
+@dataclass(frozen=True, slots=True)
+class _KnownMissing:
+    """The missing outcomes that the judge and the rate results count together."""
+
+    judged_cases: int
+    # Limits of the incomplete cases, and the missing slots, in the judged strata.
+    fewest: int
+    most: int
+    slots: int
+    # Cases, and missing outcomes of one arm, that only the rate result counts.
+    rate_cases: int
+    rate_missing: int
+
+
+def _known_missing(by_rule: Mapping[str, SuppliedResult]) -> _KnownMissing:
+    """Count the missing outcomes that the judge and rate results together show.
 
     The judge gives both arms per stratum and cluster. The rate gives one arm, so it adds
     only the cases that the judge did not measure. Overlap of two missing arms inside one
@@ -614,23 +699,125 @@ def _missing_cases_hold(
             _int(cluster[f"{policy['arm']}_unavailable"])
             for cluster in (_mapping(c) for r in shared for c in _sequence(r["cluster_counts"]))
         )
-    outside = declaration.planned_cases - sum(_int(row["planned_cases"]) for row in judged)
-    other_slots = declaration.unavailable_slots - slots
+    judged_cases = sum(_int(row["planned_cases"]) for row in judged)
+    return _KnownMissing(judged_cases, fewest, most, slots, cases, missing)
+
+
+def _missing_cases_hold(
+    by_rule: Mapping[str, SuppliedResult], declaration: Declaration
+) -> bool:
+    """Refuse missing counts that the judge and rate results together rule out."""
+    known = _known_missing(by_rule)
+    outside = declaration.planned_cases - known.judged_cases
+    other_slots = declaration.unavailable_slots - known.slots
     # The fewest incomplete cases outside the judged strata put both missing arms in one case.
-    unmatched = other_slots - missing
-    paired = min(unmatched, missing)
-    paired += min((unmatched - paired) // 2, outside - cases)
+    unmatched = other_slots - known.rate_missing
+    paired = min(unmatched, known.rate_missing)
+    paired += min((unmatched - paired) // 2, outside - known.rate_cases)
     incomplete = declaration.planned_cases - declaration.complete_cases
     return (
-        0 <= missing <= cases
-        and 0 <= unmatched <= 2 * outside - cases
-        and fewest + other_slots - paired
+        0 <= known.rate_missing <= known.rate_cases
+        and 0 <= unmatched <= 2 * outside - known.rate_cases
+        and known.fewest + other_slots - paired
         <= incomplete
-        <= most + min(outside, other_slots)
+        <= known.most + min(outside, other_slots)
     )
 
 
-def _check_bindings(by_rule: Mapping[str, SuppliedResult], declaration: Declaration) -> set[str]:
+@dataclass(frozen=True, slots=True)
+class _Counted:
+    """The declaration with the counted outcomes. All checks use it as the reference."""
+
+    declaration: Declaration
+    # False if no result counts both arms of all planned cases. The numbers are then the
+    # smallest ones that the results permit, and no output shows them.
+    known: bool
+
+
+def _counted(
+    by_rule: Mapping[str, SuppliedResult],
+    declaration: Declaration,
+    checklist: Mapping[str, object] | None,
+) -> _Counted:
+    """Put the counted outcomes into a declaration that states no unavailable outcome.
+
+    eosa cannot know when a declaration was written. One without unavailable outcomes is
+    treated as written before the run, when nobody knows which outcomes stay blank. One that
+    states unavailable outcomes is treated as written after the run, so it must match exactly.
+    """
+    if declaration.unavailable_slots:
+        return _Counted(declaration, known=True)
+    cohorts = {
+        outcomes for rule_id, supplied in by_rule.items()
+        if (outcomes := _cohort_outcomes(rule_id, supplied.document)) is not None
+    }
+    if len(cohorts) > 1:
+        raise StatisticsLedgerError("RESULT_COUNTS_MISMATCH", binding=True)
+    if not cohorts and checklist is not None:
+        counts = _mapping(checklist["counts"])
+        cohorts = {(_int(counts["complete_cases"]), _int(counts["unavailable_slots"]))}
+    known = bool(cohorts)
+    if cohorts:
+        (complete, unavailable), = cohorts
+    elif RARE_RULE in by_rule:
+        rare = _mapping(by_rule[RARE_RULE].document["counts"])
+        unavailable = _int(rare["unavailable_opportunities"])
+        complete = declaration.planned_cases - unavailable
+    else:
+        missing = _known_missing(by_rule)
+        unavailable = missing.slots + missing.rate_missing
+        complete = declaration.planned_cases - missing.fewest - missing.rate_missing
+    incomplete = declaration.planned_cases - complete
+    if complete < 0 or not incomplete <= unavailable <= incomplete * declaration.arms:
+        # No declaration can state these numbers, so the checks refuse the results.
+        return _Counted(declaration, known)
+    return _Counted(
+        replace(declaration, complete_cases=complete, unavailable_slots=unavailable), known
+    )
+
+
+def _refused_methods(selection: Mapping[str, object]) -> list[dict[str, object]]:
+    return [
+        {"rule": _mapping(method)["rule"], "codes": _mapping(method)["codes"]}
+        for goal in _sequence(selection["goals"])
+        for method in _sequence(_mapping(goal)["refused"])
+    ]
+
+
+def _outcome_counts(
+    declaration: Declaration, counted: _Counted, selection: Mapping[str, object]
+) -> dict[str, object] | None:
+    """Put the declared and the counted outcomes side by side if they are not the same.
+
+    A locked declaration can select a method that the counted outcomes do not permit. The
+    block names each of these methods, so that the synthesis gives no better answer.
+    """
+    if counted.declaration == declaration:
+        return None
+    identity = cast(str, _mapping(selection["input"])["identity"])
+    before = {row["rule"] for row in _refused_methods(selection)}
+
+    def numbers(source: Declaration) -> dict[str, object]:
+        return {
+            "complete_cases": source.complete_cases,
+            "unavailable_slots": source.unavailable_slots,
+        }
+
+    return {
+        "declared": numbers(declaration),
+        "counted": numbers(counted.declaration) if counted.known else None,
+        "refused_methods": [
+            row for row in _refused_methods(select_methods(counted.declaration, identity))
+            if row["rule"] not in before
+        ],
+    }
+
+
+def _check_bindings(
+    by_rule: Mapping[str, SuppliedResult],
+    declared: Declaration,
+    checklist: Mapping[str, object] | None = None,
+) -> tuple[set[str], _Counted]:
     """Require one paired input identity, one stage and split, and the declared counts.
 
     The case-by-repeat rule reads its own score table, so only its counts bind.
@@ -652,6 +839,8 @@ def _check_bindings(by_rule: Mapping[str, SuppliedResult], declaration: Declarat
     }
     if len(groups_digests) > 1:
         raise StatisticsLedgerError("RESULT_GROUPS_IDENTITY_MISMATCH", binding=True)
+    counted = _counted(by_rule, declared, checklist)
+    declaration = counted.declaration
     for rule_id, supplied in by_rule.items():
         counts_hold = (
             _declared_cost_design_holds(supplied.document, declaration) if rule_id == COST_RULE
@@ -674,7 +863,9 @@ def _check_bindings(by_rule: Mapping[str, SuppliedResult], declaration: Declarat
         by_rule, declaration
     ):
         raise StatisticsLedgerError("DECLARATION_COUNTS_MISMATCH", binding=True)
-    return identities
+    if checklist is not None:
+        identities = {_check_checklist_binding(checklist, declaration, by_rule)}
+    return identities, counted
 
 
 def _check_checklist_binding(
@@ -777,18 +968,23 @@ def build_ledger(
     selection = select_methods(declaration, declaration_identity)
     selected = _selected_rules(selection)
     by_rule = _results_by_rule(selected, results)
-    identities = _check_bindings(by_rule, declaration)
+    identities, counted = _check_bindings(by_rule, declaration, checklist)
+    outcomes = _outcome_counts(declaration, counted, selection)
     entries = [_entry(rule, by_rule.get(rule.rule)) for rule in selected]
     ledger_schema = LEDGER_SCHEMA
     if checklist is not None:
         ledger_schema = CHECKLIST_LEDGER_SCHEMA
-        identities = {_check_checklist_binding(checklist, declaration, by_rule)}
     elif declaration.clock_scope is not None:
         ledger_schema = COST_LEDGER_SCHEMA
     elif declaration.dependence is not None:
         ledger_schema = DESIGN_LEDGER_SCHEMA
     elif any(entry["result_schema"] == MC_REPORT_SCHEMA for entry in entries):
         ledger_schema = MC_LEDGER_SCHEMA
+    if _has_outcome_content(outcomes, by_rule):
+        ledger_schema = (
+            OUTCOME_COST_LEDGER_SCHEMA if ledger_schema == COST_LEDGER_SCHEMA
+            else OUTCOME_LEDGER_SCHEMA
+        )
     ledger: dict[str, object] = {
         "schema": ledger_schema,
         "declaration": {"identity": declaration_identity, "document": dict(declaration_document)},
@@ -803,7 +999,30 @@ def build_ledger(
     }
     if checklist is not None:
         ledger["checklist_binding"] = dict(checklist)
+    if outcomes is not None:
+        ledger[OUTCOME_COUNTS] = outcomes
     return ledger
+
+
+def _has_outcome_content(
+    outcomes: Mapping[str, object] | None, by_rule: Mapping[str, SuppliedResult]
+) -> bool:
+    return outcomes is not None or any(
+        supplied.schema in REASONS_SCHEMAS for supplied in by_rule.values()
+    )
+
+
+def ledger_profile(ledger: Mapping[str, object]) -> str:
+    """Name the ledger version that has the same declaration and selection contracts."""
+    schema = cast(str, ledger["schema"])
+    if schema == OUTCOME_COST_LEDGER_SCHEMA:
+        return COST_LEDGER_SCHEMA
+    if schema != OUTCOME_LEDGER_SCHEMA:
+        return schema
+    if "checklist_binding" in ledger:
+        return CHECKLIST_LEDGER_SCHEMA
+    grouped = _mapping(ledger["selection"])["schema"] == RESULT_SCHEMA_V2
+    return DESIGN_LEDGER_SCHEMA if grouped else LEDGER_SCHEMA
 
 
 def _checked_entry(
@@ -855,11 +1074,16 @@ def check_ledger(ledger: Mapping[str, object], declaration: Declaration) -> None
         rule.rule: result for entry, rule in zip(entries, selected, strict=True)
         if (result := _checked_entry(entry, rule)) is not None
     }
-    identities = _check_bindings(supplied, declaration)
-    if ledger["schema"] == CHECKLIST_LEDGER_SCHEMA:
-        identities = {
-            _check_checklist_binding(_mapping(ledger["checklist_binding"]), declaration, supplied)
-        }
+    checklist = (
+        _mapping(ledger["checklist_binding"])
+        if ledger_profile(ledger) == CHECKLIST_LEDGER_SCHEMA else None
+    )
+    identities, counted = _check_bindings(supplied, declaration, checklist)
+    outcomes = _outcome_counts(declaration, counted, selection)
+    if ledger.get(OUTCOME_COUNTS) != outcomes or (
+        (ledger["schema"] in OUTCOME_LEDGER_SCHEMAS) != _has_outcome_content(outcomes, supplied)
+    ):
+        raise StatisticsLedgerError("LEDGER_OUTCOME_COUNTS_MISMATCH", binding=True)
     expected_identity = next(iter(identities)) if len(identities) == 1 else None
     if len(identities) > 1 or ledger["input_identity"] != expected_identity:
         raise StatisticsLedgerError("RESULT_INPUT_IDENTITY_MISMATCH", binding=True)
@@ -997,24 +1221,65 @@ class MethodView:
     values: dict[str, object] | None
     # The recorded result, for counts that the fixed method values do not show.
     result: Mapping[str, object] | None = None
+    # Every reason of the recorded result. `result_reason` is the first one.
+    result_reasons: tuple[str, ...] = ()
+    # The locked declaration selects this method, but the counted outcomes do not permit it.
+    refused_by_counts: bool = False
 
 
-def _unusable(method: MethodView | None) -> str | None:
-    """Name why a method cannot support a conclusion, or None when it can."""
-    if method is not None and method.ledger_state == "refused":
-        return "PRECONDITION_FAILED"
-    if method is None or method.ledger_state != "recorded":
-        return "METHOD_NOT_MEASURED"
-    if method.result_reason in PRECONDITION_REASONS:
-        return "PRECONDITION_FAILED"
-    return None
+def result_reasons(rule_id: str, result: Mapping[str, object]) -> tuple[str, ...]:
+    """List every reason that a recorded result shows for a state that is not `measured`.
+
+    A violation, known-label or cost result names one reason, but its policy or design and
+    its counts show each one. A paired result that names one reason has only that one, or
+    it was made before eosa recorded the others.
+    """
+    if rule_id in (PAIRED_RULE, CLUSTER_RULE):
+        inner = _mapping(result["result"])
+        named = inner.get("test_reasons", inner.get("reasons"))
+        if named is None:
+            named = [] if inner["reason"] is None else [inner["reason"]]
+        return tuple(cast(list[str], named))
+    if rule_id == COST_RULE:
+        return tuple(descriptive_reasons(result))
+    if rule_id == JUDGE_VALIDITY_RULE and result["state"] != "measured":
+        policy = _mapping(result["policy"])
+        asserted = independence_asserted(policy["dependence"], policy["independent_clusters"])
+        return ("unavailable_opportunities", *(() if asserted else ("independence_unasserted",)))
+    if rule_id not in (RARE_RULE, STRATUM_RATE_RULE) or result["state"] == "measured":
+        return ()
+    policy, reasons = _mapping(result["policy"]), list[str]()
+    if rule_id == RARE_RULE and policy["independent_units"] is not True:
+        reasons.append("independent_units_unasserted")
+    if rule_id == STRATUM_RATE_RULE and not independence_asserted(
+        policy["dependence"], policy["independent_clusters"]
+    ):
+        reasons.append("independence_unasserted")
+    if _int(_mapping(result["counts"])["unavailable_opportunities"]):
+        reasons.append("unavailable_opportunities")
+    return tuple(reasons)
 
 
-def _unmeasured(paired: MethodView | None) -> str | None:
-    problem = _unusable(paired)
-    if problem is None and paired is not None and paired.result_state != "measured":
-        return "METHOD_NOT_MEASURED"
-    return problem
+def _problems(method: MethodView | None, *, measured: bool = False) -> list[str]:
+    """List why a method cannot support a conclusion. The list is empty when it can.
+
+    `measured` asks for a measured result too. A broken rule is the whole problem of a
+    complete cohort. With another reason, for example a blank, the list has both codes.
+    """
+    if method is None:
+        return ["METHOD_NOT_MEASURED"]
+    if method.ledger_state == "refused":
+        return ["PRECONDITION_FAILED"]
+    reasons = method.result_reasons or (method.result_reason,)
+    failed = method.refused_by_counts or not PRECONDITION_REASONS.isdisjoint(reasons)
+    other = any(reason is None or not str(reason).endswith("_unasserted") for reason in reasons)
+    unmeasured = method.ledger_state != "recorded" or (
+        measured and method.result_state != "measured" and other
+    )
+    return [
+        *(["PRECONDITION_FAILED"] if failed else []),
+        *(["METHOD_NOT_MEASURED"] if unmeasured else []),
+    ]
 
 
 def compare_versions_finding(
@@ -1026,12 +1291,11 @@ def compare_versions_finding(
     """Decide the recorded paired counts against -margin at the fixed error rate.
 
     Both methods are needed. An incomplete cohort gives no finding: its paired result
-    states the missing outcomes in place of any assumption that was left unasserted.
+    states the missing outcomes and each assumption that was left unasserted.
     """
     if margin is None:
         return "no_criterion", ["NO_CRITERION_REGISTERED"], None
-    problems = (_unmeasured(paired), _unusable(bounds))
-    codes = [code for code in dict.fromkeys(problems) if code is not None]
+    codes = list(dict.fromkeys([*_problems(paired, measured=True), *_problems(bounds)]))
     if (
         codes
         and bounds is not None
@@ -1086,20 +1350,20 @@ def violation_rate_finding(limit: int | None, rare: MethodView | None) -> tuple[
     """
     if limit is None:
         return "no_criterion", ["NO_CRITERION_REGISTERED"]
-    if rare is not None and rare.values is not None and rare.values["arm"] != DECISION_ARM:
-        return "undetermined", ["VIOLATION_ARM_NOT_CANDIDATE"]
-    problem = _unusable(rare)
-    if problem is not None or rare is None or rare.values is None:
-        return "undetermined", [problem or "METHOD_NOT_MEASURED"]
-    if _int(rare.values["observed_violations"]) > limit:
+    codes = _problems(rare)
+    if rare is None or rare.values is None:
+        return "undetermined", codes or ["METHOD_NOT_MEASURED"]
+    candidate = rare.values["arm"] == DECISION_ARM
+    if not candidate:
+        codes.insert(0, "VIOLATION_ARM_NOT_CANDIDATE")
+    observed = _int(rare.values["observed_violations"])
+    if not codes and observed > limit:
         return "limit_exceeded", ["VIOLATIONS_ABOVE_LIMIT"]
     if limit >= _int(rare.values["planned_opportunities"]):
-        open_codes = ["LIMIT_CANNOT_BE_EXCEEDED"]
-    elif _int(rare.values["worst_case_violations"]) > limit:
-        open_codes = ["MISSINGNESS_CAN_FLIP"]
-    else:
-        return "limit_not_exceeded", []
-    return "undetermined", open_codes
+        codes.append("LIMIT_CANNOT_BE_EXCEEDED")
+    elif candidate and observed <= limit < _int(rare.values["worst_case_violations"]):
+        codes.append("MISSINGNESS_CAN_FLIP")
+    return ("undetermined" if codes else "limit_not_exceeded"), codes
 
 
 @dataclass(frozen=True, slots=True)
@@ -1190,9 +1454,8 @@ def _goal_finding(
         if margin is not None and grouped is not None and grouped.ledger_state != "refused":
             # A decision needs the net change of each group. The grouped result records only
             # their total, and its percentile interval has no established coverage.
-            problem = _unmeasured(grouped)
             finding = "undetermined"
-            codes = [*([problem] if problem else []), "GROUP_OUTCOMES_NOT_RECORDED"]
+            codes = [*_problems(grouped, measured=True), "GROUP_OUTCOMES_NOT_RECORDED"]
         else:
             finding, codes, interval = compare_versions_finding(
                 margin, methods.get(PAIRED_RULE), methods.get(BOUNDS_RULE), exact_upper
@@ -1216,14 +1479,17 @@ def _cost_finding(
         return name, "no_method_selected", ["NO_METHOD_SELECTED"]
     if criterion is None:
         return name, "no_criterion", ["NO_CRITERION_REGISTERED"]
-    if criterion.arm != DECISION_ARM:
-        return name, "undetermined", ["COST_ARM_NOT_CANDIDATE"]
+    codes = [] if criterion.arm == DECISION_ARM else ["COST_ARM_NOT_CANDIDATE"]
     # A not_measured result lacks endpoint outcomes only. Each cap checks its own interval below.
     if method.values is None or method.result_state == "descriptive_only":
-        return name, "undetermined", ["METHOD_NOT_MEASURED"]
+        codes.append("METHOD_NOT_MEASURED")
+    if method.values is None:
+        return name, "undetermined", codes
     design, arms = map(_mapping, (method.values["design"], method.values["arms"]))
     if design["clock_scope"] != criterion.clock_scope or criterion.arm not in arms:
-        return name, "undetermined", ["PRECONDITION_FAILED"]
+        codes.append("PRECONDITION_FAILED")
+    if codes:
+        return name, "undetermined", codes
     arm = _mapping(arms[criterion.arm])
     endpoint = _mapping(_mapping(arm["endpoints"])[criterion.endpoint])
     # The reached-only median cannot resolve a claim about the full run cohort.
@@ -1270,6 +1536,8 @@ def _choice_view(
     """Apply the fixed goal rules to one checked ledger."""
     selection = _mapping(ledger["selection"])
     methods: dict[str, MethodView] = {}
+    outcomes = _mapping(ledger.get(OUTCOME_COUNTS, {"refused_methods": []}))
+    not_permitted = {_mapping(row)["rule"] for row in _sequence(outcomes["refused_methods"])}
     method_reports: list[dict[str, object]] = []
     for raw in _sequence(ledger["entries"]):
         entry = _mapping(raw)
@@ -1279,9 +1547,15 @@ def _choice_view(
             state, reason, values = _cost_summary(result) if rule_id == COST_RULE else (
                 _summary(rule_id, result)
             )
-            method = MethodView("recorded", state, reason, values, result)
+            method = MethodView(
+                "recorded", state, reason, values, result, result_reasons(rule_id, result),
+                rule_id in not_permitted,
+            )
         else:
-            method = MethodView(cast(str, entry["state"]), None, entry["reason"], None)
+            method = MethodView(
+                cast(str, entry["state"]), None, entry["reason"], None,
+                refused_by_counts=rule_id in not_permitted,
+            )
         methods[rule_id] = method
         method_reports.append(
             {
@@ -1295,12 +1569,10 @@ def _choice_view(
                 else entry["reason"],
                 "values": method.values,
             }
+            | ({"result_reasons": list(method.result_reasons)}
+               if len(method.result_reasons) > 1 else {})
         )
-    refused = [
-        {"rule": _mapping(method)["rule"], "codes": _mapping(method)["codes"]}
-        for goal in _sequence(selection["goals"])
-        for method in _sequence(_mapping(goal)["refused"])
-    ]
+    refused = _refused_methods(selection)
     for item in refused:
         methods[cast(str, item["rule"])] = MethodView("refused", None, None, None)
     goal_reports = [
@@ -1368,12 +1640,9 @@ def _multiplicity(
 
 
 def _check_choices(ledgers: Sequence[tuple[Mapping[str, object], str]], choices: int) -> None:
-    design_ledgers = {
-        item["schema"]
-        if item["schema"] in (DESIGN_LEDGER_SCHEMA, COST_LEDGER_SCHEMA, CHECKLIST_LEDGER_SCHEMA)
-        else None
-        for item, _ in ledgers
-    }
+    grouped = (DESIGN_LEDGER_SCHEMA, COST_LEDGER_SCHEMA, CHECKLIST_LEDGER_SCHEMA)
+    profiles = [ledger_profile(item) for item, _ in ledgers]
+    design_ledgers = {profile if profile in grouped else None for profile in profiles}
     if len(ledgers) != choices or len(design_ledgers) != 1:
         raise StatisticsLedgerError("MULTIVERSE_CHOICES_MISMATCH", binding=True)
     goals = {
@@ -1449,6 +1718,58 @@ def _policy_report(policy: SynthesisPolicy | None) -> dict[str, object] | None:
     }
 
 
+def outcomes_possible(
+    ledger: Mapping[str, object], declaration: Declaration, complete: object, unavailable: object
+) -> bool:
+    """Tell if another count of the same cohort agrees with a checked ledger.
+
+    With a locked declaration and no result that counts the cohort, the numbers only have
+    to be possible for the recorded results. In each other case they must be the same.
+    """
+    supplied = {
+        cast(str, entry["rule"]): SuppliedResult(
+            cast(str, entry["result_schema"]), _mapping(entry["result"]),
+            cast(str, entry["result_file_sha256"]),
+        )
+        for entry in map(_mapping, _sequence(ledger["entries"])) if entry["state"] == "recorded"
+    }
+    checklist = ledger.get("checklist_binding")
+    counted = _counted(supplied, declaration, None if checklist is None else _mapping(checklist))
+    reference = counted.declaration
+    if type(complete) is not int or type(unavailable) is not int:
+        return False
+    if counted.known:
+        return (complete, unavailable) == (
+            reference.complete_cases, reference.unavailable_slots
+        )
+    incomplete = declaration.planned_cases - complete
+    if complete < 0 or not incomplete <= unavailable <= incomplete * declaration.arms:
+        return False
+    stated = replace(declaration, complete_cases=complete, unavailable_slots=unavailable)
+    try:
+        return _check_bindings(supplied, stated)[1].declaration == stated
+    except StatisticsLedgerError:
+        return False
+
+
+def _outcome_member(ledger: Mapping[str, object]) -> dict[str, object]:
+    return {OUTCOME_COUNTS: ledger[OUTCOME_COUNTS]} if OUTCOME_COUNTS in ledger else {}
+
+
+def synthesis_schema(profile: str, *, extended: bool) -> str:
+    """Name the synthesis version of a ledger profile.
+
+    The extended version shows the counted outcomes of a locked declaration, or every
+    reason of a result that has two or more.
+    """
+    if profile == COST_LEDGER_SCHEMA:
+        return OUTCOME_COST_SYNTHESIS_SCHEMA if extended else COST_SYNTHESIS_SCHEMA
+    if extended:
+        return OUTCOME_SYNTHESIS_SCHEMA
+    grouped = profile in (DESIGN_LEDGER_SCHEMA, CHECKLIST_LEDGER_SCHEMA)
+    return SYNTHESIS_SCHEMA_V2 if grouped else SYNTHESIS_SCHEMA
+
+
 def synthesize_choices(
     ledgers: Sequence[tuple[Mapping[str, object], str]],
     policy: SynthesisPolicy | None,
@@ -1462,7 +1783,7 @@ def synthesize_choices(
     choices = (PRIMARY_CHOICE,) if policy is None else policy.choices
     primary_choice = PRIMARY_CHOICE if policy is None else policy.primary
     _check_choices(ledgers, len(choices))
-    ledger_schema = ledgers[0][0]["schema"]
+    ledger_schema = ledger_profile(ledgers[0][0])
     cost_ledger = ledger_schema == COST_LEDGER_SCHEMA
     if policy is not None and (policy.cost_time is not None) != cost_ledger:
         raise StatisticsLedgerError("SYNTHESIS_POLICY_LEDGER_MISMATCH", binding=True)
@@ -1491,14 +1812,16 @@ def synthesize_choices(
                     "input_identity": ledger["input_identity"],
                     "goals": view.goals,
                     "methods": view.methods,
+                    **_outcome_member(ledger),
                 }
                 for choice, (ledger, identity), view in zip(choices, ledgers, views, strict=True)
             ],
         }
+    extended = any(ledger["schema"] in OUTCOME_LEDGER_SCHEMAS for ledger, _ in ledgers) or any(
+        "result_reasons" in method for view in views for method in view.methods
+    )
     return {
-        "schema": COST_SYNTHESIS_SCHEMA if ledger_schema == COST_LEDGER_SCHEMA else
-        SYNTHESIS_SCHEMA_V2 if ledger_schema in (DESIGN_LEDGER_SCHEMA, CHECKLIST_LEDGER_SCHEMA)
-        else SYNTHESIS_SCHEMA,
+        "schema": synthesis_schema(ledger_schema, extended=extended),
         "ledger": {
             "identity": primary_identity,
             "input_identity": primary_ledger["input_identity"],
@@ -1517,6 +1840,7 @@ def synthesize_choices(
         "merge_authorized": False,
         "execution_authorized": False,
         "limitations": list(SYNTHESIS_LIMITATIONS),
+        **_outcome_member(primary_ledger),
     }
 
 

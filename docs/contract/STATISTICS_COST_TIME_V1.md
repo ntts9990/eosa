@@ -97,7 +97,9 @@ inventory, one repeat, `measurement.kind: cost_time` and the same
 `measurement.clock_scope`. `complete_cases` and `unavailable_slots` refer to
 missing acceptance observations. Censoring and failure remain recorded
 observations. Record the result with `statistics-ledger --declaration FILE
---result FILE --json` to get `statistics_ledger.v4`. A
+--result FILE --json` to get `statistics_ledger.v4`, or `statistics_ledger.v7` if
+a locked declaration does not have the
+[counted outcomes](STATISTICS_LEDGER_V1.md#counted-outcomes). A
 `statistics_synthesis_policy.v2` block names one arm, endpoint and clock
 scope, plus at least one explicit cap. `max_median_elapsed_ms` requires an
 interval for the full arm population reaching the selected endpoint.

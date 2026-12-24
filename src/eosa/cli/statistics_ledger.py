@@ -24,7 +24,12 @@ from eosa.cli.statistics_input import (
     validated_file,
 )
 from eosa.cli.statistics_run_statement_text import ledger_statement, synthesis_statements
-from eosa.cli.statistics_summary import conclusion_statement, configure_output, render_ledger
+from eosa.cli.statistics_summary import (
+    conclusion_statement,
+    configure_output,
+    outcome_statements,
+    render_ledger,
+)
 from eosa.instrument.evidence.case_repeat_reliability import (
     INPUT_SCHEMA as CASE_REPEAT_INPUT_SCHEMA,
 )
@@ -69,6 +74,9 @@ from eosa.instrument.evidence.statistics_synthesis import (
     DESIGN_LEDGER_SCHEMA,
     LEDGER_SCHEMA,
     MC_LEDGER_SCHEMA,
+    OUTCOME_COST_SYNTHESIS_SCHEMA,
+    OUTCOME_LEDGER_SCHEMAS,
+    OUTCOME_SYNTHESIS_SCHEMA,
     POLICY_SCHEMA,
     RULE_BY_SCHEMA,
     SYNTHESIS_SCHEMA,
@@ -77,6 +85,7 @@ from eosa.instrument.evidence.statistics_synthesis import (
     SuppliedResult,
     build_ledger,
     check_ledger,
+    ledger_profile,
     parse_policy,
     synthesize_choices,
 )
@@ -194,10 +203,12 @@ def checked_ledger(
     delivered_schema = ledger.get("schema")
     known_schemas = (
         DESIGN_LEDGER_SCHEMA, MC_LEDGER_SCHEMA, COST_LEDGER_SCHEMA, CHECKLIST_LEDGER_SCHEMA,
+        *OUTCOME_LEDGER_SCHEMAS,
     )
     schema = cast(str, delivered_schema) if delivered_schema in known_schemas else LEDGER_SCHEMA
     validate(packaged_validator(schema), ledger, EvidenceError, "INVALID_INPUT", location)
-    if schema == CHECKLIST_LEDGER_SCHEMA and checklist is None and require_checklist:
+    profile = ledger_profile(ledger)
+    if profile == CHECKLIST_LEDGER_SCHEMA and checklist is None and require_checklist:
         raise common_input_error("CHECKLIST_REQUIRED_FOR_LEDGER_REPLAY", "/checklist")
     if (require_checklist or checklist is not None) and (
         checklist != ledger.get("checklist_binding")
@@ -210,7 +221,7 @@ def checked_ledger(
         COST_LEDGER_SCHEMA: (COST_INPUT_SCHEMA, COST_SELECTION_SCHEMA),
         DESIGN_LEDGER_SCHEMA: (INPUT_SCHEMA_V2, SELECTION_SCHEMA_V2),
         CHECKLIST_LEDGER_SCHEMA: (INPUT_SCHEMA_V2, SELECTION_SCHEMA_V2),
-    }.get(schema, (INPUT_SCHEMA, SELECTION_SCHEMA))
+    }.get(profile, (INPUT_SCHEMA, SELECTION_SCHEMA))
     validate(
         packaged_validator(declaration_schema),
         declared["document"],
@@ -328,19 +339,25 @@ def _output_schema(args: argparse.Namespace) -> OutputSchemas:
     if args.declaration is not None:
         return (
             LEDGER_SCHEMA, MC_LEDGER_SCHEMA, DESIGN_LEDGER_SCHEMA, COST_LEDGER_SCHEMA,
-            CHECKLIST_LEDGER_SCHEMA,
+            CHECKLIST_LEDGER_SCHEMA, *OUTCOME_LEDGER_SCHEMAS,
         )
     if args.case_repeat is not None:
         return CASE_REPEAT_RESULT_SCHEMA
-    return (SYNTHESIS_SCHEMA, SYNTHESIS_SCHEMA_V2, COST_SYNTHESIS_SCHEMA)
+    return (
+        SYNTHESIS_SCHEMA, SYNTHESIS_SCHEMA_V2, COST_SYNTHESIS_SCHEMA,
+        OUTCOME_SYNTHESIS_SCHEMA, OUTCOME_COST_SYNTHESIS_SCHEMA,
+    )
 
 
 def _human(report: dict[str, object]) -> str:
-    """Put the conclusion and the operator statement before the sorted JSON."""
+    """Put the conclusion, the counted outcomes, and the operator statement before the JSON."""
     if "conclusion" in report:
-        stated = [f"Synthesis: {conclusion_statement(report)}", *synthesis_statements(report)]
+        stated = [
+            f"Synthesis: {conclusion_statement(report)}", *outcome_statements(report),
+            *synthesis_statements(report),
+        ]
     elif "entries" in report:
-        stated = ledger_statement(report)
+        stated = [*outcome_statements(report), *ledger_statement(report)]
     else:
         stated = []
     head, body = plain_report(report).split("\n", 1)

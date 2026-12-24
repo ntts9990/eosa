@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from itertools import product
 from typing import Any, cast
 
 import pytest
@@ -161,3 +162,37 @@ def test_degenerate_monte_carlo_test_reports_resolution_separately() -> None:
     assert result["p_value"] == 1
     assert result["smallest_reachable_p"] is None
     assert result["monte_carlo_resolution_floor"] == pytest.approx(1 / 65)
+
+
+def test_a_grouped_result_lists_every_reason_of_the_interval_and_the_test() -> None:
+    names = (
+        ("independent_clusters", "independent_clusters_unasserted"),
+        ("fixed_sample", "fixed_sample_unasserted"),
+        ("pre_outcome_uniform_sampling", "pre_outcome_uniform_sampling_unasserted"),
+    )
+    for blank, flip, broken in product(
+        (False, True), (False, True), product((False, True), repeat=len(names))
+    ):
+        document, policy = paired_input(), policy_document()
+        if blank:
+            document["cases"][1]["candidate"] = {"status": "missing", "reason": "abstained"}
+        policy["cluster_sign_flip_invariance"] = not flip
+        policy |= {name: not gone for (name, _), gone in zip(names, broken, strict=True)}
+        interval = [
+            *(["primary_unavailable"] if blank else []),
+            *(reason for (_, reason), gone in zip(names, broken, strict=True) if gone),
+        ]
+        test = [*interval, *(["cluster_sign_flip_invariance_unasserted"] if flip else [])]
+        result = _evaluate(document, groups_document(), policy)
+        assert (result["reason"], result["test_reason"]) == (
+            interval[0] if interval else None, test[0] if test else None
+        )
+        assert (result["interval"] is None, result["test"] is None) == (
+            bool(interval), bool(test)
+        )
+        if len(test) > 1:
+            assert result["schema"] == "paired_binary_cluster_result.v2"
+            assert (result["reasons"], result["test_reasons"]) == (interval, test)
+        else:
+            assert result["schema"] == "paired_binary_cluster_result.v1"
+            assert not result.keys() & {"reasons", "test_reasons"}

@@ -12,7 +12,8 @@ The conclusion is `reject` or `needs_human_review`. The synthesis cannot approve
 
 ## Procedure
 
-1. Write the shape-only declaration. Run `eosa statistics-select` on it.
+1. Write the shape-only declaration before the run, with no unavailable outcome. Run `eosa statistics-select` on it.
+   Do not change it after the run, also if some outcomes are unavailable. See [Counted outcomes](#counted-outcomes).
 2. Write the synthesis policy with the criteria: the harm margin and the limit on violations. Do this before results exist.
 3. Run each selected command (`statistics-paired`, `statistics-bounds`, `statistics-rare`) on the same input file. Keep each `--json` output in its own file.
    For the case-by-repeat rule of `judge_reliability`, run `eosa statistics-ledger --case-repeat scores.json --json` on the score table.
@@ -51,6 +52,11 @@ to discover command registrations beyond the v1 catalog.
 | `synthesis` | `--ledger`, optional `--policy` | `statistics_synthesis.v1` |
 | `multiverse-synthesis` | `--ledger` (one for each choice), `--policy` | `statistics_synthesis.v1` |
 | `case-repeat-reliability` | `--case-repeat` | `statistics_case_repeat_reliability.v1` |
+| `assemble-with-outcome-counts-or-all-reasons` (v2 catalog only) | `--declaration`, `--result` or `--checklist` | `statistics_ledger.v6`; `v7` for cost and time |
+| `synthesis-with-outcome-counts-or-all-reasons` (v2 catalog only) | `--ledger`, optional `--policy` | `statistics_synthesis.v4`; `v5` for cost and time |
+
+eosa writes the versions of the last two rows only if they have content: counted outcomes that a locked declaration does not have, or a result with two or more reasons.
+In all other cases the version stays the same as before, and the bytes too, with one exception: an `undetermined` goal now lists each code that applies. For example, a violation result for the baseline arm can have `LIMIT_CANNOT_BE_EXCEEDED` after `VIOLATION_ARM_NOT_CANDIDATE`. eosa 0.0.6 cannot read the new versions.
 
 ## Ledger
 
@@ -86,7 +92,33 @@ eosa refuses the results in these conditions:
 | `RESULT_SELECTION_MISMATCH` | `INPUT_BINDING_MISMATCH` | The results have different stage or split selections. |
 | `PAIRED_COUNTS_MISMATCH` | `INPUT_BINDING_MISMATCH` | The transitions of the paired result do not agree with its own counts, effect, or direction, or with the missingness bounds. This includes a bound that is not its numerator divided by the planned cases. It also includes a violation result for the planned cohort with counts that cannot occur with the paired result of the same input. With the missingness bounds in the ledger, only one count is possible for each number of unavailable outcomes. |
 | `COST_COVERAGE_MISMATCH` | `INPUT_BINDING_MISMATCH` | The coverage of a cost or time interval is not the coverage for its number of runs and the recorded `confidence`. |
-| `DECLARATION_COUNTS_MISMATCH` | `INPUT_BINDING_MISMATCH` | The planned cases, complete cases, or unavailable slots in a result differ from the declaration. For the case-by-repeat result: the cases differ from `planned_cases`, or the repeats differ from `runs`. For the known-label, stratum-rate, and rare-violation results: the unavailable counts cannot occur with the declared complete cases and unavailable slots. |
+| `DECLARATION_COUNTS_MISMATCH` | `INPUT_BINDING_MISMATCH` | The planned cases, complete cases, or unavailable slots in a result differ from the declaration. For the case-by-repeat result: the cases differ from `planned_cases`, or the repeats differ from `runs`. For the known-label, stratum-rate, and rare-violation results: the unavailable counts cannot occur with the declared complete cases and unavailable slots. If the declaration states no unavailable outcome, the counted outcomes replace the declared ones in this check. |
+| `RESULT_COUNTS_MISMATCH` | `INPUT_BINDING_MISMATCH` | The declaration states no unavailable outcome, and two results count different complete cases or unavailable slots. |
+| `RESULT_REASONS_MISMATCH` | `INPUT_BINDING_MISMATCH` | The list of reasons in a paired result does not start with its `reason`, or it is not in the fixed order. For a grouped result, this includes `test_reasons`, which has the same reasons and can end with `cluster_sign_flip_invariance_unasserted`. It also includes a list that does not agree with the counts of the result for `primary_unavailable`, `insufficient_cases`, or `no_between_cluster_resampling`. The result does not record its policy assumptions, so eosa cannot check the reasons that end with `_unasserted`. |
+
+### Counted outcomes
+
+The planned cases, strata, clusters, repeats, and runs are known before the run. They must match in each case.
+The number of unavailable outcomes is not known before the run. The declaration decides how eosa compares it:
+
+| Declaration | Comparison |
+| --- | --- |
+| `unavailable_slots` is 0 | eosa treats it as written before the run. The results, or the checklist table, can count unavailable outcomes. All checks and answers use the counted numbers. |
+| `unavailable_slots` is more than 0 | eosa treats it as written after the run. The numbers must match exactly. |
+
+eosa cannot know when a person wrote the declaration. In this document, a locked declaration is one that states no unavailable outcome.
+If the counted numbers are not the declared ones, the ledger has the member `outcome_counts`:
+
+| Field | Meaning |
+| --- | --- |
+| `declared` | `complete_cases` and `unavailable_slots` of the declaration. |
+| `counted` | The same numbers from the results, or `null`. It is `null` if there are unavailable outcomes, but no result counts the two arms of all planned cases. A violation result counts one arm, and a known-label result counts two strata. |
+| `refused_methods` | Each method that the declaration selects, but that the counted numbers do not permit, with its codes. For example, one complete pair is too few for `statistics-paired` (`INSUFFICIENT_PAIRS`). The synthesis reads this method as refused, and `refusal_details` explains it. The top-level `refused_methods` lists only the methods that the declaration itself does not permit. |
+
+The synthesis shows the same member, and each analysis choice of a multiverse has its own. The text views show the numbers side by side.
+With the same counted numbers, a locked declaration never gives a better answer than a declaration that states them: the conclusion and the evidence state are the same.
+A blank never makes a limit or a margin look met. But if it is in the place of a failure, `reject` can become `needs_human_review`, for example with `MISSINGNESS_CAN_FLIP`.
+If only one arm is counted and the blanks are in the other arm, no result shows them, so eosa cannot show them either.
 
 ## Synthesis input checks
 
@@ -99,7 +131,8 @@ Then eosa does these checks. A failed check is an `INPUT_BINDING_MISMATCH` error
 | `LEDGER_SELECTION_MISMATCH` | The selection is not the selection of the declaration. |
 | `LEDGER_ENTRIES_MISMATCH` | The entries do not agree with the selected rules or with their results. This includes a `randomness` value that is not the value of the rule. |
 | `LEDGER_ENTRY_DIGEST_MISMATCH` | An embedded result does not have its recorded digest. |
-| `RESULT_INPUT_IDENTITY_MISMATCH`, `DECLARATION_COUNTS_MISMATCH`, `PAIRED_COUNTS_MISMATCH`, `COST_COVERAGE_MISMATCH` | As for the ledger. |
+| `RESULT_INPUT_IDENTITY_MISMATCH`, `DECLARATION_COUNTS_MISMATCH`, `RESULT_COUNTS_MISMATCH`, `RESULT_REASONS_MISMATCH`, `PAIRED_COUNTS_MISMATCH`, `COST_COVERAGE_MISMATCH` | As for the ledger. |
+| `LEDGER_OUTCOME_COUNTS_MISMATCH` | `outcome_counts` is not what the declaration and the results give, or the ledger version does not agree with its content. |
 | `CASE_REPEAT_SOURCES_MISMATCH` | As for the ledger. This check gives `INVALID_INPUT`. |
 | `RUN_STATEMENT_DIGEST_MISMATCH`, `RUN_STATEMENT_DECLARATION_MISMATCH` | The recorded run statement was changed, or it names a different declaration. |
 
@@ -170,7 +203,8 @@ For `compare_versions` with margin `m`, eosa computes one decision interval from
 
 Both `statistics-paired` and `statistics-bounds` are needed methods.
 If an outcome is missing, the paired result is `not_measured`, and there is no finding.
-In that result, the reason `primary_unavailable` hides an assumption that the operator did not assert, so eosa cannot know that the premises of the decision interval hold.
+That result names each reason that blocks it: the missing outcome and each assumption that the operator did not assert. See [version 3 of the paired result](STATISTICS_COMMON_REASONS_V3.md). The goal then has `PRECONDITION_FAILED` and `METHOD_NOT_MEASURED`.
+A paired result of eosa 0.0.6 names only the first reason. The ledger cannot show the others. Run `statistics-paired` again on the same input and policy files to see them.
 A goal can have more than one code. Each code occurs one time only.
 
 Read `finding` and `codes` in the JSON to separate the results:
@@ -186,7 +220,7 @@ Read `finding` and `codes` in the JSON to separate the results:
 `INSUFFICIENT_INDEPENDENT_UNITS` says only that the evidence does not decide if the candidate is worse by more than `m`. The interval can still show a change in one direction. For example, if 7 of 7 cases change from pass to fail and `m = 0.1`, the interval is -100% to -6.8%.
 The clustered result records only the total change of all groups. A decision needs the change of each group, so a clustered design gets no finding.
 
-For `violation_rate` with limit `k`, the first row that applies decides:
+For `violation_rate` with limit `k`, the first row that applies decides the finding. An `undetermined` goal also has the codes `PRECONDITION_FAILED`, `LIMIT_CANNOT_BE_EXCEEDED`, and `MISSINGNESS_CAN_FLIP` of the later rows that apply. A result that counts one stratum is not compared with the limit, so it adds only `VIOLATION_ARM_NOT_CANDIDATE`. An `undetermined` goal never has the code of a failed criterion:
 
 | Condition | Goal finding | Code |
 | --- | --- | --- |
@@ -438,6 +472,9 @@ For a multiverse, the ledger, method rows, and refused methods are those of the 
 A report of `render-report` says in its conclusion section that no finding says that the candidate is better.
 Only the texts of `plan_deviations` in these rows are free text. The operator wrote them, and no rule reads them. An agent can write a narrative from the report. That narrative has no authority and cannot change the conclusion.
 The `result_reason` of a method row is `null`, a `reason` value from the result contract of that method, or `result_not_supplied`. The contract refuses all other values.
+If two or more reasons block a result, the row also has `result_reasons`, a list that starts with `result_reason`. The text views show all of them.
+`statistics-rare`, `statistics-judge`, and `statistics-cost` still record one `reason`. Their policy or design and their counts show the other reasons, so the synthesis lists them also for an older result.
+A known-label result without unavailable outcomes is `measured`, also if nobody asserted that its clusters are independent. It then has no reason, and its intervals are `null`.
 
 The report has these limits:
 

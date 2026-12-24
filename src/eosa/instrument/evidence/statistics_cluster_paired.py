@@ -22,6 +22,9 @@ from eosa.instrument.evidence.statistics_case_groups import CaseGroups
 
 POLICY_SCHEMA: Final = "paired_binary_cluster_policy.v1"
 RESULT_SCHEMA: Final = "paired_binary_cluster_result.v1"
+# Only a result with two or more reasons has these versions.
+REASONS_RESULT_SCHEMA: Final = "paired_binary_cluster_result.v2"
+REASONS_REPORT_SCHEMA: Final = "paired_binary_cluster_report.v2"
 METHOD: Final = "paired_cluster_ratio_percentile_sign_flip.v1"
 # A single observed cluster has no between-cluster variation to resample.
 _MIN_RESAMPLE_UNITS: Final = 2
@@ -117,20 +120,21 @@ def _sign_flip(cluster_sums: tuple[int, ...], policy: CommonPolicy) -> dict[str,
     }
 
 
-def _interval_reason(
+def _interval_reasons(
     complete: int, planned: int, clusters: int, assumptions: dict[str, bool]
-) -> str | None:
-    if complete != planned:
-        return "primary_unavailable"
-    if clusters < _MIN_RESAMPLE_UNITS:
-        return "no_between_cluster_resampling"
-    if not assumptions["independent_units"]:
-        return "independent_clusters_unasserted"
-    if not assumptions["fixed_sample"]:
-        return "fixed_sample_unasserted"
-    if not assumptions["pre_outcome_uniform_sampling"]:
-        return "pre_outcome_uniform_sampling_unasserted"
-    return None
+) -> list[str]:
+    """List every reason that blocks the interval. Each of them also blocks the test."""
+    blocked = (
+        ("primary_unavailable", complete != planned),
+        ("no_between_cluster_resampling", clusters < _MIN_RESAMPLE_UNITS),
+        ("independent_clusters_unasserted", not assumptions["independent_units"]),
+        ("fixed_sample_unasserted", not assumptions["fixed_sample"]),
+        (
+            "pre_outcome_uniform_sampling_unasserted",
+            not assumptions["pre_outcome_uniform_sampling"],
+        ),
+    )
+    return [reason for reason, applies in blocked if applies]
 
 
 def compute_cluster_paired(
@@ -156,10 +160,12 @@ def compute_cluster_paired(
     planned = len(data.cases)
     matrix = policy.resampling
     assumptions = dict(matrix.assumptions)
-    interval_reason = _interval_reason(complete, planned, policy.count, assumptions)
+    reasons = _interval_reasons(complete, planned, policy.count, assumptions)
+    test_reasons = list(reasons)
+    if not assumptions["sign_flip_invariance"]:
+        test_reasons.append("cluster_sign_flip_invariance_unasserted")
     interval = test = None
-    test_reason = interval_reason
-    if interval_reason is None:
+    if not reasons:
         low, high = cluster_ratio_percentiles(tuple(totals), matrix.bootstrap_indices, matrix.alpha)
         interval = {
             "nominal_level": 1 - matrix.alpha,
@@ -167,17 +173,15 @@ def compute_cluster_paired(
             "high": high,
             "replicates": len(matrix.bootstrap_indices),
         }
-        if assumptions["sign_flip_invariance"]:
+        if not test_reasons:
             test = _sign_flip(tuple(numerator for numerator, _ in totals), matrix)
-        else:
-            test_reason = "cluster_sign_flip_invariance_unasserted"
     sizes = [size for _, size in totals]
     effect = sum(numerator for numerator, _ in totals) / planned if complete == planned else None
-    return {
+    result: dict[str, object] = {
         "schema": RESULT_SCHEMA,
         "method": METHOD,
         "state": "not_measured" if interval is None else "measured",
-        "reason": interval_reason,
+        "reason": reasons[0] if reasons else None,
         "source": {"identity": groups.input_identity},
         "case_groups": {"content_digest": groups.content_digest},
         "policy": {"content_digest": policy.content_digest},
@@ -194,9 +198,14 @@ def compute_cluster_paired(
         "effect": effect,
         "interval": interval,
         "test": test,
-        "test_reason": test_reason,
+        "test_reason": test_reasons[0] if test_reasons else None,
         "limitations": list(LIMITATIONS),
         "human_review": "required",
         "merge_authorized": False,
         "execution_authorized": False,
     }
+    if len(test_reasons) > 1:
+        result |= {
+            "schema": REASONS_RESULT_SCHEMA, "reasons": reasons, "test_reasons": test_reasons
+        }
+    return result

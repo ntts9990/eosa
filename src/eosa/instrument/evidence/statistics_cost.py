@@ -407,6 +407,33 @@ def _arm_summary(
     }
 
 
+def descriptive_reasons(result: Mapping[str, object]) -> list[str]:
+    """List every reason that a recorded summary shows for a state that is not `measured`.
+
+    The summary names the first reason only, but its design and its counts show each one.
+    """
+    counts, design = (cast(Mapping[str, object], result[key]) for key in ("counts", "design"))
+    arms = cast(Mapping[str, Mapping[str, object]], result["arms"]).values()
+
+    def all_missing(arm: Mapping[str, object]) -> bool:
+        completion = cast(Mapping[str, Mapping[str, object]], arm["endpoints"])["completion"]
+        states = cast(Mapping[str, object], completion["counts"])
+        return states["missing"] == arm["planned_runs"]
+
+    blocked = (
+        (
+            "runs_not_measurement_grade",
+            counts["measurement_grade_runs"] != counts["planned_runs"],
+        ),
+        (
+            "inference_assumptions_unasserted",
+            design["dependence"] != "independent" or design["fixed_sample"] is not True,
+        ),
+        ("all_endpoint_outcomes_missing", all(all_missing(arm) for arm in arms)),
+    )
+    return [reason for reason, applies in blocked if applies]
+
+
 def summarize_cost_time(
     data: CostTimeInput,
     input_identity: str,
