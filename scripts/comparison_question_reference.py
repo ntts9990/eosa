@@ -457,8 +457,9 @@ def expected(given: dict[str, Any], tables: Tables) -> dict[str, Any]:
 ANY_NAME = "*"  # An additional stage has its own code, so the form does not look at it.
 TEXT, NUMBER, FLAG, MARK = (str,), (int, float), (bool,), (bool, type(None))
 ROW = {"baseline": TEXT, "candidate": TEXT, "cases": NUMBER}
-GROUP = {"count": NUMBER, "planned_cases": NUMBER, "outcomes": [ROW]}
-UNITS = {"planned_cases": NUMBER, "outcomes": [ROW], "groups": [GROUP]}
+SHOWN_ROW = ROW | {"without_run": [TEXT]}
+GROUP = {"count": NUMBER, "planned_cases": NUMBER, "outcomes": [SHOWN_ROW]}
+UNITS = {"planned_cases": NUMBER, "outcomes": [SHOWN_ROW], "groups": [GROUP]}
 STAGE = {"status": TEXT, **UNITS}
 SCREEN = {"passed": FLAG, "other_claims_passed": FLAG}
 FORM: dict[str, Any] = {
@@ -571,13 +572,15 @@ def _record_refusal(  # noqa: PLR0911
     given: dict[str, Any], tables: Tables
 ) -> str | None:
     stages = list(given["stages"].values() if "stages" in given else [given])
-    if given["grouped"] and any("groups" not in stage for stage in stages):
-        return "GROUP_REQUIRED"
     units = [unit for stage in stages for unit in stage.get("groups", [stage])]
+    found = {PROBLEMS[given["record_problem"]]} if "record_problem" in given else set[str]()
+    if given["grouped"] and any("groups" not in stage for stage in stages):
+        found.add("GROUP_REQUIRED")
     if any(sum(row["cases"] for row in u.get("outcomes", [])) > u["planned_cases"] for u in units):
-        return "CASE_NOT_PLANNED"
-    if "record_problem" in given:
-        return PROBLEMS[given["record_problem"]]
+        found.add("CASE_NOT_PLANNED")
+    for code in PROBLEM_ORDER:
+        if code in found:
+            return code
     if given.get("question") == "non_regression" and not _reachable(
         _planned_only(stages[-1], given, tables), given["improvement_threshold"]
     ):
@@ -593,6 +596,13 @@ def _planned_only(stage: dict[str, Any], given: dict[str, Any], tables: Tables) 
     return Evidence({"planned_cases": stage["planned_cases"]} | empty, given, tables)
 
 
+PROBLEM_ORDER = (
+    "GROUP_REQUIRED",
+    "CASE_IN_TWO_STAGES",
+    "CASE_NOT_PLANNED",
+    "SLOT_RECORDED_TWICE",
+    "ONE_RUN_FOR_TWO_ARMS",
+)
 FORM_PROBLEMS = ("slot_without_a_run", "case_name_two_times_in_one_stage")
 PROBLEMS = {
     "case_name_in_two_stages": "CASE_IN_TWO_STAGES",
@@ -628,7 +638,20 @@ def _has_form(given: dict[str, Any]) -> bool:
     if "stages" not in given:
         return goppi or _units_have_form(given, given["grouped"], evaluated=True)
     known = [name for name in STAGES if name in given["stages"]]
-    return not set(given) & set(UNITS) and all(_stage_has_form(name, given) for name in known)
+    if set(given) & set(UNITS) or not all(_stage_has_form(name, given) for name in known):
+        return False
+    return not goppi or all(_runs_have_form(given["stages"][name], given) for name in known)
+
+
+def _runs_have_form(stage: dict[str, Any], given: dict[str, Any]) -> bool:
+    """Say if goppi names the run of each slot that is not a blank."""
+    question = given.get("question", "non_regression")
+    return all(
+        slot_class(row[arm], arm, question) == "blank"
+        for unit in stage.get("groups", [stage])
+        for row in unit.get("outcomes", [])
+        for arm in row.get("without_run", [])
+    )
 
 
 def _stage_has_form(name: str, given: dict[str, Any]) -> bool:
@@ -654,7 +677,7 @@ def _units_have_form(shown: dict[str, Any], grouped: bool, evaluated: bool) -> b
         "planned_cases" in unit
         and _whole(unit["planned_cases"])
         and ("outcomes" in unit or not evaluated)
-        and all(set(row) == set(ROW) and _whole(row["cases"]) for row in unit.get("outcomes", []))
+        and all(set(ROW) <= set(row) and _whole(row["cases"]) for row in unit.get("outcomes", []))
         for unit in units
     )
 
@@ -1195,6 +1218,16 @@ def _stages_non_regression() -> Iterator[Named]:
             "Each stage has 15 groups of two equal cases. A stage that was not run has them too.",
             _groups_in_both(base, ran, outcomes=False),
         )
+    for source, reason in (("goppi", "infra"), ("goppi", "abstained"), ("external", "fail")):
+        rows = ("pass>pass*29", f"pass>{reason}")
+        given = not_worse(30, *rows)
+        if source == "goppi":
+            given = staged(base, f"30 {' '.join(rows)}", equal)
+        yield (
+            f"no-run-for-{reason}-{source}",
+            "The run of one candidate slot is null. This is no refusal.",
+            _without_run(given, reason),
+        )
     yield case(
         "held-in-not-run-held-out-closed",
         "A closed stage comes first.",
@@ -1437,6 +1470,15 @@ def _not_evaluated(given: dict[str, Any], stage: str, status: str) -> dict[str, 
     return record
 
 
+def _without_run(record: dict[str, Any], reason: str = "") -> dict[str, Any]:
+    """Say that no run is known for the candidate slots with this outcome."""
+    parts = record["stages"].values() if "stages" in record else [record]
+    for row in (row for part in parts for row in part.get("outcomes", [])):
+        if row["candidate"] == reason:
+            row["without_run"] = ["candidate"]
+    return record
+
+
 def _groups_in(given: dict[str, Any], stage: str) -> dict[str, Any]:
     """Give a record in which only one stage has groups."""
     record = staged(given, "30 pass>pass*30", "30 pass>pass*30")
@@ -1672,10 +1714,20 @@ def _refused(tables: Tables) -> list[dict[str, Any]]:
     for problem in (
         "case_that_is_not_planned",
         "two_records_for_one_slot",
-        "case_without_group_in_a_plan_with_groups",
         "one_run_for_two_arms",
     ):
         cases.append((f"record-{problem}", one | {"record_problem": problem}, ()))
+    problem = "case_without_group_in_a_plan_with_groups"
+    in_groups = grouped(one, (15, 2, "pass>pass*2"))
+    cases.append((f"record-{problem}", in_groups | {"record_problem": problem}, ()))
+    many = _without_run(staged(one, equal_30, "29 pass>pass*30"))
+    problem = "case_name_in_two_stages"
+    both = marked(many | {"record_problem": problem}, tables)
+    cases.append(("first-code-two-stages-before-too-many-outcomes", both, ()))
+    for reason in ("fail", "agent_timeout"):
+        given = staged(one, f"30 pass>pass*29 pass>{reason}", equal_30)
+        shown = marked(_without_run(given, reason), tables)
+        cases.append((f"form-no-run-for-{reason.replace('_', '-')}", shown, ()))
     for name, given in (
         ("changed-to-passed", staged(up, "30 fail>pass*12 pass>pass*18", equal_30, other=False)),
         ("changed-to-not-passed", staged(up, "30 fail>pass*12 pass>pass*18", "not_run")),
@@ -1721,6 +1773,43 @@ def _planning(tables: Tables) -> list[dict[str, Any]]:
             }
         )
     return rows
+
+
+def claim_refusal(given: dict[str, Any]) -> str | None:
+    """Give the code for the claims that a plan requires, at the lock."""
+    asked = given["question"] == "improvement"
+    screen = [name for name in given["held_in"] if name in CALCULATED_CLAIMS]
+    if screen and not asked:
+        return "SCREEN_CLAIM_NOT_ALLOWED"
+    fixed = {*CALCULATED_CLAIMS, "non_regression", "confirmation_readiness"}
+    rest = [name for name in given["held_in"] if name not in screen] + given["held_out"]
+    return "REQUIRED_CLAIM_NOT_ALLOWED" if fixed & set(rest) else None
+
+
+def _claims() -> Iterator[dict[str, Any]]:
+    names = (*CALCULATED_CLAIMS, "non_regression", "confirmation_readiness", "catastrophe_absence")
+    plans: list[tuple[str, dict[str, Any]]] = []
+    for question in RESULTS:
+        kind = question.replace("_", "-")
+        plans.append((f"{kind}-nothing", {"question": question, "held_in": [], "held_out": []}))
+        for name in names:
+            for stage in STAGES:
+                lists: dict[str, list[str]] = {"held_in": [], "held_out": []} | {stage: [name]}
+                label = f"{kind}-{name}-{stage}".replace("_", "-")
+                plans.append((label, {"question": question} | lists))
+    every = ["catastrophe_absence", "data_completeness", "target_improvement"]
+    better_plan = {"question": "improvement", "held_in": every}
+    safe, wrong = ["catastrophe_absence"], ["catastrophe_absence", "confirmation_readiness"]
+    plans += [
+        ("improvement-full-plan", better_plan | {"held_out": safe}),
+        ("improvement-one-wrong-claim", better_plan | {"held_out": wrong}),
+        (
+            "first-code-screen-before-required",
+            {"question": "non_regression", "held_in": every[1:], "held_out": wrong},
+        ),
+    ]
+    for name, given in plans:
+        yield {"name": name, "input": given, "code": claim_refusal(given)}
 
 
 def _conclusions() -> Iterator[dict[str, Any]]:
@@ -1892,6 +1981,7 @@ def document() -> dict[str, Any]:
         "harm_samples": harms,
         "planning": planning,
         "refused": refused,
+        "required_claims": list(_claims()),
         "conclusions": list(_conclusions()),
         "versions": list(_versions()),
     }
