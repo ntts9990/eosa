@@ -12,6 +12,7 @@ from typing import Any, cast, get_args
 
 import pytest
 from _repo_paths import repo_root
+from test_paired_decision import exact_upper
 
 from eosa.instrument.evidence import comparison_lock, document_versions
 from eosa.instrument.evidence import comparison_question as module
@@ -40,7 +41,6 @@ from eosa.instrument.evidence.comparison_question import (
 from eosa.instrument.evidence.document_versions import VersionRefusal, check_version
 from eosa.instrument.evidence.outcome_classes import OUTCOME_TABLE, slot_class
 from eosa.instrument.evidence.paired_case_decision import paired_case_table
-from eosa.instrument.service.rare_violation import exact_upper_limit
 
 ROOT = repo_root(Path(__file__).resolve())
 DOCUMENT = cast(
@@ -173,7 +173,7 @@ def locked_values(given: dict[str, Any], stages: Sequence[PlannedStage]) -> Lock
     values["screen_requires"] = (
         tuple(cast(list[Any], required)) if isinstance(required, list) else required
     )
-    return LockedValues(stages=tuple(stages), exact_upper=exact_upper_limit, **values)
+    return LockedValues(stages=tuple(stages), exact_upper=exact_upper, **values)
 
 
 def sample_stage(given: dict[str, Any], name: Stage | None) -> tuple[PlannedStage, StageRecord]:
@@ -1316,7 +1316,7 @@ def test_the_values_at_the_limits_are_accepted() -> None:
     lock("improvement", error_per_direction="0.000001", improvement_threshold="0.999999")
     lock("improvement", error_per_direction="0.05", improvement_threshold="0")
     assert ask(lock("harm", harm_margin="0"), DOWN).result == "worse"
-    assert lock("improvement", control_arm=True).control_arm is True
+    assert lock("improvement", control_arm=True).check_lock() == ()
     lock(one_means_of_the_input="pass", violation_value=0)
 
 
@@ -1519,6 +1519,27 @@ def test_a_run_can_be_the_same_in_different_cases_and_in_the_repeats_of_one_arm(
         slot(repeat=2, run="a"),
         slot("1-0", "candidate", repeat=1, run="a"),
     )
+
+
+def test_the_first_line_of_the_table_gives_the_code_at_the_lock() -> None:
+    """Each plan has also the error of the next one."""
+    few = [1] * 2
+    alone = replace(lock(sizes=few), grouped=True)
+    claim = replace(lock(sizes=few, screen_requires=TARGET), grouped=True)
+    one_stage = replace(claim, stages=(plan(few, "held_in"),))
+    for locked, code in (
+        (one_stage, "STAGES_REQUIRED"),
+        (claim, "SCREEN_CLAIM_NOT_ALLOWED"),
+        (alone, "GROUP_REQUIRED"),
+        (lock(sizes=few), "DECLINE_NOT_REACHABLE"),
+        (
+            lock("improvement", error_per_direction="0", improvement_threshold="1"),
+            "ERROR_INVALID",
+        ),
+    ):
+        with pytest.raises(ComparisonRefusal) as refusal:
+            locked.check_lock()
+        assert refusal.value.code == code
 
 
 def test_a_case_without_a_group_is_refused_at_the_lock_and_in_the_record() -> None:
