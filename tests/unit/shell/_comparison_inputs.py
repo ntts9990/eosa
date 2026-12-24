@@ -17,6 +17,7 @@ from eosa.cli import (
     statistics_paired,
     statistics_rare,
 )
+from eosa.instrument.evidence.common_paired import EXACT_MAX_CASES
 from eosa.instrument.evidence.paired_input import (
     ENDPOINT_REASONS_V2,
     INPUT_SCHEMA_V2,
@@ -142,6 +143,8 @@ def resampling_policy(
         ]
     return write(folder / "policy.json", result(
         "paired", "--input", source, "--make-policy", "--seed-hex", SEED, "--replicates", 64,
+        *([] if len(json.loads(source.read_text(encoding="utf-8"))["cases"]) <= EXACT_MAX_CASES
+          or groups is not None else ["--sign-iterations", 64]),
         *flags, "--fixed-sample", "--pre-outcome-uniform-sampling", *named,
     ))
 

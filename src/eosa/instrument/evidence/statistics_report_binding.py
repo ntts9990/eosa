@@ -18,6 +18,7 @@ from eosa.instrument.evidence.statistics_synthesis import (
     OUTCOME_COUNTS,
     OUTCOME_LEDGER_SCHEMAS,
     PAIRED_RULE,
+    STATED_LEDGER_SCHEMA,
     StatisticsLedgerError,
     ledger_profile,
     outcomes_possible,
@@ -106,7 +107,8 @@ def primary_index(synthesis: Document, ledgers: Sequence[Artifact]) -> int:
         item.document["schema"] == BLANKS_LEDGER_SCHEMA for item in ledgers
     )
     expected_schema = synthesis_schema(
-        ledger_profile(selected.document), extended=extended, blanks=blanks
+        ledger_profile(selected.document), extended=extended, blanks=blanks,
+        stated=selected.document["schema"] == STATED_LEDGER_SCHEMA,
     )
     require(
         primary["identity"] == selected.identity

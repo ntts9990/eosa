@@ -20,6 +20,20 @@ from eosa.instrument.evidence.common_paired import (
     REASONS_REPORT_SCHEMA,
     monte_carlo_resolution,
 )
+from eosa.instrument.evidence.comparison_lock import refuse
+from eosa.instrument.evidence.document_versions import (
+    PAIRED_INPUT_V1,
+    PAIRED_INPUT_V2,
+    check_version,
+)
+from eosa.instrument.evidence.harm_margin import (
+    POLICY_SCHEMA_V4,
+    ComparisonRule,
+    Evidence,
+    compare,
+    join_findings,
+    parse_comparison,
+)
 from eosa.instrument.evidence.multiplicity import holm_adjust
 from eosa.instrument.evidence.paired_decision import (
     DECISION_ERROR,
@@ -35,6 +49,8 @@ from eosa.instrument.evidence.paired_outcomes import (
     PAIRED_INPUT,
     PAIRED_REPORT,
     OutcomesError,
+    known_result_facts,
+    result_units,
 )
 from eosa.instrument.evidence.stated_results import (
     StatedResults,
@@ -105,6 +121,8 @@ COST_SYNTHESIS_SCHEMA: Final = "statistics_synthesis.v3"
 OUTCOME_SYNTHESIS_SCHEMA: Final = "statistics_synthesis.v4"
 OUTCOME_COST_SYNTHESIS_SCHEMA: Final = "statistics_synthesis.v5"
 BLANKS_SYNTHESIS_SCHEMA: Final = "statistics_synthesis.v6"
+# Only a synthesis of a ledger of version 9 has it.
+STATED_SYNTHESIS_SCHEMA: Final = "statistics_synthesis.v7"
 OUTCOME_COUNTS: Final = "outcome_counts"
 POLICY_SCHEMA: Final = "statistics_synthesis_policy.v1"
 COST_POLICY_SCHEMA: Final = "statistics_synthesis_policy.v2"
@@ -182,17 +200,23 @@ PRECONDITION_REASONS: Final = frozenset(
     }
 )
 # The one place that maps a goal finding to the conclusion `reject`: a finding on the failed
-# side of a registered criterion, with the codes that state it. All other findings leave
+# side of a registered criterion, with the codes that state it. REJECTING_CODES are the codes that
+# reject without such a finding. All other findings leave
 # the decision to a person. "Harm" is the word for the comparison of the two versions only.
 # A limit compares one count or interval with a number that was registered before the test.
 FAILED_FINDINGS: Final = {
     "harm_established": ("HARM_PAIRED_DIFFERENCE_BELOW_MARGIN",),
+    "harm_with_blanks": ("HARM_WITH_BLANKS_BELOW_MARGIN",),
     "limit_exceeded": (
         "VIOLATIONS_ABOVE_LIMIT", "VIOLATIONS_AND_BLANKS_ABOVE_LIMIT", "COST_TIME_ABOVE_LIMIT",
     ),
 }
 MET_FINDINGS: Final = frozenset({"no_harm_found", "limit_not_exceeded"})
-REJECT_REASONS: Final = tuple(code for codes in FAILED_FINDINGS.values() for code in codes)
+# The policy refuses a missing outcome. Nobody knows if there is harm, and the change is refused.
+REJECTING_CODES: Final = ("MISSING_OUTCOME_REFUSED",)
+REJECT_REASONS: Final = (
+    *(code for codes in FAILED_FINDINGS.values() for code in codes), *REJECTING_CODES,
+)
 REVIEW_REASONS: Final = (
     "NO_METHOD_SELECTED",
     "PRECONDITION_FAILED",
@@ -204,6 +228,8 @@ REVIEW_REASONS: Final = (
     "INTERVAL_LEVEL_BELOW_DECISION_LEVEL",
     "INTERVAL_CROSSES_MARGIN",
     "INTERVAL_CROSSES_LIMIT",
+    "STOPPED_BASELINE_CAN_HIDE_HARM",
+    "MARGIN_NOT_MET",
     "LIMIT_CANNOT_BE_EXCEEDED",
     "MISSINGNESS_CAN_FLIP",
     "BLANKS_WOULD_EXCEED_LIMIT",
@@ -224,6 +250,8 @@ LEDGER_LIMITATIONS: Final = (
     "ledger_not_authenticated",
     "no_approval_authority",
 )
+# For a test that ran outside goppi. The report of such a test describes the difference.
+EXTERNAL_LIMITATION: Final = "external_test_not_a_comparison_result"
 SYNTHESIS_LIMITATIONS: Final = (
     "deterministic_rules_only",
     "criteria_registration_time_not_verified",
@@ -271,18 +299,28 @@ class SynthesisPolicy:
     states_blanks: bool = False
     # One of BLANK_RULES. None if the policy has no limit, or is of an earlier version.
     blanks: str | None = None
+    schema: str = POLICY_SCHEMA
+    # Only version 4 has it. It says what 1 means, also if the policy has no harm margin.
+    comparison: ComparisonRule | None = None
+
+    @property
+    def registered_margin(self) -> object:
+        """Return the harm margin: text in version 4, and a number in the versions before."""
+        return self.harm_margin if self.comparison is None else self.comparison.harm_margin
 
 
 def parse_policy(document: Mapping[str, object], file_sha256: str) -> SynthesisPolicy:
     """Read the schema-checked criteria; a null block registers no criterion."""
     if document.get("schema") == COST_POLICY_SCHEMA:
         return _parse_cost_policy(document, file_sha256)
-    if document.get("schema") not in (POLICY_SCHEMA, BLANKS_POLICY_SCHEMA):
+    schema = cast(str, document.get("schema"))
+    if schema not in (POLICY_SCHEMA, BLANKS_POLICY_SCHEMA, POLICY_SCHEMA_V4):
         raise StatisticsLedgerError("INVALID_SYNTHESIS_POLICY")
-    states_blanks = document["schema"] == BLANKS_POLICY_SCHEMA
-    compare = document.get("compare_versions")
+    states_blanks = schema != POLICY_SCHEMA
+    # The comparison of version 4 is text, and `parse_comparison` reads it.
+    criterion = None if schema == POLICY_SCHEMA_V4 else document.get("compare_versions")
     rate = document.get("violation_rate")
-    margin = None if compare is None else _number(_mapping(compare)["harm_margin"])
+    margin = None if criterion is None else _number(_mapping(criterion)["harm_margin"])
     limit = None if rate is None else _int(_mapping(rate)["max_violations"])
     if (margin is not None and not 0 <= margin < 1) or (limit is not None and limit < 0):
         raise StatisticsLedgerError("INVALID_SYNTHESIS_POLICY")
@@ -317,14 +355,24 @@ def parse_policy(document: Mapping[str, object], file_sha256: str) -> SynthesisP
             raise StatisticsLedgerError("INVALID_SYNTHESIS_POLICY")
     return SynthesisPolicy(
         file_sha256, margin, limit, primary, choices, multiverse is not None, members,
-        states_blanks=states_blanks, blanks=blanks,
+        states_blanks=states_blanks, blanks=blanks, schema=schema,
     )
+
+
+def parse_policy_v4(
+    document: Mapping[str, object], file_sha256: str, exact_upper: ExactUpper
+) -> SynthesisPolicy:
+    """Read the comparison with its own refusals first, and then the other criteria."""
+    comparison = parse_comparison(document, exact_upper)
+    return replace(parse_policy(document, file_sha256), comparison=comparison)
 
 
 def blanks_choice_missing(document: Mapping[str, object]) -> bool:
     """Tell if a policy has a limit, but does not say with a known value how blanks count."""
     rate = document.get("violation_rate")
-    if document.get("schema") != BLANKS_POLICY_SCHEMA or not isinstance(rate, dict):
+    if document.get("schema") not in (BLANKS_POLICY_SCHEMA, POLICY_SCHEMA_V4) or not (
+        isinstance(rate, dict)
+    ):
         return False
     value = cast(Mapping[str, object], rate).get("blanks")
     return type(value) is not str or value not in BLANK_RULES
@@ -351,7 +399,7 @@ def _parse_cost_policy(document: Mapping[str, object], file_sha256: str) -> Synt
     if arm not in ARMS or endpoint not in ENDPOINTS or (elapsed is None and touches is None):
         raise StatisticsLedgerError("INVALID_SYNTHESIS_POLICY")
     cost = CostCriterion(arm, endpoint, clock, elapsed, touches)
-    return SynthesisPolicy(file_sha256, None, None, cost_time=cost)
+    return SynthesisPolicy(file_sha256, None, None, cost_time=cost, schema=COST_POLICY_SCHEMA)
 
 
 def _policy_mapping(value: object) -> Mapping[str, object]:
@@ -1555,6 +1603,48 @@ def compare_versions_finding(
     )
 
 
+_NOT_INDEPENDENT: Final = frozenset(
+    {"independent_units_unasserted", "independent_clusters_unasserted"}
+)
+
+
+def _stated_comparison(
+    policy: SynthesisPolicy | None, methods: Mapping[str, MethodView], exact_upper: ExactUpper
+) -> tuple[str, list[str], dict[str, object] | None]:
+    """Answer the harm margin of version 4 from the outcomes of the comparison result.
+
+    The interval and the test of the result describe the difference. They decide nothing here,
+    so their other assumptions do not matter.
+    """
+    rule = None if policy is None else policy.comparison
+    if rule is None or rule.harm_margin is None:
+        return "no_criterion", ["NO_CRITERION_REGISTERED"], None
+    recorded = [
+        view for name in (PAIRED_RULE, CLUSTER_RULE)
+        if (view := methods.get(name)) is not None and view.result is not None
+    ]
+    if not recorded:
+        refused = all(
+            methods[name].ledger_state == "refused"
+            for name in (PAIRED_RULE, CLUSTER_RULE) if name in methods
+        )
+        return "undetermined", ["PRECONDITION_FAILED" if refused else "METHOD_NOT_MEASURED"], None
+    report = cast(Mapping[str, object], recorded[0].result)
+    units = result_units(report)
+    if units is None:
+        raise StatisticsLedgerError("INVALID_LEDGER")
+    result = _mapping(report["result"])
+    evidence = Evidence(
+        units,
+        grouped=report["schema"] == GROUPED_REPORT,
+        independent=_NOT_INDEPENDENT.isdisjoint(cast(list[str], result["reasons"])),
+        facts=known_result_facts(report),
+        other_repeats=_int(_mapping(result["counts"])["additional_repeat_slots_excluded"]),
+    )
+    finding, shown = compare(rule, evidence, exact_upper)
+    return finding.finding, [] if finding.code is None else [finding.code], shown
+
+
 def _limit_numbers(rate: MethodView) -> tuple[int, int]:
     """Count the observed failures of the counted arm, without and with its blanks."""
     values = cast(Mapping[str, object], rate.values)
@@ -1751,25 +1841,33 @@ def _goal_finding(
     policy: SynthesisPolicy | None,
     methods: Mapping[str, MethodView],
     exact_upper: ExactUpper,
+    *,
+    stated: bool,
 ) -> dict[str, object]:
-    """Return one goal row. A binary goal also gives the interval that decided it."""
+    """Return one goal row. A binary goal also gives the numbers that decided it.
+
+    `stated` is true for a ledger from version 2 of the paired input.
+    """
     name, state = cast(str, goal["goal"]), goal["state"]
     if COST_RULE in methods:
         cost = None if policy is None else policy.cost_time
         criterion, finding, codes = _cost_finding(state, methods[COST_RULE], cost)
         return {"goal": name, "criterion": criterion, "finding": finding, "codes": codes}
     margin = None if policy is None else policy.harm_margin
+    registered = None if policy is None else policy.registered_margin
     limit = None if policy is None else policy.max_violations
     interval: dict[str, object] | None = None
     counts: dict[str, object] | None = None
     criterion = None
-    if name == "compare_versions" and margin is not None:
+    if name == "compare_versions" and registered is not None:
         criterion = "harm_margin"
     elif name == "violation_rate" and limit is not None:
         criterion = "max_violations"
     grouped = methods.get(CLUSTER_RULE)
     if state == "no_method_selected":
         finding, codes = "no_method_selected", ["NO_METHOD_SELECTED"]
+    elif name == "compare_versions" and stated:
+        finding, codes, interval = _stated_comparison(policy, methods, exact_upper)
     elif name == "compare_versions":
         if margin is not None and grouped is not None and grouped.ledger_state != "refused":
             # A decision needs the net change of each group. The grouped result records only
@@ -1788,7 +1886,7 @@ def _goal_finding(
         finding, codes = "no_criterion", ["NO_CRITERION_REGISTERED"]
     return {
         "goal": name, "criterion": criterion, "finding": finding, "codes": codes,
-        "decision_interval": interval, "limit_counts": counts,
+        "comparison" if stated else "decision_interval": interval, "limit_counts": counts,
     }
 
 
@@ -1895,16 +1993,31 @@ def _choice_view(
         )
     refused = _refused_methods(selection)
     for item in refused:
-        methods[cast(str, item["rule"])] = MethodView("refused", None, None, None)
+        # A ledger can have the result of a method that the table refuses: see `_entry_rules`.
+        methods.setdefault(cast(str, item["rule"]), MethodView("refused", None, None, None))
+    stated = ledger["schema"] == STATED_LEDGER_SCHEMA
     goal_reports = [
-        _goal_finding(_mapping(goal), policy, methods, exact_upper)
+        _goal_finding(_mapping(goal), policy, methods, exact_upper, stated=stated)
         for goal in _sequence(selection["goals"])
     ]
     return ChoiceView(goal_reports, method_reports, refused)
 
 
-def _combined_goals(views: Sequence[ChoiceView], primary: int) -> list[dict[str, object]]:
-    """Keep a goal finding only when every choice gives the same finding."""
+def _rejects(goal: Mapping[str, object]) -> bool:
+    """Tell if one goal row gives the conclusion `reject`."""
+    return goal["finding"] in FAILED_FINDINGS or not set(REJECTING_CODES).isdisjoint(
+        cast(list[str], goal["codes"])
+    )
+
+
+def _combined_goals(
+    views: Sequence[ChoiceView], primary: int, *, join_conclusions: bool = False
+) -> list[dict[str, object]]:
+    """Keep a goal finding only when every choice gives the same finding.
+
+    Version 4 of the policy joins the conclusions of a comparison, and not the names of its
+    findings. So a blank in one choice never removes a rejection that each choice gives.
+    """
     combined: list[dict[str, object]] = []
     for index, goal in enumerate(views[primary].goals):
         per_choice = [view.goals[index] for view in views]
@@ -1912,7 +2025,11 @@ def _combined_goals(views: Sequence[ChoiceView], primary: int) -> list[dict[str,
         for item in per_choice:
             codes.extend(code for code in cast(list[str], item["codes"]) if code not in codes)
         finding = goal["finding"]
-        if len({item["finding"] for item in per_choice}) > 1:
+        rejected = {_rejects(item) for item in per_choice}
+        joined = join_conclusions and goal["goal"] == "compare_versions"
+        if joined and rejected == {True}:
+            finding = join_findings([cast(str, item["finding"]) for item in per_choice])
+        elif len({item["finding"] for item in per_choice}) > 1 or (joined and len(rejected) > 1):
             finding = "undetermined"
             codes = [code for code in codes if code not in REJECT_REASONS]
             codes.append("MULTIVERSE_UNSTABLE")
@@ -1999,7 +2116,7 @@ def conclude(
     def codes(rows: Sequence[Mapping[str, object]]) -> set[str]:
         return {code for row in rows for code in cast(list[str], row["codes"])}
 
-    failed = codes([goal for goal in goals if goal["finding"] in FAILED_FINDINGS])
+    failed = codes([goal for goal in goals if _rejects(goal)])
     if failed:
         return "reject", [code for code in REJECT_REASONS if code in failed], "criteria_not_met"
     registered = [goal for goal in goals if goal["criterion"] is not None]
@@ -2026,9 +2143,13 @@ def _policy_report(policy: SynthesisPolicy | None) -> dict[str, object] | None:
             "max_median_elapsed_ms": cost.max_median_elapsed_ms,
             "max_human_touches": cost.max_human_touches,
         }}
+    rule = policy.comparison
     return {
         "file_sha256": policy.file_sha256,
-        "harm_margin": policy.harm_margin,
+        **({} if rule is None else {
+            "one_means": rule.one_means, "missing_outcomes": rule.missing_outcomes,
+        }),
+        "harm_margin": policy.registered_margin,
         "max_violations": policy.max_violations,
         **({"blanks": policy.blanks} if policy.states_blanks else {}),
         "multiverse": {"primary": policy.primary, "choices": list(policy.choices)}
@@ -2078,13 +2199,48 @@ def _outcome_member(ledger: Mapping[str, object]) -> dict[str, object]:
     return {OUTCOME_COUNTS: ledger[OUTCOME_COUNTS]} if OUTCOME_COUNTS in ledger else {}
 
 
-def synthesis_schema(profile: str, *, extended: bool, blanks: bool = False) -> str:
+def _check_versions(
+    ledgers: Sequence[tuple[Mapping[str, object], str]], policy: SynthesisPolicy | None
+) -> bool:
+    """Tell if the ledgers are from version 2 of the paired input. A policy reads one version."""
+    stated = [ledger["schema"] == STATED_LEDGER_SCHEMA for ledger, _ in ledgers]
+    if policy is not None and (any(stated) or policy.comparison is not None):
+        for from_version_2 in stated:
+            check_version(
+                policy.schema, action="calculate", stated_for_the_gate=True,
+                input_of_the_ledger=PAIRED_INPUT_V2 if from_version_2 else PAIRED_INPUT_V1,
+            )
+    if len(set(stated)) > 1:
+        raise StatisticsLedgerError("MULTIVERSE_CHOICES_MISMATCH", binding=True)
+    rule = None if policy is None else policy.comparison
+    if rule is not None and any(
+        _mapping(ledger[PAIRED_INPUT])["one_means"] != rule.one_means for ledger, _ in ledgers
+    ):
+        refuse(
+            "OUTCOME_MEANING_MISMATCH", "the policy and the input have different `one_means`"
+        )
+    return stated[0]
+
+
+def _limitations(ledgers: Sequence[tuple[Mapping[str, object], str]]) -> list[str]:
+    external = any(
+        _mapping(ledger.get(PAIRED_INPUT, {})).get("source") == "external" for ledger, _ in ledgers
+    )
+    return [*SYNTHESIS_LIMITATIONS, *([EXTERNAL_LIMITATION] if external else [])]
+
+
+def synthesis_schema(
+    profile: str, *, extended: bool, blanks: bool = False, stated: bool = False
+) -> str:
     """Name the synthesis version of a ledger profile.
 
     The extended version shows the counted outcomes of a locked declaration, or every
     reason of a result that has two or more. The version for blanks has these too. It is
     for a policy that states how blanks count, or a result that counts them separately.
+    `stated` is for ledgers from version 2 of the paired input. Their version has all of these.
     """
+    if stated:
+        return STATED_SYNTHESIS_SCHEMA
     if blanks:
         return BLANKS_SYNTHESIS_SCHEMA
     if profile == COST_LEDGER_SCHEMA:
@@ -2107,6 +2263,7 @@ def synthesize_choices(
     """
     choices = (PRIMARY_CHOICE,) if policy is None else policy.choices
     primary_choice = PRIMARY_CHOICE if policy is None else policy.primary
+    stated = _check_versions(ledgers, policy)
     _check_choices(ledgers, len(choices))
     ledger_schema = ledger_profile(ledgers[0][0])
     cost_ledger = ledger_schema == COST_LEDGER_SCHEMA
@@ -2117,11 +2274,13 @@ def synthesize_choices(
     views = [_choice_view(ledger, policy, exact_upper) for ledger, _ in ledgers]
     primary = choices.index(primary_choice)
     primary_ledger, primary_identity = ledgers[primary]
-    goal_reports = _combined_goals(views, primary) if len(views) > 1 else views[primary].goals
+    goal_reports = views[primary].goals if len(views) == 1 else _combined_goals(
+        views, primary, join_conclusions=policy is not None and policy.comparison is not None
+    )
     conclusion, reasons, evidence_state = conclude(
         goal_reports,
         criterion_without_goal=policy is not None and has_criterion_without_goal(
-            policy.harm_margin, policy.max_violations, goal_reports
+            policy.registered_margin, policy.max_violations, goal_reports
         ),
     )
     multiverse = None
@@ -2148,7 +2307,7 @@ def synthesize_choices(
         "result_reasons" in method for view in views for method in view.methods
     )
     return {
-        "schema": synthesis_schema(ledger_schema, extended=extended, blanks=(
+        "schema": synthesis_schema(ledger_schema, extended=extended, stated=stated, blanks=(
             policy is not None and policy.states_blanks
             or any(ledger["schema"] == BLANKS_LEDGER_SCHEMA for ledger, _ in ledgers)
         )),
@@ -2169,8 +2328,9 @@ def synthesize_choices(
         "human_review": "required",
         "merge_authorized": False,
         "execution_authorized": False,
-        "limitations": list(SYNTHESIS_LIMITATIONS),
+        "limitations": _limitations(ledgers),
         **_outcome_member(primary_ledger),
+        **({PAIRED_INPUT: primary_ledger[PAIRED_INPUT]} if stated else {}),
     }
 
 

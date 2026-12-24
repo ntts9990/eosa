@@ -59,6 +59,7 @@ from eosa.instrument.evidence.statistics_synthesis import (
     OUTCOME_COUNTS,
     PAIRED_RULE,
     RARE_RULE,
+    REJECTING_CODES,
     STATED_LEDGER_SCHEMA,
     has_criterion_without_goal,
     result_reasons,
@@ -67,6 +68,10 @@ from eosa.instrument.evidence.statistics_synthesis import (
 REASON_TEXT: Final = {
     "HARM_PAIRED_DIFFERENCE_BELOW_MARGIN": (
         "The paired decision interval falls below the allowed difference."
+    ),
+    "HARM_WITH_BLANKS_BELOW_MARGIN": "With the blanks counted, the margin is exceeded.",
+    "MISSING_OUTCOME_REFUSED": (
+        "The policy refuses a missing outcome, and at least one outcome is missing."
     ),
     "VIOLATIONS_ABOVE_LIMIT": (
         "The observed violations of the candidate are above the limit that was registered."
@@ -100,6 +105,14 @@ REASON_TEXT: Final = {
         "or 0.975 if the policy has two limits."
     ),
     "INTERVAL_CROSSES_MARGIN": "The decision interval does not resolve the harm threshold.",
+    "STOPPED_BASELINE_CAN_HIDE_HARM": (
+        "The margin is exceeded only if the cases on which the old version stopped count as "
+        "passed for it. So the stops can hide harm."
+    ),
+    "MARGIN_NOT_MET": (
+        "The outcomes do not show that the candidate is worse by more than the registered "
+        "margin, and they do not show that it is not."
+    ),
     "INTERVAL_CROSSES_LIMIT": (
         "The interval of a cost or time median contains the registered limit."
     ),
@@ -132,6 +145,7 @@ CHOICES_REASON_TEXT: Final = REASON_TEXT | {
 }
 FINDING_TEXT: Final = {
     "harm_established": "harm found under the registered criterion",
+    "harm_with_blanks": "the margin is exceeded with the blanks counted",
     "no_harm_found": "no harm found under the registered criterion",
     "limit_exceeded": "above the limit",
     "limit_not_exceeded": "not above the limit",
@@ -501,6 +515,8 @@ def _planned(report: Mapping[str, object], goal: Mapping[str, object]) -> str:
     unit = "case"
     if goal.get("limit_counts") is not None:
         count = _object(goal["limit_counts"])["planned_opportunities"]
+    elif goal.get("comparison") is not None:
+        count = _object(goal["comparison"])["planned_cases"]
     elif goal.get("decision_interval") is not None:
         # Each planned case is one independent unit of the paired decision.
         count = _object(goal["decision_interval"])["independent_units"]
@@ -518,11 +534,15 @@ def _planned(report: Mapping[str, object], goal: Mapping[str, object]) -> str:
     return f", {count} planned {unit}{'' if count == 1 else 's'}{choice}"
 
 
-def _with_blanks(goal: Mapping[str, object]) -> str:
-    """Tell if only the count with the blanks is above the limit."""
+def _failed(goal: Mapping[str, object]) -> str | None:
+    """Name the failed criterion of a goal, or give None if the goal does not reject."""
     codes = cast(Sequence[str], goal["codes"])
+    if goal["finding"] not in FAILED_FINDINGS:
+        refused = not set(REJECTING_CODES).isdisjoint(codes)
+        return f"{goal['goal']} (a missing outcome is refused)" if refused else None
     alone = "VIOLATIONS_AND_BLANKS_ABOVE_LIMIT" in codes and "VIOLATIONS_ABOVE_LIMIT" not in codes
-    return " with the blanks counted as failures" if alone else ""
+    blanks = " with the blanks counted as failures" if alone else ""
+    return f"{goal['goal']} ({FINDING_TEXT[cast(str, goal['finding'])]}{blanks})"
 
 
 def conclusion_statement(report: Mapping[str, object]) -> str:
@@ -533,11 +553,7 @@ def conclusion_statement(report: Mapping[str, object]) -> str:
     """
     state = cast(str, report["evidence_state"])
     goals = _rows(report["goals"])
-    failed = ", ".join(
-        f"{goal['goal']} ({FINDING_TEXT[cast(str, goal['finding'])]}{_with_blanks(goal)})"
-        for goal in goals
-        if goal["finding"] in FAILED_FINDINGS
-    )
+    failed = ", ".join(words for goal in goals if (words := _failed(goal)) is not None)
     named = f" Failed: {failed}." if failed else ""
     if state == "criteria_met":
         met = ", ".join(

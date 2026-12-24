@@ -1,0 +1,262 @@
+"""Version 4 of the policy: the outcomes of the ledger answer the harm margin."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, cast
+
+import pytest
+from _comparison_inputs import (
+    Document,
+    make_ledger,
+    paired_input,
+    refusal,
+    result,
+    write,
+)
+from _statistics_snapshot import record
+
+from eosa.cli import statistics_input
+from eosa.instrument.evidence import harm_margin
+
+SAMPLES = Path(__file__).parents[3] / "fixtures/conformance/comparison-question-v1/samples.json"
+DOCUMENT = cast(dict[str, list[dict[str, Any]]], json.loads(SAMPLES.read_text(encoding="utf-8")))
+HARMS, POLICIES = DOCUMENT["harm_samples"], DOCUMENT["policies"]
+
+
+@pytest.fixture(autouse=True)
+def version_2(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(statistics_input, "READS_VERSION_2", True)
+
+
+def _policy(margin: str | None = "0.1", missing: str = "count_against_candidate",
+            **more: Any) -> Document:
+    return {
+        "schema": "statistics_synthesis_policy.v4", "one_means": "pass",
+        "compare_versions": None if margin is None else {
+            "harm_margin": margin, "missing_outcomes": missing,
+        },
+        "violation_rate": None,
+    } | more
+
+
+def _synthesis(folder: Path, policy: Document, *ledgers: Path) -> Document:
+    named = [item for ledger in ledgers for item in ("--ledger", ledger)]
+    return result("ledger", *named, "--policy", write(folder / "criteria.json", policy))
+
+
+def _refused(folder: Path, policy: Document, ledger: Path) -> Document:
+    path = write(folder / "criteria.json", policy)
+    return refusal("ledger", "--ledger", ledger, "--policy", path)
+
+
+def _choices(tmp_path: Path, *tests: list[tuple[str, str]]) -> list[Path]:
+    ledgers: list[Path] = []
+    for index, pairs in enumerate(tests):
+        folder = tmp_path / f"choice-{index}"
+        folder.mkdir()
+        ledgers.append(make_ledger(folder, paired_input(pairs)))
+    return ledgers
+
+
+def _goal(synthesis: Document, name: str = "compare_versions") -> Document:
+    return next(goal for goal in synthesis["goals"] if goal["goal"] == name)
+
+
+def _pairs(rows: list[dict[str, Any]]) -> list[tuple[str, str]]:
+    return [
+        (row["baseline"], row["candidate"]) for row in rows for _ in range(row["cases"])
+    ]
+
+
+def _test_of(given: dict[str, Any]) -> tuple[list[tuple[str, str]], list[int] | None]:
+    if not given["grouped"]:
+        return _pairs(given["outcomes"]), None
+    groups = [group for group in given["groups"] for _ in range(group["count"])]
+    return (
+        [pair for group in groups for pair in _pairs(group["outcomes"])],
+        [group["planned_cases"] for group in groups],
+    )
+
+
+@pytest.mark.parametrize("sample", HARMS, ids=[sample["name"] for sample in HARMS])
+def test_the_command_gives_the_answer_of_the_contract(
+    tmp_path: Path, sample: dict[str, Any]
+) -> None:
+    given, expected = sample["input"], sample["expected"]
+    pairs, sizes = _test_of(given)
+    document = paired_input(pairs, mixed_order_kept=given["mixed_order_kept"])
+    ledger = make_ledger(
+        tmp_path, document, sizes, independent=given["independence_declared"] is True
+    )
+    synthesis = _synthesis(
+        tmp_path, _policy(given["harm_margin"], given["missing_outcomes"]), ledger
+    )
+    assert synthesis["schema"] == "statistics_synthesis.v7"
+    goal = _goal(synthesis)
+    assert goal["finding"] == expected["finding"]
+    assert goal["codes"] == ([] if expected["code"] is None else [expected["code"]])
+    assert synthesis["conclusion"] == expected["conclusion"]
+    shown = goal["comparison"]
+    assert {name: shown[name] for name in ("result", "reason", "units", "readings")} == {
+        name: expected[name] for name in ("result", "reason", "units", "readings")
+    }
+    assert shown["notices"] == expected["notices"]
+    assert shown["calculation"] == expected["rule"]
+    for arm, slots in shown["slots"].items():
+        blanks = {row["reason"]: row["count"] for row in slots["blanks"]}
+        assert blanks == expected["slots"][arm]["blanks"]
+        assert slots["agent_timeout"] == expected["slots"][arm]["agent_timeout"]
+
+
+@pytest.mark.parametrize("sample", POLICIES, ids=[sample["name"] for sample in POLICIES])
+def test_the_command_reads_or_refuses_the_policy_as_the_contract(
+    tmp_path: Path, sample: dict[str, Any]
+) -> None:
+    policy = sample["input"]
+    meaning = "bad_event" if policy.get("one_means") == "bad_event" else "pass"
+    good = "no_bad_event" if meaning == "bad_event" else "pass"
+    ledger = make_ledger(tmp_path, paired_input([(good, good)] * 3, meaning))
+    if sample["code"] is None:
+        assert _synthesis(tmp_path, policy, ledger)["policy"]["one_means"] == meaning
+        return
+    error = _refused(tmp_path, policy, ledger)
+    assert (error["reason"], error["location"]) == (sample["code"], "/policy")
+    assert error["message"]
+
+
+def test_the_limit_of_version_4_needs_a_rule_for_blanks(tmp_path: Path) -> None:
+    ledger = make_ledger(tmp_path, paired_input([("pass", "pass")] * 3))
+    policy = _policy(violation_rate={"max_violations": 1, "blanks": None})
+    assert _refused(tmp_path, policy, ledger)["reason"] == "BLANKS_RULE_REQUIRED"
+
+
+def test_a_policy_with_another_meaning_is_refused(tmp_path: Path) -> None:
+    ledger = make_ledger(
+        tmp_path, paired_input([("no_bad_event", "no_bad_event")] * 3, "bad_event")
+    )
+    assert _refused(tmp_path, _policy(), ledger)["reason"] == "OUTCOME_MEANING_MISMATCH"
+
+
+@pytest.mark.parametrize("version", ["v1", "v3"])
+def test_an_old_policy_does_not_read_version_9(tmp_path: Path, version: str) -> None:
+    ledger = make_ledger(tmp_path, paired_input([("pass", "pass")] * 3))
+    policy: Document = {
+        "schema": f"statistics_synthesis_policy.{version}",
+        "compare_versions": {"harm_margin": 0.1}, "violation_rate": None,
+    }
+    assert _refused(tmp_path, policy, ledger)["reason"] in {
+        "VERSIONS_NOT_FOR_EACH_OTHER", "VERSION_NOT_READ",
+    }
+
+
+def test_the_time_limits_of_the_candidate_reject(tmp_path: Path) -> None:
+    """A time limit is not a blank. A candidate that never answers in time is worse."""
+    pairs = [("pass", "agent_timeout")] * 30
+    ledger = make_ledger(tmp_path, paired_input(pairs))
+    synthesis = _synthesis(tmp_path, _policy(), ledger)
+    assert (synthesis["conclusion"], synthesis["reasons"]) == (
+        "reject", ["HARM_PAIRED_DIFFERENCE_BELOW_MARGIN"]
+    )
+    assert _goal(synthesis)["comparison"]["slots"]["candidate"]["agent_timeout"] == len(
+        pairs
+    )
+
+
+def test_without_a_margin_there_is_no_answer(tmp_path: Path) -> None:
+    ledger = make_ledger(tmp_path, paired_input([("pass", "fail")] * 30))
+    for synthesis in (
+        _synthesis(tmp_path, _policy(None), ledger), result("ledger", "--ledger", ledger),
+    ):
+        assert synthesis["schema"] == "statistics_synthesis.v7"
+        assert _goal(synthesis)["codes"] == ["NO_CRITERION_REGISTERED"]
+        assert _goal(synthesis)["comparison"] is None
+
+
+def test_without_the_comparison_result_there_is_no_answer(tmp_path: Path) -> None:
+    ledger = make_ledger(
+        tmp_path, paired_input([("pass", "fail")] * 30), leave_out=["paired"]
+    )
+    goal = _goal(_synthesis(tmp_path, _policy(), ledger))
+    assert (goal["finding"], goal["codes"]) == ("undetermined", ["METHOD_NOT_MEASURED"])
+    assert goal["comparison"] is None
+
+
+@pytest.mark.parametrize("sizes", [None, [1, 3]], ids=["cases", "groups"])
+def test_few_units_give_an_answer(tmp_path: Path, sizes: list[int] | None) -> None:
+    ledger = make_ledger(tmp_path, paired_input([("pass", "fail")] * 4), sizes)
+    goal = _goal(_synthesis(tmp_path, _policy(), ledger))
+    assert goal["comparison"]["reason"] == "margin_not_met"
+
+
+@pytest.mark.parametrize("source", ["eosa", "external"])
+def test_a_test_that_ran_elsewhere_is_named(tmp_path: Path, source: str) -> None:
+    ledger = make_ledger(tmp_path, paired_input([("pass", "pass")] * 3, source=source))
+    synthesis = _synthesis(tmp_path, _policy(), ledger)
+    named = "external_test_not_a_comparison_result" in synthesis["limitations"]
+    assert named is (source == "external")
+    assert synthesis["paired_input"]["source"] == source
+
+
+SURE = [("pass", "fail")] * 8 + [("pass", "pass")] * 22
+BLANK = [("pass", "infra")] * 8 + [("pass", "pass")] * 22
+EQUAL = [("pass", "pass")] * 30
+
+
+@pytest.mark.parametrize(("tests", "conclusion", "finding", "codes"), [
+    ([SURE, SURE[::-1]], "reject", "harm_established",
+     ["HARM_PAIRED_DIFFERENCE_BELOW_MARGIN"]),
+    ([SURE, BLANK], "reject", "harm_with_blanks",
+     ["HARM_PAIRED_DIFFERENCE_BELOW_MARGIN", "HARM_WITH_BLANKS_BELOW_MARGIN"]),
+    ([SURE, EQUAL], "needs_human_review", "undetermined",
+     ["MARGIN_NOT_MET", "MULTIVERSE_UNSTABLE"]),
+], ids=["same", "blanks", "one-does-not-reject"])
+def test_choices_join_their_conclusions(
+    tmp_path: Path, tests: list[list[tuple[str, str]]], conclusion: str, finding: str,
+    codes: list[str],
+) -> None:
+    ledgers = _choices(tmp_path, *tests)
+    policy = _policy(multiverse={"primary": "first", "choices": ["first", "second"]})
+    synthesis = _synthesis(tmp_path, policy, *ledgers)
+    goal = _goal(synthesis)
+    assert (synthesis["conclusion"], goal["finding"], goal["codes"]) == (
+        conclusion, finding, codes
+    )
+
+
+def test_a_refused_blank_in_one_choice_does_not_reject(tmp_path: Path) -> None:
+    """Both choices are undetermined, but only one of them rejects."""
+    ledgers = _choices(tmp_path, EQUAL, [*EQUAL[1:], ("pass", "infra")])
+    policy = _policy(
+        missing="refuse", multiverse={"primary": "first", "choices": ["first", "second"]}
+    )
+    synthesis = _synthesis(tmp_path, policy, *ledgers)
+    assert synthesis["conclusion"] == "needs_human_review"
+    assert _goal(synthesis)["codes"] == ["MARGIN_NOT_MET", "MULTIVERSE_UNSTABLE"]
+
+
+def test_a_refused_blank_in_each_choice_rejects(tmp_path: Path) -> None:
+    ledgers = _choices(tmp_path, [*EQUAL[1:], ("infra", "pass")], [*SURE[1:], ("pass", "infra")])
+    policy = _policy(
+        missing="refuse", multiverse={"primary": "first", "choices": ["first", "second"]}
+    )
+    synthesis = _synthesis(tmp_path, policy, *ledgers)
+    assert synthesis["conclusion"] == "reject"
+    assert "MISSING_OUTCOME_REFUSED" in synthesis["reasons"]
+
+
+@pytest.mark.parametrize("scenario", ["independent", "groups", "multiverse"])
+def test_the_old_rule_does_not_use_the_new_function(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, scenario: str
+) -> None:
+    """The gate for self-improvement keeps its own rule."""
+    def never(*_: object, **__: object) -> None:
+        raise AssertionError("the new function was called")
+
+    ledger = make_ledger(tmp_path, paired_input([("pass", "pass")] * 3))
+    monkeypatch.setattr(harm_margin, "answer_question", never)
+    assert _refused(tmp_path, _policy(), ledger)["reason"] == "INTERNAL_ERROR"
+    steps = record(scenario, tmp_path / "old")
+    assert any('"statistics_synthesis.v' in step["stdout"] for step in steps)
+    assert not any("INTERNAL_ERROR" in step["stdout"] + step["stderr"] for step in steps)

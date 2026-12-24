@@ -93,6 +93,13 @@ def stated(result: dict[str, object], data: CommonInput) -> dict[str, object]:
     return result | {"schema": version, PAIRED_INPUT: input_facts(data.facts)}
 
 
+def known_result_facts(document: Mapping[str, object]) -> InputFacts:
+    facts = read_facts(document)
+    if facts is None:
+        raise ValueError("a result of version 1 has no facts of the run")
+    return facts
+
+
 def known_facts(data: CommonInput) -> InputFacts:
     if data.facts is None:
         raise ValueError("version 1 of the input has no facts of the run")

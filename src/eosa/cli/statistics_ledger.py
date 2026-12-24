@@ -23,7 +23,9 @@ from eosa.cli.statistics_input import (
     decoded_object,
     read_declaration,
     read_report_pair,
+    refusal_error,
     validated_file,
+    with_form_detail,
 )
 from eosa.cli.statistics_run_statement_text import ledger_statement, synthesis_statements
 from eosa.cli.statistics_summary import (
@@ -44,6 +46,9 @@ from eosa.instrument.evidence.case_repeat_reliability import (
     evaluate_case_repeat,
 )
 from eosa.instrument.evidence.checklist_table import ChecklistError, checklist_binding
+from eosa.instrument.evidence.comparison_lock import ComparisonRefusal
+from eosa.instrument.evidence.document_versions import VersionRefusal
+from eosa.instrument.evidence.harm_margin import POLICY_SCHEMA_V4, parse_comparison
 from eosa.instrument.evidence.statistics_blanks import BLANK_RULES
 from eosa.instrument.evidence.statistics_external_paired import (
     LEDGER_SCHEMA as EXTERNAL_LEDGER_SCHEMA,
@@ -97,15 +102,18 @@ from eosa.instrument.evidence.statistics_synthesis import (
     RULE_BY_SCHEMA,
     RULE_BY_STATED_SCHEMA,
     STATED_LEDGER_SCHEMA,
+    STATED_SYNTHESIS_SCHEMA,
     SYNTHESIS_SCHEMA,
     SYNTHESIS_SCHEMA_V2,
     StatisticsLedgerError,
     SuppliedResult,
+    SynthesisPolicy,
     blanks_choice_missing,
     build_ledger,
     check_ledger,
     ledger_profile,
     parse_policy,
+    parse_policy_v4,
     synthesize_choices,
 )
 from eosa.instrument.ingest.schema import packaged_validator
@@ -306,26 +314,7 @@ def _synthesis(args: argparse.Namespace) -> dict[str, object]:
         checked_ledger(path, "/ledger" if len(paths) == 1 else f"/ledger/{index}", checklist)
         for index, path in enumerate(paths)
     ]
-    policy = None
-    if args.policy is not None:
-        document, policy_sha = decoded_object(
-            cast(Path, args.policy), location="/policy", maximum=POLICY_MAX_BYTES
-        )
-        delivered = document.get("schema")
-        schema = (
-            cast(str, delivered) if delivered in (COST_POLICY_SCHEMA, BLANKS_POLICY_SCHEMA)
-            else POLICY_SCHEMA
-        )
-        if blanks_choice_missing(document):
-            raise with_choice(
-                EvidenceError("INVALID_INPUT", "BLANKS_RULE_REQUIRED", "/policy"),
-                "/violation_rate/blanks", BLANK_RULES,
-            )
-        validate(packaged_validator(schema), document, EvidenceError, "INVALID_INPUT", "/policy")
-        try:
-            policy = parse_policy(document, policy_sha)
-        except StatisticsLedgerError as exc:
-            raise _ledger_error(exc, "/policy") from exc
+    policy = _policy(args)
     try:
         result = synthesize_choices(ledgers, policy, exact_upper_limit)
         result = with_run_statements(result, [document for document, _ in ledgers])
@@ -337,8 +326,46 @@ def _synthesis(args: argparse.Namespace) -> dict[str, object]:
             return result
         pair = read_report_pair(cast(Path | None, args.pair_binary))
         return bind_report(result, artifacts, pair)
+    except (ComparisonRefusal, VersionRefusal) as exc:
+        raise refusal_error(exc, "/policy") from None
     except StatisticsLedgerError as exc:
         raise _ledger_error(exc, "/ledger") from exc
+
+
+def _policy(args: argparse.Namespace) -> SynthesisPolicy | None:
+    policy = None
+    if args.policy is not None:
+        document, policy_sha = decoded_object(
+            cast(Path, args.policy), location="/policy", maximum=POLICY_MAX_BYTES
+        )
+        delivered = document.get("schema")
+        stated = delivered == POLICY_SCHEMA_V4 and statistics_input.READS_VERSION_2
+        schema = (
+            cast(str, delivered)
+            if stated or delivered in (COST_POLICY_SCHEMA, BLANKS_POLICY_SCHEMA)
+            else POLICY_SCHEMA
+        )
+        if stated:
+            try:
+                parse_comparison(document, exact_upper_limit)
+            except ComparisonRefusal as exc:
+                raise with_form_detail(
+                    refusal_error(exc, "/policy"), POLICY_SCHEMA_V4, document
+                ) from None
+        if blanks_choice_missing(document):
+            raise with_choice(
+                EvidenceError("INVALID_INPUT", "BLANKS_RULE_REQUIRED", "/policy"),
+                "/violation_rate/blanks", BLANK_RULES,
+            )
+        validate(packaged_validator(schema), document, EvidenceError, "INVALID_INPUT", "/policy")
+        try:
+            policy = (
+                parse_policy_v4(document, policy_sha, exact_upper_limit) if stated
+                else parse_policy(document, policy_sha)
+            )
+        except StatisticsLedgerError as exc:
+            raise _ledger_error(exc, "/policy") from exc
+    return policy
 
 
 def _case_repeat(args: argparse.Namespace) -> dict[str, object]:
@@ -412,6 +439,7 @@ def _output_schema(args: argparse.Namespace) -> OutputSchemas:
     return (
         SYNTHESIS_SCHEMA, SYNTHESIS_SCHEMA_V2, COST_SYNTHESIS_SCHEMA,
         OUTCOME_SYNTHESIS_SCHEMA, OUTCOME_COST_SYNTHESIS_SCHEMA, BLANKS_SYNTHESIS_SCHEMA,
+        STATED_SYNTHESIS_SCHEMA,
     )
 
 

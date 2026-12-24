@@ -291,11 +291,13 @@ A goal with no selected method gets `no_method_selected` and `NO_METHOD_SELECTED
 
 ### Conclusion
 
-A criterion fails with `harm_established` or `limit_exceeded`. The conclusion is `reject` if one or more goals have one of these two findings. Then `reasons` lists the codes of the failed criteria:
+A criterion fails with `harm_established`, `harm_with_blanks` or `limit_exceeded`. The conclusion is `reject` if one or more goals have one of these three findings, or the code `MISSING_OUTCOME_REFUSED`. Then `reasons` lists the codes of the failed criteria:
 
 | Code | Failed criterion |
 | --- | --- |
 | `HARM_PAIRED_DIFFERENCE_BELOW_MARGIN` | The harm margin of `compare_versions`. |
+| `HARM_WITH_BLANKS_BELOW_MARGIN` | The harm margin of version 4 of the policy, with the blanks counted against the candidate. The finding is `harm_with_blanks`. |
+| `MISSING_OUTCOME_REFUSED` | Version 4 of the policy refuses a missing outcome, and one is missing. The finding is `undetermined`, and the conclusion is still `reject`. |
 | `VIOLATIONS_ABOVE_LIMIT` | The limit on violations of `violation_rate`. |
 | `VIOLATIONS_AND_BLANKS_ABOVE_LIMIT` | The same limit. Only the observed failures and the blanks together are above it, and the policy counts blanks as failures. |
 | `COST_TIME_ABOVE_LIMIT` | A limit on time or on human touches. See [cost and time](STATISTICS_COST_TIME_V1.md). |
@@ -303,6 +305,7 @@ A criterion fails with `harm_established` or `limit_exceeded`. The conclusion is
 The rejection for `VIOLATIONS_ABOVE_LIMIT` is the decided rule above. The rejection for `COST_TIME_ABOVE_LIMIT` is the present behaviour of eosa. No decision of the maintainer covers it.
 
 Otherwise the conclusion is `needs_human_review`. Then `reasons` lists the goal codes in a fixed order and ends with `HUMAN_DECISION_REQUIRED`.
+With version 4 of the policy, `STOPPED_BASELINE_CAN_HIDE_HARM` and `MARGIN_NOT_MET` can also be in the list. [The comparison question](COMPARISON_QUESTION_V1.md#harm-margin-in-eosa-alone) says when.
 `CRITERION_WITHOUT_GOAL` comes before it if the policy registers a criterion for a goal that the declaration does not have.
 `HUMAN_DECISION_REQUIRED` is always present for `needs_human_review`. All results can look good, and a person must still make the decision.
 

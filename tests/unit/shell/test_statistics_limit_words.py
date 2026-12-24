@@ -926,8 +926,20 @@ def test_each_schema_and_each_table_has_the_same_codes() -> None:
     codes = {*REJECT_REASONS, *REVIEW_REASONS}
     assert set(REASON_TEXT) == codes
     blanks = {"VIOLATIONS_AND_BLANKS_ABOVE_LIMIT", "BLANKS_WOULD_EXCEED_LIMIT"}
-    absent = {"v1": COST_CODES | {"GROUP_OUTCOMES_NOT_RECORDED"} | blanks,
-              "v2": COST_CODES | blanks, "v3": BINARY_CODES | blanks, "v6": COST_CODES}
+    # Only a comparison that uses the outcomes of the planned cases has these codes.
+    outcomes = {
+        "HARM_WITH_BLANKS_BELOW_MARGIN", "MISSING_OUTCOME_REFUSED",
+        "STOPPED_BASELINE_CAN_HIDE_HARM", "MARGIN_NOT_MET",
+    }
+    absent = {
+        "v1": COST_CODES | {"GROUP_OUTCOMES_NOT_RECORDED"} | blanks | outcomes,
+        "v2": COST_CODES | blanks | outcomes, "v3": BINARY_CODES | blanks | outcomes,
+        "v6": COST_CODES | outcomes,
+        "v7": COST_CODES | {
+            "GROUP_OUTCOMES_NOT_RECORDED", "INSUFFICIENT_INDEPENDENT_UNITS",
+            "INTERVAL_CROSSES_MARGIN",
+        },
+    }
     for version, without in absent.items():
         contract = json.loads(
             (ROOT / f"contracts/statistics_synthesis.{version}.schema.json").read_text()
@@ -955,6 +967,7 @@ def _one_goal(finding: str, criterion: str | None) -> dict[str, Any]:
     """Give the synthesis one goal row with this finding, without a real ledger."""
     code = {
         "harm_established": "HARM_PAIRED_DIFFERENCE_BELOW_MARGIN",
+        "harm_with_blanks": "HARM_WITH_BLANKS_BELOW_MARGIN",
         "limit_exceeded": "VIOLATIONS_ABOVE_LIMIT",
         "undetermined": "METHOD_NOT_MEASURED",
         "no_criterion": "NO_CRITERION_REGISTERED",
@@ -968,6 +981,7 @@ def _one_goal(finding: str, criterion: str | None) -> dict[str, Any]:
 
 FINDING_CASES = (
     ("harm_established", "harm_margin", "reject", "criteria_not_met"),
+    ("harm_with_blanks", "harm_margin", "reject", "criteria_not_met"),
     ("limit_exceeded", "max_violations", "reject", "criteria_not_met"),
     ("no_harm_found", "harm_margin", REVIEW, "criteria_met"),
     ("limit_not_exceeded", "max_violations", REVIEW, "criteria_met"),
@@ -992,18 +1006,20 @@ def test_each_finding_has_one_conclusion_and_one_evidence_state(
 
 def test_one_table_holds_the_findings_that_reject() -> None:
     """The cases above name each finding, so a changed table fails one named case."""
-    assert set(FAILED_FINDINGS) == {"harm_established", "limit_exceeded"}
+    assert set(FAILED_FINDINGS) == {"harm_established", "harm_with_blanks", "limit_exceeded"}
     assert {case[0] for case in FINDING_CASES} == (
         set(FAILED_FINDINGS) | MET_FINDINGS | {"undetermined", "no_method_selected", "no_criterion"}
     )
-    for schema in ("v1", "v2", "v3"):
+    for schema in ("v1", "v2", "v3", "v7"):
         contract = json.loads(
             (ROOT / f"contracts/statistics_synthesis.{schema}.schema.json").read_text()
         )
         findings = set(contract["$defs"]["goal_report"]["properties"]["finding"]["enum"])
         # The cost and time schema has one goal, and its criterion is a limit.
         harm: set[str] = {"harm_established", "no_harm_found"} if schema == "v3" else set()
-        assert findings == {case[0] for case in FINDING_CASES} - harm
+        # Only the versions for the outcomes of the planned cases tell the blanks apart.
+        blanks: set[str] = set() if schema == "v7" else {"harm_with_blanks"}
+        assert findings == {case[0] for case in FINDING_CASES} - harm - blanks
 
 
 def test_a_ledger_made_before_this_change_gets_the_new_words(bench: Bench) -> None:

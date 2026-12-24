@@ -22,6 +22,7 @@ from eosa.instrument.evidence.common_paired import (
     parse_common_input,
 )
 from eosa.instrument.evidence.comparison_lock import ComparisonRefusal
+from eosa.instrument.evidence.document_versions import VersionRefusal
 from eosa.instrument.evidence.paired_binary import OUTPUT_MAX_BYTES
 from eosa.instrument.evidence.paired_input import INPUT_SCHEMA_V2 as PAIRED_INPUT_V2
 from eosa.instrument.evidence.paired_input import parse_input_v2
@@ -83,7 +84,7 @@ def validated_file(
     return document, identity
 
 
-def refusal_error(exc: ComparisonRefusal, location: str) -> EvidenceError:
+def refusal_error(exc: ComparisonRefusal | VersionRefusal, location: str) -> EvidenceError:
     """Give the code of the contract and its text, which says what to write."""
     message = str(exc).removeprefix(f"{exc.code}: ")
     return with_message(common_input_error(exc.code, location), message)
