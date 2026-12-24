@@ -2172,6 +2172,10 @@ def test_a_number_that_is_not_exact_everywhere_breaks_the_form(number: float, si
 
 def test_the_largest_number_has_the_right_form() -> None:
     assert lock("improvement", minimum_pairs=LARGEST).check_lock() == ()
+    for value in (LARGEST, -LARGEST):
+        with pytest.raises(ComparisonRefusal) as refusal:
+            lock(violation_value=value).check_lock()
+        assert refusal.value.code == "OUTCOME_MEANING_MISMATCH"
     first = slots_of(record(SAME))[0]
     extra = replace(first, repeat=LARGEST, run="another run")
     assert ask_slots(lock(), extra).result == "not_worse"
@@ -2190,7 +2194,14 @@ def test_the_lock_makes_the_claims_of_the_screen() -> None:
         return refusal.value.code
 
     assert code_of(plan_values, both) == "CASE_DROP_RATE_INVALID"
-    assert code_of(with_rate, none) == "RECORD_FORM_INVALID"
+    assert code_of(replace(with_rate, one_means="good"), none) == "RECORD_FORM_INVALID"
+    # The message names what the author can write in this place.
+    for claims, permitted in (
+        ({"held_in": ("x",), "held_out": ()}, "`target_improvement` and `data_completeness` for"),
+        ({"held_in": (), "held_out": ("x",)}, "no claim for"),
+    ):
+        with pytest.raises(ComparisonRefusal, match=f"This question permits {permitted} this"):
+            plan_values.check_lock(cast(RequiredClaims, claims))
     assert code_of(replace(plan_values, screen_requires=()), none) == "RECORD_FORM_INVALID"
     for wrong in ({"held_in": (1,), "held_out": ()}, {**none, "other": ()}, {"held_in": ()}, None):
         assert code_of(plan_values, wrong) == "RECORD_FORM_INVALID"
