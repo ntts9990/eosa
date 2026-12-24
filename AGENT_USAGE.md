@@ -1308,6 +1308,34 @@ unknown; known differences remain visible alongside unknowns. `same` means only
 that the supplied declarations match. Both `actual_conditions_verified` and
 `semantic_equivalence_verified` remain false. Digest binding is not provenance.
 
+## Review a claim that compares agent settings
+
+`review-claim` reads one operator-declared record of a comparison and flags weak
+points: one run, extra differences, task selection on earlier results, missing
+cost, a simpler method that was not compared, and a "not worse" claim without a
+permitted decline that was fixed before the runs, or without a check against that
+decline. It does not verify the record.
+No flag does not mean that the claim is true.
+`eosa capabilities --schema-version v2 --json` lists the command.
+`declared_not_checked` in the report repeats the closed claim values, for example the
+permitted decline, and the run count, the task count, and the cost of each setting.
+Show them with your answer, also if there is no flag. Also show
+`better_basis_statement` if it is not `null`.
+See [comparison claim review v1](docs/contract/COMPARISON_CLAIM_V1.md).
+
+```sh
+eosa review-claim --input fixtures/examples/claims/weak-claim.json --json
+eosa review-claim --input fixtures/examples/claims/not-worse-claim.json --json
+```
+
+Select the values from what the source says. If the source says that the result is
+the same, equal, or kept, write `"conclusion": "not_worse"`, not `better`. If the
+source does not say if a simpler method was compared, or when the permitted decline
+was fixed, write `not_reported`. For a "not worse" claim that rests on a p-value
+above a limit, write `"not_worse_basis": "no_significant_difference"`. If the claim
+rests on a bound and the source gives no confidence level, write
+`"bound_error_percent": "not_reported"`. Do not fill in a value that the source does not give.
+
 <a id="source-checkout-pilot-paired-binary-evidence"></a>
 
 ## Paired binary evidence
