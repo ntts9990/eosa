@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from eosa.instrument.evidence.outcome_classes import slot_class
 from eosa.instrument.evidence.paired_case_decision import FAILED_SLOT_REASONS
 from eosa.instrument.evidence.paired_decision import (
     ExactUpper,
@@ -58,9 +59,10 @@ def _ends(outcome: object, failed_is_missing: bool = False) -> tuple[int, int]:
     """Give the smallest and the largest value of one slot. A pass is 1, a failure is 0."""
     if not isinstance(outcome, str):
         raise PairedDecisionError("an outcome is not text")
-    if outcome == "pass":
+    kind = slot_class(outcome, "improvement", "baseline")
+    if kind == "pass":
         return 1, 1
-    if outcome == "fail" or (outcome in FAILED_SLOT_REASONS and not failed_is_missing):
+    if kind == "fail" or (kind == "stopped" and not failed_is_missing):
         return 0, 0
     return 0, 1
 
