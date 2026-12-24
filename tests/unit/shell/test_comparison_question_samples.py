@@ -10,7 +10,7 @@ import importlib.util
 import json
 import random
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from types import ModuleType
 from typing import Any, cast
@@ -223,6 +223,65 @@ def test_a_confirmed_decline_stays_for_each_value_of_the_blanks(
             seen += 1
             assert results[1] == "worse", cases
     assert 0 < seen < DRAWS
+
+
+def _changed(value: Any, where: tuple[Any, ...] = ()) -> Iterator[tuple[str, Any, Any]]:
+    """Give the record once for each field: without it, with null, and with another type."""
+    if isinstance(value, list):
+        for place, item in enumerate(cast(list[Any], value)):
+            for path, old, new in _changed(item, (*where, place)):
+                yield path, old, [*value[:place], new, *value[place + 1 :]]
+    if not isinstance(value, dict):
+        return
+    record = cast(dict[str, Any], value)
+    for name, held in record.items():
+        path = ".".join(map(str, (*where, name)))
+        yield f"{path} left out", held, {k: v for k, v in record.items() if k != name}
+        other: list[Any] = [None, "no", [], {}]
+        other += [int(held)] if isinstance(held, bool) else []
+        other += [str(held)] if isinstance(held, int) else []
+        for wrong in other:
+            if type(wrong) is not type(held) or wrong != held:
+                yield f"{path} is {wrong!r}", held, record | {name: wrong}
+        for inner, old, new in _changed(held, (*where, name)):
+            yield inner, old, record | {name: new}
+    yield f"{'.'.join(map(str, where))} has a new field", None, record | {"new_field": True}
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "stages-not-worse-equal",
+        "stages-better-met",
+        "equal-30",
+        "size-200-16-improved",
+        "harm-30-8",
+        "harm-one-group-of-two",
+    ],
+)
+def test_no_field_can_be_left_out_or_have_another_form(reference: ModuleType, name: str) -> None:
+    """Each such record is refused, or the changed value has a reading that never helps."""
+    known = _tables()
+    given = next(row["input"] for row in SAMPLES if row["name"] == name)
+    assert reference.refusal(given, known) is None
+    allowed: set[str] = set()
+    for change, _, record in _changed(given):
+        if reference.refusal(record, known) is not None:
+            continue
+        allowed.add(change)
+        if change.endswith("outcomes is []"):  # Each planned case then has two blanks.
+            assert reference.expected(record, known)["result"] not in ("better", "not_worse")
+            allowed.remove(change)
+        elif "independence" in change:
+            assert reference.expected(record, known)["result"] == "not_available"
+        elif "order" in change:
+            assert "order_not_kept" in reference.expected(record, known)["notices"]
+    unknown = {"independence_declared is None"}
+    unknown |= set() if given["mixed_order_kept"] is None else {"mixed_order_kept is None"}
+    unknown |= {"screen_requires is []"} if given.get("screen_requires") else set()
+    names = {c for c in allowed if c.split(" ")[0].rsplit(".", 1)[-1] in ("baseline", "candidate")}
+    assert allowed - names == unknown
+    assert all(change.endswith("is 'no'") for change in names)
 
 
 def _value(draw: random.Random, outcome: str) -> str:

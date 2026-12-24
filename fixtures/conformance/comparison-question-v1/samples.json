@@ -898,7 +898,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -963,7 +965,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -1028,7 +1032,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -1093,7 +1099,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -1158,7 +1166,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -1223,7 +1233,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0",
@@ -1288,9 +1300,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 200,
     "outcomes": [
      {
@@ -1309,7 +1324,9 @@
     "result": "better",
     "reason": "improvement_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 200,
     "readings": {
@@ -1357,9 +1374,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 201,
     "outcomes": [
      {
@@ -1378,7 +1398,9 @@
     "result": "unchanged",
     "reason": "improvement_not_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "groups",
     "units": 201,
     "readings": {
@@ -1426,9 +1448,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 201,
     "outcomes": [
      {
@@ -1447,7 +1472,9 @@
     "result": "better",
     "reason": "improvement_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "groups",
     "units": 201,
     "readings": {
@@ -1495,7 +1522,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -1560,7 +1589,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -1582,7 +1613,9 @@
     "result": "not_worse",
     "reason": "margin_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 82,
     "readings": {
@@ -1630,7 +1663,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -1652,7 +1687,9 @@
     "result": "worse",
     "reason": "decline_confirmed",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 82,
     "readings": {
@@ -1700,7 +1737,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -1728,7 +1767,8 @@
     "reason": "decline_with_blanks_counted",
     "stage": null,
     "notices": [
-     "blocked_by_blanks"
+     "blocked_by_blanks",
+     "failure_without_reason"
     ],
     "rule": "cases",
     "units": 82,
@@ -1779,7 +1819,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -1807,7 +1849,8 @@
     "reason": "decline_with_stopped_baseline_as_pass",
     "stage": null,
     "notices": [
-     "blocked_by_stopped_baseline"
+     "blocked_by_stopped_baseline",
+     "failure_without_reason"
     ],
     "rule": "cases",
     "units": 82,
@@ -1860,7 +1903,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0",
     "margin": "0.2",
@@ -1882,7 +1927,9 @@
     "result": "worse",
     "reason": "decline_confirmed",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 82,
     "readings": {
@@ -1930,7 +1977,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -1952,7 +2001,9 @@
     "result": "worse",
     "reason": "decline_confirmed",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 100,
     "readings": {
@@ -2000,7 +2051,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": false,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -2065,7 +2118,9 @@
     "missing_outcomes": "refuse",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -2137,7 +2192,9 @@
     "missing_outcomes": "refuse",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -2164,7 +2221,9 @@
     "result": "worse",
     "reason": "decline_confirmed",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -2215,6 +2274,8 @@
     "independence_declared": true,
     "mixed_order_kept": null,
     "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -2287,7 +2348,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -2310,7 +2373,8 @@
     "reason": "margin_met",
     "stage": null,
     "notices": [
-     "weak_baseline"
+     "weak_baseline",
+     "failure_without_reason"
     ],
     "rule": "cases",
     "units": 50,
@@ -2359,7 +2423,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -2381,7 +2447,9 @@
     "result": "not_worse",
     "reason": "margin_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 50,
     "readings": {
@@ -2429,7 +2497,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -2452,7 +2522,8 @@
     "reason": "margin_met",
     "stage": null,
     "notices": [
-     "weak_baseline"
+     "weak_baseline",
+     "failure_without_reason"
     ],
     "rule": "cases",
     "units": 50,
@@ -2501,7 +2572,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0",
@@ -2518,7 +2591,9 @@
     "result": "not_worse",
     "reason": "margin_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -2566,7 +2641,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -2593,7 +2670,9 @@
     "result": "inconclusive",
     "reason": "margin_not_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -2645,7 +2724,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -2730,7 +2811,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -2816,7 +2899,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -2892,7 +2977,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -2970,6 +3057,8 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -3070,7 +3159,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -3146,7 +3237,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -3222,7 +3315,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -3298,7 +3393,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -3374,7 +3471,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -3450,7 +3549,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -3524,7 +3625,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -3600,7 +3703,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -3676,7 +3781,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -3698,7 +3805,9 @@
     "result": "not_worse",
     "reason": "margin_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -3746,9 +3855,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -3767,7 +3879,9 @@
     "result": "unchanged",
     "reason": "improvement_not_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -3815,9 +3929,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -3884,9 +4001,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -3905,7 +4025,9 @@
     "result": "unchanged",
     "reason": "improvement_not_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -3953,9 +4075,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -3974,7 +4099,9 @@
     "result": "unchanged",
     "reason": "improvement_not_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -4022,9 +4149,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -4043,7 +4173,9 @@
     "result": "unchanged",
     "reason": "improvement_not_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -4093,9 +4225,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -4164,9 +4299,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -4185,7 +4323,9 @@
     "result": "unchanged",
     "reason": "improvement_not_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -4235,9 +4375,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -4306,9 +4449,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -4327,7 +4473,9 @@
     "result": "unchanged",
     "reason": "improvement_not_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -4377,9 +4525,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -4448,9 +4599,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -4469,7 +4623,9 @@
     "result": "unchanged",
     "reason": "improvement_not_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -4519,9 +4675,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -4590,9 +4749,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -4611,7 +4773,9 @@
     "result": "unchanged",
     "reason": "improvement_not_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -4661,9 +4825,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -4732,9 +4899,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -4753,7 +4923,9 @@
     "result": "unchanged",
     "reason": "improvement_not_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -4803,9 +4975,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -4874,9 +5049,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -4895,7 +5073,9 @@
     "result": "unchanged",
     "reason": "improvement_not_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -4945,9 +5125,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -5016,9 +5199,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -5037,7 +5223,9 @@
     "result": "unchanged",
     "reason": "improvement_not_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -5087,9 +5275,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -5158,9 +5349,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -5226,7 +5420,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -5248,7 +5444,9 @@
     "result": "inconclusive",
     "reason": "margin_not_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -5296,7 +5494,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -5366,7 +5566,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -5388,7 +5590,9 @@
     "result": "not_worse",
     "reason": "margin_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -5436,7 +5640,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -5458,7 +5664,9 @@
     "result": "inconclusive",
     "reason": "margin_not_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -5506,7 +5714,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -5529,7 +5739,8 @@
     "reason": "margin_not_met",
     "stage": null,
     "notices": [
-     "blocked_by_stopped_baseline"
+     "blocked_by_stopped_baseline",
+     "failure_without_reason"
     ],
     "rule": "cases",
     "units": 30,
@@ -5580,7 +5791,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -5652,7 +5865,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -5675,7 +5890,8 @@
     "reason": "margin_not_met",
     "stage": null,
     "notices": [
-     "blocked_by_stopped_baseline"
+     "blocked_by_stopped_baseline",
+     "failure_without_reason"
     ],
     "rule": "cases",
     "units": 30,
@@ -5726,7 +5942,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -5798,7 +6016,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -5821,7 +6041,8 @@
     "reason": "margin_not_met",
     "stage": null,
     "notices": [
-     "blocked_by_stopped_baseline"
+     "blocked_by_stopped_baseline",
+     "failure_without_reason"
     ],
     "rule": "cases",
     "units": 30,
@@ -5872,7 +6093,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -5944,7 +6167,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -5967,7 +6192,8 @@
     "reason": "margin_not_met",
     "stage": null,
     "notices": [
-     "blocked_by_stopped_baseline"
+     "blocked_by_stopped_baseline",
+     "failure_without_reason"
     ],
     "rule": "cases",
     "units": 30,
@@ -6018,7 +6244,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -6090,7 +6318,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -6113,7 +6343,8 @@
     "reason": "margin_not_met",
     "stage": null,
     "notices": [
-     "blocked_by_blanks"
+     "blocked_by_blanks",
+     "failure_without_reason"
     ],
     "rule": "cases",
     "units": 30,
@@ -6164,7 +6395,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -6238,7 +6471,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -6261,7 +6496,8 @@
     "reason": "margin_not_met",
     "stage": null,
     "notices": [
-     "blocked_by_blanks"
+     "blocked_by_blanks",
+     "failure_without_reason"
     ],
     "rule": "cases",
     "units": 30,
@@ -6312,7 +6548,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -6386,7 +6624,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -6409,7 +6649,8 @@
     "reason": "margin_not_met",
     "stage": null,
     "notices": [
-     "blocked_by_blanks"
+     "blocked_by_blanks",
+     "failure_without_reason"
     ],
     "rule": "cases",
     "units": 30,
@@ -6460,7 +6701,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -6534,7 +6777,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -6557,7 +6802,8 @@
     "reason": "margin_not_met",
     "stage": null,
     "notices": [
-     "blocked_by_blanks"
+     "blocked_by_blanks",
+     "failure_without_reason"
     ],
     "rule": "cases",
     "units": 30,
@@ -6608,7 +6854,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -6682,7 +6930,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -6753,9 +7003,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -6774,7 +7027,9 @@
     "result": "better",
     "reason": "improvement_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -6822,9 +7077,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": null,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -6843,7 +7101,9 @@
     "result": "not_available",
     "reason": "independence_not_declared",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -6891,9 +7151,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -6912,7 +7175,9 @@
     "result": "worse",
     "reason": "decline_confirmed",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -6960,9 +7225,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -6981,7 +7249,9 @@
     "result": "unchanged",
     "reason": "improvement_not_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -7029,9 +7299,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -7102,9 +7375,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": false,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -7175,9 +7451,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": null,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -7248,9 +7527,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": false,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -7270,6 +7552,7 @@
     "reason": "improvement_met",
     "stage": null,
     "notices": [
+     "failure_without_reason",
      "order_not_kept"
     ],
     "rule": "cases",
@@ -7319,9 +7602,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -7392,9 +7678,12 @@
     "missing_outcomes": "refuse",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -7418,7 +7707,9 @@
     "result": "not_available",
     "reason": "missing_outcome_refused",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -7468,9 +7759,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -7539,9 +7833,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -7612,9 +7909,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -7633,7 +7933,9 @@
     "result": "unchanged",
     "reason": "improvement_not_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -7681,9 +7983,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -7702,7 +8007,9 @@
     "result": "better",
     "reason": "improvement_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -7750,9 +8057,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.1",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -7771,7 +8081,9 @@
     "result": "unchanged",
     "reason": "improvement_not_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -7819,9 +8131,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.1",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -7840,7 +8155,9 @@
     "result": "better",
     "reason": "improvement_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -7888,9 +8205,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -7909,7 +8229,9 @@
     "result": "unchanged",
     "reason": "improvement_not_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -7957,9 +8279,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -7978,7 +8303,9 @@
     "result": "better",
     "reason": "improvement_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -8026,9 +8353,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -8047,7 +8377,9 @@
     "result": "unchanged",
     "reason": "improvement_not_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -8095,9 +8427,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -8116,7 +8451,9 @@
     "result": "better",
     "reason": "improvement_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -8164,9 +8501,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -8185,7 +8525,9 @@
     "result": "unchanged",
     "reason": "improvement_not_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -8233,9 +8575,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -8254,7 +8599,9 @@
     "result": "better",
     "reason": "improvement_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -8302,9 +8649,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": true,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "groups": [
      {
       "count": 28,
@@ -8334,7 +8684,9 @@
     "result": "unchanged",
     "reason": "improvement_not_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "groups",
     "units": 40,
     "readings": {
@@ -8382,9 +8734,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": true,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "groups": [
      {
       "count": 27,
@@ -8414,7 +8769,9 @@
     "result": "better",
     "reason": "improvement_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "groups",
     "units": 40,
     "readings": {
@@ -8462,9 +8819,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": true,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "groups": [
      {
       "count": 27,
@@ -8494,7 +8854,9 @@
     "result": "unchanged",
     "reason": "improvement_not_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "groups",
     "units": 40,
     "readings": {
@@ -8542,9 +8904,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": true,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "groups": [
      {
       "count": 26,
@@ -8574,7 +8939,9 @@
     "result": "better",
     "reason": "improvement_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "groups",
     "units": 40,
     "readings": {
@@ -8622,9 +8989,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": true,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "groups": [
      {
       "count": 25,
@@ -8654,7 +9024,9 @@
     "result": "unchanged",
     "reason": "improvement_not_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "groups",
     "units": 40,
     "readings": {
@@ -8702,9 +9074,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": true,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "groups": [
      {
       "count": 24,
@@ -8734,7 +9109,9 @@
     "result": "better",
     "reason": "improvement_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "groups",
     "units": 40,
     "readings": {
@@ -8782,7 +9159,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": true,
     "question": "non_regression",
     "improvement_threshold": "0",
     "margin": "0.2",
@@ -8852,7 +9231,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": true,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -8922,7 +9303,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": true,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -8955,7 +9338,9 @@
     "result": "worse",
     "reason": "decline_confirmed",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "groups",
     "units": 40,
     "readings": {
@@ -9003,7 +9388,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": true,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -9090,9 +9477,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": true,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "groups": [
      {
       "count": 10,
@@ -9122,7 +9512,9 @@
     "result": "better",
     "reason": "improvement_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "groups",
     "units": 40,
     "readings": {
@@ -9170,7 +9562,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": true,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -9262,7 +9656,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": true,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -9363,7 +9759,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": true,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -9407,7 +9805,9 @@
     "result": "inconclusive",
     "reason": "margin_not_met",
     "stage": null,
-    "notices": [],
+    "notices": [
+     "failure_without_reason"
+    ],
     "rule": "groups",
     "units": 29,
     "readings": {
@@ -9457,6 +9857,8 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -9543,6 +9945,8 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -9634,6 +10038,8 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -9734,6 +10140,8 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -9836,6 +10244,8 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -9927,6 +10337,8 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -10020,6 +10432,8 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -10116,6 +10530,8 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -10212,6 +10628,8 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -10310,6 +10728,8 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -10356,6 +10776,8 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -10446,6 +10868,8 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -10533,6 +10957,8 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -10618,6 +11044,8 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -10674,6 +11102,8 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -10706,6 +11136,302 @@
    }
   },
   {
+   "name": "stages-not-worse-screen-not-passed-held-out-evaluated",
+   "text": "held_in is equal, but another claim failed, such as no critical failure.",
+   "input": {
+    "screen_requires": [],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "screen": {
+       "other_claims_passed": false,
+       "passed": false
+      }
+     },
+     "held_out": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ]
+     }
+    }
+   },
+   "expected": {
+    "result": "not_available",
+    "reason": "held_in_screen_not_passed",
+    "stage": "held_in",
+    "notices": [],
+    "rule": "cases",
+    "units": 30,
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict_without_blanks": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "recorded_without_blanks": {
+      "improved": 0,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "stopped_or_failed": {},
+      "blanks": {}
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "stopped_or_failed": {},
+      "blanks": {}
+     }
+    }
+   }
+  },
+  {
+   "name": "stages-not-worse-screen-not-passed-held-out-not-run",
+   "text": "held_in is equal, but another claim failed, such as no critical failure.",
+   "input": {
+    "screen_requires": [],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "screen": {
+       "other_claims_passed": false,
+       "passed": false
+      }
+     },
+     "held_out": {
+      "status": "not_run"
+     }
+    }
+   },
+   "expected": {
+    "result": "not_available",
+    "reason": "held_in_screen_not_passed",
+    "stage": "held_in",
+    "notices": [],
+    "rule": "cases",
+    "units": 30,
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict_without_blanks": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "recorded_without_blanks": {
+      "improved": 0,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "stopped_or_failed": {},
+      "blanks": {}
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "stopped_or_failed": {},
+      "blanks": {}
+     }
+    }
+   }
+  },
+  {
+   "name": "stages-not-worse-screen-not-passed-and-hidden-decline",
+   "text": "Another claim failed, and the blanks of held_in prevent not_worse. The blanks are named.",
+   "input": {
+    "screen_requires": [],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 23
+       },
+       {
+        "baseline": "pass",
+        "candidate": "fail",
+        "cases": 6
+       },
+       {
+        "baseline": "pass",
+        "candidate": "infra",
+        "cases": 1
+       }
+      ],
+      "screen": {
+       "other_claims_passed": false,
+       "passed": false
+      }
+     },
+     "held_out": {
+      "status": "not_run"
+     }
+    }
+   },
+   "expected": {
+    "result": "inconclusive",
+    "reason": "decline_with_blanks_counted",
+    "stage": "held_in",
+    "notices": [],
+    "rule": "cases",
+    "units": 30,
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 6
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 7
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 7
+     },
+     "strict_without_blanks": {
+      "improved": 0,
+      "worsened": 6
+     },
+     "recorded_without_blanks": {
+      "improved": 0,
+      "worsened": 6
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "stopped_or_failed": {},
+      "blanks": {}
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "stopped_or_failed": {},
+      "blanks": {
+       "infra": 1
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "stages-not-worse-held-in-not-run-held-out-closed",
+   "text": "A closed stage comes first.",
+   "input": {
+    "screen_requires": [],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "stages": {
+     "held_in": {
+      "status": "not_run"
+     },
+     "held_out": {
+      "status": "closed"
+     }
+    }
+   },
+   "expected": {
+    "result": "not_available",
+    "reason": "stage_not_evaluated",
+    "stage": "held_out",
+    "notices": [],
+    "rule": null,
+    "units": null,
+    "readings": null,
+    "slots": null
+   }
+  },
+  {
    "name": "stages-not-worse-held-in-worse-held-out-not-run",
    "text": "A confirmed decline does not need the other stage.",
    "input": {
@@ -10716,6 +11442,8 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -10799,6 +11527,8 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -10887,8 +11617,11 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "stages": {
      "held_in": {
       "status": "evaluated",
@@ -10984,8 +11717,11 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "stages": {
      "held_in": {
       "status": "evaluated",
@@ -11076,8 +11812,11 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "stages": {
      "held_in": {
       "status": "evaluated",
@@ -11173,8 +11912,11 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "stages": {
      "held_in": {
       "status": "evaluated",
@@ -11225,8 +11967,11 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "stages": {
      "held_in": {
       "status": "evaluated",
@@ -11309,8 +12054,11 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "stages": {
      "held_in": {
       "status": "evaluated",
@@ -11361,8 +12109,11 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "stages": {
      "held_in": {
       "status": "closed"
@@ -11396,8 +12147,11 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "stages": {
      "held_in": {
       "status": "evaluated",
@@ -11493,8 +12247,11 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "stages": {
      "held_in": {
       "status": "evaluated",
@@ -11577,8 +12334,11 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "stages": {
      "held_in": {
       "status": "evaluated",
@@ -11661,8 +12421,11 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "stages": {
      "held_in": {
       "status": "evaluated",
@@ -11752,6 +12515,8 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
     "minimum_pairs": 29,
@@ -11845,8 +12610,11 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "maximum_case_drop_rate": "0.03",
     "stages": {
      "held_in": {
@@ -11938,8 +12706,11 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "maximum_case_drop_rate": "0.1",
     "stages": {
      "held_in": {
@@ -12043,6 +12814,8 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
     "minimum_pairs": 29,
@@ -12148,8 +12921,11 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "stages": {
      "held_in": {
       "status": "evaluated",
@@ -12245,8 +13021,11 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "stages": {
      "held_in": {
       "status": "evaluated",
@@ -12342,8 +13121,11 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "stages": {
      "held_in": {
       "status": "evaluated",
@@ -12444,8 +13226,11 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "stages": {
      "held_in": {
       "status": "evaluated",
@@ -12548,8 +13333,11 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "stages": {
      "held_in": {
       "status": "evaluated",
@@ -12652,8 +13440,11 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "stages": {
      "held_in": {
       "status": "evaluated",
@@ -12751,8 +13542,11 @@
     "independence_declared": true,
     "mixed_order_kept": null,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "stages": {
      "held_in": {
       "status": "evaluated",
@@ -12849,7 +13643,10 @@
     "independence_declared": true,
     "mixed_order_kept": null,
     "source": "eosa",
+    "control_arm": false,
+    "grouped": false,
     "harm_margin": "0.1",
+    "one_means_of_the_input": "pass",
     "planned_cases": 30,
     "outcomes": [
      {
@@ -12923,7 +13720,10 @@
     "independence_declared": true,
     "mixed_order_kept": null,
     "source": "eosa",
+    "control_arm": false,
+    "grouped": false,
     "harm_margin": "0.1",
+    "one_means_of_the_input": "pass",
     "planned_cases": 30,
     "outcomes": [
      {
@@ -12997,7 +13797,10 @@
     "independence_declared": true,
     "mixed_order_kept": null,
     "source": "eosa",
+    "control_arm": false,
+    "grouped": false,
     "harm_margin": "0.1",
+    "one_means_of_the_input": "pass",
     "planned_cases": 30,
     "outcomes": [
      {
@@ -13078,7 +13881,10 @@
     "independence_declared": true,
     "mixed_order_kept": null,
     "source": "eosa",
+    "control_arm": false,
+    "grouped": false,
     "harm_margin": "0.1",
+    "one_means_of_the_input": "pass",
     "planned_cases": 30,
     "outcomes": [
      {
@@ -13153,7 +13959,10 @@
     "independence_declared": true,
     "mixed_order_kept": null,
     "source": "eosa",
+    "control_arm": false,
+    "grouped": false,
     "harm_margin": "0.1",
+    "one_means_of_the_input": "pass",
     "planned_cases": 30,
     "outcomes": [
      {
@@ -13230,7 +14039,10 @@
     "independence_declared": true,
     "mixed_order_kept": null,
     "source": "eosa",
+    "control_arm": false,
+    "grouped": false,
     "harm_margin": "0.1",
+    "one_means_of_the_input": "pass",
     "planned_cases": 30,
     "outcomes": [
      {
@@ -13298,7 +14110,10 @@
     "independence_declared": true,
     "mixed_order_kept": null,
     "source": "eosa",
+    "control_arm": false,
+    "grouped": false,
     "harm_margin": "0.1",
+    "one_means_of_the_input": "pass",
     "planned_cases": 50,
     "outcomes": [
      {
@@ -13366,7 +14181,10 @@
     "independence_declared": true,
     "mixed_order_kept": null,
     "source": "eosa",
+    "control_arm": false,
+    "grouped": false,
     "harm_margin": "0.2",
+    "one_means_of_the_input": "pass",
     "planned_cases": 50,
     "outcomes": [
      {
@@ -13441,7 +14259,10 @@
     "independence_declared": true,
     "mixed_order_kept": null,
     "source": "eosa",
+    "control_arm": false,
+    "grouped": false,
     "harm_margin": "0.1",
+    "one_means_of_the_input": "pass",
     "planned_cases": 50,
     "outcomes": [
      {
@@ -13517,7 +14338,10 @@
     "independence_declared": true,
     "mixed_order_kept": null,
     "source": "eosa",
+    "control_arm": false,
+    "grouped": false,
     "harm_margin": "0.1",
+    "one_means_of_the_input": "pass",
     "planned_cases": 20,
     "outcomes": [
      {
@@ -13585,7 +14409,10 @@
     "independence_declared": true,
     "mixed_order_kept": null,
     "source": "eosa",
+    "control_arm": false,
+    "grouped": false,
     "harm_margin": "0.1",
+    "one_means_of_the_input": "pass",
     "planned_cases": 5,
     "outcomes": [
      {
@@ -13655,7 +14482,10 @@
     "independence_declared": true,
     "mixed_order_kept": null,
     "source": "eosa",
+    "control_arm": false,
+    "grouped": false,
     "harm_margin": "0.1",
+    "one_means_of_the_input": "pass",
     "planned_cases": 200,
     "outcomes": [
      {
@@ -13729,7 +14559,10 @@
     "independence_declared": true,
     "mixed_order_kept": null,
     "source": "eosa",
+    "control_arm": false,
+    "grouped": false,
     "harm_margin": "0.1",
+    "one_means_of_the_input": "pass",
     "planned_cases": 201,
     "outcomes": [
      {
@@ -13803,7 +14636,10 @@
     "independence_declared": true,
     "mixed_order_kept": null,
     "source": "eosa",
+    "control_arm": false,
+    "grouped": false,
     "harm_margin": "0.1",
+    "one_means_of_the_input": "pass",
     "planned_cases": 201,
     "outcomes": [
      {
@@ -13877,7 +14713,10 @@
     "independence_declared": true,
     "mixed_order_kept": null,
     "source": "eosa",
+    "control_arm": false,
+    "grouped": false,
     "harm_margin": "0.1",
+    "one_means_of_the_input": "pass",
     "planned_cases": 300,
     "outcomes": [
      {
@@ -13951,7 +14790,10 @@
     "independence_declared": true,
     "mixed_order_kept": null,
     "source": "eosa",
+    "control_arm": false,
+    "grouped": false,
     "harm_margin": "0.1",
+    "one_means_of_the_input": "pass",
     "planned_cases": 300,
     "outcomes": [
      {
@@ -14025,7 +14867,10 @@
     "independence_declared": true,
     "mixed_order_kept": null,
     "source": "eosa",
+    "control_arm": false,
+    "grouped": false,
     "harm_margin": "0.1",
+    "one_means_of_the_input": "pass",
     "planned_cases": 30,
     "outcomes": [
      {
@@ -14100,7 +14945,10 @@
     "independence_declared": null,
     "mixed_order_kept": null,
     "source": "eosa",
+    "control_arm": false,
+    "grouped": false,
     "harm_margin": "0.1",
+    "one_means_of_the_input": "pass",
     "planned_cases": 30,
     "outcomes": [
      {
@@ -14169,7 +15017,10 @@
     "independence_declared": true,
     "mixed_order_kept": null,
     "source": "eosa",
+    "control_arm": false,
+    "grouped": true,
     "harm_margin": "0.1",
+    "one_means_of_the_input": "pass",
     "groups": [
      {
       "count": 10,
@@ -14254,7 +15105,10 @@
     "independence_declared": true,
     "mixed_order_kept": null,
     "source": "eosa",
+    "control_arm": false,
+    "grouped": true,
     "harm_margin": "0.1",
+    "one_means_of_the_input": "pass",
     "groups": [
      {
       "count": 20,
@@ -14429,7 +15283,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -14452,7 +15308,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -14475,7 +15333,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -14488,6 +15348,32 @@
      }
     ],
     "violation_value": 1
+   },
+   "code": "OUTCOME_MEANING_MISMATCH"
+  },
+  {
+   "name": "meaning-violation-value-null",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ],
+    "violation_value": null
    },
    "code": "OUTCOME_MEANING_MISMATCH"
   },
@@ -14512,7 +15398,10 @@
     "independence_declared": true,
     "mixed_order_kept": null,
     "source": "eosa",
+    "control_arm": false,
+    "grouped": false,
     "harm_margin": "0.1",
+    "one_means_of_the_input": null,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -14520,8 +15409,7 @@
       "candidate": "pass",
       "cases": 30
      }
-    ],
-    "one_means_of_the_input": null
+    ]
    },
    "code": "OUTCOME_MEANING_REQUIRED"
   },
@@ -14534,7 +15422,10 @@
     "independence_declared": true,
     "mixed_order_kept": null,
     "source": "eosa",
+    "control_arm": false,
+    "grouped": false,
     "harm_margin": "0.1",
+    "one_means_of_the_input": "bad_event",
     "planned_cases": 30,
     "outcomes": [
      {
@@ -14542,8 +15433,7 @@
       "candidate": "pass",
       "cases": 30
      }
-    ],
-    "one_means_of_the_input": "bad_event"
+    ]
    },
    "code": "OUTCOME_MEANING_MISMATCH"
   },
@@ -14555,7 +15445,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -14578,9 +15470,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -14601,7 +15496,10 @@
     "independence_declared": true,
     "mixed_order_kept": null,
     "source": "eosa",
+    "control_arm": false,
+    "grouped": false,
     "harm_margin": "0.1",
+    "one_means_of_the_input": "bad_event",
     "planned_cases": 30,
     "outcomes": [
      {
@@ -14621,7 +15519,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -14645,7 +15545,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "improvement_threshold": "0.05",
     "margin": "0.2",
     "planned_cases": 30,
@@ -14667,7 +15569,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": true,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -14678,8 +15582,7 @@
       "candidate": "pass",
       "cases": 30
      }
-    ],
-    "control_arm": true
+    ]
    },
    "code": "CONTROL_ARM_NOT_ALLOWED"
   },
@@ -14690,7 +15593,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -14713,9 +15618,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -14735,9 +15643,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -14757,7 +15668,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -14780,7 +15693,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -14804,7 +15719,10 @@
     "independence_declared": true,
     "mixed_order_kept": null,
     "source": "eosa",
+    "control_arm": false,
+    "grouped": false,
     "harm_margin": "0.1",
+    "one_means_of_the_input": "pass",
     "planned_cases": 30,
     "outcomes": [
      {
@@ -14824,7 +15742,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "margin": "0.2",
     "planned_cases": 30,
@@ -14846,9 +15766,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "1",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -14868,7 +15791,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.050001",
     "margin": "0.2",
@@ -14891,7 +15816,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.1",
     "margin": "0.2",
@@ -14914,7 +15841,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "planned_cases": 30,
@@ -14936,9 +15865,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -14959,7 +15891,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.200001",
@@ -14983,7 +15917,10 @@
     "independence_declared": true,
     "mixed_order_kept": null,
     "source": "eosa",
+    "control_arm": false,
+    "grouped": false,
     "harm_margin": "0.200001",
+    "one_means_of_the_input": "pass",
     "planned_cases": 30,
     "outcomes": [
      {
@@ -15002,7 +15939,9 @@
     "error_per_direction": "0.05",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -15025,7 +15964,9 @@
     "missing_outcomes": "ignore",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -15048,7 +15989,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -15073,6 +16016,8 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -15088,7 +16033,8 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true
+       "other_claims_passed": true,
+       "passed": true
       }
      },
      "held_out": {
@@ -15114,9 +16060,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 0,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -15124,8 +16073,7 @@
       "candidate": "pass",
       "cases": 30
      }
-    ],
-    "minimum_pairs": 0
+    ]
    },
    "code": "MINIMUM_PAIRS_INVALID"
   },
@@ -15137,9 +16085,12 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1.5,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -15147,8 +16098,7 @@
       "candidate": "pass",
       "cases": 30
      }
-    ],
-    "minimum_pairs": 1.5
+    ]
    },
    "code": "MINIMUM_PAIRS_INVALID"
   },
@@ -15160,7 +16110,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -15185,7 +16137,10 @@
     "independence_declared": true,
     "mixed_order_kept": null,
     "source": "eosa",
+    "control_arm": false,
+    "grouped": false,
     "harm_margin": "0.1",
+    "one_means_of_the_input": "pass",
     "planned_cases": 30,
     "outcomes": [
      {
@@ -15210,6 +16165,8 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -15255,8 +16212,11 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "stages": {
      "held_in": {
       "status": "evaluated",
@@ -15299,8 +16259,11 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "maximum_case_drop_rate": "1",
     "stages": {
      "held_in": {
@@ -15333,6 +16296,858 @@
    "code": "CASE_DROP_RATE_INVALID"
   },
   {
+   "name": "goppi-without-stages",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "STAGES_REQUIRED"
+  },
+  {
+   "name": "goppi-without-stages-improvement",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "STAGES_REQUIRED"
+  },
+  {
+   "name": "goppi-without-held-out",
+   "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "screen": {
+       "other_claims_passed": true
+      }
+     }
+    }
+   },
+   "code": "STAGES_REQUIRED"
+  },
+  {
+   "name": "screen-claim-unknown",
+   "input": {
+    "screen_requires": [
+     "critical"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "screen": {
+       "other_claims_passed": true
+      }
+     },
+     "held_out": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ]
+     }
+    }
+   },
+   "code": "SCREEN_CLAIM_NOT_ALLOWED"
+  },
+  {
+   "name": "minimum-pairs-absent",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "MINIMUM_PAIRS_INVALID"
+  },
+  {
+   "name": "form-no-independence-declared",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "mixed_order_kept": true,
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-no-mixed-order-kept",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-no-source",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "control_arm": false,
+    "grouped": false,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-no-control-arm",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "external",
+    "grouped": false,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-no-grouped",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "external",
+    "control_arm": false,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-no-planned-cases",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-no-outcomes",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-independence-is-text",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": "true",
+    "mixed_order_kept": true,
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-order-is-1",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": 1,
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-source-unknown",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi2",
+    "control_arm": false,
+    "grouped": false,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-new-field",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ],
+    "harm_margins": "0.1"
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-groups-in-a-plan-without-groups",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "groups": [
+     {
+      "count": 15,
+      "planned_cases": 2,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 2
+       }
+      ]
+     }
+    ]
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-slot-without-a-run",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ],
+    "record_problem": "slot_without_a_run"
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "groups-left-out",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "external",
+    "control_arm": false,
+    "grouped": true,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "GROUP_REQUIRED"
+  },
+  {
+   "name": "more-outcomes-than-planned",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 29,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "CASE_NOT_PLANNED"
+  },
+  {
+   "name": "form-no-screen-requires",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "screen": {
+       "other_claims_passed": true,
+       "passed": false
+      }
+     },
+     "held_out": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ]
+     }
+    }
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-no-screen",
+   "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ]
+     },
+     "held_out": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ]
+     }
+    }
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-no-mark",
+   "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "screen": {
+       "other_claims_passed": true
+      }
+     },
+     "held_out": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ]
+     }
+    }
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-no-other-claims",
+   "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "screen": {
+       "passed": false
+      }
+     },
+     "held_out": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ]
+     }
+    }
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-other-claims-is-text",
+   "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "screen": {
+       "other_claims_passed": "no",
+       "passed": false
+      }
+     },
+     "held_out": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ]
+     }
+    }
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-no-status",
+   "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
+    "stages": {
+     "held_in": {
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "screen": {
+       "other_claims_passed": true,
+       "passed": false
+      }
+     },
+     "held_out": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ]
+     }
+    }
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-status-unknown",
+   "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
+    "stages": {
+     "held_in": {
+      "status": "paused",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "screen": {
+       "other_claims_passed": true,
+       "passed": false
+      }
+     },
+     "held_out": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ]
+     }
+    }
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
    "name": "two-stages-external",
    "input": {
     "screen_requires": [],
@@ -15342,6 +17157,8 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -15387,8 +17204,11 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "eosa",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "stages": {
      "held_in": {
       "status": "evaluated",
@@ -15429,6 +17249,8 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": true,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -15480,8 +17302,11 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": true,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "stages": {
      "held_in": {
       "status": "evaluated",
@@ -15530,8 +17355,11 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "stages": {
      "held_in": {
       "status": "evaluated",
@@ -15584,8 +17412,11 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "stages": {
      "held_in": {
       "status": "evaluated",
@@ -15636,6 +17467,8 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -15684,7 +17517,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.3",
@@ -15707,7 +17542,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.30",
@@ -15730,7 +17567,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "1",
@@ -15753,7 +17592,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "-0",
@@ -15776,7 +17617,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.10",
@@ -15799,7 +17642,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.0",
@@ -15822,7 +17667,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "1e-1",
@@ -15845,7 +17692,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "-0.1",
@@ -15868,7 +17717,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.0500001",
@@ -15891,7 +17742,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": 0.1,
@@ -15914,7 +17767,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -15937,7 +17792,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.050",
     "margin": "0.2",
@@ -15961,7 +17818,10 @@
     "independence_declared": true,
     "mixed_order_kept": null,
     "source": "eosa",
+    "control_arm": false,
+    "grouped": false,
     "harm_margin": "0.10",
+    "one_means_of_the_input": "pass",
     "planned_cases": 30,
     "outcomes": [
      {
@@ -15981,7 +17841,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -16005,7 +17867,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -16029,7 +17893,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -16053,7 +17919,9 @@
     "missing_outcomes": "count_against_candidate",
     "independence_declared": true,
     "mixed_order_kept": true,
-    "source": "goppi",
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -16081,8 +17949,11 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "stages": {
      "held_in": {
       "status": "evaluated",
@@ -16132,8 +18003,11 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "improvement",
     "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
     "stages": {
      "held_in": {
       "status": "evaluated",
@@ -16173,6 +18047,8 @@
     "independence_declared": true,
     "mixed_order_kept": true,
     "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
     "question": "non_regression",
     "improvement_threshold": "0.05",
     "margin": "0.2",
@@ -16435,34 +18311,6 @@
  "versions": [
   {
    "input": {
-    "version": "goppi.external_paired_plan.v1",
-    "action": "read"
-   },
-   "code": "VERSION_NOT_READ"
-  },
-  {
-   "input": {
-    "version": "goppi.external_paired_plan.v2",
-    "action": "read"
-   },
-   "code": "VERSION_NOT_READ"
-  },
-  {
-   "input": {
-    "version": "goppi.external_paired_submission.v1",
-    "action": "read"
-   },
-   "code": "VERSION_NOT_READ"
-  },
-  {
-   "input": {
-    "version": "goppi.external_paired_submission.v2",
-    "action": "read"
-   },
-   "code": "VERSION_NOT_READ"
-  },
-  {
-   "input": {
     "version": "goppi.local_docker_cycle_plan.v1",
     "action": "read"
    },
@@ -16579,6 +18427,34 @@
     "action": "read"
    },
    "code": "VERSION_NOT_READ"
+  },
+  {
+   "input": {
+    "version": "statistics_synthesis_policy.v99",
+    "action": "read"
+   },
+   "code": "VERSION_NOT_READ"
+  },
+  {
+   "input": {
+    "version": null,
+    "action": "read"
+   },
+   "code": "VERSION_NOT_READ"
+  },
+  {
+   "input": {
+    "version": "goppi.measurement_policy.v2",
+    "action": "lock"
+   },
+   "code": "VERSION_ONLY_FOR_THE_GATE"
+  },
+  {
+   "input": {
+    "version": "statistics_synthesis_policy.v4",
+    "action": "calculate"
+   },
+   "code": "VERSIONS_NOT_FOR_EACH_OTHER"
   },
   {
    "input": {
