@@ -190,7 +190,7 @@ A policy change can change the conclusion for the same ledger. For example, a hi
 Before you change a policy, keep the earlier policy file, the earlier synthesis file, and the SHA-256 of each file.
 Treat the changed policy as a new edition: write its synthesis to a new path and state what changed and why. The synthesis records the policy hash in `policy.file_sha256`, but it does not compare that hash with an earlier policy.
 
-The effect direction is candidate minus baseline. A negative effect means that the candidate passes fewer cases.
+The effect direction is candidate minus baseline. A negative effect means that the candidate passes fewer cases. This is true only if the outcome value 1 means correct, so do not register `harm_margin` if 1 means a bad event.
 
 ## Conclusion rules
 

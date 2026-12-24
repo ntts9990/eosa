@@ -216,6 +216,12 @@ eosa can answer this question: did the candidate become worse than the baseline 
 more than you accept? You set the largest loss that you accept. This is the
 `harm_margin`. Set it before you see the results.
 
+**Use `harm_margin` only if the outcome value 1 means correct.** If 1 means a bad event, such
+as a leaked secret, the conclusion is reversed: fewer bad events can give `reject`, and more
+can give `no_harm_found`. For such a test, use `max_violations` with `"violation_value": 1` in
+the `statistics-rare` policy. It answers a different question: is the number of bad events in
+the candidate above your limit? It does not decide if the candidate became worse than the baseline.
+
 The answer has a finding and a conclusion. For this comparison, the findings are:
 
 | Finding | Meaning | Conclusion |
