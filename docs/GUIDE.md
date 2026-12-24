@@ -161,13 +161,17 @@ unverified producer claims (with no fixed provider or model requirement), and of
 `--view outcome-actions`. Check `capabilities --json` on the executable you use before
 selecting a view or interpreting a verifier label.
 
+Versions `0.0.x` do not keep backward compatibility. The table shows the
+eosa that was released with each Goppi. Other pairs can also work if the first two numbers are the
+same; see [Versions and compatibility](../README.md#versions-and-compatibility).
+
 | Goppi | eosa | Notes |
 | --- | --- | --- |
 | 0.0.6 | 0.0.6 | Released 2026-12-24. Adds `statistics-select`, which selects statistics methods before a result exists, and `statistics-ledger`, which records the results and gives one overall conclusion. The conclusion is `reject` or `needs_human_review`; it is never an approval. See the [changelog](../CHANGELOG.md#006). |
 | 0.0.5 | 0.0.5 | Released 2026-12-18. Goppi, `eosa`, and `eosa-core` use the same version. Adds `statistics-paired`, `statistics-bounds`, and `statistics-rare`; `eosa` now requires `scipy==1.18.1`. Accepts the `claude_code_2_1_341_native` runner profile. Error output on stderr uses `evidence_error.v2`, and `ingest` and `project` errors use `instrument_error.v2`. See the [changelog](../CHANGELOG.md#005). |
 | 0.0.4 | 0.0.4 | Adds `audit-authoring` for Goppi public evalset authoring exchanges. `eosa-core` 0.0.4 ships with `eosa` 0.0.4. |
-| 0.0.3 | 0.0.3 | First forward-compatibility baseline (maintainer decision, 2026-12-14); compatibility with and migration from earlier specifications and records (including 0.0.2 and Pi 1.5.0) are outside the guarantee. Adds `pi_1_8_0` / `native_pi_1_8_lifecycle.v1` trajectory review and record validation; `eosa-core` 0.0.3 ships with `eosa` 0.0.3. |
-| 0.0.2 | 0.0.2 | Historical paired release; outside the 0.0.3 forward-compatibility guarantee. |
+| 0.0.3 | 0.0.3 | Adds `pi_1_8_0` / `native_pi_1_8_lifecycle.v1` trajectory review and record validation; `eosa-core` 0.0.3 ships with `eosa` 0.0.3. |
+| 0.0.2 | 0.0.2 | Historical paired release. Later versions refuse its native inputs. |
 
 Generic `ingest` / `project` normalizes supported exports; external observations do
 not enter the current `measure` path. Goppi `audit-baseline` produces descriptive
