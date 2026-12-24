@@ -125,13 +125,16 @@ def _rows(sample: dict[str, Any], name: str) -> list[PairedUnit]:
 @pytest.mark.parametrize("sample", OUTCOME_SAMPLES, ids=[row["name"] for row in OUTCOME_SAMPLES])
 def test_the_function_gives_the_shared_outcome_sample(sample: dict[str, Any]) -> None:
     result, expected = _decide_outcomes(sample), sample["expected"]
-    close = pytest.approx(expected["lower"], rel=0, abs=DOCUMENT["tolerance"]["absolute"])
+    # A newer pytest refuses `approx(None)` in a comparison.
+    close = None if expected["lower"] is None else pytest.approx(
+        expected["lower"], rel=0, abs=DOCUMENT["tolerance"]["absolute"]
+    )
     first, second = result.decision, result.decision_with_failed_baseline_missing
     assert list(result.units) == _rows(sample, "units")
     assert (first.state, first.reason, first.method) == (
         expected["state"], expected["reason"], expected["method"]
     )
-    assert first.lower == (None if expected["lower"] is None else close)
+    assert first.lower == close
     assert first.upper == (None if expected["upper"] is None else pytest.approx(
         expected["upper"], rel=0, abs=DOCUMENT["tolerance"]["absolute"]
     ))

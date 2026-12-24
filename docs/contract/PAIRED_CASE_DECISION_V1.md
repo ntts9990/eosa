@@ -7,7 +7,8 @@ This text defines the full calculation. A second implementation must follow it a
 
 The rule compares one paired binary difference with a registered threshold, for cases that are single independent units.
 It gives only a position: `above` the threshold, or `withheld`.
-The rule has no condition on how the two arms of a case were run. Its only declaration is that the cases are independent.
+The limit `e` does not need a condition on how the two arms of a case depend on each other. The only declaration in the input is that the cases are independent.
+The caller checks two other points: each arm has its own run ([limit](#what-the-rule-does-not-cover)), and the mixed order was kept ([failed baseline slots](#failed-baseline-slots)).
 [Paired decision rule v1](PAIRED_DECISION_V1.md) is the rule for groups of cases. Step 1 chooses between the two rules.
 
 ## Quantity
@@ -383,7 +384,7 @@ With `t = 0.05`, `e = 0.05`, `u = 0.3`, and `w = 0.05`, the chance is 8% for 12 
 | The largest probability is at a mean difference equal to the threshold. | Mathematics. One more improved case, or one fewer worsened case, never leaves the set `A`. So a larger probability to improve, or a smaller probability to get worse, in one case never lowers `P(A)`. |
 | A worst truth exists in which each case is one of six kinds: always improved, always worsened, always the same, never worsened, never improved, and always changed. | Mathematics. With the other cases and the difference of one case fixed, `P(A)` is linear in the probability that this case gets worse. So an end of its range is as bad or worse. |
 | The cases of one kind have one common probability. | Mathematics (Hoeffding 1956). |
-| For a set whose largest probability is near `e` or below it, no truth with a larger probability than the family was found. | A search, not a proof. All counts of the six kinds for case counts from 6 to 30 (not each count at each threshold), at the last accepted and the first refused set. Searches without the six kinds for 6 to 200 cases at the thresholds -0.05, -0.1 and -0.2. |
+| For a set whose largest probability is near `e` or below it, no truth with a larger probability than the family was found. | A search, not a proof. All counts of the six kinds for case counts from 6 to 30 (not each count at each threshold), at the last accepted and the first refused set. Searches without the six kinds for 6 to 200 cases at the thresholds -0.05, -0.1 and -0.2. A climbing search for 16 to 200 cases at the thresholds 0, 0.05 and 0.1. |
 | For a set with a large probability, the family can be too small. | An example: 20 cases, `t = 0.05`, the result (3, 1). The family gives 0.5625. Three cases that always change and improve with 5/6, one case that always gets worse, and 16 cases that never change give 0.5787. The smallest family value for which a difference was found is 0.256. No state depends on such a set. |
 | `Q` is an upper limit of the largest probability over the family. | The Bernstein form ([Upper limit](#upper-limit)). |
 | `S` grows with `b` and falls with `c`. | A calculation with 50 digits for each `n` up to 200 at the thresholds of [Table](#table). Each calculated table is checked ([Table](#table)). |
