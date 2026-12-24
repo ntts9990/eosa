@@ -58,6 +58,9 @@ MAX_ERROR_LOCATION_LENGTH = 512
 ERROR_SCHEMA = "evidence_error.v2"
 # Only a refusal that names the values of a choice that the user must make has this version.
 CHOICE_ERROR_SCHEMA = "evidence_error.v3"
+# Only a refusal of the comparison question has this version. It says what to write.
+REFUSAL_ERROR_SCHEMA = "evidence_error.v4"
+MAX_ERROR_MESSAGE_LENGTH = 1024
 # Stored record analyses keep this earlier shape; record contracts embed it unchanged.
 RECORD_ERROR_SCHEMA = "evidence_error.v1"
 
@@ -192,6 +195,16 @@ def with_choice(error: EvidenceError, path: str, choices: Mapping[str, str]) -> 
         "path": path,
         "choices": [{"value": value, "effect": effect} for value, effect in choices.items()],
     }
+    return error
+
+
+def with_message(error: EvidenceError, message: str) -> EvidenceError:
+    """Say in words what is wrong and what to write.
+
+    The caller gives fixed text of the contract. It never copies a name from the input.
+    """
+    error.payload["schema"] = REFUSAL_ERROR_SCHEMA
+    error.payload["message"] = message[:MAX_ERROR_MESSAGE_LENGTH]
     return error
 
 

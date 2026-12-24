@@ -1,0 +1,236 @@
+{
+  "$defs": {
+    "selection": {
+      "additionalProperties": false,
+      "properties": {
+        "primary_repeat_index": {
+          "const": 0
+        },
+        "split": {
+          "enum": [
+            "explore",
+            "confirm"
+          ]
+        },
+        "stage": {
+          "enum": [
+            "same_batch",
+            "held_in",
+            "held_out"
+          ]
+        }
+      },
+      "required": [
+        "stage",
+        "split",
+        "primary_repeat_index"
+      ],
+      "type": "object"
+    },
+    "source": {
+      "additionalProperties": false,
+      "properties": {
+        "authentication": {
+          "const": "not_independently_verified"
+        },
+        "identity": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "identity_scope": {
+          "enum": [
+            "input_file_bytes",
+            "paired_manifest_content"
+          ]
+        },
+        "kind": {
+          "enum": [
+            "operator_supplied",
+            "verified_goppi_exchange"
+          ]
+        },
+        "portable_content_verified": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "identity",
+        "identity_scope",
+        "portable_content_verified",
+        "authentication"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "urn:eosa:contract:paired_missingness_bounds.v2",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The smallest and the largest difference that the missing outcomes permit, with what the input said about the test.",
+  "properties": {
+    "bounds": {
+      "additionalProperties": false,
+      "properties": {
+        "denominator": {
+          "maximum": 10000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "lower": {
+          "maximum": 1,
+          "minimum": -1,
+          "type": "number"
+        },
+        "lower_numerator": {
+          "maximum": 10000,
+          "minimum": -10000,
+          "type": "integer"
+        },
+        "upper": {
+          "maximum": 1,
+          "minimum": -1,
+          "type": "number"
+        },
+        "upper_numerator": {
+          "maximum": 10000,
+          "minimum": -10000,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "lower_numerator",
+        "upper_numerator",
+        "denominator",
+        "lower",
+        "upper"
+      ],
+      "type": "object"
+    },
+    "counts": {
+      "additionalProperties": false,
+      "properties": {
+        "additional_repeat_slots_excluded": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "complete_cases": {
+          "maximum": 10000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "incomplete_cases": {
+          "maximum": 10000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "planned_cases": {
+          "maximum": 10000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "unavailable_slots": {
+          "maximum": 20000,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "planned_cases",
+        "complete_cases",
+        "incomplete_cases",
+        "unavailable_slots",
+        "additional_repeat_slots_excluded"
+      ],
+      "type": "object"
+    },
+    "execution_authorized": {
+      "const": false
+    },
+    "human_review": {
+      "const": "required"
+    },
+    "interpretation": {
+      "const": "identification_bounds_not_confidence_interval"
+    },
+    "limitations": {
+      "const": [
+        "source_authentication_not_independently_verified",
+        "missing_values_can_be_zero_or_one",
+        "no_approval_authority"
+      ]
+    },
+    "merge_authorized": {
+      "const": false
+    },
+    "method": {
+      "const": "planned_paired_binary_identification_bounds.v1"
+    },
+    "paired_input": {
+      "additionalProperties": false,
+      "description": "What the paired input said about the test. eosa does not check it.",
+      "properties": {
+        "mixed_order_kept": {
+          "description": "If the test kept the registered mixed order of the two versions. Null if this is not known.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "one_means": {
+          "description": "What the recorded value 1 is: the task was done, or a bad event occurred.",
+          "enum": [
+            "pass",
+            "bad_event"
+          ]
+        },
+        "schema": {
+          "const": "goppi_eosa.paired_binary_common_input.v2"
+        },
+        "source": {
+          "description": "Who ran the test. `external`: a test that ran outside goppi. Then this document describes the difference, and it is not a result of the comparison.",
+          "enum": [
+            "external",
+            "eosa"
+          ]
+        }
+      },
+      "required": [
+        "schema",
+        "one_means",
+        "mixed_order_kept",
+        "source"
+      ],
+      "type": "object"
+    },
+    "schema": {
+      "const": "paired_missingness_bounds.v2"
+    },
+    "selection": {
+      "$ref": "#/$defs/selection"
+    },
+    "source": {
+      "$ref": "#/$defs/source"
+    },
+    "state": {
+      "const": "bounded"
+    }
+  },
+  "required": [
+    "schema",
+    "method",
+    "state",
+    "source",
+    "selection",
+    "counts",
+    "bounds",
+    "interpretation",
+    "human_review",
+    "merge_authorized",
+    "execution_authorized",
+    "limitations",
+    "paired_input"
+  ],
+  "title": "paired_missingness_bounds.v2",
+  "type": "object"
+}

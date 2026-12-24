@@ -504,10 +504,26 @@ def _all_reasons(data: CommonInput, policy: CommonPolicy, complete: int) -> list
     ]
 
 
-def compute_common_paired(
-    data: CommonInput, policy: CommonPolicy, *, include_mc_resolution: bool = False
-) -> dict[str, object]:
-    """Compute from validated, owned input and policy records."""
+@dataclass(frozen=True, slots=True)
+class PairedCounts:
+    """What the cases alone give, without an assumption or a resampling policy."""
+
+    planned: int
+    differences: tuple[int, ...]
+    counts: dict[str, object]
+    transitions: dict[str, int]
+    unavailable_by_reason: list[dict[str, object]]
+
+    def report(self) -> dict[str, object]:
+        return {
+            "counts": self.counts,
+            "transitions": self.transitions,
+            "unavailable_by_reason": self.unavailable_by_reason,
+        }
+
+
+def paired_counts(data: CommonInput) -> PairedCounts:
+    """Count the slots, the complete pairs and the reasons of the planned cases."""
     transitions = {name: 0 for name in ("fail_fail", "fail_pass", "pass_fail", "pass_pass")}
     observed_zero = observed_one = missing_slots = endpoint_slots = 0
     unavailable: Counter[tuple[str, str]] = Counter()
@@ -533,28 +549,10 @@ def compute_common_paired(
             differences.append(candidate - baseline)
     complete = len(differences)
     n = len(data.cases)
-    reasons = _all_reasons(data, policy, complete)
-    reason = reasons[0] if reasons else None
-    effect: float | None = None
-    direction: str | None = None
-    interval: dict[str, object] | None = None
-    test: dict[str, object] | None = None
-    if reason is None:
-        effect, interval, test = _inference(tuple(differences), policy)
-        if include_mc_resolution and policy.sign_vectors is not None:
-            test["smallest_reachable_p"] = monte_carlo_resolution(len(policy.sign_vectors))
-        direction = _direction(transitions["fail_pass"] - transitions["pass_fail"])
-    result: dict[str, object] = {
-        "schema": MC_RESULT_SCHEMA
-        if test is not None and "smallest_reachable_p" in test
-        else RESULT_SCHEMA,
-        "method": METHOD,
-        "state": "measured" if reason is None else "not_measured",
-        "reason": reason,
-        "stage": data.stage,
-        "split": data.split,
-        "primary_repeat_index": 0,
-        "counts": {
+    return PairedCounts(
+        planned=n,
+        differences=tuple(differences),
+        counts={
             "planned_cases": n,
             "complete_cases": complete,
             "missing_cases": n - complete,
@@ -565,13 +563,43 @@ def compute_common_paired(
             "missing_slots": missing_slots,
             "additional_repeat_slots_excluded": data.additional_repeat_slots_excluded,
         },
-        "transitions": transitions,
-        "unavailable_by_reason": [
+        transitions=transitions,
+        unavailable_by_reason=[
             {"source_status": status, "reason": reason, "count": count}
             for (status, reason), count in sorted(
                 unavailable.items(), key=lambda item: (item[0][0].encode(), item[0][1].encode())
             )
         ],
+    )
+
+
+def compute_common_paired(
+    data: CommonInput, policy: CommonPolicy, *, include_mc_resolution: bool = False
+) -> dict[str, object]:
+    """Compute from validated, owned input and policy records."""
+    counted = paired_counts(data)
+    reasons = _all_reasons(data, policy, len(counted.differences))
+    reason = reasons[0] if reasons else None
+    effect: float | None = None
+    direction: str | None = None
+    interval: dict[str, object] | None = None
+    test: dict[str, object] | None = None
+    if reason is None:
+        effect, interval, test = _inference(counted.differences, policy)
+        if include_mc_resolution and policy.sign_vectors is not None:
+            test["smallest_reachable_p"] = monte_carlo_resolution(len(policy.sign_vectors))
+        direction = _direction(sum(counted.differences))
+    result: dict[str, object] = {
+        "schema": MC_RESULT_SCHEMA
+        if test is not None and "smallest_reachable_p" in test
+        else RESULT_SCHEMA,
+        "method": METHOD,
+        "state": "measured" if reason is None else "not_measured",
+        "reason": reason,
+        "stage": data.stage,
+        "split": data.split,
+        "primary_repeat_index": 0,
+        **counted.report(),
         "effect": effect,
         "direction": direction,
         "interval": interval,

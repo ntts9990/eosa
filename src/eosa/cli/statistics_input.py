@@ -7,10 +7,24 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import cast
 
+from jsonschema.exceptions import ValidationError
+
 from eosa._json import DecodeError, decode_json
-from eosa.cli.evidence import EvidenceError
-from eosa.cli.local_json import read_source, validate
+from eosa.cli.evidence import EvidenceError, with_message
+from eosa.cli.local_json import Validator, read_source, validate
+from eosa.cli.schema_failure import describe
+from eosa.instrument.evidence.common_paired import (
+    INPUT_SCHEMA as PAIRED_INPUT_V1,
+)
+from eosa.instrument.evidence.common_paired import (
+    CommonInput,
+    CommonPairedError,
+    parse_common_input,
+)
+from eosa.instrument.evidence.comparison_lock import ComparisonRefusal
 from eosa.instrument.evidence.paired_binary import OUTPUT_MAX_BYTES
+from eosa.instrument.evidence.paired_input import INPUT_SCHEMA_V2 as PAIRED_INPUT_V2
+from eosa.instrument.evidence.paired_input import parse_input_v2
 from eosa.instrument.evidence.statistics_report_binding import Artifact
 from eosa.instrument.evidence.statistics_selection import (
     COST_INPUT_SCHEMA,
@@ -65,6 +79,54 @@ def validated_file(
     document, identity = decoded_object(path, location=location, maximum=maximum)
     validate(packaged_validator(schema), document, EvidenceError, "INVALID_INPUT", location)
     return document, identity
+
+
+def refusal_error(exc: ComparisonRefusal, location: str) -> EvidenceError:
+    """Give the code of the contract and its text, which says what to write."""
+    message = str(exc).removeprefix(f"{exc.code}: ")
+    return with_message(common_input_error(exc.code, location), message)
+
+
+def with_form_detail(error: EvidenceError, schema: str, document: object) -> EvidenceError:
+    """Name the place of a wrong form from the installed contract, if the contract finds it."""
+    if error.payload["reason"] == "RECORD_FORM_INVALID":
+        validator = cast(Validator, packaged_validator(schema))
+        try:
+            validator.validate(document)
+        except ValidationError as failure:
+            detail = describe(failure)
+            if detail is not None:
+                error.payload["schema_failure"] = detail
+    return error
+
+
+def read_paired_input(
+    path: Path, *, versions: Sequence[str], maximum: int
+) -> tuple[CommonInput, str]:
+    """Read the paired input. Version 2 has its own refusals, and they come before its schema."""
+    document, identity = decoded_object(path, location="/input", maximum=maximum)
+    if document.get("schema") == PAIRED_INPUT_V2 and PAIRED_INPUT_V2 in versions:
+        try:
+            data = parse_input_v2(document)
+        except ComparisonRefusal as exc:
+            raise with_form_detail(
+                refusal_error(exc, "/input"), PAIRED_INPUT_V2, document
+            ) from None
+        validate(
+            packaged_validator(PAIRED_INPUT_V2), document, EvidenceError, "INVALID_INPUT", "/input"
+        )
+        return data, identity
+    validate(
+        packaged_validator(PAIRED_INPUT_V1), document, EvidenceError, "INVALID_INPUT", "/input"
+    )
+    return paired_input_v1(document), identity
+
+
+def paired_input_v1(document: object) -> CommonInput:
+    try:
+        return parse_common_input(document)
+    except CommonPairedError as exc:
+        raise common_input_error(exc.code, "/input") from exc
 
 
 def read_report_pair(path: Path | None) -> Artifact | None:

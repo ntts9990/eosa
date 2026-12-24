@@ -17,6 +17,7 @@ from eosa.instrument.evidence.common_paired import (
     POLICY_SCHEMA,
     monte_carlo_resolution,
 )
+from eosa.instrument.evidence.paired_outcomes import GROUPED_REPORT
 from eosa.instrument.evidence.statistics_blanks import (
     ARMS,
     COUNT_AS_FAILURES,
@@ -604,7 +605,9 @@ VALUE_CELLS = ("fail_pass_cases", "pass_fail_cases", "fail_fail_cases", "pass_pa
 
 
 def render_paired(report: dict[str, object]) -> str:
-    if report["schema"] in (CLUSTER_REPORT_SCHEMA, CLUSTER_REASONS_REPORT_SCHEMA):
+    if report["schema"] in (
+        CLUSTER_REPORT_SCHEMA, CLUSTER_REASONS_REPORT_SCHEMA, GROUPED_REPORT
+    ):
         result = _object(report["result"])
         counts = _object(result["counts"])
         interval = result["interval"]

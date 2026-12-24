@@ -42,7 +42,15 @@ def check_build_config(root: Path) -> None:
     config = tomllib.loads((root / "pyproject.toml").read_text())
     assert config["build-system"]["build-backend"] == "uv_build"
     includes = config["tool"]["uv"]["build-backend"]["source-include"]
-    owners = sorted(item for item in includes if item.startswith(f"{OWNERS}/"))
+    listed = [item for item in includes if item.startswith(f"{OWNERS}/")]
+    # A pattern stands for the authored files that the build finds with it.
+    owners = sorted(
+        name for item in listed
+        for name in (
+            (path.relative_to(root).as_posix() for path in root.glob(item)) if "*" in item
+            else [item]
+        )
+    )
     assert owners == [f"{OWNERS}/{name}" for name in population(root)], "UNLINKED_OR_UNINCLUDED"
 
 
@@ -382,8 +390,11 @@ def test_config_guard_accepts_a_linked_included_population(tmp_path: Path) -> No
         (("a.schema.json",), ("contracts/a.schema.json", "contracts/b.schema.json")),
         # A packaged link whose owner the sdist would not carry.
         (("a.schema.json", "b.schema.json"), ("contracts/a.schema.json",)),
+        # A pattern that finds only one of the two files, and one file that two items find.
+        (("a.v1.schema.json", "b.schema.json"), ("contracts/a.v*.schema.json",)),
+        (("a.v1.schema.json",), ("contracts/a.v*.schema.json", "contracts/a.v1.schema.json")),
     ],
-    ids=["included-not-linked", "linked-not-included"],
+    ids=["included-not-linked", "linked-not-included", "pattern-misses-one", "found-two-times"],
 )
 def test_config_guard_rejects_an_unpackaged_or_unincluded_schema(
     tmp_path: Path, names: tuple[str, ...], includes: tuple[str, ...]

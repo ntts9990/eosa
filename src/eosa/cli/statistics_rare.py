@@ -10,10 +10,12 @@ from typing import cast
 from eosa.cli.evidence import EvidenceError, ReportOutput, run_cli, usage_error
 from eosa.cli.local_json import validate
 from eosa.cli.statistics_groups import group_binding, read_resampling
-from eosa.cli.statistics_input import common_input_error, decoded_object
+from eosa.cli.statistics_input import common_input_error, decoded_object, refusal_error
 from eosa.cli.statistics_paired import configure_source, read_common_input, read_grouped_input
 from eosa.cli.statistics_summary import configure_output, render_rare
-from eosa.instrument.evidence.common_paired import CommonPairedError, parse_common_input
+from eosa.instrument.evidence.common_paired import CommonInput
+from eosa.instrument.evidence.comparison_lock import ComparisonRefusal, check_outcome_meaning
+from eosa.instrument.evidence.paired_outcomes import stated
 from eosa.instrument.evidence.paired_sensitivity import (
     PairedSensitivityError,
     rare_violation_counts,
@@ -21,6 +23,7 @@ from eosa.instrument.evidence.paired_sensitivity import (
 from eosa.instrument.evidence.statistics_blanks import (
     SPLIT_GROUPED_RESULT_SCHEMA,
     SPLIT_RESULT_SCHEMA,
+    STATED_SCHEMAS,
     split_slice,
 )
 from eosa.instrument.evidence.statistics_stratum import (
@@ -92,6 +95,17 @@ def _policy(document: dict[str, object]) -> tuple[str, int, float, bool]:
     return arm, polarity, confidence, independent
 
 
+def _check_meaning(data: CommonInput, violation_value: int) -> bool:
+    """Tell if the input says what 1 is. Then the counted value must be the bad outcome."""
+    if data.facts is None:
+        return False
+    try:
+        check_outcome_meaning(data.facts.one_means, violation_value, ())
+    except ComparisonRefusal as exc:
+        raise refusal_error(exc, "/policy/violation_value") from None
+    return True
+
+
 def _produce_v2(
     args: argparse.Namespace, policy: dict[str, object], policy_hash: str,
 ) -> dict[str, object]:
@@ -103,22 +117,23 @@ def _produce_v2(
     if plan_path is not None and not design.clustered:
         raise usage_error()
     plan, plan_hash = read_resampling(plan_path, len(groups.clusters))
+    data = groups.data
+    split = _check_meaning(data, cast(int, policy["violation_value"])) or args.split_blanks
     try:
         population = slice_cases(groups, cast(str | None, policy["stratum"]))
         arm, value = cast(Arm, policy["arm"]), cast(int, policy["violation_value"])
         confidence = float(cast(float, policy["confidence"]))
         report = (
             split_rare_report(population, arm, value, design, confidence, plan)
-            if args.split_blanks
+            if split
             else rare_report(count_events(population, arm, value), design, confidence, plan)
         )
     except StratumError as exc:
         raise common_input_error(str(exc), "/groups") from exc
     except (PairedSensitivityError, RareViolationLimitError) as exc:
         raise common_input_error(str(exc), "/policy") from exc
-    data = groups.data
-    return {
-        "schema": SPLIT_GROUPED_RESULT_SCHEMA if args.split_blanks else RESULT_SCHEMA_V2,
+    return stated({
+        "schema": SPLIT_GROUPED_RESULT_SCHEMA if split else RESULT_SCHEMA_V2,
         "method": METHOD_V2,
         "source": source,
         "policy": {**policy, "file_sha256": policy_hash, "resampling_file_sha256": plan_hash},
@@ -130,13 +145,13 @@ def _produce_v2(
             "independence_and_registration_time_not_verified",
             "bootstrap_coverage_not_established_for_design",
             "exact_endpoints_require_independent_units_and_target_their_mean_event_probability",
-            *([SOURCE_REASONS_LIMIT] if args.split_blanks else []),
+            *([SOURCE_REASONS_LIMIT] if split else []),
             "no_approval_authority",
         ],
         "human_review": "required",
         "merge_authorized": False,
         "execution_authorized": False,
-    }
+    }, data)
 
 
 def produce(args: argparse.Namespace) -> dict[str, object]:
@@ -152,16 +167,16 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
         return _produce_v2(args, policy_doc, policy_sha)
     if legacy is None:
         raise usage_error()
-    document, source = legacy
+    data, source = legacy
     arm, polarity, confidence, independent = _policy(policy_doc)
+    separate = _check_meaning(data, polarity) or args.split_blanks
     try:
-        data = parse_common_input(document)
         split, population = split_slice(CaseSlice(None, None, (data.cases,)), polarity)
-        cases = population.cluster_cases[0] if args.split_blanks else data.cases
+        cases = population.cluster_cases[0] if separate else data.cases
         counts = rare_violation_counts(
             tuple(getattr(case, arm).value for case in cases), violation_value=polarity
         )
-    except (CommonPairedError, PairedSensitivityError) as exc:
+    except PairedSensitivityError as exc:
         raise common_input_error(str(exc), "/input") from exc
     complete = independent and counts.unavailable_opportunities == 0
     sensitivity = None
@@ -212,10 +227,10 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
             "no_approval_authority",
         ],
     }
-    if not args.split_blanks:
+    if not separate:
         return result
     del result["exact_upper_complete"], result["upper_missing_as_violation"]
-    return result | {
+    return stated(result | {
         "schema": SPLIT_RESULT_SCHEMA,
         "counts": split,
         "upper_without_blanks": exact,
@@ -226,7 +241,7 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
             SOURCE_REASONS_LIMIT,
             "no_approval_authority",
         ],
-    }
+    }, data)
 
 
 def main(argv: list[str]) -> int:
@@ -238,6 +253,7 @@ def main(argv: list[str]) -> int:
         ReportOutput(
             (
                 RESULT_SCHEMA, RESULT_SCHEMA_V2, SPLIT_RESULT_SCHEMA, SPLIT_GROUPED_RESULT_SCHEMA,
+                *STATED_SCHEMAS,
             ),
             summary=render_rare,
         ),

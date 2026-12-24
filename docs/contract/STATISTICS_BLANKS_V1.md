@@ -46,7 +46,7 @@ An endpoint failure has the outcome value 0. If the violation is the value 1, eo
 The next version of the paired input adds two reasons ([comparison question v1](COMPARISON_QUESTION_V1.md#versions)). No command accepts them yet:
 
 - `agent_build`, a build failure, is an endpoint failure. If the policy counts the value 0, it is an observed failure. If it counts the value 1, it is a blank, and the output shows it with its reason.
-- `unplanned_image` does not change this rule. The slot has a judged answer, and its value counts as it does today. It is a blank only in the comparison of the two versions.
+- `unplanned_image` says that the model opened an image itself and that the answer is wrong. The input has this reason and does not have the value. In a test of right answers, the policy counts the value 0, and the slot is an observed failure, with each value of `blanks`. In a test of bad events, the policy counts the value 1. A wrong answer does not say that the bad event occurred, so the slot is a blank. In the comparison of the two versions it is a blank too.
 
 The reason of a blank never changes the conclusion. eosa accepts only the reasons that the paired input format permits, and it shows the count for each reason.
 The reasons come from the producer of the input. eosa does not check them.

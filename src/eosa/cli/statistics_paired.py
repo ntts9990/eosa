@@ -14,8 +14,9 @@ from eosa.cli.statistics_groups import group_binding, read_groups
 from eosa.cli.statistics_input import (
     common_input_error,
     decoded_object,
+    paired_input_v1,
     read_declaration,
-    validated_file,
+    read_paired_input,
 )
 from eosa.cli.statistics_summary import configure_output, render_paired
 from eosa.instrument.evidence.common_paired import (
@@ -29,11 +30,19 @@ from eosa.instrument.evidence.common_paired import (
     REASONS_RESULT_SCHEMA,
     REPORT_SCHEMA,
     SEED_BYTES,
+    CommonInput,
     CommonPairedError,
     compute_common_paired,
     generate_common_policy,
-    parse_common_input,
     parse_common_policy,
+)
+from eosa.instrument.evidence.paired_outcomes import (
+    GROUPED_REPORT,
+    PAIRED_INPUT,
+    PAIRED_REPORT,
+    grouped_result,
+    input_facts,
+    paired_result,
 )
 from eosa.instrument.evidence.statistics_case_groups import CaseGroups
 from eosa.instrument.evidence.statistics_cluster_paired import METHOD as CLUSTER_METHOD
@@ -64,6 +73,8 @@ from eosa.instrument.ingest.local_capture import CaptureError
 from eosa.instrument.ingest.schema import packaged_validator
 
 INPUT_MAX_BYTES = 8_388_608
+# The versions of the paired input that the statistics commands read.
+INPUT_VERSIONS: Final = (INPUT_SCHEMA,)
 POLICY_MAX_BYTES = 33_554_432
 LIMITATIONS = [
     "source_authentication_not_independently_verified",
@@ -138,7 +149,7 @@ def configure_source(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--goppi-executable", type=Path, metavar="PATH")
 
 
-def read_common_input(args: argparse.Namespace) -> tuple[dict[str, object], dict[str, object]]:
+def read_common_input(args: argparse.Namespace) -> tuple[CommonInput, dict[str, object]]:
     input_path = cast(Path | None, args.input)
     exchange = cast(Path | None, args.exchange)
     stage = cast(str | None, args.stage)
@@ -147,10 +158,10 @@ def read_common_input(args: argparse.Namespace) -> tuple[dict[str, object], dict
     if input_path is not None:
         if stage is not None or split is not None or executable is not None:
             raise usage_error()
-        document, identity = validated_file(
-            input_path, schema=INPUT_SCHEMA, location="/input", maximum=INPUT_MAX_BYTES
+        data, identity = read_paired_input(
+            input_path, versions=INPUT_VERSIONS, maximum=INPUT_MAX_BYTES
         )
-        return document, {
+        return data, {
             "kind": "operator_supplied",
             "identity": identity,
             "identity_scope": "input_file_bytes",
@@ -166,7 +177,7 @@ def read_common_input(args: argparse.Namespace) -> tuple[dict[str, object], dict
     except (CaptureError, TrajectoryInputError, VerifierError) as exc:
         raise trajectory_cli_error(exc) from None
     validate(packaged_validator(INPUT_SCHEMA), document, EvidenceError, "INTERNAL_ERROR")
-    return document, {
+    return paired_input_v1(document), {
         "kind": "verified_goppi_exchange",
         "identity": identity,
         "identity_scope": "paired_manifest_content",
@@ -178,11 +189,7 @@ def read_common_input(args: argparse.Namespace) -> tuple[dict[str, object], dict
 def read_grouped_input(
     args: argparse.Namespace,
 ) -> tuple[CaseGroups, str, dict[str, object]]:
-    document, source = read_common_input(args)
-    try:
-        data = parse_common_input(document)
-    except CommonPairedError as exc:
-        raise common_input_error(exc.code, "/input") from exc
+    data, source = read_common_input(args)
     groups, group_hash = read_groups(cast(Path, args.groups), data, cast(str, source["identity"]))
     return groups, group_hash, source
 
@@ -343,11 +350,8 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
         raise usage_error()
     if args.external:
         return _external(args)
-    document, source = read_common_input(args)
-    try:
-        data = parse_common_input(document)
-    except CommonPairedError as exc:
-        raise common_input_error(exc.code, "/input") from exc
+    data, source = read_common_input(args)
+    stated = {} if data.facts is None else {PAIRED_INPUT: input_facts(data.facts)}
     planned_cases = len(data.cases)
     bound = None if args.groups is None else read_groups(
         cast(Path, args.groups), data, cast(str, source["identity"])
@@ -365,13 +369,17 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
         )
         try:
             grouped_policy = parse_cluster_policy(policy_doc, len(groups.clusters))
-            grouped = compute_cluster_paired(groups, grouped_policy)
+            grouped = (grouped_result if stated else compute_cluster_paired)(
+                groups, grouped_policy
+            )
         except CommonPairedError as exc:
             raise _policy_error(exc) from exc
         return {
-            "schema": CLUSTER_REASONS_REPORT_SCHEMA if "reasons" in grouped
+            "schema": GROUPED_REPORT if stated
+            else CLUSTER_REASONS_REPORT_SCHEMA if "reasons" in grouped
             else CLUSTER_REPORT_SCHEMA,
             "source": source,
+            **stated,
             "selection": grouped["selection"],
             "case_groups": group_binding(groups, groups_sha),
             "policy": {"file_sha256": policy_sha},
@@ -384,14 +392,15 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
     validate(
         packaged_validator(POLICY_SCHEMA), policy_doc, EvidenceError, "INVALID_INPUT", "/policy"
     )
-    result = compute_common_paired(
+    result = paired_result(data, policy) if stated else compute_common_paired(
         data, policy, include_mc_resolution=cast(bool, args.include_mc_resolution)
     )
     return {
-        "schema": {
+        "schema": PAIRED_REPORT if stated else {
             MC_RESULT_SCHEMA: MC_REPORT_SCHEMA, REASONS_RESULT_SCHEMA: REASONS_REPORT_SCHEMA,
         }.get(cast(str, result["schema"]), REPORT_SCHEMA),
         "source": source,
+        **stated,
         "policy": {"file_sha256": policy_sha},
         "selection": {
             "stage": data.stage,
@@ -408,11 +417,11 @@ def _output_schema(args: argparse.Namespace) -> OutputSchemas:
         return EXTERNAL_REPORT_SCHEMA
     if args.groups is not None:
         return CLUSTER_POLICY_SCHEMA if args.make_policy else (
-            CLUSTER_REPORT_SCHEMA, CLUSTER_REASONS_REPORT_SCHEMA
+            CLUSTER_REPORT_SCHEMA, CLUSTER_REASONS_REPORT_SCHEMA, GROUPED_REPORT
         )
     if args.make_policy:
         return POLICY_SCHEMA
-    versions = (REPORT_SCHEMA, REASONS_REPORT_SCHEMA)
+    versions = (REPORT_SCHEMA, REASONS_REPORT_SCHEMA, PAIRED_REPORT)
     return (*versions, MC_REPORT_SCHEMA) if args.include_mc_resolution else versions
 
 
