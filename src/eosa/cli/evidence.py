@@ -56,6 +56,8 @@ _LEGACY_LOCATIONS = frozenset({"/", "trajectory"})
 MAX_ERROR_REASON_LENGTH = 128
 MAX_ERROR_LOCATION_LENGTH = 512
 ERROR_SCHEMA = "evidence_error.v2"
+# Only a refusal that names the values of a choice that the user must make has this version.
+CHOICE_ERROR_SCHEMA = "evidence_error.v3"
 # Stored record analyses keep this earlier shape; record contracts embed it unchanged.
 RECORD_ERROR_SCHEMA = "evidence_error.v1"
 
@@ -178,6 +180,19 @@ class EvidenceError(ValueError):
             failure = describe(error)
             if failure is not None:
                 self.payload["schema_failure"] = failure
+
+
+def with_choice(error: EvidenceError, path: str, choices: Mapping[str, str]) -> EvidenceError:
+    """Explain each value of a choice that the user did not make.
+
+    `path` and `choices` come from the installed contract, never from the input.
+    """
+    error.payload["schema"] = CHOICE_ERROR_SCHEMA
+    error.payload["choice_required"] = {
+        "path": path,
+        "choices": [{"value": value, "effect": effect} for value, effect in choices.items()],
+    }
+    return error
 
 
 def usage_error() -> EvidenceError:

@@ -23,6 +23,7 @@ from scripts.build_common_statistics_report_contract import (
     build_mc_result,
     build_outcome_contracts,
 )
+from scripts.build_statistics_blanks_contracts import build_contracts as build_blanks_contracts
 
 ROOT = repo_root(Path(__file__).resolve())
 FIXTURES = ROOT / "fixtures/conformance/statistics-common-v1"
@@ -77,6 +78,14 @@ def test_resolution_contracts_match_composed_documents() -> None:
 
 def test_outcome_contracts_match_composed_documents() -> None:
     for stem, document in build_outcome_contracts().items():
+        path = ROOT / "contracts" / f"{stem}.schema.json"
+        assert json.loads(path.read_text()) == document
+
+
+def test_blanks_contracts_match_composed_documents() -> None:
+    documents = build_blanks_contracts()
+    assert len(documents) == 6  # noqa: PLR2004
+    for stem, document in documents.items():
         path = ROOT / "contracts" / f"{stem}.schema.json"
         assert json.loads(path.read_text()) == document
 

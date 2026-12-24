@@ -3,14 +3,19 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import cast
 
+from eosa.instrument.evidence.statistics_blanks import RATE_NAMES, split_slice
 from eosa.instrument.evidence.statistics_cluster_paired import (
     ClusterPolicy,
     cluster_ratio_percentiles,
 )
 from eosa.instrument.evidence.statistics_stratum import (
+    Arm,
+    CaseSlice,
     EventCounts,
     StratumError,
+    count_events,
     independence_asserted,
 )
 from eosa.instrument.service.rare_violation import exact_interval, exact_upper_limit
@@ -102,6 +107,29 @@ def rare_report(
                 counted.clusters_with_possible_events, counted.clusters, confidence=confidence,
             ) if design.clustered and design.independent_clusters else None,
         },
+    }
+
+
+def _renamed(block: object) -> dict[str, object]:
+    rows = cast(dict[str, object], block)
+    return {RATE_NAMES.get(key, key): value for key, value in rows.items()}
+
+
+def split_rare_report(  # noqa: PLR0913 - the separate parts of one violation policy
+    population: CaseSlice, arm: Arm, value: int, design: RateDesign, confidence: float,
+    policy: ClusterPolicy | None,
+) -> dict[str, object]:
+    """Give the same rates with each endpoint failure as an observed failure.
+
+    Every rate and limit uses the new count, so the limits and the cluster counts have other
+    names than in `rare_report`, where an endpoint failure is an unavailable outcome.
+    """
+    counts, counted = split_slice(population, value)
+    report = rare_report(count_events(counted, arm, value), design, confidence, policy)
+    return report | {
+        "counts": counts,
+        "case_rate": _renamed(report["case_rate"]),
+        "cluster_prevalence": _renamed(report["cluster_prevalence"]),
     }
 
 

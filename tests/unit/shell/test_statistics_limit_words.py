@@ -925,8 +925,9 @@ BINARY_CODES = {
 def test_each_schema_and_each_table_has_the_same_codes() -> None:
     codes = {*REJECT_REASONS, *REVIEW_REASONS}
     assert set(REASON_TEXT) == codes
-    absent = {"v1": COST_CODES | {"GROUP_OUTCOMES_NOT_RECORDED"}, "v2": COST_CODES,
-              "v3": BINARY_CODES}
+    blanks = {"VIOLATIONS_AND_BLANKS_ABOVE_LIMIT", "BLANKS_WOULD_EXCEED_LIMIT"}
+    absent = {"v1": COST_CODES | {"GROUP_OUTCOMES_NOT_RECORDED"} | blanks,
+              "v2": COST_CODES | blanks, "v3": BINARY_CODES | blanks, "v6": COST_CODES}
     for version, without in absent.items():
         contract = json.loads(
             (ROOT / f"contracts/statistics_synthesis.{version}.schema.json").read_text()

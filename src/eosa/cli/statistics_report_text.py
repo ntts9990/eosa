@@ -17,6 +17,7 @@ from eosa.cli.statistics_summary import (
     LIMIT_HEAD,
     REASON_TEXT,
     RESULT_CELLS,
+    blank_statements,
     conclusion_statement,
     cost_criterion,
     decision_interval,
@@ -27,6 +28,7 @@ from eosa.cli.statistics_summary import (
     pair_cells,
     rate_upper_limits,
     reason_words,
+    split_arm_text,
     stratum_scope,
     unavailable_reasons,
     violation_definition,
@@ -304,6 +306,18 @@ def _violation(values: Document, result: Document, labels: Mapping[str, str]) ->
         digest = content_digest(name)
         label = f" ({labels[digest]})" if digest in labels else ""
         scope = [stratum_scope(f"{digest}{label}")]
+    if "upper_blanks_as_violations" in object_at(values.get("case_rate", values)):
+        out = [
+            *scope,
+            f"{violation_definition(values)} Planned cases: "
+            f"{_number(values['planned_opportunities'])}.",
+            *(
+                f"{arm.capitalize()}: "
+                f"{split_arm_text(object_at(values[arm]), values['violation_value'])}."
+                for arm in ("candidate", "baseline")
+            ),
+        ]
+        return [*out, rate_upper_limits(values, _rate)]
     out = [
         *scope,
         f"{violation_definition(values)} "
@@ -641,6 +655,7 @@ def _section_lines(  # noqa: PLR0913 - independent admitted projection inputs
         ],
         [
             f"Recorded conclusion: {conclusion_statement(result)}",
+            *blank_statements(result, numbered=True),
             *outcome_statements(result, numbered=True),
             # The line of a choice has its number, as in section 4.
             *render_statements(

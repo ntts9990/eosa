@@ -68,11 +68,11 @@ def build_mc_ledger() -> dict[str, Any]:
     return ledger
 
 
-def _contract(name: str) -> dict[str, Any]:
+def contract(name: str) -> dict[str, Any]:
     return _read(ROOT / f"contracts/{name}.schema.json")
 
 
-def _renamed(document: dict[str, Any], name: str, description: str) -> dict[str, Any]:
+def renamed(document: dict[str, Any], name: str, description: str) -> dict[str, Any]:
     document.update(
         {"$id": f"urn:eosa:contract:{name}", "title": name, "description": description}
     )
@@ -101,21 +101,21 @@ def _with_reasons(result: dict[str, Any], names: dict[str, tuple[str, int]]) -> 
 
 
 def build_reasons_result() -> dict[str, Any]:
-    result = _renamed(_read(RESULT), REASONS_RESULT, (
+    result = renamed(_read(RESULT), REASONS_RESULT, (
         "A paired result that two or more reasons block. `reason` is the first one."
     ))
     return _with_reasons(result, {"reasons": ("reason", 2)})
 
 
 def build_grouped_reasons_result() -> dict[str, Any]:
-    result = _renamed(_contract(GROUPED_RESULT), GROUPED_REASONS_RESULT, (
+    result = renamed(contract(GROUPED_RESULT), GROUPED_REASONS_RESULT, (
         "A grouped paired result whose sign-flip test two or more reasons block. `reason` and "
         "`test_reason` are the first ones. Each reason of the interval also blocks the test."
     ))
     return _with_reasons(result, {"reasons": ("reason", 1), "test_reasons": ("test_reason", 2)})
 
 
-def _count(minimum: int, maximum: int) -> dict[str, Any]:
+def count(minimum: int, maximum: int) -> dict[str, Any]:
     return {"type": "integer", "minimum": minimum, "maximum": maximum}
 
 
@@ -125,7 +125,7 @@ def _outcome_counts(rule: dict[str, Any], codes: dict[str, Any]) -> dict[str, An
             "type": ["object", "null"] if nullable else "object",
             "additionalProperties": False,
             "required": ["complete_cases", "unavailable_slots"],
-            "properties": {"complete_cases": _count(0, 10000), "unavailable_slots": unavailable},
+            "properties": {"complete_cases": count(0, 10000), "unavailable_slots": unavailable},
         }
 
     return {
@@ -138,7 +138,7 @@ def _outcome_counts(rule: dict[str, Any], codes: dict[str, Any]) -> dict[str, An
         "required": ["declared", "counted", "refused_methods"],
         "properties": {
             "declared": numbers({"const": 0}),
-            "counted": numbers(_count(1, 640000), nullable=True),
+            "counted": numbers(count(1, 640000), nullable=True),
             "refused_methods": {
                 "type": "array",
                 "maxItems": 8,
@@ -166,15 +166,15 @@ def _refusal_codes(synthesis: dict[str, Any]) -> dict[str, Any]:
 
 def build_outcome_ledger(*, cost: bool = False) -> dict[str, Any]:
     """Extend the widest ledger of each kind with the counted outcomes."""
-    ledger = _contract("statistics_ledger.v4" if cost else "statistics_ledger.v3")
+    ledger = contract("statistics_ledger.v4" if cost else "statistics_ledger.v3")
     name = OUTCOME_COST_LEDGER if cost else OUTCOME_LEDGER
-    _renamed(ledger, name, (
+    renamed(ledger, name, (
         "A statistics ledger with outcomes that a locked declaration does not have, or with a "
         "result that two or more reasons block. The declaration, the selection, and each result "
         "meet their own contracts; eosa checks these separately. A ledger grants no approval."
     ))
     properties, entry = ledger["properties"], ledger["$defs"]["entry"]["properties"]
-    synthesis = _contract("statistics_synthesis.v3" if cost else "statistics_synthesis.v2")
+    synthesis = contract("statistics_synthesis.v3" if cost else "statistics_synthesis.v2")
     properties["outcome_counts"] = _outcome_counts(entry["rule"], _refusal_codes(synthesis))
     if cost:
         ledger["required"].append("outcome_counts")
@@ -187,7 +187,7 @@ def build_outcome_ledger(*, cost: bool = False) -> dict[str, Any]:
     ]}
     schemas = [REASONS_REPORT, GROUPED_REASONS_REPORT]
     entry["result_schema"]["enum"] += schemas
-    properties["checklist_binding"] = _contract("statistics_ledger.v5")["properties"][
+    properties["checklist_binding"] = contract("statistics_ledger.v5")["properties"][
         "checklist_binding"
     ]
     ledger["anyOf"] = [
@@ -201,9 +201,9 @@ def build_outcome_ledger(*, cost: bool = False) -> dict[str, Any]:
 
 def build_outcome_synthesis(*, cost: bool = False) -> dict[str, Any]:
     """Extend the widest synthesis of each kind with counted outcomes and all reasons."""
-    synthesis = _contract("statistics_synthesis.v3" if cost else "statistics_synthesis.v2")
+    synthesis = contract("statistics_synthesis.v3" if cost else "statistics_synthesis.v2")
     name = OUTCOME_COST_SYNTHESIS if cost else OUTCOME_SYNTHESIS
-    _renamed(synthesis, name, (
+    renamed(synthesis, name, (
         "A statistics synthesis that shows the counted outcomes of a locked declaration, or every "
         "reason of a result that two or more reasons block. The conclusion rules are those of "
         "the earlier versions. The synthesis grants no approval."
@@ -341,7 +341,7 @@ def build_grouped_report(*, reasons: bool = False) -> dict[str, Any]:
             },
         },
     }
-    result = build_grouped_reasons_result() if reasons else _contract(GROUPED_RESULT)
+    result = build_grouped_reasons_result() if reasons else contract(GROUPED_RESULT)
     properties["result"] = {"$ref": "#/$defs/result"}
     embedded = {
         key: value for key, value in result.items() if key not in {"$schema", "$id", "title"}

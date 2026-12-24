@@ -28,6 +28,22 @@ from eosa.instrument.evidence.paired_decision import (
     PairedUnit,
     decide_paired_difference,
 )
+from eosa.instrument.evidence.statistics_blanks import (
+    BLANK_RULES,
+    COUNT_AS_FAILURES,
+    SPLIT_GROUPED_RESULT_SCHEMA,
+    SPLIT_RESULT_SCHEMA,
+    SPLIT_SCHEMAS,
+    ArmSplit,
+    is_split,
+    read_split,
+    reason_counts,
+    result_reason_counts,
+    split_arm,
+    split_counts_hold,
+    unavailable_count,
+    value_counts,
+)
 from eosa.instrument.evidence.statistics_cluster_paired import (
     REASONS_REPORT_SCHEMA as CLUSTER_REASONS_REPORT_SCHEMA,
 )
@@ -63,14 +79,19 @@ CHECKLIST_LEDGER_SCHEMA: Final = "statistics_ledger.v5"
 OUTCOME_LEDGER_SCHEMA: Final = "statistics_ledger.v6"
 OUTCOME_COST_LEDGER_SCHEMA: Final = "statistics_ledger.v7"
 OUTCOME_LEDGER_SCHEMAS: Final = (OUTCOME_LEDGER_SCHEMA, OUTCOME_COST_LEDGER_SCHEMA)
+# Only a ledger with a violation result that counts failures and blanks separately has it.
+BLANKS_LEDGER_SCHEMA: Final = "statistics_ledger.v8"
+EXTENDED_LEDGER_SCHEMAS: Final = (*OUTCOME_LEDGER_SCHEMAS, BLANKS_LEDGER_SCHEMA)
 SYNTHESIS_SCHEMA: Final = "statistics_synthesis.v1"
 SYNTHESIS_SCHEMA_V2: Final = "statistics_synthesis.v2"
 COST_SYNTHESIS_SCHEMA: Final = "statistics_synthesis.v3"
 OUTCOME_SYNTHESIS_SCHEMA: Final = "statistics_synthesis.v4"
 OUTCOME_COST_SYNTHESIS_SCHEMA: Final = "statistics_synthesis.v5"
+BLANKS_SYNTHESIS_SCHEMA: Final = "statistics_synthesis.v6"
 OUTCOME_COUNTS: Final = "outcome_counts"
 POLICY_SCHEMA: Final = "statistics_synthesis_policy.v1"
 COST_POLICY_SCHEMA: Final = "statistics_synthesis_policy.v2"
+BLANKS_POLICY_SCHEMA: Final = "statistics_synthesis_policy.v3"
 
 PAIRED_RULE: Final = "compare_versions.paired_common.v1"
 BOUNDS_RULE: Final = "compare_versions.missingness_bounds.v1"
@@ -84,6 +105,8 @@ RULE_BY_SCHEMA: Final = {rule.result_schema: rule for rule in RULE_BY_ID.values(
     MC_REPORT_SCHEMA: RULE_BY_ID[PAIRED_RULE],
     REASONS_REPORT_SCHEMA: RULE_BY_ID[PAIRED_RULE],
     CLUSTER_REASONS_REPORT_SCHEMA: RULE_BY_ID[CLUSTER_RULE],
+    SPLIT_RESULT_SCHEMA: RULE_BY_ID[RARE_RULE],
+    SPLIT_GROUPED_RESULT_SCHEMA: RULE_BY_ID[STRATUM_RATE_RULE],
 }
 REASONS_SCHEMAS: Final = frozenset({REASONS_REPORT_SCHEMA, CLUSTER_REASONS_REPORT_SCHEMA})
 # The fixed order in which each paired method lists its reasons.
@@ -136,7 +159,9 @@ PRECONDITION_REASONS: Final = frozenset(
 # A limit compares one count or interval with a number that was registered before the test.
 FAILED_FINDINGS: Final = {
     "harm_established": ("HARM_PAIRED_DIFFERENCE_BELOW_MARGIN",),
-    "limit_exceeded": ("VIOLATIONS_ABOVE_LIMIT", "COST_TIME_ABOVE_LIMIT"),
+    "limit_exceeded": (
+        "VIOLATIONS_ABOVE_LIMIT", "VIOLATIONS_AND_BLANKS_ABOVE_LIMIT", "COST_TIME_ABOVE_LIMIT",
+    ),
 }
 MET_FINDINGS: Final = frozenset({"no_harm_found", "limit_not_exceeded"})
 REJECT_REASONS: Final = tuple(code for codes in FAILED_FINDINGS.values() for code in codes)
@@ -153,6 +178,7 @@ REVIEW_REASONS: Final = (
     "INTERVAL_CROSSES_LIMIT",
     "LIMIT_CANNOT_BE_EXCEEDED",
     "MISSINGNESS_CAN_FLIP",
+    "BLANKS_WOULD_EXCEED_LIMIT",
     "MULTIVERSE_UNSTABLE",
     "NO_CRITERION_REGISTERED",
     "CRITERION_WITHOUT_GOAL",
@@ -213,20 +239,30 @@ class SynthesisPolicy:
     multiverse_declared: bool = False
     test_family: tuple[tuple[str, str], ...] | None = None
     cost_time: CostCriterion | None = None
+    # True for the policy version in which the user says how blanks count against the limit.
+    states_blanks: bool = False
+    # One of BLANK_RULES. None if the policy has no limit, or is of an earlier version.
+    blanks: str | None = None
 
 
 def parse_policy(document: Mapping[str, object], file_sha256: str) -> SynthesisPolicy:
     """Read the schema-checked criteria; a null block registers no criterion."""
     if document.get("schema") == COST_POLICY_SCHEMA:
         return _parse_cost_policy(document, file_sha256)
-    if document.get("schema") != POLICY_SCHEMA:
+    if document.get("schema") not in (POLICY_SCHEMA, BLANKS_POLICY_SCHEMA):
         raise StatisticsLedgerError("INVALID_SYNTHESIS_POLICY")
+    states_blanks = document["schema"] == BLANKS_POLICY_SCHEMA
     compare = document.get("compare_versions")
     rate = document.get("violation_rate")
     margin = None if compare is None else _number(_mapping(compare)["harm_margin"])
     limit = None if rate is None else _int(_mapping(rate)["max_violations"])
     if (margin is not None and not 0 <= margin < 1) or (limit is not None and limit < 0):
         raise StatisticsLedgerError("INVALID_SYNTHESIS_POLICY")
+    blanks = None
+    if states_blanks and rate is not None:
+        if blanks_choice_missing(document):
+            raise StatisticsLedgerError("BLANKS_RULE_REQUIRED")
+        blanks = cast(str, _mapping(rate)["blanks"])
     primary, choices = PRIMARY_CHOICE, (PRIMARY_CHOICE,)
     multiverse = document.get("multiverse")
     if multiverse is not None:
@@ -252,8 +288,18 @@ def parse_policy(document: Mapping[str, object], file_sha256: str) -> SynthesisP
         ):
             raise StatisticsLedgerError("INVALID_SYNTHESIS_POLICY")
     return SynthesisPolicy(
-        file_sha256, margin, limit, primary, choices, multiverse is not None, members
+        file_sha256, margin, limit, primary, choices, multiverse is not None, members,
+        states_blanks=states_blanks, blanks=blanks,
     )
+
+
+def blanks_choice_missing(document: Mapping[str, object]) -> bool:
+    """Tell if a policy has a limit, but does not say with a known value how blanks count."""
+    rate = document.get("violation_rate")
+    if document.get("schema") != BLANKS_POLICY_SCHEMA or not isinstance(rate, dict):
+        return False
+    value = cast(Mapping[str, object], rate).get("blanks")
+    return type(value) is not str or value not in BLANK_RULES
 
 
 def _cost_limit(value: object) -> int | None:
@@ -384,16 +430,30 @@ def _declared_stratum_counts_hold(
     )
     return (
         counts["planned_opportunities"] == expected
-        and _int(counts["unavailable_opportunities"]) <= declaration.unavailable_slots
+        and unavailable_count(document) <= declaration.unavailable_slots
+        and (
+            not _counts_cohort(document)
+            or _cohort_outcomes(rule_id, document)
+            == (declaration.complete_cases, declaration.unavailable_slots)
+        )
     )
+
+
+def _counts_cohort(document: Mapping[str, object]) -> bool:
+    """Tell if a violation result counts the two arms of all planned cases."""
+    return is_split(document) and _mapping(document["policy"]).get("stratum") is None
 
 
 def _cohort_outcomes(rule_id: str, document: Mapping[str, object]) -> tuple[int, int] | None:
     """Return the complete cases and the unavailable slots of the planned cohort.
 
-    A violation result counts one arm, and a known-label result counts two strata. So
-    neither gives these numbers.
+    A violation result without separate blanks counts one arm, a known-label result counts
+    two strata, and a violation result can count one stratum. So they do not give these
+    numbers.
     """
+    if _counts_cohort(document):
+        missing = sum(unavailable_count(document, other=other) for other in (False, True))
+        return _int(_mapping(document["counts"])["complete_cases"]), missing
     if rule_id not in (PAIRED_RULE, CLUSTER_RULE, BOUNDS_RULE, COST_RULE):
         return None
     inner = document["result"] if rule_id in (PAIRED_RULE, CLUSTER_RULE) else document
@@ -440,9 +500,10 @@ def _declared_counts_hold(
             and _cohort_outcomes(rule.rule, document) == outcomes
         )
     # Each arm has at most one slot per case, so each arm limits the incomplete cases.
-    missing = _int(counts["unavailable_opportunities"])
+    missing = unavailable_count(document)
     return (
         _int(counts["planned_opportunities"]) == declaration.planned_cases
+        and _cohort_outcomes(rule.rule, document) in (None, outcomes)
         and max(missing, declaration.unavailable_slots - missing)
         <= declaration.planned_cases - declaration.complete_cases
     )
@@ -521,6 +582,8 @@ def _check_result_shape(rule: Rule, document: Mapping[str, object]) -> None:
             raise StatisticsLedgerError("RESULT_INPUT_IDENTITY_MISMATCH", binding=True)
     if rule.rule == RELIABILITY_RULE and not _case_repeat_sources_hold(document):
         raise StatisticsLedgerError("CASE_REPEAT_SOURCES_MISMATCH")
+    if is_split(document) and not split_counts_hold(document):
+        raise StatisticsLedgerError("RESULT_BLANKS_MISMATCH", binding=True)
     if document.get("schema") in REASONS_SCHEMAS:
         if not _reasons_hold(rule.rule, _mapping(document["result"])):
             raise StatisticsLedgerError("RESULT_REASONS_MISMATCH", binding=True)
@@ -590,12 +653,12 @@ def _other_arm_counts(
     violation result counts one arm of the same input with the same violation value.
     The difference is the other arm.
     """
-    policy, counts = _mapping(rate["policy"]), _mapping(rate["counts"])
+    policy, (violations, unavailable) = _mapping(rate["policy"]), value_counts(rate)
     slots = _mapping(_mapping(paired["result"])["counts"])
     observed = [_int(slots[name]) for name in ("observed_zero_slots", "observed_one_slots")]
     return (
-        observed[_int(policy["violation_value"])] - _int(counts["observed_violations"]),
-        _int(slots["planned_slots"]) - sum(observed) - _int(counts["unavailable_opportunities"]),
+        observed[_int(policy["violation_value"])] - violations,
+        _int(slots["planned_slots"]) - sum(observed) - unavailable,
     )
 
 
@@ -609,14 +672,13 @@ def _arm_counts_hold(
     The paired result alone gives a range for each arm, because it does not say which arm an
     incomplete case lacks. The missingness bounds leave one count for each number of gaps.
     """
-    policy, counts = _mapping(rate["policy"]), _mapping(rate["counts"])
-    inner = _mapping(paired["result"])
+    policy, inner = _mapping(rate["policy"]), _mapping(paired["result"])
     slots, cells = _mapping(inner["counts"]), _mapping(inner["transitions"])
     incomplete = _int(slots["planned_cases"]) - _int(slots["complete_cases"])
     counted = ARMS.index(cast(str, policy["arm"]))
     word = ("fail", "pass")[_int(policy["violation_value"])]
     arms = (
-        (counted, _int(counts["observed_violations"]), _int(counts["unavailable_opportunities"])),
+        (counted, *value_counts(rate)),
         (counted ^ 1, *_other_arm_counts(paired, rate)),
     )
     for arm, seen, missing in arms:
@@ -624,6 +686,11 @@ def _arm_counts_hold(
         # An arm adds violations only in an incomplete case in which it has an outcome.
         if not (0 <= missing <= incomplete and complete <= seen <= complete + incomplete - missing):
             return False
+    if is_split(rate) and (
+        value_counts(rate, other=True) != _other_arm_counts(paired, rate)
+        or result_reason_counts(rate) != reason_counts(inner["unavailable_by_reason"])
+    ):
+        return False
     if bounds is None:
         return True
     # The lower numerator counts a gap as 0 for the candidate and as 1 for the baseline.
@@ -671,6 +738,8 @@ class _KnownMissing:
     # Cases, and missing outcomes of one arm, that only the rate result counts.
     rate_cases: int
     rate_missing: int
+    # The same for the other arm. It is 0 if the rate result does not count that arm.
+    rate_other_missing: int
 
 
 def _known_missing(by_rule: Mapping[str, SuppliedResult]) -> _KnownMissing:
@@ -688,19 +757,27 @@ def _known_missing(by_rule: Mapping[str, SuppliedResult]) -> _KnownMissing:
         fewest += max(pair)
         most += min(sum(pair), _int(cluster["planned_cases"]))
         slots += sum(pair)
-    cases = missing = 0
+    cases = missing = other_missing = 0
     if rate is not None:
         policy, counts = _mapping(rate.document["policy"]), _mapping(rate.document["counts"])
         shared = [r for r in judged if policy["stratum"] in (None, r["stratum"])]
         cases = _int(counts["planned_opportunities"]) - sum(
             _int(r["planned_cases"]) for r in shared
         )
-        missing = _int(counts["unavailable_opportunities"]) - sum(
-            _int(cluster[f"{policy['arm']}_unavailable"])
-            for cluster in (_mapping(c) for r in shared for c in _sequence(r["cluster_counts"]))
-        )
+
+        def outside(arm: str, unavailable: int) -> int:
+            return unavailable - sum(
+                _int(cluster[f"{arm}_unavailable"])
+                for cluster in (_mapping(c) for r in shared for c in _sequence(r["cluster_counts"]))
+            )
+
+        arm = cast(str, policy["arm"])
+        missing = outside(arm, unavailable_count(rate.document))
+        if is_split(rate.document):
+            other = ARMS[ARMS.index(arm) ^ 1]
+            other_missing = outside(other, unavailable_count(rate.document, other=True))
     judged_cases = sum(_int(row["planned_cases"]) for row in judged)
-    return _KnownMissing(judged_cases, fewest, most, slots, cases, missing)
+    return _KnownMissing(judged_cases, fewest, most, slots, cases, missing, other_missing)
 
 
 def _missing_cases_hold(
@@ -717,7 +794,8 @@ def _missing_cases_hold(
     incomplete = declaration.planned_cases - declaration.complete_cases
     return (
         0 <= known.rate_missing <= known.rate_cases
-        and 0 <= unmatched <= 2 * outside - known.rate_cases
+        and 0 <= known.rate_other_missing <= known.rate_cases
+        and known.rate_other_missing <= unmatched <= 2 * outside - known.rate_cases
         and known.fewest + other_slots - paired
         <= incomplete
         <= known.most + min(outside, other_slots)
@@ -760,13 +838,14 @@ def _counted(
     if cohorts:
         (complete, unavailable), = cohorts
     elif RARE_RULE in by_rule:
-        rare = _mapping(by_rule[RARE_RULE].document["counts"])
-        unavailable = _int(rare["unavailable_opportunities"])
+        unavailable = unavailable_count(by_rule[RARE_RULE].document)
         complete = declaration.planned_cases - unavailable
     else:
         missing = _known_missing(by_rule)
-        unavailable = missing.slots + missing.rate_missing
-        complete = declaration.planned_cases - missing.fewest - missing.rate_missing
+        unavailable = missing.slots + missing.rate_missing + missing.rate_other_missing
+        complete = declaration.planned_cases - missing.fewest - max(
+            missing.rate_missing, missing.rate_other_missing
+        )
     incomplete = declaration.planned_cases - complete
     if complete < 0 or not incomplete <= unavailable <= incomplete * declaration.arms:
         # No declaration can state these numbers, so the checks refuse the results.
@@ -980,7 +1059,9 @@ def build_ledger(
         ledger_schema = DESIGN_LEDGER_SCHEMA
     elif any(entry["result_schema"] == MC_REPORT_SCHEMA for entry in entries):
         ledger_schema = MC_LEDGER_SCHEMA
-    if _has_outcome_content(outcomes, by_rule):
+    if _has_split_blanks(by_rule):
+        ledger_schema = BLANKS_LEDGER_SCHEMA
+    elif _has_outcome_content(outcomes, by_rule):
         ledger_schema = (
             OUTCOME_COST_LEDGER_SCHEMA if ledger_schema == COST_LEDGER_SCHEMA
             else OUTCOME_LEDGER_SCHEMA
@@ -1012,12 +1093,16 @@ def _has_outcome_content(
     )
 
 
+def _has_split_blanks(by_rule: Mapping[str, SuppliedResult]) -> bool:
+    return any(supplied.schema in SPLIT_SCHEMAS for supplied in by_rule.values())
+
+
 def ledger_profile(ledger: Mapping[str, object]) -> str:
     """Name the ledger version that has the same declaration and selection contracts."""
     schema = cast(str, ledger["schema"])
     if schema == OUTCOME_COST_LEDGER_SCHEMA:
         return COST_LEDGER_SCHEMA
-    if schema != OUTCOME_LEDGER_SCHEMA:
+    if schema not in (OUTCOME_LEDGER_SCHEMA, BLANKS_LEDGER_SCHEMA):
         return schema
     if "checklist_binding" in ledger:
         return CHECKLIST_LEDGER_SCHEMA
@@ -1080,8 +1165,11 @@ def check_ledger(ledger: Mapping[str, object], declaration: Declaration) -> None
     )
     identities, counted = _check_bindings(supplied, declaration, checklist)
     outcomes = _outcome_counts(declaration, counted, selection)
+    split = _has_split_blanks(supplied)
     if ledger.get(OUTCOME_COUNTS) != outcomes or (
-        (ledger["schema"] in OUTCOME_LEDGER_SCHEMAS) != _has_outcome_content(outcomes, supplied)
+        (ledger["schema"] == BLANKS_LEDGER_SCHEMA) != split
+        or (ledger["schema"] in OUTCOME_LEDGER_SCHEMAS)
+        != (not split and _has_outcome_content(outcomes, supplied))
     ):
         raise StatisticsLedgerError("LEDGER_OUTCOME_COUNTS_MISMATCH", binding=True)
     expected_identity = next(iter(identities)) if len(identities) == 1 else None
@@ -1120,6 +1208,15 @@ def _stratum_summary(
             "cluster_prevalence": result["cluster_prevalence"],
         },
     )
+
+
+def _split_summary(result: Mapping[str, object]) -> tuple[str, object, dict[str, object]]:
+    counts, policy = _mapping(result["counts"]), _mapping(result["policy"])
+    names = ("upper_without_blanks", "upper_blanks_as_violations")
+    return cast(str, result["state"]), result["reason"], {
+        **dict(counts), "arm": policy["arm"], "violation_value": policy["violation_value"],
+        **{name: result[name] for name in names},
+    }
 
 
 def _summary(rule_id: str, result: Mapping[str, object]) -> tuple[str, object, dict[str, object]]:
@@ -1197,6 +1294,10 @@ def _summary(rule_id: str, result: Mapping[str, object]) -> tuple[str, object, d
             None,
             {"lower": bounds["lower"], "upper": bounds["upper"]},
         )
+    return _split_summary(result) if is_split(result) else _rare_summary(result)
+
+
+def _rare_summary(result: Mapping[str, object]) -> tuple[str, object, dict[str, object]]:
     counts, policy = _mapping(result["counts"]), _mapping(result["policy"])
     return (
         cast(str, result["state"]),
@@ -1255,7 +1356,11 @@ def result_reasons(rule_id: str, result: Mapping[str, object]) -> tuple[str, ...
         policy["dependence"], policy["independent_clusters"]
     ):
         reasons.append("independence_unasserted")
-    if _int(_mapping(result["counts"])["unavailable_opportunities"]):
+    if is_split(result):
+        blank = read_split(result, cast(str, policy["arm"])).blank_count
+    else:
+        blank = _int(_mapping(result["counts"])["unavailable_opportunities"])
+    if blank:
         reasons.append("unavailable_opportunities")
     return tuple(reasons)
 
@@ -1341,12 +1446,27 @@ def compare_versions_finding(
     )
 
 
-def violation_rate_finding(limit: int | None, rare: MethodView | None) -> tuple[str, list[str]]:
+def _limit_numbers(rate: MethodView) -> tuple[int, int]:
+    """Count the observed failures of the counted arm, without and with its blanks."""
+    values = cast(Mapping[str, object], rate.values)
+    if "observed_violations" in values:
+        return _int(values["observed_violations"]), _int(values["worst_case_violations"])
+    arm = _mapping(values[cast(str, values["arm"])])
+    observed = _int(arm["observed_failures"])
+    return observed, observed + _int(arm["blanks"])
+
+
+def violation_rate_finding(
+    limit: int | None, rare: MethodView | None, blanks: str | None = None
+) -> tuple[str, list[str]]:
     """Compare the candidate count with the limit. The finding makes no claim about the rate.
 
     Missing outcomes only add violations. So an observed count above the limit stays above
     it, and a count is within the limit only if the worst case is. If no count of the planned
     cases can be above the limit, the criterion tests nothing, so it is not met.
+
+    `blanks` is the rule of the policy. If blanks count as failures, the worst case is the
+    count. In each other case a person decides between the two.
     """
     if limit is None:
         return "no_criterion", ["NO_CRITERION_REGISTERED"]
@@ -1356,13 +1476,18 @@ def violation_rate_finding(limit: int | None, rare: MethodView | None) -> tuple[
     candidate = rare.values["arm"] == DECISION_ARM
     if not candidate:
         codes.insert(0, "VIOLATION_ARM_NOT_CANDIDATE")
-    observed = _int(rare.values["observed_violations"])
+    observed, with_blanks = _limit_numbers(rare)
     if not codes and observed > limit:
         return "limit_exceeded", ["VIOLATIONS_ABOVE_LIMIT"]
+    if not codes and blanks == COUNT_AS_FAILURES and with_blanks > limit:
+        return "limit_exceeded", ["VIOLATIONS_AND_BLANKS_ABOVE_LIMIT"]
     if limit >= _int(rare.values["planned_opportunities"]):
         codes.append("LIMIT_CANNOT_BE_EXCEEDED")
-    elif candidate and observed <= limit < _int(rare.values["worst_case_violations"]):
-        codes.append("MISSINGNESS_CAN_FLIP")
+    elif candidate and observed <= limit < with_blanks:
+        if blanks != COUNT_AS_FAILURES:
+            codes.append("MISSINGNESS_CAN_FLIP")
+        if blanks is not None:
+            codes.append("BLANKS_WOULD_EXCEED_LIMIT")
     return ("undetermined" if codes else "limit_not_exceeded"), codes
 
 
@@ -1374,22 +1499,26 @@ class ChoiceView:
 
 
 def _rate_finding(
-    limit: int | None, methods: Mapping[str, MethodView]
+    limit: int | None, blanks: str | None, methods: Mapping[str, MethodView]
 ) -> tuple[str, list[str], dict[str, object] | None]:
     grouped = methods.get(STRATUM_RATE_RULE)
     if grouped is None or grouped.ledger_state == "refused":
         rare = methods.get(RARE_RULE)
-        return *violation_rate_finding(limit, rare), _limit_counts(limit, rare, methods)
-    finding, codes = violation_rate_finding(limit, grouped)
+        return (
+            *violation_rate_finding(limit, rare, blanks),
+            _limit_counts(limit, blanks, rare, methods),
+        )
+    finding, codes = violation_rate_finding(limit, grouped, blanks)
     if limit is not None and grouped.values is not None and grouped.values["stratum"] is not None:
         # One stratum cannot answer for the planned cohort, whichever arm it counts.
         other_arm = [code for code in codes if code == "VIOLATION_ARM_NOT_CANDIDATE"]
         return "undetermined", ["PRECONDITION_FAILED", *other_arm], None
-    return finding, codes, _limit_counts(limit, grouped, methods)
+    return finding, codes, _limit_counts(limit, blanks, grouped, methods)
 
 
 def _limit_counts(
-    limit: int | None, rate: MethodView | None, methods: Mapping[str, MethodView]
+    limit: int | None, blanks: str | None, rate: MethodView | None,
+    methods: Mapping[str, MethodView],
 ) -> dict[str, object] | None:
     """Put the recorded count of each arm next to the registered limit.
 
@@ -1398,6 +1527,8 @@ def _limit_counts(
     """
     if limit is None or rate is None or rate.result is None:
         return None
+    if blanks is not None:
+        return _blank_limit_counts(limit, blanks, rate.result, methods.get(PAIRED_RULE))
     policy, counts = _mapping(rate.result["policy"]), _mapping(rate.result["counts"])
     own: dict[str, object] = {
         name: counts[name] for name in ("observed_violations", "unavailable_opportunities")
@@ -1424,6 +1555,86 @@ def _limit_counts(
         "rate_upper_limit": upper if candidate is not None else None,
         "rate_confidence": policy["confidence"],
     }
+
+
+def _recorded_arms(
+    rate: Mapping[str, object], paired: MethodView | None
+) -> tuple[dict[str, ArmSplit], str | None]:
+    """Return the separate counts of each arm that the ledger has, and the baseline source.
+
+    A result without the separate counts is only here if its own arm has every outcome. Then
+    all unavailable outcomes of the paired result, with their reasons, are of the other arm.
+    """
+    if is_split(rate):
+        return {arm: read_split(rate, arm) for arm in ARMS}, "violation_result"
+    policy = _mapping(rate["policy"])
+    value, own = _int(policy["violation_value"]), cast(str, policy["arm"])
+    arms = {own: split_arm(value_counts(rate)[0], {}, value)}
+    if paired is None or paired.result is None:
+        return arms, "violation_result" if own != DECISION_ARM else None
+    reasons = reason_counts(_mapping(paired.result["result"])["unavailable_by_reason"])
+    other = ARMS[ARMS.index(own) ^ 1]
+    arms[other] = split_arm(_other_arm_counts(paired.result, rate)[0], reasons, value)
+    return arms, "paired_result" if own == DECISION_ARM else "violation_result"
+
+
+def _blank_limit_counts(
+    limit: int, blanks: str, rate: Mapping[str, object], paired: MethodView | None
+) -> dict[str, object]:
+    """Show the observed failures and the blanks of each arm, and what counts against the limit.
+
+    The upper limit of the rate is for the same count as the finding. So it is null if a
+    person decides about blanks and the candidate has some.
+    """
+    policy = _mapping(rate["policy"])
+    arms, source = _recorded_arms(rate, paired)
+    baseline = arms.get("baseline")
+    candidate = arms[DECISION_ARM] if policy["arm"] == DECISION_ARM else None
+    counted = exceeded = upper = None
+    if candidate is not None:
+        with_blanks = candidate.observed_failures + candidate.blank_count
+        counted = with_blanks if blanks == COUNT_AS_FAILURES else candidate.observed_failures
+        exceeded = with_blanks > limit
+        rates = _mapping(rate["case_rate"]) if "case_rate" in rate else rate
+        if is_split(rate):
+            # Without a blank, the two limits are for the same count.
+            upper = rates[
+                "upper_blanks_as_violations" if blanks == COUNT_AS_FAILURES
+                else "upper_without_blanks"
+            ]
+        else:
+            upper = rates["exact_upper" if "case_rate" in rate else "exact_upper_complete"]
+    return {
+        "limit": limit,
+        "violation_value": policy["violation_value"],
+        "planned_opportunities": _mapping(rate["counts"])["planned_opportunities"],
+        "blanks_rule": blanks,
+        "candidate": None if candidate is None else candidate.report(),
+        "baseline": None if baseline is None else baseline.report(),
+        "baseline_source": source,
+        "counted_against_limit": counted,
+        "limit_exceeded_with_blanks": exceeded,
+        "rate_upper_limit": upper,
+        "rate_confidence": policy["confidence"],
+    }
+
+
+def _check_blank_reasons(
+    ledger: Mapping[str, object], policy: SynthesisPolicy | None
+) -> None:
+    """Refuse a limit and a violation result that count endpoint failures in different ways."""
+    if policy is None or policy.max_violations is None:
+        return
+    for entry in map(_mapping, _sequence(ledger["entries"])):
+        if entry["rule"] not in (RARE_RULE, STRATUM_RATE_RULE) or entry["state"] != "recorded":
+            continue
+        result = _mapping(entry["result"])
+        if policy.blanks is None and is_split(result):
+            raise StatisticsLedgerError("SPLIT_BLANKS_NEED_SYNTHESIS_POLICY_V3", binding=True)
+        if policy.blanks is not None and not is_split(result) and unavailable_count(result):
+            raise StatisticsLedgerError(
+                "VIOLATION_RESULT_MUST_BE_MADE_AGAIN_WITH_SPLIT_BLANKS", binding=True
+            )
 
 
 def _goal_finding(
@@ -1461,7 +1672,8 @@ def _goal_finding(
                 margin, methods.get(PAIRED_RULE), methods.get(BOUNDS_RULE), exact_upper
             )
     elif name == "violation_rate":
-        finding, codes, counts = _rate_finding(limit, methods)
+        blanks = None if policy is None else policy.blanks
+        finding, codes, counts = _rate_finding(limit, blanks, methods)
     else:
         # A reliability result describes the measurement. No criterion exists for it.
         finding, codes = "no_criterion", ["NO_CRITERION_REGISTERED"]
@@ -1709,6 +1921,7 @@ def _policy_report(policy: SynthesisPolicy | None) -> dict[str, object] | None:
         "file_sha256": policy.file_sha256,
         "harm_margin": policy.harm_margin,
         "max_violations": policy.max_violations,
+        **({"blanks": policy.blanks} if policy.states_blanks else {}),
         "multiverse": {"primary": policy.primary, "choices": list(policy.choices)}
         if policy.multiverse_declared
         else None,
@@ -1756,12 +1969,15 @@ def _outcome_member(ledger: Mapping[str, object]) -> dict[str, object]:
     return {OUTCOME_COUNTS: ledger[OUTCOME_COUNTS]} if OUTCOME_COUNTS in ledger else {}
 
 
-def synthesis_schema(profile: str, *, extended: bool) -> str:
+def synthesis_schema(profile: str, *, extended: bool, blanks: bool = False) -> str:
     """Name the synthesis version of a ledger profile.
 
     The extended version shows the counted outcomes of a locked declaration, or every
-    reason of a result that has two or more.
+    reason of a result that has two or more. The version for blanks has these too. It is
+    for a policy that states how blanks count, or a result that counts them separately.
     """
+    if blanks:
+        return BLANKS_SYNTHESIS_SCHEMA
     if profile == COST_LEDGER_SCHEMA:
         return OUTCOME_COST_SYNTHESIS_SCHEMA if extended else COST_SYNTHESIS_SCHEMA
     if extended:
@@ -1787,6 +2003,8 @@ def synthesize_choices(
     cost_ledger = ledger_schema == COST_LEDGER_SCHEMA
     if policy is not None and (policy.cost_time is not None) != cost_ledger:
         raise StatisticsLedgerError("SYNTHESIS_POLICY_LEDGER_MISMATCH", binding=True)
+    for ledger, _ in ledgers:
+        _check_blank_reasons(ledger, policy)
     views = [_choice_view(ledger, policy, exact_upper) for ledger, _ in ledgers]
     primary = choices.index(primary_choice)
     primary_ledger, primary_identity = ledgers[primary]
@@ -1821,7 +2039,10 @@ def synthesize_choices(
         "result_reasons" in method for view in views for method in view.methods
     )
     return {
-        "schema": synthesis_schema(ledger_schema, extended=extended),
+        "schema": synthesis_schema(ledger_schema, extended=extended, blanks=(
+            policy is not None and policy.states_blanks
+            or any(ledger["schema"] == BLANKS_LEDGER_SCHEMA for ledger, _ in ledgers)
+        )),
         "ledger": {
             "identity": primary_identity,
             "input_identity": primary_ledger["input_identity"],
