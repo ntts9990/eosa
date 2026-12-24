@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- `eosa --version` also prints a number for the installed code, for example `eosa 0.0.6 (code 3f9a1c2b7d04)`. The number changes when one file of `eosa` or `eosa-core` changes. It is `unknown` when the installation record cannot name the running code, for example in an editable installation. A file that is edited after the installation does not change the number. Scripts that compare the full line must change. `eosa-mcp --version` does not change. See [installed code number](docs/GUIDE.md#installed-code-number).
+- `eosa --version` also prints a number for the installed code, for example `eosa 0.0.6 (code 3f9a1c2b7d04)`. The number changes when one file of `eosa` or `eosa-core` changes, also after the installation. It is `unknown` when a package file is missing or added, or when the installation record cannot name the running code, for example in an editable installation. Scripts that compare the full line must change. `eosa-mcp --version` does not change. See [installed code number](docs/GUIDE.md#installed-code-number).
 
 ## 0.0.6
 

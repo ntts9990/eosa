@@ -468,21 +468,22 @@ eosa 0.0.6 (code unknown)
 
 The 0.0.6 release on PyPI and earlier releases print only the version.
 
-If two installations print the same number, the same package files were installed.
+If two installations print the same number, their package files are the same.
 
 - **What it covers:** every file of the packages `eosa` and `eosa_core`, including the
   JSON schemas. A change in one file of either package gives another number.
 - **What it does not cover:** Python, the other dependencies, and package metadata such
-  as the version.
-- **Files changed after the installation:** the number names the code that was installed,
-  not the files as they are now. If someone edits or deletes an installed file, the number
-  stays the same. If someone adds a file to a package folder, the result is `unknown`.
-  Install eosa again if you are not sure.
+  as the version. Compiled files in `__pycache__` are also not covered: if someone
+  changes only a `.pyc` file, the number stays the same.
+- **Files changed after the installation:** eosa reads the files as they are now. An edited
+  file gives another number. A deleted or added file gives `unknown`.
 - **How it is made:** the first 12 hex digits of the SHA-256 over one line for each file,
-  `<SHA-256 of the file>  <path>`, sorted by path. The file hashes come from the
-  installation record (`RECORD`), so eosa does not read the files again.
-- **When it is `unknown`:** eosa runs from an editable installation or a source folder,
-  or the installation record is missing, damaged, incomplete, or without SHA-256 hashes.
+  `<SHA-256 of the file>  <path>`, sorted by path. The installation record (`RECORD`)
+  tells eosa which files must be there.
+- **When it is `unknown`:** eosa runs from an editable installation or a source folder;
+  the installation record is missing, damaged, or without SHA-256 hashes; a package file
+  is missing, added, or not readable; a file changes while eosa reads it; or the package
+  files have more than 64 MiB.
 
 To find the commit that belongs to a number, run this in an up-to-date clone and look for
 the number; it prints the version line for the last 20 commits on `main` that changed
@@ -496,5 +497,6 @@ done
 
 For code from another branch, replace `origin/main` with that branch. Later commits that
 change only documentation or tests have the same number. Commits from before this feature
-print no number. `pip install git+https://...`
-takes `eosa-core` from PyPI, so its number can belong to no commit.
+print no number. If someone edited the installed files, no commit has the number.
+`pip install git+https://...` takes `eosa-core` from PyPI, so its number can also belong
+to no commit.

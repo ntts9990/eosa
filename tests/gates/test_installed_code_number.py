@@ -1,4 +1,4 @@
-"""The number in `eosa --version` names the installed code, or it is unknown.
+"""The number in `eosa --version` names the installed files as they are, or it is unknown.
 
 These tests build wheels from the repository and install them with uv and pip.
 """
@@ -19,6 +19,8 @@ from pathlib import Path
 
 import pytest
 from _repo_paths import repo_root
+
+from eosa.cli import installed_code
 
 ROOT = repo_root(Path(__file__).resolve())
 VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
@@ -67,14 +69,15 @@ def _build(source: Path) -> Wheels:
     return core, app
 
 
-def _expected(wheels: Wheels) -> str:
+def _expected(wheels: Wheels, edited: dict[str, bytes] | None = None) -> str:
     """Compute the documented rule from the packed files, not from any RECORD."""
     lines: dict[str, str] = {}
     for wheel in wheels:
         with zipfile.ZipFile(wheel) as archive:
             for name in archive.namelist():
                 if name.startswith(("eosa/", "eosa_core/")) and not name.endswith("/"):
-                    lines[name] = f"{hashlib.sha256(archive.read(name)).hexdigest()}  {name}\n"
+                    data = (edited or {}).get(name, archive.read(name))
+                    lines[name] = f"{hashlib.sha256(data).hexdigest()}  {name}\n"
     digest = hashlib.sha256("".join(lines[name] for name in sorted(lines)).encode()).hexdigest()
     return f"eosa {VERSION} (code {digest[:12]})"
 
@@ -312,15 +315,152 @@ def test_damaged_or_hash_free_record_is_unknown(
         record.write_bytes(original[record])
 
 
-def test_a_file_changed_after_the_installation(tmp_path: Path, wheels: Wheels) -> None:
-    """Hold the documented limit: RECORD does not show an edited or a deleted file."""
-    changed = Installation(tmp_path / "venv").uv(*wheels)
-    with (changed.site / "eosa/cli/render.py").open("a", encoding="utf-8") as stream:
-        stream.write("\n")
-    (changed.site / "eosa_core/py.typed").unlink()
-    assert changed.version() == _expected(wheels)
-    (changed.site / "eosa/added.py").touch()
-    assert changed.version() == UNKNOWN
+@pytest.fixture
+def own(tmp_path: Path, wheels: Wheels) -> Installation:
+    """Give one installation that a test can damage."""
+    return Installation(tmp_path / "venv").uv(*wheels)
+
+
+def test_an_edited_file_gives_another_number(own: Installation, wheels: Wheels) -> None:
+    lines = {_expected(wheels)}
+    edited: dict[str, bytes] = {}
+    for name in ("eosa/cli/render.py", "eosa/_contracts/read.v2.schema.json", "eosa_core/seal.py"):
+        original = (own.site / name).read_bytes()
+        edited[name] = original + b"\n"
+        (own.site / name).write_bytes(edited[name])
+        assert own.version() == _expected(wheels, edited)
+        lines.add(own.version())
+    assert len(lines) == len(edited) + 1
+    own.uv("--reinstall", *wheels)
+    assert own.version() == _expected(wheels)
+
+
+def test_an_edit_that_keeps_size_and_time_gives_another_number(
+    own: Installation, wheels: Wheels
+) -> None:
+    path = own.site / "eosa/cli/render.py"
+    data, times = path.read_bytes(), path.stat()
+    data = data[:-1] + b" "
+    path.write_bytes(data)
+    os.utime(path, ns=(times.st_atime_ns, times.st_mtime_ns))
+    assert own.version() == _expected(wheels, {"eosa/cli/render.py": data}) != _expected(wheels)
+
+
+def _delete(path: Path) -> None:
+    path.unlink()
+
+
+def _add(path: Path) -> None:
+    path.with_name("added.py").touch()
+
+
+def _add_linked_folder(path: Path) -> None:
+    path.with_name("added").symlink_to(path.parent, target_is_directory=True)
+
+
+def _forbid(path: Path) -> None:
+    path.chmod(0)
+
+
+def _forbid_added_folder(path: Path) -> None:
+    folder = path.with_name("added")
+    folder.mkdir()
+    folder.chmod(0)
+
+
+def _break_link(path: Path) -> None:
+    path.unlink()
+    path.symlink_to(path.with_name("absent"))
+
+
+def _link_to_itself(path: Path) -> None:
+    path.unlink()
+    path.symlink_to(path)
+
+
+def _link_to_pipe(path: Path) -> None:
+    path.unlink()
+    pipe = path.parents[2] / "pipe"
+    os.mkfifo(pipe)
+    path.symlink_to(pipe)
+
+
+def _link_to_endless_device(path: Path) -> None:
+    path.unlink()
+    path.symlink_to("/dev/zero")
+
+
+def _make_huge(path: Path) -> None:
+    os.truncate(path, 1 << 40)
+
+
+UNUSABLE_FILES: dict[str, Callable[[Path], None]] = {
+    "deleted": _delete,
+    "added": _add,
+    "added-linked-folder": _add_linked_folder,
+    "no-permission": _forbid,
+    "added-folder-without-permission": _forbid_added_folder,
+    "broken-link": _break_link,
+    "link-to-itself": _link_to_itself,
+    "link-to-pipe": _link_to_pipe,
+    "link-to-endless-device": _link_to_endless_device,
+    "huge": _make_huge,
+}
+
+
+@pytest.mark.parametrize("change", UNUSABLE_FILES)
+def test_a_missing_added_or_unusable_file_is_unknown(change: str, own: Installation) -> None:
+    if "permission" in change and os.geteuid() == 0:
+        pytest.skip("root can read every file")
+    # No eosa command imports py.typed, so only the number depends on it.
+    folder = own.site / "eosa_core"
+    UNUSABLE_FILES[change](folder / "py.typed")
+    try:
+        assert own.version() == UNKNOWN
+    finally:
+        if (folder / "added").is_dir():
+            (folder / "added").chmod(0o700)
+
+
+def test_files_that_are_links_to_the_uv_cache_have_the_same_number(
+    tmp_path: Path, own: Installation, wheels: Wheels
+) -> None:
+    store = tmp_path / "store"
+    for package in ("eosa", "eosa_core"):
+        for path in sorted((own.site / package).rglob("*")):
+            if path.is_file() and "__pycache__" not in path.parts:
+                target = store / path.relative_to(own.site)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                path.rename(target)
+                path.symlink_to(target)
+    assert own.version() == _expected(wheels)
+
+
+def test_compiled_files_are_not_part_of_the_number(own: Installation, wheels: Wheels) -> None:
+    """Hold the documented limit: a change only in __pycache__ is not visible."""
+    folder = own.site / "eosa_core/__pycache__"
+    folder.mkdir(exist_ok=True)
+    (folder / "absent.cpython-312.pyc").write_bytes(b"changed")
+    assert own.version() == _expected(wheels)
+
+
+@pytest.mark.parametrize("change", [b"longer than before", b"", b"same size"])
+def test_a_file_that_changes_during_the_read_is_refused(
+    change: bytes, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "file"
+    path.write_bytes(b"old bytes")
+    os.utime(path, ns=(1, 1))
+    assert installed_code.read_stable_file(path, 9) == b"old bytes"
+
+    def read_then_change(fd: int, max_bytes: int) -> bytes:
+        data = os.read(fd, max_bytes)
+        path.write_bytes(change)
+        return data
+
+    monkeypatch.setattr(installed_code, "read_descriptor", read_then_change)
+    with pytest.raises(ValueError, match="FILE_CHANGED_DURING_READ"):
+        installed_code.read_stable_file(path, 9)
 
 
 @pytest.mark.parametrize(
