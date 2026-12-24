@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from _gate_option import GATE
 from _repo_paths import repo_root
 from eosa_core.canonical import content_digest
 from jsonschema import Draft202012Validator
@@ -120,8 +121,8 @@ def _ledger(  # noqa: PLR0913 - one synthetic cohort with its independent choice
     return bench.ledger(declaration, *results)
 
 
-def _policy(bench: Bench, margin: float | None, limit: int | None) -> tuple[str, str]:
-    return "--policy", bench.write("synthesis-policy.json", {
+def _policy(bench: Bench, margin: float | None, limit: int | None) -> tuple[str, str, str]:
+    return "--for-self-improvement-gate", "--policy", bench.write("synthesis-policy.json", {
         "schema": "statistics_synthesis_policy.v1",
         "compare_versions": None if margin is None else {"harm_margin": margin},
         "violation_rate": None if limit is None else {"max_violations": limit},
@@ -442,13 +443,13 @@ def test_a_goal_without_a_criterion_can_differ_between_analysis_choices(bench: B
         "multiverse": {"primary": "first", "choices": ["first", "second"]},
     })
     options = [part for ledger in ledgers for part in ("--ledger", ledger)]
-    assert main(["statistics-ledger", *options, "--policy", policy, "--json"]) == 0
+    assert main(["statistics-ledger", *options, *GATE, policy, "--json"]) == 0
     report = json.loads(bench.capsys.readouterr().out)
     goal = report["goals"][0]
     assert (goal["criterion"], goal["finding"]) == (None, "undetermined")
     assert goal["codes"][-1] == "MULTIVERSE_UNSTABLE"
     assert report["evidence_state"] == "no_criterion_registered"
-    assert main(["statistics-ledger", *options, "--policy", policy, "--view", "summary"]) == 0
+    assert main(["statistics-ledger", *options, *GATE, policy, "--view", "summary"]) == 0
     assert bench.capsys.readouterr().out.startswith(
         "Synthesis: needs_human_review. No goal has a registered criterion"
     )
@@ -524,7 +525,7 @@ def _cost_views(bench: Bench, times: Sequence[int]) -> Views:
             "max_median_elapsed_ms": 1000, "max_human_touches": None,
         },
     })
-    return _views(bench, ledger, "--policy", policy)
+    return _views(bench, ledger, *GATE, policy)
 
 
 @pytest.mark.parametrize(
@@ -567,7 +568,7 @@ def test_analysis_choices_with_different_limit_findings_give_no_finding(bench: B
         "multiverse": {"primary": "first", "choices": ["first", "second"]},
     })
     options = [part for ledger in ledgers for part in ("--ledger", ledger)]
-    assert main(["statistics-ledger", *options, "--policy", policy, "--json"]) == 0
+    assert main(["statistics-ledger", *options, *GATE, policy, "--json"]) == 0
     report = json.loads(bench.capsys.readouterr().out)
     goal = report["goals"][0]
     assert (report["conclusion"], goal["finding"], goal["codes"]) == (
@@ -576,12 +577,12 @@ def test_analysis_choices_with_different_limit_findings_give_no_finding(bench: B
     assert report["evidence_state"] == "evidence_insufficient"
     findings = [row["goals"][0]["finding"] for row in report["multiverse"]["choices"]]
     assert findings == ["limit_exceeded", "limit_not_exceeded"]
-    assert main(["statistics-ledger", *options, "--policy", policy, "--view", "summary"]) == 0
+    assert main(["statistics-ledger", *options, *GATE, policy, "--view", "summary"]) == 0
     summary = bench.capsys.readouterr().out
     assert "No finding on the limit. Candidate: 3. " in summary
     assert "These counts are of the primary choice." in summary
     # The report says it too, in the row of the goal that shows the counts of one choice.
-    ready = [*options, "--policy", policy, "--report-ready", "--json"]
+    ready = [*options, *GATE, policy, "--report-ready", "--json"]
     assert main(["statistics-ledger", *ready]) == 0
     synthesis = bench.write("synthesis.json", json.loads(bench.capsys.readouterr().out))
     selection = bench.write("selection.json", bench.load(ledgers[0])["selection"])
@@ -612,7 +613,7 @@ def test_the_text_of_each_choice_fits_its_own_counts(bench: Bench) -> None:
         "violation_rate": {"max_violations": 6},
         "multiverse": {"primary": "second", "choices": ["first", "second"]},
     })
-    options += ["--policy", policy]
+    options += [*GATE, policy]
     note = "These counts are of the primary choice."
     general = "The registered limit is equal to or above the number of planned cases"
     partial = f"In at least one analysis choice, {general[0].lower()}{general[1:]}"
@@ -653,7 +654,7 @@ def test_met_choices_show_the_cases_of_the_primary_choice(bench: Bench) -> None:
         "violation_rate": {"max_violations": 1},
         "multiverse": {"primary": "second", "choices": ["first", "second"]},
     })
-    assert main(["statistics-ledger", *options, "--policy", policy, "--view", "summary"]) == 0
+    assert main(["statistics-ledger", *options, *GATE, policy, "--view", "summary"]) == 0
     assert bench.capsys.readouterr().out.startswith(
         f"Synthesis: needs_human_review. {PERSON} Met: violation_rate "
         "(not above the limit, 9 planned cases in the primary choice).\n"
@@ -1029,7 +1030,7 @@ def test_a_ledger_made_before_this_change_gets_the_new_words(bench: Bench) -> No
     assert "evidence_state" not in earlier
     views = _views(
         bench, bench.write("ledger.json", json.loads((EARLIER / "ledger.json").read_text())),
-        "--policy", str(EARLIER / "synthesis-policy.json"),
+        *GATE, str(EARLIER / "synthesis-policy.json"),
     )
     assert views.report["conclusion"] == earlier["conclusion"] == "reject"
     assert views.outcome("violation_rate") == EXCEEDED

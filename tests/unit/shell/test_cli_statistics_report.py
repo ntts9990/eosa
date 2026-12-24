@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from _gate_option import GATE
 from _repo_paths import repo_root
 from eosa_core.canonical import content_digest
 from test_cli_statistics_cost import cost_declaration, cost_inventory
@@ -151,7 +152,7 @@ def _synth(run: Runner, tmp: Path, ledger: Path, *extra: str | Path, ready: bool
 
 def test_report_determinism_privacy_and_authority(run: Runner, tmp_path: Path) -> None:
     selection, ledger, _ = _ledger(run, tmp_path / "private-path")
-    synthesis = _synth(run, tmp_path, ledger, "--policy", _policy(tmp_path))
+    synthesis = _synth(run, tmp_path, ledger, *GATE, _policy(tmp_path))
     prefix = (
         "render-report",
         "--selection",
@@ -197,7 +198,7 @@ def test_report_detects_edited_synthesis_ledger_and_choice_order(
     selection, primary, _ = _ledger(run, tmp_path / "original")
     alternate_selection, alternate, _ = _ledger(run, tmp_path / "alt", runs=1, missing=True)
     synthesis = _synth(
-        run, tmp_path, primary, "--ledger", alternate, "--policy", _policy(tmp_path, multi=True)
+        run, tmp_path, primary, "--ledger", alternate, *GATE, _policy(tmp_path, multi=True)
     )
     base = ("render-report", "--synthesis", synthesis, "--format", "md")
     args = (*base, "--selection", selection, "--ledger", primary, "--ledger", alternate)
@@ -670,7 +671,7 @@ def test_each_analysis_choice_keeps_its_number(
     })
     _command_file(
         run, tmp_path / "report-synthesis.json", "statistics-ledger",
-        "--ledger", ledgers[0], "--ledger", ledgers[1], "--policy", policy, "--report-ready",
+        "--ledger", ledgers[0], "--ledger", ledgers[1], *GATE, policy, "--report-ready",
     )
     _save(tmp_path / "report-selection.json", _load(ledgers[primary - 1])["selection"])
     report = _reports(run, tmp_path, *ledgers)

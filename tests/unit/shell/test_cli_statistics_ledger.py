@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from _gate_option import GATE
 from _repo_paths import repo_root
 from eosa_core.canonical import content_digest
 from jsonschema import Draft202012Validator
@@ -132,7 +133,7 @@ def _policy(tmp_path: Path, margin: float | None, limit: int | None) -> Path:
 def _synthesis(run: Runner, ledger: Path, policy: Path | None = None) -> dict[str, Any]:
     argv = ["statistics-ledger", "--ledger", str(ledger), "--json"]
     if policy is not None:
-        argv += ["--policy", str(policy)]
+        argv += [*GATE, str(policy)]
     code, out, err = run(argv)
     assert (code, err) == (0, ""), err
     report = cast(dict[str, Any], json.loads(out))
@@ -402,7 +403,7 @@ def test_same_ledger_gives_the_same_report_bytes(run: Runner, tmp_path: Path) ->
         "statistics-ledger",
         "--ledger",
         str(tmp_path / "ledger.json"),
-        "--policy",
+        *GATE,
         str(policy),
         "--json",
     ]
@@ -906,7 +907,7 @@ def _multiverse(run: Runner, ledgers: list[Path], policy: Path) -> tuple[int, st
     argv = ["statistics-ledger"]
     for ledger in ledgers:
         argv += ["--ledger", str(ledger)]
-    return run([*argv, "--policy", str(policy), "--json"])
+    return run([*argv, *GATE, str(policy), "--json"])
 
 
 def test_harm_in_every_choice_rejects(run: Runner, tmp_path: Path) -> None:
@@ -1070,7 +1071,7 @@ def test_invalid_multiverse_policy_is_refused(
             "statistics-ledger",
             "--ledger",
             str(ledger),
-            "--policy",
+            *GATE,
             str(_write(tmp_path / "bad-policy.json", document)),
             "--json",
         ]

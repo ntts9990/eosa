@@ -9,7 +9,7 @@ from typing import cast
 
 from eosa_core.canonical import content_digest
 
-from eosa.cli.statistics_comparison_text import comparison_statements
+from eosa.cli.statistics_comparison_text import comparison_statements, gate_statement
 from eosa.cli.statistics_run_statement_text import choice_statements, render_statements
 from eosa.cli.statistics_summary import (
     BOOTSTRAP_LIMIT,
@@ -657,6 +657,7 @@ def _section_lines(  # noqa: PLR0913 - independent admitted projection inputs
         ],
         [
             f"Recorded conclusion: {conclusion_statement(result)}",
+            *gate_statement(result),
             *comparison_statements(result, numbered=True),
             *blank_statements(result, numbered=True),
             *outcome_statements(result, numbered=True),

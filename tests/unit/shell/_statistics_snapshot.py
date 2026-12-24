@@ -44,6 +44,15 @@ def _arm(cell: Cell) -> Document:
     return {"status": status, "reason": cell}
 
 
+def _gate_option(argv: Sequence[str]) -> list[str]:
+    """Say what version 1 of the policy needs now. The saved commands did not need it."""
+    if argv[0] != "statistics-ledger" or "--policy" not in argv:
+        return []
+    policy = json.loads(Path(argv[argv.index("--policy") + 1]).read_text(encoding="utf-8"))
+    old = policy["schema"] == "statistics_synthesis_policy.v1"
+    return ["--for-self-improvement-gate"] if old else []
+
+
 class Scenario:
     """One directory with input files, and the output of each command in it."""
 
@@ -57,7 +66,9 @@ class Scenario:
     def run(self, *argv: str, save: str | None = None) -> str:
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            status = main([part for item in argv for part in item.split("=", 1)])
+            status = main([
+                *(part for item in argv for part in item.split("=", 1)), *_gate_option(argv)
+            ])
         self.steps.append({
             "argv": list(argv), "exit": status, "stdout": out.getvalue(), "stderr": err.getvalue(),
         })

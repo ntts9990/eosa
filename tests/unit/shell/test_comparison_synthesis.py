@@ -148,16 +148,26 @@ def test_a_policy_with_another_meaning_is_refused(tmp_path: Path) -> None:
     assert _refused(tmp_path, _policy(), ledger)["reason"] == "OUTCOME_MEANING_MISMATCH"
 
 
-@pytest.mark.parametrize("version", ["v1", "v3"])
-def test_an_old_policy_does_not_read_version_9(tmp_path: Path, version: str) -> None:
+@pytest.mark.parametrize(("version", "code"), [
+    ("v1", "VERSION_ONLY_FOR_THE_GATE"), ("v3", "VERSION_NOT_READ"),
+])
+def test_an_old_policy_does_not_read_version_9(tmp_path: Path, version: str, code: str) -> None:
     ledger = make_ledger(tmp_path, paired_input([("pass", "pass")] * 3))
     policy: Document = {
         "schema": f"statistics_synthesis_policy.{version}",
         "compare_versions": {"harm_margin": 0.1}, "violation_rate": None,
     }
-    assert _refused(tmp_path, policy, ledger)["reason"] in {
-        "VERSIONS_NOT_FOR_EACH_OTHER", "VERSION_NOT_READ",
-    }
+    assert _refused(tmp_path, policy, ledger)["reason"] == code
+
+
+def test_the_option_does_not_give_the_old_rule_a_new_ledger(tmp_path: Path) -> None:
+    ledger = make_ledger(tmp_path, paired_input([("pass", "pass")] * 3))
+    policy = write(tmp_path / "criteria.json", {
+        "schema": "statistics_synthesis_policy.v1",
+        "compare_versions": {"harm_margin": 0.1}, "violation_rate": None,
+    })
+    error = refusal("ledger", "--ledger", ledger, "--for-self-improvement-gate", "--policy", policy)
+    assert error["reason"] == "VERSIONS_NOT_FOR_EACH_OTHER"
 
 
 def test_the_time_limits_of_the_candidate_reject(tmp_path: Path) -> None:

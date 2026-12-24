@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from _comparison_inputs import paired_input
 from _repo_paths import repo_root
 from eosa_core.canonical import content_digest
 from jsonschema import Draft202012Validator
@@ -19,6 +20,7 @@ from test_statistics_decision_rules import ERROR_EXIT, Bench, Pair
 from test_statistics_run_statement import statement
 
 from eosa.cli.main import main
+from eosa.cli.statistics_comparison_text import GATE_SENTENCE
 from eosa.cli.statistics_run_statement_text import (
     DEVIATION_TEXT,
     DID_NOT_RUN_TEXT,
@@ -100,7 +102,7 @@ def _output(bench: Bench, *argv: str) -> tuple[int, str]:
 def _synthesis(bench: Bench, policy: str, *ledgers: str) -> tuple[int, dict[str, Any], str]:
     """Return the exit code, the synthesis for a report, and its human summary."""
     options = [part for path in ledgers for part in ("--ledger", path)]
-    command = ["statistics-ledger", *options, "--policy", policy]
+    command = ["statistics-ledger", *options, "--for-self-improvement-gate", "--policy", policy]
     status, text = _output(bench, *command, "--report-ready", "--json")
     (bench.root / "synthesis.json").write_text(text)
     human, summary = _output(bench, *command, "--view", "summary")
@@ -155,15 +157,15 @@ def test_met_criteria_and_a_change_that_never_ran_are_shown_together(bench: Benc
         f"needs_human_review. {MET} Met: compare_versions (no harm found under the registered "
         "criterion, 21 planned cases), violation_rate (not above the limit, 21 planned cases)."
     )
-    assert summary.splitlines()[:4] == [
-        f"Synthesis: {first}", SOURCE_TEXT, f"  {ran}",
+    assert summary.splitlines()[:5] == [
+        f"Synthesis: {first}", f"  {GATE_SENTENCE}", SOURCE_TEXT, f"  {ran}",
         "  Plan followed: not stated.",
     ]
     _, markdown = _output(bench, *_report_command(bench, ledger))
     lines = markdown.splitlines()
     start = lines.index("## 1 결론 〔결론〕")
-    assert lines[start + 2:start + 5] == [
-        f"- Recorded conclusion: {first}", f"- {SOURCE_TEXT}",
+    assert lines[start + 2:start + 6] == [
+        f"- Recorded conclusion: {first}", f"- {GATE_SENTENCE}", f"- {SOURCE_TEXT}",
         f"- Operator statement. {ran}",
     ]
     _, html = _output(bench, *_report_command(bench, ledger, style="html"))
@@ -261,7 +263,10 @@ def test_the_default_view_shows_the_statement_before_the_json(bench: Bench) -> N
     run = Run(bench, COHORTS["criteria_met"])
     for values in (None, NO | NEVER_RAN):
         ledger = run.ledger(values)
-        command = ["statistics-ledger", "--ledger", ledger, "--policy", run.policy]
+        command = [
+            "statistics-ledger", "--ledger", ledger, "--for-self-improvement-gate",
+            "--policy", run.policy,
+        ]
         _, default = _output(bench, *command)
         _, summary = _output(bench, *command, "--view", "summary")
         _, encoded = _output(bench, *command, "--json")
@@ -269,9 +274,10 @@ def test_the_default_view_shows_the_statement_before_the_json(bench: Bench) -> N
         assert json.loads("{" + body) == json.loads(encoded)
         assert '"conclusion"' in body.splitlines()[0]
         # The conclusion comes first, then the statement, as in the summary.
-        shown = summary.splitlines()[:1 if values is None else 6]
+        shown = summary.splitlines()[:2 if values is None else 7]
         assert shown[0].startswith(f"Synthesis: needs_human_review. {MET} Met: compare_versions")
-        assert head.splitlines()[1:] == shown
+        assert shown.pop(1).strip() == head.splitlines()[2] == GATE_SENTENCE
+        assert [head.splitlines()[1], *head.splitlines()[3:]] == shown
         assert (f"  Changed code executions: 0 of 28. {DID_NOT_RUN_TEXT}" in shown) == (
             values is not None
         )
@@ -332,7 +338,11 @@ def _every_ledger_command(bench: Bench) -> dict[str, tuple[list[str], list[str]]
         }),
     )
     limited = first | {"goals": ["violation_rate"]}
+    outcomes = bench.run("outcomes.json", "statistics-bounds", "--input", bench.write(
+        "outcomes-input.json", paired_input([("pass", "pass")] * len(pairs))
+    ))
     return {
+        "statistics_ledger.v9": ([*declared("d1.json", first), "--result", outcomes], []),
         "statistics_ledger.v8": ([*declared("d8.json", limited), "--result", split], []),
         "statistics_ledger.v6": ([*declared("d1.json", first), "--result", blank], []),
         "statistics_ledger.v7": ([*declared("d4.json", cost_declaration()), "--result", late], []),
@@ -386,8 +396,8 @@ def test_each_statement_names_its_analysis_choice(bench: Bench) -> None:
     # The long texts of one statement do not move the zero of another one away.
     ran = f"Changed code executions: 0 of 28. {DID_NOT_RUN_TEXT}"
     lines = summary.splitlines()
-    assert lines[1:3] == [SOURCE_TEXT, "  Analysis choice first. No statement."]
-    assert lines[5] == f"  Analysis choice third. {ran}"
+    assert lines[2:4] == [SOURCE_TEXT, "  Analysis choice first. No statement."]
+    assert lines[6] == f"  Analysis choice third. {ran}"
     _, markdown = _output(bench, *_report_command(bench, *ledgers))
     assert f"- Operator statement. Analysis choice 3. {ran}" in markdown.splitlines()
     assert "- Operator statement. Analysis choice 1. No statement." in markdown.splitlines()

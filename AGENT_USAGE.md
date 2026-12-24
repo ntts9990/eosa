@@ -1914,7 +1914,7 @@ eosa statistics-select --input "$examples/report-declaration.json" \
 eosa statistics-ledger --declaration "$examples/report-declaration.json" \
   --json > "$work/ledger.json"
 eosa statistics-ledger --ledger "$work/ledger.json" \
-  --policy "$examples/report-synthesis-policy.json" \
+  --for-self-improvement-gate --policy "$examples/report-synthesis-policy.json" \
   --report-ready --json > "$work/synthesis.json"
 eosa render-report --selection "$work/selection.json" \
   --synthesis "$work/synthesis.json" --ledger "$work/ledger.json" \
@@ -2112,10 +2112,10 @@ because the conclusion is reversed if 1 means a bad event. This policy has a mar
 
 ```sh
 eosa statistics-ledger --ledger "$work/grouped-ledger.json" \
-  --policy "$examples/report-synthesis-policy.json" \
+  --for-self-improvement-gate --policy "$examples/report-synthesis-policy.json" \
   --json > "$work/limit-synthesis.json"
 eosa statistics-ledger --ledger "$work/grouped-ledger.json" \
-  --policy "$examples/report-synthesis-policy.json" --view summary
+  --for-self-improvement-gate --policy "$examples/report-synthesis-policy.json" --view summary
 ```
 
 The summary starts with these lines:

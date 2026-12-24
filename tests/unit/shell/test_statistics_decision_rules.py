@@ -13,12 +13,14 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from _gate_option import GATE
 from _repo_paths import repo_root
 from eosa_core.canonical import content_digest
 from test_cli_statistics_cost import cost_declaration, cost_inventory
 from test_cli_statistics_design import report_from_ledger
 
 from eosa.cli.main import main
+from eosa.cli.statistics_comparison_text import GATE_SENTENCE
 from eosa.instrument.evidence.statistics_selection import MAX_COUNT
 
 ROOT = repo_root(Path(__file__).resolve())
@@ -153,8 +155,8 @@ class Bench:
         return self.views(ledger, policy, *extra)
 
     def views(self, ledger: str, policy: str, *extra: str) -> tuple[dict[str, Any], str, str]:
-        report, text = report_from_ledger(ledger, self.capsys, "--policy", policy, *extra)
-        options = ["--ledger", ledger, "--policy", policy, *extra, "--view", "summary"]
+        report, text = report_from_ledger(ledger, self.capsys, *GATE, policy, *extra)
+        options = ["--ledger", ledger, *GATE, policy, *extra, "--view", "summary"]
         assert main(["statistics-ledger", *options]) == 0
         return report, self.capsys.readouterr().out, text
 
@@ -322,7 +324,8 @@ def test_each_result_is_distinct_and_none_declares_an_improvement(  # noqa: PLR0
     denial = "No finding of eosa says that the candidate is better."
     assert text.count(denial) == 1
     for shown in (json.dumps(report), summary, text.replace(denial, "")):
-        assert not [word for word in ("improve", "better", "superior") if word in shown.lower()]
+        assert not [word for word in ("improve", "better", "superior") if word in shown.replace(
+            GATE_SENTENCE, "").lower()]
 
 
 def test_a_favourable_resampling_matrix_cannot_hide_a_regression(bench: Bench) -> None:

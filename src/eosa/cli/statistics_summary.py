@@ -10,6 +10,7 @@ from typing import Final, cast
 from eosa.cli.statistics_comparison_text import (
     comparison_statements,
     external_statement,
+    gate_statement,
     points,
 )
 from eosa.cli.statistics_run_statement_text import ledger_statement, synthesis_statements
@@ -1009,6 +1010,7 @@ def _rare_values(values: dict[str, object]) -> str:
 def _render_synthesis(report: dict[str, object]) -> str:
     lines = [
         f"Synthesis: {conclusion_statement(report)}",
+        *(f"  {line}" for line in gate_statement(report)),
         *(f"  {line}" for line in comparison_statements(report)),
         *(f"  {line}" for line in blank_statements(report)),
         *(f"  {line}" for line in outcome_statements(report)),

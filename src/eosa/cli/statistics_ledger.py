@@ -17,7 +17,11 @@ from eosa.cli.evidence import (
 )
 from eosa.cli.local_json import validate
 from eosa.cli.project_checklist import read_checklist
-from eosa.cli.statistics_comparison_text import comparison_statements, external_statement
+from eosa.cli.statistics_comparison_text import (
+    comparison_statements,
+    external_statement,
+    gate_statement,
+)
 from eosa.cli.statistics_input import (
     common_input_error,
     decoded_object,
@@ -47,7 +51,11 @@ from eosa.instrument.evidence.case_repeat_reliability import (
 )
 from eosa.instrument.evidence.checklist_table import ChecklistError, checklist_binding
 from eosa.instrument.evidence.comparison_lock import ComparisonRefusal
-from eosa.instrument.evidence.document_versions import VersionRefusal
+from eosa.instrument.evidence.document_versions import (
+    PAIRED_INPUT_V1,
+    VersionRefusal,
+    check_version,
+)
 from eosa.instrument.evidence.harm_margin import POLICY_SCHEMA_V4, parse_comparison
 from eosa.instrument.evidence.statistics_blanks import BLANK_RULES
 from eosa.instrument.evidence.statistics_external_paired import (
@@ -149,6 +157,9 @@ def configure(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument("--result", type=Path, action="append", default=[], metavar="FILE")
     parser.add_argument("--policy", type=Path, metavar="FILE")
+    parser.add_argument("--for-self-improvement-gate", action="store_true", help=(
+        "Say that the test is for the gate of an agent that improves itself. Version 1 of the "
+        "policy needs it. For each other test, use version 4."))
     parser.add_argument("--checklist", type=Path, metavar="FILE", help=(
         "Bind or recheck a paired checklist table with a versioned statistics ledger."
     ))
@@ -337,6 +348,14 @@ def _policy(args: argparse.Namespace) -> SynthesisPolicy | None:
             cast(Path, args.policy), location="/policy", maximum=POLICY_MAX_BYTES
         )
         delivered = document.get("schema")
+        if delivered == POLICY_SCHEMA:
+            try:
+                check_version(
+                    delivered, action="calculate", input_of_the_ledger=PAIRED_INPUT_V1,
+                    stated_for_the_gate=cast(bool, args.for_self_improvement_gate),
+                )
+            except VersionRefusal as exc:
+                raise refusal_error(exc, "/policy") from None
         stated = delivered == POLICY_SCHEMA_V4
         schema = (
             cast(str, delivered)
@@ -445,8 +464,8 @@ def _human(report: dict[str, object]) -> str:
     """Put the conclusion, the counted outcomes, and the operator statement before the JSON."""
     if "conclusion" in report:
         stated = [
-            f"Synthesis: {conclusion_statement(report)}", *comparison_statements(report),
-            *blank_statements(report),
+            f"Synthesis: {conclusion_statement(report)}", *gate_statement(report),
+            *comparison_statements(report), *blank_statements(report),
             *outcome_statements(report), *synthesis_statements(report),
         ]
     elif "entries" in report:

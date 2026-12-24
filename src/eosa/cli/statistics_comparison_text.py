@@ -19,6 +19,10 @@ EXTERNAL_SENTENCE: Final = (
     "The test ran outside goppi, and goppi has no sealed result of it. "
     "So this is not a result of the comparison."
 )
+GATE_SENTENCE: Final = (
+    "This is the old rule of the self-improvement gate. "
+    "For another test, use statistics_synthesis_policy.v4."
+)
 _VERSIONS: Final = (("candidate", "new version"), ("baseline", "old version"))
 # An outcome without a word here is shown with the name from the record.
 _STOPS: Final = {
@@ -118,6 +122,13 @@ def _lines(block: Row) -> list[str]:
         _question(block),
         *(NOTICE_TEXT[notice] for notice in cast(Sequence[Notice], block["notices"])),
     ]
+
+
+def gate_statement(synthesis: Row) -> list[str]:
+    """Name the rule of version 1 of the policy. Only this version has none of these members."""
+    policy = synthesis.get("policy")
+    old = policy is not None and _object(policy).keys().isdisjoint({"blanks", "cost_time"})
+    return [GATE_SENTENCE] if old else []
 
 
 def external_statement(document: Row) -> list[str]:

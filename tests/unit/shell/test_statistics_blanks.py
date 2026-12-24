@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from _gate_option import GATE
 from _repo_paths import repo_root
 from test_cli_statistics_design import report_from_ledger
 from test_statistics_decision_rules import REVIEW, Bench
@@ -118,7 +119,7 @@ class Run:
 
     def synthesis(self, ledger: str, policy: str) -> Document:
         return self.bench.load(self.bench.run(
-            "synthesis.json", "statistics-ledger", "--ledger", ledger, "--policy", policy
+            "synthesis.json", "statistics-ledger", "--ledger", ledger, *GATE, policy
         ))
 
     def refusal(self, *argv: str) -> Document:
@@ -129,7 +130,7 @@ class Run:
 
     def texts(self, ledger: str, policy: str) -> dict[str, str]:
         """Return each text view. The report is Markdown and HTML."""
-        _, markdown = report_from_ledger(ledger, self.bench.capsys, "--policy", policy)
+        _, markdown = report_from_ledger(ledger, self.bench.capsys, *GATE, policy)
         folder = Path(ledger).parent
         assert main([
             "render-report", "--selection", str(folder / "report-selection.json"),
@@ -139,7 +140,7 @@ class Run:
         texts = {"markdown": markdown, "html": self.bench.capsys.readouterr().out}
         for name, options in (("summary", ("--view", "summary")), ("human", ("--human",))):
             assert main([
-                "statistics-ledger", "--ledger", ledger, "--policy", policy, *options
+                "statistics-ledger", "--ledger", ledger, *GATE, policy, *options
             ]) == 0
             texts[name] = self.bench.capsys.readouterr().out
         return texts
@@ -246,7 +247,7 @@ def test_a_policy_without_a_known_choice_stops_and_explains_the_two_values(
         document = run.bench.load(policy)
         document["violation_rate"]["blanks"] = value
         run.bench.write("synthesis-policy.json", document)
-    error = run.refusal("statistics-ledger", "--ledger", ledger, "--policy", policy)
+    error = run.refusal("statistics-ledger", "--ledger", ledger, *GATE, policy)
     packaged_validator("evidence_error.v3").validate(error)  # pyright: ignore[reportUnknownMemberType]
     assert (error["reason"], error["location"]) == ("BLANKS_RULE_REQUIRED", "/policy")
     choice = error["choice_required"]
@@ -400,7 +401,7 @@ def test_the_line_below_the_conclusion_names_each_timeout(
         told = f" {SENTENCE}" if blanks_decide else ""
         told += f" The limit is {limit}. The policy leaves blanks to a person."
     for view in (("--view", "summary"), ("--human",)):
-        assert main(["statistics-ledger", "--ledger", ledger, "--policy", policy, *view]) == 0
+        assert main(["statistics-ledger", "--ledger", ledger, *GATE, policy, *view]) == 0
         lines = run.bench.capsys.readouterr().out.splitlines()
         at = next(i for i, line in enumerate(lines) if line.startswith("Synthesis: "))
         assert lines[at + 1].strip() == numbers + told + note
@@ -516,7 +517,7 @@ def test_a_result_without_blanks_needs_no_new_run(run: Run, failures: int) -> No
 def test_the_earlier_policy_cannot_read_a_result_with_separate_blanks(run: Run) -> None:
     ledger = run.ledger(3, run.rare(run.source([0, "infra", 1]), "--split-blanks"))
     policy = run.policy(1, None, schema="statistics_synthesis_policy.v1")
-    error = run.refusal("statistics-ledger", "--ledger", ledger, "--policy", policy)
+    error = run.refusal("statistics-ledger", "--ledger", ledger, *GATE, policy)
     assert error["reason"] == "SPLIT_BLANKS_NEED_SYNTHESIS_POLICY_V3"
 
 
@@ -622,7 +623,7 @@ def test_analysis_choices_use_the_same_choice_for_blanks(run: Run, *, stable: bo
         policy = run.policy(1, rule, multiverse={"primary": "one", "choices": ["one", "two"]})
         report = run.bench.load(run.bench.run(
             "multiverse.json", "statistics-ledger",
-            *(part for path in ledgers for part in ("--ledger", path)), "--policy", policy,
+            *(part for path in ledgers for part in ("--ledger", path)), *GATE, policy,
         ))
         assert (report["conclusion"] == "reject") == (stable and rule == RULES[0])
         assert ("MULTIVERSE_UNSTABLE" in report["reasons"]) == (not stable)
@@ -703,7 +704,7 @@ def _below(run: Run, ledger: str, policy: str) -> str:
     """Return the line directly below the conclusion. The two text views must agree."""
     found: set[str] = set()
     for view in (("--view", "summary"), ("--human",)):
-        assert main(["statistics-ledger", "--ledger", ledger, "--policy", policy, *view]) == 0
+        assert main(["statistics-ledger", "--ledger", ledger, *GATE, policy, *view]) == 0
         lines = run.bench.capsys.readouterr().out.splitlines()
         at = next(i for i, line in enumerate(lines) if line.startswith("Synthesis: "))
         found.add(lines[at + 1].strip())

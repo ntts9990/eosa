@@ -300,7 +300,7 @@ uv run --frozen eosa statistics-ledger --declaration "$sample/report-declaration
   --result "$work/paired.json" --result "$work/bounds.json" --result "$work/rare.json" \
   --json > "$work/ledger.json"
 uv run --frozen eosa statistics-ledger --ledger "$work/ledger.json" \
-  --policy "$sample/report-synthesis-policy.json" --report-ready --json > "$work/synthesis.json"
+  --for-self-improvement-gate --policy "$sample/report-synthesis-policy.json" --report-ready --json > "$work/synthesis.json"
 uv run --frozen eosa render-report --selection "$work/selection.json" \
   --synthesis "$work/synthesis.json" --ledger "$work/ledger.json" --format html > "$work/report.html"
 ~~~

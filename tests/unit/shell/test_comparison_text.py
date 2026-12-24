@@ -7,17 +7,31 @@ from pathlib import Path
 from typing import get_args
 
 import pytest
-from _comparison_inputs import Document, make_ledger, paired_input, result, run, write
+from _comparison_inputs import (
+    Document,
+    ledger_arguments,
+    make_ledger,
+    make_results,
+    paired_input,
+    refusal,
+    result,
+    run,
+    write,
+)
+from _repo_paths import repo_root
+from _statistics_snapshot import record
 
 from eosa.cli.main import main
 from eosa.cli.statistics_comparison_text import (
     EXTERNAL_SENTENCE,
+    GATE_SENTENCE,
     NOTICE_TEXT,
     comparison_statements,
     points,
 )
 from eosa.instrument.evidence.comparison_question import Notice
 
+ROOT = repo_root(Path(__file__).resolve())
 MIXED = [
     *[("pass", "pass")] * 25, ("agent_timeout", "pass"), ("agent_answer", "pass"),
     ("pass", "agent_timeout"), ("pass", "infra"), ("abstained", "pass"),
@@ -48,7 +62,7 @@ def _views(capsys: pytest.CaptureFixture[str], folder: Path, *ledgers: Path,
     synthesis = result("ledger", *arguments)
     texts: dict[str, str] = {}
     for name in ("text", "summary"):
-        option = ["--summary"] if name == "summary" else []
+        option = ["--view", "summary"] if name == "summary" else []
         code, texts[name], _ = run("ledger", *arguments, *option)
         assert code == 0
     ledger = json.loads(ledgers[0].read_text(encoding="utf-8"))
@@ -98,9 +112,9 @@ def test_each_view_says_if_the_test_ran_elsewhere(
                 "--result", tmp_path / "paired.json"]
     measured = ["--input", tmp_path / "input.json", "--policy", tmp_path / "policy.json"]
     texts["ledger"] = run("ledger", *declared)[1]
-    texts["ledger summary"] = run("ledger", *declared, "--summary")[1]
+    texts["ledger summary"] = run("ledger", *declared, "--view", "summary")[1]
     texts["paired"] = run("paired", *measured)[1]
-    texts["paired summary"] = run("paired", *measured, "--summary")[1]
+    texts["paired summary"] = run("paired", *measured, "--view", "summary")[1]
     assert all(texts.values())
     for name, text in texts.items():
         assert (EXTERNAL_SENTENCE in text) is (source == "external"), name
@@ -145,3 +159,45 @@ def test_each_notice_has_a_text() -> None:
 ])
 def test_a_margin_is_shown_in_points(margin: str | float, shown: str) -> None:
     assert points(margin) == shown
+
+
+def test_the_old_rule_needs_its_option_and_names_itself(tmp_path: Path) -> None:
+    record("second-declaration", tmp_path / "old")
+    ledger = tmp_path / "old/ledger.json"
+    policy = write(tmp_path / "criteria.json", {
+        "schema": "statistics_synthesis_policy.v1",
+        "compare_versions": {"harm_margin": 0.1}, "violation_rate": None,
+    })
+    error = refusal("ledger", "--ledger", ledger, "--policy", policy)
+    assert (error["reason"], error["location"]) == ("VERSION_ONLY_FOR_THE_GATE", "/policy")
+    assert "statistics_synthesis_policy.v4" in error["message"]
+    arguments = ["--ledger", ledger, "--policy", policy, "--for-self-improvement-gate"]
+    assert GATE_SENTENCE not in json.dumps(result("ledger", *arguments))
+    code, text, _ = run("ledger", *arguments, "--view", "summary")
+    assert code == 0
+    assert text.splitlines()[1].strip() == GATE_SENTENCE
+
+
+def test_the_new_rule_does_not_name_the_gate(tmp_path: Path) -> None:
+    ledger = make_ledger(tmp_path, paired_input([("pass", "pass")] * 4))
+    text = run("ledger", "--ledger", ledger, "--policy", _policy(tmp_path), "--view", "summary")[1]
+    assert text and GATE_SENTENCE not in text
+
+
+@pytest.mark.parametrize("guide", ["GUIDE.md", "GUIDE.ko.md"])
+def test_the_guide_shows_the_real_output(tmp_path: Path, guide: str) -> None:
+    text = (ROOT / "docs" / guide).read_text(encoding="utf-8")
+
+    def written(name: str) -> Document:
+        return json.loads(text.split(f"{name}\" <<'JSON'\n", 1)[1].split("\nJSON\n", 1)[0])
+
+    example = ROOT / "fixtures/examples/statistics/comparison-input.json"
+    document = json.loads(example.read_text(encoding="utf-8"))
+    results = make_results(tmp_path, document)
+    declared = write(tmp_path / "declaration.json", written("plan.json"))
+    ledger = write(tmp_path / "ledger.json", result("ledger", *ledger_arguments(
+        declared, {name: results[name] for name in ("paired", "bounds")}
+    )))
+    policy = write(tmp_path / "criteria.json", written("criteria.json"))
+    output = run("ledger", "--ledger", ledger, "--policy", policy, "--view", "summary")[1]
+    assert f"```text\n{output.split('  Complete cases:', 1)[0]}```\n" in text

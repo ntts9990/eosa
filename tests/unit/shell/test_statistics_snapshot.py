@@ -16,6 +16,7 @@ from _repo_paths import repo_root
 from _statistics_snapshot import SCENARIOS, record, versions
 from jsonschema import Draft202012Validator
 
+from eosa.cli.statistics_comparison_text import GATE_SENTENCE
 from eosa.instrument.evidence.statistics_synthesis import RULE_BY_STATED_SCHEMA
 
 ROOT = repo_root(Path(__file__).resolve())
@@ -39,6 +40,10 @@ SAME_COMPUTER = (platform.system(), platform.machine()) == ("Darwin", "arm64")
 
 # The refusal of an unknown result lists the results that are read. The new ones are at the end.
 NEW_RESULTS = "".join(f',"{name}"' for name in RULE_BY_STATED_SCHEMA)
+
+
+# Each view of version 1 of the policy names its rule. The snapshot is from before this line.
+GATE_LINE = re.compile(rf"(?m)^.*{re.escape(GATE_SENTENCE)}.*\n")
 
 
 def _comparable(text: str) -> str:
@@ -78,7 +83,7 @@ def test_each_command_gives_the_saved_bytes(name: str, tmp_path: Path) -> None:
         name_of_step = " ".join(old["argv"])
         assert new["exit"] == old["exit"], name_of_step
         for stream in ("stdout", "stderr"):
-            shown = new[stream].replace(NEW_RESULTS, "")
+            shown = GATE_LINE.sub("", new[stream].replace(NEW_RESULTS, ""))
             assert _comparable(shown) == _comparable(old[stream]), name_of_step
 
 
