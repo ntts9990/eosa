@@ -145,7 +145,9 @@ def _results(paths: list[Path]) -> list[SuppliedResult]:
         schema = document.get("schema")
         rule = RULE_BY_SCHEMA.get(schema) if type(schema) is str else None
         if rule is None:
-            raise common_input_error("UNSUPPORTED_RESULT_SCHEMA", location)
+            raise common_input_error(
+                "UNSUPPORTED_RESULT_SCHEMA", location, accepted_formats=tuple(RULE_BY_SCHEMA)
+            )
         validate(
             packaged_validator(cast(str, schema)),
             document,

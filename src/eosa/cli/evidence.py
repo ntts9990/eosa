@@ -7,7 +7,7 @@ import json
 import os
 import re
 import sys
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, NoReturn, TextIO, cast
@@ -68,7 +68,6 @@ _INPUT_EXPECTATIONS: dict[str, tuple[str, object]] = {
     "PROMPTFOO_OUTPUT_OBJECT_REQUIRED": ("type", "object"),
     "PROMPTFOO_SUMMARY_OBJECT_REQUIRED": ("type", "object"),
     "BASELINE_DIGEST_INVALID": ("pattern", "^sha256:[0-9a-f]{64}$"),
-    "UNSUPPORTED_RESULT_SCHEMA": ("enum", ["evidence_result.v1", "evidence_result.v2"]),
 }
 
 
@@ -114,7 +113,8 @@ class EvidenceError(ValueError):
     """Only adapter-owned codes, reasons and structural locations reach stderr.
 
     Optional diagnostics carry contract-side facts only: a schema refusal's declared
-    path, keyword and contract values, or the two numbers of a count invariant."""
+    path, keyword and contract values, the result formats that the refusing command
+    accepts, or the two numbers of a count invariant."""
 
     def __init__(
         self,
@@ -124,6 +124,7 @@ class EvidenceError(ValueError):
         context: str = "default",
         *,
         count_mismatch: Mapping[str, object] | None = None,
+        accepted_formats: Sequence[str] = (),
     ) -> None:
         if not _safe_error_fields(reason, location):
             code, reason, location, context = "INTERNAL_ERROR", "INTERNAL_ERROR", "", "default"
@@ -148,6 +149,8 @@ class EvidenceError(ValueError):
             self.payload["count_mismatch"] = dict(count_mismatch)
         if code == "INVALID_INPUT" and _safe_pointer(location):
             expectation = _INPUT_EXPECTATIONS.get(reason)
+            if reason == "UNSUPPORTED_RESULT_SCHEMA" and accepted_formats:
+                expectation = ("enum", list(accepted_formats))
             if expectation is not None:
                 keyword, expected = expectation
                 self.payload["schema_failure"] = {
@@ -162,7 +165,7 @@ class EvidenceError(ValueError):
         v1 allows schema_failure only for SCHEMA_VALIDATION_FAILED, so the fixed
         manual-check detail is left out. The code, reason, and location stay."""
         payload = {**self.payload, "schema": RECORD_ERROR_SCHEMA}
-        if payload["reason"] in _INPUT_EXPECTATIONS:
+        if payload["reason"] != "SCHEMA_VALIDATION_FAILED":
             payload.pop("schema_failure", None)
         return payload
 
