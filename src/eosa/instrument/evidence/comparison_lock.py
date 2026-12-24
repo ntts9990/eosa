@@ -1,9 +1,10 @@
 """The locked values of a test with two versions, and the refusals before the calculation.
 
 The rule is `docs/contract/COMPARISON_QUESTION_V1.md`, sections "Inputs" and "Refused before
-the calculation". The checks have the order of that table, and the first code is reported.
-No condition is left out because a value is absent or has another type.
-`comparison_question` answers the locked question.
+the calculation". The form comes first: each new object refuses a value of another type, a
+value that is absent, and a value without an effect, if the table has no line for it. Then
+`check_lock` and `answer_question` use the table in its order, and report the first code that
+applies. A value that the document does not have is `ABSENT`, and never null.
 """
 
 from __future__ import annotations
@@ -12,7 +13,8 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
-from typing import Any, Final, Literal, NoReturn, cast
+from enum import Enum
+from typing import Final, Literal, NoReturn, cast
 
 from eosa.instrument.evidence.outcome_classes import Question
 from eosa.instrument.evidence.paired_case_decision import (
@@ -35,9 +37,6 @@ MAX_WORSE_THRESHOLD: Final = Decimal("0.05")
 TARGET_IMPROVEMENT: Final = "target_improvement"
 DATA_COMPLETENESS: Final = "data_completeness"
 STAGES: Final = ("held_in", "held_out")
-# A reader gives this value for a field that the document does not have, if null has another
-# meaning for that field. The checks of the form refuse it.
-ABSENT: Final[Any] = object()
 _DECIMAL_NAMES: Final = (
     "error_per_direction",
     "improvement_threshold",
@@ -47,10 +46,20 @@ _DECIMAL_NAMES: Final = (
 )
 _DECIMAL: Final = re.compile(r"(0|[1-9][0-9]*)(\.[0-9]{0,5}[1-9])?")
 
+
+class Absent(Enum):
+    """The value of a field that the document does not have. It is not null."""
+
+    ABSENT = "absent"
+
+
+ABSENT: Final = Absent.ABSENT
+
 type Stage = Literal["held_in", "held_out"]
 type Rule = Literal["cases", "groups"]
 type LockNotice = Literal["not_worse_not_reachable"]
 type RefusalCode = Literal[
+    "RECORD_FORM_INVALID",
     "OUTCOME_MEANING_REQUIRED",
     "OUTCOME_MEANING_MISMATCH",
     "COMPARISON_NEEDS_PASS_OUTCOMES",
@@ -70,14 +79,17 @@ type RefusalCode = Literal[
     "SCREEN_CLAIM_NOT_ALLOWED",
     "CASE_DROP_RATE_INVALID",
     "OUTCOMES_WITHOUT_EVALUATION",
-    "RECORD_FORM_INVALID",
     "GROUP_REQUIRED",
+    "CASE_IN_TWO_STAGES",
     "CASE_NOT_PLANNED",
     "SLOT_RECORDED_TWICE",
     "ONE_RUN_FOR_TWO_ARMS",
     "DECLINE_NOT_REACHABLE",
     "SCREEN_DOES_NOT_AGREE",
 ]
+
+
+type _Row = tuple[object, ...]
 
 
 class ComparisonRefusal(ValueError):
@@ -93,37 +105,58 @@ def refuse(code: RefusalCode, message: str) -> NoReturn:
 
 
 def require_form(condition: bool, message: str) -> None:
-    """Refuse a record that breaks the rule for its form, if no other code names the field."""
+    """Refuse a record that breaks the rule for its form."""
     if not condition:
         refuse("RECORD_FORM_INVALID", message)
 
 
-def known[T](value: T | None) -> T:
+def known[T](value: T | Absent) -> T:
     """Give a value that the checks require for this question."""
-    if value is None:
+    if value is ABSENT:
         refuse("RECORD_FORM_INVALID", "this question has no such value")
     return value
 
 
+def is_number(value: object) -> bool:
+    """Tell if a value is a number. `1.0` and `1` are the same number, and true is not one."""
+    return isinstance(value, int | float) and not isinstance(value, bool)
+
+
+def is_text_or_absent(value: object) -> bool:
+    return value is ABSENT or type(value) is str
+
+
+def is_flag(value: object, *, null: bool = False) -> bool:
+    """Tell if a value is true or false. Only some fields can be null."""
+    return type(value) is bool or (null and value is None)
+
+
 def check_outcome_meaning(
-    one_means: object, violation_values: Sequence[object], input_meanings: Sequence[object]
+    one_means: str | Absent, violation_value: float | Absent, input_meanings: Sequence[str | Absent]
 ) -> None:
     """Refuse a record or a policy that does not say what the recorded value 1 is.
 
-    `violation_values` has the `violation_value` of the policy if the policy has this field.
     `input_meanings` has the `one_means` of each input that is read together with the policy.
     """
+    require_form(
+        all(is_text_or_absent(value) for value in (one_means, *input_meanings))
+        and (violation_value is ABSENT or is_number(violation_value)),
+        "`one_means` is not text, or `violation_value` is not a number",
+    )
     if any(value not in ("pass", "bad_event") for value in (one_means, *input_meanings)):
         refuse("OUTCOME_MEANING_REQUIRED", "write `pass` or `bad_event` in `one_means`")
     if any(value != one_means for value in input_meanings):
         refuse("OUTCOME_MEANING_MISMATCH", "the policy and the input have different `one_means`")
-    counted = 0 if one_means == "pass" else 1
-    if any(type(value) is not int or value != counted for value in violation_values):
+    if violation_value not in (ABSENT, 0 if one_means == "pass" else 1):
         refuse("OUTCOME_MEANING_MISMATCH", "`one_means` does not agree with `violation_value`")
 
 
-def is_true_false_or_null(value: object) -> bool:
-    return value is None or type(value) is bool
+def _are_names(values: _Row) -> bool:
+    return all(type(value) is str for value in values) and len(set(values)) == len(values)
+
+
+def _write(value: object) -> str:
+    return f'Write "{_shortest(value)}".'
 
 
 def _shortest(value: object) -> str:
@@ -136,11 +169,6 @@ def _shortest(value: object) -> str:
         return "0.1"
     text = f"{abs(number).normalize():f}"
     return text if _DECIMAL.fullmatch(text) else "0.1"
-
-
-def _check_decimal(name: str, value: object) -> None:
-    if not isinstance(value, str) or _DECIMAL.fullmatch(value) is None:
-        refuse("DECIMAL_TEXT", f'`{name}` is not in the shortest form. Write "{_shortest(value)}".')
 
 
 @dataclass(frozen=True, slots=True)
@@ -156,9 +184,9 @@ class PlannedStage:
     @property
     def units(self) -> tuple[tuple[str, ...], ...]:
         """The cases of each independent unit, in the order of the plan."""
-        found: dict[tuple[bool, str], list[str]] = {}
+        found: dict[str, list[str]] = {}
         for case, group in self.cases:
-            found.setdefault((group is None, case if group is None else group), []).append(case)
+            found.setdefault(case if group is None else group, []).append(case)
         return tuple(tuple(cases) for cases in found.values())
 
     @property
@@ -174,45 +202,106 @@ class LockedValues:
 
     `question` is for a plan with a question. `harm_margin` is for a policy of eosa, which has
     no question. `stages` has one stage without a name, or `held_in` and `held_out`.
-    `screen_requires` has the calculated claims that the plan requires for `held_in`. It is null
-    for a test with one stage. A value that the document does not have is null too.
+    `screen_requires` has the calculated claims that the plan requires for `held_in`.
 
-    Each new object has the checks of its values. `lock_notices` and `answer_question` make the
-    other checks, because a record has conditions between them.
+    Each new object checks the form of its values. The table comes later, because the form of
+    the full record comes before it.
     """
 
-    one_means: str | None
-    question: str | None
+    one_means: str | Absent
+    question: str | Absent
     stages: tuple[PlannedStage, ...]
-    error_per_direction: str | None
-    missing_outcomes: str | None
-    independence_declared: bool | None
-    grouped: bool
-    control_arm: bool
+    error_per_direction: str | Absent
+    missing_outcomes: str | Absent
+    independence_declared: bool | None | Absent
+    grouped: bool | Absent
+    control_arm: bool | Absent
     # The meaning in each input that is read together with these values.
-    input_meanings: tuple[str | None, ...]
+    input_meanings: tuple[str | Absent, ...]
     # The names of the fields that the reader does not know, also those inside a stage.
     unknown_fields: tuple[str, ...]
     # The calculation of the exact binomial limit. It is not a value of the plan.
     exact_upper: ExactUpper = field(compare=False, repr=False)
-    improvement_threshold: str | None = None
-    margin: str | None = None
-    harm_margin: str | None = None
-    minimum_pairs: int | None = None
-    screen_requires: tuple[str, ...] | None = None
-    maximum_case_drop_rate: str | None = None
-    # The value of the document, if it has this field.
-    violation_values: tuple[int | None, ...] = ()
+    improvement_threshold: str | Absent = ABSENT
+    margin: str | Absent = ABSENT
+    harm_margin: str | Absent = ABSENT
+    minimum_pairs: float | Absent = ABSENT
+    screen_requires: tuple[str, ...] | Absent = ABSENT
+    maximum_case_drop_rate: str | Absent = ABSENT
+    violation_value: float | Absent = ABSENT
 
     def __post_init__(self) -> None:
-        is_policy = self.harm_margin is not None and self.question is None
+        require_form(not self.unknown_fields, f"unknown fields: {', '.join(self.unknown_fields)}")
+        self._check_types()
+        require_form(
+            not self.is_policy or (self.margin is ABSENT and self.improvement_threshold is ABSENT),
+            "a harm margin has no other margin and no threshold",
+        )
+        require_form(
+            self.maximum_case_drop_rate is ABSENT or DATA_COMPLETENESS in self.claims,
+            f"`maximum_case_drop_rate` has an effect only with `{DATA_COMPLETENESS}`",
+        )
+        for stage in self.stages:
+            # Another stage has its own code in the table, so nobody looks at its cases.
+            if stage.name is None or stage.name in STAGES:
+                self._check_cases(stage)
+
+    def _check_types(self) -> None:
+        texts = (self.one_means, self.question, self.missing_outcomes, *self.input_meanings)
+        require_form(
+            all(is_text_or_absent(value) for value in texts),
+            "`one_means`, `question` or `missing_outcomes` is not text",
+        )
+        for name in _DECIMAL_NAMES:
+            value = getattr(self, name)
+            require_form(is_text_or_absent(value), f"`{name}` is not text. {_write(value)}")
+        for value in (self.minimum_pairs, self.violation_value):
+            require_form(
+                value is ABSENT or is_number(value),
+                "`minimum_pairs` or `violation_value` is not a number",
+            )
+        require_form(
+            is_flag(self.control_arm)
+            and is_flag(self.grouped)
+            and is_flag(self.independence_declared, null=True),
+            "the mark of a third arm, of the groups or of the independence is not true or false",
+        )
+        claims = cast(object, self.screen_requires)
+        require_form(
+            claims is ABSENT or (isinstance(claims, tuple) and _are_names(cast(_Row, claims))),
+            "`screen_requires` is not a list of different names",
+        )
+
+    def _check_cases(self, stage: PlannedStage) -> None:
+        groups = tuple(group for _, group in stage.cases if group is not None)
+        require_form(
+            bool(stage.cases) and _are_names(tuple(case for case, _ in stage.cases)),
+            "a stage has no planned case, or its cases do not have different names",
+        )
+        require_form(
+            all(type(group) is str for group in groups) and (self.grouped is True or not groups),
+            "a group has no name, or a case has a group and the plan has no groups",
+        )
+
+    @property
+    def is_policy(self) -> bool:
+        """Tell if this is a policy of eosa with a harm margin and without a question."""
+        return self.harm_margin is not ABSENT and self.question is ABSENT
+
+    @property
+    def claims(self) -> tuple[str, ...]:
+        return () if self.screen_requires is ABSENT else self.screen_requires
+
+    def check_values(self) -> None:
+        """Use the first part of the table: the values that need no stage and no record."""
         # Eosa always reads its policy together with an input.
-        inputs = self.input_meanings or ((None,) if is_policy else ())
-        check_outcome_meaning(self.one_means, self.violation_values, inputs)
+        inputs = self.input_meanings or ((ABSENT,) if self.is_policy else ())
+        check_outcome_meaning(self.one_means, self.violation_value, inputs)
         self._check_question()
         for name in _DECIMAL_NAMES:
-            if getattr(self, name) is not None:
-                _check_decimal(name, getattr(self, name))
+            value = getattr(self, name)
+            if value is not ABSENT and _DECIMAL.fullmatch(value) is None:
+                refuse("DECIMAL_TEXT", f"`{name}` is not in the shortest form. {_write(value)}")
         self._check_error_and_threshold()
         self._check_margins()
         if self.missing_outcomes not in ("count_against_candidate", "refuse"):
@@ -220,7 +309,8 @@ class LockedValues:
         self._check_minimum_pairs()
 
     def _check_question(self) -> None:
-        has_question, has_harm = self.question is not None, self.harm_margin is not None
+        has_question = self.question is not ABSENT
+        has_harm = self.harm_margin is not ABSENT
         if self.one_means == "bad_event" and (has_question or has_harm):
             refuse(
                 "COMPARISON_NEEDS_PASS_OUTCOMES",
@@ -237,12 +327,12 @@ class LockedValues:
     def _check_error_and_threshold(self) -> None:
         error, threshold = self.error_per_direction, self.improvement_threshold
         smallest = MIN_ERROR if self.question == "improvement" else MAX_ERROR
-        if error is None or not smallest <= Decimal(error) <= MAX_ERROR:
+        if error is ABSENT or not smallest <= Decimal(error) <= MAX_ERROR:
             refuse("ERROR_INVALID", f"write an error from {smallest} to {MAX_ERROR}")
-        if self.question == "improvement" and (threshold is None or Decimal(threshold) >= 1):
+        if self.question == "improvement" and (threshold is ABSENT or Decimal(threshold) >= 1):
             refuse("IMPROVEMENT_THRESHOLD_INVALID", "write a threshold from 0 to below 1")
         if self.question == "non_regression" and (
-            threshold is None or Decimal(threshold) > MAX_WORSE_THRESHOLD
+            threshold is ABSENT or Decimal(threshold) > MAX_WORSE_THRESHOLD
         ):
             refuse(
                 "IMPROVEMENT_THRESHOLD_INVALID",
@@ -250,92 +340,68 @@ class LockedValues:
             )
 
     def _check_margins(self) -> None:
-        if self.question == "non_regression" and self.margin is None:
+        if self.question == "non_regression" and self.margin is ABSENT:
             refuse("MARGIN_REQUIRED", "`non_regression` needs a margin")
-        if self.question == "improvement" and self.margin is not None:
+        if self.question == "improvement" and self.margin is not ABSENT:
             refuse("MARGIN_NOT_ALLOWED", "`improvement` has no margin")
         for name, text in (("margin", self.margin), ("harm_margin", self.harm_margin)):
-            if text is not None and Decimal(text) > MAX_MARGIN:
+            if text is not ABSENT and Decimal(text) > MAX_MARGIN:
                 refuse("MARGIN_TOO_LARGE", f"`{name}` is above {MAX_MARGIN}")
 
     def _check_minimum_pairs(self) -> None:
         pairs = self.minimum_pairs
-        if (pairs is None) if self.question == "improvement" else (pairs is not None):
-            refuse("MINIMUM_PAIRS_INVALID", "`improvement` needs this value, and only it")
-        if pairs is not None and (type(pairs) is not int or pairs < 1):
+        if self.question != "improvement":
+            if pairs is not ABSENT:
+                refuse("MINIMUM_PAIRS_INVALID", "only `improvement` has this value")
+        elif pairs is ABSENT or pairs < 1 or not float(pairs).is_integer():
             refuse("MINIMUM_PAIRS_INVALID", "write an integer from 1")
 
     def check_claims(self) -> None:
         """Refuse a screen with a claim that is not calculated, or without its limit."""
-        required = cast(object, () if self.screen_requires is None else self.screen_requires)
         allowed = (TARGET_IMPROVEMENT, DATA_COMPLETENESS) if self.question == "improvement" else ()
-        if not isinstance(required, tuple) or any(
-            name not in allowed for name in cast(tuple[object, ...], required)
-        ):
+        if not set(self.claims) <= set(allowed):
             refuse(
                 "SCREEN_CLAIM_NOT_ALLOWED",
-                f"for this question, `screen_requires` is a list with only {list(allowed)}. Each "
-                "other claim goes into `other_claims_passed`",
+                f"for this question, `screen_requires` can have only {list(allowed)}. Each other "
+                "claim goes into `other_claims_passed`",
             )
         rate = self.maximum_case_drop_rate
-        if self._limits_blanks() and (rate is None or Decimal(rate) >= 1):
+        if DATA_COMPLETENESS in self.claims and (rate is ABSENT or Decimal(rate) >= 1):
             refuse("CASE_DROP_RATE_INVALID", "write `maximum_case_drop_rate` from 0 to below 1")
 
-    def _limits_blanks(self) -> bool:
-        return DATA_COMPLETENESS in (self.screen_requires or ())
-
-    def check_form(self) -> None:
-        """Refuse an absent value, a value without an effect, and a value of another type."""
-        require_form(not self.unknown_fields, f"unknown fields: {', '.join(self.unknown_fields)}")
-        require_form(
-            self.harm_margin is None
-            or (self.margin is None and self.improvement_threshold is None),
-            "a harm margin has no other margin and no threshold",
-        )
-        require_form(
-            self.maximum_case_drop_rate is None or self._limits_blanks(),
-            f"`maximum_case_drop_rate` has an effect only with `{DATA_COMPLETENESS}`",
-        )
-        require_form(
-            type(self.control_arm) is bool and type(self.grouped) is bool,
-            "the plan does not say if it has a third arm, or if it has groups",
-        )
-        require_form(
-            is_true_false_or_null(self.independence_declared),
-            "`independence_declared` is not true, false or null",
-        )
-        names = tuple(stage.name for stage in self.stages)
-        require_form(
-            names in ((None,), STAGES), "the stages are not one stage, or `held_in` and `held_out`"
-        )
-        require_form(
-            (self.screen_requires is None) == (names == (None,)),
-            "a test with two stages has `screen_requires`, and a test with one stage does not",
-        )
-        for stage in self.stages:
-            self._check_cases(stage)
-
-    def _check_cases(self, stage: PlannedStage) -> None:
-        cases = [case for case, _ in stage.cases]
-        groups = [group for _, group in stage.cases if group is not None]
-        require_form(
-            all(type(name) is str for name in (*cases, *groups)),
-            "the name of a planned case or of a group is not text",
-        )
-        require_form(
-            bool(cases) and len(set(cases)) == len(cases),
-            "a stage has no planned case, or one case two times",
-        )
-        require_form(self.grouped or not groups, "a case has a group, and the plan has no groups")
-
-    def check_groups(self) -> None:
-        """Refuse a plan with groups in which a case of any stage has no group."""
+    def check_cases(self) -> None:
+        """Refuse a case without its group, and a case that is in the two stages."""
         if self.grouped and any(group is None for stage in self.stages for _, group in stage.cases):
             refuse("GROUP_REQUIRED", "the plan has groups, so write the group of each case")
+        seen: set[str] = set()
+        for stage in self.stages:
+            cases = {case for case, _ in stage.cases}
+            if both := sorted(seen & cases):
+                refuse("CASE_IN_TWO_STAGES", f"the two stages have the case `{both[0]}`")
+            seen |= cases
 
     def check_decline(self) -> None:
         if self.question == "non_regression" and not self.decline_reachable():
             refuse("DECLINE_NOT_REACHABLE", "no result of the planned cases can be `worse`")
+
+    def check_lock(self) -> tuple[LockNotice, ...]:
+        """Use the lines of the table for a lock, and give the notices for the author.
+
+        A plan of goppi has the two stages. One stage is for a question about its cases only.
+        The planned units possibly cannot give `not_worse`, also when no case changes.
+        """
+        self.check_values()
+        names = tuple(stage.name for stage in self.stages)
+        if names not in ((None,), STAGES):
+            refuse("STAGES_REQUIRED", "a plan with stages has `held_in` and `held_out`")
+        self.check_claims()
+        self.check_cases()
+        self.check_decline()
+        if self.question != "non_regression":
+            return ()
+        same = [0] * len(self.main_stage.units)
+        reachable = self.is_above(self.main_stage, same, self.minus_m)
+        return () if reachable else ("not_worse_not_reachable",)
 
     @property
     def main_stage(self) -> PlannedStage:
@@ -344,12 +410,12 @@ class LockedValues:
     @property
     def d(self) -> str:
         """The threshold of "worse". A harm margin is `d` and also `m`."""
-        return known(self.harm_margin or self.improvement_threshold)
+        return known(self.improvement_threshold if self.harm_margin is ABSENT else self.harm_margin)
 
     @property
     def minus_m(self) -> str:
         """The threshold of "not worse": the loss that the author accepts, as a difference."""
-        margin = known(self.harm_margin or self.margin)
+        margin = known(self.margin if self.harm_margin is ABSENT else self.harm_margin)
         return "0" if margin == "0" else f"-{margin}"
 
     @property
@@ -384,18 +450,3 @@ class LockedValues:
         """Tell if the planned units can give `worse` when each case gets worse."""
         stage = self.main_stage
         return self.is_above(stage, [len(unit) for unit in stage.units], self.d)
-
-    def lock_notices(self) -> tuple[LockNotice, ...]:
-        """Finish the checks of a lock and give its notices for the author.
-
-        The planned units possibly cannot give `not_worse`, also when no case changes.
-        """
-        self.check_claims()
-        self.check_form()
-        self.check_groups()
-        self.check_decline()
-        if self.question != "non_regression":
-            return ()
-        same = [0] * len(self.main_stage.units)
-        reachable = self.is_above(self.main_stage, same, self.minus_m)
-        return () if reachable else ("not_worse_not_reachable",)

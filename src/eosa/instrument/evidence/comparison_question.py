@@ -16,14 +16,17 @@ from decimal import Decimal
 from typing import Final, Literal, get_args
 
 from eosa.instrument.evidence.comparison_lock import (
+    ABSENT,
     DATA_COMPLETENESS,
     STAGES,
     TARGET_IMPROVEMENT,
+    Absent,
     LockedValues,
     PlannedStage,
     Rule,
     Stage,
-    is_true_false_or_null,
+    is_flag,
+    is_number,
     known,
     refuse,
     require_form,
@@ -94,12 +97,13 @@ class SlotRecord:
     """One recorded outcome of one arm of one case.
 
     `run` is null if it is not known. This is possible only for a test that goppi did not run.
+    It has the value `ABSENT` if the record does not have the field.
     """
 
     case: str
     arm: Arm
     outcome: str
-    run: str | None
+    run: str | None | Absent
     repeat: int = 0
 
 
@@ -107,16 +111,16 @@ class SlotRecord:
 class StageRecord:
     """The record of one planned stage.
 
-    The two last values are for an evaluated `held_in`, and null for each other stage.
-    `other_claims_passed` is for the claims of the screen that the outcomes do not show.
-    `screen_passed` is the recorded mark of the screen. It is compared with the calculation,
-    and it is never an input of a result.
+    `other_claims_passed` is for each evaluated stage of a test with two stages: it is false if
+    a claim that the outcomes do not show did not pass, or if there was a critical failure.
+    `screen_passed` is only for an evaluated `held_in`. It is the recorded mark of the screen.
+    It is compared with the calculation, and it is never an input of a result.
     """
 
-    slots: tuple[SlotRecord, ...]
-    status: StageStatus
-    other_claims_passed: bool | None = None
-    screen_passed: bool | None = None
+    slots: tuple[SlotRecord, ...] | Absent
+    status: StageStatus | Absent
+    other_claims_passed: bool | Absent = ABSENT
+    screen_passed: bool | Absent = ABSENT
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,6 +147,8 @@ class StageCounts:
     rule: Rule
     units: int
     planned_cases: int
+    # Only a test with two stages has this mark.
+    other_claims_passed: bool | None
     readings: dict[Reading, ReadingCounts]
     baseline: ArmSlots
     candidate: ArmSlots
@@ -250,60 +256,93 @@ class _Evidence:
         return replace(self, units=units)
 
     def shown(self) -> StageCounts:
+        claims = self.record.other_claims_passed
         return StageCounts(
             self.plan.name,
             self.plan.rule,
             len(self.units),
             len(self.plan.cases),
+            None if claims is ABSENT else claims,
             {reading: self.counts(reading) for reading in _READING_NAMES},
             self.without_answer("baseline"),
             self.without_answer("candidate"),
-            sum(slot.repeat > 0 for slot in self.record.slots),
+            sum(slot.repeat > 0 for slot in _slots(self.record)),
         )
 
 
-def _check_stages(locked: LockedValues, recorded: Sequence[StageRecord], source: Source) -> None:
-    names = tuple(stage.name for stage in locked.stages)
-    if source == "goppi" and (names != STAGES or len(recorded) != len(STAGES)):
-        refuse("STAGES_REQUIRED", "a record of goppi has `held_in` and `held_out`")
-    if source in ("external", "eosa") and (names != (None,) or len(recorded) > 1):
-        refuse("STAGES_NOT_ALLOWED", "only a test of goppi has two stages")
-
-
-def _check_status(recorded: Sequence[StageRecord]) -> None:
-    for record in recorded:
-        if record.status in ("closed", "not_run") and record.slots:
-            refuse("OUTCOMES_WITHOUT_EVALUATION", f"a stage is `{record.status}`")
+def _slots(record: StageRecord) -> tuple[SlotRecord, ...]:
+    return () if record.slots is ABSENT else record.slots
 
 
 def _check_form(
-    locked: LockedValues, recorded: Sequence[StageRecord], source: Source, order: bool | None
+    locked: LockedValues,
+    recorded: Sequence[StageRecord],
+    source: Source | Absent,
+    order: bool | None | Absent,
 ) -> None:
-    """Refuse a record with a value that this source or this stage cannot have."""
-    locked.check_form()
-    sources = ("eosa",) if locked.question is None else ("goppi", "external", "eosa")
+    """Refuse a record that breaks the rule for its form. This comes before the table.
+
+    `LockedValues` does this for the locked values.
+    """
+    sources = ("eosa",) if locked.is_policy else ("goppi", "external", "eosa")
     require_form(source in sources, "the source is unknown, or a harm margin is not for it")
-    require_form(is_true_false_or_null(order), "`mixed_order_kept` is not true, false or null")
-    require_form(len(recorded) == len(locked.stages), "the record has no stage")
+    require_form(
+        (locked.screen_requires is not ABSENT) == (source == "goppi"),
+        "each record of goppi has `screen_requires`, and no other record has it",
+    )
+    require_form(is_flag(order, null=True), "`mixed_order_kept` is not true, false or null")
+    require_form(len(recorded) == len(locked.stages), "a stage has no plan or no record")
+    require_form(source == "goppi" or bool(recorded), "the record has no outcomes")
     for plan, record in zip(locked.stages, recorded, strict=True):
-        require_form(record.status in ("evaluated", "closed", "not_run"), "unknown stage state")
-        require_form(plan.name is not None or record.status == "evaluated", "nothing is evaluated")
-        kind = bool if plan.name == "held_in" and record.status == "evaluated" else type(None)
+        # Another stage has its own code in the table, so nobody looks at its record.
+        if plan.name is None or plan.name in STAGES:
+            _check_stage_form(plan.name, record, run_known=source == "goppi")
+
+
+def _check_stage_form(name: Stage | None, record: StageRecord, *, run_known: bool) -> None:
+    evaluated = record.status == "evaluated"
+    require_form(
+        evaluated or (name is not None and record.status in ("closed", "not_run")),
+        "the state of a stage is unknown",
+    )
+    require_form(type(_slots(record)) is tuple, "the outcomes of a stage are not a list")
+    require_form(not evaluated or record.slots is not ABSENT, "a stage has no outcomes")
+    for value, needed, message in (
+        (record.other_claims_passed, name is not None, "each evaluated stage of goppi"),
+        (record.screen_passed, name == "held_in", "only `held_in`"),
+    ):
         require_form(
-            type(record.other_claims_passed) is kind and type(record.screen_passed) is kind,
-            "only an evaluated `held_in` has a screen, and its two marks are true or false",
+            is_flag(value) if evaluated and needed else value is ABSENT,
+            f"{message} has this mark of its claims if it is evaluated: true or false",
         )
-        require_form(type(record.slots) is tuple, "a stage has no list of outcomes")
-        for slot in record.slots:
-            require_form(
-                type(slot.case) is str
-                and slot.arm in ("baseline", "candidate")
-                and type(slot.outcome) is str
-                and type(slot.repeat) is int
-                and slot.repeat >= 0
-                and (type(slot.run) is str or (slot.run is None and source != "goppi")),
-                "a slot has no case, arm, outcome, repeat or run, or it has another type",
-            )
+    for slot in _slots(record):
+        require_form(
+            all(type(value) is str for value in (slot.case, slot.outcome))
+            and slot.arm in ("baseline", "candidate")
+            and is_number(slot.repeat)
+            and slot.repeat >= 0
+            and float(slot.repeat).is_integer(),
+            "a slot has no case, arm, outcome or repeat, or it has another type",
+        )
+        require_form(
+            not run_known if slot.run is None else type(slot.run) is str and slot.run != "",
+            "a slot has no name of its run",
+        )
+
+
+def _check_stages(
+    locked: LockedValues, recorded: Sequence[StageRecord], source: Source | Absent
+) -> None:
+    """Use the lines of the table for the stages. The claims of the screen are between them."""
+    names = tuple(stage.name for stage in locked.stages)
+    if source == "goppi" and names != STAGES:
+        refuse("STAGES_REQUIRED", "a record of goppi has exactly `held_in` and `held_out`")
+    if source != "goppi" and names != (None,):
+        refuse("STAGES_NOT_ALLOWED", "only a test of goppi has stages")
+    locked.check_claims()
+    for record in recorded:
+        if record.status != "evaluated" and record.slots is not ABSENT:
+            refuse("OUTCOMES_WITHOUT_EVALUATION", f"a stage is `{record.status}`")
 
 
 def _check_slots(locked: LockedValues, recorded: Sequence[StageRecord]) -> None:
@@ -311,11 +350,11 @@ def _check_slots(locked: LockedValues, recorded: Sequence[StageRecord]) -> None:
     stages = list(zip(locked.stages, recorded, strict=True))
     for plan, record in stages:
         planned = {case for case, _ in plan.cases}
-        for slot in record.slots:
+        for slot in _slots(record):
             if slot.case not in planned:
                 refuse("CASE_NOT_PLANNED", f"the plan does not have the case `{slot.case}`")
     for _, record in stages:
-        keys = Counter((slot.case, slot.arm, slot.repeat) for slot in record.slots)
+        keys = Counter((slot.case, slot.arm, slot.repeat) for slot in _slots(record))
         for (case, arm, repeat), count in keys.items():
             if count > 1:
                 refuse(
@@ -326,7 +365,7 @@ def _check_slots(locked: LockedValues, recorded: Sequence[StageRecord]) -> None:
         old, new = (
             {
                 (slot.case, slot.run)
-                for slot in record.slots
+                for slot in _slots(record)
                 if slot.run is not None and slot.arm == arm
             }
             for arm in ("baseline", "candidate")
@@ -337,7 +376,7 @@ def _check_slots(locked: LockedValues, recorded: Sequence[StageRecord]) -> None:
 
 def _evidence(locked: LockedValues, plan: PlannedStage, record: StageRecord) -> _Evidence:
     """Give each planned case its two outcomes of repeat 0. A slot with no record is a blank."""
-    known = {(slot.case, slot.arm): slot.outcome for slot in record.slots if slot.repeat == 0}
+    known = {(slot.case, slot.arm): slot.outcome for slot in _slots(record) if slot.repeat == 0}
     units = tuple(
         tuple(
             (known.get((case, "baseline"), NO_RECORD), known.get((case, "candidate"), NO_RECORD))
@@ -391,7 +430,12 @@ class _Test:
         if len(self.stages) == 1:
             return True
         held_in, locked = self.stages[0], self.locked
-        if held_in.record.status != "evaluated" or held_in.record.other_claims_passed is not True:
+        if (
+            held_in.record.status != "evaluated"
+            or held_in.record.other_claims_passed is not True
+            # No answer is possible, so `held_out` has no use.
+            or locked.independence_declared is not True
+        ):
             return False
         if locked.table == "non_regression":
             refused = locked.missing_outcomes == "refuse" and held_in.has_blank()
@@ -521,7 +565,7 @@ def _is_weak(test: _Test) -> bool:
     return _line(replace(test, stages=stages))[0] == "not_worse"
 
 
-def _notices(test: _Test, result: Result, source: Source) -> tuple[Notice, ...]:
+def _notices(test: _Test, result: Result, source: Source | Absent) -> tuple[Notice, ...]:
     """Give the notices that apply, in the order of the contract. They change no result."""
     locked = test.locked
     outcomes = [
@@ -533,7 +577,7 @@ def _notices(test: _Test, result: Result, source: Source) -> tuple[Notice, ...]:
     blocked = _blocked(test) if result == "inconclusive" else []
     after: tuple[tuple[Notice, bool], ...] = (
         ("weak_baseline", result == "not_worse" and _is_weak(test)),
-        ("harm_not_reachable", locked.harm_margin is not None and not locked.decline_reachable()),
+        ("harm_not_reachable", locked.harm_margin is not ABSENT and not locked.decline_reachable()),
         ("failure_without_reason", source != "goppi" and "fail" in outcomes),
         ("order_not_kept", not test.order_kept),
     )
@@ -549,18 +593,17 @@ def answer_question(
     locked: LockedValues,
     recorded: Sequence[StageRecord],
     *,
-    mixed_order_kept: bool | None,
-    source: Source,
+    mixed_order_kept: bool | None | Absent,
+    source: Source | Absent,
 ) -> Answer:
     """Answer the locked question from the record of each planned stage.
 
     `mixed_order_kept` is null if this is not known.
     """
-    _check_stages(locked, recorded, source)
-    locked.check_claims()
-    _check_status(recorded)
     _check_form(locked, recorded, source, mixed_order_kept)
-    locked.check_groups()
+    locked.check_values()
+    _check_stages(locked, recorded, source)
+    locked.check_cases()
     _check_slots(locked, recorded)
     locked.check_decline()
     stages = tuple(
@@ -611,19 +654,38 @@ def harm_finding(answer: Answer) -> HarmFinding:
     return HARM_TABLE[answer.result, answer.reason]
 
 
-# The combinations for which a person must decide. Each other combination is a refusal.
-_FOR_A_PERSON: Final[frozenset[tuple[Question, Result, EosaCheck]]] = frozenset(
-    {
-        ("improvement", "better", "passed"),
-        ("non_regression", "not_worse", "passed"),
-    }
+type ConclusionReason = Literal["check_failed", "result_not_accepted", "required_condition_not_met"]
+# The results for which a person must decide. Each other result is a refusal.
+_FOR_A_PERSON: Final[tuple[tuple[Question, Result], ...]] = (
+    ("improvement", "better"),
+    ("non_regression", "not_worse"),
 )
 
 
+@dataclass(frozen=True, slots=True)
+class Conclusion:
+    """The conclusion for a sealed result of goppi. No conclusion approves a change."""
+
+    conclusion: Literal["needs_human_review", "refused"]
+    reason: ConclusionReason | None
+
+
 def conclusion(
-    question: Question, result: Result, *, required_conditions_met: bool, eosa_check: EosaCheck
-) -> Literal["needs_human_review", "refused"]:
-    """Give the conclusion for a sealed result of goppi. No conclusion approves a change."""
-    if required_conditions_met is True and (question, result, eosa_check) in _FOR_A_PERSON:
-        return "needs_human_review"
-    return "refused"
+    question: Question,
+    result: Result,
+    *,
+    other_claims_passed: Sequence[bool],
+    eosa_check: EosaCheck | None,
+) -> Conclusion:
+    """Give the first line of the table that applies. The check is null if there is none.
+
+    `other_claims_passed` has the mark of each evaluated stage. The two accepted results need
+    the two stages, so a mark that is not there is not a mark that passed.
+    """
+    if eosa_check != "passed":
+        return Conclusion("refused", "check_failed")
+    if (question, result) not in _FOR_A_PERSON:
+        return Conclusion("refused", "result_not_accepted")
+    if tuple(other_claims_passed) != (True, True):
+        return Conclusion("refused", "required_condition_not_met")
+    return Conclusion("needs_human_review", None)
