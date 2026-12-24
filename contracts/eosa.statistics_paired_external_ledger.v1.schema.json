@@ -37,6 +37,7 @@
         "grading",
         "slot_history",
         "conditions",
+        "comparison_result",
         "confirmation",
         "preregistration",
         "limitations",
@@ -355,6 +356,9 @@
               "maximum": 40
             }
           }
+        },
+        "comparison_result": {
+          "const": "not_given_description_only"
         },
         "confirmation": {
           "const": "not_established"

@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import random
+import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from itertools import product
@@ -1528,10 +1529,87 @@ def test_measured_external_summary_uses_the_shared_words_and_makes_no_finding(
         "Fail to pass: 2. Pass to fail: 0. Both failed: 1. Both passed: 0.",
         "Graded cases that the comparison can use: baseline 3/3, candidate 3/3.",
         "Coverage at this level is not established for small samples.",
-        "Significance level of the supplied policy: 5.0000%. "
-        "The interval and the p-value decide no finding.",
+        "Significance level of the supplied policy: 5.0000%.",
     ):
         assert text in summary
+
+
+NOT_A_RESULT = (
+    "This report only describes the difference. It is not a result of the comparison: "
+    "no number here says better, unchanged or worse."
+)
+# Words that a reader could take as a result or an approval.
+RESULT_WORDS = re.compile(
+    r"better|worse|unchanged|improv|regress|superior|equivalen|significant|confirmed|\bproven\b|"
+    r"\bwins?\b|accepted|approved|\bready\b|safe|recommend",
+    re.IGNORECASE,
+)
+
+
+@pytest.mark.parametrize(
+    "outcomes", [[("0", "1")] * 6, [("1", "1")] * 6, [("1", "0")] * 6, [("n", "1")]],
+)
+def test_every_external_output_says_once_that_it_is_no_result_of_the_comparison(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+    outcomes: list[tuple[str, str]],
+) -> None:
+    report = _report(tmp_path, monkeypatch, capsys, outcomes)
+    argv = _argv(tmp_path / "exchange", tmp_path, len(outcomes), independent=True)
+    screens: list[str] = []
+    for view in ((), ("--view", "summary")):
+        assert main([*argv, *view]) == 0
+        screens.append(capsys.readouterr().out)
+        code, text, _ = _record(tmp_path, capsys, report, *(view or ("--human",)))
+        assert code == 0
+        screens.append(text)
+    code, ledger, _ = _record(tmp_path, capsys, report)
+    assert code == 0
+    assert report["comparison_result"] == "not_given_description_only"
+    field = '"comparison_result": "not_given_description_only"'
+    for screen in screens[:2]:
+        assert screen.count(field) == 1
+    for screen in screens[2:]:
+        assert screen.count(NOT_A_RESULT) == 1
+    for screen in (json.dumps(report), ledger, *screens):
+        rest = screen.replace(NOT_A_RESULT, "")
+        assert RESULT_WORDS.findall(rest) == []
+        # The only sentence about approval says that there is none.
+        assert "approv" not in rest.replace("This report grants no approval.", "").replace(
+            "no approval or independent provenance", ""
+        )
+
+
+def test_an_external_report_with_another_comparison_result_is_not_recorded(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    report = _report(tmp_path, monkeypatch, capsys, [("0", "1")] * 2)
+    for value in ("better", "unchanged", "worse", None):
+        code, _, err = _record(tmp_path, capsys, {**report, "comparison_result": value})
+        assert code == ERROR
+        assert json.loads(err)["reason"] == "SCHEMA_VALIDATION_FAILED"
+
+
+def test_a_reader_without_goppi_learns_that_the_external_profile_needs_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    exchange, _ = _exchange(tmp_path, 1)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    assert main([*_argv(exchange, tmp_path, 1, independent=True), "--json"]) == ERROR
+    error = json.loads(capsys.readouterr().err)
+    assert error["reason"] == "EXTERNAL_PAIRED_NEEDS_GOPPI_EXECUTABLE_SEE_HELP"
+    assert (error["location"], error["next_action"]) == ("/goppi_executable", "CORRECT_ARGUMENTS")
+    # A released Goppi does not know this exchange and refuses it.
+    released = tmp_path / "goppi"
+    released.write_text("#!/bin/sh\nexit 3\n")
+    released.chmod(0o700)
+    assert main([*_argv(exchange, tmp_path, 1, independent=True), "--json"]) == ERROR
+    reason = json.loads(capsys.readouterr().err)["reason"]
+    assert reason == "EXTERNAL_PAIRED_GOPPI_REFUSED_OR_TOO_OLD_SEE_HELP"
+    with pytest.raises(SystemExit):
+        main(["statistics-paired", "--help"])
+    text = " ".join(capsys.readouterr().out.split())
+    assert "Install Goppi, or give its path with --goppi-executable." in text
+    assert "Goppi 0.0.6 and earlier cannot check this exchange" in text
 
 
 def _slot_edit(result: dict[str, object] | None = None, **history: object) -> ExchangeEdit:

@@ -1715,8 +1715,14 @@ review the event polarity and case independence for a real source.
 ### External declared paired runs
 
 Use the external profile with a complete external paired v1 and trajectory v1 exchange
-and a Goppi executable that supports external `run verify-paired`. The released versions
+and a Goppi executable. eosa asks that executable to check the exchange
+(`goppi run verify-paired`), so eosa alone cannot read it. The released versions
 0.0.6 of eosa and Goppi do not support this exchange.
+
+| Reason | What to do |
+| --- | --- |
+| `EXTERNAL_PAIRED_NEEDS_GOPPI_EXECUTABLE_SEE_HELP` | eosa did not find Goppi. Install it, or give its path with `--goppi-executable`. |
+| `EXTERNAL_PAIRED_GOPPI_REFUSED_OR_TOO_OLD_SEE_HELP` | Run `goppi --version`. Goppi 0.0.6 and earlier refuse each external exchange. If a newer Goppi refuses it, the exchange can be damaged or changed. Export it again, and do not repair it. |
 
 ```sh
 eosa statistics-paired --external --exchange /physical/path/to/external-export \
@@ -1774,8 +1780,13 @@ label. The report leaves confirmation unestablished and preregistration
 unverified, and requires human review. The reviewer and the verifier are not
 authenticated. Leave any unsupported statistical assumption unasserted to keep
 inference at `not_measured`. The summary then gives each reason and a next step for it.
-The summary shows the cases of each arm that have a usable grade. The bootstrap interval
-and the p-value use the significance level of the policy, and they decide no finding.
+The summary shows the cases of each arm that have a usable grade.
+
+The report only describes the difference. It is not a result of the comparison: it does not say
+better, unchanged or worse. In the JSON, `comparison_result` is always
+`not_given_description_only`. Do not read `direction`, the interval, the p-value or
+`test_decision` as a result. The interval and `test_decision` use the significance level of
+the policy.
 The coverage of the interval is not established for small samples.
 
 `statistics-ledger --external-report FILE --json` records the report and its raw

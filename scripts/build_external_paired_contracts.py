@@ -139,6 +139,8 @@ def build_report() -> dict[str, Any]:
                     ),
                 }
             ),
+            # The difference, `direction` and `test_decision` say nothing about the comparison.
+            "comparison_result": {"const": "not_given_description_only"},
             "confirmation": {"const": "not_established"},
             "preregistration": {"const": "unverified"},
             "limitations": {"const": list(LIMITATIONS)},

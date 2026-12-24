@@ -137,6 +137,10 @@ FINDING_TEXT: Final = {
     "no_criterion": "no criterion registered",
     "no_method_selected": "no method selected",
 }
+EXTERNAL_LIMIT: Final = (
+    "This report only describes the difference. It is not a result of the comparison: "
+    "no number here says better, unchanged or worse."
+)
 EXTERNAL_NEXT_STEP: Final = {
     "insufficient_cases": "Keep the comparison unmeasured. Declare at least two cases before a "
     "new external run.",
@@ -253,7 +257,7 @@ def _external_next_step(reason: str) -> str:
 
 
 def _external_notes(result: Mapping[str, object]) -> list[str]:
-    """Give a next step for each reason, or say what the measured numbers do not decide."""
+    """Give a next step for each reason, or the significance level of the policy."""
     if result["test"] is None:
         return [
             _external_next_step(reason)
@@ -261,8 +265,7 @@ def _external_notes(result: Mapping[str, object]) -> list[str]:
         ]
     level = 1 - cast(float, _object(result["interval"])["level"])
     return [
-        f"Significance level of the supplied policy: {_percent(level)}. "
-        "The interval and the p-value decide no finding."
+        f"Significance level of the supplied policy: {_percent(level)}."
     ]
 
 
@@ -636,7 +639,7 @@ def render_paired(report: dict[str, object]) -> str:
     transitions = _object(result["transitions"])
     external = report["schema"] == EXTERNAL_REPORT_SCHEMA
     lines = [
-        f"Paired comparison: {result['state']}",
+        f"Paired comparison: {result['state']}" + (f". {EXTERNAL_LIMIT}" if external else ""),
         f"Complete pairs: {counts['complete_cases']}/{counts['planned_cases']}. "
         + pair_cells(transitions, RESULT_CELLS, measured=result["state"] == "measured"),
         *filter(None, [unavailable_reasons(result["unavailable_by_reason"])]),

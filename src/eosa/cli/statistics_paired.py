@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import re
 from pathlib import Path
-from typing import cast
+from typing import Final, cast
 
 from eosa.cli.audit_trajectory import trajectory_cli_error
 from eosa.cli.evidence import EvidenceError, OutputSchemas, ReportOutput, run_cli, usage_error
@@ -73,6 +73,13 @@ LIMITATIONS = [
 ]
 
 
+# The external profile needs Goppi, and the released versions of Goppi cannot check it.
+EXTERNAL_REASONS: Final = {
+    "GOPPI_VERIFIER_UNAVAILABLE": "EXTERNAL_PAIRED_NEEDS_GOPPI_EXECUTABLE_SEE_HELP",
+    "GOPPI_VERIFIER_REFUSED": "EXTERNAL_PAIRED_GOPPI_REFUSED_OR_TOO_OLD_SEE_HELP",
+}
+
+
 def configure(parser: argparse.ArgumentParser) -> None:
     parser.description = (
         "Compute the optional common paired statistic from one explicit input or one "
@@ -81,7 +88,10 @@ def configure(parser: argparse.ArgumentParser) -> None:
     configure_source(parser)
     parser.add_argument(
         "--external", action="store_true",
-        help="Select the external declared paired+trajectory v1 exchange profile.",
+        help="Read an external paired exchange of Goppi. eosa asks a Goppi executable to check "
+        "it. Install Goppi, or give its path with --goppi-executable. Goppi 0.0.6 and earlier "
+        "cannot check this exchange and refuse it. The report describes the difference. It is "
+        "not a result of the comparison.",
     )
     parser.add_argument("--groups", type=Path, metavar="FILE", help="Use whole-cluster resampling.")
     parser.add_argument("--independent-clusters", action="store_true")
@@ -284,7 +294,7 @@ def _external(args: argparse.Namespace) -> dict[str, object]:
             goppi_executable=cast(Path | None, args.goppi_executable),
         )
     except (CaptureError, TrajectoryInputError, VerifierError) as exc:
-        raise trajectory_cli_error(exc) from None
+        raise trajectory_cli_error(exc, EXTERNAL_REASONS) from None
     data = projection.data
     policy_doc, identity = decoded_object(
         cast(Path, args.policy), location="/policy", maximum=POLICY_MAX_BYTES,
@@ -303,6 +313,7 @@ def _external(args: argparse.Namespace) -> dict[str, object]:
         "conditions": dict(projection.conditions),
         "grading": projection.grading.report(),
         "slot_history": list(projection.slot_history),
+        "comparison_result": "not_given_description_only",
         "confirmation": "not_established",
         "preregistration": "unverified",
         "limitations": list(EXTERNAL_LIMITATIONS),
