@@ -11,12 +11,57 @@
     "claim": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["statement", "attribute"],
+      "required": ["statement", "attribute", "conclusion", "permitted_decline", "simplest_method"],
       "properties": {
         "statement": {"$ref": "#/$defs/text", "maxLength": 1024},
         "attribute": {
           "description": "The attribute that the claim is about. One or both settings must list it.",
           "$ref": "#/$defs/attribute_name"
+        },
+        "conclusion": {
+          "description": "What the claim says about the result of the task. better: one setting has the better result. not_worse: the result did not become worse, or it is the same, equal, or kept.",
+          "enum": ["better", "not_worse", "not_reported"]
+        },
+        "permitted_decline": {
+          "description": "How much lower the pass rate can be before the claim calls it worse. The command accepts not_applicable only with the conclusion better, and better only with not_applicable.",
+          "oneOf": [
+            {"enum": ["not_applicable", "not_reported"]},
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["percentage_points", "fixed"],
+              "properties": {
+                "percentage_points": {
+                  "description": "Percentage points of the pass rate, not a fraction: write 10 for a margin of 0.1. Zero permits no decline.",
+                  "type": "number",
+                  "minimum": 0,
+                  "exclusiveMaximum": 100
+                },
+                "fixed": {
+                  "description": "When the value was fixed: before the first run of each compared setting, or later.",
+                  "enum": ["before_any_run", "after_a_run", "not_reported"]
+                }
+              }
+            }
+          ]
+        },
+        "simplest_method": {
+          "description": "Where the simplest method for these tasks was measured. compared_setting: one of the two settings is already the simplest method. An object names a third method that ran on the same tasks. not_compared: a simpler method exists, but it did not run on the same tasks.",
+          "oneOf": [
+            {"enum": ["compared_setting", "not_compared", "not_reported"]},
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["label"],
+              "properties": {
+                "label": {
+                  "description": "The name of the third method. The command also refuses a text that starts with the word not, a limited list of words for unknown or none, and the label of a compared setting.",
+                  "$ref": "#/$defs/text",
+                  "maxLength": 128
+                }
+              }
+            }
+          ]
         }
       }
     },
@@ -43,11 +88,11 @@
   },
   "$defs": {
     "text": {
-      "description": "Text with one or more visible characters. These characters are refused: control characters, line separators, U+00AD, U+061C, U+200B, U+200E, U+200F, U+202A to U+202E, U+2060 to U+206F, U+FEFF, U+FFF9 to U+FFFB, and the tag characters U+E0000 to U+E007F. U+200C and U+200D are accepted in visible text.",
+      "description": "Text with one or more visible characters. These characters are refused: control characters, line separators, U+00AD, U+061C, U+200B, U+200E, U+200F, U+202A to U+202E, U+2060 to U+206F, U+FEFF, U+FFF9 to U+FFFB, and U+E0000 to U+E01EF (tag characters and variation selectors). U+200C and U+200D are accepted in visible text.",
       "type": "string",
       "minLength": 1,
       "pattern": "^(?=[\\s\\S]*[^\\s\\u034f\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180f\\u200c\\u200d\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0])[^\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u061c\\u200b\\u200e\\u200f\\u2028-\\u202e\\u2060-\\u206f\\ufeff\\ufff9-\\ufffb]+(?![\\s\\S])",
-      "not": {"pattern": "[\udb40\udc00-\udb40\udc7f]"}
+      "not": {"pattern": "[\udb40\udc00-\udb40\uddef]"}
     },
     "attribute_name": {
       "type": "string",

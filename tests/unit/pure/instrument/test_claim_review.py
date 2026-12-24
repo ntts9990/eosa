@@ -22,7 +22,7 @@ from eosa.instrument.evidence.claim_review import (
 
 ROOT = repo_root(Path(__file__).resolve())
 EXAMPLES = ROOT / "fixtures/examples/claims"
-SINGLE_RUN, EXTRA_DIFFERENCE, SELECTION_BIAS, MISSING_COST = RULES
+SINGLE_RUN, EXTRA_DIFFERENCE, SELECTION_BIAS, MISSING_COST, NO_SIMPLEST, READ_AS_EQUAL = RULES
 DIGEST = "sha256:" + "0" * 64
 
 type Document = dict[str, Any]
@@ -60,7 +60,7 @@ def _resolve(document: object, pointer: str) -> object:
     return node
 
 
-def test_weak_claim_breaks_all_four_rules() -> None:
+def test_weak_claim_breaks_the_first_five_rules() -> None:
     document = _example("weak-claim")
     report = review_claim(document, DIGEST)
     assert _found(document) == [
@@ -81,6 +81,7 @@ def test_weak_claim_breaks_all_four_rules() -> None:
             "COST_NOT_REPORTED",
             ("/settings/0/cost_per_run", "/settings/1/cost_per_run"),
         ),
+        (NO_SIMPLEST, "SIMPLEST_METHOD_NOT_COMPARED", ("/claim/simplest_method",)),
     ]
     assert report["claim_state"] == "unconfirmed"
     assert _flags(document)[0]["statement"] == (
@@ -217,6 +218,8 @@ def test_unknown_stop_method_in_both_settings_is_not_treated_as_equal(clean: Doc
         ("a b", "a\u00a0b"),
         ("a", "\uff41"),
         ("ab", "a\u200db"),
+        ("\u30ac", "\uff76\uff9e"),
+        ("10\u2076", "\uff11\uff10\u2076"),
         (1, "1"),
         (1.0, "1"),
         (1, True),
@@ -232,7 +235,11 @@ def test_a_claimed_attribute_that_differs_only_in_form_is_flagged(
 
 
 @pytest.mark.parametrize(
-    "left,right", (("v4.1", "v4.10"), ("1", "1.0"), ("a-b", "ab"), ("-1", "1"), ("a b", "ab"))
+    "left,right",
+    (
+        *(("v4.1", "v4.10"), ("1", "1.0"), ("a-b", "ab"), ("-1", "1"), ("a b", "ab")),
+        *(("10\u2076", "106"), ("10\u2076", 106), ("x\u2082", "x2"), ("\u2460", "1")),
+    ),
 )
 def test_a_claimed_attribute_with_different_content_is_not_flagged(
     clean: Document, left: object, right: object
@@ -356,6 +363,171 @@ def test_costs_in_different_units_cannot_be_compared(clean: Document) -> None:
     assert [code for _, code, _ in _found(clean)] == ["COST_UNITS_DIFFER"]
 
 
+# Rule 5: the simplest method.
+
+LABELS = ("agent without team tool", "no-tool agent", "notebook agent", "agent, not a team")
+
+
+@pytest.mark.parametrize(
+    "value,code",
+    (
+        ("not_compared", "SIMPLEST_METHOD_NOT_COMPARED"),
+        ("not_reported", "SIMPLEST_METHOD_NOT_REPORTED"),
+    ),
+)
+def test_a_simplest_method_that_is_missing_or_unknown_is_flagged(
+    clean: Document, value: str, code: str
+) -> None:
+    clean["claim"]["simplest_method"] = value
+    assert _flags(clean) == [
+        {
+            "rule": NO_SIMPLEST,
+            "code": code,
+            "evidence": [{"pointer": "/claim/simplest_method", "recorded": value}],
+            "statement": CODES[code].statement,
+            "next_action": CODES[code].next_action,
+        }
+    ]
+
+
+@pytest.mark.parametrize("value", ("compared_setting", *({"label": x} for x in LABELS)))
+def test_a_simplest_method_that_was_compared_is_not_flagged(
+    clean: Document, value: object
+) -> None:
+    clean["claim"]["simplest_method"] = value
+    assert _found(clean) == []
+
+
+@pytest.mark.parametrize(
+    "label",
+    (
+        *("unknown", "not_reported", "N/A", "-", "none", " None ", "없음"),
+        *("not_compared", "not compared", "Not run", "not stated", "not_applicable"),
+        *("compared_setting", "no simpler method", "do not know", "don't know"),
+    ),
+)
+def test_an_unknown_third_method_cannot_avoid_the_flag(clean: Document, label: str) -> None:
+    clean["claim"]["simplest_method"] = {"label": label}
+    with pytest.raises(ClaimInputError) as caught:
+        review_claim(clean, DIGEST)
+    assert caught.value.reason == "USE_NOT_REPORTED"
+    assert caught.value.location == "/claim/simplest_method/label"
+
+
+@pytest.mark.parametrize("label", ("one-agent", "Agent-Team", " one-agent"))
+def test_a_compared_setting_is_not_a_third_method(clean: Document, label: str) -> None:
+    clean["claim"]["simplest_method"] = {"label": label}
+    with pytest.raises(ClaimInputError) as caught:
+        review_claim(clean, DIGEST)
+    assert caught.value.reason == "SIMPLEST_METHOD_IS_COMPARED_SETTING"
+    assert caught.value.location == "/claim/simplest_method"
+
+
+# Rule 6: no difference found, read as equal.
+
+
+def _not_worse(document: Document, decline: object, conclusion: str = "not_worse") -> None:
+    document["claim"] |= {"conclusion": conclusion, "permitted_decline": decline}
+
+
+DECLINE_POINTERS = (
+    "/claim/permitted_decline/percentage_points",
+    "/claim/permitted_decline/fixed",
+)
+
+
+def test_not_worse_without_a_permitted_decline_is_flagged(clean: Document) -> None:
+    _not_worse(clean, "not_reported")
+    assert _found(clean) == [
+        (
+            READ_AS_EQUAL,
+            "PERMITTED_DECLINE_NOT_REPORTED",
+            ("/claim/conclusion", "/claim/permitted_decline"),
+        )
+    ]
+
+
+@pytest.mark.parametrize("points", (0, 5, 99.9))
+@pytest.mark.parametrize(
+    "fixed,code",
+    (
+        ("before_any_run", None),
+        ("after_a_run", "PERMITTED_DECLINE_FIXED_AFTER_A_RUN"),
+        ("not_reported", "PERMITTED_DECLINE_TIME_NOT_REPORTED"),
+    ),
+)
+def test_only_a_decline_that_was_fixed_before_the_runs_gives_no_flag(
+    clean: Document, points: float, fixed: str, code: str | None
+) -> None:
+    _not_worse(clean, {"percentage_points": points, "fixed": fixed})
+    assert _found(clean) == ([(READ_AS_EQUAL, code, DECLINE_POINTERS)] if code else [])
+
+
+def test_an_unknown_conclusion_is_flagged_with_and_without_a_decline(clean: Document) -> None:
+    unknown = (READ_AS_EQUAL, "CONCLUSION_NOT_REPORTED", ("/claim/conclusion",))
+    _not_worse(clean, {"percentage_points": 5, "fixed": "before_any_run"}, "not_reported")
+    assert _found(clean) == [unknown]
+    _not_worse(clean, "not_reported", "not_reported")
+    assert [code for _, code, _ in _found(clean)] == [
+        "CONCLUSION_NOT_REPORTED",
+        "PERMITTED_DECLINE_NOT_REPORTED",
+    ]
+
+
+@pytest.mark.parametrize(
+    "conclusion,decline",
+    (
+        ("better", "not_reported"),
+        ("better", {"percentage_points": 5, "fixed": "before_any_run"}),
+        ("not_worse", "not_applicable"),
+        ("not_reported", "not_applicable"),
+    ),
+)
+def test_a_decline_that_contradicts_the_conclusion_is_refused(
+    clean: Document, conclusion: str, decline: object
+) -> None:
+    _not_worse(clean, decline, conclusion)
+    with pytest.raises(ClaimInputError) as caught:
+        review_claim(clean, DIGEST)
+    assert caught.value.reason == "PERMITTED_DECLINE_INCONSISTENT"
+    assert caught.value.location == "/claim/permitted_decline"
+
+
+def test_the_words_of_the_claim_are_not_read(clean: Document) -> None:
+    clean["claim"]["statement"] = "The result is not worse, and no simpler method was compared."
+    assert _found(clean) == []
+
+
+def test_a_permitted_decline_does_not_hide_a_small_sample(clean: Document) -> None:
+    _not_worse(clean, {"percentage_points": 5, "fixed": "before_any_run"})
+    clean["settings"][1] |= {"independent_runs": 1, "tasks_per_run": 1}
+    assert [code for _, code, _ in _found(clean)] == [
+        "SINGLE_RUN",
+        "SINGLE_TASK",
+        "EXTRA_DIFFERENCE",
+    ]
+    assert review_claim(clean, DIGEST)["claim_state"] == "unconfirmed"
+
+
+@pytest.mark.parametrize("name", ("weak-claim", "controlled-claim"))
+def test_the_new_rules_do_not_change_the_other_flags(name: str) -> None:
+    document = _example(name)
+    before = [flag for flag in _flags(document) if flag["rule"] in RULES[:4]]
+    document["claim"]["simplest_method"] = "not_reported"
+    _not_worse(document, "not_reported", "not_reported")
+    after = _flags(document)
+    assert after[: len(before)] == before
+    assert {flag["rule"] for flag in after[len(before) :]} == set(RULES[4:])
+
+
+def test_not_worse_examples(clean: Document) -> None:
+    assert [code for _, code, _ in _found(_example("not-worse-claim"))] == [
+        "SIMPLEST_METHOD_NOT_REPORTED",
+        "PERMITTED_DECLINE_NOT_REPORTED",
+    ]
+    assert _found(_example("not-worse-with-margin-claim")) == []
+
+
 # Shared properties.
 
 
@@ -406,9 +578,13 @@ def test_evidence_repeats_the_recorded_value_at_its_pointer(clean: Document) -> 
         "method": "not_reported",
         "results_from": "not_reported",
     }
+    everything_unknown["claim"]["simplest_method"] = "not_reported"
+    _not_worse(everything_unknown, "not_reported", "not_reported")
+    late = copy.deepcopy(clean)
+    _not_worse(late, {"percentage_points": 5, "fixed": "after_a_run"})
     units = copy.deepcopy(clean)
     units["settings"][0]["cost_per_run"]["unit"] = "tokens"
-    for document in (_example("weak-claim"), everything_unknown, units):
+    for document in (_example("weak-claim"), everything_unknown, late, units):
         flags = _flags(document)
         assert flags
         for flag in flags:

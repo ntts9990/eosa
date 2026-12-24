@@ -20,6 +20,7 @@ from eosa.instrument.ingest.schema import packaged_validator
 ROOT = repo_root(Path(__file__).resolve())
 EXAMPLES = ROOT / "fixtures/examples/claims"
 WEAK, CONTROLLED = EXAMPLES / "weak-claim.json", EXAMPLES / "controlled-claim.json"
+NOT_WORSE, MARGIN = EXAMPLES / "not-worse-claim.json", EXAMPLES / "not-worse-with-margin-claim.json"
 ERROR_EXIT = 2
 
 type Document = dict[str, Any]
@@ -61,9 +62,12 @@ def _refused(path: Path, capsys: pytest.CaptureFixture[str]) -> dict[str, Any]:
                 "claim.extra_difference.v1",
                 "claim.task_selection_bias.v1",
                 "claim.missing_cost.v1",
+                "claim.missing_simplest_method.v1",
             },
         ),
         (CONTROLLED, set[str]()),
+        (NOT_WORSE, {"claim.missing_simplest_method.v1", "claim.no_difference_read_as_equal.v1"}),
+        (MARGIN, set[str]()),
     ),
 )
 def test_examples_give_canonical_reports_with_exit_zero(
@@ -95,6 +99,13 @@ def test_human_output_states_the_limits_with_and_without_flags(
     assert ("Next: REPEAT_INDEPENDENT_RUNS" in out) is (path == WEAK)
     assert ("claim.single_run.v1 SINGLE_RUN" in out) is (path == WEAK)
     assert ("The setting ran once. The difference can be chance." in out) is (path == WEAK)
+
+
+def test_document_shows_the_real_output(capsys: pytest.CaptureFixture[str]) -> None:
+    text = (ROOT / "docs/contract/COMPARISON_CLAIM_V1.md").read_text()
+    code, out, _ = _run(NOT_WORSE, capsys)
+    assert code == 0
+    assert text.split("```text\n")[1].split("```")[0] == out
 
 
 def test_command_is_listed_in_the_capability_catalog_that_has_room(
@@ -144,9 +155,21 @@ SECRET = "private-payload"
         _set("claim", "verdict", value=SECRET),
         _set("settings", 0, "score", value=1),
         _set("task_selection", "note", value=SECRET),
+        _set("claim", "simplest_method", value={"label": "a", "note": SECRET}),
+        _set(
+            "claim",
+            "permitted_decline",
+            value={"percentage_points": 5, "fixed": "before_any_run", "note": SECRET},
+        ),
         _set("settings", 0, "cost_per_run", "note", value=SECRET),
         # Missing fields. A value that is not known must be written.
         _drop("task_selection"),
+        _drop("claim", "conclusion"),
+        _drop("claim", "permitted_decline"),
+        _drop("claim", "simplest_method"),
+        _set("claim", "permitted_decline", value={"percentage_points": 5}),
+        _set("claim", "permitted_decline", value={"fixed": "before_any_run"}),
+        _set("claim", "simplest_method", value={}),
         _drop("settings", 0, "independent_runs"),
         _drop("settings", 0, "cost_per_run"),
         _drop("settings", 0, "seconds_per_run"),
@@ -154,6 +177,23 @@ SECRET = "private-payload"
         # Wrong types.
         _set("schema", value="comparison_claim.v2"),
         _set("claim", value=SECRET),
+        _set("claim", "conclusion", value="equal"),
+        _set("claim", "conclusion", value=None),
+        _set("claim", "simplest_method", value=SECRET),
+        _set("claim", "simplest_method", value=True),
+        _set("claim", "simplest_method", value={"label": 1}),
+        _set("claim", "simplest_method", value={"label": ""}),
+        _set("claim", "simplest_method", value={"label": "a" * 129}),
+        _set("claim", "permitted_decline", value=5),
+        *(
+            _set(
+                "claim",
+                "permitted_decline",
+                value={"percentage_points": points, "fixed": "before_any_run"},
+            )
+            for points in (-1, 100, "5", "not_reported", None, True)
+        ),
+        _set("claim", "permitted_decline", value={"percentage_points": 5, "fixed": "before"}),
         _set("settings", value={}),
         _set("settings", 0, "independent_runs", value="1"),
         _set("settings", 0, "independent_runs", value=True),
@@ -188,6 +228,7 @@ SECRET = "private-payload"
             for character in (
                 *("\u200b", "\u200e", "\u200f", "\u2028", "\u2029", "\u2060", "\u206f", "\ufeff"),
                 *("\u00ad", "\u061c", "\ufff9", "\ufffb", "\U000e0001", "\U000e0020", "\U000e007f"),
+                *("\U000e0080", "\U000e0100", "\U000e0155", "\U000e01ef"),
             )
         ),
         # Text that shows nothing.
@@ -233,6 +274,14 @@ def test_joiners_inside_visible_text_are_accepted(
     code, out, err = _run(_write(tmp_path, document), capsys, "--json")
     assert (code, err) == (0, "")
     assert json.loads(out)["flags"] == []
+
+
+def test_a_variation_selector_of_an_emoji_is_accepted(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    document = _document()
+    document["settings"][0]["label"] = "\u2764\ufe0f"
+    assert _run(_write(tmp_path, document), capsys, "--json")[0] == 0
 
 
 def test_unknown_cost_unit_is_an_input_error(
@@ -344,6 +393,7 @@ def test_output_omits_the_claim_text_labels_path_and_unflagged_values(
     for setting in document["settings"]:
         setting["label"] = "private-label"
         setting["attributes"]["model"] = "private-model"
+    document["claim"]["simplest_method"] = {"label": "private-method"}
     code, out, err = _run(_write(tmp_path, document), capsys, *options)
     assert (code, err) == (0, "")
     assert "idle_detector" in out
@@ -363,7 +413,8 @@ def test_human_output_escapes_recorded_text(
 def test_largest_record_stays_inside_the_contract(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    document = _document(WEAK)
+    document = _document(NOT_WORSE)
+    document["claim"]["conclusion"] = "not_reported"
     names = [f"extra_{index:02d}" for index in range(26)]
     for setting in document["settings"]:
         setting["attributes"] = dict.fromkeys(

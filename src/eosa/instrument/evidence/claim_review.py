@@ -19,7 +19,9 @@ _RUNS: Final = "claim.single_run.v1"
 _DIFFERENCE: Final = "claim.extra_difference.v1"
 _SELECTION: Final = "claim.task_selection_bias.v1"
 _COST: Final = "claim.missing_cost.v1"
-RULES: Final = (_RUNS, _DIFFERENCE, _SELECTION, _COST)
+_SIMPLEST: Final = "claim.missing_simplest_method.v1"
+_EQUAL: Final = "claim.no_difference_read_as_equal.v1"
+RULES: Final = (_RUNS, _DIFFERENCE, _SELECTION, _COST, _SIMPLEST, _EQUAL)
 
 # The first four names are the vocabulary of the controlled-comparison check.
 CORE_ATTRIBUTES: Final = ("suite", "prompt_version", "model", "gen_params", "stop_method")
@@ -33,6 +35,10 @@ _UNKNOWN_WORDS: Final = frozenset(
         "undisclosed unknown unreported unspecified "
         "미상 모름 알수없음 不明 未知 unbekannt inconnu desconocido"
     ).split()
+)
+# Labels that name no third method. A label that starts with the word "not" is one too.
+_NO_METHOD_WORDS: Final = frozenset(
+    "none nothing comparedsetting nosimplermethod nosimplestmethod donotknow dontknow 없음".split()
 )
 LIMITATIONS: Final = (
     "INPUT_DECLARED_BY_OPERATOR_NOT_VERIFIED",
@@ -169,6 +175,43 @@ CODES: Final[dict[str, Code]] = {
         "The claim gives the time of one setting only. The reader cannot compare the times.",
         "REPORT_COST_AND_TIME",
     ),
+    "SIMPLEST_METHOD_NOT_COMPARED": Code(
+        _SIMPLEST,
+        "A simpler method exists, but it did not run on the same tasks. "
+        "The reader cannot conclude that a compared setting is better than the simpler method.",
+        "COMPARE_SIMPLEST_METHOD",
+    ),
+    "SIMPLEST_METHOD_NOT_REPORTED": Code(
+        _SIMPLEST,
+        "It is not reported if the simplest method was compared. "
+        "The reader cannot conclude that a compared setting is better than a simpler method.",
+        "REPORT_MISSING_VALUE",
+    ),
+    "CONCLUSION_NOT_REPORTED": Code(
+        _EQUAL,
+        "It is not reported if the claim says better or not worse. "
+        "The reader cannot conclude if the claim needs a permitted decline.",
+        "REPORT_MISSING_VALUE",
+    ),
+    "PERMITTED_DECLINE_NOT_REPORTED": Code(
+        _EQUAL,
+        "The permitted decline is not reported. "
+        "The reader cannot conclude from a difference that was not found "
+        "that the result is not worse.",
+        "FIX_PERMITTED_DECLINE_BEFORE_RUNS",
+    ),
+    "PERMITTED_DECLINE_FIXED_AFTER_A_RUN": Code(
+        _EQUAL,
+        "The permitted decline was fixed after a run. "
+        "The reader cannot conclude that it was selected without the results.",
+        "FIX_PERMITTED_DECLINE_BEFORE_RUNS",
+    ),
+    "PERMITTED_DECLINE_TIME_NOT_REPORTED": Code(
+        _EQUAL,
+        "It is not reported when the permitted decline was fixed. "
+        "The reader cannot conclude that it was selected without the results.",
+        "REPORT_MISSING_VALUE",
+    ),
 }
 
 
@@ -187,12 +230,22 @@ def _same(left: object, right: object) -> bool:
     return (type(left) is bool) == (type(right) is bool) and left == right
 
 
+def _one_width(text: str) -> str:
+    """Map only full-width and half-width forms. NFKC also reads a superscript as a digit."""
+    return "".join(
+        unicodedata.normalize("NFKC", character)
+        if unicodedata.decomposition(character).startswith(("<wide>", "<narrow>"))
+        else character
+        for character in text
+    )
+
+
 def _same_form(left: object, right: object) -> bool:
     """Ignore type, case, width, outer and repeated spaces, and format characters."""
 
     def form(value: object) -> str:
         text = str(int(value) if type(value) is float and value.is_integer() else value)
-        folded = unicodedata.normalize("NFKC", text).casefold()
+        folded = unicodedata.normalize("NFC", _one_width(text).casefold())
         return " ".join("".join(c for c in folded if unicodedata.category(c) != "Cf").split())
 
     return left == right or form(left) == form(right)
@@ -205,8 +258,18 @@ def _means_unknown(text: str) -> bool:
     return not word or word in _UNKNOWN_WORDS
 
 
-def _unknown_locations(settings: list[Record]) -> Iterator[str]:
+def _names_no_method(label: str) -> bool:
+    """A label must name a method. Another text would avoid the flag of a missing method."""
+    folded = unicodedata.normalize("NFKC", label).casefold()
+    words = "".join(c if c.isalnum() else " " for c in folded).split()
+    return _means_unknown(label) or words[0] == "not" or "".join(words) in _NO_METHOD_WORDS
+
+
+def _unknown_locations(claim: Record, settings: list[Record]) -> Iterator[str]:
     """Find the places where another text stands for a value that is not known."""
+    simplest = claim["simplest_method"]
+    if type(simplest) is not str and _names_no_method(simplest["label"]):
+        yield "/claim/simplest_method/label"
     for index, setting in enumerate(settings):
         for name, value in sorted(setting["attributes"].items()):
             if type(value) is str and value != NOT_REPORTED and _means_unknown(value):
@@ -228,8 +291,16 @@ def _check(claim: Record, settings: list[Record], selection: Record) -> None:
             # JSON Schema accepts 1.0 as an integer.
             if setting[field] != NOT_REPORTED and type(setting[field]) is not int:
                 raise ClaimInputError("INTEGER_REQUIRED", f"/settings/{index}/{field}")
-    for location in _unknown_locations(settings):
+    for location in _unknown_locations(claim, settings):
         raise ClaimInputError("USE_NOT_REPORTED", location)
+    simplest = claim["simplest_method"]
+    if type(simplest) is not str and any(
+        _same_form(simplest["label"], setting["label"]) for setting in settings
+    ):
+        # The value compared_setting says this without a third method.
+        raise ClaimInputError("SIMPLEST_METHOD_IS_COMPARED_SETTING", "/claim/simplest_method")
+    if (claim["conclusion"] == "better") != (claim["permitted_decline"] == "not_applicable"):
+        raise ClaimInputError("PERMITTED_DECLINE_INCONSISTENT", "/claim/permitted_decline")
     method, source = selection["method"], selection["results_from"]
     consistent = {
         NOT_REPORTED: source == NOT_REPORTED,
@@ -321,6 +392,40 @@ def _cost_findings(settings: list[Record]) -> Iterator[Finding]:
                 yield "COST_UNITS_DIFFER", pair
 
 
+def _simplest_findings(claim: Record) -> Iterator[Finding]:
+    evidence = (Evidence("/claim/simplest_method", claim["simplest_method"]),)
+    if claim["simplest_method"] == "not_compared":
+        yield "SIMPLEST_METHOD_NOT_COMPARED", evidence
+    elif claim["simplest_method"] == NOT_REPORTED:
+        yield "SIMPLEST_METHOD_NOT_REPORTED", evidence
+
+
+def _equal_findings(claim: Record) -> Iterator[Finding]:
+    conclusion = Evidence("/claim/conclusion", claim["conclusion"])
+    decline = claim["permitted_decline"]
+    if conclusion.recorded == "better":
+        return
+    if conclusion.recorded == NOT_REPORTED:
+        yield "CONCLUSION_NOT_REPORTED", (conclusion,)
+    if decline == NOT_REPORTED:
+        yield (
+            "PERMITTED_DECLINE_NOT_REPORTED",
+            (conclusion, Evidence("/claim/permitted_decline", decline)),
+        )
+    elif decline["fixed"] != "before_any_run":
+        code = {
+            "after_a_run": "PERMITTED_DECLINE_FIXED_AFTER_A_RUN",
+            NOT_REPORTED: "PERMITTED_DECLINE_TIME_NOT_REPORTED",
+        }[decline["fixed"]]
+        yield (
+            code,
+            tuple(
+                Evidence(f"/claim/permitted_decline/{field}", decline[field])
+                for field in ("percentage_points", "fixed")
+            ),
+        )
+
+
 def _flag(code: str, evidence: tuple[Evidence, ...]) -> dict[str, object]:
     entry = CODES[code]
     return {
@@ -333,7 +438,7 @@ def _flag(code: str, evidence: tuple[Evidence, ...]) -> dict[str, object]:
 
 
 def review_claim(document: Record, input_digest: str) -> dict[str, object]:
-    """Apply the four rules to one record that already meets ``comparison_claim.v1``."""
+    """Apply the six rules to one record that already meets ``comparison_claim.v1``."""
     claim = cast(Record, document["claim"])
     settings = cast(list[Record], document["settings"])
     selection = cast(Record, document["task_selection"])
@@ -343,6 +448,8 @@ def review_claim(document: Record, input_digest: str) -> dict[str, object]:
         *_difference_findings(claim["attribute"], settings),
         *_selection_findings(selection),
         *_cost_findings(settings),
+        *_simplest_findings(claim),
+        *_equal_findings(claim),
     ]
     unconfirmed = any(setting["independent_runs"] in (1, NOT_REPORTED) for setting in settings)
     return {

@@ -2,7 +2,10 @@
   "schema": "comparison_claim.v1",
   "claim": {
     "statement": "A team of three agents solves more tasks than one agent.",
-    "attribute": "agent_count"
+    "attribute": "agent_count",
+    "conclusion": "better",
+    "permitted_decline": "not_applicable",
+    "simplest_method": "not_compared"
   },
   "settings": [
     {

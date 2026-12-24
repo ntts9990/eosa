@@ -1,0 +1,48 @@
+{
+  "schema": "comparison_claim.v1",
+  "claim": {
+    "statement": "The early stop rule keeps the pass rate and lowers the cost.",
+    "attribute": "stop_method",
+    "conclusion": "not_worse",
+    "permitted_decline": "not_reported",
+    "simplest_method": "not_reported"
+  },
+  "settings": [
+    {
+      "label": "team-full-length",
+      "attributes": {
+        "agent_count": 4,
+        "suite": "synthetic-suite-b",
+        "prompt_version": "prompt-1",
+        "model": "synthetic-model",
+        "gen_params": "temperature 0",
+        "stop_method": "stop_hook"
+      },
+      "independent_runs": 4,
+      "tasks_per_run": 80,
+      "gradings_per_output": 1,
+      "cost_per_run": {"amount": 21, "unit": "usd"},
+      "seconds_per_run": 3600
+    },
+    {
+      "label": "team-early-stop",
+      "attributes": {
+        "agent_count": 4,
+        "suite": "synthetic-suite-b",
+        "prompt_version": "prompt-1",
+        "model": "synthetic-model",
+        "gen_params": "temperature 0",
+        "stop_method": "early_stop"
+      },
+      "independent_runs": 4,
+      "tasks_per_run": 80,
+      "gradings_per_output": 1,
+      "cost_per_run": {"amount": 13.5, "unit": "usd"},
+      "seconds_per_run": 2700
+    }
+  ],
+  "task_selection": {
+    "method": "fixed_before_any_run",
+    "results_from": "no_results"
+  }
+}

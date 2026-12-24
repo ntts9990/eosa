@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- New command: `review-claim` reads one operator-declared record of a claim that compares two agent settings. It flags a single run, each extra difference between the settings, task selection on earlier results, missing cost, a simpler method that was not compared, and a "not worse" claim without a permitted decline that was fixed before the runs. Each flag names its rule and the input values that caused it. The command does not verify the record, and no flag does not mean that the claim is true. `capabilities.v2` lists the command. New contracts: `comparison_claim.v1` and `comparison_claim_review.v1`. See [comparison claim review v1](docs/contract/COMPARISON_CLAIM_V1.md).
+
 ## 0.0.6
 
 - Released on 2026-12-24. eosa and eosa-core 0.0.6 ship together. eosa requires eosa-core>=0.0.6,<0.0.7.
@@ -54,7 +58,6 @@
 - Paired trajectory review accepts a Goppi export whose split salt a person supplied (`human_supplied`). eosa 0.0.3 to 0.0.5 refused these exports with `TRAJECTORY_BINDING_MISMATCH`. The export must carry the limit `split_salt_guessable`; if it does not, eosa refuses it. The v4 versions of `goppi_trajectory_review`, `goppi_trajectory_outcome_actions`, `trajectory_record`, and `trajectory_record_read` add this combination without a new contract version. A validator that uses an earlier copy of these schemas can reject results with it.
 - `AGENT_USAGE.md` starts with a short section for an agent that has a finished evaluation file: what to install, which command to use for each kind of file, and how to read the result. The two READMEs tell an agent to read it before it starts.
 - The publish workflow uploads each `eosa` and `eosa-core` file with a PEP 740 attestation. Each publish job signs its own files with its Trusted Publishing identity through `astral-sh/attest-action`. Before it publishes the GitHub Release, the workflow requires an attestation on PyPI for each file, from this repository, `publish.yml`, and the project environment. Earlier versions have no attestations because `uv publish` uploads only attestation files that already exist, and no step made them. See [SECURITY.md](SECURITY.md#verify-a-release-from-pypi) for how to verify a file.
-- New command: `review-claim` reads one operator-declared record of a claim that compares two agent settings. It flags a single run, each extra difference between the settings, task selection on earlier results, and missing cost. Each flag names its rule and the input values that caused it. The command does not verify the record, and no flag does not mean that the claim is true. `capabilities.v2` lists the command. New contracts: `comparison_claim.v1` and `comparison_claim_review.v1`. See [comparison claim review v1](docs/contract/COMPARISON_CLAIM_V1.md).
 
 ### Fixed
 

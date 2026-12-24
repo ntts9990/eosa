@@ -20,8 +20,34 @@ The command reads one local file. It uses no model, no network, and no credentia
 eosa review-claim --input fixtures/examples/claims/weak-claim.json --json
 ```
 
-[weak-claim.json](../../fixtures/examples/claims/weak-claim.json) breaks all four rules.
-[controlled-claim.json](../../fixtures/examples/claims/controlled-claim.json) breaks none. Both files are synthetic.
+[weak-claim.json](../../fixtures/examples/claims/weak-claim.json) says that one setting is better. It breaks the first five rules.
+[controlled-claim.json](../../fixtures/examples/claims/controlled-claim.json) breaks none.
+
+```sh
+eosa review-claim --input fixtures/examples/claims/not-worse-claim.json
+```
+
+[not-worse-claim.json](../../fixtures/examples/claims/not-worse-claim.json) says that an early stop keeps the pass rate. It gives no permitted decline and does not say if a simpler method was compared. The output is:
+
+```text
+Claim state: not_assessed
+Flags: 2
+claim.missing_simplest_method.v1 SIMPLEST_METHOD_NOT_REPORTED
+  /claim/simplest_method: "not_reported"
+  It is not reported if the simplest method was compared. The reader cannot conclude that a compared setting is better than a simpler method.
+  Next: REPORT_MISSING_VALUE
+claim.no_difference_read_as_equal.v1 PERMITTED_DECLINE_NOT_REPORTED
+  /claim/conclusion: "not_worse"
+  /claim/permitted_decline: "not_reported"
+  The permitted decline is not reported. The reader cannot conclude from a difference that was not found that the result is not worse.
+  Next: FIX_PERMITTED_DECLINE_BEFORE_RUNS
+The operator declared every input value. eosa did not verify them.
+No flag does not mean that the claim is true.
+eosa compared only the values that the input lists.
+Human review required. This report grants no approval.
+```
+
+[not-worse-with-margin-claim.json](../../fixtures/examples/claims/not-worse-with-margin-claim.json) is the same claim with a permitted decline that was fixed before the runs, and with a named simpler method. It breaks no rule. All four files are synthetic.
 
 Exit 0 means that eosa made a report, with or without flags.
 Exit 2 is a refusal. eosa then writes one `evidence_error.v2` object to stderr and no report.
@@ -32,12 +58,14 @@ Exit 2 is a refusal. eosa then writes one `evidence_error.v2` object to stderr a
 
 The input states facts, not judgments. The schema is closed, and eosa refuses an unknown field.
 Each field is required. If a value is not known, write `"not_reported"`.
-Each `not_reported` attribute, count, cost, time, and task selection field gives a flag or is part of one. eosa never reads it as good.
+Each `not_reported` claim field, attribute, count, cost, time, and task selection field gives a flag or is part of one. eosa never reads it as good.
 
 eosa refuses an attribute value that has no letter and no digit, for example `-`. It also refuses common words for an unknown value, for example `unknown`, `n/a`, and `not measured`, and a few words in Korean, Japanese, Chinese, German, French, and Spanish.
 eosa refuses the same words as a cost unit, and also the units `not_reported` and `none`.
 This word list is limited. eosa reads any other word as a real value, so two equal texts that mean "unknown" in other words can pass without a flag.
-The rules do not read `claim.statement` or `settings[].label`. eosa does not check if they are useful or different.
+eosa refuses the same words as the label of a third method. It also refuses a label that starts with the word `not`, for example `not compared`, and a few texts that name no method, for example `none`. This list is limited too, and the report does not show the label. Read the input to see which method it names.
+The rules do not read `claim.statement`. eosa does not guess from its words what the claim says. It reads only the values that you select.
+eosa does not check if the labels of the two settings are useful or different. It uses them only to refuse a third method with the same label.
 
 One record compares two settings. For more settings, write one record for each pair.
 
@@ -45,6 +73,9 @@ One record compares two settings. For more settings, write one record for each p
 | --- | --- |
 | `claim.statement` | The claim, text of 1 to 1024 characters. The report does not repeat it. |
 | `claim.attribute` | The name of the attribute that the claim is about. |
+| `claim.conclusion` | `better`, `not_worse`, or `not_reported`. See [Better or not worse](#better-or-not-worse). |
+| `claim.permitted_decline` | `not_applicable`, `not_reported`, or `{"percentage_points": 5, "fixed": "before_any_run"}`. The number is 0 or more and less than 100. `fixed` is `before_any_run`, `after_a_run`, or `not_reported`. |
+| `claim.simplest_method` | `compared_setting`, `not_compared`, `not_reported`, or `{"label": "one-agent"}`. The label is text of 1 to 128 characters. See [The simplest method](#the-simplest-method). |
 | `settings[].label` | A name for the reader of the input, text of 1 to 128 characters. The report does not repeat it. |
 | `settings[].attributes` | How the setting ran. Each value is text of 1 to 256 characters, a number, or a Boolean. |
 | `settings[].independent_runs` | The number of complete, separate executions of the setting. Repeated grading of one output is not a run. |
@@ -64,10 +95,33 @@ If you know the method but not if earlier results limited the selection, write t
 If a random sample comes from a set that was selected on results, write the selection on results.
 If the results come from a compared setting and from another system, write `compared_setting`.
 
+### Better or not worse
+
+Write `better` if the claim says that one setting has the better result.
+Write `not_worse` if the claim says that the result did not become worse. Also write `not_worse` if the claim says that the result is the same, equal, unchanged, or kept, for example "the same performance at a lower cost".
+If a claim says both, write one record for each statement.
+
+`not_worse` means that the pass rate did not decrease by more than the permitted decline. It does not mean "better", and it does not mean "no difference".
+The permitted decline is the largest decrease of the pass rate that the claim still calls "not worse". It is a number of percentage points of the pass rate, not a relative change. The harm margin of `eosa statistics-ledger` is a fraction: a margin of `0.1` is `10` here.
+Zero is a value. It permits no decrease. Then equal results do not show "not worse", for any number of tasks.
+If the claim is about a result that is not a pass rate, this version has no field for its margin. Write `not_reported`.
+
+`before_any_run` means before the first run of each compared setting. If a result was known when the value was selected, write `after_a_run`.
+With `better`, write `"permitted_decline": "not_applicable"`. eosa refuses `not_applicable` with another conclusion, and another value with `better`.
+
+### The simplest method
+
+The simplest method is the one with the fewest added parts that can do the same tasks, for example one agent without a team tool.
+
+- Write `compared_setting` if one of the two settings is already the simplest method.
+- Write an object with a label if a third, simpler method ran on the same tasks. Also write a record for the pair with that method, because this record does not describe how it ran.
+- Write `not_compared` if a simpler method exists but did not run on the same tasks.
+- Write `not_reported` if you do not know.
+
 The report repeats a recorded value when a flag is about it. Do not put private names in attribute values, attribute names, or cost units.
 
-Each text needs one or more visible characters. eosa refuses these characters in a text: control characters, line separators, soft hyphens (U+00AD), zero-width spaces (U+200B, U+FEFF), bidirectional format characters (U+061C, U+200E, U+200F, U+202A to U+202E), U+2060 to U+206F, U+FFF9 to U+FFFB, and tag characters (U+E0000 to U+E007F).
-eosa accepts U+200C and U+200D in visible text, because some languages need them.
+Each text needs one or more visible characters. eosa refuses these characters in a text: control characters, line separators, soft hyphens (U+00AD), zero-width spaces (U+200B, U+FEFF), bidirectional format characters (U+061C, U+200E, U+200F, U+202A to U+202E), U+2060 to U+206F, U+FFF9 to U+FFFB, and U+E0000 to U+E01EF (tag characters and variation selectors).
+eosa accepts U+200C and U+200D in visible text, because some languages need them. It also accepts the variation selectors U+FE00 to U+FE0F there, because emoji need them. The JSON report repeats these characters if they are in a flagged value. The text output escapes them.
 
 ## Rules
 
@@ -90,9 +144,15 @@ eosa accepts U+200C and U+200D in visible text, because some languages need them
 | `claim.missing_cost.v1` | `COST_NOT_REPORTED`, `TIME_NOT_REPORTED` | The value is not reported for both settings. |
 | | `COST_FOR_ONE_SETTING_ONLY`, `TIME_FOR_ONE_SETTING_ONLY` | The value is reported for one setting only. A comparison is not possible. |
 | | `COST_UNITS_DIFFER` | The two costs have different units, for example money and tokens. A comparison is not possible without a conversion. |
+| `claim.missing_simplest_method.v1` | `SIMPLEST_METHOD_NOT_COMPARED` | A simpler method exists, but it did not run on the same tasks. |
+| | `SIMPLEST_METHOD_NOT_REPORTED` | It is not reported if the simplest method was compared. |
+| `claim.no_difference_read_as_equal.v1` | `CONCLUSION_NOT_REPORTED` | It is not reported if the claim says better or not worse. |
+| | `PERMITTED_DECLINE_NOT_REPORTED` | The conclusion is not `better`, and the permitted decline is not reported. |
+| | `PERMITTED_DECLINE_FIXED_AFTER_A_RUN` | The conclusion is not `better`, and the permitted decline was fixed after a run. |
+| | `PERMITTED_DECLINE_TIME_NOT_REPORTED` | The conclusion is not `better`, and it is not reported when the permitted decline was fixed. |
 
 eosa compares attribute values exactly, with upper and lower case. The number `1` and the number `1.0` are equal. The number `1` and the text `"1"` are different.
-The claimed attribute has a wider rule, because a difference in form is not the difference that the claim is about. eosa reads two claimed values as the same if they differ only in type, case, character width, outer or repeated spaces, or invisible format characters. Thus `1` and `"1"`, and `GPT` and `gpt`, give `CLAIMED_ATTRIBUTE_SAME`. The texts `"1"` and `"1.0"` stay different, because they can be versions.
+The claimed attribute has a wider rule, because a difference in form is not the difference that the claim is about. eosa reads two claimed values as the same if they differ only in type, case, character width, outer or repeated spaces, or invisible format characters. Thus `1` and `"1"`, and `GPT` and `gpt`, give `CLAIMED_ATTRIBUTE_SAME`. The texts `"1"` and `"1.0"` stay different, because they can be versions. A superscript is not a form of a digit: `10⁶` and `106` stay different. A variation selector is not a format character, so a text with one is different from the text without it.
 A different run count is not an extra difference, because it does not change how one run was made.
 
 `CLAIMED_ATTRIBUTE_SAME` is a flag and not a refusal. The record is readable, and the contradiction is a weak point of the claim.
@@ -110,6 +170,16 @@ Repeated grading of one output shows how the grader varies. It is not a run of t
 A task that a setting failed in one run can be hard, or the run can be unlucky. If you select the failed tasks and run that setting again, its result moves toward its mean without a real change.
 Selection on another system does not use the results of a compared setting. But those tasks are hard for that system, and the difference can be smaller or larger on other tasks. The first problem also occurs if the other system is similar to a compared setting.
 
+### Why the simplest method matters
+
+A team of agents can be better than one agent that also uses the team tool, and not better than one agent without it. The tool can make the single agent worse.
+The comparison of the two settings is then correct, but it does not show that the team is worth its cost.
+
+### Why "no difference found" is not "equal"
+
+A test with few tasks often finds no difference, also if one setting is worse. A result that is not significant says only that the test did not find a difference.
+To say "not worse", fix the largest decline that you accept before the runs, and then show that the decline is not larger. If you select the value after the results, you can always select one that fits.
+
 ## Flags
 
 Each flag has the rule, a code, the evidence, one statement, and a next action.
@@ -126,6 +196,9 @@ The statement says what the reader cannot conclude, or it states the risk. The f
 | `INVALID_INPUT` | `INVALID_JSON_INPUT`, `OBJECT_REQUIRED`, `NONCANONICAL_INPUT` | The input is not one strict JSON object, has a duplicate key, or has text that is not in Unicode NFC. |
 | `INVALID_INPUT` | `CLAIM_ATTRIBUTE_NOT_LISTED` | No setting lists the claimed attribute. |
 | `INVALID_INPUT` | `USE_NOT_REPORTED` | An attribute has another text for an unknown value, for example `unknown`, `n/a`, or `-`, or a cost unit means unknown. Two such texts would look equal. |
+| `INVALID_INPUT` | `USE_NOT_REPORTED` | The label of a third method does not name a method, for example `unknown`, `none`, or `not compared`. |
+| `INVALID_INPUT` | `SIMPLEST_METHOD_IS_COMPARED_SETTING` | The third method has the label of a compared setting. The two labels can differ in form. Write `compared_setting`, or correct the label. |
+| `INVALID_INPUT` | `PERMITTED_DECLINE_INCONSISTENT` | `conclusion` and `permitted_decline` contradict each other. |
 | `INVALID_INPUT` | `INTEGER_REQUIRED` | A count is written with a fraction part, for example `1.0`. |
 | `INVALID_INPUT` | `TASK_SELECTION_INCONSISTENT` | `method` and `results_from` contradict each other. |
 | `INPUT_LIMIT_EXCEEDED` | `BYTE_LIMIT_EXCEEDED`, `DEPTH_LIMIT_EXCEEDED` | The input is larger than 64 KiB or deeper than 16 levels. |
@@ -136,6 +209,8 @@ An error names a location in the contract. It does not repeat input text, operat
 ## Limits
 
 - `INPUT_DECLARED_BY_OPERATOR_NOT_VERIFIED`: eosa did not compare the record with runs, traces, or bills.
-- `NO_FLAG_DOES_NOT_MEAN_CLAIM_IS_TRUE`: the four rules do not find all weak points. For example, they do not test the size of the difference or the quality of the grader.
+- `NO_FLAG_DOES_NOT_MEAN_CLAIM_IS_TRUE`: the six rules do not find all weak points. For example, they do not test the size of the difference or the quality of the grader.
+  The record has no results. Thus eosa does not check if the decline stayed inside the permitted decline, if the permitted decline is too large, if the third method had the better result, or if the number of tasks is enough. A claim with a permitted decline can still rest on a result that is only "not significant".
+  The last two rules find a weak point only if the author selects values that agree with the claim. If the text says "not worse" and the author writes `better`, no flag appears.
 - `ONLY_LISTED_VALUES_COMPARED`: eosa cannot find a difference that neither setting lists.
 - `NO_SCORE_OR_APPROVAL`: the report does not rank claims and does not approve a change.

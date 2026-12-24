@@ -26,13 +26,15 @@
     },
     "rules_applied": {
       "type": "array",
-      "minItems": 4,
-      "maxItems": 4,
+      "minItems": 6,
+      "maxItems": 6,
       "prefixItems": [
         {"const": "claim.single_run.v1"},
         {"const": "claim.extra_difference.v1"},
         {"const": "claim.task_selection_bias.v1"},
-        {"const": "claim.missing_cost.v1"}
+        {"const": "claim.missing_cost.v1"},
+        {"const": "claim.missing_simplest_method.v1"},
+        {"const": "claim.no_difference_read_as_equal.v1"}
       ],
       "items": false
     },
@@ -97,7 +99,9 @@
             "claim.single_run.v1",
             "claim.extra_difference.v1",
             "claim.task_selection_bias.v1",
-            "claim.missing_cost.v1"
+            "claim.missing_cost.v1",
+            "claim.missing_simplest_method.v1",
+            "claim.no_difference_read_as_equal.v1"
           ]
         },
         "code": {
@@ -120,7 +124,13 @@
             "COST_FOR_ONE_SETTING_ONLY",
             "COST_UNITS_DIFFER",
             "TIME_NOT_REPORTED",
-            "TIME_FOR_ONE_SETTING_ONLY"
+            "TIME_FOR_ONE_SETTING_ONLY",
+            "SIMPLEST_METHOD_NOT_COMPARED",
+            "SIMPLEST_METHOD_NOT_REPORTED",
+            "CONCLUSION_NOT_REPORTED",
+            "PERMITTED_DECLINE_NOT_REPORTED",
+            "PERMITTED_DECLINE_FIXED_AFTER_A_RUN",
+            "PERMITTED_DECLINE_TIME_NOT_REPORTED"
           ]
         },
         "evidence": {
@@ -136,7 +146,7 @@
                 "description": "A JSON pointer into the input document.",
                 "type": "string",
                 "maxLength": 128,
-                "pattern": "^/(settings/[01]|task_selection)/[a-z0-9_./]+$"
+                "pattern": "^/(claim|settings/[01]|task_selection)/[a-z0-9_./]+$"
               },
               "recorded": {"$ref": "#/$defs/recorded"}
             }
@@ -152,7 +162,9 @@
             "CORRECT_CLAIM_ATTRIBUTE",
             "SELECT_TASKS_WITHOUT_RESULTS",
             "REPORT_COST_AND_TIME",
-            "USE_ONE_COST_UNIT"
+            "USE_ONE_COST_UNIT",
+            "COMPARE_SIMPLEST_METHOD",
+            "FIX_PERMITTED_DECLINE_BEFORE_RUNS"
           ]
         }
       }
