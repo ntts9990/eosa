@@ -170,6 +170,17 @@ def test_each_shared_table_is_the_table_of_the_calculation(row: dict[str, Any]) 
     assert list(table.required_improved) == row["required_improved"]
 
 
+def test_a_result_of_the_other_question_is_refused() -> None:
+    for question, result in (("improvement", "not_worse"), ("non_regression", "better")):
+        found = conclusion(
+            cast(Any, question),
+            cast(Any, result),
+            required_conditions_met=True,
+            eosa_check="passed",
+        )
+        assert found == "refused"
+
+
 def table_after(heading: str) -> list[list[str]]:
     """Read the first table after a heading or a sentence of the contract."""
     lines = CONTRACT.split(heading, 1)[1].splitlines()
@@ -478,6 +489,20 @@ def test_a_blank_that_does_not_decide_the_answer_gives_no_notice() -> None:
     assert answer.notices == ()
 
 
+def test_the_accepted_number_of_passes_is_a_decimal_number() -> None:
+    """29 passes are 0.145 of 200 cases. With binary numbers the product is below 29."""
+    assert float("0.145") * 200 < 29  # noqa: PLR2004
+    units: Units = [[("pass", "pass")] * 2] * 14 + [[("pass", "pass"), ("fail", "fail")]]
+    units += [[("fail", "fail")] * 2] * 85
+    answer = ask(lock(margin="0.145", sizes=[2] * 100), units)
+    assert (answer.result, answer.notices) == ("not_worse", ("weak_baseline",))
+
+
+def test_a_weak_baseline_is_named_only_for_not_worse() -> None:
+    answer = ask(lock(sizes=[1] * 10), singles(("fail", "fail", 10)))
+    assert (answer.result, answer.notices) == ("inconclusive", ())
+
+
 def blocked_units(stopped: int, blank: int, rest: int = 30) -> Units:
     rows = (("agent_build", "fail", stopped), ("pass", "infrastructure", blank))
     return singles(("pass", "pass", rest - stopped - blank), *rows)
@@ -708,8 +733,9 @@ def test_a_third_arm_is_refused_only_for_non_regression() -> None:
 
 
 @pytest.mark.parametrize("pair", [("asked", "pass"), ("pass", "asked")])
-def test_an_open_outcome_is_refused_before_each_line(pair: Pair) -> None:
-    locked = lock(independence_declared=False)
+@pytest.mark.parametrize("question", ["non_regression", "improvement", "harm"])
+def test_an_open_outcome_is_refused_before_each_line(question: str, pair: Pair) -> None:
+    locked = lock(question, independence_declared=False)
     with pytest.raises(ComparisonRefusal) as refusal:
         ask(locked, [*singles(("pass", "pass", 29)), [pair]])
     assert refusal.value.code == "OUTCOME_NOT_DECIDED"
