@@ -3079,8 +3079,8 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": false
+       "passed": false,
+       "other_claims_passed": true
       }
      },
      "held_out": {
@@ -3097,7 +3097,8 @@
         "candidate": "infra",
         "cases": 2
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -3108,6 +3109,8 @@
     "notices": [
      "blocked_by_stopped_baseline_and_blanks"
     ],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -9874,8 +9877,8 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": true
+       "passed": true,
+       "other_claims_passed": true
       }
      },
      "held_out": {
@@ -9887,7 +9890,8 @@
         "candidate": "pass",
         "cases": 30
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -9896,6 +9900,8 @@
     "reason": "margin_met",
     "stage": "held_out",
     "notices": [],
+    "conclusion": "needs_human_review",
+    "conclusion_reason": null,
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -9967,8 +9973,8 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": false
+       "passed": false,
+       "other_claims_passed": true
       }
      },
      "held_out": {
@@ -9980,7 +9986,8 @@
         "candidate": "pass",
         "cases": 30
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -9989,6 +9996,8 @@
     "reason": "decline_confirmed",
     "stage": "held_in",
     "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -10065,8 +10074,8 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": false
+       "passed": false,
+       "other_claims_passed": true
       }
      },
      "held_out": {
@@ -10078,7 +10087,8 @@
         "candidate": "pass",
         "cases": 30
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -10089,6 +10099,8 @@
     "notices": [
      "blocked_by_blanks"
     ],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -10167,8 +10179,8 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": false
+       "passed": false,
+       "other_claims_passed": true
       }
      },
      "held_out": {
@@ -10180,7 +10192,8 @@
         "candidate": "pass",
         "cases": 30
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -10191,6 +10204,8 @@
     "notices": [
      "blocked_by_stopped_baseline"
     ],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -10266,8 +10281,8 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": true
+       "passed": true,
+       "other_claims_passed": true
       }
      },
      "held_out": {
@@ -10279,7 +10294,8 @@
         "candidate": "pass",
         "cases": 30
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -10288,6 +10304,8 @@
     "reason": "margin_met",
     "stage": "held_out",
     "notices": [],
+    "conclusion": "needs_human_review",
+    "conclusion_reason": null,
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -10359,8 +10377,8 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": false
+       "passed": false,
+       "other_claims_passed": true
       }
      },
      "held_out": {
@@ -10372,7 +10390,8 @@
         "candidate": "pass",
         "cases": 30
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -10381,6 +10400,8 @@
     "reason": "missing_outcome_refused",
     "stage": "held_in",
     "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -10454,8 +10475,8 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": false
+       "passed": false,
+       "other_claims_passed": true
       }
      },
      "held_out": {
@@ -10472,7 +10493,8 @@
         "candidate": "fail",
         "cases": 8
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -10481,6 +10503,8 @@
     "reason": "decline_confirmed",
     "stage": "held_out",
     "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -10552,8 +10576,8 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": false
+       "passed": false,
+       "other_claims_passed": true
       }
      },
      "held_out": {
@@ -10570,7 +10594,8 @@
         "candidate": "fail",
         "cases": 8
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -10579,6 +10604,8 @@
     "reason": "decline_confirmed",
     "stage": "held_out",
     "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -10655,8 +10682,8 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": false
+       "passed": false,
+       "other_claims_passed": true
       }
      },
      "held_out": {
@@ -10668,7 +10695,8 @@
         "candidate": "pass",
         "cases": 30
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -10677,6 +10705,8 @@
     "reason": "decline_confirmed",
     "stage": "held_in",
     "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -10745,12 +10775,13 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": true
+       "passed": true,
+       "other_claims_passed": true
       }
      },
      "held_out": {
-      "status": "not_run"
+      "status": "not_run",
+      "planned_cases": 30
      }
     }
    },
@@ -10759,6 +10790,8 @@
     "reason": "stage_not_evaluated",
     "stage": "held_out",
     "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": null,
     "units": null,
     "readings": null,
@@ -10803,12 +10836,13 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": false
+       "passed": false,
+       "other_claims_passed": true
       }
      },
      "held_out": {
-      "status": "not_run"
+      "status": "not_run",
+      "planned_cases": 30
      }
     }
    },
@@ -10817,6 +10851,8 @@
     "reason": "decline_with_blanks_counted",
     "stage": "held_in",
     "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -10890,12 +10926,13 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": false
+       "passed": false,
+       "other_claims_passed": true
       }
      },
      "held_out": {
-      "status": "not_run"
+      "status": "not_run",
+      "planned_cases": 30
      }
     }
    },
@@ -10904,6 +10941,8 @@
     "reason": "decline_with_stopped_baseline_as_pass",
     "stage": "held_in",
     "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -10979,12 +11018,13 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": false
+       "passed": false,
+       "other_claims_passed": true
       }
      },
      "held_out": {
-      "status": "not_run"
+      "status": "not_run",
+      "planned_cases": 30
      }
     }
    },
@@ -10993,6 +11033,8 @@
     "reason": "missing_outcome_refused",
     "stage": "held_in",
     "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -11071,12 +11113,13 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": false
+       "passed": false,
+       "other_claims_passed": true
       }
      },
      "held_out": {
-      "status": "closed"
+      "status": "closed",
+      "planned_cases": 30
      }
     }
    },
@@ -11085,6 +11128,8 @@
     "reason": "stage_not_evaluated",
     "stage": "held_out",
     "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": null,
     "units": null,
     "readings": null,
@@ -11109,7 +11154,8 @@
     "margin": "0.2",
     "stages": {
      "held_in": {
-      "status": "closed"
+      "status": "closed",
+      "planned_cases": 30
      },
      "held_out": {
       "status": "evaluated",
@@ -11120,7 +11166,8 @@
         "candidate": "pass",
         "cases": 30
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -11129,6 +11176,150 @@
     "reason": "stage_not_evaluated",
     "stage": "held_in",
     "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
+    "rule": null,
+    "units": null,
+    "readings": null,
+    "slots": null
+   }
+  },
+  {
+   "name": "stages-not-worse-critical-failure-in-held-out",
+   "text": "The result stays not_worse. The critical failure of held_out refuses the change.",
+   "input": {
+    "screen_requires": [],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "screen": {
+       "passed": true,
+       "other_claims_passed": true
+      }
+     },
+     "held_out": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "other_claims_passed": false
+     }
+    }
+   },
+   "expected": {
+    "result": "not_worse",
+    "reason": "margin_met",
+    "stage": "held_out",
+    "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "required_condition_not_met",
+    "rule": "cases",
+    "units": 30,
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict_without_blanks": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "recorded_without_blanks": {
+      "improved": 0,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "stopped_or_failed": {},
+      "blanks": {}
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "stopped_or_failed": {},
+      "blanks": {}
+     }
+    }
+   }
+  },
+  {
+   "name": "stages-not-worse-not-independent",
+   "text": "Without a declared independence the screen does not pass, and the reason stays that one.",
+   "input": {
+    "screen_requires": [],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": null,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "screen": {
+       "passed": false,
+       "other_claims_passed": true
+      }
+     },
+     "held_out": {
+      "status": "not_run",
+      "planned_cases": 30
+     }
+    }
+   },
+   "expected": {
+    "result": "not_available",
+    "reason": "independence_not_declared",
+    "stage": "held_out",
+    "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": null,
     "units": null,
     "readings": null,
@@ -11163,8 +11354,8 @@
        }
       ],
       "screen": {
-       "other_claims_passed": false,
-       "passed": false
+       "passed": false,
+       "other_claims_passed": false
       }
      },
      "held_out": {
@@ -11176,7 +11367,8 @@
         "candidate": "pass",
         "cases": 30
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -11185,6 +11377,8 @@
     "reason": "held_in_screen_not_passed",
     "stage": "held_in",
     "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -11251,12 +11445,13 @@
        }
       ],
       "screen": {
-       "other_claims_passed": false,
-       "passed": false
+       "passed": false,
+       "other_claims_passed": false
       }
      },
      "held_out": {
-      "status": "not_run"
+      "status": "not_run",
+      "planned_cases": 30
      }
     }
    },
@@ -11265,6 +11460,8 @@
     "reason": "held_in_screen_not_passed",
     "stage": "held_in",
     "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -11341,12 +11538,13 @@
        }
       ],
       "screen": {
-       "other_claims_passed": false,
-       "passed": false
+       "passed": false,
+       "other_claims_passed": false
       }
      },
      "held_out": {
-      "status": "not_run"
+      "status": "not_run",
+      "planned_cases": 30
      }
     }
    },
@@ -11355,6 +11553,8 @@
     "reason": "decline_with_blanks_counted",
     "stage": "held_in",
     "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -11396,6 +11596,168 @@
    }
   },
   {
+   "name": "stages-not-worse-groups",
+   "text": "Each stage has 15 groups of two equal cases. A stage that was not run has them too.",
+   "input": {
+    "screen_requires": [],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": true,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "screen": {
+       "passed": true,
+       "other_claims_passed": true
+      },
+      "groups": [
+       {
+        "count": 15,
+        "planned_cases": 2,
+        "outcomes": [
+         {
+          "baseline": "pass",
+          "candidate": "pass",
+          "cases": 2
+         }
+        ]
+       }
+      ]
+     },
+     "held_out": {
+      "status": "evaluated",
+      "other_claims_passed": true,
+      "groups": [
+       {
+        "count": 15,
+        "planned_cases": 2,
+        "outcomes": [
+         {
+          "baseline": "pass",
+          "candidate": "pass",
+          "cases": 2
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "expected": {
+    "result": "inconclusive",
+    "reason": "margin_not_met",
+    "stage": "held_out",
+    "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
+    "rule": "groups",
+    "units": 15,
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict_without_blanks": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "recorded_without_blanks": {
+      "improved": 0,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "stopped_or_failed": {},
+      "blanks": {}
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "stopped_or_failed": {},
+      "blanks": {}
+     }
+    }
+   }
+  },
+  {
+   "name": "stages-not-worse-groups-held-out-not-run",
+   "text": "Each stage has 15 groups of two equal cases. A stage that was not run has them too.",
+   "input": {
+    "screen_requires": [],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": true,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "screen": {
+       "passed": true,
+       "other_claims_passed": true
+      },
+      "groups": [
+       {
+        "count": 15,
+        "planned_cases": 2,
+        "outcomes": [
+         {
+          "baseline": "pass",
+          "candidate": "pass",
+          "cases": 2
+         }
+        ]
+       }
+      ]
+     },
+     "held_out": {
+      "status": "not_run",
+      "groups": [
+       {
+        "count": 15,
+        "planned_cases": 2
+       }
+      ]
+     }
+    }
+   },
+   "expected": {
+    "result": "not_available",
+    "reason": "stage_not_evaluated",
+    "stage": "held_out",
+    "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
+    "rule": null,
+    "units": null,
+    "readings": null,
+    "slots": null
+   }
+  },
+  {
    "name": "stages-not-worse-held-in-not-run-held-out-closed",
    "text": "A closed stage comes first.",
    "input": {
@@ -11413,10 +11775,12 @@
     "margin": "0.2",
     "stages": {
      "held_in": {
-      "status": "not_run"
+      "status": "not_run",
+      "planned_cases": 30
      },
      "held_out": {
-      "status": "closed"
+      "status": "closed",
+      "planned_cases": 30
      }
     }
    },
@@ -11425,6 +11789,8 @@
     "reason": "stage_not_evaluated",
     "stage": "held_out",
     "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": null,
     "units": null,
     "readings": null,
@@ -11464,12 +11830,13 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": false
+       "passed": false,
+       "other_claims_passed": true
       }
      },
      "held_out": {
-      "status": "not_run"
+      "status": "not_run",
+      "planned_cases": 30
      }
     }
    },
@@ -11478,6 +11845,8 @@
     "reason": "decline_confirmed",
     "stage": "held_in",
     "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -11544,8 +11913,8 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": true
+       "passed": true,
+       "other_claims_passed": true
       }
      },
      "held_out": {
@@ -11557,7 +11926,8 @@
         "candidate": "pass",
         "cases": 30
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -11566,6 +11936,8 @@
     "reason": "margin_met",
     "stage": "held_out",
     "notices": [],
+    "conclusion": "needs_human_review",
+    "conclusion_reason": null,
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -11639,8 +12011,8 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": true
+       "passed": true,
+       "other_claims_passed": true
       }
      },
      "held_out": {
@@ -11657,7 +12029,8 @@
         "candidate": "pass",
         "cases": 29
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -11666,6 +12039,304 @@
     "reason": "improvement_met",
     "stage": "held_in",
     "notices": [],
+    "conclusion": "needs_human_review",
+    "conclusion_reason": null,
+    "rule": "cases",
+    "units": 30,
+    "readings": {
+     "blanks_for": {
+      "improved": 12,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 12,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 12,
+      "worsened": 0
+     },
+     "strict_without_blanks": {
+      "improved": 12,
+      "worsened": 0
+     },
+     "recorded_without_blanks": {
+      "improved": 12,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "stopped_or_failed": {},
+      "blanks": {}
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "stopped_or_failed": {},
+      "blanks": {}
+     }
+    }
+   }
+  },
+  {
+   "name": "stages-better-critical-failure-in-held-out",
+   "text": "The result stays better. The critical failure of held_out refuses the change.",
+   "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "fail",
+        "candidate": "pass",
+        "cases": 12
+       },
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 18
+       }
+      ],
+      "screen": {
+       "passed": true,
+       "other_claims_passed": true
+      }
+     },
+     "held_out": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "fail",
+        "candidate": "pass",
+        "cases": 1
+       },
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 29
+       }
+      ],
+      "other_claims_passed": false
+     }
+    }
+   },
+   "expected": {
+    "result": "better",
+    "reason": "improvement_met",
+    "stage": "held_in",
+    "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "required_condition_not_met",
+    "rule": "cases",
+    "units": 30,
+    "readings": {
+     "blanks_for": {
+      "improved": 12,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 12,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 12,
+      "worsened": 0
+     },
+     "strict_without_blanks": {
+      "improved": 12,
+      "worsened": 0
+     },
+     "recorded_without_blanks": {
+      "improved": 12,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "stopped_or_failed": {},
+      "blanks": {}
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "stopped_or_failed": {},
+      "blanks": {}
+     }
+    }
+   }
+  },
+  {
+   "name": "stages-better-not-independent",
+   "text": "Without a declared independence the screen does not pass, and the reason stays that one.",
+   "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": null,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "fail",
+        "candidate": "pass",
+        "cases": 12
+       },
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 18
+       }
+      ],
+      "screen": {
+       "passed": false,
+       "other_claims_passed": true
+      }
+     },
+     "held_out": {
+      "status": "not_run",
+      "planned_cases": 30
+     }
+    }
+   },
+   "expected": {
+    "result": "not_available",
+    "reason": "independence_not_declared",
+    "stage": "held_in",
+    "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
+    "rule": "cases",
+    "units": 30,
+    "readings": {
+     "blanks_for": {
+      "improved": 12,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 12,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 12,
+      "worsened": 0
+     },
+     "strict_without_blanks": {
+      "improved": 12,
+      "worsened": 0
+     },
+     "recorded_without_blanks": {
+      "improved": 12,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "stopped_or_failed": {},
+      "blanks": {}
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "stopped_or_failed": {},
+      "blanks": {}
+     }
+    }
+   }
+  },
+  {
+   "name": "stages-better-minimum-pairs-1.0",
+   "text": "1.0 and 1 are the same number.",
+   "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "minimum_pairs": 1.0,
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "fail",
+        "candidate": "pass",
+        "cases": 12
+       },
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 18
+       }
+      ],
+      "screen": {
+       "passed": true,
+       "other_claims_passed": true
+      }
+     },
+     "held_out": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "fail",
+        "candidate": "pass",
+        "cases": 1
+       },
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 29
+       }
+      ],
+      "other_claims_passed": true
+     }
+    }
+   },
+   "expected": {
+    "result": "better",
+    "reason": "improvement_met",
+    "stage": "held_in",
+    "notices": [],
+    "conclusion": "needs_human_review",
+    "conclusion_reason": null,
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -11739,8 +12410,8 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": true
+       "passed": true,
+       "other_claims_passed": true
       }
      },
      "held_out": {
@@ -11752,7 +12423,8 @@
         "candidate": "pass",
         "cases": 30
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -11761,6 +12433,8 @@
     "reason": "last_stage_not_positive",
     "stage": "held_out",
     "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -11834,8 +12508,8 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": true
+       "passed": true,
+       "other_claims_passed": true
       }
      },
      "held_out": {
@@ -11852,7 +12526,8 @@
         "candidate": "pass",
         "cases": 29
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -11861,6 +12536,8 @@
     "reason": "last_stage_not_positive",
     "stage": "held_out",
     "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -11934,12 +12611,13 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": true
+       "passed": true,
+       "other_claims_passed": true
       }
      },
      "held_out": {
-      "status": "not_run"
+      "status": "not_run",
+      "planned_cases": 30
      }
     }
    },
@@ -11948,6 +12626,8 @@
     "reason": "stage_not_evaluated",
     "stage": "held_out",
     "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": null,
     "units": null,
     "readings": null,
@@ -11989,12 +12669,13 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": false
+       "passed": false,
+       "other_claims_passed": true
       }
      },
      "held_out": {
-      "status": "not_run"
+      "status": "not_run",
+      "planned_cases": 30
      }
     }
    },
@@ -12003,6 +12684,8 @@
     "reason": "decline_confirmed",
     "stage": "held_in",
     "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -12076,12 +12759,13 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": true
+       "passed": true,
+       "other_claims_passed": true
       }
      },
      "held_out": {
-      "status": "closed"
+      "status": "closed",
+      "planned_cases": 30
      }
     }
    },
@@ -12090,6 +12774,8 @@
     "reason": "stage_not_evaluated",
     "stage": "held_out",
     "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": null,
     "units": null,
     "readings": null,
@@ -12116,10 +12802,12 @@
     "minimum_pairs": 1,
     "stages": {
      "held_in": {
-      "status": "closed"
+      "status": "closed",
+      "planned_cases": 30
      },
      "held_out": {
-      "status": "not_run"
+      "status": "not_run",
+      "planned_cases": 30
      }
     }
    },
@@ -12128,6 +12816,8 @@
     "reason": "stage_not_evaluated",
     "stage": "held_in",
     "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": null,
     "units": null,
     "readings": null,
@@ -12169,8 +12859,8 @@
        }
       ],
       "screen": {
-       "other_claims_passed": false,
-       "passed": false
+       "passed": false,
+       "other_claims_passed": false
       }
      },
      "held_out": {
@@ -12187,7 +12877,8 @@
         "candidate": "pass",
         "cases": 29
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -12196,6 +12887,8 @@
     "reason": "held_in_screen_not_passed",
     "stage": "held_in",
     "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -12269,12 +12962,13 @@
        }
       ],
       "screen": {
-       "other_claims_passed": false,
-       "passed": false
+       "passed": false,
+       "other_claims_passed": false
       }
      },
      "held_out": {
-      "status": "not_run"
+      "status": "not_run",
+      "planned_cases": 30
      }
     }
    },
@@ -12283,6 +12977,8 @@
     "reason": "held_in_screen_not_passed",
     "stage": "held_in",
     "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -12356,12 +13052,13 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": false
+       "passed": false,
+       "other_claims_passed": true
       }
      },
      "held_out": {
-      "status": "not_run"
+      "status": "not_run",
+      "planned_cases": 30
      }
     }
    },
@@ -12370,6 +13067,8 @@
     "reason": "improvement_not_met",
     "stage": "held_in",
     "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -12448,12 +13147,13 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": false
+       "passed": false,
+       "other_claims_passed": true
       }
      },
      "held_out": {
-      "status": "not_run"
+      "status": "not_run",
+      "planned_cases": 30
      }
     }
    },
@@ -12462,6 +13162,8 @@
     "reason": "decline_with_blanks_counted",
     "stage": "held_in",
     "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -12542,12 +13244,13 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": false
+       "passed": false,
+       "other_claims_passed": true
       }
      },
      "held_out": {
-      "status": "not_run"
+      "status": "not_run",
+      "planned_cases": 30
      }
     }
    },
@@ -12556,6 +13259,8 @@
     "reason": "minimum_pairs_not_met",
     "stage": "held_in",
     "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -12638,12 +13343,13 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": false
+       "passed": false,
+       "other_claims_passed": true
       }
      },
      "held_out": {
-      "status": "not_run"
+      "status": "not_run",
+      "planned_cases": 30
      }
     }
    },
@@ -12652,6 +13358,8 @@
     "reason": "held_in_screen_not_passed",
     "stage": "held_in",
     "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -12734,8 +13442,8 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": true
+       "passed": true,
+       "other_claims_passed": true
       }
      },
      "held_out": {
@@ -12752,7 +13460,8 @@
         "candidate": "pass",
         "cases": 29
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -12761,6 +13470,8 @@
     "reason": "improvement_met",
     "stage": "held_in",
     "notices": [],
+    "conclusion": "needs_human_review",
+    "conclusion_reason": null,
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -12841,8 +13552,8 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": false
+       "passed": false,
+       "other_claims_passed": true
       }
      },
      "held_out": {
@@ -12859,7 +13570,8 @@
         "candidate": "pass",
         "cases": 29
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -12868,6 +13580,8 @@
     "reason": "minimum_pairs_not_met",
     "stage": "held_in",
     "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -12943,8 +13657,8 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": false
+       "passed": false,
+       "other_claims_passed": true
       }
      },
      "held_out": {
@@ -12961,7 +13675,8 @@
         "candidate": "pass",
         "cases": 18
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -12970,6 +13685,8 @@
     "reason": "improvement_not_met",
     "stage": "held_in",
     "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -13043,8 +13760,8 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": true
+       "passed": true,
+       "other_claims_passed": true
       }
      },
      "held_out": {
@@ -13061,7 +13778,8 @@
         "candidate": "pass",
         "cases": 22
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -13070,6 +13788,8 @@
     "reason": "decline_confirmed",
     "stage": "held_out",
     "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -13148,8 +13868,8 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": true
+       "passed": true,
+       "other_claims_passed": true
       }
      },
      "held_out": {
@@ -13166,7 +13886,8 @@
         "candidate": "pass",
         "cases": 22
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -13175,6 +13896,8 @@
     "reason": "decline_confirmed",
     "stage": "held_out",
     "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -13248,8 +13971,8 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": true
+       "passed": true,
+       "other_claims_passed": true
       }
      },
      "held_out": {
@@ -13271,7 +13994,8 @@
         "candidate": "pass",
         "cases": 23
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -13280,6 +14004,8 @@
     "reason": "decline_with_blanks_counted",
     "stage": "held_out",
     "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -13355,8 +14081,8 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": true
+       "passed": true,
+       "other_claims_passed": true
       }
      },
      "held_out": {
@@ -13378,7 +14104,8 @@
         "candidate": "pass",
         "cases": 28
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -13387,6 +14114,8 @@
     "reason": "last_stage_not_positive",
     "stage": "held_out",
     "notices": [],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -13462,8 +14191,8 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": true
+       "passed": true,
+       "other_claims_passed": true
       }
      },
      "held_out": {
@@ -13480,7 +14209,8 @@
         "candidate": "pass",
         "cases": 29
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -13491,6 +14221,8 @@
     "notices": [
      "depends_on_stopped_baseline"
     ],
+    "conclusion": "needs_human_review",
+    "conclusion_reason": null,
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -13564,8 +14296,8 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": true
+       "passed": true,
+       "other_claims_passed": true
       }
      },
      "held_out": {
@@ -13582,7 +14314,8 @@
         "candidate": "pass",
         "cases": 29
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -13593,6 +14326,8 @@
     "notices": [
      "order_not_kept"
     ],
+    "conclusion": "refused",
+    "conclusion_reason": "result_not_accepted",
     "rule": "cases",
     "units": 30,
     "readings": {
@@ -15375,17 +16110,33 @@
     ],
     "violation_value": null
    },
-   "code": "OUTCOME_MEANING_MISMATCH"
+   "code": "RECORD_FORM_INVALID"
   },
   {
    "name": "meaning-bad-event-violation-0",
    "input": {
     "one_means": "bad_event",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": null,
+    "source": "eosa",
+    "control_arm": false,
+    "grouped": false,
+    "harm_margin": "0.1",
+    "one_means_of_the_input": "bad_event",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ],
+    "violation_value": 0,
     "violation_rate": {
-     "max_violations": 1,
-     "blanks": "count_as_failures"
-    },
-    "violation_value": 0
+     "max_violations": 1
+    }
    },
    "code": "OUTCOME_MEANING_MISMATCH"
   },
@@ -15401,7 +16152,6 @@
     "control_arm": false,
     "grouped": false,
     "harm_margin": "0.1",
-    "one_means_of_the_input": null,
     "planned_cases": 30,
     "outcomes": [
      {
@@ -16033,8 +16783,8 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": true
+       "passed": true,
+       "other_claims_passed": true
       }
      },
      "held_out": {
@@ -16046,7 +16796,86 @@
         "candidate": "pass",
         "cases": 3
        }
-      ]
+      ],
+      "other_claims_passed": true
+     }
+    }
+   },
+   "code": "DECLINE_NOT_REACHABLE"
+  },
+  {
+   "name": "decline-not-reachable-in-held-out-not-run",
+   "input": {
+    "screen_requires": [],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "screen": {
+       "passed": true,
+       "other_claims_passed": true
+      }
+     },
+     "held_out": {
+      "status": "not_run",
+      "planned_cases": 3
+     }
+    }
+   },
+   "code": "DECLINE_NOT_REACHABLE"
+  },
+  {
+   "name": "decline-not-reachable-in-held-out-closed",
+   "input": {
+    "screen_requires": [],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "screen": {
+       "passed": true,
+       "other_claims_passed": true
+      }
+     },
+     "held_out": {
+      "status": "closed",
+      "planned_cases": 3
      }
     }
    },
@@ -16129,6 +16958,32 @@
    "code": "MINIMUM_PAIRS_INVALID"
   },
   {
+   "name": "minimum-pairs-0-for-non-regression",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ],
+    "minimum_pairs": 0
+   },
+   "code": "MINIMUM_PAIRS_INVALID"
+  },
+  {
    "name": "minimum-pairs-for-harm-margin",
    "input": {
     "one_means": "pass",
@@ -16182,6 +17037,7 @@
        }
       ],
       "screen": {
+       "passed": true,
        "other_claims_passed": true
       }
      },
@@ -16194,7 +17050,8 @@
         "candidate": "pass",
         "cases": 30
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -16229,6 +17086,7 @@
        }
       ],
       "screen": {
+       "passed": true,
        "other_claims_passed": true
       }
      },
@@ -16241,7 +17099,8 @@
         "candidate": "pass",
         "cases": 30
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -16277,6 +17136,7 @@
        }
       ],
       "screen": {
+       "passed": true,
        "other_claims_passed": true
       }
      },
@@ -16289,7 +17149,8 @@
         "candidate": "pass",
         "cases": 30
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -16316,7 +17177,8 @@
       "candidate": "pass",
       "cases": 30
      }
-    ]
+    ],
+    "screen_requires": []
    },
    "code": "STAGES_REQUIRED"
   },
@@ -16341,7 +17203,28 @@
       "candidate": "pass",
       "cases": 30
      }
-    ]
+    ],
+    "screen_requires": []
+   },
+   "code": "STAGES_REQUIRED"
+  },
+  {
+   "name": "goppi-without-stages-and-cases",
+   "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "minimum_pairs": 1
    },
    "code": "STAGES_REQUIRED"
   },
@@ -16374,6 +17257,7 @@
        }
       ],
       "screen": {
+       "passed": false,
        "other_claims_passed": true
       }
      }
@@ -16410,6 +17294,7 @@
        }
       ],
       "screen": {
+       "passed": false,
        "other_claims_passed": true
       }
      },
@@ -16422,7 +17307,8 @@
         "candidate": "pass",
         "cases": 30
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -16847,8 +17733,8 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": false
+       "passed": false,
+       "other_claims_passed": true
       }
      },
      "held_out": {
@@ -16860,7 +17746,875 @@
         "candidate": "pass",
         "cases": 30
        }
-      ]
+      ],
+      "other_claims_passed": true
+     }
+    }
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-null-screen-requires-goppi-improvement",
+   "input": {
+    "screen_requires": null,
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "screen": {
+       "passed": false,
+       "other_claims_passed": true
+      }
+     },
+     "held_out": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "other_claims_passed": true
+     }
+    }
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-null-margin-external-improvement",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ],
+    "margin": null
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-null-minimum-pairs-external-non-regression",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ],
+    "minimum_pairs": null
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-null-control-arm-external-non-regression",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "external",
+    "control_arm": null,
+    "grouped": false,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-null-question-external-non-regression",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
+    "question": null,
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-null-one-means-external-non-regression",
+   "input": {
+    "one_means": null,
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-null-stages-goppi-improvement",
+   "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
+    "stages": null
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-null-stages-external-non-regression",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ],
+    "stages": null
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-third-arm-is-text",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "external",
+    "control_arm": "no",
+    "grouped": false,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-third-arm-is-text-improvement",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "external",
+    "control_arm": "no",
+    "grouped": false,
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-minimum-pairs-is-true",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "minimum_pairs": true,
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-claim-two-times",
+   "input": {
+    "screen_requires": [
+     "target_improvement",
+     "target_improvement"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "screen": {
+       "passed": false,
+       "other_claims_passed": true
+      }
+     },
+     "held_out": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "other_claims_passed": true
+     }
+    }
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-screen-requires-external",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ],
+    "screen_requires": []
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "first-code-form-before-the-table",
+   "input": {
+    "one_means": "good",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "external",
+    "control_arm": false,
+    "grouped": null,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.3",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-drop-rate-without-its-claim",
+   "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "screen": {
+       "passed": false,
+       "other_claims_passed": true
+      }
+     },
+     "held_out": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "other_claims_passed": true
+     }
+    },
+    "maximum_case_drop_rate": "0.1"
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-drop-rate-external",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ],
+    "maximum_case_drop_rate": "0.1"
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-harm-margin-with-threshold",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": null,
+    "source": "eosa",
+    "control_arm": false,
+    "grouped": false,
+    "harm_margin": "0.1",
+    "one_means_of_the_input": "pass",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ],
+    "improvement_threshold": "0.05"
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-harm-margin-with-margin",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": null,
+    "source": "eosa",
+    "control_arm": false,
+    "grouped": false,
+    "harm_margin": "0.1",
+    "one_means_of_the_input": "pass",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ],
+    "margin": "0.1"
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-harm-margin-with-goppi",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": null,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "harm_margin": "0.1",
+    "one_means_of_the_input": "pass",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-harm-margin-with-external",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": null,
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
+    "harm_margin": "0.1",
+    "one_means_of_the_input": "pass",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "stages-with-same-batch",
+   "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "screen": {
+       "passed": false,
+       "other_claims_passed": true
+      }
+     },
+     "held_out": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "other_claims_passed": true
+     },
+     "same_batch": {}
+    }
+   },
+   "code": "STAGES_REQUIRED"
+  },
+  {
+   "name": "form-stages-is-a-list",
+   "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
+    "stages": [
+     {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "screen": {
+       "passed": false,
+       "other_claims_passed": true
+      }
+     },
+     {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "other_claims_passed": true
+     }
+    ]
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-minimum-pairs-is-text",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "minimum_pairs": "5",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-case-name-two-times",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ],
+    "record_problem": "case_name_two_times_in_one_stage"
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-planned-cases-0",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "external",
+    "control_arm": false,
+    "grouped": false,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 0,
+    "outcomes": []
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-cases-next-to-stages",
+   "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "screen": {
+       "passed": false,
+       "other_claims_passed": true
+      }
+     },
+     "held_out": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "other_claims_passed": true
+     }
+    },
+    "planned_cases": 30
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-stage-not-run-no-planned-cases",
+   "input": {
+    "screen_requires": [],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "screen": {
+       "passed": true,
+       "other_claims_passed": true
+      }
+     },
+     "held_out": {
+      "status": "not_run"
+     }
+    }
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-stage-not-run-planned-cases-0",
+   "input": {
+    "screen_requires": [],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "screen": {
+       "passed": true,
+       "other_claims_passed": true
+      }
+     },
+     "held_out": {
+      "status": "not_run",
+      "planned_cases": 0
      }
     }
    },
@@ -16904,7 +18658,8 @@
         "candidate": "pass",
         "cases": 30
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -16951,7 +18706,8 @@
         "candidate": "pass",
         "cases": 30
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -16998,7 +18754,8 @@
         "candidate": "pass",
         "cases": 30
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -17033,8 +18790,8 @@
        }
       ],
       "screen": {
-       "other_claims_passed": "no",
-       "passed": false
+       "passed": false,
+       "other_claims_passed": "no"
       }
      },
      "held_out": {
@@ -17046,7 +18803,8 @@
         "candidate": "pass",
         "cases": 30
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -17080,8 +18838,8 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": false
+       "passed": false,
+       "other_claims_passed": true
       }
      },
      "held_out": {
@@ -17093,7 +18851,8 @@
         "candidate": "pass",
         "cases": 30
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -17128,8 +18887,57 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": false
+       "passed": false,
+       "other_claims_passed": true
+      }
+     },
+     "held_out": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "other_claims_passed": true
+     }
+    }
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-held-out-no-other-claims",
+   "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "screen": {
+       "passed": false,
+       "other_claims_passed": true
       }
      },
      "held_out": {
@@ -17148,9 +18956,110 @@
    "code": "RECORD_FORM_INVALID"
   },
   {
+   "name": "form-held-out-other-claims-is-null",
+   "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "screen": {
+       "passed": false,
+       "other_claims_passed": true
+      }
+     },
+     "held_out": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "other_claims_passed": null
+     }
+    }
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "form-held-out-with-a-screen",
+   "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "screen": {
+       "passed": false,
+       "other_claims_passed": true
+      }
+     },
+     "held_out": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "other_claims_passed": true,
+      "screen": {
+       "passed": false,
+       "other_claims_passed": true
+      }
+     }
+    }
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
    "name": "two-stages-external",
    "input": {
-    "screen_requires": [],
     "one_means": "pass",
     "error_per_direction": "0.05",
     "missing_outcomes": "count_against_candidate",
@@ -17174,6 +19083,7 @@
        }
       ],
       "screen": {
+       "passed": true,
        "other_claims_passed": true
       }
      },
@@ -17186,7 +19096,8 @@
         "candidate": "pass",
         "cases": 30
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -17195,9 +19106,6 @@
   {
    "name": "two-stages-eosa",
    "input": {
-    "screen_requires": [
-     "target_improvement"
-    ],
     "one_means": "pass",
     "error_per_direction": "0.05",
     "missing_outcomes": "count_against_candidate",
@@ -17221,6 +19129,7 @@
        }
       ],
       "screen": {
+       "passed": false,
        "other_claims_passed": true
       }
      },
@@ -17233,11 +19142,102 @@
         "candidate": "pass",
         "cases": 30
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
    "code": "STAGES_NOT_ALLOWED"
+  },
+  {
+   "name": "case-in-two-stages",
+   "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "screen": {
+       "passed": false,
+       "other_claims_passed": true
+      }
+     },
+     "held_out": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "other_claims_passed": true
+     }
+    },
+    "record_problem": "case_name_in_two_stages"
+   },
+   "code": "CASE_IN_TWO_STAGES"
+  },
+  {
+   "name": "case-in-two-stages-not-run",
+   "input": {
+    "screen_requires": [],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "screen": {
+       "passed": true,
+       "other_claims_passed": true
+      }
+     },
+     "held_out": {
+      "status": "not_run",
+      "planned_cases": 30
+     }
+    },
+    "record_problem": "case_name_in_two_stages"
+   },
+   "code": "CASE_IN_TWO_STAGES"
   },
   {
    "name": "groups-only-in-held-in",
@@ -17258,8 +19258,8 @@
      "held_in": {
       "status": "evaluated",
       "screen": {
-       "other_claims_passed": true,
-       "passed": true
+       "passed": true,
+       "other_claims_passed": true
       },
       "groups": [
        {
@@ -17284,7 +19284,8 @@
         "candidate": "pass",
         "cases": 30
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -17319,12 +19320,13 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": false
+       "passed": false,
+       "other_claims_passed": true
       }
      },
      "held_out": {
       "status": "evaluated",
+      "other_claims_passed": true,
       "groups": [
        {
         "count": 15,
@@ -17342,6 +19344,106 @@
     }
    },
    "code": "GROUP_REQUIRED"
+  },
+  {
+   "name": "groups-not-in-a-stage-not-run",
+   "input": {
+    "screen_requires": [],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": true,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "screen": {
+       "passed": true,
+       "other_claims_passed": true
+      },
+      "groups": [
+       {
+        "count": 15,
+        "planned_cases": 2,
+        "outcomes": [
+         {
+          "baseline": "pass",
+          "candidate": "pass",
+          "cases": 2
+         }
+        ]
+       }
+      ]
+     },
+     "held_out": {
+      "status": "not_run",
+      "planned_cases": 30
+     }
+    }
+   },
+   "code": "GROUP_REQUIRED"
+  },
+  {
+   "name": "outcomes-in-groups-of-a-stage-not-run",
+   "input": {
+    "screen_requires": [],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": true,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "screen": {
+       "passed": true,
+       "other_claims_passed": true
+      },
+      "groups": [
+       {
+        "count": 15,
+        "planned_cases": 2,
+        "outcomes": [
+         {
+          "baseline": "pass",
+          "candidate": "pass",
+          "cases": 2
+         }
+        ]
+       }
+      ]
+     },
+     "held_out": {
+      "status": "not_run",
+      "groups": [
+       {
+        "count": 15,
+        "planned_cases": 2,
+        "outcomes": [
+         {
+          "baseline": "pass",
+          "candidate": "pass",
+          "cases": 2
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "code": "OUTCOMES_WITHOUT_EVALUATION"
   },
   {
    "name": "outcomes-of-a-stage-not-run",
@@ -17377,6 +19479,7 @@
        }
       ],
       "screen": {
+       "passed": true,
        "other_claims_passed": true
       }
      },
@@ -17434,6 +19537,7 @@
        }
       ],
       "screen": {
+       "passed": true,
        "other_claims_passed": true
       }
      },
@@ -17503,7 +19607,8 @@
         "candidate": "pass",
         "cases": 20
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -17757,7 +19862,7 @@
      }
     ]
    },
-   "code": "DECIMAL_TEXT"
+   "code": "RECORD_FORM_INVALID"
   },
   {
    "name": "form-error_per_direction",
@@ -17971,8 +20076,8 @@
        }
       ],
       "screen": {
-       "other_claims_passed": false,
-       "passed": true
+       "passed": true,
+       "other_claims_passed": false
       }
      },
      "held_out": {
@@ -17984,7 +20089,8 @@
         "candidate": "pass",
         "cases": 30
        }
-      ]
+      ],
+      "other_claims_passed": true
      }
     }
    },
@@ -18025,12 +20131,13 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": false
+       "passed": false,
+       "other_claims_passed": true
       }
      },
      "held_out": {
-      "status": "not_run"
+      "status": "not_run",
+      "planned_cases": 30
      }
     }
    },
@@ -18069,12 +20176,13 @@
        }
       ],
       "screen": {
-       "other_claims_passed": true,
-       "passed": true
+       "passed": true,
+       "other_claims_passed": true
       }
      },
      "held_out": {
-      "status": "not_run"
+      "status": "not_run",
+      "planned_cases": 30
      }
     }
    },
@@ -18085,227 +20193,611 @@
  "conclusions": [
   {
    "question": "improvement",
+   "stages": {
+    "held_in": {
+     "status": "evaluated",
+     "screen": {
+      "other_claims_passed": true
+     }
+    },
+    "held_out": {
+     "status": "evaluated",
+     "other_claims_passed": true
+    }
+   },
    "result": "better",
-   "required_conditions_met": true,
    "eosa_check": "passed",
-   "conclusion": "needs_human_review"
+   "conclusion": "needs_human_review",
+   "conclusion_reason": null
   },
   {
    "question": "improvement",
+   "stages": {
+    "held_in": {
+     "status": "evaluated",
+     "screen": {
+      "other_claims_passed": true
+     }
+    },
+    "held_out": {
+     "status": "evaluated",
+     "other_claims_passed": true
+    }
+   },
    "result": "better",
-   "required_conditions_met": true,
    "eosa_check": "failed",
-   "conclusion": "refused"
+   "conclusion": "refused",
+   "conclusion_reason": "check_failed"
   },
   {
    "question": "improvement",
+   "stages": {
+    "held_in": {
+     "status": "evaluated",
+     "screen": {
+      "other_claims_passed": true
+     }
+    },
+    "held_out": {
+     "status": "evaluated",
+     "other_claims_passed": false
+    }
+   },
    "result": "better",
-   "required_conditions_met": false,
    "eosa_check": "passed",
-   "conclusion": "refused"
+   "conclusion": "refused",
+   "conclusion_reason": "required_condition_not_met"
   },
   {
    "question": "improvement",
+   "stages": {
+    "held_in": {
+     "status": "evaluated",
+     "screen": {
+      "other_claims_passed": true
+     }
+    },
+    "held_out": {
+     "status": "evaluated",
+     "other_claims_passed": false
+    }
+   },
    "result": "better",
-   "required_conditions_met": false,
    "eosa_check": "failed",
-   "conclusion": "refused"
+   "conclusion": "refused",
+   "conclusion_reason": "check_failed"
   },
   {
    "question": "improvement",
+   "stages": {
+    "held_in": {
+     "status": "evaluated",
+     "screen": {
+      "other_claims_passed": true
+     }
+    },
+    "held_out": {
+     "status": "evaluated",
+     "other_claims_passed": true
+    }
+   },
    "result": "worse",
-   "required_conditions_met": true,
    "eosa_check": "passed",
-   "conclusion": "refused"
+   "conclusion": "refused",
+   "conclusion_reason": "result_not_accepted"
   },
   {
    "question": "improvement",
+   "stages": {
+    "held_in": {
+     "status": "evaluated",
+     "screen": {
+      "other_claims_passed": true
+     }
+    },
+    "held_out": {
+     "status": "evaluated",
+     "other_claims_passed": true
+    }
+   },
    "result": "worse",
-   "required_conditions_met": true,
    "eosa_check": "failed",
-   "conclusion": "refused"
+   "conclusion": "refused",
+   "conclusion_reason": "check_failed"
   },
   {
    "question": "improvement",
+   "stages": {
+    "held_in": {
+     "status": "evaluated",
+     "screen": {
+      "other_claims_passed": true
+     }
+    },
+    "held_out": {
+     "status": "evaluated",
+     "other_claims_passed": false
+    }
+   },
    "result": "worse",
-   "required_conditions_met": false,
    "eosa_check": "passed",
-   "conclusion": "refused"
+   "conclusion": "refused",
+   "conclusion_reason": "result_not_accepted"
   },
   {
    "question": "improvement",
+   "stages": {
+    "held_in": {
+     "status": "evaluated",
+     "screen": {
+      "other_claims_passed": true
+     }
+    },
+    "held_out": {
+     "status": "evaluated",
+     "other_claims_passed": false
+    }
+   },
    "result": "worse",
-   "required_conditions_met": false,
    "eosa_check": "failed",
-   "conclusion": "refused"
+   "conclusion": "refused",
+   "conclusion_reason": "check_failed"
   },
   {
    "question": "improvement",
+   "stages": {
+    "held_in": {
+     "status": "evaluated",
+     "screen": {
+      "other_claims_passed": true
+     }
+    },
+    "held_out": {
+     "status": "evaluated",
+     "other_claims_passed": true
+    }
+   },
    "result": "unchanged",
-   "required_conditions_met": true,
    "eosa_check": "passed",
-   "conclusion": "refused"
+   "conclusion": "refused",
+   "conclusion_reason": "result_not_accepted"
   },
   {
    "question": "improvement",
+   "stages": {
+    "held_in": {
+     "status": "evaluated",
+     "screen": {
+      "other_claims_passed": true
+     }
+    },
+    "held_out": {
+     "status": "evaluated",
+     "other_claims_passed": true
+    }
+   },
    "result": "unchanged",
-   "required_conditions_met": true,
    "eosa_check": "failed",
-   "conclusion": "refused"
+   "conclusion": "refused",
+   "conclusion_reason": "check_failed"
   },
   {
    "question": "improvement",
+   "stages": {
+    "held_in": {
+     "status": "evaluated",
+     "screen": {
+      "other_claims_passed": true
+     }
+    },
+    "held_out": {
+     "status": "evaluated",
+     "other_claims_passed": false
+    }
+   },
    "result": "unchanged",
-   "required_conditions_met": false,
    "eosa_check": "passed",
-   "conclusion": "refused"
+   "conclusion": "refused",
+   "conclusion_reason": "result_not_accepted"
   },
   {
    "question": "improvement",
+   "stages": {
+    "held_in": {
+     "status": "evaluated",
+     "screen": {
+      "other_claims_passed": true
+     }
+    },
+    "held_out": {
+     "status": "evaluated",
+     "other_claims_passed": false
+    }
+   },
    "result": "unchanged",
-   "required_conditions_met": false,
    "eosa_check": "failed",
-   "conclusion": "refused"
+   "conclusion": "refused",
+   "conclusion_reason": "check_failed"
   },
   {
    "question": "improvement",
+   "stages": {
+    "held_in": {
+     "status": "evaluated",
+     "screen": {
+      "other_claims_passed": true
+     }
+    },
+    "held_out": {
+     "status": "evaluated",
+     "other_claims_passed": true
+    }
+   },
    "result": "not_available",
-   "required_conditions_met": true,
    "eosa_check": "passed",
-   "conclusion": "refused"
+   "conclusion": "refused",
+   "conclusion_reason": "result_not_accepted"
   },
   {
    "question": "improvement",
+   "stages": {
+    "held_in": {
+     "status": "evaluated",
+     "screen": {
+      "other_claims_passed": true
+     }
+    },
+    "held_out": {
+     "status": "evaluated",
+     "other_claims_passed": true
+    }
+   },
    "result": "not_available",
-   "required_conditions_met": true,
    "eosa_check": "failed",
-   "conclusion": "refused"
+   "conclusion": "refused",
+   "conclusion_reason": "check_failed"
   },
   {
    "question": "improvement",
+   "stages": {
+    "held_in": {
+     "status": "evaluated",
+     "screen": {
+      "other_claims_passed": true
+     }
+    },
+    "held_out": {
+     "status": "evaluated",
+     "other_claims_passed": false
+    }
+   },
    "result": "not_available",
-   "required_conditions_met": false,
    "eosa_check": "passed",
-   "conclusion": "refused"
+   "conclusion": "refused",
+   "conclusion_reason": "result_not_accepted"
   },
   {
    "question": "improvement",
+   "stages": {
+    "held_in": {
+     "status": "evaluated",
+     "screen": {
+      "other_claims_passed": true
+     }
+    },
+    "held_out": {
+     "status": "evaluated",
+     "other_claims_passed": false
+    }
+   },
    "result": "not_available",
-   "required_conditions_met": false,
    "eosa_check": "failed",
-   "conclusion": "refused"
+   "conclusion": "refused",
+   "conclusion_reason": "check_failed"
   },
   {
    "question": "non_regression",
+   "stages": {
+    "held_in": {
+     "status": "evaluated",
+     "screen": {
+      "other_claims_passed": true
+     }
+    },
+    "held_out": {
+     "status": "evaluated",
+     "other_claims_passed": true
+    }
+   },
    "result": "not_worse",
-   "required_conditions_met": true,
    "eosa_check": "passed",
-   "conclusion": "needs_human_review"
+   "conclusion": "needs_human_review",
+   "conclusion_reason": null
   },
   {
    "question": "non_regression",
+   "stages": {
+    "held_in": {
+     "status": "evaluated",
+     "screen": {
+      "other_claims_passed": true
+     }
+    },
+    "held_out": {
+     "status": "evaluated",
+     "other_claims_passed": true
+    }
+   },
    "result": "not_worse",
-   "required_conditions_met": true,
    "eosa_check": "failed",
-   "conclusion": "refused"
+   "conclusion": "refused",
+   "conclusion_reason": "check_failed"
   },
   {
    "question": "non_regression",
+   "stages": {
+    "held_in": {
+     "status": "evaluated",
+     "screen": {
+      "other_claims_passed": true
+     }
+    },
+    "held_out": {
+     "status": "evaluated",
+     "other_claims_passed": false
+    }
+   },
    "result": "not_worse",
-   "required_conditions_met": false,
    "eosa_check": "passed",
-   "conclusion": "refused"
+   "conclusion": "refused",
+   "conclusion_reason": "required_condition_not_met"
   },
   {
    "question": "non_regression",
+   "stages": {
+    "held_in": {
+     "status": "evaluated",
+     "screen": {
+      "other_claims_passed": true
+     }
+    },
+    "held_out": {
+     "status": "evaluated",
+     "other_claims_passed": false
+    }
+   },
    "result": "not_worse",
-   "required_conditions_met": false,
    "eosa_check": "failed",
-   "conclusion": "refused"
+   "conclusion": "refused",
+   "conclusion_reason": "check_failed"
   },
   {
    "question": "non_regression",
+   "stages": {
+    "held_in": {
+     "status": "evaluated",
+     "screen": {
+      "other_claims_passed": true
+     }
+    },
+    "held_out": {
+     "status": "evaluated",
+     "other_claims_passed": true
+    }
+   },
    "result": "worse",
-   "required_conditions_met": true,
    "eosa_check": "passed",
-   "conclusion": "refused"
+   "conclusion": "refused",
+   "conclusion_reason": "result_not_accepted"
   },
   {
    "question": "non_regression",
+   "stages": {
+    "held_in": {
+     "status": "evaluated",
+     "screen": {
+      "other_claims_passed": true
+     }
+    },
+    "held_out": {
+     "status": "evaluated",
+     "other_claims_passed": true
+    }
+   },
    "result": "worse",
-   "required_conditions_met": true,
    "eosa_check": "failed",
-   "conclusion": "refused"
+   "conclusion": "refused",
+   "conclusion_reason": "check_failed"
   },
   {
    "question": "non_regression",
+   "stages": {
+    "held_in": {
+     "status": "evaluated",
+     "screen": {
+      "other_claims_passed": true
+     }
+    },
+    "held_out": {
+     "status": "evaluated",
+     "other_claims_passed": false
+    }
+   },
    "result": "worse",
-   "required_conditions_met": false,
    "eosa_check": "passed",
-   "conclusion": "refused"
+   "conclusion": "refused",
+   "conclusion_reason": "result_not_accepted"
   },
   {
    "question": "non_regression",
+   "stages": {
+    "held_in": {
+     "status": "evaluated",
+     "screen": {
+      "other_claims_passed": true
+     }
+    },
+    "held_out": {
+     "status": "evaluated",
+     "other_claims_passed": false
+    }
+   },
    "result": "worse",
-   "required_conditions_met": false,
    "eosa_check": "failed",
-   "conclusion": "refused"
+   "conclusion": "refused",
+   "conclusion_reason": "check_failed"
   },
   {
    "question": "non_regression",
+   "stages": {
+    "held_in": {
+     "status": "evaluated",
+     "screen": {
+      "other_claims_passed": true
+     }
+    },
+    "held_out": {
+     "status": "evaluated",
+     "other_claims_passed": true
+    }
+   },
    "result": "inconclusive",
-   "required_conditions_met": true,
    "eosa_check": "passed",
-   "conclusion": "refused"
+   "conclusion": "refused",
+   "conclusion_reason": "result_not_accepted"
   },
   {
    "question": "non_regression",
+   "stages": {
+    "held_in": {
+     "status": "evaluated",
+     "screen": {
+      "other_claims_passed": true
+     }
+    },
+    "held_out": {
+     "status": "evaluated",
+     "other_claims_passed": true
+    }
+   },
    "result": "inconclusive",
-   "required_conditions_met": true,
    "eosa_check": "failed",
-   "conclusion": "refused"
+   "conclusion": "refused",
+   "conclusion_reason": "check_failed"
   },
   {
    "question": "non_regression",
+   "stages": {
+    "held_in": {
+     "status": "evaluated",
+     "screen": {
+      "other_claims_passed": true
+     }
+    },
+    "held_out": {
+     "status": "evaluated",
+     "other_claims_passed": false
+    }
+   },
    "result": "inconclusive",
-   "required_conditions_met": false,
    "eosa_check": "passed",
-   "conclusion": "refused"
+   "conclusion": "refused",
+   "conclusion_reason": "result_not_accepted"
   },
   {
    "question": "non_regression",
+   "stages": {
+    "held_in": {
+     "status": "evaluated",
+     "screen": {
+      "other_claims_passed": true
+     }
+    },
+    "held_out": {
+     "status": "evaluated",
+     "other_claims_passed": false
+    }
+   },
    "result": "inconclusive",
-   "required_conditions_met": false,
    "eosa_check": "failed",
-   "conclusion": "refused"
+   "conclusion": "refused",
+   "conclusion_reason": "check_failed"
   },
   {
    "question": "non_regression",
+   "stages": {
+    "held_in": {
+     "status": "evaluated",
+     "screen": {
+      "other_claims_passed": true
+     }
+    },
+    "held_out": {
+     "status": "evaluated",
+     "other_claims_passed": true
+    }
+   },
    "result": "not_available",
-   "required_conditions_met": true,
    "eosa_check": "passed",
-   "conclusion": "refused"
+   "conclusion": "refused",
+   "conclusion_reason": "result_not_accepted"
   },
   {
    "question": "non_regression",
+   "stages": {
+    "held_in": {
+     "status": "evaluated",
+     "screen": {
+      "other_claims_passed": true
+     }
+    },
+    "held_out": {
+     "status": "evaluated",
+     "other_claims_passed": true
+    }
+   },
    "result": "not_available",
-   "required_conditions_met": true,
    "eosa_check": "failed",
-   "conclusion": "refused"
+   "conclusion": "refused",
+   "conclusion_reason": "check_failed"
   },
   {
    "question": "non_regression",
+   "stages": {
+    "held_in": {
+     "status": "evaluated",
+     "screen": {
+      "other_claims_passed": true
+     }
+    },
+    "held_out": {
+     "status": "evaluated",
+     "other_claims_passed": false
+    }
+   },
    "result": "not_available",
-   "required_conditions_met": false,
    "eosa_check": "passed",
-   "conclusion": "refused"
+   "conclusion": "refused",
+   "conclusion_reason": "result_not_accepted"
   },
   {
    "question": "non_regression",
+   "stages": {
+    "held_in": {
+     "status": "evaluated",
+     "screen": {
+      "other_claims_passed": true
+     }
+    },
+    "held_out": {
+     "status": "evaluated",
+     "other_claims_passed": false
+    }
+   },
    "result": "not_available",
-   "required_conditions_met": false,
    "eosa_check": "failed",
-   "conclusion": "refused"
+   "conclusion": "refused",
+   "conclusion_reason": "check_failed"
   }
  ],
  "versions": [

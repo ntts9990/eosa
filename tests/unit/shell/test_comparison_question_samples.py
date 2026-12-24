@@ -78,7 +78,8 @@ def test_eosa_gives_the_same_state_with_the_rule_for_groups(
     reference: ModuleType, sample: dict[str, Any]
 ) -> None:
     given = sample["input"]
-    seen = reference.Evidence(given, given, {})
+    stage = sample["expected"]["stage"]
+    seen = reference.Evidence(given["stages"][stage] if stage else given, given, {})
     margin = given.get("harm_margin") or given.get("margin")
     decline = given.get("harm_margin") or given["improvement_threshold"]
     checks = ((False, f"-{margin}" if margin else decline), (True, decline))
@@ -266,7 +267,15 @@ def test_no_field_can_be_left_out_or_have_another_form(reference: ModuleType, na
     assert reference.refusal(given, known) is None
     allowed: set[str] = set()
     for change, _, record in _changed(given):
-        if reference.refusal(record, known) is not None:
+        code = reference.refusal(record, known)
+        permitted = ("left out", "is 'no'", "is []", "is {}")
+        if "stages" in given and change == "independence_declared is None":
+            assert code == "SCREEN_DOES_NOT_AGREE"
+        elif change == "stages has a new field":
+            assert code == "STAGES_REQUIRED"
+        elif not change.endswith(permitted) and code is not None:
+            assert code == "RECORD_FORM_INVALID", change  # The form comes before each value.
+        if code is not None:
             continue
         allowed.add(change)
         if change.endswith("outcomes is []"):  # Each planned case then has two blanks.
@@ -276,12 +285,96 @@ def test_no_field_can_be_left_out_or_have_another_form(reference: ModuleType, na
             assert reference.expected(record, known)["result"] == "not_available"
         elif "order" in change:
             assert "order_not_kept" in reference.expected(record, known)["notices"]
-    unknown = {"independence_declared is None"}
+    # In a record of goppi the mark of the screen then no longer agrees.
+    unknown: set[str] = set() if "stages" in given else {"independence_declared is None"}
     unknown |= set() if given["mixed_order_kept"] is None else {"mixed_order_kept is None"}
     unknown |= {"screen_requires is []"} if given.get("screen_requires") else set()
     names = {c for c in allowed if c.split(" ")[0].rsplit(".", 1)[-1] in ("baseline", "candidate")}
     assert allowed - names == unknown
     assert all(change.endswith("is 'no'") for change in names)
+
+
+type Place = tuple[str, ...]
+
+
+def _places(value: Any, where: Place = ()) -> Iterator[tuple[Place, Any]]:
+    """Give each field with its place. The places in a list are `0`, `1`, ..."""
+    named: dict[str, Any] = {}
+    if isinstance(value, dict):
+        named = cast(dict[str, Any], value)
+    elif isinstance(value, list):
+        named = {str(place): item for place, item in enumerate(cast(list[Any], value))}
+    for name, held in named.items():
+        yield (*where, name), held
+        yield from _places(held, (*where, name))
+
+
+def _edited(record: dict[str, Any], *edits: tuple[Place, Any]) -> dict[str, Any] | None:
+    """Copy the record with other values. The value `...` removes the field."""
+    copy = json.loads(json.dumps(record))
+    for place, new in edits:
+        outer = dict(_places(copy)).get(place[:-1]) if place[1:] else copy
+        if not isinstance(outer, dict):
+            return None
+        inner = cast(dict[str, Any], outer)
+        if new is ...:
+            inner.pop(place[-1], None)
+        else:
+            inner[place[-1]] = new
+    return copy
+
+
+def _single_cases(shown: dict[str, Any]) -> dict[str, Any]:
+    """Write the cases of a stage as groups with one case."""
+    rest = {k: v for k, v in shown.items() if k not in ("planned_cases", "outcomes")}
+    rows = shown.get("outcomes", [{"cases": shown["planned_cases"]}])
+    groups = [
+        {"count": row["cases"], "planned_cases": 1}
+        | ({"outcomes": [row | {"cases": 1}]} if "outcomes" in shown else {})
+        for row in rows
+    ]
+    return rest | {"groups": groups}
+
+
+def _corrections(record: dict[str, Any]) -> Iterator[dict[str, Any] | None]:
+    """Give the record with one correction. The kind of test and the source have two fields."""
+    pool: dict[Place, dict[str, Any]] = {}
+    for sample in SAMPLES:
+        for place, value in _places(sample["input"]):
+            pool.setdefault(place, {})[json.dumps(value)] = value
+    for place, _ in _places(record):
+        yield _edited(record, (place, ...))
+    meaning, stated = ("one_means",), ("one_means_of_the_input",)
+    yield _edited(record, (meaning, "pass"), (stated, "pass"))
+    sources: tuple[tuple[str, Any], ...] = (
+        ("external", ...),
+        ("eosa", ...),
+        ("goppi", []),
+        ("goppi", ["target_improvement"]),
+    )
+    for source, required in sources:
+        yield _edited(record, (("source",), source), (("screen_requires",), required))
+    for place, value in _places(record):
+        if place[:-1] == ("stages",) and "planned_cases" in value:
+            yield _edited(record, (place, _single_cases(value)))
+    for place, values in sorted(pool.items(), key=lambda item: len(item[1])):
+        for text in sorted(values, key=len)[:40]:
+            yield _edited(record, (place, values[text]))
+
+
+REFUSED = cast(list[dict[str, Any]], DOCUMENT["refused"])
+
+
+@pytest.mark.parametrize("sample", REFUSED, ids=[row["name"] for row in REFUSED])
+def test_each_refused_sample_has_one_error(reference: ModuleType, sample: dict[str, Any]) -> None:
+    """A second error could hide a wrong order. Only the samples of the order can have two."""
+    known = _tables()
+    given = sample["input"]
+    assert reference.refusal(given, known) == sample["code"]
+    assert sample["name"].startswith("first-code-") or any(
+        record is not None and reference.refusal(record, known) is None
+        for record in _corrections(given)
+    )
 
 
 def _value(draw: random.Random, outcome: str) -> str:
@@ -315,6 +408,11 @@ def test_the_contract_and_the_samples_name_the_same_codes(reference: ModuleType)
     assert all(name.rsplit(".v", 1)[0] in removed for name in short)
     notices = {name for row in SAMPLES for name in row["expected"]["notices"]}
     assert column(part("### Notices", "## Versions"), 0) == notices
+    reasons = {row["conclusion_reason"] for row in DOCUMENT["conclusions"]} - {None}
+    assert column(part("## Conclusion", "## Text below"), 3) == reasons
+    fields = part("### Form of a record", "### Form of a value")
+    named = set(re.findall(r"`([A-Z_]{6,})`", fields)) - {"INVALID_JSON_INPUT"}
+    assert named <= column(refusals, 0)
     harm = part("## Harm margin in eosa alone", "## Conclusion")
     codes = {code for _, code, _ in reference.HARM.values() if code}
     assert column(harm, 2) == codes
