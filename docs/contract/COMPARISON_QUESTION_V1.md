@@ -59,7 +59,8 @@ A reader checks the form first, and then the table of [refusals](#refused-before
 
 **`RECORD_FORM_INVALID` comes before each other code of the table.** It applies if one of these conditions applies, at any place of the document:
 
-1. **Name.** A field has a name that neither this text nor the format of the document has at this place. Examples: `harm_margins`, or `screen` inside `held_out`. The names of the stages are not such names, and nobody looks at the content of an additional stage.
+1. **Name.** A field has a name that neither this text nor the format of the document has at this place. Examples: `harm_margins`, or `screen` inside `held_out`. The names of the stages are not such names, and nobody looks at the content of an additional stage, also not for large numbers. The same applies to `same_batch` in a plan.
+   A field of this text at a wrong place, for example next to the groups or next to `stages`, is a question of condition 4.
 2. **Type.** A value does not have the type of the table below. The types are the types of JSON: text, number, true or false, list, and object. The text `"no"` and the number `1` are not true or false, and `true` is not a number.
    A number above `9007199254740991` or below `-9007199254740991` does not have the right type, at each place of a document, for example in `minimum_pairs` or in the number of a repeat. The languages of the two programs read larger numbers differently.
 3. **`null`.** A value is `null`, and the table below does not permit it. `null` is never the same as an absent field.
@@ -96,14 +97,15 @@ A reader checks the form first, and then the table of [refusals](#refused-before
 - A **policy record** is a record with `harm_margin` and without `question`.
 - **The place of the cases.** If there is `stages`, the planned cases, the groups and the outcomes are inside each stage, and at the place next to `stages` they are not permitted (`RECORD_FORM_INVALID`). If there is no `stages`, they are next to the other fields. If there is no `stages` and the `source` is `goppi`, condition 4 does not look at the cases, and the code is `STAGES_REQUIRED`. "The cases" are here the planned cases, the groups and the outcomes next to the other fields, and each field in them, also `run`. Conditions 1 to 3 still apply there.
   So a record of goppi without `stages` and with an outcome without `run` has the code `STAGES_REQUIRED`. The same record with an unknown name, a wrong type, or a `null` that is not permitted has the code `RECORD_FORM_INVALID`. The type column permits `null` for `run`, so a `null` there is a question of condition 4.
-- **With groups**, the planned cases and the outcomes are inside each group, and not next to the groups (`RECORD_FORM_INVALID`). The conditions for them then apply to each group.
+- **With groups**, the planned cases and the outcomes are inside each group, and not next to the groups (`RECORD_FORM_INVALID`). The conditions for them then apply to each group. This is condition 4, so for a record of goppi without `stages` the code is `STAGES_REQUIRED`.
 - `1.0` and `1` are the same number, so `minimum_pairs` can be `1.0`. `1.5` is a number too, so its type is right.
 - `null` means that the fact is not known. Then its condition is not met: the independence is not declared, and the order was not kept.
 - **Only the producer writes a value that the author left out.** It writes it before the lock. A reader never adds a value.
 - An outcome with a name that this text does not have is no refusal. [Outcomes](#outcomes) says what it is.
 - At the lock there are no facts of the run and no outcomes. So the lock checks only the fields of the plan, in the same way.
-- `screen_requires` is not a field of a plan, and there it is a wrong name. The lock [makes it](#claims-that-a-plan-requires) from the required claims of `held_in`. Each line that reads `screen_requires` reads this list at the lock.
-- A policy of eosa has only the fields of [the new policy of eosa](#the-new-policy-of-eosa), and that section says which of them can be `null`. The other fields of the table above are not in a policy, so the check of a policy does not ask for them. The error is one of them: eosa writes it into the record of its calculation.
+- `screen_requires` is not a field of a plan, and there it is a wrong name. The lock [makes it](#claims-that-a-plan-requires) from the required claims of `held_in`. Each line that reads `screen_requires` reads this list at the lock. Without `held_in` this list is empty, nobody looks at `maximum_case_drop_rate`, and the code is `STAGES_REQUIRED`.
+- **A field that this text does not name**, but that the format of the document has, keeps the rules and the codes of its own contract, also for its type, for `null` and for its absence. Only the rule for large numbers applies to it too. The refusals of this text come first.
+- A policy of eosa has only the fields of [the new policy of eosa](#the-new-policy-of-eosa). That section says which of them can be absent or `null`, and which blocks this text does not look into. The other fields of the table above are not in a policy, so the check of a policy does not ask for them. The error is one of them: eosa writes it into the record of its calculation.
 - A `question` or `minimum_pairs` next to `harm_margin` in a policy is not a wrong name. The table of refusals has its own line for each of them.
 - The field names inside the versions of goppi and eosa can be different. The rule is the same.
 
@@ -425,9 +427,9 @@ The value of `other_claims_passed` of `held_out` does not change the result, the
 
 The first lines below the conclusion are, in this order:
 
-1. For each evaluated stage in which something required did not pass, the name of the stage and these names. If there is no such stage, this line is not there.
+1. For each evaluated stage in which something required did not pass, the name of the stage and these names. If there is no such stage, this line is not there. A test with one stage never has it.
    - If `other_claims_passed` is false: the critical failure. If the record does not have its name, the text says that a critical failure occurred.
-   - Each claim of `screen_requires` that did not pass in [the screen](#the-screen-of-held_in). The programs calculate this, so they always know the name.
+   - Each claim of `screen_requires` that did not pass in [the screen](#the-screen-of-held_in). The programs calculate this, so they always know the name. If the independence is not declared, the calculation has no meaning, and the line does not name these claims. Then it names only a critical failure.
    - If `other_claims_passed` is true, the text does not say that critical failures were checked: see [What the programs cannot see](#what-the-programs-cannot-see).
 2. The number of time limits of each version, also if it is zero, and the number of the other stopped or failed slots for each reason, if there is one. Example: `Time limits: new version 2, old version 3. No usable answer: old version 1.`
 3. The number of blanks for each reason and arm, if there is one.
@@ -435,7 +437,7 @@ The first lines below the conclusion are, in this order:
    After that, what was required. For `improvement`: `minimum_pairs`. For `source` `goppi` also what `held_in` required: an improvement, if `screen_requires` has `target_improvement`, and the largest share of cases with a missing outcome, if it has `data_completeness`. If it does not have `data_completeness`, the text says that nothing about missing outcomes was required. Example: `Required for held_in: 20 complete pairs, an improvement, nothing about missing outcomes.` For `non_regression` and `harm_margin`: what `missing_outcomes` does with a missing outcome.
 5. The notices that apply.
 
-So a critical failure or a claim that did not pass, and then the number of the cases on which the old version stopped, are at the top, also in eosa alone.
+So a critical failure or a claim that did not pass, and then the number of the cases on which the old version stopped, are at the top. In a test that eosa reads alone, the number of these cases is the first line.
 Line 1 is for the two stages. Lines 2 and 3 are for the stage of the result. If there is a second evaluated stage, its lines 2 and 3 are below, with its name. If the stage of the result was not evaluated, only the evaluated stage is shown.
 
 ### Notices
@@ -510,14 +512,24 @@ Check the version before all other conditions. Use the first line that applies.
 
 ### The new policy of eosa
 
-`statistics_synthesis_policy.v4` has the fields of version 1, the field `violation_rate.blanks` of [the limit on violations](STATISTICS_BLANKS_V1.md), and the differences below.
-As in version 1, `compare_versions` and `violation_rate` are always there, and each of them can be `null`. If `compare_versions` is not `null`, `harm_margin` must be there. If it is absent, the code is `RECORD_FORM_INVALID`: without the margin, `missing_outcomes` would have no effect.
+`statistics_synthesis_policy.v4` has these fields at the top, and no other field:
 
-| Field | Difference |
-| --- | --- |
-| `one_means` | New, also if the policy has no `harm_margin`. |
-| `compare_versions.harm_margin` | Decimal text, with the range of [Inputs](#inputs). Before: a number from 0 to below 1. |
-| `compare_versions.missing_outcomes` | New. See [Inputs](#inputs). |
+| Field | Absent or `null` | Who checks the content | Difference from the earlier versions |
+| --- | --- | --- | --- |
+| `schema` | Never | The [versions](#versions) | |
+| `one_means` | Never. Absent: `OUTCOME_MEANING_REQUIRED`. | This text | New, also if the policy has no `harm_margin`. |
+| `compare_versions` | It can be `null`, but not absent. | This text | `harm_margin` is decimal text, with the range of [Inputs](#inputs). Before: a number from 0 to below 1. `missing_outcomes` is new. |
+| `violation_rate` | It can be `null`, but not absent. | [Blanks and the limit on violations](STATISTICS_BLANKS_V1.md) | None from version 3: `max_violations` and `blanks`. Version 1 does not have `blanks`. |
+| `multiverse` | It can be `null` or absent. | [Synthesis policy](STATISTICS_LEDGER_V1.md#synthesis-policy) | None |
+| `test_family` | It can be `null` or absent. | [Synthesis policy](STATISTICS_LEDGER_V1.md#synthesis-policy) | None |
+
+If `compare_versions` is not `null`, `harm_margin` must be there. If it is absent, the code is `RECORD_FORM_INVALID`: without the margin, `missing_outcomes` would have no effect.
+
+Eosa checks a policy in this order, after the version:
+
+1. The form of this text: the names of the fields at the top, `violation_rate` and `compare_versions` that are absent, `one_means`, and the content of `compare_versions`.
+2. The table of [refusals](#refused-before-the-calculation).
+3. The content of `violation_rate`, `multiverse` and `test_family`, by their own contracts and with their own codes. This text does not look into these three blocks, also not for `null` or large numbers. So a `violation_rate.blanks` that is `null` or `1` has the code `BLANKS_RULE_REQUIRED`.
 
 ```json
 {"schema": "statistics_synthesis_policy.v4", "one_means": "pass",
@@ -567,6 +579,8 @@ A release of goppi or eosa has all of these parts or none of them:
 - If an outcome of the baseline was falsely written as a time limit. In the place of a blank, it can change `unchanged` to `better`, and in eosa alone `reject` to `needs_human_review`. In the place of a pass, it can do the same.
 - If there was a critical failure that nobody recorded. Goppi today writes no critical failure into an evaluated stage. A run that goes above its budget closes the stage. So `other_claims_passed` true means that no critical failure was recorded. It does not mean that somebody looked for one.
 - If `other_claims_passed` of `held_in` and of `held_out` agrees with the run. Eosa cannot calculate it. It only reads it. Goppi can see it only for its own runs.
+- If `mixed_order_kept` of a goppi record is true. The record gives eosa no start times, so eosa cannot calculate it. It reads the value that goppi recorded. A false `true` can change `not_available` to `better`.
+- If a case is in the two stages, when one of them did not run. For such a stage, the record of goppi gives eosa only the number of the cases and not their names. This is no error of the form, and eosa cannot see `CASE_IN_TWO_STAGES` there. Goppi checks it before the lock.
 - If the two arms were exchanged.
 - If the time limit was chosen so that the old version stops.
 - If a case was removed from the plan and from the record together, before eosa reads them.
@@ -596,8 +610,8 @@ A release of goppi or eosa has all of these parts or none of them:
 - `planning`: planned units, margin and improvement threshold, with the notice at the lock.
 - `refused`: inputs that are refused before the calculation, with the code. Each input has only the error that its name says: one correction gives an accepted record. The names with `first-code` are the exception. They test the order, so they can have two errors. `record_problem`, `control_arm` (a third arm) and `grouped` (the plan has groups) describe the record or the plan. They are not field names of a contract. `one_means_of_the_input` is there if a policy and an input are read together.
 - `required_claims`: the question and the claims that a plan requires for the two stages, with the code at the lock, or `null` if the plan can require them.
-- `plans`: the question and the stages of a plan of goppi with their `required_claims`, with the code at the lock, or `null` if this part is accepted. It is not a full plan. The samples show the form of these fields and the names of the stages.
-- `policies`: full documents of `statistics_synthesis_policy.v4`, with the code when eosa reads the policy, or `null` if it is accepted. They show the column "Where" of the refusals.
+- `plans`: the question and the stages of a plan of goppi with their `required_claims`, with the code at the lock, or `null` if this part is accepted. Some also have `maximum_case_drop_rate`. It is not a full plan. The samples show the form of these fields and the names of the stages.
+- `policies`: full documents of `statistics_synthesis_policy.v4`, with the code when eosa reads the policy, or `null` if it is accepted. They show the column "Where" of the refusals. `null` says only that this text accepts the policy: the contract of another block can still refuse it.
 - `versions`: documents of other versions, with the code, or `null` if the document is read. `stated_for_the_gate` says if the lock or the command names the gate.
 - `conclusions`: the conclusion table. Each entry has the question, the result, the check of eosa, and the fields of the two stages that the conclusion reads. It is not a full record.
 - The samples of goppi in `samples` also have `conclusion` and `conclusion_reason`, for a check of eosa that is `passed`. The other `samples` do not have them.

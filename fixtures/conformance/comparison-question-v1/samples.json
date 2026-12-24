@@ -17659,6 +17659,45 @@
    "code": "STAGES_REQUIRED"
   },
   {
+   "name": "first-code-stages-before-cases-next-to-groups",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": true,
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ],
+    "screen_requires": [],
+    "groups": [
+     {
+      "count": 15,
+      "planned_cases": 2,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 2
+       }
+      ]
+     }
+    ]
+   },
+   "code": "STAGES_REQUIRED"
+  },
+  {
    "name": "first-code-null-in-an-outcome-before-stages",
    "input": {
     "one_means": "pass",
@@ -18955,6 +18994,58 @@
       "other_claims_passed": true
      },
      "same_batch": {}
+    }
+   },
+   "code": "STAGES_REQUIRED"
+  },
+  {
+   "name": "first-code-stages-before-the-content-of-an-additional-stage",
+   "input": {
+    "screen_requires": [
+     "target_improvement"
+    ],
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "control_arm": false,
+    "grouped": false,
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "minimum_pairs": 1,
+    "stages": {
+     "held_in": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "screen": {
+       "passed": false,
+       "other_claims_passed": true
+      }
+     },
+     "held_out": {
+      "status": "evaluated",
+      "planned_cases": 30,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 30
+       }
+      ],
+      "other_claims_passed": true
+     },
+     "held_back": {
+      "planned_cases": 9007199254740992
+     }
     }
    },
    "code": "STAGES_REQUIRED"
@@ -21559,6 +21650,46 @@
    "code": "RECORD_FORM_INVALID"
   },
   {
+   "name": "same-batch-with-a-large-number",
+   "input": {
+    "question": "improvement",
+    "stages": {
+     "same_batch": {
+      "cases": 9007199254740992
+     },
+     "held_in": {
+      "required_claims": [
+       "target_improvement"
+      ]
+     },
+     "held_out": {
+      "required_claims": []
+     }
+    }
+   },
+   "code": null
+  },
+  {
+   "name": "first-code-stages-before-the-content-of-an-additional-stage",
+   "input": {
+    "question": "improvement",
+    "stages": {
+     "held_in": {
+      "required_claims": [
+       "target_improvement"
+      ]
+     },
+     "held_out": {
+      "required_claims": []
+     },
+     "held_back": {
+      "cases": 9007199254740992
+     }
+    }
+   },
+   "code": "STAGES_REQUIRED"
+  },
+  {
    "name": "screen-requires-in-a-plan",
    "input": {
     "question": "improvement",
@@ -21575,6 +21706,72 @@
     "screen_requires": []
    },
    "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "case-drop-rate",
+   "input": {
+    "question": "improvement",
+    "stages": {
+     "held_in": {
+      "required_claims": [
+       "data_completeness"
+      ]
+     },
+     "held_out": {
+      "required_claims": []
+     }
+    },
+    "maximum_case_drop_rate": "0.1"
+   },
+   "code": null
+  },
+  {
+   "name": "case-drop-rate-absent",
+   "input": {
+    "question": "improvement",
+    "stages": {
+     "held_in": {
+      "required_claims": [
+       "data_completeness"
+      ]
+     },
+     "held_out": {
+      "required_claims": []
+     }
+    }
+   },
+   "code": "CASE_DROP_RATE_INVALID"
+  },
+  {
+   "name": "case-drop-rate-without-its-claim",
+   "input": {
+    "question": "improvement",
+    "stages": {
+     "held_in": {
+      "required_claims": [
+       "target_improvement"
+      ]
+     },
+     "held_out": {
+      "required_claims": []
+     }
+    },
+    "maximum_case_drop_rate": "0.1"
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "first-code-stages-before-case-drop-rate",
+   "input": {
+    "question": "improvement",
+    "stages": {
+     "held_out": {
+      "required_claims": []
+     }
+    },
+    "maximum_case_drop_rate": "0.1"
+   },
+   "code": "STAGES_REQUIRED"
   }
  ],
  "policies": [
@@ -21717,6 +21914,149 @@
     "source": "eosa"
    },
    "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "new-field-null",
+   "input": {
+    "schema": "statistics_synthesis_policy.v4",
+    "one_means": "pass",
+    "compare_versions": null,
+    "violation_rate": {
+     "max_violations": 1,
+     "blanks": "count_as_failures"
+    },
+    "source": null
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "violation-rate-absent",
+   "input": {
+    "schema": "statistics_synthesis_policy.v4",
+    "one_means": "pass",
+    "compare_versions": {
+     "harm_margin": "0.1",
+     "missing_outcomes": "count_against_candidate"
+    }
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "compare-versions-absent",
+   "input": {
+    "schema": "statistics_synthesis_policy.v4",
+    "one_means": "pass",
+    "violation_rate": {
+     "max_violations": 1,
+     "blanks": "count_as_failures"
+    }
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "compare-versions-is-text",
+   "input": {
+    "schema": "statistics_synthesis_policy.v4",
+    "one_means": "pass",
+    "compare_versions": "0.1",
+    "violation_rate": {
+     "max_violations": 1,
+     "blanks": "count_as_failures"
+    }
+   },
+   "code": "RECORD_FORM_INVALID"
+  },
+  {
+   "name": "multiverse",
+   "input": {
+    "schema": "statistics_synthesis_policy.v4",
+    "one_means": "pass",
+    "compare_versions": {
+     "harm_margin": "0.1",
+     "missing_outcomes": "count_against_candidate"
+    },
+    "violation_rate": {
+     "max_violations": 1,
+     "blanks": "count_as_failures"
+    },
+    "multiverse": {
+     "primary": "a",
+     "choices": [
+      "a",
+      "b"
+     ]
+    }
+   },
+   "code": null
+  },
+  {
+   "name": "multiverse-null",
+   "input": {
+    "schema": "statistics_synthesis_policy.v4",
+    "one_means": "pass",
+    "compare_versions": {
+     "harm_margin": "0.1",
+     "missing_outcomes": "count_against_candidate"
+    },
+    "violation_rate": {
+     "max_violations": 1,
+     "blanks": "count_as_failures"
+    },
+    "multiverse": null
+   },
+   "code": null
+  },
+  {
+   "name": "test-family",
+   "input": {
+    "schema": "statistics_synthesis_policy.v4",
+    "one_means": "pass",
+    "compare_versions": {
+     "harm_margin": "0.1",
+     "missing_outcomes": "count_against_candidate"
+    },
+    "violation_rate": {
+     "max_violations": 1,
+     "blanks": "count_as_failures"
+    },
+    "test_family": [
+     {
+      "choice": "primary",
+      "rule": "compare_versions.paired_common.v1"
+     }
+    ]
+   },
+   "code": null
+  },
+  {
+   "name": "test-family-null",
+   "input": {
+    "schema": "statistics_synthesis_policy.v4",
+    "one_means": "pass",
+    "compare_versions": {
+     "harm_margin": "0.1",
+     "missing_outcomes": "count_against_candidate"
+    },
+    "violation_rate": {
+     "max_violations": 1,
+     "blanks": "count_as_failures"
+    },
+    "test_family": null
+   },
+   "code": null
+  },
+  {
+   "name": "violation-rate-blanks-null",
+   "input": {
+    "schema": "statistics_synthesis_policy.v4",
+    "one_means": "pass",
+    "compare_versions": null,
+    "violation_rate": {
+     "max_violations": 1,
+     "blanks": null
+    }
+   },
+   "code": null
   },
   {
    "name": "missing-outcomes-unknown",

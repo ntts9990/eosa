@@ -449,11 +449,22 @@ def test_the_lock_knows_each_code_of_a_plan(reference: ModuleType) -> None:
     assert {"STAGES_REQUIRED", "RECORD_FORM_INVALID", None} < codes
 
 
+def test_the_new_policy_names_each_field_of_the_earlier_versions(reference: ModuleType) -> None:
+    text = CONTRACT.read_text().split("### The new policy of eosa\n")[1].split("\n## ")[0]
+    named = set(re.findall(r"^\| `(\w+)` \|", text, re.MULTILINE))
+    assert named == set(reference.POLICY_FORM)
+    for version in ("v1", "v3"):
+        path = ROOT / f"contracts/statistics_synthesis_policy.{version}.schema.json"
+        schema = json.loads(path.read_text())
+        assert set(schema["properties"]) <= named
+        assert set(schema["required"]) <= named - {"multiverse", "test_family"}
+
+
 def test_a_policy_has_only_the_codes_for_a_policy(reference: ModuleType) -> None:
     """The column "Where" says which lines eosa applies when it reads a policy."""
     rows = DOCUMENT["policies"]
     assert {row["code"] for row in rows} - {None} == reference._codes_of("policy")
-    only = [row for row in rows if row["input"]["compare_versions"] is None]
+    only = [row for row in rows if row["input"].get("compare_versions", ...) is None]
     accepted = {row["input"]["one_means"] for row in only if row["code"] is None}
     assert accepted == {"pass", "bad_event"}
 

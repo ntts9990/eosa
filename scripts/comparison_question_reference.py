@@ -456,7 +456,7 @@ def expected(given: dict[str, Any], tables: Tables) -> dict[str, Any]:
     }
 
 
-ANY_NAME = "*"  # An additional stage has its own code, so the form does not look at it.
+ANY_NAME = "*"  # As a name: each other name. As a form: nobody looks into the value.
 TEXT, NUMBER, FLAG, MARK = (str,), (int, float), (bool,), (bool, type(None))
 ROW = {"baseline": TEXT, "candidate": TEXT, "cases": NUMBER}
 SHOWN_ROW = ROW | {"without_run": [TEXT]}
@@ -483,6 +483,8 @@ FORM: dict[str, Any] = {
 
 def _fits(value: Any, form: Any) -> bool:
     """Check the names and the types of the fields."""
+    if form == ANY_NAME:
+        return True
     if type(value) in NUMBER and abs(value) > LARGEST_NUMBER:
         return False
     if type(form) is tuple:
@@ -491,9 +493,8 @@ def _fits(value: Any, form: Any) -> bool:
         return False
     if type(form) is list:
         return all(_fits(item, form[0]) for item in value)
-    if ANY_NAME in form:
-        value = {name: held for name, held in value.items() if name in form}
-    return all(name in form and _fits(held, form[name]) for name, held in value.items())
+    other = form.get(ANY_NAME, ())  # An unknown name has no permitted type.
+    return all(_fits(held, form.get(name, other)) for name, held in value.items())
 
 
 def refusal(given: dict[str, Any], tables: Tables) -> str | None:
@@ -514,7 +515,6 @@ def _codes_of(place: str) -> set[str]:
     }
 
 
-# compare_versions and violation_rate can be null: then the policy has no such criterion.
 COMPARE: dict[str, Any] = {
     **dict.fromkeys(("harm_margin", "missing_outcomes", "question"), TEXT),
     "minimum_pairs": NUMBER,
@@ -523,18 +523,18 @@ POLICY_FORM: dict[str, Any] = {
     "schema": TEXT,
     "one_means": TEXT,
     "compare_versions": COMPARE,
-    "violation_rate": {"max_violations": NUMBER, "blanks": TEXT},
+    # The contracts of these blocks check their content, with their own codes.
+    **dict.fromkeys(("violation_rate", "multiverse", "test_family"), ANY_NAME),
 }
 
 
 def policy_refusal(policy: dict[str, Any]) -> str | None:
     """Give the code when eosa reads a policy. Only the lines for a policy apply."""
-    blocks = ("compare_versions", "violation_rate")
-    known = {name: held for name, held in policy.items() if name not in blocks or held is not None}
-    compare = known.get("compare_versions")
+    compare = policy.get("compare_versions")
+    known: dict[str, Any] = policy if compare is not None else policy | {"compare_versions": {}}
     if (
         not _fits(known, POLICY_FORM)
-        or any(name not in policy for name in blocks)
+        or any(name not in policy for name in ("compare_versions", "violation_rate"))
         or compare is not None and "harm_margin" not in compare
     ):
         return "RECORD_FORM_INVALID"
@@ -1625,6 +1625,8 @@ def _wrong_forms(
     ):
         yield f"form-harm-margin-with-{name}", policy | change, ()
     yield "stages-with-same-batch", two | {"stages": two["stages"] | {"same_batch": {}}}, ()
+    more = two["stages"] | {"held_back": {"planned_cases": LARGEST_NUMBER + 1}}
+    yield "first-code-stages-before-the-content-of-an-additional-stage", two | {"stages": more}, ()
     yield "form-stages-is-a-list", two | {"stages": [held_in, held_out]}, ()
     yield "form-minimum-pairs-is-text", up | {"minimum_pairs": "5"}, ()
     yield "form-case-name-two-times", one | {"record_problem": FORM_PROBLEMS[1]}, ()
@@ -1667,6 +1669,8 @@ def _goppi_without_stages(
     absent = record | {"record_problem": "slot_without_a_run"}
     yield "first-code-stages-before-slot-without-a-run", absent, ()
     yield "first-code-stages-before-no-planned-cases", record, ("planned_cases",)
+    groups = {"groups": _group_rows(((15, 2, "pass>pass*2"),)), "grouped": True}
+    yield "first-code-stages-before-cases-next-to-groups", record | groups, ()
     changes: dict[str, dict[str, Any]] = {
         "null": {"candidate": None},
         "a-wrong-type": {"candidate": 1},
@@ -1870,6 +1874,7 @@ PLAN_STAGE = {"required_claims": [TEXT]}
 PLAN_FORM: dict[str, Any] = {
     "question": TEXT,
     "stages": {**dict.fromkeys(STAGES, PLAN_STAGE), ANY_NAME: ANY_NAME},
+    "maximum_case_drop_rate": TEXT,
 }
 
 
@@ -1881,9 +1886,14 @@ def plan_refusal(plan: dict[str, Any]) -> str | None:
     lists = {name: stages[name].get("required_claims") for name in STAGES if name in stages}
     if any(names is None or len(set(names)) < len(names) for names in lists.values()):
         return "RECORD_FORM_INVALID"
+    complete = "data_completeness" in (lists.get("held_in") or [])
+    stated = "maximum_case_drop_rate" in plan
+    if stated and not complete and "held_in" in stages:
+        return "RECORD_FORM_INVALID"
     if set(stages) - {"same_batch"} != set(STAGES):
         return "STAGES_REQUIRED"
-    return claim_refusal({"question": plan["question"]} | lists)
+    code = claim_refusal({"question": plan["question"]} | lists)
+    return code or ("CASE_DROP_RATE_INVALID" if complete and not stated else None)
 
 
 def _plans() -> Iterator[dict[str, Any]]:
@@ -1905,11 +1915,27 @@ def _plans() -> Iterator[dict[str, Any]]:
         "claim-two-times": {"held_in": twice, "held_out": empty},
         "claim-not-allowed": {"held_in": empty, "held_out": first},
         "first-code-form-before-stages": {"held_in": silent},
+        "same-batch-with-a-large-number": {
+            "same_batch": {"cases": LARGEST_NUMBER + 1},
+            "held_in": first,
+            "held_out": empty,
+        },
+        "first-code-stages-before-the-content-of-an-additional-stage": {
+            "held_in": first,
+            "held_out": empty,
+            "held_back": {"cases": LARGEST_NUMBER + 1},
+        },
     }
     plans: dict[str, dict[str, Any]] = {
         name: {"question": "improvement", "stages": held} for name, held in cases.items()
     }
     plans["screen-requires-in-a-plan"] = plans["two-stages"] | {"screen_requires": []}
+    rate = {"maximum_case_drop_rate": "0.1"}
+    complete = {"held_in": {"required_claims": ["data_completeness"]}, "held_out": empty}
+    plans["case-drop-rate"] = {"question": "improvement", "stages": complete} | rate
+    plans["case-drop-rate-absent"] = {"question": "improvement", "stages": complete}
+    plans["case-drop-rate-without-its-claim"] = plans["two-stages"] | rate
+    plans["first-code-stages-before-case-drop-rate"] = plans["no-held-in"] | rate
     for name, given in plans.items():
         yield {"name": name, "input": given, "code": plan_refusal(given)}
 
@@ -1948,7 +1974,8 @@ def _claims() -> Iterator[dict[str, Any]]:
 
 
 def _policies() -> Iterator[dict[str, Any]]:
-    limit = {"max_violations": 1, "blanks": "count_as_failures"}
+    limit: dict[str, Any] = {"max_violations": 1, "blanks": "count_as_failures"}
+    family = {"choice": "primary", "rule": "compare_versions.paired_common.v1"}
     compare: dict[str, Any] = {"harm_margin": "0.1", "missing_outcomes": "count_against_candidate"}
     only: dict[str, Any] = {"schema": "statistics_synthesis_policy.v4", "one_means": "pass"}
     only |= {"compare_versions": None, "violation_rate": limit}
@@ -1968,6 +1995,15 @@ def _policies() -> Iterator[dict[str, Any]]:
             only | {"compare_versions": {"missing_outcomes": "refuse"}},
         ),
         ("new-field", only | {"source": "eosa"}),
+        ("new-field-null", only | {"source": None}),
+        ("violation-rate-absent", {k: v for k, v in both.items() if k != "violation_rate"}),
+        ("compare-versions-absent", {k: v for k, v in only.items() if k != "compare_versions"}),
+        ("compare-versions-is-text", both | {"compare_versions": "0.1"}),
+        ("multiverse", both | {"multiverse": {"primary": "a", "choices": ["a", "b"]}}),
+        ("multiverse-null", both | {"multiverse": None}),
+        ("test-family", both | {"test_family": [family]}),
+        ("test-family-null", both | {"test_family": None}),
+        ("violation-rate-blanks-null", only | {"violation_rate": limit | {"blanks": None}}),
     ]
     changes: dict[str, dict[str, Any]] = {
         "missing-outcomes-unknown": {"missing_outcomes": "ignore"},
