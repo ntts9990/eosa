@@ -60,7 +60,7 @@ A reader checks the form first, and then the table of [refusals](#refused-before
 **`RECORD_FORM_INVALID` comes before each other code of the table.** It applies if one of these conditions applies, at any place of the document:
 
 1. **Name.** A field has a name that neither this text nor the format of the document has at this place. Examples: `harm_margins`, or `screen` inside `held_out`. The names of the stages are not such names, and nobody looks at the content of an additional stage, also not for large numbers. The same applies to `same_batch` in a plan.
-   A field of this text at a wrong place, for example next to the groups or next to `stages`, is a question of condition 4.
+   The planned cases, the groups and the outcomes next to the groups or next to `stages` are a question of condition 4. Each other field at a wrong place is a wrong name, for example `margin` inside `held_in`.
 2. **Type.** A value does not have the type of the table below. The types are the types of JSON: text, number, true or false, list, and object. The text `"no"` and the number `1` are not true or false, and `true` is not a number.
    A number above `9007199254740991` or below `-9007199254740991` does not have the right type, at each place of a document, for example in `minimum_pairs` or in the number of a repeat. The languages of the two programs read larger numbers differently.
 3. **`null`.** A value is `null`, and the table below does not permit it. `null` is never the same as an absent field.
@@ -90,13 +90,14 @@ A reader checks the form first, and then the table of [refusals](#refused-before
 | Groups | List | There in a plan without groups, or a list without a group | `GROUP_REQUIRED` |
 | `status` of a stage | Text | Absent, or not one of the three values | |
 | Outcomes | List | Absent in the one stage, or in a stage that is `evaluated` | `OUTCOMES_WITHOUT_EVALUATION`, `CASE_NOT_PLANNED`, `SLOT_RECORDED_TWICE` |
+| Arm and repeat of an outcome, if the document has these fields | Text, and number | The arm is not one of the two versions, or the repeat is below 0 or has a fraction | `SLOT_RECORDED_TWICE` |
 | `screen` of `held_in`, with `passed` and `other_claims_passed` | Object, with true or false | It, or one of its two fields, is absent in an `evaluated` stage, or it is there in another state | `SCREEN_DOES_NOT_AGREE` |
 | `other_claims_passed` of `held_out` | True or false | Absent in an `evaluated` stage, or there in another state | |
 | `run` of each slot | Text, or `null` | Absent, or a text without a character. For `source` `goppi` also `null`, if the outcome of the slot is not a blank. So for goppi `null` is permitted only for a slot with a blank or with no record. For the other sources it is always permitted. | `ONE_RUN_FOR_TWO_ARMS` |
 
 - A **policy record** is a record with `harm_margin` and without `question`.
-- **The place of the cases.** If there is `stages`, the planned cases, the groups and the outcomes are inside each stage, and at the place next to `stages` they are not permitted (`RECORD_FORM_INVALID`). If there is no `stages`, they are next to the other fields. If there is no `stages` and the `source` is `goppi`, condition 4 does not look at the cases, and the code is `STAGES_REQUIRED`. "The cases" are here the planned cases, the groups and the outcomes next to the other fields, and each field in them, also `run`. Conditions 1 to 3 still apply there.
-  So a record of goppi without `stages` and with an outcome without `run` has the code `STAGES_REQUIRED`. The same record with an unknown name, a wrong type, or a `null` that is not permitted has the code `RECORD_FORM_INVALID`. The type column permits `null` for `run`, so a `null` there is a question of condition 4.
+- **The place of the cases.** If there is `stages`, the planned cases, the groups and the outcomes are inside each stage, and at the place next to `stages` they are not permitted (`RECORD_FORM_INVALID`). If there is no `stages`, they are next to the other fields. If there is no `stages` and the `source` is `goppi`, condition 4 does not look at the cases, and the code is `STAGES_REQUIRED`. "The cases" are here the planned cases, the groups and the outcomes next to the other fields, and each field in them, also `run`, the arm and the repeat. Conditions 1 to 3 still apply there.
+  So a record of goppi without `stages` and with an outcome without `run`, with an unknown arm, or with the repeat `-1` has the code `STAGES_REQUIRED`. The same record with an unknown name, a wrong type, or a `null` that is not permitted has the code `RECORD_FORM_INVALID`. The type column permits `null` for `run`, so a `null` there is a question of condition 4.
 - **With groups**, the planned cases and the outcomes are inside each group, and not next to the groups (`RECORD_FORM_INVALID`). The conditions for them then apply to each group. This is condition 4, so for a record of goppi without `stages` the code is `STAGES_REQUIRED`.
 - `1.0` and `1` are the same number, so `minimum_pairs` can be `1.0`. `1.5` is a number too, so its type is right.
 - `null` means that the fact is not known. Then its condition is not met: the independence is not declared, and the order was not kept.
@@ -403,6 +404,24 @@ A policy of eosa has `harm_margin` and no question. It uses the `non_regression`
 - With 30 cases and `harm_margin` `0.1`, 8 worsened cases and no improved case give `reject`, and 7 do not. 7 worsened cases and one blank of the candidate on a case that the baseline passed also give `reject`.
 - Too few cases for a `harm_established` finding are not refused. The notice `harm_not_reachable` says it.
 
+### More than one choice
+
+A policy with a [`multiverse`](STATISTICS_LEDGER_V1.md#multiverse) has one ledger for each choice. The table above gives a finding, a code and a conclusion for each choice.
+Eosa joins the conclusions of the choices, not the names of the findings. This is the rule for the comparison of the two versions in version 4 of the policy:
+
+| Order | Condition | Finding | Codes | Conclusion |
+| ---: | --- | --- | --- | --- |
+| 1 | Each choice gives `reject`, and the findings are the same | That finding | All | `reject` |
+| 2 | Each choice gives `reject`, and each finding is `harm_established` or `harm_with_blanks` | `harm_with_blanks` | All | `reject` |
+| 3 | Each choice gives `reject` | `undetermined` | All | `reject` |
+| 4 | The findings and the conclusions of the choices are the same | That finding | All | `needs_human_review` |
+| 5 | All other conditions | `undetermined` | All without those of a `reject`, and then `MULTIVERSE_UNSTABLE` | `needs_human_review` |
+
+"All" is the codes of all choices, without repeats, in the order of the choices.
+
+- So a blank that one choice counts as a failure and another choice does not count never removes a `reject`. And the goal is never `reject` if one choice does not give it.
+- The limit on violations keeps its rule. It has only one finding that gives `reject`.
+
 ## Conclusion
 
 Goppi and eosa use this table when goppi has a sealed result. Use the first line that applies.
@@ -520,7 +539,7 @@ Check the version before all other conditions. Use the first line that applies.
 | `one_means` | Never. Absent: `OUTCOME_MEANING_REQUIRED`. | This text | New, also if the policy has no `harm_margin`. |
 | `compare_versions` | It can be `null`, but not absent. | This text | `harm_margin` is decimal text, with the range of [Inputs](#inputs). Before: a number from 0 to below 1. `missing_outcomes` is new. |
 | `violation_rate` | It can be `null`, but not absent. | [Blanks and the limit on violations](STATISTICS_BLANKS_V1.md) | None from version 3: `max_violations` and `blanks`. Version 1 does not have `blanks`. |
-| `multiverse` | It can be `null` or absent. | [Synthesis policy](STATISTICS_LEDGER_V1.md#synthesis-policy) | None |
+| `multiverse` | It can be `null` or absent. | [Synthesis policy](STATISTICS_LEDGER_V1.md#synthesis-policy) | The same fields. The comparison is joined in another way: see [More than one choice](#more-than-one-choice). |
 | `test_family` | It can be `null` or absent. | [Synthesis policy](STATISTICS_LEDGER_V1.md#synthesis-policy) | None |
 
 If `compare_versions` is not `null`, `harm_margin` must be there. If it is absent, the code is `RECORD_FORM_INVALID`: without the margin, `missing_outcomes` would have no effect.
@@ -580,7 +599,7 @@ A release of goppi or eosa has all of these parts or none of them:
 - If there was a critical failure that nobody recorded. Goppi today writes no critical failure into an evaluated stage. A run that goes above its budget closes the stage. So `other_claims_passed` true means that no critical failure was recorded. It does not mean that somebody looked for one.
 - If `other_claims_passed` of `held_in` and of `held_out` agrees with the run. Eosa cannot calculate it. It only reads it. Goppi can see it only for its own runs.
 - If `mixed_order_kept` of a goppi record is true. The record gives eosa no start times, so eosa cannot calculate it. It reads the value that goppi recorded. A false `true` can change `not_available` to `better`.
-- If a case is in the two stages, when one of them did not run. For such a stage, the record of goppi gives eosa only the number of the cases and not their names. This is no error of the form, and eosa cannot see `CASE_IN_TWO_STAGES` there. Goppi checks it before the lock.
+- If a case is in the two stages, when one of them is not evaluated. For such a stage, the record of goppi gives eosa only the number of the cases and not their names. This is no error of the form, and eosa cannot see `CASE_IN_TWO_STAGES` there. Goppi checks it before the lock.
 - If the two arms were exchanged.
 - If the time limit was chosen so that the old version stops.
 - If a case was removed from the plan and from the record together, before eosa reads them.
@@ -607,6 +626,7 @@ A release of goppi or eosa has all of these parts or none of them:
 - `samples`: results for a question. `input` has the locked values and the outcomes. `expected` has the result, the reason, the stage, the notices, the rule, the number of units, the counts of each reading, and the number of stopped or failed slots and of blanks for each arm and reason.
 - The `samples` with the `source` `external` and a question test the function only. No program gives a result for such a test yet.
 - `harm_samples`: results of `harm_margin` in eosa alone, with the finding, the code, and the conclusion.
+- `multiverse`: the findings, codes and conclusions of the choices, and the joined ones of [More than one choice](#more-than-one-choice).
 - `planning`: planned units, margin and improvement threshold, with the notice at the lock.
 - `refused`: inputs that are refused before the calculation, with the code. Each input has only the error that its name says: one correction gives an accepted record. The names with `first-code` are the exception. They test the order, so they can have two errors. `record_problem`, `control_arm` (a third arm) and `grouped` (the plan has groups) describe the record or the plan. They are not field names of a contract. `one_means_of_the_input` is there if a policy and an input are read together.
 - `required_claims`: the question and the claims that a plan requires for the two stages, with the code at the lock, or `null` if the plan can require them.

@@ -420,7 +420,7 @@ def test_the_contract_and_the_samples_name_the_same_codes(reference: ModuleType)
     assert named <= column(refusals, 0)
     harm = part("## Harm margin in eosa alone", "## Conclusion")
     codes = {code for _, code, _ in reference.HARM.values() if code}
-    assert column(harm, 2) == codes
+    assert column(harm.split("### More than one choice")[0], 2) == codes
     assert {row["expected"]["reason"] for row in HARMS} == set(reference.HARM)
     assert all(f"`{name}`" in text for name in reference.READINGS)
 

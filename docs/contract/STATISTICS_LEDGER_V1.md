@@ -453,6 +453,8 @@ eosa applies the goal rules to each choice. Then eosa combines the findings for 
 - The goal row has the `limit_counts` of the primary choice. The text then adds `These counts are of the primary choice.` Each choice row has its own counts.
 - A code of the goal row can come from one choice only. For `LIMIT_CANNOT_BE_EXCEEDED`, the text says `In at least one analysis choice`.
 
+The next version of the policy joins the comparison of the two versions in another way: see [More than one choice](COMPARISON_QUESTION_V1.md#more-than-one-choice). No command accepts it yet.
+
 Thus `reject` needs the same failed criterion in every choice: harm in every choice, or a count above the limit in every choice. If the conclusion changes with the choice, the conclusion is `needs_human_review` with `MULTIVERSE_UNSTABLE`.
 Two choices can give identical ledgers, for example when a choice changes no value in the data. eosa accepts this.
 
