@@ -6,6 +6,7 @@ import argparse
 from pathlib import Path
 from typing import cast
 
+from eosa.cli import statistics_input
 from eosa.cli.evidence import (
     EvidenceError,
     OutputSchemas,
@@ -94,6 +95,8 @@ from eosa.instrument.evidence.statistics_synthesis import (
     OUTCOME_SYNTHESIS_SCHEMA,
     POLICY_SCHEMA,
     RULE_BY_SCHEMA,
+    RULE_BY_STATED_SCHEMA,
+    STATED_LEDGER_SCHEMA,
     SYNTHESIS_SCHEMA,
     SYNTHESIS_SCHEMA_V2,
     StatisticsLedgerError,
@@ -165,10 +168,12 @@ def _results(paths: list[Path]) -> list[SuppliedResult]:
         location = f"/result/{index}"
         document, identity = decoded_object(path, location=location, maximum=RESULT_MAX_BYTES)
         schema = document.get("schema")
-        rule = RULE_BY_SCHEMA.get(schema) if type(schema) is str else None
-        if rule is None:
+        accepted = (
+            *RULE_BY_SCHEMA, *(RULE_BY_STATED_SCHEMA if statistics_input.READS_VERSION_2 else ())
+        )
+        if schema not in accepted:
             raise common_input_error(
-                "UNSUPPORTED_RESULT_SCHEMA", location, accepted_formats=tuple(RULE_BY_SCHEMA)
+                "UNSUPPORTED_RESULT_SCHEMA", location, accepted_formats=accepted
             )
         validate(
             packaged_validator(cast(str, schema)),
@@ -230,6 +235,7 @@ def checked_ledger(
     known_schemas = (
         DESIGN_LEDGER_SCHEMA, MC_LEDGER_SCHEMA, COST_LEDGER_SCHEMA, CHECKLIST_LEDGER_SCHEMA,
         *EXTENDED_LEDGER_SCHEMAS,
+        *([STATED_LEDGER_SCHEMA] if statistics_input.READS_VERSION_2 else []),
     )
     schema = cast(str, delivered_schema) if delivered_schema in known_schemas else LEDGER_SCHEMA
     validate(packaged_validator(schema), ledger, EvidenceError, "INVALID_INPUT", location)
@@ -397,7 +403,7 @@ def _output_schema(args: argparse.Namespace) -> OutputSchemas:
     if args.declaration is not None:
         return (
             LEDGER_SCHEMA, MC_LEDGER_SCHEMA, DESIGN_LEDGER_SCHEMA, COST_LEDGER_SCHEMA,
-            CHECKLIST_LEDGER_SCHEMA, *EXTENDED_LEDGER_SCHEMAS,
+            CHECKLIST_LEDGER_SCHEMA, *EXTENDED_LEDGER_SCHEMAS, STATED_LEDGER_SCHEMA,
         )
     if args.case_repeat is not None:
         return CASE_REPEAT_RESULT_SCHEMA

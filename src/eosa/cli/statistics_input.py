@@ -38,6 +38,8 @@ from eosa.instrument.evidence.statistics_selection import (
 from eosa.instrument.ingest.schema import packaged_validator
 
 DECLARATION_MAX_BYTES = 64 * 1024
+# True as soon as the commands read version 2 of the paired input and the documents from it.
+READS_VERSION_2 = False
 # The shared contract numbers the root object at depth zero. The decoder counts it at one.
 JSON_DECODER_MAX_DEPTH = 17
 
@@ -100,12 +102,10 @@ def with_form_detail(error: EvidenceError, schema: str, document: object) -> Evi
     return error
 
 
-def read_paired_input(
-    path: Path, *, versions: Sequence[str], maximum: int
-) -> tuple[CommonInput, str]:
+def read_paired_input(path: Path, *, maximum: int) -> tuple[CommonInput, str]:
     """Read the paired input. Version 2 has its own refusals, and they come before its schema."""
     document, identity = decoded_object(path, location="/input", maximum=maximum)
-    if document.get("schema") == PAIRED_INPUT_V2 and PAIRED_INPUT_V2 in versions:
+    if document.get("schema") == PAIRED_INPUT_V2 and READS_VERSION_2:
         try:
             data = parse_input_v2(document)
         except ComparisonRefusal as exc:

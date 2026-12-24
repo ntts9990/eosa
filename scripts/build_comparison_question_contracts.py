@@ -33,6 +33,11 @@ from eosa.instrument.evidence.statistics_blanks import (
     STATED_GROUPED_RESULT_SCHEMA,
     STATED_RESULT_SCHEMA,
 )
+from eosa.instrument.evidence.statistics_selection import RULES_V2
+from eosa.instrument.evidence.statistics_synthesis import (
+    RULE_BY_STATED_SCHEMA,
+    STATED_LEDGER_SCHEMA,
+)
 from scripts.build_common_statistics_report_contract import ROOT, contract, count, renamed
 
 type Document = dict[str, Any]
@@ -223,6 +228,23 @@ def build_error() -> Document:
     return error
 
 
+def build_ledger() -> Document:
+    ledger = renamed(contract("statistics_ledger.v8"), STATED_LEDGER_SCHEMA, (
+        "A statistics ledger with results from version 2 of the paired input. All these results "
+        "have the same `paired_input`. The counts of each result agree with the outcomes of the "
+        "comparison result, if the ledger has one. The declaration, the selection, and each "
+        "result meet their own contracts; eosa checks these separately. A ledger grants no "
+        "approval."
+    ))
+    stated = list(RULE_BY_STATED_SCHEMA)
+    versions = ledger["$defs"]["entry"]["properties"]["result_schema"]
+    # An entry without a result has the name in the decision table.
+    first = [rule.result_schema for rule in RULES_V2]
+    versions["enum"] = [*first, *stated]
+    ledger["properties"]["entries"]["contains"]["properties"]["result_schema"] = {"enum": stated}
+    return _with_input(ledger)
+
+
 def build_contracts() -> dict[str, Document]:
     paired, grouped = build_paired_result(), build_grouped_result()
     return {
@@ -236,6 +258,7 @@ def build_contracts() -> dict[str, Document]:
         JUDGE_RESULT: build_judge(),
         STATED_RESULT_SCHEMA: build_rare(grouped=False),
         STATED_GROUPED_RESULT_SCHEMA: build_rare(grouped=True),
+        STATED_LEDGER_SCHEMA: build_ledger(),
         REFUSAL_ERROR_SCHEMA: build_error(),
     }
 

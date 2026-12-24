@@ -459,7 +459,7 @@ def _count_reasons(planned: int, complete: int) -> list[str]:
     ]
 
 
-def _direction(net: int) -> str:
+def direction(net: int) -> str:
     return "positive" if net > 0 else "negative" if net < 0 else "zero"
 
 
@@ -581,14 +581,14 @@ def compute_common_paired(
     reasons = _all_reasons(data, policy, len(counted.differences))
     reason = reasons[0] if reasons else None
     effect: float | None = None
-    direction: str | None = None
+    way: str | None = None
     interval: dict[str, object] | None = None
     test: dict[str, object] | None = None
     if reason is None:
         effect, interval, test = _inference(counted.differences, policy)
         if include_mc_resolution and policy.sign_vectors is not None:
             test["smallest_reachable_p"] = monte_carlo_resolution(len(policy.sign_vectors))
-        direction = _direction(sum(counted.differences))
+        way = direction(sum(counted.differences))
     result: dict[str, object] = {
         "schema": MC_RESULT_SCHEMA
         if test is not None and "smallest_reachable_p" in test
@@ -601,7 +601,7 @@ def compute_common_paired(
         "primary_repeat_index": 0,
         **counted.report(),
         "effect": effect,
-        "direction": direction,
+        "direction": way,
         "interval": interval,
         "test": test,
         "human_review": "required",
@@ -696,7 +696,7 @@ def common_result_consistent(result: Mapping[str, object]) -> bool:
     return (
         reason is None
         and result["effect"] == (gained - lost) / planned
-        and result["direction"] == _direction(gained - lost)
+        and result["direction"] == direction(gained - lost)
         and _test_consistent(cast(Mapping[str, object], result["test"]), level, differences)
     )
 

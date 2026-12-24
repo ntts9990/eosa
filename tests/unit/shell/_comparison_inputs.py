@@ -3,13 +3,20 @@
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import json
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from eosa.cli import statistics_bounds, statistics_judge, statistics_paired, statistics_rare
+from eosa.cli import (
+    statistics_bounds,
+    statistics_judge,
+    statistics_ledger,
+    statistics_paired,
+    statistics_rare,
+)
 from eosa.instrument.evidence.paired_input import (
     ENDPOINT_REASONS_V2,
     INPUT_SCHEMA_V2,
@@ -23,6 +30,7 @@ COMMANDS: dict[str, Callable[[list[str]], int]] = {
     "bounds": statistics_bounds.main,
     "rare": statistics_rare.main,
     "judge": statistics_judge.main,
+    "ledger": statistics_ledger.main,
 }
 
 
@@ -78,8 +86,6 @@ def write(path: Path, document: Mapping[str, object]) -> Path:
 
 def groups_of(document: Document, source: Path, sizes: Sequence[int], **more: Any) -> Document:
     """Put the cases into groups in their order. The sizes are the sizes of the groups."""
-    import hashlib
-
     names = [case["case_id"] for case in document["cases"]]
     assert sum(sizes) == len(names)
     clusters: list[Document] = []
@@ -91,3 +97,96 @@ def groups_of(document: Document, source: Path, sizes: Sequence[int], **more: An
         "schema": "statistics_case_groups.v1", "input_identity": identity,
         "cluster_unit": "operator_declared", "clusters": clusters,
     } | more
+
+
+def declaration(
+    document: Document, *, groups: int | None = None, independent: bool = True,
+    counted: bool = False, goals: Sequence[str] = ("compare_versions", "violation_rate"),
+) -> Document:
+    """Declare the test before the run, or with the counted outcomes after it."""
+    arms = [(case["baseline"], case["candidate"]) for case in document["cases"]]
+    missing = [sum(slot["status"] != "observed" for slot in pair) for pair in arms]
+    counts: Document = {
+        "planned_cases": len(arms),
+        "complete_cases": sum(not number for number in missing) if counted else len(arms),
+        "unavailable_slots": sum(missing) if counted else 0,
+        "judges": 1, "dimensions": 1, "agent_configs": 2,
+    }
+    structure: Document = {
+        "arms": 2, "pairing": "paired_by_case", "unit_of_analysis": "case",
+        "planned_inventory": True,
+    }
+    if groups is None:
+        counts["runs"], structure["independent_units"] = 1, independent
+    else:
+        counts |= {"repeats": 1, "clusters": groups}
+        structure |= {
+            "dependence": "clustered", "cluster_unit": "operator_declared",
+            "strata_declared": False,
+        }
+    return {
+        "schema": f"statistics_selection_input.v{1 if groups is None else 2}",
+        "goals": list(goals), "measurement": {"kind": "binary", "levels": None},
+        "structure": structure, "counts": counts,
+    }
+
+
+def resampling_policy(
+    folder: Path, source: Path, groups: Path | None = None, *, independent: bool = True
+) -> Path:
+    named = [] if groups is None else ["--groups", groups]
+    flags = ["--sign-flip-invariance", *(["--independent-units"] if independent else [])]
+    if groups is not None:
+        flags = [
+            "--cluster-sign-flip-invariance", *(["--independent-clusters"] if independent else [])
+        ]
+    return write(folder / "policy.json", result(
+        "paired", "--input", source, "--make-policy", "--seed-hex", SEED, "--replicates", 64,
+        *flags, "--fixed-sample", "--pre-outcome-uniform-sampling", *named,
+    ))
+
+
+def make_results(
+    folder: Path, document: Document, sizes: Sequence[int] | None = None, *,
+    arm: str = "candidate", independent: bool = True,
+) -> dict[str, Path]:
+    """Run each method for one input, and return the path of each result."""
+    source = write(folder / "input.json", document)
+    groups = None if sizes is None else write(
+        folder / "groups.json", groups_of(document, source, sizes)
+    )
+    named = [] if groups is None else ["--groups", groups]
+    policy = resampling_policy(folder, source, groups, independent=independent)
+    rate: Document = {
+        "schema": f"rare_violation_policy.v{1 if groups is None else 2}", "arm": arm,
+        "violation_value": 0 if document["one_means"] == "pass" else 1, "confidence": 0.95,
+    } | (
+        {"independent_units": independent} if groups is None
+        else {"dependence": "clustered", "independent_clusters": independent, "stratum": None}
+    )
+    rare = write(folder / "rare-policy.json", rate)
+    results = {
+        "paired": result("paired", "--input", source, *named, "--policy", policy),
+        "bounds": result("bounds", "--input", source),
+        "rare": result("rare", "--input", source, *named, "--policy", rare),
+    }
+    return {name: write(folder / f"{name}.json", value) for name, value in results.items()}
+
+
+def ledger_arguments(declared: Path, results: Mapping[str, Path]) -> list[object]:
+    return [
+        "--declaration", declared,
+        *(item for path in results.values() for item in ("--result", path)),
+    ]
+
+
+def make_ledger(
+    folder: Path, document: Document, sizes: Sequence[int] | None = None, *,
+    leave_out: Sequence[str] = (), arm: str = "candidate", independent: bool = True, **more: Any,
+) -> Path:
+    results = make_results(folder, document, sizes, arm=arm, independent=independent)
+    declared = write(folder / "declaration.json", declaration(
+        document, groups=None if sizes is None else len(sizes), **more
+    ))
+    kept = {name: path for name, path in results.items() if name not in leave_out}
+    return write(folder / "ledger.json", result("ledger", *ledger_arguments(declared, kept)))

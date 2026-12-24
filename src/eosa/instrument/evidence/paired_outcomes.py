@@ -20,6 +20,7 @@ from eosa.instrument.evidence.common_paired import (
     CommonPolicy,
     InputFacts,
     compute_common_paired,
+    direction,
     paired_counts,
 )
 from eosa.instrument.evidence.paired_input import (
@@ -202,7 +203,15 @@ def outcomes_agree(report: Mapping[str, object]) -> bool:
     cases = tuple(case for unit in units for case in unit)
     data = CommonInput("", "", excluded, cases, read_facts(report))
     if report["schema"] == PAIRED_REPORT:
-        expected = paired_counts(data).report() if all(len(unit) == 1 for unit in units) else {}
+        if any(len(unit) != 1 for unit in units):
+            return False
+        counted = paired_counts(data)
+        net = sum(counted.differences)
+        shown = (net / counted.planned, direction(net))
+        expected = counted.report() | dict(zip(
+            ("effect", "direction"), shown if result["state"] == "measured" else (None, None),
+            strict=True,
+        ))
     else:
         expected = cluster_counts(units, excluded)
-    return bool(expected) and all(result[name] == value for name, value in expected.items())
+    return all(result[name] == value for name, value in expected.items())

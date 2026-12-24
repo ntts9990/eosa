@@ -28,12 +28,27 @@ from eosa.instrument.evidence.paired_decision import (
     PairedUnit,
     decide_paired_difference,
 )
+from eosa.instrument.evidence.paired_outcomes import (
+    BOUNDS_RESULT,
+    GROUPED_REPORT,
+    JUDGE_RESULT,
+    PAIRED_INPUT,
+    PAIRED_REPORT,
+    OutcomesError,
+)
+from eosa.instrument.evidence.stated_results import (
+    StatedResults,
+    check_stated_results,
+    shared_input,
+)
 from eosa.instrument.evidence.statistics_blanks import (
     BLANK_RULES,
     COUNT_AS_FAILURES,
     SPLIT_GROUPED_RESULT_SCHEMA,
     SPLIT_RESULT_SCHEMA,
     SPLIT_SCHEMAS,
+    STATED_GROUPED_RESULT_SCHEMA,
+    STATED_RESULT_SCHEMA,
     ArmSplit,
     is_split,
     read_split,
@@ -81,6 +96,8 @@ OUTCOME_COST_LEDGER_SCHEMA: Final = "statistics_ledger.v7"
 OUTCOME_LEDGER_SCHEMAS: Final = (OUTCOME_LEDGER_SCHEMA, OUTCOME_COST_LEDGER_SCHEMA)
 # Only a ledger with a violation result that counts failures and blanks separately has it.
 BLANKS_LEDGER_SCHEMA: Final = "statistics_ledger.v8"
+# Only a ledger from version 2 of the paired input has it.
+STATED_LEDGER_SCHEMA: Final = "statistics_ledger.v9"
 EXTENDED_LEDGER_SCHEMAS: Final = (*OUTCOME_LEDGER_SCHEMAS, BLANKS_LEDGER_SCHEMA)
 SYNTHESIS_SCHEMA: Final = "statistics_synthesis.v1"
 SYNTHESIS_SCHEMA_V2: Final = "statistics_synthesis.v2"
@@ -108,6 +125,17 @@ RULE_BY_SCHEMA: Final = {rule.result_schema: rule for rule in RULE_BY_ID.values(
     SPLIT_RESULT_SCHEMA: RULE_BY_ID[RARE_RULE],
     SPLIT_GROUPED_RESULT_SCHEMA: RULE_BY_ID[STRATUM_RATE_RULE],
 }
+# The results of version 2 of the paired input. The decision table names the first version of a
+# result, and its digest binds the present ledgers, so it does not have these names.
+RULE_BY_STATED_SCHEMA: Final = {
+    PAIRED_REPORT: RULE_BY_ID[PAIRED_RULE],
+    GROUPED_REPORT: RULE_BY_ID[CLUSTER_RULE],
+    BOUNDS_RESULT: RULE_BY_ID[BOUNDS_RULE],
+    STATED_RESULT_SCHEMA: RULE_BY_ID[RARE_RULE],
+    STATED_GROUPED_RESULT_SCHEMA: RULE_BY_ID[STRATUM_RATE_RULE],
+    JUDGE_RESULT: RULE_BY_ID[JUDGE_VALIDITY_RULE],
+}
+STATED_COMPARISONS: Final = frozenset({PAIRED_REPORT, GROUPED_REPORT})
 REASONS_SCHEMAS: Final = frozenset({REASONS_REPORT_SCHEMA, CLUSTER_REASONS_REPORT_SCHEMA})
 # The fixed order in which each paired method lists its reasons.
 PAIRED_REASONS: Final = (
@@ -559,7 +587,7 @@ def _reasons_hold(rule_id: str, result: Mapping[str, object]) -> bool:
         shown["no_between_cluster_resampling"] = counts["clusters"] == 1
         # Each reason of the interval blocks the test too. Only the last one is for the test.
         if (
-            result["test_reason"] != listed[0]
+            result["test_reason"] != next(iter(listed), None)
             or reasons != [reason for reason in listed if reason != order[-1]]
         ):
             return False
@@ -567,7 +595,8 @@ def _reasons_hold(rule_id: str, result: Mapping[str, object]) -> bool:
         shown["insufficient_cases"] = counts["planned_cases"] == 1
     return (
         listed == [reason for reason in order if reason in listed]
-        and result["reason"] == reasons[0]
+        and result["reason"] == next(iter(reasons), None)
+        and (result["state"] == "measured") == (not reasons)
         and all((reason in listed) == applies for reason, applies in shown.items())
     )
 
@@ -584,9 +613,18 @@ def _check_result_shape(rule: Rule, document: Mapping[str, object]) -> None:
         raise StatisticsLedgerError("CASE_REPEAT_SOURCES_MISMATCH")
     if is_split(document) and not split_counts_hold(document):
         raise StatisticsLedgerError("RESULT_BLANKS_MISMATCH", binding=True)
-    if document.get("schema") in REASONS_SCHEMAS:
+    if document.get("schema") in REASONS_SCHEMAS | STATED_COMPARISONS:
         if not _reasons_hold(rule.rule, _mapping(document["result"])):
             raise StatisticsLedgerError("RESULT_REASONS_MISMATCH", binding=True)
+    _check_resolution(document)
+
+
+def _check_resolution(document: Mapping[str, object]) -> None:
+    """Refuse a test that names another smallest p than its number of rows gives."""
+    if document.get("schema") == PAIRED_REPORT:
+        stated = _mapping(document["result"])["test"]
+        if stated is not None and not _resolution_holds(_mapping(stated)):
+            raise StatisticsLedgerError("MONTE_CARLO_RESOLUTION_MISMATCH")
     if document.get("schema") == MC_REPORT_SCHEMA:
         raw_test = _mapping(document["result"]).get("test")
         test: Mapping[str, object] = (
@@ -602,12 +640,60 @@ def _check_result_shape(rule: Rule, document: Mapping[str, object]) -> None:
             raise StatisticsLedgerError("MONTE_CARLO_RESOLUTION_MISMATCH")
 
 
+def _resolution_holds(test: Mapping[str, object]) -> bool:
+    """Tell if the smallest reachable p follows from the number of the rows."""
+    expected = None if test["mode"] == "exact" else monte_carlo_resolution(_int(test["total"]))
+    return test["smallest_reachable_p"] == expected
+
+
+def rule_of(schema: object) -> Rule | None:
+    """Return the rule of a result version, or null if the ledger does not have the version."""
+    if type(schema) is not str:
+        return None
+    return RULE_BY_SCHEMA.get(schema) or RULE_BY_STATED_SCHEMA.get(schema)
+
+
+def _entry_rules(selection: Mapping[str, object], recorded: Sequence[object]) -> list[Rule]:
+    """List the rules of the entries: each selected rule, and one rule that can also be there.
+
+    A comparison counts a stopped candidate as a failure. So a test in which each candidate
+    stopped has an answer, but the decision table refuses the method for its complete pairs. The
+    ledger keeps such a result if version 2 of the input gave it.
+    """
+    rules = _selected_rules(selection)
+    if PAIRED_REPORT in recorded and any(
+        row == {"rule": PAIRED_RULE, "codes": ["INSUFFICIENT_PAIRS"]}
+        for row in _refused_methods(selection)
+    ):
+        rules.append(RULE_BY_ID[PAIRED_RULE])
+    return rules
+
+
+def _stated_input(by_rule: Mapping[str, SuppliedResult]) -> Mapping[str, object] | None:
+    """Return what version 2 of the input says, after a check of the results against it."""
+    documents = {
+        rule_id: supplied.document for rule_id, supplied in by_rule.items()
+        if rule_id in PAIRED_INPUT_RULES
+    }
+    try:
+        stated = shared_input(list(documents.values()))
+        if stated is not None:
+            check_stated_results(StatedResults(
+                documents.get(PAIRED_RULE) or documents.get(CLUSTER_RULE),
+                documents.get(BOUNDS_RULE),
+                [documents[rule] for rule in (RARE_RULE, STRATUM_RATE_RULE) if rule in documents],
+            ))
+    except OutcomesError as exc:
+        raise StatisticsLedgerError(str(exc), binding=True) from exc
+    return stated
+
+
 def _results_by_rule(
     selected: Sequence[Rule], results: Sequence[SuppliedResult]
 ) -> dict[str, SuppliedResult]:
     by_rule: dict[str, SuppliedResult] = {}
     for supplied in results:
-        rule = RULE_BY_SCHEMA.get(supplied.schema)
+        rule = rule_of(supplied.schema)
         if rule is None:
             raise StatisticsLedgerError("UNSUPPORTED_RESULT_SCHEMA")
         if supplied.schema != supplied.document.get("schema"):
@@ -1035,6 +1121,32 @@ def _entry(rule: Rule, supplied: SuppliedResult | None) -> dict[str, object]:
     }
 
 
+def _ledger_schema(
+    declaration: Declaration, by_rule: Mapping[str, SuppliedResult], *, checklist: bool,
+    stated: bool, outcomes: Mapping[str, object] | None,
+) -> str:
+    """Name the ledger version that can have these results."""
+    ledger_schema = LEDGER_SCHEMA
+    if checklist:
+        ledger_schema = CHECKLIST_LEDGER_SCHEMA
+    elif declaration.clock_scope is not None:
+        ledger_schema = COST_LEDGER_SCHEMA
+    elif declaration.dependence is not None:
+        ledger_schema = DESIGN_LEDGER_SCHEMA
+    elif any(row.schema == MC_REPORT_SCHEMA for row in by_rule.values()):
+        ledger_schema = MC_LEDGER_SCHEMA
+    if stated:
+        ledger_schema = STATED_LEDGER_SCHEMA
+    elif _has_split_blanks(by_rule):
+        ledger_schema = BLANKS_LEDGER_SCHEMA
+    elif _has_outcome_content(outcomes, by_rule):
+        ledger_schema = (
+            OUTCOME_COST_LEDGER_SCHEMA if ledger_schema == COST_LEDGER_SCHEMA
+            else OUTCOME_LEDGER_SCHEMA
+        )
+    return ledger_schema
+
+
 def build_ledger(
     declaration_document: Mapping[str, object],
     declaration: Declaration,
@@ -1045,27 +1157,16 @@ def build_ledger(
 ) -> dict[str, object]:
     """Bind each supplied result to one selected rule and one shared input."""
     selection = select_methods(declaration, declaration_identity)
-    selected = _selected_rules(selection)
+    selected = _entry_rules(selection, [supplied.schema for supplied in results])
     by_rule = _results_by_rule(selected, results)
     identities, counted = _check_bindings(by_rule, declaration, checklist)
+    stated = _stated_input(by_rule)
     outcomes = _outcome_counts(declaration, counted, selection)
     entries = [_entry(rule, by_rule.get(rule.rule)) for rule in selected]
-    ledger_schema = LEDGER_SCHEMA
-    if checklist is not None:
-        ledger_schema = CHECKLIST_LEDGER_SCHEMA
-    elif declaration.clock_scope is not None:
-        ledger_schema = COST_LEDGER_SCHEMA
-    elif declaration.dependence is not None:
-        ledger_schema = DESIGN_LEDGER_SCHEMA
-    elif any(entry["result_schema"] == MC_REPORT_SCHEMA for entry in entries):
-        ledger_schema = MC_LEDGER_SCHEMA
-    if _has_split_blanks(by_rule):
-        ledger_schema = BLANKS_LEDGER_SCHEMA
-    elif _has_outcome_content(outcomes, by_rule):
-        ledger_schema = (
-            OUTCOME_COST_LEDGER_SCHEMA if ledger_schema == COST_LEDGER_SCHEMA
-            else OUTCOME_LEDGER_SCHEMA
-        )
+    ledger_schema = _ledger_schema(
+        declaration, by_rule, checklist=checklist is not None, stated=stated is not None,
+        outcomes=outcomes,
+    )
     ledger: dict[str, object] = {
         "schema": ledger_schema,
         "declaration": {"identity": declaration_identity, "document": dict(declaration_document)},
@@ -1082,6 +1183,8 @@ def build_ledger(
         ledger["checklist_binding"] = dict(checklist)
     if outcomes is not None:
         ledger[OUTCOME_COUNTS] = outcomes
+    if stated is not None:
+        ledger[PAIRED_INPUT] = dict(stated)
     return ledger
 
 
@@ -1102,7 +1205,7 @@ def ledger_profile(ledger: Mapping[str, object]) -> str:
     schema = cast(str, ledger["schema"])
     if schema == OUTCOME_COST_LEDGER_SCHEMA:
         return COST_LEDGER_SCHEMA
-    if schema not in (OUTCOME_LEDGER_SCHEMA, BLANKS_LEDGER_SCHEMA):
+    if schema not in (OUTCOME_LEDGER_SCHEMA, BLANKS_LEDGER_SCHEMA, STATED_LEDGER_SCHEMA):
         return schema
     if "checklist_binding" in ledger:
         return CHECKLIST_LEDGER_SCHEMA
@@ -1129,7 +1232,7 @@ def _checked_entry(
     schema = entry["result_schema"]
     if (
         type(schema) is not str
-        or RULE_BY_SCHEMA.get(schema) != rule
+        or rule_of(schema) != rule
         or result.get("schema") != schema
     ):
         raise StatisticsLedgerError("LEDGER_ENTRIES_MISMATCH", binding=True)
@@ -1151,8 +1254,10 @@ def check_ledger(ledger: Mapping[str, object], declaration: Declaration) -> None
         raise StatisticsLedgerError("DECISION_TABLE_MISMATCH", binding=True)
     if select_methods(declaration, cast(str, declared["identity"])) != selection:
         raise StatisticsLedgerError("LEDGER_SELECTION_MISMATCH", binding=True)
-    selected = _selected_rules(selection)
     entries = [_mapping(entry) for entry in _sequence(ledger["entries"])]
+    selected = _entry_rules(selection, [
+        entry["result_schema"] for entry in entries if entry["state"] == "recorded"
+    ])
     if [entry["rule"] for entry in entries] != [rule.rule for rule in selected]:
         raise StatisticsLedgerError("LEDGER_ENTRIES_MISMATCH", binding=True)
     supplied = {
@@ -1165,11 +1270,15 @@ def check_ledger(ledger: Mapping[str, object], declaration: Declaration) -> None
     )
     identities, counted = _check_bindings(supplied, declaration, checklist)
     outcomes = _outcome_counts(declaration, counted, selection)
-    split = _has_split_blanks(supplied)
+    stated, split = _stated_input(supplied), _has_split_blanks(supplied)
+    if ledger.get(PAIRED_INPUT) != stated or (
+        (ledger["schema"] == STATED_LEDGER_SCHEMA) != (stated is not None)
+    ):
+        raise StatisticsLedgerError("LEDGER_PAIRED_INPUT_MISMATCH", binding=True)
     if ledger.get(OUTCOME_COUNTS) != outcomes or (
         (ledger["schema"] == BLANKS_LEDGER_SCHEMA) != split
         or (ledger["schema"] in OUTCOME_LEDGER_SCHEMAS)
-        != (not split and _has_outcome_content(outcomes, supplied))
+        != (stated is None and not split and _has_outcome_content(outcomes, supplied))
     ):
         raise StatisticsLedgerError("LEDGER_OUTCOME_COUNTS_MISMATCH", binding=True)
     expected_identity = next(iter(identities)) if len(identities) == 1 else None

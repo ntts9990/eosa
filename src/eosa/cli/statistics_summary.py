@@ -59,6 +59,7 @@ from eosa.instrument.evidence.statistics_synthesis import (
     OUTCOME_COUNTS,
     PAIRED_RULE,
     RARE_RULE,
+    STATED_LEDGER_SCHEMA,
     has_criterion_without_goal,
     result_reasons,
 )
@@ -1020,7 +1021,7 @@ def render_ledger(report: dict[str, object]) -> str:
         )
     if report["schema"] in (
         LEDGER_SCHEMA, MC_LEDGER_SCHEMA, DESIGN_LEDGER_SCHEMA, COST_LEDGER_SCHEMA,
-        CHECKLIST_LEDGER_SCHEMA, *EXTENDED_LEDGER_SCHEMAS,
+        CHECKLIST_LEDGER_SCHEMA, *EXTENDED_LEDGER_SCHEMAS, STATED_LEDGER_SCHEMA,
     ):
         lines = [
             "Statistics ledger (recorded results are source claims)",

@@ -73,8 +73,6 @@ from eosa.instrument.ingest.local_capture import CaptureError
 from eosa.instrument.ingest.schema import packaged_validator
 
 INPUT_MAX_BYTES = 8_388_608
-# The versions of the paired input that the statistics commands read.
-INPUT_VERSIONS: Final = (INPUT_SCHEMA,)
 POLICY_MAX_BYTES = 33_554_432
 LIMITATIONS = [
     "source_authentication_not_independently_verified",
@@ -158,9 +156,7 @@ def read_common_input(args: argparse.Namespace) -> tuple[CommonInput, dict[str, 
     if input_path is not None:
         if stage is not None or split is not None or executable is not None:
             raise usage_error()
-        data, identity = read_paired_input(
-            input_path, versions=INPUT_VERSIONS, maximum=INPUT_MAX_BYTES
-        )
+        data, identity = read_paired_input(input_path, maximum=INPUT_MAX_BYTES)
         return data, {
             "kind": "operator_supplied",
             "identity": identity,
