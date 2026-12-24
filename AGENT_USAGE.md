@@ -41,6 +41,7 @@ the commands with the paths of the user. Put quotes around a path that has a spa
 | A DeepEval test run | JSON with `testCases` | `eosa audit-deepeval test_run.json --view summary --json` | [DeepEval scores and errors](#account-for-deepeval-scores-and-evaluator-errors) |
 | Two Langfuse files | One file with observations and one with scores | `eosa audit-langfuse --observations observations.json --scores scores.json --view summary --json` | [Langfuse scores](#account-for-langfuse-score-kinds-and-associations) |
 | A goppi paired export | A directory with `paired/` and `trajectory/` | `eosa audit-trajectory --exchange goppi-export --json > eosa-result.json` | [Goppi paired trajectory](#compare-a-goppi-paired-trajectory) |
+| A goppi external export | The same two directories, but `paired/manifest.json` has `"format_scope": "external_declared_paired_run"` | `eosa statistics-paired --external` with a policy. eosa 0.0.6 does not have it. | [External declared paired runs](#external-declared-paired-runs) |
 | A goppi baseline export | A directory with `manifest.json`, `scope.json` and `rows.jsonl` | `eosa audit-baseline --exchange agent-exchange --json` | [Goppi baseline](#audit-a-completed-goppi-baseline-as-common-evidence) |
 | A common result | JSON with `"schema": "evidence_result.v1"` or `v2` | `eosa inspect-result evidence-result.json --view actions --json` | [External common result](#inspect-an-external-common-result) |
 | A different file | | `eosa capabilities --json` | [Get the right producer artifact](#get-the-right-producer-artifact) |
@@ -1713,8 +1714,9 @@ review the event polarity and case independence for a real source.
 
 ### External declared paired runs
 
-Use the external profile with a complete paired v1 and trajectory v1 exchange
-and a Goppi executable that supports external `run verify-paired`:
+Use the external profile with a complete external paired v1 and trajectory v1 exchange
+and a Goppi executable that supports external `run verify-paired`. The released versions
+0.0.6 of eosa and Goppi do not support this exchange.
 
 ```sh
 eosa statistics-paired --external --exchange /physical/path/to/external-export \
@@ -1754,12 +1756,27 @@ distinguishes why the slot was unavailable. This profile uses the seven
 exchange files. Goppi's separate common-input export carries its own history
 and manifest.
 
+One attached arm with another value than the declared fixed condition is a mismatch,
+also if the other arm is not attached. Goppi uses the same rule. With the source policy
+`exclude`, the pair does not enter the statistic. With `record`, the mismatch is only
+counted. `unassessed_cases` counts the pairs without a mismatch in which an arm is not
+attached, or all pairs if no condition is declared.
+An attached arm always has a graded slot at repeat zero. If the attached mark and the slot
+history disagree, eosa refuses the exchange with
+`EXTERNAL_PAIRED_ATTACHMENT_HISTORY_MISMATCH`. Do not edit the exchange. Run
+`goppi external export-paired` again on the closed import, and use the new directory. If the
+new export is also refused, keep it and report it to Goppi. The exchange has no attached
+mark for the other repeats, so eosa checks only their slot history and their result.
+
 Fixed-condition mismatches and pairs with both outcomes
 wrong have separate counts. The `confirm` selection is the producer's split
 label. The report leaves confirmation unestablished and preregistration
 unverified, and requires human review. The reviewer and the verifier are not
 authenticated. Leave any unsupported statistical assumption unasserted to keep
-inference at `not_measured`. The summary then gives the reason and a next step.
+inference at `not_measured`. The summary then gives each reason and a next step for it.
+The summary shows the cases of each arm that have a usable grade. The bootstrap interval
+and the p-value use the significance level of the policy, and they decide no finding.
+The coverage of the interval is not established for small samples.
 
 `statistics-ledger --external-report FILE --json` records the report and its raw
 file identity in `eosa.statistics_paired_external_ledger.v1` as a source claim.

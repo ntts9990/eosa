@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import random
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from itertools import product
 from pathlib import Path
@@ -165,6 +165,7 @@ def _execution(
     }
 
 
+type Conditions = Sequence[tuple[str | None, str | None]]
 type ExchangeEdit = Callable[[Any, Any, Any], object]
 
 
@@ -174,6 +175,7 @@ class Change:
 
     edit: ExchangeEdit = lambda execution, rows, trajectory: None
     encode: Callable[[bytes], bytes] = lambda data: data
+    conditions: Conditions | None = None
 
 
 def _exchange(
@@ -183,7 +185,6 @@ def _exchange(
     *,
     origin: str = ORIGIN,
     outcomes: list[tuple[str, str]] | None = None,
-    conditions: list[tuple[str | None, str | None]] | None = None,
     change: Change | None = None,
 ) -> tuple[Path, dict[str, Any]]:
     exchange = root / "exchange"
@@ -243,7 +244,8 @@ def _exchange(
             cast(dict[str, object], rows[0]["verifier"]),
             cast(dict[str, object], rows[-1]["verifier"]),
         )
-    execution["condition_findings"] = _findings(cases, rows, conditions)
+    change = change or Change()
+    execution["condition_findings"] = _findings(cases, rows, change.conditions)
     if mutation == "exclude-condition":
         _exclude_mismatches(execution, rows)
     origin_counts = _origin_counts(rows)
@@ -261,7 +263,6 @@ def _exchange(
             observed=observed, missing=len(rows) - observed,
         )
     trajectory_edits: dict[str, object] = {}
-    change = change or Change()
     change.edit(execution, rows, trajectory_edits)
     # The verifier answers for the edited rows, so only the edited value is wrong.
     origin_counts = _origin_counts(rows)
@@ -417,7 +418,7 @@ def _missing(reason: str = "unknown") -> dict[str, object]:
 def _findings(
     cases: list[str],
     rows: list[dict[str, Any]],
-    conditions: list[tuple[str | None, str | None]] | None,
+    conditions: Conditions | None,
 ) -> list[dict[str, object]]:
     """Give the condition of each attached arm. Only the first case matches by default."""
     conditions = conditions or [
@@ -925,12 +926,9 @@ def _report(
     mutation: str = "",
     *,
     independent: bool = True,
-    conditions: list[tuple[str | None, str | None]] | None = None,
 ) -> dict[str, Any]:
     root.mkdir(exist_ok=True)
-    exchange, verification = _exchange(
-        root, len(outcomes), mutation, outcomes=outcomes, conditions=conditions
-    )
+    exchange, verification = _exchange(root, len(outcomes), mutation, outcomes=outcomes)
     _stub(monkeypatch, verification)
     assert main([*_argv(exchange, root, len(outcomes), independent), "--json"]) == 0
     return json.loads(capsys.readouterr().out)
@@ -1247,9 +1245,13 @@ def test_external_ledger_limits_the_verifier_reasons_by_the_exclusions(
     accepted: set[int],
 ) -> None:
     conditions = [("synthetic", "synthetic"), *[("other", "synthetic")] * (len(outcomes) - 1)]
-    report = _report(
-        tmp_path, monkeypatch, capsys, outcomes, "exclude-condition", conditions=conditions
+    exchange, verification = _exchange(
+        tmp_path, len(outcomes), "exclude-condition", outcomes=outcomes,
+        change=Change(conditions=conditions),
     )
+    _stub(monkeypatch, verification)
+    assert main([*_argv(exchange, tmp_path, len(outcomes), True), "--json"]) == 0
+    report = json.loads(capsys.readouterr().out)
     missing = report["result"]["counts"]["missing_slots"]
     codes: dict[int, int] = {}
     for count in range(missing + 1):
@@ -1337,23 +1339,22 @@ CONDITION_SHAPES = [
 
 
 @pytest.mark.parametrize("policy", ["record", "exclude"])
-@pytest.mark.parametrize(("outcomes", "conditions", "mismatch"), CONDITION_SHAPES)
+@pytest.mark.parametrize("shape", CONDITION_SHAPES)
 def test_one_attached_arm_can_break_the_fixed_condition(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     policy: str,
-    outcomes: tuple[str, str],
-    conditions: tuple[str | None, str | None],
-    mismatch: bool,
+    shape: tuple[tuple[str, str], tuple[str | None, str | None], bool],
 ) -> None:
     """Use the producer rule in each of the four arm shapes, and refuse the other answer."""
-    options: dict[str, Any] = {
-        "outcomes": [("1", "1"), outcomes],
-        "conditions": [("synthetic", "synthetic"), conditions],
-    }
+    outcomes, conditions, mismatch = shape
+    pairs = [("1", "1"), outcomes]
+    marks = [("synthetic", "synthetic"), conditions]
     mutation = "exclude-condition" if policy == "exclude" else ""
-    exchange, verification = _exchange(tmp_path, 2, mutation, **options)
+    exchange, verification = _exchange(
+        tmp_path, 2, mutation, outcomes=pairs, change=Change(conditions=marks)
+    )
     execution = json.loads((exchange / "paired/execution.json").read_bytes())
     assert execution["condition_findings"][1]["mismatch"] is mismatch
     _stub(monkeypatch, verification)
@@ -1374,10 +1375,13 @@ def test_one_attached_arm_can_break_the_fixed_condition(
     assert _record(tmp_path, capsys, report)[0] == 0
     # The verifier agrees with the edited exchange, so only eosa can refuse it.
     exchange, verification = _exchange(
-        tmp_path / "hidden", 2, mutation, **options,
-        change=Change(lambda execution, _rows, _trajectory: (
-            execution["condition_findings"][1].update(mismatch=not mismatch)
-        )),
+        tmp_path / "hidden", 2, mutation, outcomes=pairs,
+        change=Change(
+            lambda execution, _rows, _trajectory: (
+                execution["condition_findings"][1].update(mismatch=not mismatch)
+            ),
+            conditions=marks,
+        ),
     )
     _stub(monkeypatch, verification)
     assert main([*_argv(exchange, tmp_path, 2, True), "--json"]) == ERROR
@@ -1386,8 +1390,7 @@ def test_one_attached_arm_can_break_the_fixed_condition(
     assert json.loads(captured.err)["reason"] == "EXTERNAL_PAIRED_CONDITION_MISMATCH"
 
 
-@pytest.mark.parametrize("repeats", [1, 2])
-@pytest.mark.parametrize("arm", [0, 1])
+@pytest.mark.parametrize("slot", list(product((0, 1), (1, 2))))
 @pytest.mark.parametrize("expected", ["synthetic", None])
 @pytest.mark.parametrize("letter", list(SLOTS))
 def test_an_attached_mark_must_agree_with_the_history_of_repeat_zero(
@@ -1396,9 +1399,9 @@ def test_an_attached_mark_must_agree_with_the_history_of_repeat_zero(
     capsys: pytest.CaptureFixture[str],
     letter: str,
     expected: str | None,
-    arm: int,
-    repeats: int,
+    slot: tuple[int, int],
 ) -> None:
+    arm, repeats = slot
     # A later repeat has the opposite state. The marks say nothing about it.
     later = "1" if letter in "aln" else "n"
     pair = ["1" * repeats, "1" * repeats]
@@ -1415,11 +1418,11 @@ def test_an_attached_mark_must_agree_with_the_history_of_repeat_zero(
         finding["attached"][arm] = not finding["attached"][arm]
         finding["observed"][arm] = expected if finding["attached"][arm] else None
 
-    options: dict[str, Any] = {
-        "outcomes": [(pair[0], pair[1]), ("0" * repeats, "0" * repeats)],
-        "conditions": [("synthetic", "synthetic")] * 2,
-    }
-    exchange, verification = _exchange(tmp_path, 2, change=Change(condition), **options)
+    outcomes = [(pair[0], pair[1]), ("0" * repeats, "0" * repeats)]
+    marks = [("synthetic", "synthetic")] * 2
+    exchange, verification = _exchange(
+        tmp_path, 2, outcomes=outcomes, change=Change(condition, conditions=marks)
+    )
     _stub(monkeypatch, verification)
     argv = _argv(exchange, tmp_path, 2, True)
     assert main([*argv, "--json"]) == 0
@@ -1428,7 +1431,7 @@ def test_an_attached_mark_must_agree_with_the_history_of_repeat_zero(
     assert _record(tmp_path, capsys, report)[0] == 0
 
     exchange, verification = _exchange(
-        tmp_path / "turned", 2, change=Change(turn), **options
+        tmp_path / "turned", 2, outcomes=outcomes, change=Change(turn, conditions=marks)
     )
     _stub(monkeypatch, verification)
     assert main([*_argv(exchange, tmp_path, 2, True), "--json"]) == ERROR
@@ -1603,7 +1606,10 @@ WRONG_VALUES: list[tuple[str, ExchangeEdit]] = [
     ("CONDITION_MISMATCH", _finding_edit(mismatch=True)),
     ("CONDITION_MISMATCH", _finding_edit(attached=[1, True])),
     ("CONDITION_MISMATCH", _finding_edit(attached=[False, True])),
-    ("ATTACHMENT_HISTORY_MISMATCH", _finding_edit(attached=[False, True], observed=[None, "synthetic"])),
+    (
+        "ATTACHMENT_HISTORY_MISMATCH",
+        _finding_edit(attached=[False, True], observed=[None, "synthetic"]),
+    ),
     ("CONDITION_MISMATCH", _finding_edit(observed=[1, "synthetic"], mismatch=True)),
     ("SLOT_HISTORY_INVALID", lambda e, r, t: e["retry_policy"].update(max_infra_retries=True)),
     ("SLOT_HISTORY_INVALID", _raise_limit),

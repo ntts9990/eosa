@@ -297,14 +297,12 @@ def read_external_paired(
             stage=stage,
             split=split,
         )
-    except (DecodeError, CanonicalizationError):
-        raise TrajectoryInputError(
-            "INVALID_INPUT",
-            "EXTERNAL_PAIRED_JSON_INVALID",
-            "/exchange",
-        ) from None
-    except (ExternalPairedError, CommonPairedError) as exc:
-        reason = exc.code if isinstance(exc, CommonPairedError) else str(exc)
+    except (DecodeError, CanonicalizationError, ExternalPairedError, CommonPairedError) as exc:
+        reason = (
+            exc.code if isinstance(exc, CommonPairedError)
+            else str(exc) if isinstance(exc, ExternalPairedError)
+            else "EXTERNAL_PAIRED_JSON_INVALID"
+        )
         code = _REASON_CODES.get(reason, "INVALID_INPUT")
         raise TrajectoryInputError(code, reason, "/exchange") from None
     return (

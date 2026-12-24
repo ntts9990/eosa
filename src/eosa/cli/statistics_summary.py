@@ -252,6 +252,20 @@ def _external_next_step(reason: str) -> str:
     return f"Next step: {step}"
 
 
+def _external_notes(result: Mapping[str, object]) -> list[str]:
+    """Give a next step for each reason, or say what the measured numbers do not decide."""
+    if result["test"] is None:
+        return [
+            _external_next_step(reason)
+            for reason in cast(list[str], result.get("reasons", [result["reason"]]))
+        ]
+    level = 1 - cast(float, _object(result["interval"])["level"])
+    return [
+        f"Significance level of the supplied policy: {_percent(level)}. "
+        "The interval and the p-value decide no finding."
+    ]
+
+
 def reason_words(first: object, reasons: object) -> str:
     """Write every reason of a result, or the one reason that it names."""
     return ", ".join(cast(Sequence[str], reasons)) if reasons else str(first)
@@ -620,22 +634,17 @@ def render_paired(report: dict[str, object]) -> str:
     result = _object(report["result"])
     counts = _object(result["counts"])
     transitions = _object(result["transitions"])
+    external = report["schema"] == EXTERNAL_REPORT_SCHEMA
     lines = [
         f"Paired comparison: {result['state']}",
         f"Complete pairs: {counts['complete_cases']}/{counts['planned_cases']}. "
         + pair_cells(transitions, RESULT_CELLS, measured=result["state"] == "measured"),
         *filter(None, [unavailable_reasons(result["unavailable_by_reason"])]),
+        *([_render_external(report)] if external else []),
     ]
-    if report["schema"] == EXTERNAL_REPORT_SCHEMA:
-        lines.append(_render_external(report))
     if result["test"] is None:
         named = reason_words(result["reason"], result.get("reasons"))
         lines.append(f"{'Reasons' if 'reasons' in result else 'Reason'}: {named}")
-        if report["schema"] == EXTERNAL_REPORT_SCHEMA:
-            lines.extend(
-                _external_next_step(reason)
-                for reason in cast(list[str], result.get("reasons", [result["reason"]]))
-            )
     else:
         interval = _object(result["interval"])
         test = _object(result["test"])
@@ -645,12 +654,6 @@ def render_paired(report: dict[str, object]) -> str:
             f"{_range(interval['low'], interval['high'])}. {BOOTSTRAP_LIMIT} "
             f"Sign-flip p = {_number(test['p_value'])} ({test['mode']}, {test['total']} vectors)."
         )
-        if report["schema"] == EXTERNAL_REPORT_SCHEMA:
-            level = 1 - cast(float, interval["level"])
-            lines.append(
-                f"Significance level of the supplied policy: {_percent(level)}. "
-                "The interval and the p-value decide no finding."
-            )
         if test["mode"] == "supplied_monte_carlo":
             floor = monte_carlo_resolution(cast(int, test["total"]))
             lines.append(
@@ -661,7 +664,7 @@ def render_paired(report: dict[str, object]) -> str:
                 lines.append(
                     "The reported p is at this floor. Zero sampled vectors were as extreme."
                 )
-    return "\n".join([*lines, ADVISORY])
+    return "\n".join([*lines, *(_external_notes(result) if external else []), ADVISORY])
 
 
 def render_bounds(report: dict[str, object]) -> str:

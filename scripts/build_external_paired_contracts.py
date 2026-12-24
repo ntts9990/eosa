@@ -7,9 +7,9 @@ from pathlib import Path
 from typing import Any
 
 if __package__:
-    from ._schema_compose import embed_contracts, object_schema, reference
+    from ._schema_compose import embed_contracts, object_schema, reference, tagged
 else:
-    from _schema_compose import embed_contracts, object_schema, reference
+    from _schema_compose import embed_contracts, object_schema, reference, tagged
 
 from eosa.instrument.evidence.statistics_external_paired import (
     LEDGER_SCHEMA,
@@ -142,7 +142,7 @@ def build_report() -> dict[str, Any]:
             "confirmation": {"const": "not_established"},
             "preregistration": {"const": "unverified"},
             "limitations": {"const": list(LIMITATIONS)},
-            "result": {"oneOf": [reference(name) for name in versions.values()]},
+            "result": tagged([definitions.pop(name) for name in versions.values()], field="schema"),
         },
         definitions,
     )
