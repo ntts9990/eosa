@@ -699,6 +699,69 @@ def test_the_baseline_of_an_earlier_result_comes_from_the_paired_result(run: Run
     assert (baselines[0]["observed_failures"], baselines[0]["blanks"]) == (2, 1)
 
 
+def _below(run: Run, ledger: str, policy: str) -> str:
+    """Return the line directly below the conclusion. The two text views must agree."""
+    found: set[str] = set()
+    for view in (("--view", "summary"), ("--human",)):
+        assert main(["statistics-ledger", "--ledger", ledger, "--policy", policy, *view]) == 0
+        lines = run.bench.capsys.readouterr().out.splitlines()
+        at = next(i for i, line in enumerate(lines) if line.startswith("Synthesis: "))
+        found.add(lines[at + 1].strip())
+    (line,) = found
+    return line
+
+
+def _paired_ledger(run: Run, source: str, planned: int, rate: str) -> str:
+    bench = run.bench
+    paired = bench.run(
+        "paired.json", "statistics-paired", "--input", source,
+        "--policy", bench.write("policy.json", bench.paired_policy(source)),
+    )
+    declaration = bench.declaration([(1, 1)] * planned, "violation_rate")
+    goals = {"goals": ["compare_versions", "violation_rate"]}
+    bench.write("declaration.json", bench.load(declaration) | goals)
+    return bench.ledger(declaration, paired, rate)
+
+
+@pytest.mark.parametrize("rule", RULES)
+@pytest.mark.parametrize("value", (0, 1))
+@pytest.mark.parametrize("candidate", (
+    ["agent_timeout"] * 3 + [1] * 3,
+    ["agent_timeout", "infra", 0, 0, 1, "agent_answer"],
+    [0, 0, 1, 1, 1, 1],
+))
+def test_a_result_for_the_baseline_names_the_timeouts_of_the_candidate(
+    run: Run, candidate: list[Cell], value: int, rule: str
+) -> None:
+    """With the paired result, the line is the same as after `--split-blanks`."""
+    source = run.source(candidate, [1, 0, 1, 0, 1, 1])
+    policy, lines = run.policy(2, rule), list[str]()
+    for options in ((), ("--split-blanks",)):
+        rate = run.rare(source, *options, arm="baseline", violation_value=value)
+        lines.append(_below(run, _paired_ledger(run, source, 6, rate), policy))
+    assert lines[0] == lines[1]
+    timeouts = candidate.count("agent_timeout")
+    assert (f"agent_timeout {timeouts}" in lines[0]) == (timeouts > 0)
+    assert "blanks" in lines[0]
+
+
+@pytest.mark.parametrize("arm,other", (("baseline", "candidate"), ("candidate", "baseline")))
+def test_the_line_says_that_the_other_arm_is_not_known(run: Run, arm: str, other: str) -> None:
+    arms: dict[str, list[Cell]] = {arm: [1] * 6, other: ["agent_timeout"] * 3 + [1] * 3}
+    source = run.source(arms["candidate"], arms["baseline"])
+    ledger = run.ledger(6, run.rare(source, arm=arm))
+    line = _below(run, ledger, run.policy(2, RULES[1]))
+    assert f"does not show if the {other} had timeouts or other unavailable outcomes" in line
+    assert line.endswith("To see them, run statistics-rare again with --split-blanks.")
+    assert "agent_timeout" not in line
+    old = run.policy(2, None, schema="statistics_synthesis_policy.v1")
+    assert not any("--split-blanks" in text for text in run.texts(ledger, old).values())
+    split = run.ledger(6, run.rare(source, "--split-blanks", arm=arm))
+    line = _below(run, split, run.policy(2, RULES[1]))
+    assert "agent_timeout 3" in line
+    assert "--split-blanks" not in line
+
+
 def test_an_unknown_reason_is_never_left_out_of_the_count() -> None:
     with pytest.raises(ValueError, match="outside the input format"):
         split_arm(0, {("missing", "new_reason"): 1}, 0)
