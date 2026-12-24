@@ -88,7 +88,7 @@ eosa refuses the results in these conditions:
 
 | Reason | Error code | Condition |
 | --- | --- | --- |
-| `UNSUPPORTED_RESULT_SCHEMA` | `INVALID_INPUT` | The result is not one of the registered result contracts. |
+| `UNSUPPORTED_RESULT_SCHEMA` | `INVALID_INPUT` | The result is not one of the registered result contracts. `schema_failure.expected` names the contracts that the ledger accepts. |
 | `CASE_REPEAT_SOURCES_MISMATCH` | `INVALID_INPUT` | A case-by-repeat result does not have one row for each source in the order of its design. The command refuses this result when it checks the result contract. The pure ledger function refuses it with this reason. |
 | `METHOD_NOT_SELECTED` | `INPUT_BINDING_MISMATCH` | The selection refused the method of the result, or did not consider it. |
 | `DUPLICATE_METHOD_RESULT` | `INPUT_BINDING_MISMATCH` | Two results are for the same method. |

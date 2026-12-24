@@ -38,7 +38,12 @@ LIMITATIONS = [
 
 def unsupported_result_schema_error() -> EvidenceError:
     """The existing CLI refusal for an unselected result input contract."""
-    return EvidenceError("INVALID_INPUT", "UNSUPPORTED_RESULT_SCHEMA", "/result/schema")
+    return EvidenceError(
+        "INVALID_INPUT",
+        "UNSUPPORTED_RESULT_SCHEMA",
+        "/result/schema",
+        accepted_formats=INPUT_SCHEMAS,
+    )
 
 
 def inspection_vocabulary(schema: object) -> tuple[tuple[str, ...], tuple[str, ...]]:

@@ -14,7 +14,10 @@ from _baseline_exchange import (
 )
 from jsonschema import Draft202012Validator
 
+from eosa.cli.evidence import EvidenceError
+from eosa.cli.inspect_result import INPUT_SCHEMAS
 from eosa.cli.main import main
+from eosa.instrument.evidence.statistics_synthesis import RULE_BY_SCHEMA
 
 ROOT = Path(__file__).resolve().parents[3]
 SECRET = "PRIVATE_INPUT_VALUE"
@@ -217,6 +220,69 @@ def test_common_result_field_and_expected_schema(
         "/result/schema",
         {"path": "", "keyword": "enum", "expected": ["evidence_result.v1", "evidence_result.v2"]},
     )
+
+
+@pytest.mark.parametrize(
+    "command,location,accepted",
+    [
+        (("inspect-result",), "/result/schema", list(INPUT_SCHEMAS)),
+        (
+            (
+                "statistics-ledger",
+                "--declaration",
+                str(ROOT / "fixtures/examples/statistics/selection-input.json"),
+                "--result",
+            ),
+            "/result/0",
+            list(RULE_BY_SCHEMA),
+        ),
+    ],
+    ids=["inspect-result", "statistics-ledger"],
+)
+def test_unsupported_result_hint_names_only_formats_the_command_accepts(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    command: tuple[str, ...],
+    location: str,
+    accepted: list[str],
+) -> None:
+    path = _write(tmp_path / "result.json", {"schema": SECRET})
+    error = _invoke(capsys, *command, str(path))
+    assert (error["code"], error["reason"], error["location"], error["exit_code"]) == (
+        "INVALID_INPUT",
+        "UNSUPPORTED_RESULT_SCHEMA",
+        location,
+        ERROR_EXIT,
+    )
+    detail = cast(dict[str, Any], error["schema_failure"])
+    assert (detail["path"], detail["keyword"]) == ("", "enum")
+    named = cast(list[str], detail["expected"])
+    assert named
+    # A named format passes the format check and reaches its own contract.
+    answers = {
+        name: _invoke(capsys, *command, str(_write(path, {"schema": name})))["reason"]
+        for name in named
+    }
+    assert answers == dict.fromkeys(named, "SCHEMA_VALIDATION_FAILED")
+    assert named == accepted
+
+
+def test_record_error_leaves_out_the_accepted_formats() -> None:
+    error = EvidenceError(
+        "INVALID_INPUT",
+        "UNSUPPORTED_RESULT_SCHEMA",
+        "/result/0",
+        accepted_formats=tuple(RULE_BY_SCHEMA),
+    )
+    assert "schema_failure" in error.payload
+    assert _valid("evidence_error.v2", error.payload)
+    stored = error.record_payload
+    assert (stored["schema"], stored["reason"]) == (
+        "evidence_error.v1",
+        "UNSUPPORTED_RESULT_SCHEMA",
+    )
+    assert "schema_failure" not in stored
+    assert _valid("evidence_error.v1", stored)
 
 
 def test_inspect_ai_field_and_expected_version(
