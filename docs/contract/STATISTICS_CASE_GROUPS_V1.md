@@ -41,8 +41,18 @@ reports the plus-one calculation's resolution floor. Depending on the observed
 cluster sums, the floor can be unreachable.
 The result's nominal interval level describes the percentile computation.
 Assumption declarations and document timing are unverified.
+This result never gives a finding for `compare_versions` in a synthesis. It records
+the total change of all clusters, and a decision needs the change of each cluster.
+With a registered margin, the goal is `undetermined` with
+`GROUP_OUTCOMES_NOT_RECORDED`.
 
-## Synthetic calibration
+## Synthetic simulation of the resampling idea
+
+This simulation does not calibrate the shipped estimator. The script does not
+call eosa code. It simulates the success rate of one arm, not a paired
+difference, and its case re-sampling column is a parametric binomial draw. The
+table supports one conclusion: percentile intervals can under-cover with few or
+unequal groups.
 
 Run `python docs/research/statistics-method-demos/grouped_simulation.py` with
 Python 3.12. Each design has 900 generated cohorts and 1,200 resamples per

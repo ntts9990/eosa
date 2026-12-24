@@ -29,13 +29,8 @@ VERIFIER_ORIGINS: Final = {
     "operator_json_stdio_v1": ORIGINS[1],
 }
 _EXACT_MATCH_DIGEST = digest_bytes(b"goppi:exact-match:v1")
-TERMINAL_STATES = (
-    "not_started",
-    "abandoned",
-    "abandoned_retry_limit",
-    "graded_observed",
-    "graded_missing",
-)
+GRADED_STATES = ("graded_observed", "graded_missing")
+TERMINAL_STATES = ("not_started", "abandoned", "abandoned_retry_limit", *GRADED_STATES)
 MAX_INFRA_RETRIES = 3
 STAGE_SPLIT: Final = {"same_batch": "explore", "held_out": "confirm"}
 EXECUTION_CLAIMS: Final = {
@@ -206,15 +201,25 @@ class _Plan:
     max_infra_retries: int
     verifier_digests: tuple[str, ...]
     mismatch_policy: str
+    attached: tuple[tuple[object, ...], ...]
     findings: tuple[bool | None, ...]
 
 
-def _finding(value: object, case_id: str, expected: str | None) -> bool | None:
+def _finding(
+    value: object, case_id: str, expected: str | None
+) -> tuple[tuple[object, ...], bool | None]:
+    """Return the attached arms and the mismatch, or None if an arm stays unchecked.
+
+    One attached arm with another value is a mismatch, also without the other arm. This is
+    the producer rule, and the producer writes only `true` or `false`.
+    """
     finding = _object(value, "case_id mismatch expected attached observed")
     attached = _array(finding["attached"], 2)
     observed = _array(finding["observed"], 2)
-    assessed = expected is not None and attached == [True, True]
-    mismatch = assessed and any(item != expected for item in observed)
+    mismatch = expected is not None and any(
+        present is True and item != expected
+        for present, item in zip(attached, observed, strict=True)
+    )
     if (
         finding["case_id"] != case_id
         or finding["expected"] != expected
@@ -227,7 +232,8 @@ def _finding(value: object, case_id: str, expected: str | None) -> bool | None:
         )
     ):
         raise ExternalPairedError("EXTERNAL_PAIRED_CONDITION_MISMATCH")
-    return mismatch if assessed else None
+    assessed = mismatch or (expected is not None and all(attached))
+    return tuple(attached), mismatch if assessed else None
 
 
 def _plan(execution: Document, stage: str, split: str) -> _Plan:
@@ -282,7 +288,12 @@ def _plan(execution: Document, stage: str, split: str) -> _Plan:
         "record",
     ):
         raise ExternalPairedError("EXTERNAL_PAIRED_CONDITION_MISMATCH")
-    findings = _array(execution["condition_findings"], len(case_ids))
+    findings = [
+        _finding(item, case, expected)
+        for case, item in zip(
+            case_ids, _array(execution["condition_findings"], len(case_ids)), strict=True
+        )
+    ]
     return _Plan(
         _text(execution["import_id"]),
         stage,
@@ -293,9 +304,8 @@ def _plan(execution: Document, stage: str, split: str) -> _Plan:
         retry_limit(execution),
         verifier_digests,
         mismatch,
-        tuple(
-            _finding(item, case, expected) for case, item in zip(case_ids, findings, strict=True)
-        ),
+        tuple(attached for attached, _ in findings),
+        tuple(mismatch for _, mismatch in findings),
     )
 
 
@@ -330,6 +340,11 @@ def _history(value: object, origin: str, limit: int) -> Document:
     ):
         raise ExternalPairedError("EXTERNAL_PAIRED_SLOT_HISTORY_INVALID")
     return history
+
+
+def _graded(history: Document) -> bool:
+    """Tell if the slot had an attachment. A closed import has a grade for each one."""
+    return history["terminal_state"] in GRADED_STATES
 
 
 def _arm_result(value: object, state: object, *, excluded: bool) -> Document:
@@ -402,6 +417,9 @@ def _slot(
         or not same_document(unit, {**join, "availability": "unsupported"})
     ):
         raise ExternalPairedError("EXTERNAL_PAIRED_SLOT_JOIN_MISMATCH")
+    # The producer writes attached marks only for repeat zero.
+    if repeat == 0 and plan.attached[case_index][_ARMS.index(arm)] is not _graded(history):
+        raise ExternalPairedError("EXTERNAL_PAIRED_ATTACHMENT_HISTORY_MISMATCH")
     excluded = (
         repeat == 0 and plan.mismatch_policy == "exclude" and plan.findings[case_index] is True
     )
@@ -504,7 +522,7 @@ def _withheld_slots_hold(
     An exclusion hides both slots of its case and gives them the reason `unknown`.
     """
     incomplete = forced = ungraded = 0
-    # Ungraded slots of each case that may be excluded but does not have to be.
+    # Slots without a usable grade, for each case that may be excluded but does not have to be.
     optional: list[int] = []
     for pair in zip(primary[::2], primary[1::2], strict=True):
         missing = [slot for slot in pair if slot["result_status"] == "missing"]
@@ -516,7 +534,7 @@ def _withheld_slots_hold(
             forced += 1
             continue
         ungraded += states.count("graded_missing")
-        if len(missing) == len(pair):
+        if len(missing) == len(pair) and "graded_missing" in states:
             optional.append(states.count("graded_missing"))
     optional.sort()
     free = excluded - forced
@@ -531,6 +549,31 @@ def _withheld_slots_hold(
         and ungraded - sum(optional[len(optional) - free :])
         <= reasons.get("verifier", 0)
         <= ungraded - sum(optional[:free])
+    )
+
+
+def _conditions_hold(primary: Sequence[Document], conditions: Document) -> bool:
+    """Tie the mismatches and the unassessed cases to the slots that had an attachment.
+
+    Only an attached arm can differ. A case is assessed if both arms match or one differs.
+    """
+    attached = [
+        _graded(left) + _graded(right)
+        for left, right in zip(primary[::2], primary[1::2], strict=True)
+    ]
+    mismatches, unassessed, both_wrong = (
+        _report_count(conditions[name])
+        for name in (
+            "reported_mismatch_cases", "unassessed_cases", "both_wrong_with_reported_mismatch",
+        )
+    )
+    if not mismatches and unassessed == len(attached):
+        return True
+    # Cases with one attached arm, and that arm differs.
+    partial = len(attached) - attached.count(len(_ARMS)) - unassessed
+    return (
+        0 <= partial <= attached.count(1)
+        and both_wrong <= mismatches - partial <= attached.count(len(_ARMS))
     )
 
 
@@ -568,6 +611,8 @@ def _check_report_history(
     result = cast(Document, report["result"])
     if primary_missing != missing or not _withheld_slots_hold(slots[::repeats], result, excluded):
         raise ExternalPairedError("EXTERNAL_PAIRED_SLOT_HISTORY_INVALID")
+    if not _conditions_hold(slots[::repeats], cast(Document, report["conditions"])):
+        raise ExternalPairedError("EXTERNAL_PAIRED_REPORT_CONDITIONS_MISMATCH")
     grading = grading_accounting(slots)
     if not same_document(report["grading"], grading.report()) or source[
         "external_judgment_transcribed"

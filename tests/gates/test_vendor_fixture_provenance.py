@@ -26,6 +26,7 @@ PINNED_FIXTURE_ROOTS = (REPO_ROOT / "fixtures", REPO_ROOT / "tests/fixtures")
 PINNED_COMMIT_KEYS = ("source_commit", "goppi_commit")
 PINNED_SOURCE_FIXTURES = frozenset(
     {
+        "fixtures/conformance/goppi-exchange-contract",
         "fixtures/conformance/goppi-operator-answer-exchange",
         "fixtures/conformance/goppi-execution-v2-candidate-005",
         "fixtures/conformance/goppi-trajectory",
@@ -33,7 +34,11 @@ PINNED_SOURCE_FIXTURES = frozenset(
         "fixtures/conformance/ume4",
         "tests/fixtures/goppi-trajectory-pi15",
     }
-)
+) | {
+    # Each Goppi release adds one candidate fixture. It joins these checks without an edit here.
+    path.relative_to(REPO_ROOT).as_posix()
+    for path in (REPO_ROOT / "fixtures/conformance").glob("goppi-execution-v2-candidate-*")
+}
 # Pinned fixtures that record no single producer source commit under source_commit. ume4
 # names its producer commit as goppi_commit; execution.v2 pins a handoff and a tarball.
 PINS_WITHOUT_SOURCE_COMMIT = frozenset(

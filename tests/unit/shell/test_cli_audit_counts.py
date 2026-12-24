@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from _child_limit import CHILD_LIMIT_SECONDS
 from _inspection_cases import case, update
 from _repo_paths import repo_root
 from eosa_core.canonical import canonical_bytes, digest_bytes
@@ -337,7 +338,7 @@ def test_unsafe_artifact_entry_is_refused_without_hang(tmp_path: Path, kind: str
         capture_output=True,
         text=True,
         check=False,
-        timeout=3,
+        timeout=CHILD_LIMIT_SECONDS,
     )
     assert child.returncode == ERROR_EXIT and child.stdout == ""
     assert json.loads(child.stderr)["code"] == "SOURCE_READ_FAILED"

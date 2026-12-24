@@ -1,5 +1,143 @@
 # Using eosa from a coding agent
 
+## Start here
+
+You have a finished evaluation file and must tell a user what it shows. Read this section, run one
+command, and then read the one section that the table gives. You do not have to read all of this file.
+
+**Install.** `eosa` is the package `eosa` on PyPI. The npm package `eosa` belongs to someone else. Do not
+install it. You must have [uv](https://docs.astral.sh/uv/). If uv is not installed, tell the user, and then
+install it with `curl -LsSf https://astral.sh/uv/install.sh | sh`. Then run
+`export PATH="$HOME/.local/bin:$PATH"`. Do not use npm in place of uv. If the user
+also wants to run a comparison, or has a goppi paired export, install `goppi`. It is the package
+`@ntts9990/goppi` on npm: `npm install -g @ntts9990/goppi@latest`. Without `@latest`, npm can install an
+older goppi without a message. Do not guess other package names.
+
+The first command below downloads numpy and scipy, up to about 50 MB. On a slow connection, this can take several
+minutes. Do not stop it. Set the time limit of your tool to 10 minutes before you run it.
+
+```sh
+uv tool install eosa@latest
+export PATH="$(uv tool dir --bin):$PATH"
+eosa --version
+```
+
+Keep `@latest`. Without it, uv does not replace an older `eosa` that is already installed. A terminal
+that is already open does not always find `eosa`. The second line corrects this for the current terminal.
+If your tool starts a new shell for each command, run `export PATH="$HOME/.local/bin:$PATH"` and then the
+second line again before you use `eosa`.
+If uv stops with `Executable already exists`, a different tool, for example pipx, installed an `eosa` before. The
+old version stays. Ask the user before you remove it.
+On macOS, the first `eosa` command after the installation can take about 30 seconds, or one to two minutes if
+the Mac is busy. It prints nothing during this time. Do not stop it. Set the time limit of your tool to
+5 minutes.
+
+**Choose the command for the file.** Look at the file first, not only at its name. Replace the names in
+the commands with the paths of the user. Put quotes around a path that has a space.
+
+| The user has | How to recognize it | Command | Section to read |
+| --- | --- | --- | --- |
+| A Promptfoo result file | JSON with `results.stats` and `results.results` | `eosa audit-promptfoo results.json --view actions --json` | [Audit Promptfoo counts](#audit-promptfoo-counts) |
+| A DeepEval test run | JSON with `testCases` | `eosa audit-deepeval test_run.json --view summary --json` | [DeepEval scores and errors](#account-for-deepeval-scores-and-evaluator-errors) |
+| Two Langfuse files | One file with observations and one with scores | `eosa audit-langfuse --observations observations.json --scores scores.json --view summary --json` | [Langfuse scores](#account-for-langfuse-score-kinds-and-associations) |
+| A goppi paired export | A directory with `paired/` and `trajectory/` | `eosa audit-trajectory --exchange goppi-export --json > eosa-result.json` | [Goppi paired trajectory](#compare-a-goppi-paired-trajectory) |
+| A goppi baseline export | A directory with `manifest.json`, `scope.json` and `rows.jsonl` | `eosa audit-baseline --exchange agent-exchange --json` | [Goppi baseline](#audit-a-completed-goppi-baseline-as-common-evidence) |
+| A common result | JSON with `"schema": "evidence_result.v1"` or `v2` | `eosa inspect-result evidence-result.json --view actions --json` | [External common result](#inspect-an-external-common-result) |
+| A different file | | `eosa capabilities --json` | [Get the right producer artifact](#get-the-right-producer-artifact) |
+
+- `audit-trajectory` also uses the `goppi` command, and `goppi` must have Node.js. For
+  `GOPPI_VERIFIER_UNAVAILABLE` or `GOPPI_VERIFIER_REFUSED`, first run `goppi --version`. If it does not print a
+  version, correct the installation, not the export. If it prints a version after `GOPPI_VERIFIER_REFUSED`,
+  the installed goppi can be older than the goppi that made the export. Install `@ntts9990/goppi@latest` and try
+  again. If `eosa` still refuses the export, it can be damaged. Get a new export, and do not repair the old one.
+- Run `audit-trajectory` from a directory outside the export. `eosa` refuses an export that has an added file
+  (`TRAJECTORY_COMPLETE_HANDOFF_REQUIRED`), and `> eosa-result.json` writes a file to the current directory. After
+  an error, this file is empty. Look at the exit code before you read it.
+- The output of `audit-trajectory` is one line. It is about 94 kB for the goppi example. Do not print all of
+  it. Read `populations`, `cycle`, `stages` and `interpretation_limits`. The outcomes of each pair are in
+  `comparisons`. `authority` has the same values in each output. It tells you that a person must decide, and
+  nothing about this change.
+- This output is not the decision of goppi about the change. To get the decision, run
+  `goppi gate --run YOUR_RUN` in the goppi project. `rejected` with exit code 3 is a decision, not an error. If
+  the user has only the export, say that you cannot give this decision. You can report the outcomes, and the
+  `classification` of a stage, as records of goppi. `screened` is not a pass, and `indeterminate` is not a failure.
+  A stage in which the change was worse can have `screened`. The last stage of a run in which goppi observed an
+  improvement can have `indeterminate`.
+- In `cycle`, the `status` `stopped` is usual. goppi gives it to each finished run that is not `confirmed`. It
+  does not tell you if a problem ended the run. Read `stages` and `comparisons` for that. If the
+  `execution_status` of `same_batch`, `held_in` and `held_out` is `evaluated`, no stage was left out, also if
+  the output has `stopped_cycle_stop_reason_not_exported`. Results can still be missing. If one of these stages is
+  not `evaluated` or is not in `stages`, and no stage has a `reason_code` or a `not_run_reason`, the export does not
+  say why the run stopped.
+- In `comparisons`, read `outcome` of `baseline` and of `candidate`. If the `value_kind` is `binary`, the
+  `scored_value` `true` is a pass, and `false` is a failure.
+- If the `status` of an `outcome` is `missing`, this version has no result in this pair. This is not a pass and not
+  a failure. The comparison is then not complete, also if each stage is `evaluated`. Do not give a conclusion about
+  the change. You can give the outcomes of the cases that have a result for both versions, with the number of these
+  cases. Say that they are only a part of the comparison. If cases went from pass to fail in that part, say that
+  first.
+- The `status` `endpoint_failure` means that the agent did not finish in its time or budget, or gave no answer that
+  the grader could check. goppi counts it as a failure. If one version has more of them, it can look worse because
+  of them, and not because of wrong answers. Tell the user. Find the cause before you use the result as evidence for
+  or against the change. In the new version, the cause can be the change itself. In both versions, it can be a limit
+  or a slow provider. `reason` alone does not show which of these it is. If you cannot find the cause, say so, and do
+  not use these failures as evidence for or against the change. If the new version has an `endpoint_failure` in a case
+  that the old version passed, tell the user this first, together with the other cases that went from pass to fail.
+  Say that goppi counts it as a failure, and that the change can be the cause.
+- `reason` says what happened for a `missing` result or an `endpoint_failure`, for example `agent_timeout`, or `infra`
+  for a problem of the environment. The counts in `populations` include all these pairs. Tell the user how many
+  results of each version passed, failed, have an `endpoint_failure` and are `missing`.
+- Each entry in `comparisons` is one pair, and not always one more case. If `primary_inference` in `baseline` and
+  in `candidate` is `false`, the entry is a repeat. The same case can also be in more than one stage.
+  `unique_source_case_ids` in `populations` gives the number of cases in the export. If one version has different
+  outcomes for the same case, tell the user.
+- Read the `state` in `comparability` of each pair. `not_comparable` means that at least one field is different, for
+  example the model. This can cause a different outcome. Give the user the names of the fields that have
+  `different_context` in `reasons`. `unknown` means that the export does not have some fields, so `eosa` cannot tell
+  if the conditions were the same for the two versions. This is usual for the goppi example. Tell the user this, but
+  not the full list of fields. A pair with a `missing` result or an `endpoint_failure` is never `comparable`,
+  because at least one result has no value from the grader. If `reasons` has only `outcome.value_kind`, this is the
+  only cause.
+- A stage with the `execution_status` `closed` has no results in the export, so the comparison is not complete.
+  Do not give a conclusion about the change, also if the `classification` of this stage is `rejected`. If an
+  earlier stage is `evaluated`, give its outcomes, and say that they are only from the part that ran. If cases
+  went from pass to fail in that part, say that first. `reason_code` gives the cause. `budget_stop` means that the
+  run reached its cost limit or its limit of runs. For such a run, `goppi gate` also gives `rejected`, because of
+  the limit. `partial_stage` means that something else stopped the run, for example a provider that was not
+  available. The `execution_status` `not_run` means that the run ended before this stage. `not_run_reason` says
+  how the earlier stage ended. This is the cause of the stop, also if the output has
+  `stopped_cycle_stop_reason_not_exported`. A v1 export does not have these stages. `stages_absent_from_export` in
+  `cycle` gives their names. Tell the user which stages have no results.
+- A JSON file with `"schema": "checklist_table.v1"` or `"schema": "statistics_cost_time_input.v1"` has its own
+  command in eosa 0.0.6 and later. `eosa capabilities --json` does not list it. See
+  [Checklist, known-label, cost, and report commands](#checklist-known-label-cost-and-report-commands).
+- If no row agrees with the file, tell the user. Do not change the file to make it agree.
+- For `--exchange`, use a path without symbolic links. If not, `eosa` stops with `CAPTURE_ROOT_SYMLINK_REJECTED`.
+  On macOS, `/tmp` is a symbolic link. To get the real path of an export, run `(cd goppi-export && pwd -P)`.
+
+**Read the result.** Exit code 0 means that `eosa` made a report. It is not an approval, and it does not
+mean that the evaluation passed. Exit code 2 means that there is no report. Read `code` and `reason` on stderr.
+`CORRECT_INPUT` tells you to find the correct file or command. It does not tell you to change the file.
+
+| Field | Meaning |
+| --- | --- |
+| `declared_relation` (Promptfoo) | `inconsistent` means that the counts in the file do not agree with its rows, or that a row contradicts itself. Read `findings`. |
+| `row_tallies` (Promptfoo) | The number of successes, failures and errors. Give these numbers to the user, also if `declared_relation` is `consistent`. If `total` is 0, the file has no results. |
+| `declared_case_counts` (DeepEval) | `differs` means that a count in the file does not agree with its rows. |
+| `counts` (DeepEval, Langfuse) | DeepEval: `metrics.error` and `metrics.unscored` are results without a score. They are not zeros. Langfuse: `observations_without_local_scores` counts the observations that have no score of their own. This does not always mean that a score is missing. An observation can be one step, and the score can be on the trace. If `metrics.scored` (DeepEval) or `scores` (Langfuse) is 0, `eosa` found no score in the file. |
+| `outcome.status` of `baseline` and `candidate` in `comparisons` (goppi paired export) | `missing` means that this version has no result in the pair, and that the comparison is not complete. `populations` and `next_verification_tasks` do not show this. |
+| `availability_counts` (common result), or `availability` of each entry in `items` (goppi baseline) | Shows if the items have a value. `unit` says what an item is, for example `case` or `metric_occurrence`. Do not use `observed_count` for this. It also counts the items without a value. If `planned_count` is larger than `observed_count`, some planned items are not in the file. |
+| `value` of each entry in `items` (goppi baseline) | `false` is a failure. It can also mean that the agent did not finish, for example because of its budget. `outcome.reason` in `rows.jsonl` of the export says what happened. |
+| `next_actions`, or `next_verification_tasks` for a goppi paired export | What to check next. An empty list does not mean that the file is complete. |
+| `item_next_action_counts` (common result), or `next_action` of each entry in `items` (goppi baseline) | What to check next for the cases. The other `next_action`, for the complete file, can be `none` although cases have no value. |
+| `limitations`, `interpretation_limits` | What the file does not show. Give these limits to the user. The output for a goppi baseline does not have this list. Its section gives the limits. |
+
+**Tell the user** what the file shows, what it does not show and what to check next. Do not say that the
+result is proven, verified or approved. `eosa` cannot tell you if the run occurred as the file records it.
+The user decides if they adopt a change.
+
+## About eosa
+
 The eval finished. What can you actually claim? Use eosa when a summary
 does not match supplied rows, when supported artifacts may or may not describe
 the same cases, or when a source's `pass` leaves evidence gaps. The result names
@@ -7,7 +145,7 @@ what was checked and what remains to verify; it does not approve a change.
 
 eosa reads local artifacts. An agent can run its CLI, keep the JSON outputs,
 and report what each output establishes. It does not need a network service or credentials.
-Install the versioned CLI with `uv tool install 'eosa==0.0.5'`, then run
+Install the versioned CLI with `uv tool install 'eosa==0.0.6'`, then run
 `eosa` directly. The app resolves the `eosa-core` of its own version.
 For an importable Python API, install the same app version into a Python 3.12
 environment; see [Python API](docs/GUIDE.md#python-api).
@@ -186,11 +324,21 @@ that agent's skills location ([Codex](https://learn.chatgpt.com/docs/build-skill
 [Claude Code](https://code.claude.com/docs/en/skills)). For example, from this
 checkout, choose one destination:
 
+Codex:
+
 ```sh
-# Codex project skills:
 skill_target="/absolute/path/to/your-project/.agents/skills/eosa-review"
-# Or Claude Code project skills:
-# skill_target="/absolute/path/to/your-project/.claude/skills/eosa-review"
+```
+
+Claude Code:
+
+```sh
+skill_target="/absolute/path/to/your-project/.claude/skills/eosa-review"
+```
+
+Then, for either destination:
+
+```sh
 mkdir -p "$(dirname "$skill_target")"
 if [ ! -e "$skill_target" ] && [ ! -L "$skill_target" ]; then
   cp -R skills/eosa-review "$skill_target"
@@ -416,10 +564,12 @@ not validated general quality. Calibration never votes on that verdict. No
 heuristic confidence score, jury weight or calibration threshold substitutes for
 directional evidence.
 
-The quickstart's eight synthetic outcomes all succeed while forecasts are
+The eight synthetic outcomes of the
+[native measurement example](docs/GUIDE.md#native-measurement-workflow) all succeed
+while forecasts are
 deliberately imperfect. `fixtures/examples/event-measurement/failure-bundle.json`
 instead has all failures with perfect zero forecasts: measurement returns `fail`,
-and the quickstart candidate is rejected when supplied that read. These are
+and the candidate of that example is rejected when supplied that read. These are
 constructed regression controls, not empirical validity or real-user evidence.
 The secondary event in `fixtures/examples/event-acceptance` has a distinct meaning;
 the candidate selection-history inventory is separate from the measurement inventory.
@@ -1158,6 +1308,34 @@ unknown; known differences remain visible alongside unknowns. `same` means only
 that the supplied declarations match. Both `actual_conditions_verified` and
 `semantic_equivalence_verified` remain false. Digest binding is not provenance.
 
+## Review a claim that compares agent settings
+
+`review-claim` reads one operator-declared record of a comparison and flags weak
+points: one run, extra differences, task selection on earlier results, missing
+cost, a simpler method that was not compared, and a "not worse" claim without a
+permitted decline that was fixed before the runs, or without a check against that
+decline. It does not verify the record.
+No flag does not mean that the claim is true.
+`eosa capabilities --schema-version v2 --json` lists the command.
+`declared_not_checked` in the report repeats the closed claim values, for example the
+permitted decline, and the run count, the task count, and the cost of each setting.
+Show them with your answer, also if there is no flag. Also show
+`better_basis_statement` if it is not `null`.
+See [comparison claim review v1](docs/contract/COMPARISON_CLAIM_V1.md).
+
+```sh
+eosa review-claim --input fixtures/examples/claims/weak-claim.json --json
+eosa review-claim --input fixtures/examples/claims/not-worse-claim.json --json
+```
+
+Select the values from what the source says. If the source says that the result is
+the same, equal, or kept, write `"conclusion": "not_worse"`, not `better`. If the
+source does not say if a simpler method was compared, or when the permitted decline
+was fixed, write `not_reported`. For a "not worse" claim that rests on a p-value
+above a limit, write `"not_worse_basis": "no_significant_difference"`. If the claim
+rests on a bound and the source gives no confidence level, write
+`"bound_error_percent": "not_reported"`. Do not fill in a value that the source does not give.
+
 <a id="source-checkout-pilot-paired-binary-evidence"></a>
 
 ## Paired binary evidence
@@ -1352,7 +1530,9 @@ eosa statistics-paired \
 ```
 
 The result keeps the planned case count, complete case count, missing reasons,
-effect, interval, and two-sided sign-flip test. The caller supplies the exact
+effect, interval, and two-sided sign-flip test. The bootstrap interval describes
+the sample. Its coverage at the stated level is not established for small samples,
+and no synthesis finding uses it. The caller supplies the exact
 resampling indices. For more than 12 cases, the caller also supplies sign vectors.
 Direct input keeps NFC and NFD case IDs distinct. Its source identity hashes the
 exact input file bytes.
@@ -1482,6 +1662,31 @@ and missing expected rows are refused. The output does not authenticate the
 original run. `human_review` remains `required`; `merge_authorized` stays false.
 The bounds and rare-violation results also set `execution_authorized` to false.
 
+`goppi run export-paired` makes a v1 exchange by default. `statistics-paired`,
+`statistics-bounds`, `statistics-rare`, and `statistics-judge` refuse a v1 exchange with
+the code `INVALID_INPUT` and the reason `COMMON_EXECUTION_V2_REQUIRED`. To make a v2
+exchange, add
+`--exchange-format v2 --assignment-salt-output /absolute/path/to/new-salt-directory`
+to the export command. The salt directory must be new, and its parent directory must
+exist. It must be outside the project and outside the output directory. Its path must not
+contain `..` or a symbolic link, and must not end with `/`. If you do not obey one of these
+rules, goppi stops with `PAIRED_EXPORT_SALT_OUTPUT_INVALID`, and its JSON does not give the
+cause. Keep the salt directory private, and never send it with the exchange.
+
+`--make-policy` needs `--input` and refuses `--exchange`. To make a policy for a stage of
+an exchange, use an input file with the same number of planned cases as that stage. eosa
+uses the number of cases in that file, not their outcomes. If the two numbers differ,
+`statistics-paired` refuses the policy. With `--groups`, the number of clusters must be
+the same, not the number of cases.
+
+goppi writes an `execution.v3` exchange only with `--exchange-format v3`. This version of
+eosa does not read it. `statistics-paired`, `statistics-bounds`, `statistics-rare`,
+`statistics-judge`, `audit-trajectory`, and `records audit-trajectory` refuse it with the
+code `UNSUPPORTED_FORMAT` and the reason `TRAJECTORY_UNSUPPORTED_VALUE` at
+`/paired/execution.json/schema`. Export the same run again with `--exchange-format v2`,
+a new output directory, and a new salt directory. A v2 exchange does not contain the
+analysis plan.
+
 eosa 0.0.5 also adds two separate commands that use the same input boundary. `statistics-bounds`
 keeps each observed arm fixed and varies only unavailable binary arms.
 Its planned-cohort bounds are not confidence intervals:
@@ -1567,6 +1772,466 @@ direction, p-value and test decision agree with the counts, transitions and slot
 history in the same report. It refuses a contradiction with
 `INPUT_BINDING_MISMATCH`. It cannot check the interval ends or a Monte Carlo
 `extreme` count, because the report does not contain the resampling matrices.
+
+## Checklist, known-label, cost, and report commands
+
+eosa 0.0.6 adds these four commands. The default capability
+catalog does not list them. Check the installed program first:
+
+```sh
+eosa capabilities --schema-version v2 --json
+```
+
+The examples below use synthetic files and write to one new directory:
+
+```sh
+work=$(mktemp -d)
+examples=fixtures/examples/statistics
+```
+
+### Project a checklist table
+
+`project-checklist` reads one `checklist_table.v1` run-by-item table. The table
+declares its planned items, so a cell that a run left out stays missing. An
+explicit null must name its reason.
+
+```sh
+eosa project-checklist --input "$examples/checklist-table.json" \
+  --view paired --json > "$work/paired.json"
+eosa project-checklist --input "$examples/checklist-table.json" \
+  --view groups --json > "$work/groups.json"
+```
+
+The groups file binds the exact bytes of the paired file. Redirect the `--json`
+output directly and do not reformat either file. The paired and groups views
+need a two-arm table. `--view inventory` gives one all-items-true outcome for
+each run. `--view evidence --unit-id ID` gives the evidence of one run. Without
+`--view`, the result is one `checklist_projection.v1` document. The values stay
+claims of the producer. See [checklist table v1](docs/contract/CHECKLIST_TABLE_V1.md).
+
+### Measure a judge against known labels
+
+`statistics-judge` compares recorded decisions with declared `known_good` and
+`known_bad` cases. It reads a paired input, its groups file, and a policy that
+names the expected decision in each stratum:
+
+```sh
+cat > "$work/judge-policy.json" <<'JSON'
+{"schema": "judge_validity_policy.v1", "known_good_expected": 1,
+ "known_bad_expected": 0, "confidence": 0.95, "dependence": "clustered",
+ "independent_clusters": false}
+JSON
+eosa statistics-judge --input "$work/paired.json" --groups "$work/groups.json" \
+  --policy "$work/judge-policy.json" --json > "$work/judge.json"
+```
+
+For each stratum and arm, read `counts` before `estimate`. The estimate is
+specificity for `known_good` and sensitivity for `known_bad`. `both_wrong` counts
+the complete pairs in which both arms gave the wrong decision. This example has
+unavailable `known_good` cells, so its state is `not_measured` and that estimate is
+null. The `known_bad` counts are complete and keep their estimate. The labels
+and the cluster independence are declarations of the operator. eosa does not
+verify them. See
+[known-label measurements](docs/contract/STATISTICS_KNOWN_LABEL_V1.md).
+
+### Summarize cost and time
+
+`statistics-cost` reads every planned run from `statistics_cost_time_input.v1`,
+including runs that did not report. Completion and acceptance are separate
+endpoints on one declared clock:
+
+```sh
+cat > "$work/runs.json" <<'JSON'
+{"schema": "statistics_cost_time_input.v1", "dependence": "independent",
+ "cluster_unit": null, "pairing": "unpaired", "clock_scope": "start_to_endpoint",
+ "currency": "USD", "confidence": 0.95, "fixed_sample": false,
+ "sign_flip_invariance": false, "additional_repeat_slots_excluded": 0, "runs": [
+  {"run_id": "run-1", "case_id": "case-1", "arm": "candidate", "cluster_id": null,
+   "clock_scope": "start_to_endpoint", "measurement_grade": true,
+   "completion": {"state": "reached", "elapsed_ms": 1200},
+   "acceptance": {"state": "failed_before_endpoint", "elapsed_ms": null},
+   "human_touches": 0, "tokens_total": 900, "cost_amount": 0.0042,
+   "run_elapsed_ms": 1500},
+  {"run_id": "run-2", "case_id": "case-2", "arm": "candidate", "cluster_id": null,
+   "clock_scope": "start_to_endpoint", "measurement_grade": true,
+   "completion": {"state": "missing", "elapsed_ms": null},
+   "acceptance": {"state": "missing", "elapsed_ms": null},
+   "human_touches": null, "tokens_total": null, "cost_amount": null,
+   "run_elapsed_ms": null}]}
+JSON
+eosa statistics-cost --input "$work/runs.json" --json > "$work/cost.json"
+```
+
+Use `0` for a recorded zero and `null` for a missing value. The summary keeps
+them apart: here `human_touches` has `recorded: 1` and `median: 0` for two planned
+runs. A failed run, a run that stopped being observed (`censored`), and a missing
+run also have separate counts. Elapsed times are in milliseconds. `cost_amount` is
+a decimal amount in the declared currency, so write 0.42 cents as `0.0042` with
+`USD`. `run_elapsed_ms` is the time until the run finished or stopped. Give only
+repeat 0 of each case, also when it failed, and count the other repeat slots in
+`additional_repeat_slots_excluded`. The state is `descriptive_only` because the
+input does not assert a fixed sample. See
+[cost and time statistics](docs/contract/STATISTICS_COST_TIME_V1.md).
+
+### Render a statistics report
+
+`render-report` writes Markdown or HTML from a selection, its ledger, and a stored
+synthesis. It displays the recorded findings and does not calculate new ones.
+Give `--report-ready` when you make the synthesis, so that it binds its input
+files:
+
+```sh
+eosa statistics-select --input "$examples/report-declaration.json" \
+  --json > "$work/selection.json"
+eosa statistics-ledger --declaration "$examples/report-declaration.json" \
+  --json > "$work/ledger.json"
+eosa statistics-ledger --ledger "$work/ledger.json" \
+  --policy "$examples/report-synthesis-policy.json" \
+  --report-ready --json > "$work/synthesis.json"
+eosa render-report --selection "$work/selection.json" \
+  --synthesis "$work/synthesis.json" --ledger "$work/ledger.json" \
+  --format md > "$work/report.md"
+```
+
+This ledger has no method results, so the report shows those methods as not
+measured. The first line of its conclusion section is:
+
+```text
+- Recorded conclusion: needs_human_review. The evidence does not decide at least one registered criterion. Goals without a registered criterion: 1 of 3.
+```
+
+Read `evidence_state` in the synthesis JSON to separate the causes of
+`needs_human_review`:
+
+| `evidence_state` | Meaning | `conclusion` |
+| --- | --- | --- |
+| `criteria_not_met` | One or more registered criteria failed. | `reject` |
+| `evidence_insufficient` | No criterion failed, and the evidence does not decide one or more of them. | `needs_human_review` |
+| `criteria_met` | Each registered criterion is met. Only the decision of a person is open. | `needs_human_review` |
+| `no_criterion_registered` | No goal has a criterion, so eosa makes no finding. | `needs_human_review` |
+
+`criteria_met` is not an approval, and no finding says that the candidate is better.
+Do not report it as a pass. See
+[evidence state](docs/contract/STATISTICS_LEDGER_V1.md#evidence-state).
+
+The command refuses a selection or a ledger that does not match the
+synthesis with `INPUT_BINDING_MISMATCH`. For a synthesis without `evidence_state` the
+reason is `SYNTHESIS_MUST_BE_MADE_AGAIN_FROM_LEDGER`: make it again from the ledger, and
+do not add the field to the file. The command cannot see by itself that another valid
+synthesis of the same ledger replaced the synthesis file. Without the trusted digest,
+eosa also accepts a synthesis that somebody changed, if its digest was calculated
+again. To refuse such a file, give the digest of the file that you trust in
+`--synthesis-sha256`. Section 9 of the report says if a trusted digest was given.
+Repeat `--ledger` in choice order when the synthesis has more than one analysis
+choice. A synthesis made without `--report-ready` needs its trusted file digest in
+`--synthesis-sha256`.
+
+If the synthesis binds a `pair-binary` result, give the same file with
+`--pair-binary`. Without it, the report still renders with exit code `0` and
+says in each affected section that the file was not given.
+
+To record if the plan was followed and how often the changed code ran, add
+`--run-statement "$examples/run-statement.json"` to the command that makes the
+ledger. The operator writes this file, and eosa does not check it. It changes no
+finding, conclusion, reason, or exit code. The synthesis has it in
+`run_statements`. If the codes contain `CHANGED_CODE_DID_NOT_RUN`, the results say
+nothing about the effect of the change, also with `criteria_met`. If they contain
+`PLAN_NOT_FOLLOWED` and the deviation changed which cases ran or when the run
+stopped, the stated coverage and error limits may not apply. The ledger, the JSON
+output, and the human views always contain the texts of the operator. The report
+shows them only with `--local`. Read them before you share a file. See
+[run statement](docs/contract/STATISTICS_RUN_STATEMENT_V1.md).
+
+The output is a document, not JSON. It identifies files by digest. `--labels`
+adds private names and needs `--local`; do not share that output. The report
+gives no approval: `human_review` stays `required` and `merge_authorized` stays
+`false`. See the [statistics report guide](docs/REPORT_GUIDE.md).
+
+## Grouped cases and versioned ledgers
+
+A declaration names its contract version. That version selects the decision table
+and the ledger version:
+
+| Declaration | Use it for | Ledger | Synthesis |
+| --- | --- | --- | --- |
+| `statistics_selection_input.v1` | Independent cases | `statistics_ledger.v1`; `v2` if a result has `--include-mc-resolution` data | `statistics_synthesis.v1` |
+| `statistics_selection_input.v2` | A declared dependence between cases, clusters, and strata | `statistics_ledger.v3`; `v5` with `--checklist` | `statistics_synthesis.v2` |
+| `statistics_selection_input.v3` | Cost and time | `statistics_ledger.v4` | `statistics_synthesis.v3` |
+
+Write the declaration before the run with `complete_cases` equal to `planned_cases` and
+`unavailable_slots` 0. Do not change it after the run. If outcomes are unavailable, the
+ledger is `statistics_ledger.v6` (`v7` for cost and time) and the synthesis is
+`statistics_synthesis.v4` (`v5`). Read `outcome_counts`: it has the declared and the
+counted numbers, and `counted` is `null` if no result counts the two arms of all planned
+cases. Tell the user both numbers. All findings use the counted ones. A declaration that
+states unavailable outcomes must match the results exactly. The same versions occur if two
+or more reasons block a result. `reasons` in the result and `result_reasons` in the method
+row then list each one, and `reason` stays the first. The paired report is then
+`goppi_eosa.paired_binary_common_report.v3`, so a program that accepts only v1 must add
+that version. See [common paired result version 3](docs/contract/STATISTICS_COMMON_REASONS_V3.md). Tell the user all of them. eosa
+writes these versions only with this content. See
+[counted outcomes](docs/contract/STATISTICS_LEDGER_V1.md#counted-outcomes).
+
+The newer versions change neither the selection for a v1 declaration nor the default
+capability catalog. The rules for a finding are the same for all versions. A
+ledger records the digest of its decision table, and the synthesis refuses a ledger
+with another digest with `DECISION_TABLE_MISMATCH`. The default capability catalog lists only the v1
+routes. The v2 catalog lists all of them. The next examples continue in the
+`$work` directory of the previous section.
+
+### Measure grouped cases
+
+Use a groups file when cases share a document, a run, or another source, so that
+their outcomes can depend on each other. The file puts each planned case in one
+cluster and, if you use strata, in one stratum. It binds the exact bytes of the
+paired input:
+
+```sh
+input="$examples/report-paired-input.json"
+digest=$(shasum -a 256 "$input" | cut -d ' ' -f 1)
+cat > "$work/case-groups.json" <<JSON
+{"schema": "statistics_case_groups.v1", "input_identity": "sha256:$digest",
+ "cluster_unit": "document", "clusters": [
+  {"group_id": "document-1", "case_ids": ["case-01", "case-02"]},
+  {"group_id": "document-2", "case_ids": ["case-03", "case-04"]},
+  {"group_id": "document-3", "case_ids": ["case-05", "case-06"]}]}
+JSON
+cat > "$work/grouped-declaration.json" <<'JSON'
+{"schema": "statistics_selection_input.v2",
+ "goals": ["compare_versions", "violation_rate"],
+ "measurement": {"kind": "binary", "levels": null},
+ "structure": {"arms": 2, "pairing": "paired_by_case", "unit_of_analysis": "case",
+  "planned_inventory": true, "dependence": "clustered", "cluster_unit": "document",
+  "strata_declared": false},
+ "counts": {"planned_cases": 6, "complete_cases": 6, "unavailable_slots": 0,
+  "clusters": 3, "repeats": 1, "judges": 1, "dimensions": 1, "agent_configs": 2}}
+JSON
+eosa statistics-select --input "$work/grouped-declaration.json" \
+  --json > "$work/grouped-selection.json"
+```
+
+`dependence` is `independent`, `clustered`, or `unknown`. For this clustered design
+the selection refuses the independent-case methods with `NOT_INDEPENDENT_UNITS`.
+It selects the grouped paired method, the missingness bounds, and the case and
+cluster rates. `repeats` counts readings of one case. It does not add cases.
+
+The selection also says what the declared number of cases or groups can show before
+the run. Read `no_change_preview` in the goal `compare_versions` and
+`zero_count_preview` in the goal `violation_rate`. They are information only and give
+no result. If `state` is `unavailable`, tell the user the `reason` and give no limit.
+If `state` is `rule_only` (groups), the synthesis gives no finding, so do not tell the
+user that eosa can give this limit after the run. If `max_violations` in the synthesis
+policy is equal to or above `limit_cannot_be_exceeded_from`, tell the user before the
+run that this limit tests nothing. The finding is then `undetermined` with
+`LIMIT_CANNOT_BE_EXCEEDED`.
+See [what the declared number of cases can show](docs/contract/STATISTICS_SELECTION_V1.md#what-the-declared-number-of-cases-can-show).
+
+Run the selected commands. With `--groups`, `statistics-paired` resamples whole
+clusters, and `--make-policy` makes a `paired_binary_cluster_policy.v1` file:
+
+```sh
+eosa statistics-paired --input "$input" --groups "$work/case-groups.json" \
+  --make-policy --seed-from-declaration "$work/grouped-declaration.json" \
+  --independent-clusters --cluster-sign-flip-invariance --fixed-sample \
+  --pre-outcome-uniform-sampling --replicates 200 \
+  --json > "$work/cluster-policy.json"
+eosa statistics-paired --input "$input" --groups "$work/case-groups.json" \
+  --policy "$work/cluster-policy.json" --json > "$work/grouped.json"
+eosa statistics-bounds --input "$input" --json > "$work/bounds.json"
+cat > "$work/rate-policy.json" <<'JSON'
+{"schema": "rare_violation_policy.v2", "arm": "candidate", "violation_value": 0,
+ "stratum": null, "confidence": 0.95, "dependence": "clustered",
+ "independent_clusters": true}
+JSON
+eosa statistics-rare --input "$input" --groups "$work/case-groups.json" \
+  --policy "$work/rate-policy.json" --json > "$work/rates.json"
+```
+
+These synthetic files assert every assumption. For real data, set each flag only
+if you have evidence for it. The grouped result is
+`paired_binary_cluster_report.v1`, or `v2` with two or more reasons. Its effect weights cases equally. Its limitations
+state that the coverage of the interval is not established for the design.
+`rare_violation_upper.v2` reports the case violation rate and the share of clusters
+with a violation. These are different populations, so read each one with its own
+count. Set `stratum` to measure one stratum.
+
+A grouped comparison never gives a finding for `compare_versions`. With a registered
+margin, the goal is `undetermined` with `GROUP_OUTCOMES_NOT_RECORDED`, because the
+result does not record the change of each group. A violation limit can give a finding. See
+[grouped paired measurement](docs/contract/STATISTICS_CASE_GROUPS_V1.md).
+
+### Record and check a versioned ledger
+
+```sh
+eosa statistics-ledger --declaration "$work/grouped-declaration.json" \
+  --result "$work/grouped.json" --result "$work/bounds.json" \
+  --result "$work/rates.json" --json > "$work/grouped-ledger.json"
+eosa statistics-ledger --ledger "$work/grouped-ledger.json" \
+  --explain-refusals --json > "$work/grouped-synthesis.json"
+```
+
+eosa refuses results that differ in input identity or in groups file. It also
+refuses results whose counts differ from the declaration. `--explain-refusals`
+adds `refusal_details`. For each refused method, it gives the code, the current
+value, the requirement, and the next action. It also gives the state of the other
+goals. `--report-ready` includes the same details.
+
+Register a limit on violations with `max_violations` before the test. Its two findings
+are `limit_exceeded`, which gives `reject`, and `limit_not_exceeded`. They compare the
+count of the candidate with the limit. They do not say "harm", and they say nothing
+about the violation rate. This policy has a margin and a limit of 2:
+
+```sh
+eosa statistics-ledger --ledger "$work/grouped-ledger.json" \
+  --policy "$examples/report-synthesis-policy.json" \
+  --json > "$work/limit-synthesis.json"
+eosa statistics-ledger --ledger "$work/grouped-ledger.json" \
+  --policy "$examples/report-synthesis-policy.json" --view summary
+```
+
+The summary starts with these lines:
+
+```text
+Synthesis: reject. At least one registered criterion is not met. Failed: violation_rate (above the limit).
+compare_versions: evidence leaves the finding undetermined (harm_margin)
+  Registered margin: 10 percentage points. A loss up to this margin is not called harm.
+violation_rate: above the limit (max_violations)
+  Limit exceeded. Candidate: 4. Baseline: not in the ledger. Registered limit: 2. Planned cases: 6. Counted outcome value: 0. This is a limit on the count, not evidence about the rate. eosa does not test the difference of the two counts.
+```
+
+In the JSON, the goal row of `violation_rate` has these numbers in `limit_counts`.
+There, `baseline` is `null` if the ledger has no source for the count, as in this grouped
+example. `null` is not 0. With the paired result of independent cases, `baseline` has the
+count. Register a limit below the number of planned cases. No result can exceed an equal
+or larger limit, so the finding is then `undetermined` with `LIMIT_CANNOT_BE_EXCEEDED`. See
+[counts of the two arms](docs/contract/STATISTICS_LEDGER_V1.md#counts-of-the-two-arms).
+
+The next two declarations state unavailable outcomes, so eosa treats them as
+written after the run. They must match the results exactly. A declaration that you lock before the
+run states none.
+
+To record results from a checklist table, give the table with `--checklist` when
+you make the ledger and again when you read it. eosa projects the table again and
+checks the paired and groups identities. A checklist table always has groups, so its
+ledger never gives a finding for `compare_versions`, as for a grouped comparison:
+
+```sh
+cat > "$work/checklist-declaration.json" <<'JSON'
+{"schema": "statistics_selection_input.v2",
+ "goals": ["compare_versions", "judge_validity"],
+ "measurement": {"kind": "binary", "levels": null},
+ "structure": {"arms": 2, "pairing": "paired_by_case", "unit_of_analysis": "case",
+  "planned_inventory": true, "dependence": "clustered", "cluster_unit": "document",
+  "strata_declared": true},
+ "counts": {"planned_cases": 6, "complete_cases": 4, "unavailable_slots": 4,
+  "clusters": 1, "repeats": 1, "judges": 1, "dimensions": 1, "agent_configs": 2,
+  "strata": [{"stratum": "known_bad", "planned_cases": 2},
+             {"stratum": "known_good", "planned_cases": 4}]}}
+JSON
+eosa statistics-ledger --declaration "$work/checklist-declaration.json" \
+  --checklist "$examples/checklist-table.json" --result "$work/judge.json" \
+  --json > "$work/checklist-ledger.json"
+eosa statistics-ledger --ledger "$work/checklist-ledger.json" \
+  --checklist "$examples/checklist-table.json" --json > "$work/checklist-synthesis.json"
+```
+
+For a `statistics-cost` result, declare `measurement.kind` as `cost_time` with the
+clock of the input. Here `complete_cases` and `unavailable_slots` count missing
+acceptance observations. A failed or censored run is an observation:
+
+```sh
+cat > "$work/cost-declaration.json" <<'JSON'
+{"schema": "statistics_selection_input.v3", "goals": ["compare_versions"],
+ "measurement": {"kind": "cost_time", "levels": null,
+  "clock_scope": "start_to_endpoint"},
+ "structure": {"arms": 1, "pairing": "unpaired", "unit_of_analysis": "case",
+  "planned_inventory": true, "dependence": "independent", "cluster_unit": null,
+  "strata_declared": false},
+ "counts": {"planned_cases": 2, "complete_cases": 1, "unavailable_slots": 1,
+  "clusters": null, "repeats": 1, "judges": 1, "dimensions": 1, "agent_configs": 1}}
+JSON
+eosa statistics-ledger --declaration "$work/cost-declaration.json" \
+  --result "$work/cost.json" --json > "$work/cost-ledger.json"
+```
+
+Limits for cost and time use `statistics_synthesis_policy.v2`. The time of a
+declaration, the assumptions, and the producer of a ledger stay unverified. See
+[design declarations v2](docs/contract/STATISTICS_DESIGN_V2.md) and
+[statistics ledger](docs/contract/STATISTICS_LEDGER_V1.md).
+
+### Let the user choose how blanks count
+
+A blank is a planned outcome that is not available. `statistics_synthesis_policy.v3` needs
+the field `blanks` next to `max_violations`. The user chooses its value before the test:
+
+| Value | Effect |
+| --- | --- |
+| `count_as_failures` | Observed failures plus blanks above the limit give `reject`. |
+| `person_decides` | Only observed failures above the limit give `reject`. If the blanks would take the count above the limit, the output says so and a person decides. |
+
+Show the user the two values and ask. Do not choose for the user, and do not call one of
+them the default. Tell the user to choose before the test, and that eosa cannot check when
+the policy was written. If the field is not there, `statistics-ledger` stops with exit code 2
+and `evidence_error.v3`. Its `choice_required` has the two values.
+
+Make the violation result with `--split-blanks`. This example has one observed failure,
+two blanks, and a limit of 1:
+
+```sh
+cat > "$work/blanks-input.json" <<'JSON'
+{"schema": "goppi_eosa.paired_binary_common_input.v1", "stage": "held_out",
+ "split": "confirm", "primary_repeat_index": 0, "additional_repeat_slots_excluded": 0,
+ "cases": [
+  {"case_id": "c1", "baseline": {"status": "observed", "value": 1},
+   "candidate": {"status": "endpoint_failure", "reason": "agent_timeout"}},
+  {"case_id": "c2", "baseline": {"status": "observed", "value": 1},
+   "candidate": {"status": "missing", "reason": "infra"}},
+  {"case_id": "c3", "baseline": {"status": "observed", "value": 0},
+   "candidate": {"status": "missing", "reason": "unknown"}},
+  {"case_id": "c4", "baseline": {"status": "observed", "value": 1},
+   "candidate": {"status": "observed", "value": 1}}]}
+JSON
+cat > "$work/blanks-declaration.json" <<'JSON'
+{"schema": "statistics_selection_input.v1", "goals": ["violation_rate"],
+ "measurement": {"kind": "binary", "levels": null},
+ "structure": {"arms": 2, "pairing": "paired_by_case", "unit_of_analysis": "case",
+  "independent_units": true, "planned_inventory": true},
+ "counts": {"planned_cases": 4, "complete_cases": 4, "unavailable_slots": 0,
+  "runs": 1, "judges": 1, "dimensions": 1, "agent_configs": 2}}
+JSON
+cat > "$work/blanks-rate-policy.json" <<'JSON'
+{"schema": "rare_violation_policy.v1", "arm": "candidate", "violation_value": 0,
+ "confidence": 0.95, "independent_units": true}
+JSON
+cat > "$work/blanks-policy.json" <<'JSON'
+{"schema": "statistics_synthesis_policy.v3", "compare_versions": null,
+ "violation_rate": {"max_violations": 1, "blanks": "person_decides"}}
+JSON
+eosa statistics-rare --input "$work/blanks-input.json" \
+  --policy "$work/blanks-rate-policy.json" --split-blanks --json > "$work/blanks-rare.json"
+eosa statistics-ledger --declaration "$work/blanks-declaration.json" \
+  --result "$work/blanks-rare.json" --json > "$work/blanks-ledger.json"
+eosa statistics-ledger --ledger "$work/blanks-ledger.json" \
+  --policy "$work/blanks-policy.json" --view summary
+```
+
+The summary starts with these lines:
+
+```text
+Synthesis: needs_human_review. The evidence does not decide at least one registered criterion.
+  Observed failures 1 (including agent_timeout 1), blanks 2. With the blanks counted, the limit is exceeded. The limit is 1. The policy leaves blanks to a person. agent_timeout is an observed failure here. The numbers of unavailable outcomes include it.
+```
+
+The timeout is an observed failure of the candidate, not a blank. If `violation_value` is 1,
+it stays a blank, because eosa must not read it as a good outcome. With either value, the
+line names each such reason with its count. Tell the user about it. If the line says that the
+violation result does not show the timeouts of an arm, make the result again with
+`--split-blanks`. In the JSON, read
+`policy.blanks`, `policy.file_sha256`, and `limit_counts` of the goal `violation_rate`:
+`observed_failures`, `blanks`, and `blanks_by_reason` of each arm. Always tell the user the
+number of observed failures and the number of blanks separately. The ledger is
+`statistics_ledger.v8` and the synthesis is `statistics_synthesis.v6`. See
+[blanks and the limit](docs/contract/STATISTICS_BLANKS_V1.md).
 
 ## Inspect an external common result
 
@@ -1735,20 +2400,24 @@ Python entry point is
 
 ## Compare a Goppi paired trajectory
 
-This is the first-party companion path for an export from **Goppi 0.0.5**,
-published on npm as `@ntts9990/goppi` (`npm install -g @ntts9990/goppi@0.0.5`,
-Node.js 24 or 26). Goppi 0.0.2 and later include the exporter (`run export-paired`)
+eosa is the checker in goppi. goppi has two commands. `goppi` runs the
+comparison. `eosa` checks the result. This section tells you how to check an
+export from **Goppi 0.0.6**, published on npm as `@ntts9990/goppi`
+(`npm install -g @ntts9990/goppi@0.0.6`). For `goppi`, you must have Node.js
+24.x or 26.x. On 26.x, use 26.15.1 or later.
+Goppi 0.0.2 and later include the exporter (`run export-paired`)
 and the portable verifier (`run verify-paired`); the earlier npm `0.0.1` does not.
 Goppi owns the run and native verifier; eosa owns consumer interpretation.
-They remain separate CLI packages, and the same eosa installation can
-inspect other supported producers. For an eligible terminal native paired run
+They are two packages of one product, and you can install either one without the other.
+The same eosa installation can also inspect other supported producers.
+For an eligible terminal native paired run
 with stored lifecycle `completed` or `stopped`, Goppi's documented
 `goppi run export-paired --run RUN --output DIR --json` creates the input
 directory; the command below consumes it. Baseline-only, Docker, active, paused,
 and unsupported restored/imported sources do not qualify. First-party
 maintenance does not independently authenticate the producer.
 
-With Goppi 0.0.5 installed from npm and an eligible run, the two CLI steps are:
+With Goppi 0.0.6 installed from npm and an eligible run, the two CLI steps are:
 
 ```sh
 goppi run export-paired --run YOUR_RUN --output /absolute/path/to/export --json
@@ -1782,7 +2451,13 @@ declared provider or model provenance. For non-deterministic runners,
 strings the producer declared (for example neutral synthetic names such as
 `example-provider` and `example-model-1`, or `null` for
 `deterministic_node_conformance`) with no specific LLM provider or model
-requirement. `not_measured` build identity, `indeterminate` stage classification,
+requirement. `producer_declarations.split` records where the split salt came from.
+Its `limitations` contain `split_salt_guessable` for each salt that Goppi did not
+generate (`synthetic_fixture_fixed` and `human_supplied`). A person who
+has the export can try to guess such a salt and so find the split of a case ID.
+A record that eosa 0.0.3 to 0.0.5 stored can have `human_supplied` without this
+limitation; the salt can be guessed there too.
+`not_measured` build identity, `indeterminate` stage classification,
 and `not_run` stage state remain separate. For installation-pair acceptance, eosa
 independently recomputes Goppi's directory digest from the pinned tarball and
 installed tree, excluding only each package's top-level `node_modules`; it
@@ -1791,6 +2466,35 @@ synthetic, so its match status is reported separately and does not determine
 whether installation succeeded.
 The `capabilities --json` profiles name that family
 `goppi-paired-trajectory-execution-v2` (and its `|outcome-actions` view).
+
+`producer_declarations.runner` also shows the declared thinking level of a Pi run.
+`thinking_level_source` says where the level comes from:
+
+| `thinking_level_source` | `thinking_level` | Meaning |
+| --- | --- | --- |
+| `plan` | text | The plan has this level. |
+| `runner_default` | `max` | The plan has no level, and Goppi used its default. |
+| `not_sent` | `null` | Goppi put no thinking level in the request. |
+
+`not_sent` does not mean that the model did no reasoning. A Pi extension of the harness
+can put a level in the request itself, and Goppi does not know that value. The model can
+also reason by default. The review then adds the interpretation limit
+`thinking_level_not_sent_by_goppi_model_reasoning_unknown`. One declaration applies to
+the two arms. It shows that the arms had the same Goppi setting, and nothing about an
+extension in one arm.
+
+Goppi 0.0.5 or earlier did not send a level to an `openai_compatible` provider, but its
+export still declares one. eosa accepts such an export and adds the limit
+`declared_thinking_level_not_sent_by_goppi`. Do not use that level as the level of the
+run. eosa finds these exports by the provider and the `export_build` version. The export
+gives that version itself, and eosa does not verify it. A Goppi source checkout can also
+have the version of the last release. No version of Goppi sends its default level to this
+provider, so `runner_default` always gets the limit there.
+
+An export with `not_sent` has the extended `paired/schema.json`, and no other export has
+it. eosa refuses the other combinations with `TRAJECTORY_SCHEMA_CONTENT_MISMATCH`. It
+also refuses a level together with `not_sent`, and `null` with another source. eosa 0.0.5
+or earlier refuses each export with `not_sent`.
 
 Use the complete outer directory containing `paired/` and `trajectory/`; a bare
 paired export is not evidence of zero tool calls. Goppi must already be installed
@@ -1834,20 +2538,22 @@ acceptance or a confirmed result:
   trajectory case contexts, with its paired-row count and the rows that declare
   none.
 - Each stage has a `verdict_state`. A closed stage reports the producer's
-  `classification` and `reason_code`. An evaluated stage exports only a
-  `decision_digest`, so its verdict is `digest_only`, not a pass.
+  `classification` and `reason_code`. An evaluated stage of a v1 export has only a
+  `decision_digest`. In a v2 export it also has a `classification`, for example
+  `screened`. In both exports its verdict is `digest_only`, not a pass.
 
 When a stopped cycle's export lacks a stage, the result appends
 `stopped_cycle_absent_stages_may_be_unrecorded` and an
 `obtain_stopped_cycle_stage_record` task scoped to that cycle and stage. The
-export cannot show whether such a stage was planned. Only a closed stage exports
-a reason, so a stopped cycle without one also gets
-`stopped_cycle_stop_reason_not_exported`. Evaluated stages add
-`evaluated_stage_verdicts_are_digest_only` and an `obtain_evaluated_stage_verdict`
-task. These cycle-level tasks do not depend on comparisons: an export with no
-comparable pairs, or with improved outcomes in its recorded stages, can still
-need them. Report them with the comparisons, and do not describe a stopped cycle
-as a completed improvement.
+export cannot show whether such a stage was planned. Only a closed stage has a
+`reason_code`, so a stopped cycle without a closed stage also gets
+`stopped_cycle_stop_reason_not_exported`. In a v2 export, the `not_run_reason`
+of a later stage can still give the cause, for example `earlier_stage_rejected`.
+Evaluated stages add `evaluated_stage_verdicts_are_digest_only` and an
+`obtain_evaluated_stage_verdict` task. These cycle-level tasks do not depend on
+comparisons: an export with no comparable pairs, or with improved outcomes in
+its recorded stages, can still need them. Report them with the comparisons, and
+do not describe a stopped cycle as a completed improvement.
 
 Compare within the complete case/stage/repeat key;
 stages can reuse run IDs and cases. Paired rows, repeated observations and tool
@@ -1882,7 +2588,8 @@ conditions, and comparisons already showing tool-status deltas are excluded.
 Equal projected tool-status counts do not establish identical calls, trace content,
 cause, improvement or approval. It keeps the review's cycle, stage-verdict and
 runner disclosures and their tasks. The default review and new retained records
-use review v3; the action view does not create or read a retained record.
+use review v3, or review v4 for an execution.v2 export; the action view does not
+create or read a retained record.
 
 Exit 0 means analysis completed, including partial capture or unfavorable results.
 The configured verifier **reports** content consistency; eosa does not
@@ -1963,9 +2670,10 @@ The current v2 baseline result identifies its
 applied eosa reader, keeps the Goppi software version unknown and sets
 `declaration_source:null`: the original scope file is not a separate neutral
 metric-meaning pack. The exchange wire version v2 is not a software version.
-Current Goppi baseline result v2 may declare the `pi_1_3_0` runner with
-`support_scope: existing_pi`; this checkout accepts that pair without treating
-it as provider authentication or billing proof. Historical result v1 and
+Current Goppi baseline result v2 may declare the `pi_1_3_0` or `pi_1_8_0` runner
+with `support_scope: existing_pi`, or the `claude_code_2_1_341_native` runner with
+`support_scope: native_claude`; this checkout accepts those pairs without treating
+them as provider authentication or billing proof. Historical result v1 and
 result v2 have distinct runner sets, so an unknown or mismatched profile is
 still refused rather than retried under a different reader.
 
@@ -1988,16 +2696,69 @@ producer authentication. No statistical direction or policy is inferred, and
 this result is not a `read.v2`, acceptance decision, or gate input. It does not
 accept goppi's separate operator-answer exchange.
 
+### See the tokens and the cost of each case
+
+```sh
+eosa audit-baseline --exchange /path/to/agent-exchange --view usage --json
+```
+
+The `usage` view returns `goppi_baseline_usage.v1`. It shows the values of the exchange
+as producer claims. It has no case IDs. `cases[].index` is the same 0-based position as
+in the default result. Each case has one of these states:
+
+| `status` | Tokens | Cost |
+| --- | --- | --- |
+| `observed` | known | known |
+| `partial` | known, but a lower bound | known, but a lower bound |
+| `cost_unknown` | known | unknown |
+| `unknown` | unknown | unknown |
+| `not_stored_per_case` | not in the exchange | not in the exchange |
+
+An unknown cost is `null`. It is never 0. Each cost keeps its `source`, for example
+`pi_reported_runner_usage`, `user_declared_token_prices` or `provider_reported`.
+
+`cost_total` is the sum that eosa makes. eosa adds the costs only if each cost is known,
+complete and from the same source. If not, `cost_total.status` is `withheld`, the value is
+`null`, and `reasons` lists the causes:
+
+| Reason | Cause |
+| --- | --- |
+| `COST_UNKNOWN_FOR_CASES` | One or more cases have an unknown cost. |
+| `COST_NOT_STORED_FOR_CASES` | The exchange has no cost for one or more cases. |
+| `COST_IS_A_LOWER_BOUND` | The producer marks a cost or the total as a lower bound. |
+| `COST_SOURCES_DIFFER` | The costs come from different sources. |
+| `PI_REPORTED_ZERO_COST` | Pi reported a cost of 0. Pi also reports 0 if it has no price or no usage. |
+
+`producer_cost_total` shows the total that Goppi wrote. It is a claim, and it can be a
+total that eosa withholds. eosa compares no cost between two runs. Do not compare them
+yourself if a total is withheld or if the two sources differ.
+
+Limitation: Goppi 0.0.5 or earlier can write an unknown cost of an `openai_compatible`
+run as 0. The exchange has no Goppi version and no provider, so eosa cannot find these
+files with certainty. `PI_REPORTED_ZERO_COST` marks each file that can have this problem.
+A provider that is free gives the same reason.
+
+An exchange with `cost_unknown`, or with one of the sources
+`user_declared_token_prices`, `provider_reported` and `mixed_cost_sources`, has the
+extended `schema.json`. No other exchange has it. eosa refuses the other combinations with
+`BASELINE_SCHEMA_CONTENT_MISMATCH`. It refuses a cost source that the cases or the runner
+do not support with `BASELINE_COST_SOURCE_MISMATCH`. It refuses a total that differs from
+its cases, or that hides an unknown cost, with `BASELINE_COST_TOTAL_MISMATCH`. eosa 0.0.5
+or earlier refuses each exchange with the extended schema.
+
+### Use the Python interface
+
 Python callers can use the same bounded read-once path:
 
 ```python
 from pathlib import Path
-from eosa.instrument.ingest.goppi_baseline import audit_baseline_exchange
+from eosa.instrument.ingest.goppi_baseline import audit_baseline_exchange, audit_baseline_usage
 
 result = audit_baseline_exchange(Path("/path/to/agent-exchange"))
+usage = audit_baseline_usage(Path("/path/to/agent-exchange"))
 ```
 
-It returns the same validated result object. Invalid source input raises a
+Each function returns the same validated object as the command. Invalid source input raises a
 finite `CaptureError` or `BaselineProjectionError`; the CLI projects those
 into one `evidence_error.v2` on stderr with exit 2 and no partial stdout.
 Use `eosa capabilities --json` to confirm that the installed executable
@@ -2141,7 +2902,8 @@ eosa audit-run --goppi-grounded-pilot-exchange /path/to/agent-exchange --json
 The first command uses a synthetic `binary_run_inventory.v1`. The second accepts
 only the experimental `goppi.grounded_pilot_exchange_manifest.v1` repository-study
 profile. It verifies the three selected export files against the manifest before
-normalizing rows; the producer's schema file is hash-checked, not trusted as a
+normalizing rows. The declared total time and total cost must agree with the sums of
+the rows to a relative difference of 1e-9; all counts must be equal. The producer's schema file is hash-checked, not trusted as a
 runtime validator. This is not generic goppi compatibility. No producer process,
 model, credential, network request, or original artifact URI is used.
 
@@ -2176,8 +2938,13 @@ and post-publication failure semantics.
 
 For a saved native measurement, `records replay-measure --root ROOT --id ID --json`
 recalculates from verified retained inputs without reopening original paths.
-`measurement_replay.v1` reports complete canonical outcome `match` (exit 0) or
-`mismatch` (exit 1). A matching error reproduces a refusal, and a matching
+`measurement_replay.v2` reports complete outcome `match` (exit 0) or `mismatch`
+(exit 1). `match` means that `directional.e_upper`, `directional.e_lower`, and
+`diagnostics.brier.value` agree to a relative difference of 1e-9, and that all else is
+equal. `comparison.canonical_bytes_equal` says if the outcomes were equal to the byte;
+if not, the two `canonical_digest` values differ. A stored decision that is not the
+calculated one is always a `mismatch`. A correct record from another computer can also
+give `mismatch` if an e-value is almost equal to the threshold. A matching error reproduces a refusal, and a matching
 `not_measured` read still withholds inference. Incomplete captures and integrity,
 unsupported-content or configuration failures produce typed stderr with exit 2,
 not a comparison. Invocation metadata is never executed. This is current-code

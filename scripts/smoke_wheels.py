@@ -2177,6 +2177,90 @@ def _statistics_report_pilot(cli: Path, work: Path) -> None:
     )
 
 
+def _statistics_measurement_pilot(cli: Path, work: Path) -> None:
+    """Run the checklist, judge, and cost commands and one refusal of each."""
+
+    def refused(arguments: list[str], reason: str) -> None:
+        result = wheel.command([str(cli), *arguments, "--json"], work)
+        wheel.require(
+            result.returncode == EVIDENCE_ERROR_EXIT and not result.stdout
+            and json.loads(result.stderr)["reason"] == reason
+            and str(work) not in result.stderr,
+            f"installed {arguments[0]} did not refuse with {reason}",
+        )
+
+    def saved(name: str, document: dict[str, object]) -> str:
+        path = work / name
+        path.write_text(json.dumps(document))
+        return str(path)
+
+    project = ["project-checklist", "--input",
+               str(wheel.ROOT / "fixtures/examples/statistics/checklist-table.json"), "--view"]
+    paired, groups = work / "checklist-paired.json", work / "checklist-groups.json"
+    _cli_json(cli, [*project, "paired"], paired, work)
+    binding = _cli_json(cli, [*project, "groups"], groups, work)
+    wheel.require(
+        binding["input_identity"] == "sha256:" + hashlib.sha256(paired.read_bytes()).hexdigest(),
+        "installed checklist groups did not bind the paired file bytes",
+    )
+    refused([*project, "evidence"], "INVALID_ARGUMENTS_SEE_HELP")
+
+    judge = ["statistics-judge", "--groups", str(groups), "--policy", saved("judge-policy.json", {
+        "schema": "judge_validity_policy.v1", "known_good_expected": 1, "known_bad_expected": 0,
+        "confidence": 0.95, "dependence": "clustered", "independent_clusters": False,
+    }), "--input"]
+    judged = _cli_json(cli, [*judge, str(paired)], work / "judge.json", work)
+    estimates = {
+        row["stratum"]: (row["arms"]["candidate"]["estimate"], row["both_wrong"])
+        for row in cast(list[dict[str, Any]], judged["strata"])
+    }
+    wheel.require(
+        judged["state"] == "not_measured"
+        and estimates == {"known_good": (None, 1), "known_bad": (0.5, 1)},
+        "installed judge measurement lost missing or shared wrong decisions",
+    )
+    changed = work / "checklist-paired-changed.json"
+    changed.write_bytes(paired.read_bytes() + b"\n")
+    refused([*judge, str(changed)], "INPUT_BINDING_MISMATCH")
+
+    clock, missing = "start_to_endpoint", {"state": "missing", "elapsed_ms": None}
+    run: dict[str, object] = {
+        "run_id": "run-1", "case_id": "case-1", "arm": "candidate", "cluster_id": None,
+        "clock_scope": clock, "measurement_grade": True,
+        "completion": {"state": "reached", "elapsed_ms": 1200},
+        "acceptance": {"state": "failed_before_endpoint", "elapsed_ms": None},
+        "human_touches": 0, "tokens_total": 900, "cost_amount": 0.1, "run_elapsed_ms": 1500,
+    }
+    absent = run | {"run_id": "run-2", "case_id": "case-2", "completion": missing,
+                    "acceptance": missing, "human_touches": None, "tokens_total": None,
+                    "cost_amount": None, "run_elapsed_ms": None}
+    second = run | {"run_id": "run-3", "case_id": "case-3", "human_touches": None,
+                    "cost_amount": 0.2}
+    runs: dict[str, object] = {
+        "schema": "statistics_cost_time_input.v1", "dependence": "independent",
+        "cluster_unit": None, "pairing": "unpaired", "clock_scope": clock, "currency": "USD",
+        "confidence": 0.95, "fixed_sample": False, "sign_flip_invariance": False,
+        "additional_repeat_slots_excluded": 2, "runs": [run, absent, second],
+    }
+    cost = _cli_json(
+        cli, ["statistics-cost", "--input", saved("cost-runs.json", runs)], work / "cost.json", work
+    )
+    arm = cast(dict[str, Any], cost["arms"])["candidate"]
+    wheel.require(
+        arm["planned_runs"] == len(cast(list[object], runs["runs"]))
+        and arm["human_touches"] == {"recorded": 1, "median": 0, "max": 0}
+        and arm["cost_amount"] == {"recorded": 2, "median": 0.15, "max": 0.2}
+        and arm["run_elapsed_ms"] == {"recorded": 2, "median": 1500, "max": 1500}
+        and cast(dict[str, Any], cost["counts"])["additional_repeat_slots_excluded"]
+        == runs["additional_repeat_slots_excluded"]
+        and arm["endpoints"]["acceptance"]["counts"]
+        == {"reached": 0, "censored": 0, "failed_before_endpoint": 2, "missing": 1},
+        "installed cost summary merged zero, failed, and missing values",
+    )
+    mixed = runs | {"runs": [run, absent | {"clock_scope": "another_clock"}]}
+    refused(["statistics-cost", "--input", saved("cost-mixed.json", mixed)], "CLOCK_SCOPE_MIXED")
+
+
 def _bound_deepeval_record_pilot(
     cli: Path, work: Path, capabilities: dict[str, object], *, source_fixture: Path
 ) -> None:
@@ -4492,10 +4576,21 @@ def _measurement_replay_pilot(cli: Path, work: Path) -> None:
         work / "measurement-replay.json",
         work,
     )
-    wheel.require(replay.get("schema") == "measurement_replay.v1", "replay schema mismatch")
+    wheel.require(replay.get("schema") == "measurement_replay.v2", "replay schema mismatch")
     wheel.require(
         replay["comparison"]
-        == {"state": "match", "scope": "canonical_outcome_kind_and_full_document"},
+        == {
+            "state": "match",
+            "scope": "canonical_outcome_kind_and_full_document",
+            "rule": "tolerant_numbers_agree_within_relative_tolerance_and_all_else_is_equal",
+            "tolerant_numbers": [
+                "directional.e_upper",
+                "directional.e_lower",
+                "diagnostics.brier.value",
+            ],
+            "relative_tolerance": 1e-9,
+            "canonical_bytes_equal": True,
+        },
         "saved measurement did not recalculate after originals disappeared",
     )
     _native_refusal(
@@ -5122,6 +5217,7 @@ def _smoke(dist: Path) -> None:
         _evidence_pilots(cli, fixtures, work)
         _statistics_common_pilot(cli, work)
         _statistics_report_pilot(cli, work)
+        _statistics_measurement_pilot(cli, work)
         _record_pilots(cli, fixtures, work)
         _deepeval_pilot(cli, work)
         _deepeval_flaky_fields_pilot(cli, work)

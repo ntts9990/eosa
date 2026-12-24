@@ -29,14 +29,21 @@ from eosa.instrument.evidence.statistics_selection import (
     RESULT_SCHEMA_V2,
 )
 from eosa.instrument.evidence.statistics_synthesis import (
+    BLANKS_SYNTHESIS_SCHEMA,
     COST_SYNTHESIS_SCHEMA,
+    OUTCOME_COST_SYNTHESIS_SCHEMA,
+    OUTCOME_SYNTHESIS_SCHEMA,
     SYNTHESIS_SCHEMA,
     SYNTHESIS_SCHEMA_V2,
     StatisticsLedgerError,
 )
 from eosa.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
+from eosa.instrument.service.rare_violation import exact_upper_limit
 
-SYNTHESIS_SCHEMAS = (SYNTHESIS_SCHEMA, SYNTHESIS_SCHEMA_V2, COST_SYNTHESIS_SCHEMA)
+SYNTHESIS_SCHEMAS = (
+    SYNTHESIS_SCHEMA, SYNTHESIS_SCHEMA_V2, COST_SYNTHESIS_SCHEMA,
+    OUTCOME_SYNTHESIS_SCHEMA, OUTCOME_COST_SYNTHESIS_SCHEMA, BLANKS_SYNTHESIS_SCHEMA,
+)
 SELECTION_SCHEMAS = (RESULT_SCHEMA, RESULT_SCHEMA_V2, COST_SELECTION_SCHEMA)
 SYNTHESIS_MAX_BYTES = 1_048_576
 _DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
@@ -57,7 +64,8 @@ def configure(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--pair-binary", type=Path, metavar="FILE")
     parser.add_argument("--labels", type=Path, metavar="FILE", help="Local digest-to-label map.")
     parser.add_argument("--format", required=True, choices=("md", "html"))
-    parser.add_argument("--local", action="store_true", help="Enable private label display.")
+    parser.add_argument("--local", action="store_true",
+                        help="Show private labels and the texts of a run statement.")
     parser.add_argument(
         "--synthesis-sha256",
         metavar="DIGEST",
@@ -70,6 +78,9 @@ def _read_profile(path: Path, location: str, schemas: tuple[str, ...]) -> Artifa
     schema = document.get("schema")
     if schema not in schemas:
         raise common_input_error("UNSUPPORTED_REPORT_INPUT_SCHEMA", location)
+    if schema in SYNTHESIS_SCHEMAS and "evidence_state" not in document:
+        # The file has the findings of earlier rules. A field that a reader adds would hide this.
+        raise common_input_error("SYNTHESIS_MUST_BE_MADE_AGAIN_FROM_LEDGER", location)
     validate(
         packaged_validator(cast(str, schema)), document, EvidenceError, "INVALID_INPUT", location
     )
@@ -114,7 +125,12 @@ def _produce(args: argparse.Namespace) -> str:
     pair = read_report_pair(cast(Path | None, args.pair_binary))
     try:
         primary = verify_report(
-            synthesis.document, ledgers, selection.document, pair, pinned=pin is not None
+            synthesis.document,
+            ledgers,
+            selection.document,
+            pair,
+            exact_upper_limit,
+            pinned=pin is not None,
         )
     except StatisticsLedgerError as exc:
         raise common_input_error(exc.code, "/synthesis", code="INPUT_BINDING_MISMATCH") from exc
@@ -126,6 +142,8 @@ def _produce(args: argparse.Namespace) -> str:
         pair,
         _read_labels(cast(Path | None, args.labels)),
         html=args.format == "html",
+        local=args.local,
+        pinned=pin is not None,
     )
 
 

@@ -13,6 +13,7 @@ from _baseline_exchange import (
     SyntheticBaselineExchange,
     build_baseline_exchange,
     build_pi13_v2_exchange,
+    set_first_usage,
 )
 from eosa_core.canonical import canonical_bytes
 
@@ -110,6 +111,10 @@ def test_pi13_result_v2_is_descriptive_and_keeps_source_claims_unverified() -> N
 @pytest.mark.parametrize("result_v2", [False, True])
 def test_legacy_pi_runner_remains_supported_in_both_result_generations(result_v2: bool) -> None:
     fixture = build_pi13_v2_exchange() if result_v2 else build_baseline_exchange()
+    if not result_v2:
+        fixture.export["aggregate_cost"].update(
+            status="reported_estimate", source="source_result.pi_reported_cost_usd"
+        )
     runner = {
         **fixture.export["source"]["runner"],
         "profile": "pi_0_84_4",
@@ -190,19 +195,19 @@ def test_common_result_preserves_false_missing_and_exact_file_identities() -> No
 
 
 def test_common_result_does_not_expose_private_producer_fields() -> None:
-    fixture = build_baseline_exchange()
+    fixture = build_pi13_v2_exchange()
     fixture.export["include_answers"] = True
     fixture.rows[0]["answer"] = {
         "included": True, "availability": "included_private", "value": "ANSWER_SENTINEL"
     }
     fixture.rows[0]["outcome"]["reason"] = "REASON_SENTINEL"
-    fixture.rows[0]["usage"].update(
+    set_first_usage(
+        fixture,
         status="observed",
         input_tokens=864209,
         output_tokens=11,
         total_tokens=864220,
         reported_cost=12345.25,
-        source="claude_cli_reported",
     )
     result = canonical_bytes(project_baseline_result(fixture.documents()))
     for private in (
@@ -228,22 +233,27 @@ def test_common_result_uses_same_exchange_validation_without_direction() -> None
     [
         ("observed", True, False),
         ("partial", True, True),
-        ("unknown", False, False),
+        ("unknown", False, True),
         ("not_stored_per_case", False, False),
     ],
 )
 def test_producer_usage_states_remain_admissible(
     status: str, measured: bool, lower_bound: bool
 ) -> None:
-    fixture = build_baseline_exchange()
-    fixture.rows[0]["usage"].update(
+    fixture = build_pi13_v2_exchange()
+    sources = {
+        "unknown": "runner_unknown_cost",
+        "not_stored_per_case": "product_result_stores_aggregate_only",
+    }
+    set_first_usage(
+        fixture,
         status=status,
         input_tokens=3 if measured else None,
         output_tokens=2 if measured else None,
         total_tokens=5 if measured else None,
         reported_cost=0.25 if measured else None,
         cache_read_tokens=1 if measured else None,
-        source="claude_cli_reported" if measured else "runner_unknown_cost",
+        source=sources.get(status, "pi_reported_runner_usage"),
         lower_bound=lower_bound,
     )
     assert project_baseline_result(fixture.documents())["processing"] == {
@@ -456,7 +466,7 @@ def test_endpoint_failure_false_and_missing_attempt_do_not_change_labels() -> No
 
 
 def test_answer_reason_usage_and_authority_flags_never_leave_projection() -> None:
-    fixture = build_baseline_exchange()
+    fixture = build_pi13_v2_exchange()
     fixture.export["include_answers"] = True
     fixture.rows[0]["answer"] = {
         "included": True,
@@ -464,13 +474,13 @@ def test_answer_reason_usage_and_authority_flags_never_leave_projection() -> Non
         "value": {"private": "ANSWER_SENTINEL"},
     }
     fixture.rows[0]["outcome"]["reason"] = "REASON_SENTINEL"
-    fixture.rows[0]["usage"].update(
+    set_first_usage(
+        fixture,
         status="observed",
         input_tokens=864209,
         output_tokens=11,
         total_tokens=864220,
         reported_cost=12345.25,
-        source="claude_cli_reported",
     )
     rendered = canonical_bytes(_bundle(fixture))
     for secret in (

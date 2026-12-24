@@ -51,6 +51,12 @@ _MEMBERS: Final = {
 }
 _POLICY = CapturePolicy(len(_MEMBERS), 16 * _MIB, sum(_MEMBERS.values()), 2)
 _VERIFICATION = "goppi.external_paired_verification.v1"
+# Each other reason is INVALID_INPUT.
+_REASON_CODES: Final = {
+    "EXTERNAL_PAIRED_PROFILE_REQUIRED": "UNSUPPORTED_FORMAT",
+    "EXTERNAL_PAIRED_EXPORT_AGAIN_REQUIRED": "UNSUPPORTED_FORMAT",
+    "EXTERNAL_PAIRED_ATTACHMENT_HISTORY_MISMATCH": "INPUT_BINDING_MISMATCH",
+}
 type Capture = dict[str, CapturedBytes]
 
 
@@ -299,12 +305,7 @@ def read_external_paired(
         ) from None
     except (ExternalPairedError, CommonPairedError) as exc:
         reason = exc.code if isinstance(exc, CommonPairedError) else str(exc)
-        code = (
-            "UNSUPPORTED_FORMAT"
-            if reason
-            in ("EXTERNAL_PAIRED_PROFILE_REQUIRED", "EXTERNAL_PAIRED_EXPORT_AGAIN_REQUIRED")
-            else "INVALID_INPUT"
-        )
+        code = _REASON_CODES.get(reason, "INVALID_INPUT")
         raise TrajectoryInputError(code, reason, "/exchange") from None
     return (
         projection,

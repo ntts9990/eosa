@@ -43,7 +43,14 @@ def _contract(name: str, properties: dict[str, Any], definitions: dict[str, Any]
 
 
 def build_report() -> dict[str, Any]:
-    definitions, _ = embed_contracts(ROOT, (COMMON,), namespaces={COMMON: "result"})
+    # A result with two or more reasons has version 3; the versions differ only in `reasons`.
+    definitions: dict[str, Any] = {}
+    versions = {"v1": "result", "v3": "result_with_reasons"}
+    for version, name in versions.items():
+        embedded, _ = embed_contracts(
+            ROOT, (COMMON,), versions={COMMON: version}, namespaces={COMMON: name}
+        )
+        definitions |= embedded
     sources: dict[str, Any] = {
         "kind": {"const": "verified_goppi_external_exchange"},
         "verifier_response_schema": {"const": "goppi.external_paired_verification.v1"},
@@ -135,7 +142,7 @@ def build_report() -> dict[str, Any]:
             "confirmation": {"const": "not_established"},
             "preregistration": {"const": "unverified"},
             "limitations": {"const": list(LIMITATIONS)},
-            "result": reference("result"),
+            "result": {"oneOf": [reference(name) for name in versions.values()]},
         },
         definitions,
     )

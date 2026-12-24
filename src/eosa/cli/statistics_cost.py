@@ -3,19 +3,24 @@
 from __future__ import annotations
 
 import argparse
+import re
 from pathlib import Path
 from typing import cast
 
-from eosa.cli.evidence import run_cli
+from eosa.cli.evidence import ReportOutput, plain_report, run_cli
 from eosa.cli.statistics_input import common_input_error, validated_file
 from eosa.instrument.evidence.statistics_cost import (
     INPUT_SCHEMA,
     RESULT_SCHEMA,
     CostTimeError,
+    amount_text,
     parse_cost_time_input,
     summarize_cost_time,
 )
 from eosa.instrument.service.rare_violation import exact_interval
+
+# A member value only: identifiers in this result cannot contain a space.
+_EXPONENT_NUMBER = re.compile(r"(?<=: )-?[0-9]+(?:\.[0-9]+)?e-[0-9]+")
 
 
 def configure(parser: argparse.ArgumentParser) -> None:
@@ -37,5 +42,11 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
         raise common_input_error(str(exc), "/input") from exc
 
 
+def human(report: dict[str, object]) -> str:
+    """Show small amounts such as 0.000042 in positional form."""
+    return _EXPONENT_NUMBER.sub(lambda match: amount_text(match[0]), plain_report(report))
+
+
 def main(argv: list[str]) -> int:
-    return run_cli("statistics-cost", argv, configure, produce, RESULT_SCHEMA)
+    output = ReportOutput(RESULT_SCHEMA, human=human)
+    return run_cli("statistics-cost", argv, configure, produce, output)

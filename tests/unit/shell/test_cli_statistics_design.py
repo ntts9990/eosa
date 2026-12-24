@@ -30,6 +30,30 @@ def declaration_document() -> dict[str, Any]:
     }
 
 
+def report_from_ledger(
+    ledger_file: str | Path,
+    capsys: pytest.CaptureFixture[str],
+    *options: str,
+    render_options: tuple[str, ...] = (),
+) -> tuple[dict[str, Any], str]:
+    """Synthesize one ledger, then return that synthesis and its Markdown report."""
+    from eosa.cli.main import main as cli
+
+    ledger = Path(ledger_file)
+    selection = ledger.with_name("report-selection.json")
+    selection.write_text(json.dumps(json.loads(ledger.read_text())["selection"]))
+    command = ["statistics-ledger", "--ledger", str(ledger), *options, "--report-ready", "--json"]
+    assert cli(command) == 0
+    synthesis_text = capsys.readouterr().out
+    synthesis = ledger.with_name("report-synthesis.json")
+    synthesis.write_text(synthesis_text)
+    assert cli([
+        "render-report", "--selection", str(selection), "--synthesis", str(synthesis),
+        "--ledger", str(ledger), "--format", "md", *render_options,
+    ]) == 0
+    return json.loads(synthesis_text), capsys.readouterr().out
+
+
 def test_shape_only_cluster_route_and_unverified_timing(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -134,6 +158,16 @@ def test_grouped_cli_policy_result_and_ledger_share_identity(
     assert synthesis["methods"][1]["values"]["clusters"] == expected_clusters
     assert cli(["statistics-ledger", "--ledger", str(ledger_file), "--view", "summary"]) == 0
     assert "Grouped bootstrap interval" in capsys.readouterr().out
+
+    _, text = report_from_ledger(ledger_file, capsys)
+    interval_line, coverage_line = text.split("compare_versions.paired_cluster.v1: ")[1].split(
+        "\n"
+    )[:2]
+    assert "-100.000000%, 100.000000%" in interval_line and "Nominal level: 95" in interval_line
+    assert "interval_coverage_not_established_for_design" in coverage_line
+    # The grouped result stores no slot count, so the report gives only the stored exclusion.
+    assert "Primary-result slots" not in text
+    assert "Additional repeat slots excluded from the primary result: 0." in text
 
 
 def paired_document() -> dict[str, object]:

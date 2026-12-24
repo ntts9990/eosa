@@ -1,0 +1,364 @@
+{
+  "$defs": {
+    "digest": {
+      "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])",
+      "type": "string"
+    },
+    "entry": {
+      "additionalProperties": false,
+      "else": {
+        "properties": {
+          "input_identity": {
+            "type": "null"
+          },
+          "policy_sha256": {
+            "type": "null"
+          },
+          "reason": {
+            "const": "result_not_supplied"
+          },
+          "result": {
+            "type": "null"
+          },
+          "result_digest": {
+            "type": "null"
+          },
+          "result_file_sha256": {
+            "type": "null"
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "state": {
+            "const": "recorded"
+          }
+        }
+      },
+      "properties": {
+        "command": {
+          "const": "statistics-cost"
+        },
+        "goal": {
+          "const": "compare_versions"
+        },
+        "input_identity": {
+          "$ref": "#/$defs/nullable_digest"
+        },
+        "method": {
+          "const": "cost_time_run_summary.v1"
+        },
+        "policy_sha256": {
+          "$ref": "#/$defs/nullable_digest"
+        },
+        "randomness": {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "none"
+            },
+            "seed": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "kind",
+            "seed"
+          ],
+          "type": "object"
+        },
+        "reason": {
+          "enum": [
+            null,
+            "result_not_supplied"
+          ]
+        },
+        "result": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object"
+            }
+          ]
+        },
+        "result_digest": {
+          "$ref": "#/$defs/nullable_digest"
+        },
+        "result_file_sha256": {
+          "$ref": "#/$defs/nullable_digest"
+        },
+        "result_schema": {
+          "const": "statistics_cost_time_summary.v1"
+        },
+        "rule": {
+          "const": "compare_versions.cost_time_summary.v1"
+        },
+        "state": {
+          "enum": [
+            "recorded",
+            "not_measured"
+          ]
+        }
+      },
+      "required": [
+        "rule",
+        "goal",
+        "method",
+        "command",
+        "result_schema",
+        "randomness",
+        "state",
+        "reason",
+        "input_identity",
+        "policy_sha256",
+        "result_file_sha256",
+        "result_digest",
+        "result"
+      ],
+      "then": {
+        "properties": {
+          "input_identity": {
+            "$ref": "#/$defs/digest"
+          },
+          "reason": {
+            "type": "null"
+          },
+          "result": {
+            "type": "object"
+          },
+          "result_digest": {
+            "$ref": "#/$defs/digest"
+          },
+          "result_file_sha256": {
+            "$ref": "#/$defs/digest"
+          }
+        }
+      },
+      "type": "object"
+    },
+    "nullable_digest": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/digest"
+        }
+      ]
+    }
+  },
+  "$id": "urn:eosa:contract:statistics_ledger.v7",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A statistics ledger with outcomes that a locked declaration does not have, or with a result that two or more reasons block. The declaration, the selection, and each result meet their own contracts; eosa checks these separately. A ledger grants no approval.",
+  "properties": {
+    "declaration": {
+      "additionalProperties": false,
+      "properties": {
+        "document": {
+          "type": "object"
+        },
+        "identity": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "required": [
+        "identity",
+        "document"
+      ],
+      "type": "object"
+    },
+    "entries": {
+      "items": {
+        "$ref": "#/$defs/entry"
+      },
+      "maxItems": 1,
+      "type": "array"
+    },
+    "execution_authorized": {
+      "const": false
+    },
+    "human_review": {
+      "const": "required"
+    },
+    "input_identity": {
+      "description": "Raw cost/time input bytes identity when supplied.",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/digest"
+        }
+      ]
+    },
+    "limitations": {
+      "const": [
+        "results_are_source_claims",
+        "independent_execution_not_verified",
+        "ledger_not_authenticated",
+        "no_approval_authority",
+        "registration_time_not_verified"
+      ]
+    },
+    "merge_authorized": {
+      "const": false
+    },
+    "outcome_counts": {
+      "additionalProperties": false,
+      "description": "The outcomes of a declaration that states no unavailable outcome, next to the outcomes that the results count. `counted` is null if the results have unavailable outcomes, but no result counts both arms of all planned cases. `refused_methods` names each selected method that the counted numbers do not permit.",
+      "properties": {
+        "counted": {
+          "additionalProperties": false,
+          "properties": {
+            "complete_cases": {
+              "maximum": 10000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "unavailable_slots": {
+              "maximum": 640000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "complete_cases",
+            "unavailable_slots"
+          ],
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "declared": {
+          "additionalProperties": false,
+          "properties": {
+            "complete_cases": {
+              "maximum": 10000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "unavailable_slots": {
+              "const": 0
+            }
+          },
+          "required": [
+            "complete_cases",
+            "unavailable_slots"
+          ],
+          "type": "object"
+        },
+        "refused_methods": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "codes": {
+                "items": {
+                  "enum": [
+                    "MEASUREMENT_TYPE_MISMATCH",
+                    "DESIGN_MISMATCH",
+                    "NO_PLANNED_INVENTORY",
+                    "UNIT_OF_ANALYSIS_MISMATCH",
+                    "NOT_INDEPENDENT_UNITS",
+                    "INSUFFICIENT_PAIRS",
+                    "INSUFFICIENT_RUNS",
+                    "INSUFFICIENT_CASES",
+                    "NOT_CLUSTERED_DESIGN",
+                    "STRATUM_METHOD_REQUIRED",
+                    "NO_CLUSTER_OR_STRATUM",
+                    "DEPENDENCE_UNKNOWN",
+                    "NO_DECLARED_STRATA"
+                  ]
+                },
+                "maxItems": 6,
+                "minItems": 1,
+                "type": "array",
+                "uniqueItems": true
+              },
+              "rule": {
+                "const": "compare_versions.cost_time_summary.v1"
+              }
+            },
+            "required": [
+              "rule",
+              "codes"
+            ],
+            "type": "object"
+          },
+          "maxItems": 8,
+          "type": "array"
+        }
+      },
+      "required": [
+        "declared",
+        "counted",
+        "refused_methods"
+      ],
+      "type": "object"
+    },
+    "run_statement": {
+      "additionalProperties": false,
+      "description": "What the operator states about the run. eosa does not check it, and no finding or conclusion reads it.",
+      "properties": {
+        "claim_scope": {
+          "const": "operator_declared_unverified"
+        },
+        "file_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "statement": {
+          "properties": {
+            "schema": {
+              "const": "statistics_run_statement.v1"
+            }
+          },
+          "required": [
+            "schema"
+          ],
+          "type": "object"
+        },
+        "statement_digest": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "required": [
+        "file_sha256",
+        "statement_digest",
+        "claim_scope",
+        "statement"
+      ],
+      "type": "object"
+    },
+    "schema": {
+      "const": "statistics_ledger.v7"
+    },
+    "selection": {
+      "properties": {
+        "schema": {
+          "const": "statistics_selection.v3"
+        }
+      },
+      "required": [
+        "schema"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema",
+    "declaration",
+    "selection",
+    "input_identity",
+    "entries",
+    "human_review",
+    "merge_authorized",
+    "execution_authorized",
+    "limitations",
+    "outcome_counts"
+  ],
+  "title": "statistics_ledger.v7",
+  "type": "object"
+}

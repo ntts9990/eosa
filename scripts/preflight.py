@@ -196,8 +196,8 @@ def steps_for(mode: Literal["docs", "full"], dist: str) -> tuple[Step, ...]:
         Step("pyright", (*uv, "pyright"), 600),
         Step("lint_imports", (*uv, "lint-imports"), 300),
         Step("deptry", (*uv, "deptry", "."), 300),
-        # Hosted macOS reached 94% when the 900-second pytest budget expired.
-        Step("pytest", (*uv, "python", "-m", "pytest", "-n", "2", "--dist", "loadfile"), 1200),
+        # Only for a run that hangs: about two times the slowest finished hosted run (1,064 s).
+        Step("pytest", (*uv, "python", "-m", "pytest", "-n", "3", "--dist", "loadfile"), 2400),
         build,
         smoke,
         Step("pure_sync", ("uv", "sync", "--frozen", "--only-group", "pure"), 600, True),
@@ -319,6 +319,23 @@ def run_steps(root: Path, report_path: Path, report: ReportData, steps: tuple[St
     return 0
 
 
+def _stop_reason(report: ReportData) -> str | None:
+    """Name the step that stopped the run, so the end of a long log shows the cause."""
+    for step in report["steps"]:
+        if step["status"] == "timed_out":
+            return (
+                f"step {step['name']} failed: "
+                f"time limit of {step['timeout_seconds']} seconds reached"
+            )
+        if step["status"] == "interrupted":
+            return f"step {step['name']} was interrupted"
+        if step["status"] == "failed":
+            code = step["returncode"]
+            cause = "the command did not start" if code is None else f"exit code {code}"
+            return f"step {step['name']} failed: {cause}"
+    return None
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", choices=("auto", "full"), default="auto")
@@ -347,6 +364,8 @@ def main(argv: list[str] | None = None) -> int:
         print("preflight: unable to write report or create build directory", file=sys.stderr)
         return 2
     print(f"preflight: {report['status']} ({selection.mode}); report: {REPORT}", flush=True)
+    if (reason := _stop_reason(report)) is not None:
+        print(f"preflight: {reason}", flush=True)
     return result
 
 

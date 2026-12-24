@@ -22,6 +22,9 @@ RESULT_SCHEMA = "goppi_eosa.paired_binary_common_result.v1"
 MC_RESULT_SCHEMA = "goppi_eosa.paired_binary_common_result.v2"
 REPORT_SCHEMA = "goppi_eosa.paired_binary_common_report.v1"
 MC_REPORT_SCHEMA = "goppi_eosa.paired_binary_common_report.v2"
+# Only a result with two or more reasons has these versions.
+REASONS_RESULT_SCHEMA = "goppi_eosa.paired_binary_common_result.v3"
+REASONS_REPORT_SCHEMA = "goppi_eosa.paired_binary_common_report.v3"
 METHOD = "paired_case_mean_percentile_sign_flip.v1"
 CASE_ORDER = "utf8_bytewise_ascending"
 STAGE_SPLIT = {"same_batch": "explore", "held_in": "explore", "held_out": "confirm"}
@@ -41,11 +44,15 @@ MAX_CASES = 10_000
 MIN_REPLICATES = 64
 MAX_REPLICATES = 10_000
 MAX_WORK = 1_000_000
+# Above 12 cases, each case needs the smallest number of bootstrap rows and of sign rows.
+MAX_MEASURED_CASES = min(MAX_CASES, MAX_WORK // (2 * MIN_REPLICATES))
 MAX_SAFE_INTEGER = 2**53 - 1
 EXACT_MAX_CASES = 12
 MIN_MEASURED_CASES = 2
 MAX_ALPHA = 0.5
 DEFAULT_REPLICATES = 5000
+# The largest number of cases for which a policy with the default numbers of rows is possible.
+MAX_DEFAULT_POLICY_CASES = MAX_WORK // (2 * DEFAULT_REPLICATES)
 SEED_BYTES = 32
 GENERATOR_ID = "eosa.resample_sha256_counter.v1"
 ASSUMPTIONS = (
@@ -433,24 +440,16 @@ def _rank(ordered: Sequence[float], probability: float) -> float:
     return ordered[low] + (ordered[high] - ordered[low]) * (position - low)
 
 
-def _withheld_reason(planned: int, complete: int) -> str | None:
-    if planned < MIN_MEASURED_CASES:
-        return "insufficient_cases"
-    return "primary_unavailable" if complete != planned else None
+def _count_reasons(planned: int, complete: int) -> list[str]:
+    """List the reasons that the case counts alone show."""
+    return [
+        *(["insufficient_cases"] if planned < MIN_MEASURED_CASES else []),
+        *(["primary_unavailable"] if complete != planned else []),
+    ]
 
 
 def _direction(net: int) -> str:
     return "positive" if net > 0 else "negative" if net < 0 else "zero"
-
-
-def _reason(data: CommonInput, policy: CommonPolicy, complete: int) -> str | None:
-    withheld = _withheld_reason(len(data.cases), complete)
-    if withheld is not None:
-        return withheld
-    for name, holds in policy.assumptions:
-        if not holds:
-            return name + "_unasserted"
-    return None
 
 
 def _inference(
@@ -486,6 +485,14 @@ def _inference(
     )
 
 
+def _all_reasons(data: CommonInput, policy: CommonPolicy, complete: int) -> list[str]:
+    """List every reason that blocks the result. A version 1 result names only the first."""
+    return [
+        *_count_reasons(len(data.cases), complete),
+        *(name + "_unasserted" for name, holds in policy.assumptions if not holds),
+    ]
+
+
 def compute_common_paired(
     data: CommonInput, policy: CommonPolicy, *, include_mc_resolution: bool = False
 ) -> dict[str, object]:
@@ -515,7 +522,8 @@ def compute_common_paired(
             differences.append(candidate - baseline)
     complete = len(differences)
     n = len(data.cases)
-    reason = _reason(data, policy, complete)
+    reasons = _all_reasons(data, policy, complete)
+    reason = reasons[0] if reasons else None
     effect: float | None = None
     direction: str | None = None
     interval: dict[str, object] | None = None
@@ -525,7 +533,7 @@ def compute_common_paired(
         if include_mc_resolution and policy.sign_vectors is not None:
             test["smallest_reachable_p"] = monte_carlo_resolution(len(policy.sign_vectors))
         direction = _direction(transitions["fail_pass"] - transitions["pass_fail"])
-    return {
+    result: dict[str, object] = {
         "schema": MC_RESULT_SCHEMA
         if test is not None and "smallest_reachable_p" in test
         else RESULT_SCHEMA,
@@ -561,6 +569,9 @@ def compute_common_paired(
         "merge_authorized": False,
         "execution_authorized": False,
     }
+    if len(reasons) > 1:
+        result |= {"schema": REASONS_RESULT_SCHEMA, "reasons": reasons}
+    return result
 
 
 def _slots_consistent(
@@ -629,12 +640,17 @@ def common_result_consistent(result: Mapping[str, object]) -> bool:
         return False
     planned, reason = counts["planned_cases"], result["reason"]
     measured = result["state"] == "measured"
-    withheld = _withheld_reason(planned, counts["complete_cases"])
-    if withheld is not None or not measured:
-        permitted = (
-            [name + "_unasserted" for name in ASSUMPTIONS] if withheld is None else [withheld]
+    counted = _count_reasons(planned, counts["complete_cases"])
+    if counted or not measured:
+        # Version 3 lists two or more reasons. A result of another version has only `reason`.
+        named = cast(list[object], result.get("reasons", [reason]))
+        others = named[len(counted):]
+        return (
+            not measured
+            and named[:1] == [reason]
+            and named[:len(counted)] == counted
+            and others == [n for a in ASSUMPTIONS if (n := a + "_unasserted") in others]
         )
-        return not measured and reason in permitted
     gained, lost = moves["fail_pass"], moves["pass_fail"]
     differences = (1,) * gained + (-1,) * lost + (0,) * (planned - gained - lost)
     level = cast(Mapping[str, float], result["interval"])["level"]

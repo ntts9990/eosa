@@ -26,3 +26,10 @@ matrix job, scheduled run, package version, or output contract changes.
 
 The isolated trial resolved pytest-xdist 3.8.0 and execnet 2.1.2; both report
 MIT license metadata. They are development tools, not distribution requirements.
+
+## Note of 2026-12-22: three workers
+
+The full pytest step now uses three workers. With two workers, the larger suite
+used up to 85% of its time limit on the hosted runners. The time limit, the
+selected tests, and `--dist loadfile` do not change. The text above keeps the
+measurements and the decision of the first version with two workers.

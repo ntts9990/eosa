@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import random
 from copy import deepcopy
+from itertools import product
 from pathlib import Path
 from typing import Any, cast
 
@@ -232,3 +233,31 @@ def test_an_incomplete_case_cannot_have_two_observed_slots() -> None:
     observed = counts["observed_one_slots"] + counts["observed_zero_slots"]
     assert observed == counts["planned_slots"]
     assert not common_result_consistent(result)
+
+
+def test_a_result_lists_every_reason_and_keeps_the_first() -> None:
+    fixture = _fixture("12")
+    for blank, single, broken in product(
+        (False, True), (False, True), product((False, True), repeat=len(ASSUMPTIONS))
+    ):
+        document, policy = deepcopy(fixture["input"]), deepcopy(fixture["policy"])
+        if single:
+            document["cases"] = document["cases"][:1]
+            policy["bootstrap_indices"] = [[0]] * policy["bootstrap_replicates"]
+        if blank:
+            document["cases"][0]["candidate"] = {"status": "missing", "reason": "infra"}
+        policy |= {name: not gone for name, gone in zip(ASSUMPTIONS, broken, strict=True)}
+        expected = [
+            *(["insufficient_cases"] if single else []),
+            *(["primary_unavailable"] if blank else []),
+            *(f"{name}_unasserted"
+              for name, gone in zip(ASSUMPTIONS, broken, strict=True) if gone),
+        ]
+        result = evaluate_common_paired(document, policy)
+        assert result["reason"] == (expected[0] if expected else None)
+        if len(expected) > 1:
+            assert result["schema"] == "goppi_eosa.paired_binary_common_result.v3"
+            assert result["reasons"] == expected
+        else:
+            assert result["schema"] == "goppi_eosa.paired_binary_common_result.v1"
+            assert "reasons" not in result

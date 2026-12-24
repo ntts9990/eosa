@@ -7,6 +7,7 @@ import json
 import random
 from collections.abc import Callable
 from dataclasses import dataclass
+from itertools import product
 from pathlib import Path
 from typing import Any, cast
 
@@ -152,16 +153,7 @@ def _execution(
         "arms": {arm: {"kind": "opaque_label", "value": arm} for arm in ("baseline", "candidate")},
         "conditions": {"invariant_expected": "synthetic", "invariant_mismatch": "record"},
         "retry_policy": {"max_infra_retries": 1},
-        "condition_findings": [
-            {
-                "case_id": case,
-                "expected": "synthetic",
-                "attached": [True, True],
-                "observed": ["synthetic", "other" if index else "synthetic"],
-                "mismatch": bool(index),
-            }
-            for index, case in enumerate(cases)
-        ],
+        "condition_findings": [],
         "verifier": {"outcome_origin": origin, "profile": PROFILES[origin]},
         "claims": dict(CLAIMS),
         "counts": {
@@ -191,6 +183,7 @@ def _exchange(
     *,
     origin: str = ORIGIN,
     outcomes: list[tuple[str, str]] | None = None,
+    conditions: list[tuple[str | None, str | None]] | None = None,
     change: Change | None = None,
 ) -> tuple[Path, dict[str, Any]]:
     exchange = root / "exchange"
@@ -223,8 +216,6 @@ def _exchange(
         cast(dict[str, object], execution["runner"])["profile"] = "native"
     elif mutation == "mixed-origin":
         cast(dict[str, object], rows[-1]["verifier"])["outcome_origin"] = RECOMPUTED
-    elif mutation == "exclude-condition":
-        _missing_primary(execution, rows)
     elif mutation in {
         "reserved-missing",
         "partial",
@@ -252,6 +243,9 @@ def _exchange(
             cast(dict[str, object], rows[0]["verifier"]),
             cast(dict[str, object], rows[-1]["verifier"]),
         )
+    execution["condition_findings"] = _findings(cases, rows, conditions)
+    if mutation == "exclude-condition":
+        _exclude_mismatches(execution, rows)
     origin_counts = _origin_counts(rows)
     claims = {**CLAIMS, "external_judgment_transcribed": origin_counts["transcribed"] != 0}
     execution["claims"] = claims.copy()
@@ -420,11 +414,41 @@ def _missing(reason: str = "unknown") -> dict[str, object]:
     return {"status": "missing", "reason": reason, "scored_value": None, "verifier_value": None}
 
 
-def _missing_primary(execution: dict[str, object], rows: list[dict[str, object]]) -> None:
-    """Exclude the primary pair of every case after the first, as the producer does."""
-    cast(dict[str, object], execution["conditions"])["invariant_mismatch"] = "exclude"
+def _findings(
+    cases: list[str],
+    rows: list[dict[str, Any]],
+    conditions: list[tuple[str | None, str | None]] | None,
+) -> list[dict[str, object]]:
+    """Give the condition of each attached arm. Only the first case matches by default."""
+    conditions = conditions or [
+        ("synthetic", "other") if index else ("synthetic", "synthetic")
+        for index in range(len(cases))
+    ]
+    primary = [row["slot_history"]["terminal_state"] for row in rows if row["repeat_index"] == 0]
+    findings: list[dict[str, object]] = []
+    for index, (case, values) in enumerate(zip(cases, conditions, strict=True)):
+        attached = [state.startswith("graded_") for state in primary[2 * index : 2 * index + 2]]
+        observed = [
+            value if present else None for value, present in zip(values, attached, strict=True)
+        ]
+        findings.append({
+            "case_id": case, "expected": "synthetic", "attached": attached, "observed": observed,
+            "mismatch": any(
+                present and value != "synthetic"
+                for value, present in zip(observed, attached, strict=True)
+            ),
+        })
+    return findings
+
+
+def _exclude_mismatches(execution: dict[str, Any], rows: list[dict[str, Any]]) -> None:
+    """Exclude the primary pair of every mismatched case, as the producer does."""
+    execution["conditions"]["invariant_mismatch"] = "exclude"
+    excluded = {
+        finding["case_id"] for finding in execution["condition_findings"] if finding["mismatch"]
+    }
     for row in rows:
-        if row["repeat_index"] == 0 and row["case_id"] != rows[0]["case_id"]:
+        if row["repeat_index"] == 0 and row["case_id"] in excluded:
             row["result"] = _missing()
     observed = sum(cast(dict[str, object], row["result"])["status"] == "observed" for row in rows)
     cast(dict[str, object], execution["counts"]).update(
@@ -901,9 +925,12 @@ def _report(
     mutation: str = "",
     *,
     independent: bool = True,
+    conditions: list[tuple[str | None, str | None]] | None = None,
 ) -> dict[str, Any]:
     root.mkdir(exist_ok=True)
-    exchange, verification = _exchange(root, len(outcomes), mutation, outcomes=outcomes)
+    exchange, verification = _exchange(
+        root, len(outcomes), mutation, outcomes=outcomes, conditions=conditions
+    )
     _stub(monkeypatch, verification)
     assert main([*_argv(exchange, root, len(outcomes), independent), "--json"]) == 0
     return json.loads(capsys.readouterr().out)
@@ -991,6 +1018,7 @@ def test_summaries_count_each_of_the_five_slot_states(
     for summary in (direct, recorded):
         for line in (
             "Complete pairs: 1/6. Fail to pass: 1. Pass to fail: 0.",
+            "Graded cases that the comparison can use: baseline 1/6, candidate 2/6.",
             "Transcribed judgment slots: 3/12. Recomputed: 0. Unevaluated: 9.",
             "Recorded reservations: 9 across 8 slots.",
             "Unreserved slots: 4. Reserved without an attachment: 3. "
@@ -1207,7 +1235,7 @@ def test_external_ledger_binds_an_exclusion_to_whole_cases(
     [
         # Case 0 stays, so its ungraded slot must give one `verifier` reason.
         ([("m", "1"), ("0", "1")], {1}),
-        # Case 1 is excluded. The report does not say which other case is.
+        # Case 1 is excluded. The report does not say which other case is excluded.
         ([("m", "m"), ("0", "1"), ("m", "a")], {1, 2}),
     ],
 )
@@ -1218,7 +1246,10 @@ def test_external_ledger_limits_the_verifier_reasons_by_the_exclusions(
     outcomes: list[tuple[str, str]],
     accepted: set[int],
 ) -> None:
-    report = _report(tmp_path, monkeypatch, capsys, outcomes, "exclude-condition")
+    conditions = [("synthetic", "synthetic"), *[("other", "synthetic")] * (len(outcomes) - 1)]
+    report = _report(
+        tmp_path, monkeypatch, capsys, outcomes, "exclude-condition", conditions=conditions
+    )
     missing = report["result"]["counts"]["missing_slots"]
     codes: dict[int, int] = {}
     for count in range(missing + 1):
@@ -1293,12 +1324,221 @@ def test_an_exchange_in_an_earlier_format_must_be_exported_again(
     )
 
 
+ARM_SHAPES = [("0", "1"), ("0", "n"), ("a", "1"), ("n", "l"), ("m", "n"), ("n", "m")]
+# The letters of the two arms, the condition of each arm, and the producer's answer.
+CONDITION_SHAPES = [
+    (outcomes, conditions, any(
+        letter in "01m" and value != "synthetic"
+        for letter, value in zip(outcomes, conditions, strict=True)
+    ))
+    for outcomes in ARM_SHAPES
+    for conditions in product(("synthetic", "other", None), repeat=2)
+]
+
+
+@pytest.mark.parametrize("policy", ["record", "exclude"])
+@pytest.mark.parametrize(("outcomes", "conditions", "mismatch"), CONDITION_SHAPES)
+def test_one_attached_arm_can_break_the_fixed_condition(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    policy: str,
+    outcomes: tuple[str, str],
+    conditions: tuple[str | None, str | None],
+    mismatch: bool,
+) -> None:
+    """Use the producer rule in each of the four arm shapes, and refuse the other answer."""
+    options: dict[str, Any] = {
+        "outcomes": [("1", "1"), outcomes],
+        "conditions": [("synthetic", "synthetic"), conditions],
+    }
+    mutation = "exclude-condition" if policy == "exclude" else ""
+    exchange, verification = _exchange(tmp_path, 2, mutation, **options)
+    execution = json.loads((exchange / "paired/execution.json").read_bytes())
+    assert execution["condition_findings"][1]["mismatch"] is mismatch
+    _stub(monkeypatch, verification)
+    argv = _argv(exchange, tmp_path, 2, True)
+    assert main([*argv, "--json"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    attached = [letter in "01m" for letter in outcomes]
+    excluded = mismatch and policy == "exclude"
+    assert report["conditions"] == {
+        "source_mismatch_policy": policy,
+        "reported_mismatch_cases": int(mismatch),
+        "excluded_mismatch_cases": int(excluded),
+        "unassessed_cases": int(not mismatch and not all(attached)),
+        "both_wrong_with_reported_mismatch": 0,
+    }
+    usable = sum(letter in "01" for letter in outcomes)
+    assert report["result"]["counts"]["missing_slots"] == (2 if excluded else 2 - usable)
+    assert _record(tmp_path, capsys, report)[0] == 0
+    # The verifier agrees with the edited exchange, so only eosa can refuse it.
+    exchange, verification = _exchange(
+        tmp_path / "hidden", 2, mutation, **options,
+        change=Change(lambda execution, _rows, _trajectory: (
+            execution["condition_findings"][1].update(mismatch=not mismatch)
+        )),
+    )
+    _stub(monkeypatch, verification)
+    assert main([*_argv(exchange, tmp_path, 2, True), "--json"]) == ERROR
+    captured = capsys.readouterr()
+    assert not captured.out
+    assert json.loads(captured.err)["reason"] == "EXTERNAL_PAIRED_CONDITION_MISMATCH"
+
+
+@pytest.mark.parametrize("repeats", [1, 2])
+@pytest.mark.parametrize("arm", [0, 1])
+@pytest.mark.parametrize("expected", ["synthetic", None])
+@pytest.mark.parametrize("letter", list(SLOTS))
+def test_an_attached_mark_must_agree_with_the_history_of_repeat_zero(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    letter: str,
+    expected: str | None,
+    arm: int,
+    repeats: int,
+) -> None:
+    # A later repeat has the opposite state. The marks say nothing about it.
+    later = "1" if letter in "aln" else "n"
+    pair = ["1" * repeats, "1" * repeats]
+    pair[arm] = (letter + later)[:repeats]
+
+    def condition(execution: Any, _rows: Any, _trajectory: Any) -> None:
+        execution["conditions"]["invariant_expected"] = expected
+        for finding in execution["condition_findings"]:
+            finding["expected"] = expected
+
+    def turn(execution: Any, rows: Any, trajectory: Any) -> None:
+        condition(execution, rows, trajectory)
+        finding = execution["condition_findings"][0]
+        finding["attached"][arm] = not finding["attached"][arm]
+        finding["observed"][arm] = expected if finding["attached"][arm] else None
+
+    options: dict[str, Any] = {
+        "outcomes": [(pair[0], pair[1]), ("0" * repeats, "0" * repeats)],
+        "conditions": [("synthetic", "synthetic")] * 2,
+    }
+    exchange, verification = _exchange(tmp_path, 2, change=Change(condition), **options)
+    _stub(monkeypatch, verification)
+    argv = _argv(exchange, tmp_path, 2, True)
+    assert main([*argv, "--json"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["conditions"]["reported_mismatch_cases"] == 0
+    assert _record(tmp_path, capsys, report)[0] == 0
+
+    exchange, verification = _exchange(
+        tmp_path / "turned", 2, change=Change(turn), **options
+    )
+    _stub(monkeypatch, verification)
+    assert main([*_argv(exchange, tmp_path, 2, True), "--json"]) == ERROR
+    captured = capsys.readouterr()
+    assert not captured.out
+    error = json.loads(captured.err)
+    assert (error["code"], error["reason"], error["next_action"]) == (
+        "INPUT_BINDING_MISMATCH", "EXTERNAL_PAIRED_ATTACHMENT_HISTORY_MISMATCH",
+        "CORRECT_INPUT_BINDING",
+    )
+
+
+ONE_ARM: list[tuple[str, str]] = [("0", "1"), ("0", "n"), ("0", "0")]
+
+
+@pytest.mark.parametrize(
+    ("values", "accepted"),
+    [
+        # Case 2 has two attached arms and case 1 has one, so at most one case is unassessed.
+        ({"reported_mismatch_cases": 2, "unassessed_cases": 0}, True),
+        ({"reported_mismatch_cases": 1, "unassessed_cases": 1}, True),
+        ({"reported_mismatch_cases": 0, "unassessed_cases": 3}, True),
+        ({"reported_mismatch_cases": 0, "unassessed_cases": 0}, False),
+        ({"reported_mismatch_cases": 1, "unassessed_cases": 2}, False),
+        ({"reported_mismatch_cases": 3, "unassessed_cases": 0}, True),
+        (
+            {"reported_mismatch_cases": 1, "unassessed_cases": 0,
+             "both_wrong_with_reported_mismatch": 1},
+            False,
+        ),
+    ],
+)
+def test_external_ledger_ties_the_condition_counts_to_the_attached_arms(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    values: dict[str, int],
+    accepted: bool,
+) -> None:
+    report = _report(tmp_path, monkeypatch, capsys, ONE_ARM)
+    report["conditions"]["both_wrong_with_reported_mismatch"] = 0
+    _conditions(**values)(report)
+    code, _, err = _record(tmp_path, capsys, report)
+    if accepted:
+        assert code == 0, err
+    else:
+        assert code == ERROR
+        assert json.loads(err)["reason"] == CONDITIONS
+
+
+def test_external_ledger_refuses_an_exclusion_of_a_case_without_an_attachment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    report = _report(tmp_path, monkeypatch, capsys, [("0", "1"), ("a", "n")])
+    assert report["conditions"]["reported_mismatch_cases"] == 0
+    report["conditions"].update(
+        source_mismatch_policy="exclude", reported_mismatch_cases=1, excluded_mismatch_cases=1,
+        unassessed_cases=0,
+    )
+    code, _, err = _record(tmp_path, capsys, report)
+    assert code == ERROR
+    assert json.loads(err)["reason"] == HISTORY
+
+
+def test_external_report_names_every_reason_with_its_next_step(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    reasons = ["insufficient_cases", "primary_unavailable", "independent_units_unasserted"]
+    report = _report(tmp_path, monkeypatch, capsys, [("0", "n")], independent=False)
+    result = report["result"]
+    assert result["schema"] == "goppi_eosa.paired_binary_common_result.v3"
+    assert (result["reason"], result["reasons"]) == (reasons[0], reasons)
+    code, summary, _ = _record(tmp_path, capsys, report, "--view", "summary")
+    assert code == 0
+    assert "Reasons: " + ", ".join(reasons) in summary
+    assert sum(line.startswith("Next step: ") for line in summary.splitlines()) == len(reasons)
+    for wrong in (
+        reasons[1:], reasons[::2], [reasons[1], reasons[0], reasons[2]],
+        [*reasons, "fixed_sample_unasserted", "sign_flip_invariance_unasserted"],
+    ):
+        result["reasons"] = wrong
+        code, _, err = _record(tmp_path, capsys, report)
+        assert code == ERROR
+        assert json.loads(err)["reason"] == RESULT
+
+
+def test_measured_external_summary_uses_the_shared_words_and_makes_no_finding(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    report = _report(tmp_path, monkeypatch, capsys, [("0", "1"), ("0", "1"), ("0", "0")])
+    code, summary, _ = _record(tmp_path, capsys, report, "--view", "summary")
+    assert code == 0
+    for text in (
+        "Fail to pass: 2. Pass to fail: 0. Both failed: 1. Both passed: 0.",
+        "Graded cases that the comparison can use: baseline 3/3, candidate 3/3.",
+        "Coverage at this level is not established for small samples.",
+        "Significance level of the supplied policy: 5.0000%. "
+        "The interval and the p-value decide no finding.",
+    ):
+        assert text in summary
+
+
 def _slot_edit(result: dict[str, object] | None = None, **history: object) -> ExchangeEdit:
     """Change the first row; a slot state brings its matching origin and result."""
 
-    def edit(_execution: Any, rows: Any, _trajectory: Any) -> None:
+    def edit(execution: Any, rows: Any, _trajectory: Any) -> None:
         row = rows[0]
         if "terminal_state" in history:
+            finding = execution["condition_findings"][0]
+            finding["attached"][0], finding["observed"][0] = False, None
             row["slot_history"]["outcome_origin"] = NOT_EVALUATED
             row["verifier"]["outcome_origin"] = NOT_EVALUATED
             row["result"] = _missing()
@@ -1363,6 +1603,7 @@ WRONG_VALUES: list[tuple[str, ExchangeEdit]] = [
     ("CONDITION_MISMATCH", _finding_edit(mismatch=True)),
     ("CONDITION_MISMATCH", _finding_edit(attached=[1, True])),
     ("CONDITION_MISMATCH", _finding_edit(attached=[False, True])),
+    ("ATTACHMENT_HISTORY_MISMATCH", _finding_edit(attached=[False, True], observed=[None, "synthetic"])),
     ("CONDITION_MISMATCH", _finding_edit(observed=[1, "synthetic"], mismatch=True)),
     ("SLOT_HISTORY_INVALID", lambda e, r, t: e["retry_policy"].update(max_infra_retries=True)),
     ("SLOT_HISTORY_INVALID", _raise_limit),

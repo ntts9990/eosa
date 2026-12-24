@@ -1,6 +1,6 @@
 [project]
 name = "eosa-core"
-version = "0.0.5"
+version = "0.0.6"
 description = "Dependency-free canonical evidence and integrity primitives"
 readme = "README.md"
 requires-python = ">=3.12"
