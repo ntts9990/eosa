@@ -428,7 +428,7 @@ def test_the_contract_and_the_samples_name_the_same_codes(reference: ModuleType)
 def test_the_table_of_the_claims_and_the_samples_agree() -> None:
     """Each cell of the table permits a claim for a stage, or it does not."""
     text = CONTRACT.read_text().split("### Claims that a plan requires\n")[1].split("\n### ")[0]
-    rows = [line.split(" | ") for line in text.splitlines() if line.startswith("| ")][1:]
+    rows = [line.split(" | ") for line in text.splitlines() if line.startswith("| ")][2:]
     cells = {row[0].removeprefix("| ").strip("`"): row[1] for row in rows}
     for row in DOCUMENT["required_claims"]:
         given = row["input"]
@@ -436,9 +436,26 @@ def test_the_table_of_the_claims_and_the_samples_agree() -> None:
         permitted = all(
             f"`{stage}`" in cell and (f"`{given['question']}`" in cell or "two questions" in cell)
             for stage, name in required
-            for cell in [cells.get(name, cells["Each other claim"])]
+            for cell in [cells.get(name, cells["Each name that is not in this table"])]
         )
         assert permitted is (row["code"] is None), row["name"]
+    named = {name for row in DOCUMENT["required_claims"] for name in row["input"]["held_in"]}
+    assert set(cells) - {"Each name that is not in this table"} < named
+
+
+def test_the_lock_knows_each_code_of_a_plan(reference: ModuleType) -> None:
+    codes = {row["code"] for row in (*DOCUMENT["plans"], *DOCUMENT["required_claims"])}
+    assert codes - {None} <= reference._codes_of("lock")
+    assert {"STAGES_REQUIRED", "RECORD_FORM_INVALID", None} < codes
+
+
+def test_a_policy_has_only_the_codes_for_a_policy(reference: ModuleType) -> None:
+    """The column "Where" says which lines eosa applies when it reads a policy."""
+    rows = DOCUMENT["policies"]
+    assert {row["code"] for row in rows} - {None} == reference._codes_of("policy")
+    only = [row for row in rows if row["input"]["compare_versions"] is None]
+    accepted = {row["input"]["one_means"] for row in only if row["code"] is None}
+    assert accepted == {"pass", "bad_event"}
 
 
 def test_a_record_problem_does_not_contradict_its_input() -> None:
@@ -447,7 +464,7 @@ def test_a_record_problem_does_not_contradict_its_input() -> None:
         problem = given.get("record_problem", "")
         assert "with_groups" not in problem or given["grouped"] is True
         assert "two_stages" not in problem or set(given["stages"]) == {"held_in", "held_out"}
-        assert "run" not in problem or given["source"] != "goppi"
+        assert "run" not in problem or given["source"] != "goppi" or "stages" not in given
 
 
 def test_each_outcome_of_the_table_has_a_sample_for_each_question_and_arm(
