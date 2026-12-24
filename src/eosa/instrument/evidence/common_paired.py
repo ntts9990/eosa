@@ -12,7 +12,7 @@ import math
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import cast
+from typing import Literal, cast
 
 from eosa.instrument.evidence._resampling import sign_flip_extremes
 
@@ -100,11 +100,22 @@ class Case:
 
 
 @dataclass(frozen=True, slots=True)
+class InputFacts:
+    """What version 2 of the input says about the test. Version 1 has none of these facts."""
+
+    one_means: Literal["pass", "bad_event"]
+    # Null if this is not known.
+    mixed_order_kept: bool | None
+    source: Literal["external", "eosa"]
+
+
+@dataclass(frozen=True, slots=True)
 class CommonInput:
     stage: str
     split: str
     additional_repeat_slots_excluded: int
     cases: tuple[Case, ...]
+    facts: InputFacts | None = None
 
 
 @dataclass(frozen=True, slots=True)

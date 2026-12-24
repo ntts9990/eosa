@@ -115,6 +115,7 @@ source-include = [
     "contracts/paired_binary_policy.v1.schema.json",
     "contracts/paired_binary_evidence.v1.schema.json",
     "contracts/goppi_eosa.paired_binary_common_input.v1.schema.json",
+    "contracts/goppi_eosa.paired_binary_common_input.v2.schema.json",
     "contracts/goppi_eosa.paired_binary_common_policy.v1.schema.json",
     "contracts/goppi_eosa.paired_binary_common_result.v1.schema.json",
     "contracts/goppi_eosa.paired_binary_common_result.v2.schema.json",
