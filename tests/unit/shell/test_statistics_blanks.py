@@ -480,6 +480,80 @@ def test_edited_counts_are_refused(run: Run, arm: str, change: Document) -> None
     assert error["reason"] == "RESULT_BLANKS_MISMATCH"
 
 
+def _edited_refusal(run: Run, document: Document, *results: str) -> str:
+    planned = document["counts"]["planned_opportunities"]
+    edited = run.bench.write("edited.json", document)
+    declaration = run.bench.declaration([(1, 1)] * planned, "violation_rate")
+    if results:
+        goals = {"goals": ["compare_versions", "violation_rate"]}
+        run.bench.write("declaration.json", run.bench.load(declaration) | goals)
+    supplied = [part for path in (edited, *results) for part in ("--result", path)]
+    return run.refusal("statistics-ledger", "--declaration", declaration, *supplied)["reason"]
+
+
+def test_a_timeout_that_became_a_lost_result_is_refused_beside_the_paired_result(run: Run) -> None:
+    """The edited counts agree with each other. Only the reasons of the paired result differ."""
+    bench = run.bench
+    source = run.source([0, "agent_timeout", "infra", 1])
+    paired = bench.run(
+        "paired.json", "statistics-paired", "--input", source,
+        "--policy", bench.write("policy.json", bench.paired_policy(source)),
+    )
+    document = bench.load(run.rare(source, "--split-blanks"))
+    document["counts"]["candidate"] |= {
+        "observed_failures": 1, "endpoint_failures_counted": 0, "endpoint_failures_by_reason": [],
+        "blanks": 2,
+        "blanks_by_reason": [{"source_status": "missing", "reason": "infra", "count": 2}],
+    }
+    assert _edited_refusal(run, document, paired) == "PAIRED_COUNTS_MISMATCH"
+
+
+@pytest.mark.parametrize("complete", (2, 4))
+def test_complete_cases_must_agree_with_the_blanks_of_the_two_arms(
+    run: Run, complete: int
+) -> None:
+    document = run.bench.load(run.rare(run.source([0, "infra", 1, 1]), "--split-blanks"))
+    assert document["counts"]["complete_cases"] == 3  # noqa: PLR2004
+    document["counts"]["complete_cases"] = complete
+    assert _edited_refusal(run, document) == "RESULT_BLANKS_MISMATCH"
+
+
+def test_a_result_with_a_blank_cannot_be_measured(run: Run) -> None:
+    document = run.bench.load(run.rare(run.source([0, "infra", 1, 1]), "--split-blanks"))
+    document |= {"state": "measured", "reason": None}
+    assert _edited_refusal(run, document) == "RESULT_BLANKS_MISMATCH"
+
+
+def test_a_result_with_a_blank_has_no_limit_without_blanks(run: Run) -> None:
+    document = run.bench.load(run.rare(run.source([0, "infra", 1, 1]), "--split-blanks"))
+    assert document["upper_without_blanks"] is None
+    document["upper_without_blanks"] = 0.0
+    assert _edited_refusal(run, document) == "RESULT_BLANKS_MISMATCH"
+
+
+@pytest.mark.parametrize("block", ("case_rate", "cluster_prevalence"))
+def test_a_grouped_result_with_a_blank_has_no_limit_without_blanks(run: Run, block: str) -> None:
+    source = run.source([0, "infra", 1, 1])
+    policy = run.bench.write("rate-policy.json", {
+        "schema": "rare_violation_policy.v2", "arm": "candidate", "violation_value": 0,
+        "stratum": None, "confidence": 0.95, "dependence": "clustered",
+        "independent_clusters": True,
+    })
+    document = run.bench.load(run.bench.run(
+        "rates.json", "statistics-rare", "--input", source, "--policy", policy,
+        "--groups", run.bench.groups(source, [(0, 1), (2, 3)]), "--split-blanks",
+    ))
+    declaration = run.bench.declaration(
+        [(1, 1)] * 4, "violation_rate", dependence="clustered", clusters=2
+    )
+    run.bench.ledger(declaration, run.bench.write("same.json", document))
+    assert document[block]["upper_without_blanks"] is None
+    document[block]["upper_without_blanks"] = 0.0
+    edited = run.bench.write("edited.json", document)
+    error = run.refusal("statistics-ledger", "--declaration", declaration, "--result", edited)
+    assert error["reason"] == "RESULT_BLANKS_MISMATCH"
+
+
 @pytest.mark.parametrize("stable", (True, False))
 def test_analysis_choices_use_the_same_choice_for_blanks(run: Run, *, stable: bool) -> None:
     ledgers: list[str] = []

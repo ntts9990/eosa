@@ -242,8 +242,9 @@ eosa는 이 질문에 답할 수 있습니다. 후보가 기준보다 허용한 
 같거나 그보다 크면 어떤 결과도 한도를 넘을 수 없어서, 판단은
 `undetermined`이고 까닭은 `LIMIT_CANNOT_BE_EXCEEDED`입니다.
 
-**빈칸을 이 한도에 어떻게 셀지는 직접 고릅니다.** 빈칸은 계획했지만 얻지 못한 결과입니다. 정책 버전
-`statistics_synthesis_policy.v3`(eosa 0.0.6 다음 버전)에는 `max_violations` 옆에 `blanks` 필드가 있습니다.
+**빈칸을 이 한도에 어떻게 셀지는 직접 고릅니다.** 한도를 적는 새 정책은 버전 3을
+쓰세요. 빈칸은 계획했지만 얻지 못한 결과입니다. 정책 버전 `statistics_synthesis_policy.v3`(eosa 0.0.6
+다음 버전)에는 `max_violations` 옆에 `blanks` 필드가 있습니다.
 
 - `count_as_failures`: 관측한 실패와 빈칸을 더한 수가 한도를 넘으면 `reject`입니다.
 - `person_decides`: 관측한 실패만으로 한도를 넘을 때만 `reject`입니다. 빈칸까지 세면 한도를 넘는

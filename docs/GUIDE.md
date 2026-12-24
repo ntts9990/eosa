@@ -250,9 +250,10 @@ limit. It does not say that the violation rate is low. Register a limit below th
 of planned cases. No result can exceed an equal or larger limit, so eosa then gives `undetermined`
 with the code `LIMIT_CANNOT_BE_EXCEEDED`.
 
-**You choose how blanks count against this limit.** A blank is a planned outcome that is
-not available. The policy version `statistics_synthesis_policy.v3` (after eosa 0.0.6) has the
-field `blanks` next to `max_violations`:
+**You choose how blanks count against this limit.** Use policy version 3 for a new policy
+that registers a limit. A blank is a planned outcome that is not available. The policy
+version `statistics_synthesis_policy.v3` (after eosa 0.0.6) has the field `blanks` next to
+`max_violations`:
 
 - `count_as_failures`: observed failures plus blanks above the limit give `reject`.
 - `person_decides`: only observed failures above the limit give `reject`. If the blanks

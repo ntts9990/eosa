@@ -231,6 +231,14 @@ def result_reason_counts(result: Mapping[str, object]) -> Counter[tuple[str, str
     return total
 
 
+def _has_limit_without_blanks(result: Mapping[str, object]) -> bool:
+    """Tell if a limit has a value that needs a counted arm without a blank."""
+    grouped = [result[name] for name in ("case_rate", "cluster_prevalence") if name in result]
+    return any(
+        _object(block)["upper_without_blanks"] is not None for block in grouped or [result]
+    )
+
+
 def split_counts_hold(result: Mapping[str, object]) -> bool:
     """Check that the numbers of a result with separate counts agree with each other."""
     counts, policy = _object(result["counts"]), _object(result["policy"])
@@ -260,4 +268,5 @@ def split_counts_hold(result: Mapping[str, object]) -> bool:
         max(missing) <= planned - complete <= sum(missing)
         and (result["state"] != "measured" or not own.blank_count)
         and (rate is None or rate["estimate"] == estimate)
+        and not (own.blank_count and _has_limit_without_blanks(result))
     )
