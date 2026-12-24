@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal, InvalidOperation
 from enum import Enum
 from types import MappingProxyType
@@ -38,15 +38,22 @@ MAX_WORSE_THRESHOLD: Final = Decimal("0.05")
 TARGET_IMPROVEMENT: Final = "target_improvement"
 DATA_COMPLETENESS: Final = "data_completeness"
 _CALCULATED_CLAIMS: Final = (TARGET_IMPROVEMENT, DATA_COMPLETENESS)
-# Why a plan cannot require these claims. It can require the calculated ones only for `held_in`
-# of `improvement`, and each claim that is not here for the two stages.
+# Why a plan cannot require a claim. It can require only the two calculated ones, and only for
+# `held_in` of `improvement`.
+_NOT_MEASURED: Final = "no run of goppi measures it yet"
 _CLAIM_REASONS: Final = {
     TARGET_IMPROVEMENT: "only `improvement` looks for an improvement, and only in `held_in`",
     DATA_COMPLETENESS: "here `missing_outcomes` already says what a blank does",
     "non_regression": "the question asks it, so it is not a claim of a stage",
-    "confirmation_readiness": "confirmation is disabled, so this claim could never be met",
+    "confirmation_readiness": f"{_NOT_MEASURED}, because confirmation is disabled",
+    "evaluation_reliability": _NOT_MEASURED,
+    "catastrophe_absence": f"{_NOT_MEASURED}. A critical failure counts without this claim",
+    "selection_validity": _NOT_MEASURED,
 }
 STAGES: Final = ("held_in", "held_out")
+# A plan of goppi can have this stage too. The comparison does not read it.
+_NOT_READ: Final = "same_batch"
+LARGEST_NUMBER: Final = 2**53 - 1
 _DECIMAL_NAMES: Final = (
     "error_per_direction",
     "improvement_threshold",
@@ -103,7 +110,7 @@ type RefusalCode = Literal[
 type _Row = tuple[object, ...]
 # The claims that a plan requires in each of its stages.
 type RequiredClaims = Mapping[Stage, Sequence[str]]
-_NO_STAGES: Final[RequiredClaims] = MappingProxyType({})
+_NO_CLAIMS: Final[RequiredClaims] = MappingProxyType({})
 
 
 class ComparisonRefusal(ValueError):
@@ -132,8 +139,15 @@ def known[T](value: T | Absent) -> T:
 
 
 def is_number(value: object) -> bool:
-    """Tell if a value is a number. `1.0` and `1` are the same number, and true is not one."""
-    return isinstance(value, int | float) and not isinstance(value, bool)
+    """Tell if a value is a number. `1.0` and `1` are the same number, and true is not one.
+
+    Each program reads a number up to `LARGEST_NUMBER` in the same way, and not a larger one.
+    """
+    return (
+        isinstance(value, int | float)
+        and not isinstance(value, bool)
+        and -LARGEST_NUMBER <= value <= LARGEST_NUMBER
+    )
 
 
 def is_text_or_absent(value: object) -> bool:
@@ -145,19 +159,24 @@ def is_flag(value: object, *, null: bool = False) -> bool:
     return type(value) is bool or (null and value is None)
 
 
-def check_required_claims(question: str | Absent, required_claims: RequiredClaims) -> None:
-    """Refuse a plan that requires a claim that this comparison cannot measure at that place.
+def _permitted_claims(question: str | Absent, stage: Stage) -> tuple[str, ...]:
+    """Give the claims that a plan can require for a stage. A run measures only these."""
+    return _CALCULATED_CLAIMS if question == "improvement" and stage == "held_in" else ()
 
-    Eosa reads the record and not the plan, so only the lock can see these claims.
-    """
-    for stage, claims in required_claims.items():
-        calculated = question == "improvement" and stage == "held_in"
-        for claim in claims:
-            if claim in _CLAIM_REASONS and not (calculated and claim in _CALCULATED_CLAIMS):
-                refuse(
-                    "REQUIRED_CLAIM_NOT_ALLOWED",
-                    f"remove `{claim}` from the claims of `{stage}`: {_CLAIM_REASONS[claim]}",
-                )
+
+def _check_claims(
+    code: RefusalCode, question: str | Absent, stage: Stage, claims: Sequence[str]
+) -> None:
+    permitted = _permitted_claims(question, stage)
+    for claim in claims:
+        if claim not in permitted:
+            reason = _CLAIM_REASONS.get(claim, "no program knows this name")
+            names = " and ".join(f"`{name}`" for name in permitted) or "no claim"
+            refuse(
+                code,
+                f"remove `{claim}` from the claims of `{stage}`: {reason}. This question permits "
+                f"{names} for this stage",
+            )
 
 
 def check_outcome_meaning(
@@ -266,14 +285,17 @@ class LockedValues:
             not self.is_policy or (self.margin is ABSENT and self.improvement_threshold is ABSENT),
             "a harm margin has no other margin and no threshold",
         )
-        require_form(
-            self.maximum_case_drop_rate is ABSENT or DATA_COMPLETENESS in self.claims,
-            f"`maximum_case_drop_rate` has an effect only with `{DATA_COMPLETENESS}`",
-        )
         for stage in self.stages:
             # Another stage has its own code in the table, so nobody looks at its cases.
             if stage.name is None or stage.name in STAGES:
                 self._check_cases(stage)
+
+    def check_rate_form(self) -> None:
+        """Refuse a rate without its claim. At the lock, this needs the claims of the plan."""
+        require_form(
+            self.maximum_case_drop_rate is ABSENT or DATA_COMPLETENESS in self.claims,
+            f"`maximum_case_drop_rate` has an effect only with `{DATA_COMPLETENESS}`",
+        )
 
     def _check_types(self) -> None:
         texts = (self.one_means, self.question, self.missing_outcomes, *self.input_meanings)
@@ -302,14 +324,22 @@ class LockedValues:
         )
 
     def _check_cases(self, stage: PlannedStage) -> None:
+        cases = tuple(case for case, _ in stage.cases)
         groups = tuple(group for _, group in stage.cases if group is not None)
         require_form(
-            bool(stage.cases) and _are_names(tuple(case for case, _ in stage.cases)),
+            all(type(name) is str for name in (*cases, *groups)),
+            "the name of a case or of a group is not text",
+        )
+        if stage.name is None and self.screen_requires is not ABSENT:
+            # Only goppi has `screen_requires`. Its record without stages has its own code in
+            # the table, so only the types of these cases count.
+            return
+        require_form(
+            bool(cases) and _are_names(cases),
             "a stage has no planned case, or its cases do not have different names",
         )
         require_form(
-            all(type(group) is str for group in groups) and (self.grouped is True or not groups),
-            "a group has no name, or a case has a group and the plan has no groups",
+            self.grouped is True or not groups, "a case has a group and the plan has no groups"
         )
 
     @property
@@ -385,17 +415,14 @@ class LockedValues:
         elif pairs is ABSENT or pairs < 1 or not float(pairs).is_integer():
             refuse("MINIMUM_PAIRS_INVALID", "write an integer from 1")
 
-    def check_claims(self, required_claims: RequiredClaims = _NO_STAGES) -> None:
-        """Refuse a screen with a claim that is not calculated, or without its limit."""
-        allowed = _CALCULATED_CLAIMS if self.question == "improvement" else ()
-        for claim in self.claims:
-            if claim not in allowed:
-                reason = _CLAIM_REASONS.get(claim, "it goes into `other_claims_passed`")
-                refuse(
-                    "SCREEN_CLAIM_NOT_ALLOWED",
-                    f"remove `{claim}` from the calculated claims of `held_in`: {reason}",
-                )
-        check_required_claims(self.question, required_claims)
+    def check_claims(self, required_claims: RequiredClaims = _NO_CLAIMS) -> None:
+        """Refuse a claim that no run measures at its place, or a screen without its limit.
+
+        Eosa reads the record and not the plan. So only the lock sees the required claims.
+        """
+        _check_claims("SCREEN_CLAIM_NOT_ALLOWED", self.question, "held_in", self.claims)
+        for stage, claims in required_claims.items():
+            _check_claims("REQUIRED_CLAIM_NOT_ALLOWED", self.question, stage, claims)
         rate = self.maximum_case_drop_rate
         if DATA_COMPLETENESS in self.claims and (rate is ABSENT or Decimal(rate) >= 1):
             refuse("CASE_DROP_RATE_INVALID", "write `maximum_case_drop_rate` from 0 to below 1")
@@ -415,21 +442,38 @@ class LockedValues:
         if self.question == "non_regression" and not self.decline_reachable():
             refuse("DECLINE_NOT_REACHABLE", "no result of the planned cases can be `worse`")
 
-    def check_lock(self, required_claims: RequiredClaims = _NO_STAGES) -> tuple[LockNotice, ...]:
+    def check_lock(self, required_claims: RequiredClaims | None = None) -> tuple[LockNotice, ...]:
         """Use the lines of the table for a lock, and give the notices for the author.
 
-        A plan of goppi has the two stages, and gives the claims that it requires in each of
-        them. One stage is for a question about its cases only.
+        A plan of goppi gives the claims that it requires in each of its two stages. The lock
+        makes `screen_requires` from them. Without these claims, it is a plan with one stage.
         The planned units possibly cannot give `not_worse`, also when no case changes.
         """
-        names = tuple(stage.name for stage in self.stages)
+        require_form(self.screen_requires is ABSENT, "the lock makes `screen_requires` itself")
+        names = [stage.name for stage in self.stages]
+        if required_claims is None:
+            require_form(names == [None], "a plan with stages gives its required claims")
+            return self._lock(_NO_CLAIMS)
         require_form(
-            set(required_claims) == set(names) - {None},
-            "a plan gives the required claims of each of its stages, and of no other stage",
+            set(names) & set(STAGES) <= set(required_claims) <= set(STAGES)
+            and all(_are_names(tuple(claims)) for claims in required_claims.values()),
+            "`held_in` and `held_out` each have a list of the different claims that they require",
         )
+        calculated = [
+            name for name in required_claims.get("held_in", ()) if name in _CALCULATED_CLAIMS
+        ]
+        return replace(
+            self,
+            stages=tuple(stage for stage in self.stages if str(stage.name) != _NOT_READ),
+            screen_requires=tuple(calculated),
+        )._lock(required_claims)
+
+    def _lock(self, required_claims: RequiredClaims) -> tuple[LockNotice, ...]:
+        self.check_rate_form()
         self.check_values()
-        if names not in ((None,), STAGES):
-            refuse("STAGES_REQUIRED", "a plan with stages has `held_in` and `held_out`")
+        names = tuple(stage.name for stage in self.stages)
+        if self.screen_requires is not ABSENT and names != STAGES:
+            refuse("STAGES_REQUIRED", "a plan of goppi has exactly `held_in` and `held_out`")
         self.check_claims(required_claims)
         self.check_cases()
         self.check_decline()
