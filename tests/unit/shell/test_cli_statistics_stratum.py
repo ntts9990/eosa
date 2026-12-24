@@ -320,7 +320,7 @@ def test_known_label_missingness_allows_only_slots_outside_both_strata(
 ) -> None:
     """One known-label slot is missing. One case with two slots is in another stratum.
 
-    The first declaration was locked before the run, so it states no missing slot.
+    The first declaration states no missing slot, as one that is written before the run.
     """
     result = _judge_result(tmp_path, capsys, unavailable=True)
     other = {"stratum": "unlabelled", "planned_cases": 1}

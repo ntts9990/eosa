@@ -2004,9 +2004,9 @@ count. Register a limit below the number of planned cases. No result can exceed 
 or larger limit, so the finding is then `undetermined` with `LIMIT_CANNOT_BE_EXCEEDED`. See
 [counts of the two arms](docs/contract/STATISTICS_LEDGER_V1.md#counts-of-the-two-arms).
 
-The next two declarations state unavailable outcomes, so they were written after the
-run. They must match the results exactly. A declaration that you lock before the run
-states none.
+The next two declarations state unavailable outcomes, so eosa treats them as
+written after the run. They must match the results exactly. A declaration that you lock before the
+run states none.
 
 To record results from a checklist table, give the table with `--checklist` when
 you make the ledger and again when you read it. eosa projects the table again and

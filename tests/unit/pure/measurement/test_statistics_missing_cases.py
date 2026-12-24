@@ -26,7 +26,7 @@ BOTH, BASELINE, CANDIDATE, NONE = (1, 1), (1, 0), (0, 1), (0, 0)
 SLOTS: tuple[tuple[int, int], ...] = (NONE, BASELINE, CANDIDATE, BOTH)
 # Each case has a stratum and a cluster. No result shows overlap inside one cluster.
 CASES = (("known_good", 0), ("known_good", 0), ("known_bad", 1), ("other", 0), ("rest", 1))
-# A declaration that was locked before the run states no missing slot.
+# A declaration that is written before the run states no missing slot.
 LOCKED = (len(CASES), 0)
 PLANNED = {name: sum(stratum == name for stratum, _ in CASES) for name, _ in CASES}
 SHARED: dict[str, Any] = {

@@ -94,7 +94,7 @@ eosa refuses the results in these conditions:
 | `COST_COVERAGE_MISMATCH` | `INPUT_BINDING_MISMATCH` | The coverage of a cost or time interval is not the coverage for its number of runs and the recorded `confidence`. |
 | `DECLARATION_COUNTS_MISMATCH` | `INPUT_BINDING_MISMATCH` | The planned cases, complete cases, or unavailable slots in a result differ from the declaration. For the case-by-repeat result: the cases differ from `planned_cases`, or the repeats differ from `runs`. For the known-label, stratum-rate, and rare-violation results: the unavailable counts cannot occur with the declared complete cases and unavailable slots. If the declaration states no unavailable outcome, the counted outcomes replace the declared ones in this check. |
 | `RESULT_COUNTS_MISMATCH` | `INPUT_BINDING_MISMATCH` | The declaration states no unavailable outcome, and two results count different complete cases or unavailable slots. |
-| `RESULT_REASONS_MISMATCH` | `INPUT_BINDING_MISMATCH` | The list of reasons in a paired result does not start with its `reason`, `test_reasons` does not start with `reasons`, or `primary_unavailable` or `insufficient_cases` does not agree with the counts of the result. The result does not record its policy assumptions, so eosa cannot check the other reasons. |
+| `RESULT_REASONS_MISMATCH` | `INPUT_BINDING_MISMATCH` | The list of reasons in a paired result does not start with its `reason`, or it is not in the fixed order. For a grouped result, this includes `test_reasons`, which has the same reasons and can end with `cluster_sign_flip_invariance_unasserted`. It also includes a list that does not agree with the counts of the result for `primary_unavailable`, `insufficient_cases`, or `no_between_cluster_resampling`. The result does not record its policy assumptions, so eosa cannot check the reasons that end with `_unasserted`. |
 
 ### Counted outcomes
 
@@ -103,10 +103,10 @@ The number of unavailable outcomes is not known before the run. The declaration 
 
 | Declaration | Comparison |
 | --- | --- |
-| `unavailable_slots` is 0 | It was locked before the run. The results, or the checklist table, can count unavailable outcomes. All checks and answers use the counted numbers. |
-| `unavailable_slots` is more than 0 | It was written after the run. The numbers must match exactly. |
+| `unavailable_slots` is 0 | eosa treats it as written before the run. The results, or the checklist table, can count unavailable outcomes. All checks and answers use the counted numbers. |
+| `unavailable_slots` is more than 0 | eosa treats it as written after the run. The numbers must match exactly. |
 
-eosa cannot check when a person wrote the declaration.
+eosa cannot know when a person wrote the declaration. In this document, a locked declaration is one that states no unavailable outcome.
 If the counted numbers are not the declared ones, the ledger has the member `outcome_counts`:
 
 | Field | Meaning |
@@ -116,7 +116,8 @@ If the counted numbers are not the declared ones, the ledger has the member `out
 | `refused_methods` | Each method that the declaration selects, but that the counted numbers do not permit, with its codes. For example, one complete pair is too few for `statistics-paired` (`INSUFFICIENT_PAIRS`). The synthesis reads this method as refused, and `refusal_details` explains it. The top-level `refused_methods` lists only the methods that the declaration itself does not permit. |
 
 The synthesis shows the same member, and each analysis choice of a multiverse has its own. The text views show the numbers side by side.
-A blank never improves an answer: the conclusion and the evidence state are those of a declaration that states the counted numbers.
+With the same counted numbers, a locked declaration never gives a better answer than a declaration that states them: the conclusion and the evidence state are the same.
+A blank never makes a limit or a margin look met. But if it is in the place of a failure, `reject` can become `needs_human_review`, for example with `MISSINGNESS_CAN_FLIP`.
 If only one arm is counted and the blanks are in the other arm, no result shows them, so eosa cannot show them either.
 
 ## Synthesis input checks

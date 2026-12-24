@@ -46,7 +46,7 @@ designed labels to other populations are unverified.
 
 Use a v2 declaration with planned stratum counts when recording a selected
 stratum result in `statistics-ledger`. A known-label selection requires both
-known strata. A declaration that was locked before the run states no unavailable
+known strata. A declaration that you write before the run states no unavailable
 slot. The ledger accepts it if some numbers can agree with all results. If the
 declaration states unavailable slots, `unavailable_slots` must match the unavailable
 slots of both arms in the two known strata. Slots beyond that count must fit

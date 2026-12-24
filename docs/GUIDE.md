@@ -382,8 +382,11 @@ Synthesis: needs_human_review. The evidence does not decide at least one registe
   Complete cases: 12 declared, 11 counted. Unavailable outcomes: 0 declared, 2 counted. All findings use the counted numbers.
 ```
 
-All answers use the counted numbers. A missing outcome never makes an answer better: with
-one, `compare_versions` gets no finding. The other numbers of the plan must still match,
+All answers use the counted numbers. With the same counted
+numbers, a locked declaration never gives a better answer than a declaration that states
+them. A missing outcome never makes a limit or a margin look met: with one,
+`compare_versions` gets no finding. But it can turn a `reject` into `needs_human_review`,
+if the missing outcome is in the place of a failure. The other numbers of the plan must still match,
 for example the planned cases. If no result counts the two arms of all planned cases, the
 text says that the counted numbers are not known. The line of `statistics-paired` names
 each reason that blocks the result, so a missing outcome does not hide the open statement:

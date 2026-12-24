@@ -1,4 +1,4 @@
-"""A declaration that was locked before the run, and a run that leaves outcomes blank."""
+"""A declaration without blanks, as written before the run, and a run that leaves blanks."""
 
 from __future__ import annotations
 
@@ -276,7 +276,9 @@ PATTERNS = [tuple(bool(mask >> slot & 1) for slot in range(10)) for mask in rang
 
 @pytest.mark.parametrize("part", range(4))
 @pytest.mark.parametrize("design", ("independent", "clustered", "strata"))
-def test_a_blank_never_improves_an_answer(methods: Methods, design: str, part: int) -> None:
+def test_a_locked_declaration_never_gives_a_better_answer_than_the_counted_one(
+    methods: Methods, design: str, part: int
+) -> None:
     """Test every missing pattern of the small cohort with each combination of results."""
     refused = 0
     for index, missing in enumerate(PATTERNS):
@@ -495,19 +497,49 @@ def test_a_known_label_result_names_a_broken_rule_next_to_a_blank(methods: Metho
     ]
 
 
-def test_a_paired_result_with_edited_reasons_is_refused(methods: Methods) -> None:
+INVENTED = "no_between_cluster_resampling"
+BOTH_REASONS = ["primary_unavailable", "fixed_sample_unasserted"]
+
+
+@pytest.mark.parametrize("design,edited", (
+    ("independent", {"reasons": [*BOTH_REASONS, "insufficient_cases"]}),
+    ("independent", {"reasons": BOTH_REASONS[::-1]}),
+    ("independent", {"reasons": BOTH_REASONS[::-1], "reason": BOTH_REASONS[1]}),
+    ("clustered", {"reasons": BOTH_REASONS[::-1], "test_reasons": BOTH_REASONS[::-1],
+                   "reason": BOTH_REASONS[1], "test_reason": BOTH_REASONS[1]}),
+    ("clustered", {"reasons": [BOTH_REASONS[0], INVENTED, BOTH_REASONS[1]],
+                   "test_reasons": [BOTH_REASONS[0], INVENTED, BOTH_REASONS[1]]}),
+    ("clustered", {"reasons": BOTH_REASONS[:1]}),
+    ("clustered", {"test_reason": BOTH_REASONS[1]}),
+))
+def test_a_paired_result_with_edited_reasons_is_refused(
+    methods: Methods, design: str, edited: Document
+) -> None:
+    """The order is fixed, and the counts show some reasons, so an edit can contradict them."""
     methods.pairs(BLANK, strata=False)
-    for design, name, reasons in (
-        ("independent", "reasons", ["primary_unavailable", "insufficient_cases"]),
-        ("independent", "reasons", ["fixed_sample_unasserted", "primary_unavailable"]),
-        ("clustered", "reasons", ["primary_unavailable", "insufficient_cases"]),
-        ("clustered", "test_reasons", ["fixed_sample_unasserted", "primary_unavailable"]),
-    ):
-        result = methods.options(design, broken=True)["paired"][0]
+    result = methods.options(design, broken=True)["paired"][0]
+    _ledger(_declaration(design, 5, 0), [result])
+    result["result"] |= edited
+    with pytest.raises(StatisticsLedgerError, match="RESULT_REASONS_MISMATCH"):
         _ledger(_declaration(design, 5, 0), [result])
-        result["result"][name] = reasons
-        with pytest.raises(StatisticsLedgerError, match="RESULT_REASONS_MISMATCH"):
-            _ledger(_declaration(design, 5, 0), [result])
+
+
+@pytest.mark.parametrize("pairs", (OUTCOMES, BLANK))
+@pytest.mark.parametrize("design", ("independent", "clustered"))
+def test_each_list_of_reasons_that_eosa_writes_is_accepted(
+    methods: Methods, design: str, pairs: Sequence[Pair]
+) -> None:
+    methods.pairs(pairs, strata=False)
+    name, groups = "paired-False", ()
+    if design == "clustered":
+        name, groups = "cluster-False", ("--groups", methods.path("groups"))
+    policy = json.loads(Path(methods.path(name)).read_text())
+    rules = [key for key, value in policy.items() if isinstance(value, bool)]
+    assert len(rules) == len(ASSUMPTIONS)
+    for holds in product((False, True), repeat=len(rules)):
+        changed = methods.save("changed", policy | dict(zip(rules, holds, strict=True)))
+        result = methods.result(statistics_paired, *groups, "--policy", changed)
+        _ledger(_declaration(design, 5, 0), [result])
 
 
 def test_a_report_refuses_a_synthesis_with_other_outcome_counts(

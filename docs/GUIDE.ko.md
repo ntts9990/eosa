@@ -373,8 +373,10 @@ Synthesis: needs_human_review. The evidence does not decide at least one registe
   Complete cases: 12 declared, 11 counted. Unavailable outcomes: 0 declared, 2 counted. All findings use the counted numbers.
 ```
 
-모든 답은 실제로 센 수를 씁니다. 빈칸이 있다고 답이 더 좋아지는 일은 없습니다. 빈칸이 하나라도 있으면
-`compare_versions`에는 판단이 나오지 않습니다. 계획한 사례 수처럼 미리 정한 다른 수는 그대로 맞아야
+모든 답은 실제로 센 수를 씁니다. 실제로 센 수가 같으면, 잠근 선언의 답이 그 수를 적은 선언의 답보다
+좋아지는 일은 없습니다. 빈칸 때문에 한도나 여유 폭을 지킨 것처럼 보이는 일도 없습니다. 빈칸이 하나라도 있으면
+`compare_versions`에는 판단이 나오지 않습니다. 다만 실패가 나올 자리가 빈칸이면 `reject`가
+`needs_human_review`로 바뀔 수 있습니다. 계획한 사례 수처럼 미리 정한 다른 수는 그대로 맞아야
 합니다. 계획한 모든 사례의 양쪽 결과를 센 파일이 없으면, 센 수를 알 수 없다고 나옵니다.
 `statistics-paired` 줄에는 결과를 막은 이유가 모두 나옵니다. 그래서 빈칸이 있어도 말하지 않은 조건이
 가려지지 않습니다.

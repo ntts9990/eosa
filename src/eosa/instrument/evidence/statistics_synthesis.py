@@ -15,6 +15,7 @@ from typing import Final, cast
 from eosa_core.canonical import content_digest
 
 from eosa.instrument.evidence.common_paired import (
+    ASSUMPTIONS,
     MC_REPORT_SCHEMA,
     REASONS_REPORT_SCHEMA,
     monte_carlo_resolution,
@@ -85,6 +86,15 @@ RULE_BY_SCHEMA: Final = {rule.result_schema: rule for rule in RULE_BY_ID.values(
     CLUSTER_REASONS_REPORT_SCHEMA: RULE_BY_ID[CLUSTER_RULE],
 }
 REASONS_SCHEMAS: Final = frozenset({REASONS_REPORT_SCHEMA, CLUSTER_REASONS_REPORT_SCHEMA})
+# The fixed order in which each paired method lists its reasons.
+PAIRED_REASONS: Final = (
+    "insufficient_cases", "primary_unavailable", *(f"{name}_unasserted" for name in ASSUMPTIONS),
+)
+CLUSTER_REASONS: Final = (
+    "primary_unavailable", "no_between_cluster_resampling", "independent_clusters_unasserted",
+    "fixed_sample_unasserted", "pre_outcome_uniform_sampling_unasserted",
+    "cluster_sign_flip_invariance_unasserted",
+)
 RANDOMNESS: Final = {
     PAIRED_RULE: "caller_supplied_resampling_indices",
     CLUSTER_RULE: "caller_supplied_resampling_indices",
@@ -475,6 +485,32 @@ def _case_repeat_sources_hold(document: Mapping[str, object]) -> bool:
     return True
 
 
+def _reasons_hold(rule_id: str, result: Mapping[str, object]) -> bool:
+    """Check the fixed order of the listed reasons and each reason that the counts show.
+
+    The result does not record its policy assumptions, so the others stay unchecked.
+    """
+    counts, reasons = _mapping(result["counts"]), list(_sequence(result["reasons"]))
+    listed, order = reasons, PAIRED_REASONS
+    shown = {"primary_unavailable": counts["complete_cases"] != counts["planned_cases"]}
+    if rule_id == CLUSTER_RULE:
+        listed, order = list(_sequence(result["test_reasons"])), CLUSTER_REASONS
+        shown["no_between_cluster_resampling"] = counts["clusters"] == 1
+        # Each reason of the interval blocks the test too. Only the last one is for the test.
+        if (
+            result["test_reason"] != listed[0]
+            or reasons != [reason for reason in listed if reason != order[-1]]
+        ):
+            return False
+    else:
+        shown["insufficient_cases"] = counts["planned_cases"] == 1
+    return (
+        listed == [reason for reason in order if reason in listed]
+        and result["reason"] == reasons[0]
+        and all((reason in listed) == applies for reason, applies in shown.items())
+    )
+
+
 def _check_result_shape(rule: Rule, document: Mapping[str, object]) -> None:
     if rule.rule == CLUSTER_RULE:
         inner = _mapping(document["result"])
@@ -486,17 +522,7 @@ def _check_result_shape(rule: Rule, document: Mapping[str, object]) -> None:
     if rule.rule == RELIABILITY_RULE and not _case_repeat_sources_hold(document):
         raise StatisticsLedgerError("CASE_REPEAT_SOURCES_MISMATCH")
     if document.get("schema") in REASONS_SCHEMAS:
-        inner = _mapping(document["result"])
-        reasons, counts = _sequence(inner["reasons"]), _mapping(inner["counts"])
-        blank = counts["complete_cases"] != counts["planned_cases"]
-        test_reasons = _sequence(inner.get("test_reasons", reasons))
-        if (
-            [*reasons, None][0] != inner["reason"]
-            or ("primary_unavailable" in reasons) != blank
-            or list(test_reasons[:len(reasons)]) != list(reasons)
-            or ("insufficient_cases" in reasons)
-            != (rule.rule == PAIRED_RULE and counts["planned_cases"] == 1)
-        ):
+        if not _reasons_hold(rule.rule, _mapping(document["result"])):
             raise StatisticsLedgerError("RESULT_REASONS_MISMATCH", binding=True)
     if document.get("schema") == MC_REPORT_SCHEMA:
         raw_test = _mapping(document["result"]).get("test")
@@ -715,8 +741,9 @@ def _counted(
 ) -> _Counted:
     """Put the counted outcomes into a declaration that states no unavailable outcome.
 
-    A declaration that was locked before the run cannot know which outcomes stay blank. One
-    that states unavailable outcomes was written after the run, so it must match exactly.
+    eosa cannot know when a declaration was written. One without unavailable outcomes is
+    treated as written before the run, when nobody knows which outcomes stay blank. One that
+    states unavailable outcomes is treated as written after the run, so it must match exactly.
     """
     if declaration.unavailable_slots:
         return _Counted(declaration, known=True)
