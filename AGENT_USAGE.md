@@ -2069,6 +2069,77 @@ declaration, the assumptions, and the producer of a ledger stay unverified. See
 [design declarations v2](docs/contract/STATISTICS_DESIGN_V2.md) and
 [statistics ledger](docs/contract/STATISTICS_LEDGER_V1.md).
 
+### Let the user choose how blanks count
+
+A blank is a planned outcome that is not available. `statistics_synthesis_policy.v3` needs
+the field `blanks` next to `max_violations`. The user chooses its value before the test:
+
+| Value | Effect |
+| --- | --- |
+| `count_as_failures` | Observed failures plus blanks above the limit give `reject`. |
+| `person_decides` | Only observed failures above the limit give `reject`. If the blanks would take the count above the limit, the output says so and a person decides. |
+
+Show the user the two values and ask. Do not choose for the user, and do not call one of
+them the default. Tell the user to choose before the test, and that eosa cannot check when
+the policy was written. If the field is not there, `statistics-ledger` stops with exit code 2
+and `evidence_error.v3`. Its `choice_required` has the two values.
+
+Make the violation result with `--split-blanks`. This example has one observed failure,
+two blanks, and a limit of 1:
+
+```sh
+cat > "$work/blanks-input.json" <<'JSON'
+{"schema": "goppi_eosa.paired_binary_common_input.v1", "stage": "held_out",
+ "split": "confirm", "primary_repeat_index": 0, "additional_repeat_slots_excluded": 0,
+ "cases": [
+  {"case_id": "c1", "baseline": {"status": "observed", "value": 1},
+   "candidate": {"status": "endpoint_failure", "reason": "agent_timeout"}},
+  {"case_id": "c2", "baseline": {"status": "observed", "value": 1},
+   "candidate": {"status": "missing", "reason": "infra"}},
+  {"case_id": "c3", "baseline": {"status": "observed", "value": 0},
+   "candidate": {"status": "missing", "reason": "unknown"}},
+  {"case_id": "c4", "baseline": {"status": "observed", "value": 1},
+   "candidate": {"status": "observed", "value": 1}}]}
+JSON
+cat > "$work/blanks-declaration.json" <<'JSON'
+{"schema": "statistics_selection_input.v1", "goals": ["violation_rate"],
+ "measurement": {"kind": "binary", "levels": null},
+ "structure": {"arms": 2, "pairing": "paired_by_case", "unit_of_analysis": "case",
+  "independent_units": true, "planned_inventory": true},
+ "counts": {"planned_cases": 4, "complete_cases": 4, "unavailable_slots": 0,
+  "runs": 1, "judges": 1, "dimensions": 1, "agent_configs": 2}}
+JSON
+cat > "$work/blanks-rate-policy.json" <<'JSON'
+{"schema": "rare_violation_policy.v1", "arm": "candidate", "violation_value": 0,
+ "confidence": 0.95, "independent_units": true}
+JSON
+cat > "$work/blanks-policy.json" <<'JSON'
+{"schema": "statistics_synthesis_policy.v3", "compare_versions": null,
+ "violation_rate": {"max_violations": 1, "blanks": "person_decides"}}
+JSON
+eosa statistics-rare --input "$work/blanks-input.json" \
+  --policy "$work/blanks-rate-policy.json" --split-blanks --json > "$work/blanks-rare.json"
+eosa statistics-ledger --declaration "$work/blanks-declaration.json" \
+  --result "$work/blanks-rare.json" --json > "$work/blanks-ledger.json"
+eosa statistics-ledger --ledger "$work/blanks-ledger.json" \
+  --policy "$work/blanks-policy.json" --view summary
+```
+
+The summary starts with these lines:
+
+```text
+Synthesis: needs_human_review. The evidence does not decide at least one registered criterion.
+  Observed failures 1, blanks 2. With the blanks counted, the limit is exceeded. The limit is 1. The policy leaves blanks to a person. A timeout, a cost overrun, a build failure or no acceptable answer is an observed failure here. The numbers of unavailable outcomes include it.
+```
+
+The timeout is an observed failure of the candidate, not a blank. If `violation_value` is 1,
+it stays a blank, because eosa must not read it as a good outcome. In the JSON, read
+`policy.blanks`, `policy.file_sha256`, and `limit_counts` of the goal `violation_rate`:
+`observed_failures`, `blanks`, and `blanks_by_reason` of each arm. Always tell the user the
+number of observed failures and the number of blanks separately. The ledger is
+`statistics_ledger.v8` and the synthesis is `statistics_synthesis.v6`. See
+[blanks and the limit](docs/contract/STATISTICS_BLANKS_V1.md).
+
 ## Inspect an external common result
 
 To screen a local common-result file against this installation's contract and

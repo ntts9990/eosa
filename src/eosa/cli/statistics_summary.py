@@ -16,6 +16,7 @@ from eosa.instrument.evidence.common_paired import (
     POLICY_SCHEMA,
     monte_carlo_resolution,
 )
+from eosa.instrument.evidence.statistics_blanks import ARMS, COUNT_AS_FAILURES, is_split
 from eosa.instrument.evidence.statistics_cluster_paired import (
     POLICY_SCHEMA as CLUSTER_POLICY_SCHEMA,
 )
@@ -36,12 +37,12 @@ from eosa.instrument.evidence.statistics_synthesis import (
     COST_LEDGER_SCHEMA,
     DECISION_ARM,
     DESIGN_LEDGER_SCHEMA,
+    EXTENDED_LEDGER_SCHEMAS,
     FAILED_FINDINGS,
     LEDGER_SCHEMA,
     MC_LEDGER_SCHEMA,
     MET_FINDINGS,
     OUTCOME_COUNTS,
-    OUTCOME_LEDGER_SCHEMAS,
     PAIRED_RULE,
     RARE_RULE,
     has_criterion_without_goal,
@@ -54,6 +55,10 @@ REASON_TEXT: Final = {
     ),
     "VIOLATIONS_ABOVE_LIMIT": (
         "The observed violations of the candidate are above the limit that was registered."
+    ),
+    "VIOLATIONS_AND_BLANKS_ABOVE_LIMIT": (
+        "The observed failures and the blanks of the candidate are together above the limit that "
+        "was registered. The policy counts blanks as failures."
     ),
     "COST_TIME_ABOVE_LIMIT": (
         "The interval of a cost or time median is above the limit that was registered."
@@ -88,6 +93,9 @@ REASON_TEXT: Final = {
         "can exceed it. Register a limit below the number of planned cases before the next test."
     ),
     "MISSINGNESS_CAN_FLIP": "The available outcomes leave room for a different finding.",
+    "BLANKS_WOULD_EXCEED_LIMIT": (
+        "With the blanks counted as failures, the candidate is above the registered limit."
+    ),
     "MULTIVERSE_UNSTABLE": "At least one goal finding differs across the analysis choices.",
     "NO_CRITERION_REGISTERED": "A goal has no registered criterion.",
     "CRITERION_WITHOUT_GOAL": (
@@ -101,6 +109,10 @@ CHOICES_REASON_TEXT: Final = REASON_TEXT | {
         "In at least one analysis choice, the registered limit is equal to or above the number "
         "of planned cases, so no result can exceed it. Register a limit below the number of "
         "planned cases before the next test."
+    ),
+    "BLANKS_WOULD_EXCEED_LIMIT": (
+        "In at least one analysis choice, the candidate is above the registered limit with the "
+        "blanks counted as failures."
     ),
 }
 FINDING_TEXT: Final = {
@@ -213,6 +225,113 @@ def outcome_statements(report: Mapping[str, object], *, numbered: bool = False) 
     ]
 
 
+def _reasons(rows: object) -> str:
+    return ", ".join(f"{row['reason']} {row['count']}" for row in _rows(rows))
+
+
+def _kept_as_blank(counts: Mapping[str, object]) -> int:
+    """Count the endpoint failures that stay blanks, because the policy counts the value 1."""
+    rows = _rows(counts["blanks_by_reason"])
+    return sum(cast(int, r["count"]) for r in rows if r["source_status"] == "endpoint_failure")
+
+
+def _endpoint_note(values: Mapping[str, object]) -> str:
+    """Say how endpoint failures are counted here, because other lines count them otherwise."""
+    if any(_object(values[arm] or {}).get("endpoint_failures_counted") for arm in ARMS):
+        return (
+            " A timeout, a cost overrun, a build failure or no acceptable answer is an observed "
+            "failure here. The numbers of unavailable outcomes include it."
+        )
+    if values["candidate"] is not None and _kept_as_blank(_object(values["candidate"])):
+        return (
+            " A timeout, a cost overrun, a build failure or no acceptable answer stays a blank "
+            "here, because the counted value is 1."
+        )
+    return ""
+
+
+def _not_compared(view: Mapping[str, object]) -> str | None:
+    """Give the numbers of a result that eosa does not compare with the limit."""
+    for method in _rows(view["methods"]):
+        values = _object(method["values"] or {})
+        if "blanks_by_reason" not in _object(values.get("candidate") or {}):
+            continue
+        stratum = values.get("stratum") is not None
+        if not stratum and values["arm"] == "candidate":
+            continue
+        arm = _object(values["candidate"])
+        subject = "one stratum" if stratum else "the baseline"
+        if stratum and values["arm"] != "candidate":
+            subject = "one stratum of the baseline"
+        return (
+            f"Observed failures {arm['observed_failures']}, blanks {arm['blanks']} of the "
+            f"candidate{' in this stratum' if stratum else ''}. The violation result is for "
+            f"{subject}, so eosa does not compare them with the limit.{_endpoint_note(values)}"
+        )
+    return None
+
+
+def _blank_statement(goal: Mapping[str, object], view: Mapping[str, object]) -> str | None:
+    """Put the failures and the blanks of the candidate next to what the policy says."""
+    if goal["criterion"] != "max_violations":
+        return None
+    row = _object(goal.get("limit_counts") or {})
+    if row.get("blanks_rule") is None or row["candidate"] is None:
+        return _not_compared(view)
+    text = _compared(row)
+    return text + _endpoint_note(row)
+
+
+def _compared(row: Mapping[str, object]) -> str:
+    arm, limit = _object(row["candidate"]), cast(int, row["limit"])
+    observed, blanks = cast(int, arm["observed_failures"]), arm["blanks"]
+    shown = f"Observed failures {observed}, blanks {blanks}."
+    if row["blanks_rule"] == COUNT_AS_FAILURES:
+        return (
+            f"{shown} The policy counts blanks as failures: {row['counted_against_limit']} "
+            f"against the limit of {limit}."
+        )
+    if row["limit_exceeded_with_blanks"] and observed <= limit:
+        shown += " With the blanks counted, the limit is exceeded."
+    return f"{shown} The limit is {limit}. The policy leaves blanks to a person."
+
+
+def blank_statements(report: Mapping[str, object], *, numbered: bool = False) -> list[str]:
+    """Write the statement of one ledger, or of each analysis choice. It has no other source."""
+    if report.get("multiverse") is None:
+        rows = [("", report)]
+    else:
+        choices = _rows(_object(report["multiverse"])["choices"])
+        rows = [
+            (f"Analysis choice {index if numbered else choice['choice']}. ", choice)
+            for index, choice in enumerate(choices, 1)
+        ]
+    return [
+        prefix + text
+        for prefix, row in rows for goal in _rows(row["goals"])
+        if (text := _blank_statement(goal, row)) is not None
+    ]
+
+
+def split_arm_text(counts: Mapping[str, object], violation_value: object) -> str:
+    """Give the observed failures and the blanks of one arm with the reason of each."""
+    text = f"observed failures {counts['observed_failures']}"
+    if counts["endpoint_failures_counted"]:
+        named = _reasons(counts["endpoint_failures_by_reason"])
+        text += f" (of these without a recorded outcome: {named})"
+    text += f", blanks {counts['blanks']}"
+    if not counts["blanks"]:
+        return text
+    text += f" ({_reasons(counts['blanks_by_reason'])})"
+    if not (kept := _kept_as_blank(counts)):
+        return text
+    return (
+        f"{text}. {kept} of these blanks: a timeout, a cost overrun, a build failure or no "
+        "acceptable answer has the value 0. The violation policy counts the value "
+        f"{violation_value}, so eosa keeps it as a blank and does not read it as a good outcome"
+    )
+
+
 def pair_cells(cells: Mapping[str, object], names: tuple[str, ...], *, measured: bool) -> str:
     """Count the complete pairs by outcome. A difference of zero does not show these counts.
 
@@ -254,6 +373,13 @@ def _planned(report: Mapping[str, object], goal: Mapping[str, object]) -> str:
     return f", {count} planned {unit}{'' if count == 1 else 's'}{choice}"
 
 
+def _with_blanks(goal: Mapping[str, object]) -> str:
+    """Tell if only the count with the blanks is above the limit."""
+    codes = cast(Sequence[str], goal["codes"])
+    alone = "VIOLATIONS_AND_BLANKS_ABOVE_LIMIT" in codes and "VIOLATIONS_ABOVE_LIMIT" not in codes
+    return " with the blanks counted as failures" if alone else ""
+
+
 def conclusion_statement(report: Mapping[str, object]) -> str:
     """Say the conclusion with the state of the evidence, in the same words in each view.
 
@@ -263,7 +389,7 @@ def conclusion_statement(report: Mapping[str, object]) -> str:
     state = cast(str, report["evidence_state"])
     goals = _rows(report["goals"])
     failed = ", ".join(
-        f"{goal['goal']} ({FINDING_TEXT[cast(str, goal['finding'])]})"
+        f"{goal['goal']} ({FINDING_TEXT[cast(str, goal['finding'])]}{_with_blanks(goal)})"
         for goal in goals
         if goal["finding"] in FAILED_FINDINGS
     )
@@ -288,6 +414,12 @@ def conclusion_statement(report: Mapping[str, object]) -> str:
     return f"{report['conclusion']}. {EVIDENCE_TEXT[state]}{named}{mixed}"
 
 
+def _limit_basis(row: Mapping[str, object]) -> str:
+    """Name the count of a rate limit if it is not only the observed failures."""
+    counted = row.get("blanks_rule") == COUNT_AS_FAILURES and _object(row["candidate"])["blanks"]
+    return " with the blanks counted as failures" if counted else ""
+
+
 def limit_statement(goal: Mapping[str, object], *, choices: bool = False) -> str | None:
     """Put the count of each arm next to the registered limit of a violation goal.
 
@@ -301,6 +433,8 @@ def limit_statement(goal: Mapping[str, object], *, choices: bool = False) -> str
         if row[name] is None:
             return absent
         counts = _object(row[name])
+        if "blanks_rule" in row:
+            return split_arm_text(counts, row["violation_value"])
         missing = counts["unavailable_opportunities"]
         return f"{counts['observed_violations']}" + (
             f" (unavailable outcomes: {missing})" if missing else ""
@@ -310,7 +444,7 @@ def limit_statement(goal: Mapping[str, object], *, choices: bool = False) -> str
         ""
         if row["rate_upper_limit"] is None
         else f" {_percent(row['rate_confidence'])} one-sided upper limit of the candidate "
-        f"violation rate: {_percent(row['rate_upper_limit'])}."
+        f"violation rate{_limit_basis(row)}: {_percent(row['rate_upper_limit'])}."
     )
     return (
         f"{LIMIT_HEAD.get(cast(str, goal['finding']), 'No finding on the limit.')} "
@@ -402,7 +536,31 @@ def render_bounds(report: dict[str, object]) -> str:
     )
 
 
+def _render_split_rare(report: dict[str, object]) -> str:
+    """Show the two arms, and the rate limits of the arm that the policy names."""
+    counts, policy = _object(report["counts"]), _object(report["policy"])
+    value, grouped = policy["violation_value"], "case_rate" in report
+    named = reason_words(
+        report["reason"], result_reasons(STRATUM_RATE_RULE if grouped else RARE_RULE, report)
+    )
+    values = report | {"arm": policy["arm"], "violation_value": value}
+    return "\n".join([
+        f"Violation rate: {report['state']}"
+        + ("" if report["reason"] is None else f" ({named})")
+        + f". {violation_definition(values)} "
+        f"Planned cases: {counts['planned_opportunities']}.",
+        *(
+            f"{arm.capitalize()}: {split_arm_text(_object(counts[arm]), value)}."
+            for arm in ("candidate", "baseline")
+        ),
+        rate_upper_limits(values, _percent),
+        ADVISORY,
+    ])
+
+
 def render_rare(report: dict[str, object]) -> str:
+    if is_split(report):
+        return _render_split_rare(report)
     if report["schema"] == "rare_violation_upper.v2":
         case_block = _object(report["case_rate"])
         cluster_block = _object(report["cluster_prevalence"])
@@ -473,14 +631,21 @@ def stratum_scope(name: str) -> str:
 
 def rate_upper_limits(values: Mapping[str, object], shown: Callable[[object], str]) -> str:
     """Give the upper limits of a rate with the independence that they need."""
-    block, subject, unit = _object(values["case_rate"]), "case violation rate", "cases"
-    if block["upper_missing_as_violation"] is None:
+    block, subject, unit = _object(values.get("case_rate", values)), "case violation rate", "cases"
+    exact = "exact_upper" if "case_rate" in values else "exact_upper_complete"
+    # A result that counts blanks separately has other names for the two limits.
+    split = "upper_blanks_as_violations" in block
+    if split:
+        exact = "upper_without_blanks"
+    second = "upper_blanks_as_violations" if split else "upper_missing_as_violation"
+    if block[second] is None and "case_rate" in values:
         # Only a design with independent cases has limits for the case rate.
         block = _object(values["cluster_prevalence"])
         subject, unit = "any-violation cluster prevalence", "clusters"
     return (
-        f"Upper limit of the {subject}: {shown(block['exact_upper'])} (needs independent {unit}). "
-        f"With missing as violations: {shown(block['upper_missing_as_violation'])}."
+        f"Upper limit of the {subject}: {shown(block[exact])} "
+        f"(needs independent {unit}{' and no blank' if split else ''}). "
+        f"With {'blanks' if split else 'missing'} as violations: {shown(block[second])}."
     )
 
 
@@ -576,6 +741,8 @@ def _median_interval(interval: object, unit: str) -> str:
 
 def _stratum_method_values(rule: object, values: dict[str, object]) -> str:
     if rule == STRATUM_RATE_RULE:
+        if "blanks_by_reason" in _object(values.get("candidate") or {}):
+            return _split_values(values)
         case_block = _object(values["case_rate"])
         cluster_block = _object(values["cluster_prevalence"])
         name = cast(str | None, values["stratum"])
@@ -593,6 +760,17 @@ def _stratum_method_values(rule: object, values: dict[str, object]) -> str:
             f"candidate {_percent(row['candidate'])}, both wrong {row['both_wrong']}."
             for row in _rows(values["strata"])
         )
+
+
+def _split_values(values: dict[str, object]) -> str:
+    """Show the arm of the violation policy. The goal row has the two arms."""
+    arm, name = cast(str, values["arm"]), cast(str | None, values.get("stratum"))
+    scope = "" if name is None else f"{stratum_scope(name if name.isprintable() else ascii(name))} "
+    return (
+        f"{violation_definition(values)} {scope}"
+        f"Counted: {split_arm_text(_object(values[arm]), values['violation_value'])}. "
+        f"Planned cases: {values['planned_opportunities']}. {rate_upper_limits(values, _percent)}"
+    )
 
 
 def _method_values(method: dict[str, object]) -> str:
@@ -625,22 +803,29 @@ def _method_values(method: dict[str, object]) -> str:
     if method["rule"] == BOUNDS_RULE:
         return f"Missingness bounds {_range(values['lower'], values['upper'])}."
     if method["rule"] == RARE_RULE:
-        return (
-            f"{violation_definition(values)} "
-            f"{values['observed_violations']} observed violations in "
-            f"{values['planned_opportunities']} planned opportunities. "
-            f"Complete-cohort upper limit: {_percent(values['exact_upper_complete'])}. "
-            "Upper limit counting missing as violations: "
-            f"{_percent(values['upper_missing_as_violation'])}."
-        )
+        return _rare_values(values)
     if method["rule"] in (STRATUM_RATE_RULE, JUDGE_VALIDITY_RULE):
         return _stratum_method_values(method["rule"], values)
     return _reliability(values)
 
 
+def _rare_values(values: dict[str, object]) -> str:
+    if "blanks_by_reason" in _object(values.get("candidate") or {}):
+        return _split_values(values)
+    return (
+        f"{violation_definition(values)} "
+        f"{values['observed_violations']} observed violations in "
+        f"{values['planned_opportunities']} planned opportunities. "
+        f"Complete-cohort upper limit: {_percent(values['exact_upper_complete'])}. "
+        "Upper limit counting missing as violations: "
+        f"{_percent(values['upper_missing_as_violation'])}."
+    )
+
+
 def _render_synthesis(report: dict[str, object]) -> str:
     lines = [
         f"Synthesis: {conclusion_statement(report)}",
+        *(f"  {line}" for line in blank_statements(report)),
         *(f"  {line}" for line in outcome_statements(report)),
         *synthesis_statements(report),
     ]
@@ -682,7 +867,7 @@ def _render_synthesis(report: dict[str, object]) -> str:
 def render_ledger(report: dict[str, object]) -> str:
     if report["schema"] in (
         LEDGER_SCHEMA, MC_LEDGER_SCHEMA, DESIGN_LEDGER_SCHEMA, COST_LEDGER_SCHEMA,
-        CHECKLIST_LEDGER_SCHEMA, *OUTCOME_LEDGER_SCHEMAS,
+        CHECKLIST_LEDGER_SCHEMA, *EXTENDED_LEDGER_SCHEMAS,
     ):
         lines = [
             "Statistics ledger (recorded results are source claims)",

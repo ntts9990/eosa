@@ -250,6 +250,23 @@ limit. It does not say that the violation rate is low. Register a limit below th
 of planned cases. No result can exceed an equal or larger limit, so eosa then gives `undetermined`
 with the code `LIMIT_CANNOT_BE_EXCEEDED`.
 
+**You choose how blanks count against this limit.** A blank is a planned outcome that is
+not available. The policy version `statistics_synthesis_policy.v3` (after eosa 0.0.6) has the
+field `blanks` next to `max_violations`:
+
+- `count_as_failures`: observed failures plus blanks above the limit give `reject`.
+- `person_decides`: only observed failures above the limit give `reject`. If the blanks
+  would take the count above the limit, the output says so below the conclusion.
+
+The choice is only for the limit. A blank still prevents a finding for the comparison of the
+two versions, with either value.
+
+eosa has no default. Without the field, it stops and shows the two values. Choose before the
+test, and keep the SHA-256 of the policy file. eosa cannot check when you wrote the policy.
+Make the violation result with `statistics-rare --split-blanks`. With this policy, a timeout,
+a cost overrun, a build failure, or no acceptable answer is an observed failure, not a blank.
+See [blanks and the limit](contract/STATISTICS_BLANKS_V1.md).
+
 **You need enough independent cases.** Repeated runs of one case are not more cases.
 If no case changes between the two versions, `no_harm_found` needs 86 cases for a
 margin of 0.05, 42 cases for 0.1, and 20 cases for 0.2. If no case changes, fewer

@@ -14,6 +14,7 @@ from eosa.instrument.evidence.statistics_refusals import refusal_details
 from eosa.instrument.evidence.statistics_run_statement import ROWS, statement_rows
 from eosa.instrument.evidence.statistics_selection import parse_declaration, select_methods
 from eosa.instrument.evidence.statistics_synthesis import (
+    BLANKS_LEDGER_SCHEMA,
     OUTCOME_COUNTS,
     OUTCOME_LEDGER_SCHEMAS,
     PAIRED_RULE,
@@ -101,7 +102,12 @@ def primary_index(synthesis: Document, ledgers: Sequence[Artifact]) -> int:
     extended = any(item.document["schema"] in OUTCOME_LEDGER_SCHEMAS for item in ledgers) or any(
         "result_reasons" in method for view in views for method in rows_at(view["methods"])
     )
-    expected_schema = synthesis_schema(ledger_profile(selected.document), extended=extended)
+    blanks = "blanks" in object_at(synthesis["policy"] or {}) or any(
+        item.document["schema"] == BLANKS_LEDGER_SCHEMA for item in ledgers
+    )
+    expected_schema = synthesis_schema(
+        ledger_profile(selected.document), extended=extended, blanks=blanks
+    )
     require(
         primary["identity"] == selected.identity
         and primary["input_identity"] == selected.document["input_identity"]

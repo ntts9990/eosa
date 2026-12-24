@@ -13,6 +13,7 @@ from eosa.cli.evidence import (
     plain_report,
     run_cli,
     usage_error,
+    with_choice,
 )
 from eosa.cli.local_json import validate
 from eosa.cli.project_checklist import read_checklist
@@ -25,6 +26,7 @@ from eosa.cli.statistics_input import (
 )
 from eosa.cli.statistics_run_statement_text import ledger_statement, synthesis_statements
 from eosa.cli.statistics_summary import (
+    blank_statements,
     conclusion_statement,
     configure_output,
     outcome_statements,
@@ -41,6 +43,7 @@ from eosa.instrument.evidence.case_repeat_reliability import (
     evaluate_case_repeat,
 )
 from eosa.instrument.evidence.checklist_table import ChecklistError, checklist_binding
+from eosa.instrument.evidence.statistics_blanks import BLANK_RULES
 from eosa.instrument.evidence.statistics_report_binding import (
     Artifact,
     bind_report,
@@ -67,15 +70,17 @@ from eosa.instrument.evidence.statistics_selection import (
 )
 from eosa.instrument.evidence.statistics_selection import RESULT_SCHEMA_V2 as SELECTION_SCHEMA_V2
 from eosa.instrument.evidence.statistics_synthesis import (
+    BLANKS_POLICY_SCHEMA,
+    BLANKS_SYNTHESIS_SCHEMA,
     CHECKLIST_LEDGER_SCHEMA,
     COST_LEDGER_SCHEMA,
     COST_POLICY_SCHEMA,
     COST_SYNTHESIS_SCHEMA,
     DESIGN_LEDGER_SCHEMA,
+    EXTENDED_LEDGER_SCHEMAS,
     LEDGER_SCHEMA,
     MC_LEDGER_SCHEMA,
     OUTCOME_COST_SYNTHESIS_SCHEMA,
-    OUTCOME_LEDGER_SCHEMAS,
     OUTCOME_SYNTHESIS_SCHEMA,
     POLICY_SCHEMA,
     RULE_BY_SCHEMA,
@@ -83,6 +88,7 @@ from eosa.instrument.evidence.statistics_synthesis import (
     SYNTHESIS_SCHEMA_V2,
     StatisticsLedgerError,
     SuppliedResult,
+    blanks_choice_missing,
     build_ledger,
     check_ledger,
     ledger_profile,
@@ -201,7 +207,7 @@ def checked_ledger(
     delivered_schema = ledger.get("schema")
     known_schemas = (
         DESIGN_LEDGER_SCHEMA, MC_LEDGER_SCHEMA, COST_LEDGER_SCHEMA, CHECKLIST_LEDGER_SCHEMA,
-        *OUTCOME_LEDGER_SCHEMAS,
+        *EXTENDED_LEDGER_SCHEMAS,
     )
     schema = cast(str, delivered_schema) if delivered_schema in known_schemas else LEDGER_SCHEMA
     validate(packaged_validator(schema), ledger, EvidenceError, "INVALID_INPUT", location)
@@ -277,9 +283,16 @@ def _synthesis(args: argparse.Namespace) -> dict[str, object]:
         document, policy_sha = decoded_object(
             cast(Path, args.policy), location="/policy", maximum=POLICY_MAX_BYTES
         )
+        delivered = document.get("schema")
         schema = (
-            COST_POLICY_SCHEMA if document.get("schema") == COST_POLICY_SCHEMA else POLICY_SCHEMA
+            cast(str, delivered) if delivered in (COST_POLICY_SCHEMA, BLANKS_POLICY_SCHEMA)
+            else POLICY_SCHEMA
         )
+        if blanks_choice_missing(document):
+            raise with_choice(
+                EvidenceError("INVALID_INPUT", "BLANKS_RULE_REQUIRED", "/policy"),
+                "/violation_rate/blanks", BLANK_RULES,
+            )
         validate(packaged_validator(schema), document, EvidenceError, "INVALID_INPUT", "/policy")
         try:
             policy = parse_policy(document, policy_sha)
@@ -337,13 +350,13 @@ def _output_schema(args: argparse.Namespace) -> OutputSchemas:
     if args.declaration is not None:
         return (
             LEDGER_SCHEMA, MC_LEDGER_SCHEMA, DESIGN_LEDGER_SCHEMA, COST_LEDGER_SCHEMA,
-            CHECKLIST_LEDGER_SCHEMA, *OUTCOME_LEDGER_SCHEMAS,
+            CHECKLIST_LEDGER_SCHEMA, *EXTENDED_LEDGER_SCHEMAS,
         )
     if args.case_repeat is not None:
         return CASE_REPEAT_RESULT_SCHEMA
     return (
         SYNTHESIS_SCHEMA, SYNTHESIS_SCHEMA_V2, COST_SYNTHESIS_SCHEMA,
-        OUTCOME_SYNTHESIS_SCHEMA, OUTCOME_COST_SYNTHESIS_SCHEMA,
+        OUTCOME_SYNTHESIS_SCHEMA, OUTCOME_COST_SYNTHESIS_SCHEMA, BLANKS_SYNTHESIS_SCHEMA,
     )
 
 
@@ -351,8 +364,8 @@ def _human(report: dict[str, object]) -> str:
     """Put the conclusion, the counted outcomes, and the operator statement before the JSON."""
     if "conclusion" in report:
         stated = [
-            f"Synthesis: {conclusion_statement(report)}", *outcome_statements(report),
-            *synthesis_statements(report),
+            f"Synthesis: {conclusion_statement(report)}", *blank_statements(report),
+            *outcome_statements(report), *synthesis_statements(report),
         ]
     elif "entries" in report:
         stated = [*outcome_statements(report), *ledger_statement(report)]

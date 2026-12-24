@@ -54,6 +54,8 @@ and pass the resulting `statistics_ledger.v3` back to the command for synthesis.
 The ledger is `statistics_ledger.v6` if it has
 [counted outcomes](STATISTICS_LEDGER_V1.md#counted-outcomes) that the locked
 declaration does not have, or a result with two or more reasons.
+It is `statistics_ledger.v8` if it has a result of `statistics-rare --split-blanks`.
+See [blanks and the limit](STATISTICS_BLANKS_V1.md).
 The grouped method is descriptive in that synthesis. Its percentile interval has
 no established coverage for the design, and its result does not record the
 change of each group. The finding is `undetermined` with

@@ -323,7 +323,17 @@ def _every_ledger_command(bench: Bench) -> dict[str, tuple[list[str], list[str]]
         name: {"state": "missing", "elapsed_ms": None} for name in ("completion", "acceptance")
     }
     late = bench.run("late.json", "statistics-cost", "--input", bench.write("in.json", inventory))
+    source = bench.pairs([*pairs[1:], (1, None)])
+    split = bench.run(
+        "split.json", "statistics-rare", "--input", source, "--split-blanks", "--policy",
+        bench.write("rate.json", {
+            "schema": "rare_violation_policy.v1", "arm": "candidate", "violation_value": 0,
+            "confidence": 0.95, "independent_units": True,
+        }),
+    )
+    limited = first | {"goals": ["violation_rate"]}
     return {
+        "statistics_ledger.v8": ([*declared("d8.json", limited), "--result", split], []),
         "statistics_ledger.v6": ([*declared("d1.json", first), "--result", blank], []),
         "statistics_ledger.v7": ([*declared("d4.json", cost_declaration()), "--result", late], []),
         "statistics_ledger.v1": (declared("d1.json", first), []),

@@ -18,10 +18,25 @@ from eosa.instrument.evidence.paired_sensitivity import (
     PairedSensitivityError,
     rare_violation_counts,
 )
-from eosa.instrument.evidence.statistics_stratum import Arm, StratumError, count_events, slice_cases
+from eosa.instrument.evidence.statistics_blanks import (
+    SPLIT_GROUPED_RESULT_SCHEMA,
+    SPLIT_RESULT_SCHEMA,
+    split_slice,
+)
+from eosa.instrument.evidence.statistics_stratum import (
+    Arm,
+    CaseSlice,
+    StratumError,
+    count_events,
+    slice_cases,
+)
 from eosa.instrument.ingest.schema import packaged_validator
 from eosa.instrument.service.rare_violation import RareViolationLimitError, exact_upper_limit
-from eosa.instrument.service.statistics_rates import RateDesign, rare_report
+from eosa.instrument.service.statistics_rates import (
+    RateDesign,
+    rare_report,
+    split_rare_report,
+)
 
 POLICY_SCHEMA = "rare_violation_policy.v1"
 POLICY_SCHEMA_V2 = "rare_violation_policy.v2"
@@ -29,6 +44,8 @@ RESULT_SCHEMA = "rare_violation_upper.v1"
 RESULT_SCHEMA_V2 = "rare_violation_upper.v2"
 METHOD_V2 = "rare_violation_case_and_cluster_rates.v1"
 METHOD = "clopper_pearson_one_sided_upper.v1"
+# eosa cannot see if an outcome timed out or was lost. It reads the recorded status.
+SOURCE_REASONS_LIMIT = "endpoint_failures_and_reasons_are_source_claims"
 POLICY_MAX_BYTES = 64 * 1024
 
 
@@ -41,6 +58,11 @@ def configure(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--groups", type=Path, metavar="FILE")
     parser.add_argument("--cluster-policy", type=Path, metavar="FILE")
     parser.add_argument("--policy", type=Path, required=True, metavar="FILE")
+    parser.add_argument("--split-blanks", action="store_true", help=(
+        "Count observed failures and blanks separately for the two arms, with the reason of each "
+        "blank. A timeout, a cost overrun, a build failure or no acceptable answer is then an "
+        "observed failure. A limit in statistics_synthesis_policy.v3 needs this result."
+    ))
     configure_output(parser)
 
 
@@ -84,15 +106,19 @@ def _produce_v2(
     try:
         population = slice_cases(groups, cast(str | None, policy["stratum"]))
         arm, value = cast(Arm, policy["arm"]), cast(int, policy["violation_value"])
-        counts = count_events(population, arm, value)
-        report = rare_report(counts, design, float(cast(float, policy["confidence"])), plan)
+        confidence = float(cast(float, policy["confidence"]))
+        report = (
+            split_rare_report(population, arm, value, design, confidence, plan)
+            if args.split_blanks
+            else rare_report(count_events(population, arm, value), design, confidence, plan)
+        )
     except StratumError as exc:
         raise common_input_error(str(exc), "/groups") from exc
     except (PairedSensitivityError, RareViolationLimitError) as exc:
         raise common_input_error(str(exc), "/policy") from exc
     data = groups.data
     return {
-        "schema": RESULT_SCHEMA_V2,
+        "schema": SPLIT_GROUPED_RESULT_SCHEMA if args.split_blanks else RESULT_SCHEMA_V2,
         "method": METHOD_V2,
         "source": source,
         "policy": {**policy, "file_sha256": policy_hash, "resampling_file_sha256": plan_hash},
@@ -104,6 +130,7 @@ def _produce_v2(
             "independence_and_registration_time_not_verified",
             "bootstrap_coverage_not_established_for_design",
             "exact_endpoints_require_independent_units_and_target_their_mean_event_probability",
+            *([SOURCE_REASONS_LIMIT] if args.split_blanks else []),
             "no_approval_authority",
         ],
         "human_review": "required",
@@ -129,8 +156,10 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
     arm, polarity, confidence, independent = _policy(policy_doc)
     try:
         data = parse_common_input(document)
+        split, population = split_slice(CaseSlice(None, None, (data.cases,)), polarity)
+        cases = population.cluster_cases[0] if args.split_blanks else data.cases
         counts = rare_violation_counts(
-            tuple(getattr(case, arm).value for case in data.cases), violation_value=polarity
+            tuple(getattr(case, arm).value for case in cases), violation_value=polarity
         )
     except (CommonPairedError, PairedSensitivityError) as exc:
         raise common_input_error(str(exc), "/input") from exc
@@ -146,7 +175,7 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
                 exact = sensitivity
         except RareViolationLimitError as exc:
             raise common_input_error(str(exc), "/policy") from exc
-    return {
+    result: dict[str, object] = {
         "schema": RESULT_SCHEMA,
         "method": METHOD,
         "state": "measured" if complete else "not_measured",
@@ -183,6 +212,21 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
             "no_approval_authority",
         ],
     }
+    if not args.split_blanks:
+        return result
+    del result["exact_upper_complete"], result["upper_missing_as_violation"]
+    return result | {
+        "schema": SPLIT_RESULT_SCHEMA,
+        "counts": split,
+        "upper_without_blanks": exact,
+        "upper_blanks_as_violations": sensitivity,
+        "limitations": [
+            "source_authentication_not_independently_verified",
+            "independence_declaration_not_verified",
+            SOURCE_REASONS_LIMIT,
+            "no_approval_authority",
+        ],
+    }
 
 
 def main(argv: list[str]) -> int:
@@ -191,5 +235,10 @@ def main(argv: list[str]) -> int:
         argv,
         configure,
         produce,
-        ReportOutput((RESULT_SCHEMA, RESULT_SCHEMA_V2), summary=render_rare),
+        ReportOutput(
+            (
+                RESULT_SCHEMA, RESULT_SCHEMA_V2, SPLIT_RESULT_SCHEMA, SPLIT_GROUPED_RESULT_SCHEMA,
+            ),
+            summary=render_rare,
+        ),
     )
