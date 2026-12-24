@@ -20,6 +20,10 @@ PUBLISHED = sorted(
 )
 
 
+def _fits(schema: Any, document: Any) -> bool:
+    return cast(bool, cast(Any, Draft202012Validator(schema)).is_valid(document))
+
+
 def test_the_committed_files_are_the_files_that_the_builder_makes() -> None:
     root = exchanges.FIXTURE
     found = {path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_file()}
@@ -42,9 +46,8 @@ def test_each_sample_fits_the_schemas(name: str) -> None:
         (TRAJECTORY["manifest"], json.loads(members[exchanges.TRAJECTORY_MANIFEST])),
     ]
     for schema, document in checked:
-        Draft202012Validator(schema).validate(document)
-    row = Draft202012Validator(PAIRED["row"])
-    assert all(row.is_valid(value) for value in documents[exchanges.ROWS])
+        assert _fits(schema, document)
+    assert all(_fits(PAIRED["row"], value) for value in documents[exchanges.ROWS])
 
 
 @pytest.mark.parametrize("path", PUBLISHED, ids=lambda path: "/".join(path.parts[-4:-2]))
