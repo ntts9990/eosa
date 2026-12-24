@@ -2686,6 +2686,41 @@ action view. Leave the argument unset for the default v3 review. Supplying a
 custom Python `verifier=` port is supported for composition but is identified
 as `caller_supplied_python_port`; it cannot confer native verification.
 
+## Check the recorded result of a goppi test
+
+`check-result` reads one paired exchange of goppi that contains a result
+(`goppi.paired_run_exchange.manifest.v2`). It calculates the result again from the recorded
+outcomes and compares each field with the recorded result. It does not need goppi, a
+model, or a network, and it writes no file. No released version of goppi writes this
+exchange.
+
+```sh
+eosa check-result \
+  --exchange fixtures/conformance/goppi-paired-result-exchange-v1/examples/stages-better-met \
+  --expected-manifest-sha256 98eb56c17731dbb5ad396f92ec193aa447e869e84f63205f2f229109f782d885 \
+  --json
+```
+
+- Exit code 0 means that the check finished, not that it passed. Read `status`,
+  `conclusion`, and `reasons`.
+- `status: failed` gives `conclusion: reject`. If the two calculations agree, `conclusion` is `reject` or
+  `human_review_required`. The check never gives a better conclusion than the recorded result, and
+  `merge_authorized` is always `false`.
+- With exit code 2, stdout is empty and stderr has the reason. `VERSION_NOT_READ` means that
+  this eosa does not know the version. It does not mean that a file changed.
+  `RECORD_HAS_NO_RESULT` means an older exchange. `RECORD_TOO_LARGE` means that the record is
+  above a size limit.
+- Give `--expected-manifest-sha256` if you know the SHA-256 of `manifest.json` from another
+  source. Without it, eosa cannot see that someone replaced the full record with another
+  consistent one.
+- Do not add files to the directory. A file that the manifest does not name, such as
+  `.DS_Store`, gives `record_file_unexpected`.
+- goppi recorded if the mixed order was kept and if the other required claims passed. eosa
+  repeats the effect of these values and does not calculate them. The check does not show that the run
+  happened.
+
+See [goppi paired result exchange v1](docs/contract/GOPPI_PAIRED_RESULT_EXCHANGE_V1.md).
+
 ## Audit a completed goppi baseline as common evidence
 
 For the exact completed baseline exchange v2 directory, get a descriptive

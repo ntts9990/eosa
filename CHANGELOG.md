@@ -14,6 +14,8 @@
 - New contracts: `statistics_synthesis_policy.v3`, `rare_violation_upper.v3`, `rare_violation_upper.v4`, `statistics_ledger.v8`, `statistics_synthesis.v6`, and `evidence_error.v3`. eosa writes them only for the new option or the new policy. Policies of version 1 and 2 give the same output as before. eosa 0.0.6 cannot read the new versions. See [blanks and the limit](docs/contract/STATISTICS_BLANKS_V1.md).
 - `statistics-ledger` names the result contracts that it accepts when it refuses a result with `UNSUPPORTED_RESULT_SCHEMA`. Before, `schema_failure.expected` named `evidence_result.v1` and `evidence_result.v2`, which it also refuses.
 
+- New command: `check-result` reads a paired exchange of goppi that contains a result, without goppi. It calculates the result again from the recorded outcomes, compares each field with the recorded result, and gives one conclusion: `reject` or `human_review_required`. The conclusion is never better than the recorded one. An unknown version is refused as not read, not as changed. `capabilities.v2` lists the command. No released version of goppi writes this exchange, and eosa 0.0.6 cannot read it. New contracts: `eosa.result_check.v1` and `goppi.paired_run_exchange.manifest.v2`. See [goppi paired result exchange v1](docs/contract/GOPPI_PAIRED_RESULT_EXCHANGE_V1.md).
+
 ## 0.0.6
 
 - Released on 2026-12-24. eosa and eosa-core 0.0.6 ship together. eosa requires eosa-core>=0.0.6,<0.0.7.

@@ -442,6 +442,20 @@ For the full rules, see [Statistics ledger](contract/STATISTICS_LEDGER_V1.md) an
 [Method selection](contract/STATISTICS_SELECTION_V1.md). For all options and more
 examples, see [Agent usage](../AGENT_USAGE.md#optional-common-paired-statistics).
 
+## Check a recorded goppi result
+
+If goppi exported a finished comparison together with its result, `check-result` calculates
+the result again from the recorded outcomes and compares the two. It does not need goppi:
+
+```sh
+eosa check-result --exchange DIR --expected-manifest-sha256 SHA256
+```
+
+The first line gives the conclusion: rejected, or a person must review the change. The
+check does not show that the run happened, and it approves no change. No released version
+of goppi writes this export. See
+[check the recorded result](../AGENT_USAGE.md#check-the-recorded-result-of-a-goppi-test).
+
 ## Keep results you can return to
 
 Use `records` when you want the analysis and its selected source bytes retained

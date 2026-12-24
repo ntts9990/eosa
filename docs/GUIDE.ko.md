@@ -427,6 +427,20 @@ statistics-paired: not_measured (primary_unavailable, fixed_sample_unasserted)
 [방법 선택](contract/STATISTICS_SELECTION_V1.md)에 있습니다. 모든 옵션과 다른 예제는
 [에이전트 사용 안내](../AGENT_USAGE.md#optional-common-paired-statistics)를 참고하세요.
 
+## goppi가 기록한 결과 확인하기
+
+goppi가 끝난 비교를 결과와 함께 내보냈다면, `check-result`는 기록된 성공·실패로 결과를
+다시 계산해 기록된 결과와 비교합니다. goppi는 필요하지 않습니다.
+
+```sh
+eosa check-result --exchange DIR --expected-manifest-sha256 SHA256
+```
+
+첫 줄이 결론입니다. 거부이거나, 사람이 변경을 검토해야 한다는 뜻입니다. 이 확인은 실행이
+실제로 있었음을 보여 주지 않으며 어떤 변경도 승인하지 않습니다. 이 형식을 내보내는 goppi
+버전은 아직 배포되지 않았습니다.
+[자세한 설명](../AGENT_USAGE.md#check-the-recorded-result-of-a-goppi-test)을 참고하세요.
+
 ## 다시 찾아볼 수 있는 결과 보관
 
 분석과 선택한 원본 바이트를 함께 보관하려면 `records`를 사용하세요. 설치한 CLI와
