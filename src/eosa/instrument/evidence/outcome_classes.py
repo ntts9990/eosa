@@ -47,6 +47,11 @@ def slot_class(outcome: str, question: Question, arm: Arm) -> SlotClass:
     return OUTCOME_TABLE.get(outcome, OTHER_OUTCOMES)[question, arm]
 
 
+def is_blank(outcome: str) -> bool:
+    """Tell if an outcome gives no information. This is equal for each question and arm."""
+    return slot_class(outcome, "improvement", "baseline") == "blank"
+
+
 # The reasons of a stopped or failed slot, in the order of the table above.
 STOPPED_OUTCOMES: Final = tuple(
     outcome

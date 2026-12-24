@@ -31,7 +31,13 @@ from eosa.instrument.evidence.comparison_lock import (
     refuse,
     require_form,
 )
-from eosa.instrument.evidence.outcome_classes import Arm, Question, SlotClass, slot_class
+from eosa.instrument.evidence.outcome_classes import (
+    Arm,
+    Question,
+    SlotClass,
+    is_blank,
+    slot_class,
+)
 
 RULE: Final = "goppi_eosa.comparison_question.v1"
 NO_RECORD: Final = "no_record"
@@ -325,7 +331,9 @@ def _check_stage_form(name: Stage | None, record: StageRecord, *, run_known: boo
             "a slot has no case, arm, outcome or repeat, or it has another type",
         )
         require_form(
-            not run_known if slot.run is None else type(slot.run) is str and slot.run != "",
+            (not run_known or is_blank(slot.outcome))
+            if slot.run is None
+            else type(slot.run) is str and slot.run != "",
             "a slot has no name of its run",
         )
 
@@ -422,8 +430,7 @@ class _Test:
                 return stage
         if first.record.status == "not_run":
             return first
-        paused = self.locked.table == "improvement" and self.screen_passed()
-        return last if paused and last.record.status == "not_run" else None
+        return last if self.screen_passed() and last.record.status == "not_run" else None
 
     def screen_passed(self) -> bool:
         """Calculate the screen of `held_in`. A test with one stage has no screen."""
