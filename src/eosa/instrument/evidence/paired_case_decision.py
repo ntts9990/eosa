@@ -22,6 +22,8 @@ from decimal import Decimal
 from functools import cache, lru_cache
 from typing import Final, Literal
 
+from eosa.instrument.evidence.outcome_classes import STOPPED_OUTCOMES, slot_class
+
 RULE: Final = "goppi_eosa.paired_case_decision.v1"
 METHOD: Final = "tango_score_case_table.v1"
 TABLE_SCHEMA: Final = "goppi_eosa.paired_case_decision_table.v1"
@@ -36,8 +38,7 @@ GAP: Final = 5e-11
 LIMIT_STEP: Final = Decimal("0.001")
 # A slot with one of these reasons counts as a failure of its arm, also if its answer
 # is right. Each other outcome that is not `pass` or `fail` is a missing outcome.
-FAILED_SLOT_REASONS: Final = ("agent_timeout", "agent_budget", "agent_answer", "agent_build")
-_COUNTED: Final = frozenset({"pass", "fail", *FAILED_SLOT_REASONS})
+FAILED_SLOT_REASONS: Final = STOPPED_OUTCOMES
 _DECIMAL: Final = re.compile(r"-?(0|[1-9][0-9]*)(\.[0-9]{1,6})?")
 
 type State = Literal["above", "withheld"]
@@ -566,7 +567,8 @@ def _passes(outcome: object, when_missing: bool) -> bool:
     """Tell how one slot counts. `when_missing` is the value of a missing outcome."""
     if not isinstance(outcome, str):
         raise PairedCaseDecisionError("an outcome is not text")
-    return outcome == "pass" if outcome in _COUNTED else when_missing
+    kind = slot_class(outcome, "improvement", "baseline")
+    return kind == "pass" if kind in ("pass", "fail", "stopped") else when_missing
 
 
 def count_paired_cases(
