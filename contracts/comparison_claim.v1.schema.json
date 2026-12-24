@@ -46,14 +46,14 @@
           ]
         },
         "not_worse_basis": {
-          "description": "What the conclusion not_worse rests on. bound_within_decline: the worst value of a confidence interval is inside the permitted decline, or a test for not worse with this permitted decline shows it. The method of the comparison decides whether a worst value exactly equal to the permitted decline is inside. no_significant_difference: a test found no significant difference. point_values_only: only the measured values were compared. The command accepts not_applicable only with the conclusion better, and better only with not_applicable.",
+          "description": "What the conclusion not_worse rests on. bound_within_decline: the worst value of a confidence interval is inside the permitted decline, or a test for not worse with this permitted decline shows it. The method of the comparison decides whether a worst value exactly equal to the permitted decline is inside. With a permitted decline of zero, an equal value is not inside. no_significant_difference: a test found no significant difference. point_values_only: only the measured values were compared. The command accepts not_applicable only with the conclusion better, and better only with not_applicable.",
           "enum": ["not_applicable", "bound_within_decline", "no_significant_difference", "point_values_only", "not_reported"]
         },
         "bound_error_percent": {
-          "description": "The error probability of the bound, in percent: the largest probability that the method says not worse although the decline is as large as the permitted decline or larger. For example, the lower end of a two-sided 95% interval has 2.5. The command accepts a number or not_reported only with the basis bound_within_decline, and that basis only with one of them. Write not_applicable with each other basis.",
+          "description": "The error probability of the bound, in percent: the largest probability that the method says not worse although the decline is as large as the permitted decline or larger. For example, the lower end of a two-sided 95% interval has 2.5. Do not write the confidence level: a 95% interval is not 95 here. The command accepts a number or not_reported only with the basis bound_within_decline, and that basis only with one of them. Write not_applicable with each other basis.",
           "oneOf": [
             {"enum": ["not_applicable", "not_reported"]},
-            {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 100}
+            {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 50}
           ]
         },
         "simplest_method": {

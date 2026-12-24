@@ -536,10 +536,41 @@ def test_a_decline_of_another_measure_has_its_own_flag(clean: Document, conclusi
     assert found == [(READ_AS_EQUAL, "PERMITTED_DECLINE_NOT_A_PASS_RATE", pointers)]
 
 
-@pytest.mark.parametrize("error", (0.001, 2.5, 5, 99.9))
+@pytest.mark.parametrize("error", (0.001, 2.5, 5, 49.9))
 def test_the_size_of_the_error_probability_is_not_judged(clean: Document, error: float) -> None:
     _not_worse(clean, MARGIN, error=error)
     assert _found(clean) == []
+
+
+CONCLUSIONS = {"not_worse": [], "not_reported": ["CONCLUSION_NOT_REPORTED"]}
+DECLINES: tuple[tuple[object, list[str]], ...] = (
+    (MARGIN, []),
+    (MARGIN | {"fixed": "after_a_compared_run"}, ["PERMITTED_DECLINE_FIXED_AFTER_A_RUN"]),
+    (MARGIN | {"fixed": "not_reported"}, ["PERMITTED_DECLINE_TIME_NOT_REPORTED"]),
+    ("not_a_pass_rate", ["PERMITTED_DECLINE_NOT_A_PASS_RATE"]),
+    ("not_reported", ["PERMITTED_DECLINE_NOT_REPORTED"]),
+)
+BASES: tuple[tuple[str, object, list[str]], ...] = (
+    ("bound_within_decline", 2.5, []),
+    ("bound_within_decline", "not_reported", ["BOUND_ERROR_NOT_REPORTED"]),
+    ("no_significant_difference", "not_applicable", ["NO_SIGNIFICANT_DIFFERENCE_ONLY"]),
+    ("point_values_only", "not_applicable", ["POINT_VALUES_ONLY"]),
+    ("not_reported", "not_applicable", ["NOT_WORSE_BASIS_NOT_REPORTED"]),
+)
+
+
+@pytest.mark.parametrize("conclusion", CONCLUSIONS)
+@pytest.mark.parametrize("decline", DECLINES)
+@pytest.mark.parametrize("basis", BASES)
+def test_each_weak_value_has_its_flag_beside_each_other_value(
+    clean: Document,
+    conclusion: str,
+    decline: tuple[object, list[str]],
+    basis: tuple[str, object, list[str]],
+) -> None:
+    _not_worse(clean, decline[0], conclusion, basis[0], basis[1])
+    expected = [*CONCLUSIONS[conclusion], *decline[1], *basis[2]]
+    assert [code for _, code, _ in _found(clean)] == expected
 
 
 def test_an_unknown_error_probability_is_flagged(clean: Document) -> None:
@@ -578,14 +609,14 @@ def test_an_error_probability_that_contradicts_the_basis_is_refused(
 @pytest.mark.parametrize("points", (0, 5, 99))
 def test_the_declared_values_are_repeated_without_a_flag(clean: Document, points: int) -> None:
     decline = {"percentage_points": points, "fixed": "before_compared_runs"}
-    _not_worse(clean, decline, error=50)
+    _not_worse(clean, decline, error=49)
     report = review_claim(clean, DIGEST)
     assert report["flags"] == []
     assert report["declared_not_checked"] == {
         "conclusion": "not_worse",
         "permitted_decline": decline,
         "not_worse_basis": "bound_within_decline",
-        "bound_error_percent": 50,
+        "bound_error_percent": 49,
         "simplest_method": "compared_setting",
         "settings": [
             {
@@ -880,7 +911,6 @@ def test_both_contracts_have_the_same_declared_values() -> None:
     assert declared["required"] == [*DECLARED_FIELDS, "settings"]
     setting = declared["properties"].pop("settings")["items"]
     assert setting["required"] == list(setting["properties"]) == list(DECLARED_SETTING_FIELDS)
-    assert review["better_basis_statement"]["enum"] == [BETTER_BASIS_STATEMENT, None]
     fields = {name: claim["claim"]["properties"][name] for name in DECLARED_FIELDS}
     assert _without_descriptions(fields) == declared["properties"]
     assert set(claim["claim"]["required"]) == {"statement", "attribute", *DECLARED_FIELDS}

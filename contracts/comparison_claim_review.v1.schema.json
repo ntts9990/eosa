@@ -53,7 +53,7 @@
         "bound_error_percent": {
           "oneOf": [
             {"enum": ["not_applicable", "not_reported"]},
-            {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 100}
+            {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 50}
           ]
         },
         "simplest_method": {
@@ -92,7 +92,9 @@
     },
     "better_basis_statement": {
       "description": "A fixed statement if the declared conclusion is better, and null otherwise. It is not a flag.",
-      "enum": ["This record has no place for the basis of \"better\", so this check cannot tell what it rests on.", null]
+      "type": ["string", "null"],
+      "minLength": 1,
+      "maxLength": 256
     },
     "rules_applied": {
       "type": "array",

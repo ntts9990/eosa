@@ -94,7 +94,7 @@ One record compares two settings. For more settings, write one record for each p
 | `claim.conclusion` | `better`, `not_worse`, or `not_reported`. See [Better or not worse](#better-or-not-worse). |
 | `claim.permitted_decline` | `not_applicable`, `not_a_pass_rate`, `not_reported`, or `{"percentage_points": 5, "fixed": "before_compared_runs"}`. The number is 0 or more and less than 100. `fixed` is `before_compared_runs`, `after_a_compared_run`, or `not_reported`. |
 | `claim.not_worse_basis` | `not_applicable`, `bound_within_decline`, `no_significant_difference`, `point_values_only`, or `not_reported`. |
-| `claim.bound_error_percent` | A number above 0 and below 100, `not_reported`, or `not_applicable`. |
+| `claim.bound_error_percent` | A number above 0 and below 50, `not_reported`, or `not_applicable`. |
 | `claim.simplest_method` | `compared_setting`, `third_method_compared`, `not_compared`, or `not_reported`. See [The simplest method](#the-simplest-method). |
 | `settings[].label` | A name for the reader of the input, text of 1 to 128 characters. The report does not repeat it. |
 | `settings[].attributes` | How the setting ran. Each value is text of 1 to 256 characters, a number, or a Boolean. |
@@ -130,14 +130,14 @@ If the claim gives a permitted decline for another result, for example a score o
 
 `not_worse_basis` says what the conclusion rests on:
 
-- `bound_within_decline`: the worst value of a confidence interval is inside the permitted decline, or a test for "not worse" with this permitted decline shows the same. The method of the comparison decides whether a worst value exactly equal to the permitted decline is inside.
+- `bound_within_decline`: the worst value of a confidence interval is inside the permitted decline, or a test for "not worse" with this permitted decline shows the same. The method of the comparison decides whether a worst value exactly equal to the permitted decline is inside. With a permitted decline of zero, an equal value is not inside.
 - `no_significant_difference`: a test for a difference found none that is significant.
 - `point_values_only`: only the measured values were compared, for example 71% and 70%.
 - `not_reported`: you do not know.
 
 Write `bound_within_decline` only if the comparison used the permitted decline of this claim. An interval that contains zero is not enough.
 
-`bound_error_percent` is the error probability of the bound, in percent: the largest probability that the method says "not worse" although the decline is as large as the permitted decline or larger. For example, the lower end of a two-sided 95% interval has `2.5`. Write a percentage, not a fraction.
+`bound_error_percent` is the error probability of the bound, in percent: the largest probability that the method says "not worse" although the decline is as large as the permitted decline or larger. For example, the lower end of a two-sided 95% interval has `2.5`. Write a percentage, not a fraction. Do not write the confidence level: a 95% interval is not 95 here.
 Write a number or `not_reported` with `bound_within_decline`. Write `not_applicable` with each other basis, also with `not_reported`.
 
 With `better`, write `not_applicable` for `permitted_decline`, `not_worse_basis`, and `bound_error_percent`. eosa refuses `permitted_decline` and `not_worse_basis` with `not_applicable` if the conclusion is not `better`.

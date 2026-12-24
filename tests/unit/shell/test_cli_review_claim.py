@@ -152,6 +152,29 @@ def test_contract_ties_the_statement_to_the_conclusion(
         )
 
 
+def test_contract_requires_the_declared_values(capsys: pytest.CaptureFixture[str]) -> None:
+    report = json.loads(_run(CONTROLLED, capsys, "--json")[1])
+    del report["declared_not_checked"]
+    with pytest.raises(EvidenceError):
+        validate(
+            packaged_validator("comparison_claim_review.v1"),
+            report,
+            EvidenceError,
+            "INVALID_INPUT",
+        )
+
+
+def test_the_highest_cost_of_the_input_has_a_report(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    document = _document()
+    cost = {"amount": 1_000_000_000_000, "unit": "usd"}
+    document["settings"][0]["cost_per_run"] = cost
+    code, out, err = _run(_write(tmp_path, document), capsys, "--json")
+    assert (code, err) == (0, "")
+    assert json.loads(out)["declared_not_checked"]["settings"][0]["cost_per_run"] == cost
+
+
 def test_document_shows_the_real_output(capsys: pytest.CaptureFixture[str]) -> None:
     text = (ROOT / "docs/contract/COMPARISON_CLAIM_V1.md").read_text()
     code, out, _ = _run(NOT_WORSE, capsys)
@@ -238,7 +261,7 @@ SECRET = "private-payload"
         _set("claim", "simplest_method", value={"label": SECRET}),
         *(
             _set("claim", "bound_error_percent", value=error)
-            for error in (0, -1, 100, "2.5", SECRET, None, True, [2.5])
+            for error in (0, -1, 50, 95, "2.5", SECRET, None, True, [2.5])
         ),
         _set("claim", "permitted_decline", value=5),
         *(
