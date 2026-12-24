@@ -97,6 +97,8 @@ eosa audit-trajectory --exchange "$(cd .. && pwd -P)/goppi-export" --json
 
 The two commands print JSON and return exit code 0. The output of `eosa` is one long line. It shows 24 pairs, the same number that `gate` prints. In each pair, the verifier result changes from `true` to `false`. The output does not show `rejected`, the verdict of `goppi`. Exit code 0 is not an approval.
 
+The `comparability` of all 24 pairs is `unknown`. This is normal for this example and is not an error. The example calls no model, and `goppi` does not export its run conditions, for example the model and the budget. Thus `eosa` cannot tell if the two versions had the same conditions.
+
 ## Why eosa?
 
 An eval run ends with a summary: a pass rate, a few scores, maybe an error or two.

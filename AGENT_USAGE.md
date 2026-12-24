@@ -57,6 +57,8 @@ the commands with the paths of the user. Put quotes around a path that has a spa
   it. Read `populations`, `cycle`, `stages` and `interpretation_limits`. The outcomes of each pair are in
   `comparisons`. `authority` has the same values in each output. It tells you that a person must decide, and
   nothing about this change.
+- With exit code 0, versions of eosa after 0.0.6 can also print a note on stderr. It starts with `Note:`, it is text and
+  not JSON, and it gives the cause of `unknown` pairs. Do not put stderr and the JSON in the same file with `2>&1`.
 - This output is not the decision of goppi about the change. To get the decision, run
   `goppi gate --run YOUR_RUN` in the goppi project. `rejected` with exit code 3 is a decision, not an error. If
   the user has only the export, say that you cannot give this decision. You can report the outcomes, and the
@@ -94,10 +96,13 @@ the commands with the paths of the user. Put quotes around a path that has a spa
 - Read the `state` in `comparability` of each pair. `not_comparable` means that at least one field is different, for
   example the model. This can cause a different outcome. Give the user the names of the fields that have
   `different_context` in `reasons`. `unknown` means that the export does not have some fields, so `eosa` cannot tell
-  if the conditions were the same for the two versions. This is usual for the goppi example. Tell the user this, but
-  not the full list of fields. A pair with a `missing` result or an `endpoint_failure` is never `comparable`,
-  because at least one result has no value from the grader. If `reasons` has only `outcome.value_kind`, this is the
-  only cause.
+  if the conditions were the same for the two versions. All pairs of the goppi example are `unknown`: the runner of the
+  example calls no model, and goppi does not export the run conditions for it. This is not an error, and a new export
+  does not change it. For a different export, `unavailable_reason` in `baseline` and `candidate` can give the cause.
+  `profile_not_supported` means that goppi does not export the conditions for this runner. Tell the user the cause,
+  but not the full list of fields. Do not say that the conditions were the same, or that they were different. A pair
+  with a `missing` result or an `endpoint_failure` is never `comparable`, because at least one result has no value
+  from the grader. If `reasons` has only `outcome.value_kind`, this is the only cause.
 - A stage with the `execution_status` `closed` has no results in the export, so the comparison is not complete.
   Do not give a conclusion about the change, also if the `classification` of this stage is `rejected`. If an
   earlier stage is `evaluated`, give its outcomes, and say that they are only from the part that ran. If cases
@@ -2492,6 +2497,20 @@ Evaluated stages add `evaluated_stage_verdicts_are_digest_only` and an
 comparisons: an export with no comparable pairs, or with improved outcomes in
 its recorded stages, can still need them. Report them with the comparisons, and
 do not describe a stopped cycle as a completed improvement.
+
+If the `comparability` of a pair is `unknown`, `audit-trajectory` also prints a note on
+stderr after the report. For the goppi example, the note is:
+
+```text
+Note: eosa cannot tell if the two versions had the same conditions in 24 of 24 pairs (`comparability` is `unknown`). This is not an error.
+  Cause, 24 pairs: for the runner deterministic_node_conformance, goppi does not export the run conditions, for example the model and the budget (profile_not_supported). This runner calls no model. The example of `goppi try` uses it, so this is normal for the example.
+  A new export of the same run does not add the conditions.
+  Next: report the outcomes as goppi recorded them. For the `unknown` pairs, do not say that the conditions were the same, or that they were different.
+```
+
+The note names each cause one time, with the number of pairs. It does not change stdout,
+the exit code or a state. It is text for people. Programs must read `comparisons`.
+`records audit-trajectory` does not print it.
 
 Compare within the complete case/stage/repeat key;
 stages can reuse run IDs and cases. Paired rows, repeated observations and tool
