@@ -108,6 +108,8 @@ source-include = [
     "contracts/langfuse_score_source_record.v1.schema.json",
     "contracts/declared_comparison_case.v1.schema.json",
     "contracts/declared_comparison.v1.schema.json",
+    "contracts/comparison_claim.v1.schema.json",
+    "contracts/comparison_claim_review.v1.schema.json",
     "contracts/paired_binary_input.v1.schema.json",
     "contracts/paired_binary_policy.v1.schema.json",
     "contracts/paired_binary_evidence.v1.schema.json",

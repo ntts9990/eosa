@@ -44,6 +44,7 @@ from eosa.cli import (
     release,
     render,
     review_artifacts,
+    review_claim,
     review_pair,
     statistics_bounds,
     statistics_cost,
@@ -1037,6 +1038,21 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
             ),
         ),
         _standalone(review_pair.main),
+    ),
+    CommandDescriptor(
+        "review-claim",
+        "Flag weak points in one declared claim that compares two agent settings.",
+        review_claim.configure,
+        (
+            profile(
+                "comparison-claim",
+                ("input",),
+                ("comparison_claim.v1",),
+                ("comparison_claim_review.v1",),
+            ),
+        ),
+        _standalone(review_claim.main),
+        v2_only=True,
     ),
     CommandDescriptor(
         "inspect",
