@@ -5,6 +5,7 @@
     "attribute": "stop_method",
     "conclusion": "not_worse",
     "permitted_decline": {"percentage_points": 5, "fixed": "before_any_run"},
+    "not_worse_basis": "bound_within_decline",
     "simplest_method": {"label": "one-agent"}
   },
   "settings": [

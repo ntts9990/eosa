@@ -11,7 +11,7 @@
     "claim": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["statement", "attribute", "conclusion", "permitted_decline", "simplest_method"],
+      "required": ["statement", "attribute", "conclusion", "permitted_decline", "not_worse_basis", "simplest_method"],
       "properties": {
         "statement": {"$ref": "#/$defs/text", "maxLength": 1024},
         "attribute": {
@@ -44,6 +44,10 @@
               }
             }
           ]
+        },
+        "not_worse_basis": {
+          "description": "What the conclusion not_worse rests on. bound_within_decline: the largest decline in a confidence interval is smaller than the permitted decline, or a test for not worse with this permitted decline shows it. no_significant_difference: a test found no significant difference. point_values_only: only the measured values were compared. The command accepts not_applicable only with the conclusion better, and better only with not_applicable.",
+          "enum": ["not_applicable", "bound_within_decline", "no_significant_difference", "point_values_only", "not_reported"]
         },
         "simplest_method": {
           "description": "Where the simplest method for these tasks was measured. compared_setting: one of the two settings is already the simplest method. An object names a third method that ran on the same tasks. not_compared: a simpler method exists, but it did not run on the same tasks.",

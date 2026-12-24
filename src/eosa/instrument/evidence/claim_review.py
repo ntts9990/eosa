@@ -212,6 +212,24 @@ CODES: Final[dict[str, Code]] = {
         "The reader cannot conclude that it was selected without the results.",
         "REPORT_MISSING_VALUE",
     ),
+    "NO_SIGNIFICANT_DIFFERENCE_ONLY": Code(
+        _EQUAL,
+        "The claim rests only on a difference that is not significant. "
+        "The reader cannot conclude that the result is not worse.",
+        "TEST_AGAINST_PERMITTED_DECLINE",
+    ),
+    "POINT_VALUES_ONLY": Code(
+        _EQUAL,
+        "The claim rests only on the measured values. "
+        "The reader cannot conclude that a larger decline is excluded.",
+        "TEST_AGAINST_PERMITTED_DECLINE",
+    ),
+    "NOT_WORSE_BASIS_NOT_REPORTED": Code(
+        _EQUAL,
+        "It is not reported what the conclusion rests on. "
+        "The reader cannot conclude that a larger decline is excluded.",
+        "REPORT_MISSING_VALUE",
+    ),
 }
 
 
@@ -299,8 +317,12 @@ def _check(claim: Record, settings: list[Record], selection: Record) -> None:
     ):
         # The value compared_setting says this without a third method.
         raise ClaimInputError("SIMPLEST_METHOD_IS_COMPARED_SETTING", "/claim/simplest_method")
-    if (claim["conclusion"] == "better") != (claim["permitted_decline"] == "not_applicable"):
-        raise ClaimInputError("PERMITTED_DECLINE_INCONSISTENT", "/claim/permitted_decline")
+    for field, reason in (
+        ("permitted_decline", "PERMITTED_DECLINE_INCONSISTENT"),
+        ("not_worse_basis", "NOT_WORSE_BASIS_INCONSISTENT"),
+    ):
+        if (claim["conclusion"] == "better") != (claim[field] == "not_applicable"):
+            raise ClaimInputError(reason, f"/claim/{field}")
     method, source = selection["method"], selection["results_from"]
     consistent = {
         NOT_REPORTED: source == NOT_REPORTED,
@@ -423,6 +445,15 @@ def _equal_findings(claim: Record) -> Iterator[Finding]:
                 Evidence(f"/claim/permitted_decline/{field}", decline[field])
                 for field in ("percentage_points", "fixed")
             ),
+        )
+    if claim["not_worse_basis"] != "bound_within_decline":
+        yield (
+            {
+                "no_significant_difference": "NO_SIGNIFICANT_DIFFERENCE_ONLY",
+                "point_values_only": "POINT_VALUES_ONLY",
+                NOT_REPORTED: "NOT_WORSE_BASIS_NOT_REPORTED",
+            }[claim["not_worse_basis"]],
+            (conclusion, Evidence("/claim/not_worse_basis", claim["not_worse_basis"])),
         )
 
 

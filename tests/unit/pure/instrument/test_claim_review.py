@@ -426,8 +426,20 @@ def test_a_compared_setting_is_not_a_third_method(clean: Document, label: str) -
 # Rule 6: no difference found, read as equal.
 
 
-def _not_worse(document: Document, decline: object, conclusion: str = "not_worse") -> None:
-    document["claim"] |= {"conclusion": conclusion, "permitted_decline": decline}
+MARGIN = {"percentage_points": 5, "fixed": "before_any_run"}
+
+
+def _not_worse(
+    document: Document,
+    decline: object,
+    conclusion: str = "not_worse",
+    basis: str = "bound_within_decline",
+) -> None:
+    document["claim"] |= {
+        "conclusion": conclusion,
+        "permitted_decline": decline,
+        "not_worse_basis": basis,
+    }
 
 
 DECLINE_POINTERS = (
@@ -486,11 +498,56 @@ def test_an_unknown_conclusion_is_flagged_with_and_without_a_decline(clean: Docu
 def test_a_decline_that_contradicts_the_conclusion_is_refused(
     clean: Document, conclusion: str, decline: object
 ) -> None:
-    _not_worse(clean, decline, conclusion)
+    _not_worse(
+        clean,
+        decline,
+        conclusion,
+        "not_applicable" if conclusion == "better" else "bound_within_decline",
+    )
     with pytest.raises(ClaimInputError) as caught:
         review_claim(clean, DIGEST)
     assert caught.value.reason == "PERMITTED_DECLINE_INCONSISTENT"
     assert caught.value.location == "/claim/permitted_decline"
+
+
+@pytest.mark.parametrize("conclusion", ("not_worse", "not_reported"))
+@pytest.mark.parametrize(
+    "basis,code",
+    (
+        ("bound_within_decline", None),
+        ("no_significant_difference", "NO_SIGNIFICANT_DIFFERENCE_ONLY"),
+        ("point_values_only", "POINT_VALUES_ONLY"),
+        ("not_reported", "NOT_WORSE_BASIS_NOT_REPORTED"),
+    ),
+)
+def test_a_good_margin_does_not_hide_a_weak_basis(
+    clean: Document, conclusion: str, basis: str, code: str | None
+) -> None:
+    _not_worse(clean, MARGIN, conclusion, basis)
+    pointers = ("/claim/conclusion", "/claim/not_worse_basis")
+    found = [flag for flag in _found(clean) if flag[1] != "CONCLUSION_NOT_REPORTED"]
+    assert found == ([(READ_AS_EQUAL, code, pointers)] if code else [])
+
+
+@pytest.mark.parametrize(
+    "conclusion,basis",
+    (
+        ("not_worse", "not_applicable"),
+        ("not_reported", "not_applicable"),
+        ("better", "bound_within_decline"),
+        ("better", "no_significant_difference"),
+        ("better", "point_values_only"),
+        ("better", "not_reported"),
+    ),
+)
+def test_a_basis_that_contradicts_the_conclusion_is_refused(
+    clean: Document, conclusion: str, basis: str
+) -> None:
+    _not_worse(clean, "not_applicable" if conclusion == "better" else MARGIN, conclusion, basis)
+    with pytest.raises(ClaimInputError) as caught:
+        review_claim(clean, DIGEST)
+    assert caught.value.reason == "NOT_WORSE_BASIS_INCONSISTENT"
+    assert caught.value.location == "/claim/not_worse_basis"
 
 
 def test_the_words_of_the_claim_are_not_read(clean: Document) -> None:
@@ -514,7 +571,7 @@ def test_the_new_rules_do_not_change_the_other_flags(name: str) -> None:
     document = _example(name)
     before = [flag for flag in _flags(document) if flag["rule"] in RULES[:4]]
     document["claim"]["simplest_method"] = "not_reported"
-    _not_worse(document, "not_reported", "not_reported")
+    _not_worse(document, "not_reported", "not_reported", "not_reported")
     after = _flags(document)
     assert after[: len(before)] == before
     assert {flag["rule"] for flag in after[len(before) :]} == set(RULES[4:])
@@ -524,6 +581,7 @@ def test_not_worse_examples(clean: Document) -> None:
     assert [code for _, code, _ in _found(_example("not-worse-claim"))] == [
         "SIMPLEST_METHOD_NOT_REPORTED",
         "PERMITTED_DECLINE_NOT_REPORTED",
+        "NO_SIGNIFICANT_DIFFERENCE_ONLY",
     ]
     assert _found(_example("not-worse-with-margin-claim")) == []
 
@@ -579,7 +637,7 @@ def test_evidence_repeats_the_recorded_value_at_its_pointer(clean: Document) -> 
         "results_from": "not_reported",
     }
     everything_unknown["claim"]["simplest_method"] = "not_reported"
-    _not_worse(everything_unknown, "not_reported", "not_reported")
+    _not_worse(everything_unknown, "not_reported", "not_reported", "not_reported")
     late = copy.deepcopy(clean)
     _not_worse(late, {"percentage_points": 5, "fixed": "after_a_run"})
     units = copy.deepcopy(clean)

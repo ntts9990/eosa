@@ -27,11 +27,11 @@ eosa review-claim --input fixtures/examples/claims/weak-claim.json --json
 eosa review-claim --input fixtures/examples/claims/not-worse-claim.json
 ```
 
-[not-worse-claim.json](../../fixtures/examples/claims/not-worse-claim.json) says that an early stop keeps the pass rate. It gives no permitted decline and does not say if a simpler method was compared. The output is:
+[not-worse-claim.json](../../fixtures/examples/claims/not-worse-claim.json) says that an early stop keeps the pass rate. It rests only on a difference that is not significant, gives no permitted decline, and does not say if a simpler method was compared. The output is:
 
 ```text
 Claim state: not_assessed
-Flags: 2
+Flags: 3
 claim.missing_simplest_method.v1 SIMPLEST_METHOD_NOT_REPORTED
   /claim/simplest_method: "not_reported"
   It is not reported if the simplest method was compared. The reader cannot conclude that a compared setting is better than a simpler method.
@@ -41,13 +41,18 @@ claim.no_difference_read_as_equal.v1 PERMITTED_DECLINE_NOT_REPORTED
   /claim/permitted_decline: "not_reported"
   The permitted decline is not reported. The reader cannot conclude from a difference that was not found that the result is not worse.
   Next: FIX_PERMITTED_DECLINE_BEFORE_RUNS
+claim.no_difference_read_as_equal.v1 NO_SIGNIFICANT_DIFFERENCE_ONLY
+  /claim/conclusion: "not_worse"
+  /claim/not_worse_basis: "no_significant_difference"
+  The claim rests only on a difference that is not significant. The reader cannot conclude that the result is not worse.
+  Next: TEST_AGAINST_PERMITTED_DECLINE
 The operator declared every input value. eosa did not verify them.
 No flag does not mean that the claim is true.
 eosa compared only the values that the input lists.
 Human review required. This report grants no approval.
 ```
 
-[not-worse-with-margin-claim.json](../../fixtures/examples/claims/not-worse-with-margin-claim.json) is the same claim with a permitted decline that was fixed before the runs, and with a named simpler method. It breaks no rule. All four files are synthetic.
+[not-worse-with-margin-claim.json](../../fixtures/examples/claims/not-worse-with-margin-claim.json) is the same claim with a permitted decline that was fixed before the runs, a confidence interval that stays inside it, and a named simpler method. It breaks no rule. All four files are synthetic.
 
 Exit 0 means that eosa made a report, with or without flags.
 Exit 2 is a refusal. eosa then writes one `evidence_error.v2` object to stderr and no report.
@@ -75,6 +80,7 @@ One record compares two settings. For more settings, write one record for each p
 | `claim.attribute` | The name of the attribute that the claim is about. |
 | `claim.conclusion` | `better`, `not_worse`, or `not_reported`. See [Better or not worse](#better-or-not-worse). |
 | `claim.permitted_decline` | `not_applicable`, `not_reported`, or `{"percentage_points": 5, "fixed": "before_any_run"}`. The number is 0 or more and less than 100. `fixed` is `before_any_run`, `after_a_run`, or `not_reported`. |
+| `claim.not_worse_basis` | `not_applicable`, `bound_within_decline`, `no_significant_difference`, `point_values_only`, or `not_reported`. |
 | `claim.simplest_method` | `compared_setting`, `not_compared`, `not_reported`, or `{"label": "one-agent"}`. The label is text of 1 to 128 characters. See [The simplest method](#the-simplest-method). |
 | `settings[].label` | A name for the reader of the input, text of 1 to 128 characters. The report does not repeat it. |
 | `settings[].attributes` | How the setting ran. Each value is text of 1 to 256 characters, a number, or a Boolean. |
@@ -107,7 +113,16 @@ Zero is a value. It permits no decrease. Then equal results do not show "not wor
 If the claim is about a result that is not a pass rate, this version has no field for its margin. Write `not_reported`.
 
 `before_any_run` means before the first run of each compared setting. If a result was known when the value was selected, write `after_a_run`.
-With `better`, write `"permitted_decline": "not_applicable"`. eosa refuses `not_applicable` with another conclusion, and another value with `better`.
+With `better`, write `"permitted_decline": "not_applicable"`. eosa refuses `not_applicable` with another conclusion, and another value with `better`. The same applies to `not_worse_basis`.
+
+`not_worse_basis` says what the conclusion rests on:
+
+- `bound_within_decline`: the largest decline in a confidence interval is smaller than the permitted decline, or a test for "not worse" with this permitted decline shows the same. If the two values are equal, this is not shown.
+- `no_significant_difference`: a test for a difference found none that is significant.
+- `point_values_only`: only the measured values were compared, for example 71% and 70%.
+- `not_reported`: you do not know.
+
+Write `bound_within_decline` only if the comparison used the value in `permitted_decline`. An interval that contains zero is not enough.
 
 ### The simplest method
 
@@ -150,6 +165,9 @@ eosa accepts U+200C and U+200D in visible text, because some languages need them
 | | `PERMITTED_DECLINE_NOT_REPORTED` | The conclusion is not `better`, and the permitted decline is not reported. |
 | | `PERMITTED_DECLINE_FIXED_AFTER_A_RUN` | The conclusion is not `better`, and the permitted decline was fixed after a run. |
 | | `PERMITTED_DECLINE_TIME_NOT_REPORTED` | The conclusion is not `better`, and it is not reported when the permitted decline was fixed. |
+| | `NO_SIGNIFICANT_DIFFERENCE_ONLY` | The conclusion is not `better`, and it rests only on a difference that is not significant. |
+| | `POINT_VALUES_ONLY` | The conclusion is not `better`, and it rests only on the measured values. |
+| | `NOT_WORSE_BASIS_NOT_REPORTED` | The conclusion is not `better`, and it is not reported what it rests on. |
 
 eosa compares attribute values exactly, with upper and lower case. The number `1` and the number `1.0` are equal. The number `1` and the text `"1"` are different.
 The claimed attribute has a wider rule, because a difference in form is not the difference that the claim is about. eosa reads two claimed values as the same if they differ only in type, case, character width, outer or repeated spaces, or invisible format characters. Thus `1` and `"1"`, and `GPT` and `gpt`, give `CLAIMED_ATTRIBUTE_SAME`. The texts `"1"` and `"1.0"` stay different, because they can be versions. A superscript is not a form of a digit: `10⁶` and `106` stay different. A variation selector is not a format character, so a text with one is different from the text without it.
@@ -199,6 +217,7 @@ The statement says what the reader cannot conclude, or it states the risk. The f
 | `INVALID_INPUT` | `USE_NOT_REPORTED` | The label of a third method does not name a method, for example `unknown`, `none`, or `not compared`. |
 | `INVALID_INPUT` | `SIMPLEST_METHOD_IS_COMPARED_SETTING` | The third method has the label of a compared setting. The two labels can differ in form. Write `compared_setting`, or correct the label. |
 | `INVALID_INPUT` | `PERMITTED_DECLINE_INCONSISTENT` | `conclusion` and `permitted_decline` contradict each other. |
+| `INVALID_INPUT` | `NOT_WORSE_BASIS_INCONSISTENT` | `conclusion` and `not_worse_basis` contradict each other. |
 | `INVALID_INPUT` | `INTEGER_REQUIRED` | A count is written with a fraction part, for example `1.0`. |
 | `INVALID_INPUT` | `TASK_SELECTION_INCONSISTENT` | `method` and `results_from` contradict each other. |
 | `INPUT_LIMIT_EXCEEDED` | `BYTE_LIMIT_EXCEEDED`, `DEPTH_LIMIT_EXCEEDED` | The input is larger than 64 KiB or deeper than 16 levels. |
@@ -210,7 +229,8 @@ An error names a location in the contract. It does not repeat input text, operat
 
 - `INPUT_DECLARED_BY_OPERATOR_NOT_VERIFIED`: eosa did not compare the record with runs, traces, or bills.
 - `NO_FLAG_DOES_NOT_MEAN_CLAIM_IS_TRUE`: the six rules do not find all weak points. For example, they do not test the size of the difference or the quality of the grader.
-  The record has no results. Thus eosa does not check if the decline stayed inside the permitted decline, if the permitted decline is too large, if the third method had the better result, or if the number of tasks is enough. A claim with a permitted decline can still rest on a result that is only "not significant".
+  The record has no results. Thus eosa does not check if a declared `bound_within_decline` is correct, if the permitted decline is too large, if the third method had the better result, or if the number of tasks is enough.
+  The record has no field that says which setting is the baseline, or which setting is the simplest method. It also has no field for a margin of a result that is not a pass rate.
   The last two rules find a weak point only if the author selects values that agree with the claim. If the text says "not worse" and the author writes `better`, no flag appears.
 - `ONLY_LISTED_VALUES_COMPARED`: eosa cannot find a difference that neither setting lists.
 - `NO_SCORE_OR_APPROVAL`: the report does not rank claims and does not approve a change.

@@ -167,6 +167,7 @@ SECRET = "private-payload"
         _drop("claim", "conclusion"),
         _drop("claim", "permitted_decline"),
         _drop("claim", "simplest_method"),
+        _drop("claim", "not_worse_basis"),
         _set("claim", "permitted_decline", value={"percentage_points": 5}),
         _set("claim", "permitted_decline", value={"fixed": "before_any_run"}),
         _set("claim", "simplest_method", value={}),
@@ -179,6 +180,9 @@ SECRET = "private-payload"
         _set("claim", value=SECRET),
         _set("claim", "conclusion", value="equal"),
         _set("claim", "conclusion", value=None),
+        _set("claim", "not_worse_basis", value=SECRET),
+        _set("claim", "not_worse_basis", value=None),
+        _set("claim", "not_worse_basis", value=["not_reported"]),
         _set("claim", "simplest_method", value=SECRET),
         _set("claim", "simplest_method", value=True),
         _set("claim", "simplest_method", value={"label": 1}),
@@ -414,7 +418,7 @@ def test_largest_record_stays_inside_the_contract(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     document = _document(NOT_WORSE)
-    document["claim"]["conclusion"] = "not_reported"
+    document["claim"] |= {"conclusion": "not_reported", "not_worse_basis": "not_reported"}
     names = [f"extra_{index:02d}" for index in range(26)]
     for setting in document["settings"]:
         setting["attributes"] = dict.fromkeys(

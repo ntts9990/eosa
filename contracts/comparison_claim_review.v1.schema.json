@@ -130,7 +130,10 @@
             "CONCLUSION_NOT_REPORTED",
             "PERMITTED_DECLINE_NOT_REPORTED",
             "PERMITTED_DECLINE_FIXED_AFTER_A_RUN",
-            "PERMITTED_DECLINE_TIME_NOT_REPORTED"
+            "PERMITTED_DECLINE_TIME_NOT_REPORTED",
+            "NO_SIGNIFICANT_DIFFERENCE_ONLY",
+            "POINT_VALUES_ONLY",
+            "NOT_WORSE_BASIS_NOT_REPORTED"
           ]
         },
         "evidence": {
@@ -164,7 +167,8 @@
             "REPORT_COST_AND_TIME",
             "USE_ONE_COST_UNIT",
             "COMPARE_SIMPLEST_METHOD",
-            "FIX_PERMITTED_DECLINE_BEFORE_RUNS"
+            "FIX_PERMITTED_DECLINE_BEFORE_RUNS",
+            "TEST_AGAINST_PERMITTED_DECLINE"
           ]
         }
       }

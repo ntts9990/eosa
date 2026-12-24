@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- New command: `review-claim` reads one operator-declared record of a claim that compares two agent settings. It flags a single run, each extra difference between the settings, task selection on earlier results, missing cost, a simpler method that was not compared, and a "not worse" claim without a permitted decline that was fixed before the runs. Each flag names its rule and the input values that caused it. The command does not verify the record, and no flag does not mean that the claim is true. `capabilities.v2` lists the command. New contracts: `comparison_claim.v1` and `comparison_claim_review.v1`. See [comparison claim review v1](docs/contract/COMPARISON_CLAIM_V1.md).
+- New command: `review-claim` reads one operator-declared record of a claim that compares two agent settings. It flags a single run, each extra difference between the settings, task selection on earlier results, missing cost, a simpler method that was not compared, and a "not worse" claim without a permitted decline that was fixed before the runs or without a check against that decline. Each flag names its rule and the input values that caused it. The command does not verify the record, and no flag does not mean that the claim is true. `capabilities.v2` lists the command. New contracts: `comparison_claim.v1` and `comparison_claim_review.v1`. See [comparison claim review v1](docs/contract/COMPARISON_CLAIM_V1.md).
 
 ## 0.0.6
 
