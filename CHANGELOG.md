@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `statistics-ledger` names the result contracts that it accepts when it refuses a result with `UNSUPPORTED_RESULT_SCHEMA`. Before, `schema_failure.expected` named `evidence_result.v1` and `evidence_result.v2`, which it also refuses.
+
 ## 0.0.6
 
 - Released on 2026-12-24. eosa and eosa-core 0.0.6 ship together. eosa requires eosa-core>=0.0.6,<0.0.7.
