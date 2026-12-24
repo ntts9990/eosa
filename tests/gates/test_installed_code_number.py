@@ -5,10 +5,12 @@ These tests build wheels from the repository and install them with uv and pip.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sysconfig
 import tomllib
@@ -393,6 +395,18 @@ def _link_to_pipe(path: Path) -> None:
     path.symlink_to(pipe)
 
 
+def _replace_with_pipe(path: Path) -> None:
+    path.unlink()
+    os.mkfifo(path)
+
+
+def _replace_with_socket(path: Path) -> None:
+    path.unlink()
+    # A socket address has about 100 characters at most, so the name must be relative.
+    with contextlib.chdir(path.parent), socket.socket(socket.AF_UNIX) as server:
+        server.bind(path.name)
+
+
 def _link_to_endless_device(path: Path) -> None:
     path.unlink()
     path.symlink_to("/dev/zero")
@@ -411,6 +425,8 @@ UNUSABLE_FILES: dict[str, Callable[[Path], None]] = {
     "broken-link": _break_link,
     "link-to-itself": _link_to_itself,
     "link-to-pipe": _link_to_pipe,
+    "pipe": _replace_with_pipe,
+    "socket": _replace_with_socket,
     "link-to-endless-device": _link_to_endless_device,
     "huge": _make_huge,
 }
@@ -428,6 +444,43 @@ def test_a_missing_added_or_unusable_file_is_unknown(change: str, own: Installat
     finally:
         if (folder / "added").is_dir():
             (folder / "added").chmod(0o700)
+
+
+@pytest.mark.parametrize(
+    "change", ["pipe", "socket", "link-to-pipe", "link-to-endless-device", "huge", "no-permission"]
+)
+@pytest.mark.parametrize("name", ["RECORD", "METADATA"])
+def test_an_unusable_installation_file_does_not_stop_the_command(
+    name: str, change: str, own: Installation, wheels: Wheels
+) -> None:
+    if change == "no-permission" and os.geteuid() == 0:
+        pytest.skip("root can read every file")
+    UNUSABLE_FILES[change](own.record("eosa").with_name(name))
+    without_version = _expected(wheels).replace(VERSION, "unknown", 1)
+    assert own.version() == (UNKNOWN if name == "RECORD" else without_version)
+
+
+def _add_recorded_file(own: Installation, name: str, data: bytes = b"") -> None:
+    (own.site / name).write_bytes(data)
+    record = own.record("eosa_core")
+    with record.open("a", encoding="utf-8", newline="") as stream:
+        stream.write(f'"{name}",sha256={"A" * 43},{len(data)}\n')
+
+
+def test_the_size_limit_is_for_all_files_together(own: Installation) -> None:
+    for name in ("eosa_core/first.bin", "eosa_core/second.bin"):
+        _add_recorded_file(own, name)
+        os.truncate(own.site / name, 40 * 1024 * 1024)
+        is_first = name.endswith("first.bin")
+        assert (own.version() != UNKNOWN) is is_first
+
+
+@pytest.mark.parametrize("sign", ["\n", "\r", "\x1b", "\x7f"], ids=["lf", "cr", "escape", "delete"])
+def test_a_control_character_in_a_file_name_is_unknown(sign: str, own: Installation) -> None:
+    _add_recorded_file(own, "eosa_core/plain name.txt")
+    assert own.version() != UNKNOWN
+    _add_recorded_file(own, f"eosa_core/a{sign}b.txt")
+    assert own.version() == UNKNOWN
 
 
 def test_files_that_are_links_to_the_uv_cache_have_the_same_number(
@@ -488,10 +541,31 @@ def test_damaged_metadata_gives_an_unknown_version_and_no_error(
         metadata.write_bytes(intact)
 
 
-def test_closed_standard_output_is_not_an_error(installed: Installation) -> None:
+def test_closed_standard_output_is_not_an_error(installed: Installation, wheels: Wheels) -> None:
     command = f'exec "{installed.python}" -m eosa.cli.main --version >&-'
     result = _run(["sh", "-c", command], installed.folder)
-    assert (result.returncode, result.stdout, result.stderr) == (0, "", "")
+    assert (result.returncode, result.stdout, result.stderr) == (0, "", f"{_expected(wheels)}\n")
+
+
+def test_output_without_a_reader_is_not_an_error_if_python_does_not_buffer(
+    installed: Installation,
+) -> None:
+    reader, writer = os.pipe()
+    os.close(reader)
+    try:
+        result = subprocess.run(
+            [installed.python, "-m", "eosa.cli.main", "--version"],
+            cwd=installed.folder,
+            env={**os.environ, "PYTHONUNBUFFERED": "1"},
+            stdout=writer,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=False,
+            timeout=120,
+        )
+    finally:
+        os.close(writer)
+    assert (result.returncode, result.stderr) == (0, "")
 
 
 def test_two_records_beside_one_package_are_unknown(

@@ -514,22 +514,26 @@ eosa 0.0.6 (code unknown)
 
 The 0.0.6 release on PyPI and earlier releases print only the version.
 
-If two installations print the same number, their package files are the same.
+If two installations print the same number, you can treat their package files as the same.
+This is not a security check.
 
 - **What it covers:** every file of the packages `eosa` and `eosa_core`, including the
   JSON schemas. A change in one file of either package gives another number.
 - **What it does not cover:** Python, the other dependencies, and package metadata such
   as the version. Compiled files in `__pycache__` are also not covered: if someone
-  changes only a `.pyc` file, the number stays the same.
+  changes only a `.pyc` file, the number stays the same. The opposite can also occur: if
+  someone edits a `.py` file and keeps its size and time, Python can still run the old
+  `.pyc` file. The number then names the edited file, but the old code runs.
 - **Files changed after the installation:** eosa reads the files as they are now. An edited
   file gives another number. A deleted or added file gives `unknown`.
+  For example, Finder on macOS can add a `.DS_Store` file to a package folder.
 - **How it is made:** the first 12 hex digits of the SHA-256 over one line for each file,
   `<SHA-256 of the file>  <path>`, sorted by path. The installation record (`RECORD`)
   tells eosa which files must be there.
 - **When it is `unknown`:** eosa runs from an editable installation or a source folder;
   the installation record is missing, damaged, or without SHA-256 hashes; a package file
-  is missing, added, or not readable; a file changes while eosa reads it; or the package
-  files have more than 64 MiB.
+  is missing, added, not readable, or has a control character in its name; a file changes
+  while eosa reads it; or the package files have more than 64 MiB.
 
 To find the commit that belongs to a number, run this in an up-to-date clone and look for
 the number; it prints the version line for the last 20 commits on `main` that changed

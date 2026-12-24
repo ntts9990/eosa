@@ -16,7 +16,8 @@ import io
 import os
 import re
 import stat
-from importlib.metadata import Distribution, PackageNotFoundError, distributions, version
+from email.parser import BytesParser
+from importlib.metadata import PackageNotFoundError, distributions, version
 from pathlib import Path
 
 import eosa_core
@@ -36,8 +37,8 @@ class _UnknownCodeError(ValueError):
     """The installation cannot give a number for the running code."""
 
 
-def _owner(distribution: str, init_file: str | None) -> Distribution | None:
-    """Return the only distribution recorded beside the package that is running.
+def _owner(distribution: str, init_file: str | None) -> Path | None:
+    """Return the folder of the only installation record beside the running package.
 
     Another copy of eosa on the path, an editable installation, and a source folder
     have no record beside the running package.
@@ -46,7 +47,8 @@ def _owner(distribution: str, init_file: str | None) -> Distribution | None:
         return None
     site = Path(init_file).parent.parent
     found = list(distributions(name=distribution, path=[str(site)]))
-    return found[0] if len(found) == 1 else None
+    folders = list(site.glob(f"{distribution.replace('-', '_')}-*.dist-info"))
+    return folders[0] if len(found) == len(folders) == 1 else None
 
 
 def _stop(error: OSError) -> None:
@@ -88,13 +90,11 @@ def read_stable_file(path: Path, max_bytes: int) -> bytes:
     return data
 
 
-def _recorded_files(owner: Distribution, package: Path) -> set[str]:
+def _recorded_files(owner: Path, package: Path) -> set[str]:
     """Return the files that the installer recorded for one package."""
-    record = owner.read_text("RECORD")
-    if record is None:
-        raise _UnknownCodeError("RECORD_MISSING")
+    record = read_stable_file(owner / "RECORD", _MAX_BYTES).decode("utf-8")
     recorded: set[str] = set()
-    for row in csv.reader(io.StringIO(record), strict=True):
+    for row in csv.reader(io.StringIO(record, newline=""), strict=True):
         if not row:
             continue
         if len(row) != 3:  # noqa: PLR2004 - path, hash, size
@@ -110,16 +110,19 @@ def _recorded_files(owner: Distribution, package: Path) -> set[str]:
     return recorded
 
 
-def _package_files(owner: Distribution, init_file: str | None) -> dict[str, Path]:
+def _package_files(owner: Path, init_file: str | None) -> dict[str, Path]:
     """Map each file of one package to its place, if the disk and RECORD agree."""
     package = Path(init_file or "").parent
     names = _files_on_disk(package)
     if not names or names != _recorded_files(owner, package):
         raise _UnknownCodeError("FILES_DIFFER_FROM_RECORD")
+    # A line break in a name could make the lines of two file sets equal.
+    if not all(name.isprintable() for name in names):
+        raise _UnknownCodeError("CONTROL_CHARACTER_IN_FILE_NAME")
     return {name: package.parent / name for name in names}
 
 
-def _code_number(app: Distribution | None) -> str:
+def _code_number(app: Path | None) -> str:
     core = _owner("eosa-core", eosa_core.__file__)
     if app is None or core is None:
         return UNKNOWN
@@ -139,9 +142,12 @@ def _code_number(app: Distribution | None) -> str:
     return total.hexdigest()[:_DIGITS]
 
 
-def _version(app: Distribution | None) -> str:
+def _version(app: Path | None) -> str:
     try:
-        return (version("eosa") if app is None else app.version) or UNKNOWN
+        if app is None:
+            return version("eosa") or UNKNOWN
+        metadata = read_stable_file(app / "METADATA", _MAX_BYTES)
+        return BytesParser().parsebytes(metadata, headersonly=True)["Version"] or UNKNOWN
     except (PackageNotFoundError, KeyError, OSError, ValueError):
         return UNKNOWN
 

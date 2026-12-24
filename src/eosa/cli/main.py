@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -1170,8 +1171,11 @@ class _VersionAction(argparse.Action):
     """Read the installation records only when the caller asks for the version."""
 
     def __call__(self, parser: argparse.ArgumentParser, *_: Any, **__: Any) -> None:
-        # print, not sys.stdout.write: a closed standard output is None.
-        print(installed_code.version_line())
+        line = installed_code.version_line()
+        # Like the version action of argparse: a closed standard output is None, and an
+        # output that nobody reads is not an error of this command.
+        with contextlib.suppress(OSError):
+            print(line, file=sys.stdout or sys.stderr)
         parser.exit()
 
 
