@@ -1,0 +1,627 @@
+"""Check `eosa check-result` on changed copies of synthetic exchanges with correct hashes."""
+
+from __future__ import annotations
+
+import copy
+import json
+import os
+import subprocess
+import sys
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any, cast
+
+import _question_exchanges as exchanges
+import pytest
+from _question_exchanges import EXECUTION, MANIFEST, RESULT, ROWS, SCHEMA, TRAJECTORY
+
+from eosa.cli.main import main
+from eosa.instrument.ingest import goppi_result_exchange as reader
+
+REFERENCE = exchanges.load_reference()
+SAMPLES = exchanges.goppi_samples()
+TABLES = exchanges.tables()
+SCHEMA_BYTES = (exchanges.FIXTURE / "schema.json").read_bytes()
+CONCLUSIONS = {"needs_human_review": "human_review_required", "refused": "rejected"}
+# Goppi cannot make a record with these states. See "The stages" in the document of the exchange.
+IMPOSSIBLE = {
+    "stages-not-worse-held-out-not-run",
+    "stages-not-worse-held-in-closed",
+    "stages-not-worse-held-in-not-run-held-out-closed",
+    "stages-better-held-out-not-run",
+}
+SAME, BETTER = "stages-not-worse-equal", "stages-better-met"
+
+type Documents = dict[str, Any]
+type Change = Callable[[Documents], object]
+
+
+def _documents(name: str = SAME, repeats: int = 1) -> Documents:
+    return exchanges.build(REFERENCE, SAMPLES[name]["input"], repeats=repeats, tables=TABLES)
+
+
+def _write(documents: Documents, root: Path) -> Path:
+    return exchanges.write(exchanges.seal(documents, SCHEMA_BYTES), root)
+
+
+def _run(capsys: pytest.CaptureFixture[str], root: Path, *more: str) -> tuple[int, Any]:
+    code = main(["check-result", "--exchange", str(root), *more, "--json"])
+    captured = capsys.readouterr()
+    if code == 0:
+        assert captured.err == ""
+        assert captured.out.count("\n") == 1
+        return code, json.loads(captured.out)
+    assert captured.out == ""
+    error = json.loads(captured.err.splitlines()[-1])
+    assert error["schema"] == "evidence_error.v2"
+    return code, error["reason"]
+
+
+def _changed(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, change: Change, name: str = SAME
+) -> tuple[int, Any]:
+    documents = _documents(name)
+    change(documents)
+    return _run(capsys, _write(documents, tmp_path / "exchange"))
+
+
+def _row(documents: Documents, stage: str, arm: str, place: int = 0) -> dict[str, Any]:
+    rows = [row for row in documents[ROWS] if (row["stage"], row["arm"]) == (stage, arm)]
+    return cast(dict[str, Any], rows[place])
+
+
+FAIL = {
+    "status": "observed",
+    "value_kind": "binary",
+    "verifier_value": False,
+    "scored_value": False,
+}
+
+
+def _stopped(reason: str) -> dict[str, Any]:
+    return {
+        "status": "endpoint_failure",
+        "verifier_value": None,
+        "scored_value": False,
+        "reason": reason,
+    }
+
+
+@pytest.mark.parametrize("repeats", [1, 2])
+@pytest.mark.parametrize("name", SAMPLES)
+def test_each_sample_gets_the_same_answer(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, name: str, repeats: int
+) -> None:
+    code, answer = _run(capsys, _write(_documents(name, repeats), tmp_path / "exchange"))
+    expected = SAMPLES[name]["expected"]
+    assert code == 0
+    if name in IMPOSSIBLE:
+        assert answer["reasons"] == ["record_plan_mismatch"]
+        assert answer["conclusion"] == "rejected"
+        return
+    assert (answer["status"], answer["reasons"], answer["differences"]) == ("passed", [], [])
+    fields = ("result", "reason", "stage", "notices")
+    assert answer["recomputed"] == {field: expected[field] for field in fields}
+    assert answer["conclusion"] == CONCLUSIONS[expected["conclusion"]]
+    assert answer["merge_authorized"] is False
+
+
+def test_a_critical_failure_in_the_last_stage_is_a_required_condition(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    name = "stages-not-worse-critical-failure-in-held-out"
+    _, answer = _run(capsys, _write(_documents(name), tmp_path / "exchange"))
+    assert answer["status"] == "passed"
+    assert answer["recomputed"]["result"] == "not_worse"
+    assert answer["conclusion_reason"] == "required_condition_not_met"
+
+
+def _set(name: str, *path: str) -> Callable[[object], Change]:
+    def with_value(value: object) -> Change:
+        def change(documents: Documents) -> None:
+            place = documents[name]
+            for part in path[:-1]:
+                place = place[part]
+            place[path[-1]] = value
+
+        return change
+
+    return with_value
+
+
+def _in_result(*path: str) -> Callable[[object], Change]:
+    return _set(RESULT, *path)
+
+
+ONLY_THE_RESULT: list[tuple[str, Change, str, str]] = [
+    ("result", _in_result("result")("better"), "result_value_mismatch", "result"),
+    ("reason", _in_result("reason")("improvement_met"), "result_value_mismatch", "reason"),
+    ("stage", _in_result("stage")("held_in"), "result_value_mismatch", "stage"),
+    ("question", _in_result("question")("improvement"), "result_value_mismatch", "question"),
+    (
+        "claims",
+        _in_result("other_claims_passed", "held_out")(False),
+        "result_value_mismatch",
+        "other_claims_passed/held_out",
+    ),
+    ("screen", _in_result("screen_passed")(False), "result_screen_mismatch", "screen_passed"),
+    ("no screen", _in_result("screen_passed")(None), "result_screen_mismatch", "screen_passed"),
+    (
+        "count",
+        _in_result("counts", "readings", "strict", "improved")(1),
+        "result_count_mismatch",
+        "counts/readings/strict/improved",
+    ),
+    (
+        "blank",
+        _in_result("counts", "slots", "candidate", "blanks")({"infra": 1}),
+        "result_count_mismatch",
+        "counts/slots/candidate/blanks/infra",
+    ),
+    ("notice", _in_result("notices")(["weak_baseline"]), "result_notice_mismatch", "notices"),
+]
+
+
+@pytest.mark.parametrize(
+    ("change", "reason", "field"),
+    [row[1:] for row in ONLY_THE_RESULT],
+    ids=[row[0] for row in ONLY_THE_RESULT],
+)
+def test_a_changed_result_alone_is_refused(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, change: Change, reason: str, field: str
+) -> None:
+    code, answer = _changed(capsys, tmp_path, change)
+    assert (code, answer["status"], answer["reasons"]) == (0, "failed", [reason])
+    assert field in {row["field"] for row in answer["differences"]}
+    assert (answer["conclusion"], answer["conclusion_reason"]) == ("rejected", "check_failed")
+    assert (answer["recomputed"] is None) == (reason == "result_screen_mismatch")
+
+
+def test_more_than_one_difference_has_the_order_of_the_contract(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    def change(documents: Documents) -> None:
+        documents[RESULT] |= {"notices": ["weak_baseline"], "result": "worse", "counts": None}
+
+    _, answer = _changed(capsys, tmp_path, change)
+    assert answer["reasons"] == [
+        "result_value_mismatch",
+        "result_count_mismatch",
+        "result_notice_mismatch",
+    ]
+
+
+@pytest.mark.parametrize("stage", ["held_in", "held_out"])
+@pytest.mark.parametrize("arm", ["baseline", "candidate"])
+def test_a_changed_outcome_alone_is_refused(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, stage: str, arm: str
+) -> None:
+    """No result word changes here, so only the counts can show the change."""
+
+    def change(documents: Documents) -> None:
+        _row(documents, stage, arm)["result"] = dict(FAIL)
+
+    code, answer = _changed(capsys, tmp_path, change)
+    assert (code, answer["status"]) == (0, "failed")
+    assert "result_count_mismatch" in answer["reasons"]
+    assert answer["conclusion"] == "rejected"
+
+
+def test_a_changed_reason_of_one_slot_is_refused(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    """The two reasons have the same class, so each reading stays the same."""
+    name = "stages-better-held-out-by-a-stop"
+
+    def change(documents: Documents) -> None:
+        row = next(row for row in documents[ROWS] if row["result"].get("reason"))
+        row["result"] = _stopped("agent_build")
+
+    code, answer = _changed(capsys, tmp_path, change, name)
+    assert (code, answer["reasons"]) == (0, ["result_count_mismatch"])
+    assert all("/stopped/" in row["field"] for row in answer["differences"])
+
+
+def test_enough_changed_outcomes_show_the_result_that_eosa_calculates(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    def change(documents: Documents) -> None:
+        for place in range(12):
+            _row(documents, "held_out", "candidate", place)["result"] = dict(FAIL)
+
+    _, answer = _changed(capsys, tmp_path, change)
+    assert answer["goppi"]["result"] == "not_worse"
+    assert answer["recomputed"]["result"] == "worse"
+    assert answer["reasons"][0] == "result_value_mismatch"
+
+
+def test_a_wrong_mark_of_the_screen_in_the_execution_is_refused(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    def change(documents: Documents) -> None:
+        documents[EXECUTION]["comparison"]["stages"]["held_in"]["screen_passed"] = False
+        documents[RESULT]["screen_passed"] = False
+
+    code, answer = _changed(capsys, tmp_path, change)
+    assert (code, answer["reasons"]) == (0, ["result_screen_mismatch"])
+    assert answer["differences"] == [
+        {"field": "screen_passed", "recorded": False, "calculated": True}
+    ]
+
+
+def _locked(name: str, value: object) -> Change:
+    return _set(EXECUTION, "comparison", name)(value)
+
+
+def _without(name: str) -> Change:
+    return lambda documents: documents[EXECUTION]["comparison"].pop(name)
+
+
+def _one_run(documents: Documents) -> None:
+    old, new = (_row(documents, "held_out", arm) for arm in exchanges.ARMS)
+    new["evidence_digest"] = old["evidence_digest"]
+
+
+def _shared_case(documents: Documents) -> None:
+    name = _row(documents, "held_in", "baseline")["case_id"]
+    old = _row(documents, "held_out", "baseline")["case_id"]
+    for row in documents[ROWS]:
+        if row["case_id"] == old:
+            row["case_id"] = name
+
+
+def _twice(documents: Documents) -> None:
+    documents[ROWS].append(copy.deepcopy(documents[ROWS][-1]))
+
+
+def _not_run_with_rows(documents: Documents) -> None:
+    documents[EXECUTION]["stages"][2] = {
+        "stage": "held_out",
+        "split": "confirm",
+        "planned": True,
+        "planned_case_count": 30,
+        "execution_status": "not_run",
+        "not_run_reason": "earlier_stage_not_passed",
+        "stage_build": None,
+        "authenticated_repeat_count": 0,
+        "exported_row_count": 0,
+    }
+    documents[EXECUTION]["comparison"]["stages"]["held_out"] = {}
+
+
+REFUSED: list[tuple[str, str, Change]] = [
+    ("RECORD_FORM_INVALID", SAME, _locked("mixed_order_kept", "yes")),
+    ("RECORD_FORM_INVALID", SAME, _locked("margin", 0.2)),
+    ("RECORD_FORM_INVALID", SAME, _locked("other", 1)),
+    ("RECORD_FORM_INVALID", BETTER, _locked("minimum_pairs", 2**53)),
+    ("RECORD_FORM_INVALID", SAME, _set(EXECUTION, "comparison", "stages", "held_out")({})),
+    ("RECORD_FORM_INVALID", SAME, _locked("maximum_case_drop_rate", "0.1")),
+    ("OUTCOME_MEANING_REQUIRED", SAME, _without("one_means")),
+    ("COMPARISON_NEEDS_PASS_OUTCOMES", SAME, _locked("one_means", "bad_event")),
+    ("QUESTION_REQUIRED", SAME, _without("question")),
+    ("CONTROL_ARM_NOT_ALLOWED", SAME, _locked("third_arm", True)),
+    ("DECIMAL_TEXT", SAME, _locked("margin", "0.20")),
+    ("ERROR_INVALID", SAME, _locked("error_per_direction", "0.01")),
+    ("IMPROVEMENT_THRESHOLD_INVALID", SAME, _locked("improvement_threshold", "0.06")),
+    ("MARGIN_REQUIRED", SAME, _without("margin")),
+    ("MARGIN_NOT_ALLOWED", BETTER, _locked("margin", "0.1")),
+    ("MARGIN_TOO_LARGE", SAME, _locked("margin", "0.3")),
+    ("MISSING_OUTCOMES_INVALID", SAME, _locked("missing_outcomes", "ignore")),
+    ("MINIMUM_PAIRS_INVALID", BETTER, _locked("minimum_pairs", 0)),
+    ("SCREEN_CLAIM_NOT_ALLOWED", SAME, _locked("screen_requires", ["target_improvement"])),
+    ("CASE_DROP_RATE_INVALID", BETTER, _locked("screen_requires", ["data_completeness"])),
+    ("GROUP_REQUIRED", SAME, _locked("has_groups", True)),
+    ("CASE_IN_TWO_STAGES", SAME, _shared_case),
+    ("SLOT_RECORDED_TWICE", SAME, _twice),
+    ("ONE_RUN_FOR_TWO_ARMS", SAME, _one_run),
+    ("OUTCOMES_WITHOUT_EVALUATION", SAME, _not_run_with_rows),
+]
+
+
+@pytest.mark.parametrize(
+    ("code", "name", "change"), REFUSED, ids=[f"{i}-{row[0]}" for i, row in enumerate(REFUSED)]
+)
+def test_a_refusal_of_the_contract_ends_the_check(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, code: str, name: str, change: Change
+) -> None:
+    assert _changed(capsys, tmp_path, change, name) == (2, code)
+
+
+def test_the_same_case_in_the_first_two_stages_is_correct() -> None:
+    rows = _documents()[ROWS]
+    first, second = (
+        {row["case_id"] for row in rows if row["stage"] == stage}
+        for stage in ("same_batch", "held_in")
+    )
+    assert first == second
+
+
+def _drop_last_row(documents: Documents) -> None:
+    documents[ROWS].pop()
+
+
+def _swap_rows(documents: Documents) -> None:
+    rows = documents[ROWS]
+    rows[0], rows[1] = rows[1], rows[0]
+
+
+CONTRADICTIONS: list[tuple[str, str, Change]] = [
+    ("record_plan_mismatch", SAME, _drop_last_row),
+    ("record_plan_mismatch", SAME, _set(EXECUTION, "counts", "row_count")(1)),
+    ("record_order_mismatch", SAME, _swap_rows),
+    (
+        "record_binding_mismatch",
+        SAME,
+        _set(TRAJECTORY, "source", "plan_digest")("sha256:" + "0" * 64),
+    ),
+    ("record_schema_invalid", SAME, _set(EXECUTION, "source", "cycle_status")("completed")),
+    ("record_schema_invalid", SAME, lambda documents: documents[ROWS][0].update(more=1)),
+    ("record_schema_invalid", SAME, _set(TRAJECTORY, "redaction")("none")),
+    (
+        "record_plan_mismatch",
+        "stages-better-held-out-closed",
+        _set(EXECUTION, "counts", "closed_stage_count")(0),
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("reason", "name", "change"),
+    CONTRADICTIONS,
+    ids=[f"{i}-{row[0]}" for i, row in enumerate(CONTRADICTIONS)],
+)
+def test_a_record_that_contradicts_itself_fails(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, reason: str, name: str, change: Change
+) -> None:
+    code, answer = _changed(capsys, tmp_path, change, name)
+    assert (code, answer["reasons"], answer["recomputed"]) == (0, [reason], None)
+    assert answer["goppi"] is not None
+    assert answer["conclusion"] == "rejected"
+
+
+@pytest.mark.parametrize("change", [_in_result("more")(1), _in_result("counts", "units")("30")])
+def test_a_result_of_another_form_cannot_be_read(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, change: Change
+) -> None:
+    code, answer = _changed(capsys, tmp_path, change)
+    assert (code, answer["reasons"], answer["goppi"]) == (0, ["record_schema_invalid"], None)
+
+
+def test_text_that_is_not_canonical_fails(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    for number, name in enumerate((RESULT, EXECUTION, ROWS, TRAJECTORY)):
+        members = exchanges.seal(_documents(), SCHEMA_BYTES)
+        members[name] = members[name].replace(b":", b": ", 1)
+        _seal_again(members)
+        code, answer = _run(capsys, exchanges.write(members, tmp_path / str(number)))
+        expected = "record_schema_invalid" if name == RESULT else "record_not_canonical"
+        assert (code, answer["reasons"]) == (0, [expected]), name
+
+
+def _seal_again(members: dict[str, bytes]) -> None:
+    """Write each hash again around the bytes, without a change of the bytes."""
+    for name, family in (("paired/manifest.json", "paired"), ("trajectory/manifest.json", "")):
+        manifest = json.loads(members[name])
+        parent = name.partition("/")[0]
+        for item in manifest["files"]:
+            data = members[f"{parent}/{item['path']}"]
+            item.update(sha256=f"sha256:{exchanges.sha256(data)}", bytes=len(data))
+        if not family:
+            manifest["paired_manifest_sha256"] = (
+                f"sha256:{exchanges.sha256(members['paired/manifest.json'])}"
+            )
+            manifest["paired_manifest_digest"] = json.loads(members["paired/manifest.json"])[
+                "content_digest"
+            ]
+        del manifest["content_digest"]
+        domain = "goppi:paired-run-exchange-manifest:v1"
+        if not family:
+            domain = "goppi:paired-trajectory-exchange-manifest:v1"
+        members[name], _ = exchanges.sealed_manifest(domain, manifest)
+    members[MANIFEST] = exchanges.outer_manifest(members)
+
+
+def _row_of(answer: Any) -> dict[str, Any]:
+    (row,) = answer["differences"]
+    return cast(dict[str, Any], row)
+
+
+@pytest.mark.parametrize("name", exchanges.FILES)
+def test_a_changed_or_missing_file_is_named(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, name: str
+) -> None:
+    root = _write(_documents(), tmp_path / "exchange")
+    recorded = exchanges.sha256((root / name).read_bytes())
+    (root / name).write_bytes((root / name).read_bytes() + b"\n")
+    code, answer = _run(capsys, root)
+    assert (code, answer["reasons"], answer["recomputed"]) == (0, ["record_digest_mismatch"], None)
+    assert _row_of(answer) == {
+        "field": f"files/{name}",
+        "recorded": recorded,
+        "calculated": exchanges.sha256((root / name).read_bytes()),
+    }
+    assert {row["path"]: row["sha256"] for row in answer["files"]}[name] == recorded
+    (root / name).unlink()
+    code, answer = _run(capsys, root)
+    assert (code, answer["reasons"], answer["recomputed"]) == (0, ["record_file_missing"], None)
+    assert _row_of(answer) == {"field": f"files/{name}", "recorded": recorded, "calculated": None}
+    assert (answer["goppi"] is None) == (name in (RESULT, SCHEMA))
+
+
+@pytest.mark.parametrize("name", ["notes.txt", "paired/old.json", "other/deep/file"])
+def test_a_file_that_the_manifest_does_not_name_is_refused(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, name: str
+) -> None:
+    root = _write(_documents(), tmp_path / "exchange")
+    (root / name).parent.mkdir(parents=True, exist_ok=True)
+    (root / name).write_bytes(b"x")
+    code, answer = _run(capsys, root)
+    assert (code, answer["reasons"]) == (0, ["record_file_unexpected"])
+    digest = exchanges.sha256(b"x")
+    assert _row_of(answer) == {"field": f"files/{name}", "recorded": None, "calculated": digest}
+    assert name not in {row["path"] for row in answer["files"]}
+
+
+def test_the_pin_names_one_record(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    root = _write(_documents(), tmp_path / "exchange")
+    digest = exchanges.sha256((root / MANIFEST).read_bytes())
+    _, answer = _run(capsys, root, "--expected-manifest-sha256", digest)
+    assert answer["manifest"] == {"sha256": digest, "reference": "matched"}
+    assert [row["path"] for row in answer["files"]] == list(exchanges.FILES)
+    code, answer = _run(capsys, root, "--expected-manifest-sha256", "0" * 64)
+    assert (code, answer["reasons"], answer["files"]) == (0, ["record_pin_mismatch"], [])
+    assert answer["manifest"] == {"sha256": digest, "reference": "different"}
+    assert answer["goppi"] is answer["recomputed"] is None
+    for wrong in (f"sha256:{digest}", digest.upper(), "0" * 63, digest + "\n"):
+        assert _run(capsys, root, "--expected-manifest-sha256", wrong) == (
+            2,
+            "MANIFEST_SHA256_INVALID",
+        )
+
+
+def test_the_version_comes_before_the_files(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    """A newer record is not a changed record, also if it has other files."""
+    root = _write(_documents(), tmp_path / "exchange")
+    manifest = json.loads((root / MANIFEST).read_bytes())
+    manifest["schema"] = "goppi.paired_run_exchange.manifest.v3"
+    manifest["more"] = True
+    (root / MANIFEST).write_bytes(exchanges.encode(manifest))
+    (root / "more.json").write_bytes(b"{}")
+    (root / ROWS).unlink()
+    for index in range(reader.MAX_FILES_FOUND + 1):
+        (root / f"more-{index}").write_bytes(b"")
+    assert _run(capsys, root) == (2, "VERSION_NOT_READ")
+    (root / MANIFEST).write_text(json.dumps(manifest, indent=2))
+    assert _run(capsys, root) == (2, "VERSION_NOT_READ")
+
+
+@pytest.mark.parametrize("name", [SCHEMA, exchanges.TRAJECTORY_SCHEMA])
+def test_a_schema_with_other_bytes_is_another_version(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, name: str
+) -> None:
+    members = exchanges.seal(_documents(), SCHEMA_BYTES)
+    schema = json.loads(members[name])
+    schema["more"] = 1
+    members[name] = exchanges.encode(schema)
+    _seal_again(members)
+    assert _run(capsys, exchanges.write(members, tmp_path / "exchange")) == (2, "VERSION_NOT_READ")
+
+
+EARLIER = sorted(exchanges.EXAMPLE.parent.parent.glob("paired-run-exchange.*/*/"))
+
+
+@pytest.mark.parametrize("root", EARLIER, ids=lambda root: "/".join(root.parts[-2:]))
+def test_an_earlier_exchange_has_no_result(capsys: pytest.CaptureFixture[str], root: Path) -> None:
+    assert _run(capsys, root) == (2, "RECORD_HAS_NO_RESULT")
+
+
+def test_an_external_exchange_has_no_result(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    (tmp_path / "paired").mkdir()
+    path = tmp_path / "paired/manifest.json"
+    path.write_bytes(b'{"schema":"goppi.external_paired_exchange.manifest.v1"}\n')
+    assert _run(capsys, tmp_path) == (2, "RECORD_HAS_NO_RESULT")
+    path.write_bytes(b'{"schema":"goppi.other.manifest.v1"}\n')
+    assert _run(capsys, tmp_path) == (2, "VERSION_NOT_READ")
+
+
+def test_a_record_that_cannot_be_read(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    refused = (2, "RECORD_NOT_READABLE")
+    assert _run(capsys, tmp_path / "nothing") == refused
+    assert _run(capsys, tmp_path) == refused
+    root = _write(_documents(), tmp_path / "exchange")
+    data = (root / MANIFEST).read_bytes()
+    for wrong in (b"", b"[]\n", b"{}\n", data[:-2], data.replace(b"complete", b"started")):
+        (root / MANIFEST).write_bytes(wrong)
+        assert _run(capsys, root) == refused
+    # An export that did not finish has the other files and no outer manifest.
+    (root / MANIFEST).unlink()
+    assert _run(capsys, root) == refused
+    (root / RESULT).unlink()
+    assert _run(capsys, root) == refused
+
+
+def test_a_link_is_not_followed(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    root = _write(_documents(), tmp_path / "exchange")
+    (root / ROWS).rename(tmp_path / "rows")
+    (root / ROWS).symlink_to(tmp_path / "rows")
+    assert _run(capsys, root) == (2, "RECORD_NOT_READABLE")
+
+
+@pytest.mark.parametrize("name", [MANIFEST, *exchanges.FILES, "more.bin"])
+def test_a_file_above_its_limit_is_too_large(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, name: str
+) -> None:
+    root = _write(_documents(), tmp_path / "exchange")
+    limit = reader.MANIFEST_MAX_BYTES if name == MANIFEST else reader.FILES.get(name)
+    with (root / name).open("ab") as file:
+        file.truncate((limit or reader.FAMILY_MAX_BYTES) + 1)
+    assert _run(capsys, root) == (2, "RECORD_TOO_LARGE")
+
+
+def test_too_many_rows_or_planned_cases_are_too_large(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    documents = _documents("stages-better-held-out-closed")
+    documents[EXECUTION]["stages"][2]["planned_case_count"] = 2**53 - 1
+    assert _run(capsys, _write(documents, tmp_path / "cases")) == (2, "RECORD_TOO_LARGE")
+    members = exchanges.seal(_documents(), SCHEMA_BYTES)
+    line = members[ROWS].partition(b"\n")[0] + b"\n"
+    members[ROWS] = line * (reader.MAX_ROWS + 1)
+    _seal_again(members)
+    assert _run(capsys, exchanges.write(members, tmp_path / "rows")) == (2, "RECORD_TOO_LARGE")
+
+
+def test_the_text_for_a_person_says_what_eosa_did_not_calculate(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    root = _write(_documents(), tmp_path / "exchange")
+    assert main(["check-result", "--exchange", str(root)]) == 0
+    text = capsys.readouterr().out
+    assert text.startswith("A person must review the change.")
+    assert "Goppi recorded if the mixed order was kept" in text
+    assert "eosa did not calculate these values." in text
+
+
+def test_the_capabilities_name_the_format_and_the_answer(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert main(["capabilities", "--schema-version", "v2", "--json"]) == 0
+    commands = json.loads(capsys.readouterr().out)["commands"]
+    (row,) = [item for item in commands if item["command"] == "check-result"]
+    assert [(item["input_schemas"], item["output_schemas"]) for item in row["profiles"]] == [
+        (["goppi.paired_run_exchange.manifest.v2"], ["eosa.result_check.v1"])
+    ]
+
+
+def test_the_check_needs_no_goppi(tmp_path: Path) -> None:
+    """Run it as a process that can find no other program, and compare the version."""
+    root = _write(_documents(), tmp_path / "exchange")
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    environment = {"PATH": str(empty), "HOME": str(empty)}
+    if "SYSTEMROOT" in os.environ:
+        environment["SYSTEMROOT"] = os.environ["SYSTEMROOT"]
+    before = {path: path.read_bytes() for path in root.rglob("*") if path.is_file()}
+
+    def run(*arguments: str) -> str:
+        done = subprocess.run(
+            [sys.executable, "-I", "-m", "eosa.cli.main", *arguments],
+            cwd=empty,
+            env=environment,
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=60,
+        )
+        return done.stdout
+
+    answer = json.loads(run("check-result", "--exchange", str(root), "--json"))
+    assert answer["conclusion"] == "human_review_required"
+    assert run("--version").split()[1] == answer["checker"]["version"]
+    assert not list(empty.iterdir())
+    assert {path: path.read_bytes() for path in root.rglob("*") if path.is_file()} == before

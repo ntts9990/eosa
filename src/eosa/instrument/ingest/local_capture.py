@@ -69,6 +69,14 @@ class CapturedBytes:
     size: int
 
 
+@dataclass(frozen=True)
+class TreeFile:
+    """The size of a regular file in a tree, and the values that change if somebody writes it."""
+
+    size: int
+    identity: tuple[int, ...]
+
+
 class CaptureError(ValueError):
     """A finite, code-owned local capture failure."""
 
@@ -229,6 +237,44 @@ class RootReader:
         if self._tree_identity(members) != before:
             raise _error("SOURCE_READ_FAILED", "CAPTURE_TOPOLOGY_CHANGED")
         return captured
+
+    def has_file(self, relative_path: str) -> bool:
+        """Tell if a path is a regular file. Refuse a link and each other kind of entry."""
+        root = self._root_fd
+        if root is None:
+            raise _error("SOURCE_READ_FAILED", "CAPTURE_READER_CLOSED")
+        parts = _relative_parts(relative_path, self._policy.max_path_components, "")
+        opened: list[int] = []
+        try:
+            for part in parts[:-1]:
+                opened.append(os.open(part, _flags()[0], dir_fd=opened[-1] if opened else root))
+            info = os.stat(parts[-1], dir_fd=opened[-1] if opened else root, follow_symlinks=False)
+        except FileNotFoundError:
+            return False
+        except OSError:
+            raise _error("SOURCE_READ_FAILED", "CAPTURE_TOPOLOGY_INVALID") from None
+        finally:
+            for descriptor in reversed(opened):
+                os.close(descriptor)
+        if not stat.S_ISREG(info.st_mode):
+            raise _error("SOURCE_READ_FAILED", "CAPTURE_TOPOLOGY_INVALID")
+        return True
+
+    def list_files(self, maximum: int) -> dict[str, TreeFile]:
+        """List each regular file below the root, without a declared set of names.
+
+        A link, a special file and a name that is not UTF-8 text are refused. An empty directory
+        is not in the list.
+        """
+        root = self._root_fd
+        if root is None:
+            raise _error("SOURCE_READ_FAILED", "CAPTURE_READER_CLOSED")
+        found: dict[str, TreeFile] = {}
+        try:
+            _list_tree(root, (), self._policy.max_path_components, maximum, found)
+        except OSError:
+            raise _error("SOURCE_READ_FAILED", "CAPTURE_TOPOLOGY_INVALID") from None
+        return found
 
     def _tree_identity(self, members: Mapping[str, int]) -> dict[str, tuple[int, ...]]:
         root = self._root_fd
@@ -398,6 +444,34 @@ def _visit_tree(
                 identities[name] = _stat_identity(info)
     if seen != expected:
         raise _error("SOURCE_READ_FAILED", "CAPTURE_TOPOLOGY_INVALID")
+
+
+def _list_tree(
+    fd: int, parent: tuple[str, ...], depth: int, maximum: int, found: dict[str, TreeFile]
+) -> None:
+    with os.scandir(fd) as entries:
+        # Read no more names than are permitted, also if a directory has millions.
+        names = [entry.name for _, entry in zip(range(maximum + 1), entries, strict=False)]
+    if len(names) > maximum:
+        raise _error("INPUT_LIMIT_EXCEEDED", "CAPTURE_FILE_COUNT_EXCEEDED")
+    for name in sorted(names):
+        path = "/".join((*parent, name))
+        if not path.isprintable():
+            raise _error("SOURCE_READ_FAILED", "CAPTURE_TOPOLOGY_INVALID")
+        _relative_parts(path, depth, "")
+        info = os.stat(name, dir_fd=fd, follow_symlinks=False)
+        if stat.S_ISREG(info.st_mode):
+            found[path] = TreeFile(info.st_size, _stat_identity(info))
+            if len(found) > maximum:
+                raise _error("INPUT_LIMIT_EXCEEDED", "CAPTURE_FILE_COUNT_EXCEEDED")
+            continue
+        if not stat.S_ISDIR(info.st_mode):
+            raise _error("SOURCE_READ_FAILED", "CAPTURE_TOPOLOGY_INVALID")
+        child = os.open(name, _flags()[0], dir_fd=fd)
+        try:
+            _list_tree(child, (*parent, name), depth, maximum, found)
+        finally:
+            os.close(child)
 
 
 def _visit_child(

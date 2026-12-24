@@ -80,6 +80,12 @@ def encode(value: object) -> bytes:
     return goppi_canonical_bytes(value, large_integers=True) + b"\n"
 
 
+def _encode_large(value: object) -> bytes:
+    """Give the same bytes as `encode`, and faster, for a document with only text and integers."""
+    text = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return text.encode() + b"\n"
+
+
 def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -412,7 +418,7 @@ def build(
 def seal(documents: Documents, schema: bytes) -> Members:
     """Write the bytes and every hash. A changed document keeps a correct set of hashes."""
     members = {
-        ROWS: b"".join(encode(row) for row in documents[ROWS]),
+        ROWS: b"".join(_encode_large(row) for row in documents[ROWS]),
         EXECUTION: encode(documents[EXECUTION]),
         SCHEMA: schema,
         RESULT: encode(documents[RESULT]),
@@ -427,12 +433,14 @@ def seal(documents: Documents, schema: bytes) -> Members:
         "row_count": len(documents[ROWS]),
         "files": _claims(members, (ROWS, EXECUTION, SCHEMA), "paired/"),
     }
-    members[PAIRED_MANIFEST], content = _manifest("goppi:paired-run-exchange-manifest:v1", paired)
+    members[PAIRED_MANIFEST], content = sealed_manifest(
+        "goppi:paired-run-exchange-manifest:v1", paired
+    )
     link = {
         "paired_manifest_digest": content,
         "paired_manifest_sha256": f"sha256:{sha256(members[PAIRED_MANIFEST])}",
     }
-    members[TRAJECTORY] = encode(documents[TRAJECTORY] | link)
+    members[TRAJECTORY] = _encode_large(documents[TRAJECTORY] | link)
     members[TRAJECTORY_SCHEMA] = (EXAMPLE / TRAJECTORY_SCHEMA).read_bytes()
     companion = {
         "schema": "goppi.paired_trajectory_exchange.manifest.v1",
@@ -440,7 +448,7 @@ def seal(documents: Documents, schema: bytes) -> Members:
         "files": _claims(members, (TRAJECTORY, TRAJECTORY_SCHEMA), "trajectory/"),
         **link,
     }
-    members[TRAJECTORY_MANIFEST], _ = _manifest(
+    members[TRAJECTORY_MANIFEST], _ = sealed_manifest(
         "goppi:paired-trajectory-exchange-manifest:v1", companion
     )
     members[MANIFEST] = outer_manifest(members)
@@ -458,7 +466,7 @@ def _claims(members: Members, names: tuple[str, ...], prefix: str) -> list[dict[
     ]
 
 
-def _manifest(domain: str, payload: dict[str, Any]) -> tuple[bytes, str]:
+def sealed_manifest(domain: str, payload: dict[str, Any]) -> tuple[bytes, str]:
     content = length_prefixed_digest((domain, goppi_canonical_bytes(payload).decode()))
     return encode(payload | {"content_digest": content}), content
 

@@ -72,3 +72,10 @@ def test_a_published_example_has_a_slot_without_an_outcome() -> None:
         for line in path.read_bytes().splitlines()
     }
     assert "infra" in reasons
+
+
+def test_the_contract_of_the_manifest_is_the_schema_of_the_samples() -> None:
+    name = "goppi.paired_run_exchange.manifest.v2"
+    contract = json.loads((exchanges.ROOT / f"contracts/{name}.schema.json").read_bytes())
+    assert {key: contract[key] for key in OUTER} == OUTER
+    assert set(contract) - set(OUTER) == {"$id", "title", "description"}

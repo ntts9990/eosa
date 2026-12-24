@@ -152,6 +152,11 @@ def _version(app: Path | None) -> str:
         return UNKNOWN
 
 
+def installed_version() -> str:
+    """Return the version in that line, without the number of the code."""
+    return _version(_owner("eosa", eosa.__file__))
+
+
 def version_line() -> str:
     """Return the line that ``eosa --version`` prints."""
     app = _owner("eosa", eosa.__file__)

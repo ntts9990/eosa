@@ -1,0 +1,322 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eosa:contract:eosa.result_check.v1",
+  "title": "eosa.result_check.v1",
+  "description": "The comparison of the result that goppi recorded with a new calculation from the outcomes of the same record. A passed check says that the two agree. It does not say that the run happened, and it approves no change. Eosa reads mixed_order_kept and other_claims_passed as goppi recorded them and cannot calculate them.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "checker",
+    "status",
+    "reasons",
+    "differences",
+    "goppi",
+    "recomputed",
+    "conclusion",
+    "conclusion_reason",
+    "manifest",
+    "files",
+    "human_review",
+    "merge_authorized"
+  ],
+  "properties": {
+    "schema": {
+      "const": "eosa.result_check.v1"
+    },
+    "checker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version"
+      ],
+      "properties": {
+        "name": {
+          "const": "eosa"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^[0-9]{1,9}\\.[0-9]{1,9}\\.[0-9]{1,9}[0-9a-z.+-]{0,64}$"
+        }
+      }
+    },
+    "status": {
+      "description": "passed says that no difference was found. The answer about the change is in conclusion.",
+      "enum": [
+        "passed",
+        "failed"
+      ]
+    },
+    "reasons": {
+      "description": "record_ is about the files, and result_ is about the calculation.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "record_pin_mismatch",
+          "record_file_missing",
+          "record_file_unexpected",
+          "record_digest_mismatch",
+          "record_schema_invalid",
+          "record_not_canonical",
+          "record_plan_mismatch",
+          "record_order_mismatch",
+          "record_binding_mismatch",
+          "result_value_mismatch",
+          "result_screen_mismatch",
+          "result_count_mismatch",
+          "result_notice_mismatch"
+        ]
+      }
+    },
+    "differences": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "field",
+          "recorded",
+          "calculated"
+        ],
+        "properties": {
+          "field": {
+            "description": "files/ and a path for a hash, or the name of a calculated field.",
+            "type": "string",
+            "minLength": 1
+          },
+          "recorded": true,
+          "calculated": true
+        }
+      }
+    },
+    "goppi": {
+      "description": "What the record says. It is null if paired/result.json cannot be read.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "result",
+            "reason",
+            "stage"
+          ],
+          "properties": {
+            "version": {
+              "type": "string",
+              "pattern": "^[0-9]{1,9}\\.[0-9]{1,9}\\.[0-9]{1,9}[0-9a-z.+-]{0,64}$"
+            },
+            "result": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,127}$"
+            },
+            "reason": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,127}$"
+            },
+            "stage": {
+              "enum": [
+                "held_in",
+                "held_out"
+              ]
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "recomputed": {
+      "description": "What eosa calculated. It is null if the check ended before the calculation, or if the screen does not agree.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "result",
+            "reason",
+            "stage",
+            "notices"
+          ],
+          "properties": {
+            "result": {
+              "enum": [
+                "better",
+                "worse",
+                "unchanged",
+                "not_worse",
+                "inconclusive",
+                "not_available"
+              ]
+            },
+            "reason": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,127}$"
+            },
+            "stage": {
+              "enum": [
+                "held_in",
+                "held_out"
+              ]
+            },
+            "notices": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{0,127}$"
+              }
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "conclusion": {
+      "enum": [
+        "human_review_required",
+        "rejected"
+      ]
+    },
+    "conclusion_reason": {
+      "enum": [
+        "check_failed",
+        "result_not_accepted",
+        "required_condition_not_met",
+        null
+      ]
+    },
+    "manifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sha256",
+        "reference"
+      ],
+      "properties": {
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "reference": {
+          "enum": [
+            "matched",
+            "different",
+            "not_given"
+          ]
+        }
+      }
+    },
+    "files": {
+      "description": "Each file that the manifest names, in its order, with the hash in the manifest.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "sha256"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "human_review": {
+      "const": "required"
+    },
+    "merge_authorized": {
+      "const": false
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "passed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "reasons": {
+            "maxItems": 0
+          },
+          "differences": {
+            "maxItems": 0
+          },
+          "goppi": {
+            "type": "object"
+          },
+          "recomputed": {
+            "type": "object"
+          },
+          "conclusion_reason": {
+            "not": {
+              "const": "check_failed"
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "reasons": {
+            "minItems": 1
+          },
+          "conclusion": {
+            "const": "rejected"
+          },
+          "conclusion_reason": {
+            "const": "check_failed"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "conclusion": {
+            "const": "human_review_required"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "conclusion_reason": {
+            "type": "null"
+          },
+          "recomputed": {
+            "properties": {
+              "result": {
+                "enum": [
+                  "better",
+                  "not_worse"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "conclusion_reason": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -189,6 +189,8 @@ source-include = [
     "contracts/cli_result.v1.schema.json",
     "contracts/exemptions.v1.schema.json",
     "contracts/boundary_allowlist.v1.schema.json",
+    "contracts/eosa.result_check.v1.schema.json",
+    "contracts/goppi.paired_run_exchange.manifest.v2.schema.json",
 ]
 
 [tool.uv.workspace]

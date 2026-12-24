@@ -23,6 +23,7 @@ from eosa.cli import (
     audit_trajectory,
     boundary,
     capabilities,
+    check_result,
     commands,
     compare_declarations,
     compare_results,
@@ -1104,6 +1105,21 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
             ),
         ),
         _standalone(review_pair.main),
+    ),
+    CommandDescriptor(
+        "check-result",
+        "Compare the recorded result of a Goppi test with a new calculation.",
+        check_result.configure,
+        (
+            profile(
+                "goppi-paired-result",
+                ("exchange",),
+                (check_result.INPUT_SCHEMA,),
+                (check_result.RESULT_SCHEMA,),
+            ),
+        ),
+        _standalone(check_result.main),
+        v2_only=True,
     ),
     CommandDescriptor(
         "review-claim",

@@ -1,0 +1,120 @@
+"""Compare the recorded result of a goppi test with a new calculation from its outcomes.
+
+The command reads one exported directory. It does not start goppi, use a model or a network, or
+write a file. `docs/contract/GOPPI_PAIRED_RESULT_EXCHANGE_V1.md` has the form of the directory.
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+from pathlib import Path
+from typing import Any, Final, cast
+
+from eosa.cli.evidence import EvidenceError, ReportOutput, display, run_cli
+from eosa.cli.installed_code import installed_version
+from eosa.instrument.evidence.comparison_lock import ComparisonRefusal
+from eosa.instrument.evidence.goppi_result_check import RESULT_SCHEMA, report
+from eosa.instrument.ingest.goppi_result_exchange import (
+    FORMAT,
+    ExchangeRefusal,
+    check_result_exchange,
+)
+from eosa.instrument.service.rare_violation import exact_upper_limit
+
+INPUT_SCHEMA: Final = FORMAT
+OUTPUT_MAX_BYTES: Final = 1024 * 1024
+_SHA256: Final = re.compile(r"[0-9a-f]{64}")
+_CODES: Final = {
+    "VERSION_NOT_READ": "UNSUPPORTED_FORMAT",
+    "RECORD_HAS_NO_RESULT": "UNSUPPORTED_FORMAT",
+    "RECORD_NOT_READABLE": "SOURCE_READ_FAILED",
+    "RECORD_TOO_LARGE": "INPUT_LIMIT_EXCEEDED",
+}
+_CONCLUSIONS: Final = {
+    None: "A person must review the change. The check approves nothing.",
+    "check_failed": "Rejected. The record does not pass the check.",
+    "result_not_accepted": "Rejected. The two calculations agree, and the result is not accepted.",
+    "required_condition_not_met": (
+        "Rejected. The two calculations agree, but another required claim did not pass."
+    ),
+}
+
+
+def configure(parser: argparse.ArgumentParser) -> None:
+    parser.description = (
+        "Calculate the result of a finished Goppi test again from its recorded outcomes, and "
+        "compare it with the recorded result. Exit code 0 means that the check finished, not that "
+        "it passed: read status and conclusion. The check does not show that the run happened, "
+        "and it approves no change."
+    )
+    parser.add_argument(
+        "--exchange", required=True, help="Local directory that Goppi exported, with a result."
+    )
+    parser.add_argument(
+        "--expected-manifest-sha256",
+        help="SHA-256 of manifest.json, as 64 lower-case hex digits. It names the record.",
+    )
+    parser.add_argument("--json", action="store_true", help="Emit one JSON line.")
+
+
+def produce(args: argparse.Namespace) -> dict[str, object]:
+    expected = cast(str | None, args.expected_manifest_sha256)
+    if expected is not None and _SHA256.fullmatch(expected) is None:
+        raise EvidenceError("USAGE_ERROR", "MANIFEST_SHA256_INVALID", "/expected_manifest_sha256")
+    try:
+        checked = check_result_exchange(
+            Path(cast(str, args.exchange)),
+            expected_manifest_sha256=expected,
+            exact_upper=exact_upper_limit,
+        )
+    except ExchangeRefusal as refusal:
+        raise EvidenceError(_CODES[refusal.reason], refusal.reason, refusal.location) from None
+    except ComparisonRefusal as refusal:
+        # The message can name a case, so only the code is shown.
+        raise EvidenceError("INVALID_INPUT", refusal.code, "/paired") from None
+    return report(checked.files, checked.outcome, installed_version())
+
+
+def _human(answer: dict[str, object]) -> str:
+    found = cast(Any, answer)
+    recorded, calculated = found["goppi"], found["recomputed"]
+    lines = [
+        _CONCLUSIONS[found["conclusion_reason"]],
+        f"Check: {found['status']}",
+        f"Recorded by Goppi: {_result(recorded)}",
+        f"Calculated by eosa: {_result(calculated)}",
+    ]
+    if found["reasons"]:
+        lines.append("Why the check failed: " + ", ".join(found["reasons"]))
+    lines += [
+        f"  {display(row['field'])}: recorded {display(row['recorded'])}, "
+        f"calculated {display(row['calculated'])}"
+        for row in found["differences"]
+    ]
+    if calculated is not None:
+        notices = calculated["notices"]
+        lines.append("Notices: " + (", ".join(notices) if notices else "none"))
+    lines += [
+        f"Manifest: {found['manifest']['sha256']} ({found['manifest']['reference']})",
+        "Goppi recorded if the mixed order was kept and if the other required claims passed. "
+        "eosa did not calculate these values.",
+        "The check does not show that the run happened.",
+    ]
+    return "\n".join(lines)
+
+
+def _result(value: Any) -> str:
+    if value is None:
+        return "not available"
+    return f"{value['result']} ({value['reason']}, {value['stage']})"
+
+
+def main(argv: list[str]) -> int:
+    return run_cli(
+        "check-result",
+        argv,
+        configure,
+        produce,
+        ReportOutput(RESULT_SCHEMA, OUTPUT_MAX_BYTES, human=_human),
+    )
