@@ -7,6 +7,7 @@ import random
 import re
 from collections.abc import Sequence
 from dataclasses import asdict, replace
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, cast, get_args
 
@@ -26,6 +27,7 @@ from eosa.instrument.evidence.comparison_lock import (
     RequiredClaims,
     Stage,
     check_outcome_meaning,
+    is_number,
     refuse,
 )
 from eosa.instrument.evidence.comparison_question import (
@@ -147,10 +149,16 @@ def unknown_fields(given: dict[str, Any]) -> tuple[str, ...]:
         found |= set(given) & cases
     for place in (given, *stages_of(given).values()):
         # With groups, the cases are inside each group.
-        if "groups" in place:
+        if "groups" in place and not without_stages(given):
             found |= set(place) & {"planned_cases", "outcomes"}
+        for unit in place.get("groups", []):
+            found |= set(unit) - {"count", "planned_cases", "outcomes"}
+        for row in (row for unit in (place, *place.get("groups", [])) for row in outcomes_of(unit)):
+            found |= set(row) - {"baseline", "candidate", "cases", "without_run"}
     for name, stage in stages_of(given).items():
         claims = "screen" if name == "held_in" else "other_claims_passed"
+        if type(stage.get("screen", {})) is not dict:
+            refuse("RECORD_FORM_INVALID", "`screen` is not an object")
         found |= set(stage) - {"status", claims, *cases}
         found |= set(stage.get("screen", {})) - {"other_claims_passed", "passed"}
     return tuple(sorted(found))
@@ -161,7 +169,9 @@ def stages_of(given: dict[str, Any]) -> dict[Stage, dict[str, Any]]:
     stages = given.get("stages", {})
     if not isinstance(stages, dict):
         refuse("RECORD_FORM_INVALID", "`stages` is not an object")
-    return {name: stages[name] for name in STAGES if name in stages}
+    known: dict[Stage, dict[str, Any]] = {name: stages[name] for name in STAGES if name in stages}
+    require_type(list(known.values()), dict)
+    return known
 
 
 def locked_values(given: dict[str, Any], stages: Sequence[PlannedStage]) -> LockedValues:
@@ -178,8 +188,59 @@ def locked_values(given: dict[str, Any], stages: Sequence[PlannedStage]) -> Lock
     return LockedValues(stages=tuple(stages), exact_upper=exact_upper, **values)
 
 
-def sample_stage(given: dict[str, Any], name: Stage | None) -> tuple[PlannedStage, StageRecord]:
+def without_stages(given: dict[str, Any]) -> bool:
+    """Tell if a record of goppi has no stages. Then only the types of its cases count."""
+    return given.get("source") == "goppi" and "stages" not in given
+
+
+def require_type(values: Any, kind: type) -> None:
+    if type(values) is not list or any(type(value) is not kind for value in cast(Any, values)):
+        refuse("RECORD_FORM_INVALID", f"not a list of {kind.__name__}")
+
+
+def outcomes_of(unit: dict[str, Any]) -> list[dict[str, Any]]:
+    require_type(unit.get("outcomes", []), dict)
+    return unit.get("outcomes", [])
+
+
+def with_whole_numbers(place: dict[str, Any], *, only_types: bool) -> dict[str, Any]:
+    """Refuse the types that only this short form of the cases has, and make the numbers whole.
+
+    The function gets the cases and the slots one by one, so it cannot see these fields.
+    """
+
+    def number(holder: dict[str, Any], name: str) -> int:
+        value = holder.get(name, 0)
+        right = is_number(value) and (only_types or (value >= 1 and value == int(value)))
+        if not right:
+            refuse("RECORD_FORM_INVALID", f"`{name}` is not a whole number from 1")
+        return max(int(value), 0)
+
+    def unit(given: dict[str, Any]) -> dict[str, Any]:
+        rows = outcomes_of(given)
+        for row in rows:
+            arms = [row[arm] for arm in ("baseline", "candidate") if arm in row]
+            require_type(arms, str)
+            require_type(row.get("without_run", []), str)
+            if not {"baseline", "candidate"} <= set(row) and not only_types:
+                refuse("RECORD_FORM_INVALID", "a row has no outcome for an arm")
+        made = given | {"planned_cases": number(given, "planned_cases")}
+        full = [row | {"cases": number(row, "cases")} for row in rows]
+        full = [row for row in full if {"baseline", "candidate"} <= set(row)]
+        return made | ({"outcomes": full} if "outcomes" in given else {})
+
+    if "groups" not in place:
+        return unit(place)
+    require_type(place["groups"], dict)
+    groups = [unit(group) | {"count": number(group, "count")} for group in place["groups"]]
+    return place | {"groups": groups}
+
+
+def sample_stage(
+    given: dict[str, Any], name: Stage | None, *, only_types: bool = False
+) -> tuple[PlannedStage, StageRecord]:
     """Read the planned cases and the record of one stage of a sample."""
+    given = with_whole_numbers(given, only_types=only_types)
     if "groups" in given:
         units = [
             pairs(row.get("outcomes", [])) for row in given["groups"] for _ in range(row["count"])
@@ -211,7 +272,10 @@ def sample_stage(given: dict[str, Any], name: Stage | None) -> tuple[PlannedStag
             )
         ),
     )
-    if not any("outcomes" in row for row in (given, *given.get("groups", []))):
+    told = ["outcomes" in unit for unit in given.get("groups", [given])]
+    if any(told) and not all(told) and not only_types:
+        refuse("RECORD_FORM_INVALID", "a group has no outcomes")
+    if not any(told):
         recorded = replace(recorded, slots=ABSENT)
     status = given.get("status", ABSENT) if name else "evaluated"
     return plan(sizes, name, "groups" in given), replace(recorded, status=status)
@@ -270,10 +334,10 @@ def answer_sample(given: dict[str, Any]) -> Answer:
             assert problem == "case_name_in_two_stages"
             (first, _), (last, recorded) = read
             read[1] = replace(last, cases=(*last.cases, first.cases[0])), recorded
-    elif given.get("source") == "goppi":
-        read = []
     else:
-        read = [with_problem(*sample_stage(given, None), problem)]
+        read = [sample_stage(given, None, only_types=without_stages(given))]
+        if not without_stages(given):
+            read = [with_problem(*read[0], problem)]
     return answer_question(
         locked_values(given, [planned for planned, _ in read]),
         [recorded for _, recorded in read],
@@ -330,6 +394,8 @@ KINDS = {
     "planning": {"name", "units", "margin", "improvement_threshold", "notices"},
     "refused": {"name", "input", "code", "eosa_check"},
     "required_claims": {"name", "input", "code"},
+    "plans": {"name", "input", "code"},
+    "policies": {"name", "input", "code"},
     "versions": {"input", "code"},
     "conclusions": {
         "question",
@@ -372,6 +438,9 @@ def test_each_refusal_code_has_a_sample_and_the_order_of_the_contract() -> None:
     assert written == list(known)
 
 
+CLAIM_MESSAGE = r": remove `\w+` from the claims of `held_\w+`: .+\. This question permits .+"
+
+
 @pytest.mark.parametrize("row", DOCUMENT["required_claims"], ids=name_of)
 def test_the_claims_that_a_plan_requires_give_their_code(row: dict[str, Any]) -> None:
     given = row["input"]
@@ -383,9 +452,60 @@ def test_the_claims_that_a_plan_requires_give_their_code(row: dict[str, Any]) ->
     if row["code"] is None:
         assert check_lock(locked, **required) == ()
         return
-    # The message names the stage, the claim to remove and the reason.
-    with pytest.raises(ComparisonRefusal, match=r"remove `\w+` from .*`held_\w+`: \w+") as refusal:
+    # The message names the stage, the claim to remove, the reason and the permitted claims.
+    with pytest.raises(ComparisonRefusal, match=CLAIM_MESSAGE) as refusal:
         check_lock(locked, **required)
+    assert refusal.value.code == row["code"]
+
+
+@pytest.mark.parametrize("row", DOCUMENT["plans"], ids=name_of)
+def test_the_stages_of_a_plan_give_their_code(row: dict[str, Any]) -> None:
+    """The samples have only the question and the claims. The other values are the usual ones."""
+    given = row["input"]
+    stages: dict[Any, Any] = given["stages"]
+    usual = replace(lock(given["question"], held_in=[1] * 30), screen_requires=ABSENT)
+    named = {stage.name: stage for stage in usual.stages}
+    unknown = tuple(set(given) - {"question", "stages"})
+
+    def code() -> str | None:
+        lists = {name: held["required_claims"] for name, held in stages.items() if held}
+        for claims in lists.values():
+            require_type(claims, str)
+        plans = tuple(named.get(name, PlannedStage((), name)) for name in stages)
+        replace(usual, stages=plans, unknown_fields=unknown).check_lock(lists)
+
+    if row["code"] is None:
+        code()
+        return
+    with pytest.raises(ComparisonRefusal) as refusal:
+        code()
+    assert refusal.value.code == row["code"]
+
+
+def read_policy(document: dict[str, Any]) -> None:
+    """Read a policy of eosa as its reader must do it. Without a margin there is no comparison."""
+    compare = document["compare_versions"]
+    unknown = set(document) - {"schema", "one_means", "compare_versions", "violation_rate"}
+    if unknown or (compare is not None and "harm_margin" not in compare):
+        refuse("RECORD_FORM_INVALID", "an unknown field, or no `harm_margin`")
+    means = document.get("one_means", ABSENT)
+    if compare is None:
+        check_outcome_meaning(means, ABSENT, ())
+        return
+    known = {"harm_margin", "missing_outcomes", "question", "minimum_pairs"}
+    given = {name: value for name, value in compare.items() if name in known}
+    usual = lock("harm", one_means=means, one_means_of_the_input=means, missing_outcomes=ABSENT)
+    unknown = tuple(set(compare) - known)
+    replace(usual, **given, unknown_fields=unknown).check_values()
+
+
+@pytest.mark.parametrize("row", DOCUMENT["policies"], ids=name_of)
+def test_a_policy_of_eosa_gives_its_code(row: dict[str, Any]) -> None:
+    if row["code"] is None:
+        read_policy(row["input"])
+        return
+    with pytest.raises(ComparisonRefusal) as refusal:
+        read_policy(row["input"])
     assert refusal.value.code == row["code"]
 
 
@@ -637,9 +757,11 @@ def lock(
 
 def check_lock(locked: LockedValues, **required: Sequence[str]) -> tuple[LockNotice, ...]:
     """Lock a plan. A stage without `required` requires no claim."""
-    names: list[Stage] = [stage.name for stage in locked.stages if stage.name is not None]
-    claims: RequiredClaims = {name: required.get(name, ()) for name in names}
-    return locked.check_lock(claims)
+    if locked.screen_requires is ABSENT:
+        return locked.check_lock()
+    claims: dict[str, Sequence[str]] = {"held_in": locked.screen_requires, "held_out": ()}
+    given = cast(RequiredClaims, claims | required)
+    return replace(locked, screen_requires=ABSENT).check_lock(given)
 
 
 def singles(*rows: tuple[str, str, int]) -> Units:
@@ -1317,8 +1439,9 @@ def test_the_limits_on_the_cases_in_each_stage() -> None:
     ],
 )
 def test_a_locked_value_that_the_rule_refuses_gives_its_code(change: Any, code: str) -> None:
+    stages = {"held_in": [1] * 30} if "screen_requires" in change else {}
     with pytest.raises(ComparisonRefusal) as refusal:
-        check_lock(lock(**change))
+        check_lock(lock(**stages | change))
     assert refusal.value.code == code
 
 
@@ -1338,7 +1461,7 @@ def test_a_locked_value_that_the_rule_refuses_gives_its_code(change: Any, code: 
             "CASE_DROP_RATE_INVALID",
         ),
         ("improvement", {"minimum_pairs": ABSENT}, "MINIMUM_PAIRS_INVALID"),
-        ("improvement", {"screen_requires": ["critical"]}, "SCREEN_CLAIM_NOT_ALLOWED"),
+        ("improvement", {"screen_requires": ["critical"]}, "REQUIRED_CLAIM_NOT_ALLOWED"),
         ("harm", {"one_means_of_the_input": ABSENT}, "OUTCOME_MEANING_REQUIRED"),
         ("harm", {"error_per_direction": "0.01"}, "ERROR_INVALID"),
         ("harm", {"harm_margin": "0.200001"}, "MARGIN_TOO_LARGE"),
@@ -1346,8 +1469,9 @@ def test_a_locked_value_that_the_rule_refuses_gives_its_code(change: Any, code: 
     ],
 )
 def test_each_question_has_its_own_limits(question: str, change: Any, code: str) -> None:
+    stages = {"held_in": [1] * 30} if "screen_requires" in change else {}
     with pytest.raises(ComparisonRefusal) as refusal:
-        check_lock(lock(question, **change))
+        check_lock(lock(question, **stages | change))
     assert refusal.value.code == code
 
 
@@ -1411,9 +1535,9 @@ def test_a_value_that_is_absent_or_has_no_effect_or_another_type_is_refused(
 def test_a_number_is_not_true_and_not_a_text(name: str) -> None:
     question = "improvement" if name == "minimum_pairs" else "non_regression"
     good, wrong, code = (
-        ((1, 1.0, 30), (0, -1, 1.5, float("nan"), float("inf")), "MINIMUM_PAIRS_INVALID")
+        ((1, 1.0, 30), (0, -1, 1.5), "MINIMUM_PAIRS_INVALID")
         if name == "minimum_pairs"
-        else ((0, 0.0), (1, 2, 0.5, float("nan")), "OUTCOME_MEANING_MISMATCH")
+        else ((0, 0.0), (1, 2, 0.5), "OUTCOME_MEANING_MISMATCH")
     )
     for value in good:
         check_lock(lock(question, **cast(Any, {name: value})))
@@ -1437,8 +1561,12 @@ def test_a_plan_has_one_stage_or_the_two_stages_in_their_order() -> None:
         for usual in (lock(grouped=True), replace(two, grouped=True)):
             with pytest.raises(ComparisonRefusal) as refusal:
                 check_lock(replace(usual, stages=stages))
-            wrong = "STAGES_REQUIRED" if all(stage in (first, last) for stage in stages) else None
-            assert refusal.value.code == (wrong or "RECORD_FORM_INVALID")
+            # A plan of eosa has no stages, so there it is a wrong call of the lock.
+            goppi = usual.screen_requires is not ABSENT
+            wrong_names = goppi and not {double, number, group} & set(stages)
+            assert refusal.value.code == (
+                "STAGES_REQUIRED" if wrong_names else "RECORD_FORM_INVALID"
+            )
 
 
 @pytest.mark.parametrize("name", ["margin", "improvement_threshold", "error_per_direction"])
@@ -1568,31 +1696,39 @@ def test_a_run_can_be_the_same_in_different_cases_and_in_the_repeats_of_one_arm(
 def test_a_plan_requires_only_claims_that_count_there(question: str, stage: Stage) -> None:
     plan_values = lock(question, held_in=[1] * 30)
     calculated = question == "improvement" and stage == "held_in"
-    for claim, allowed in (
-        ("target_improvement", calculated),
-        ("data_completeness", calculated),
-        ("non_regression", False),
-        ("confirmation_readiness", False),
-        ("critical_failures", True),
-        ("a claim of the author", True),
+    if calculated:
+        plan_values = replace(plan_values, maximum_case_drop_rate="0.1")
+        assert check_lock(plan_values, held_in=(*TARGET, *COMPLETE)) == ()
+        plan_values = replace(plan_values, maximum_case_drop_rate=ABSENT)
+        assert check_lock(plan_values, held_in=TARGET) == check_lock(plan_values) == ()
+    for claim, code in (
+        # The screen has its own code before this one, but only for its two claims.
+        ("target_improvement", "SCREEN_CLAIM_NOT_ALLOWED"),
+        ("data_completeness", "SCREEN_CLAIM_NOT_ALLOWED"),
+        ("non_regression", "REQUIRED_CLAIM_NOT_ALLOWED"),
+        ("confirmation_readiness", "REQUIRED_CLAIM_NOT_ALLOWED"),
+        ("evaluation_reliability", "REQUIRED_CLAIM_NOT_ALLOWED"),
+        ("catastrophe_absence", "REQUIRED_CLAIM_NOT_ALLOWED"),
+        ("selection_validity", "REQUIRED_CLAIM_NOT_ALLOWED"),
+        ("a claim of the author", "REQUIRED_CLAIM_NOT_ALLOWED"),
     ):
-        required = {stage: ("critical_failures", claim)}
-        if allowed:
-            assert check_lock(plan_values, **required) == ()
+        if code == "SCREEN_CLAIM_NOT_ALLOWED" and stage == "held_out":
+            code = "REQUIRED_CLAIM_NOT_ALLOWED"
+        elif code == "SCREEN_CLAIM_NOT_ALLOWED" and calculated:
             continue
         with pytest.raises(ComparisonRefusal, match=f"`{claim}` .* `{stage}`") as refusal:
-            check_lock(plan_values, **required)
-        assert refusal.value.code == "REQUIRED_CLAIM_NOT_ALLOWED"
+            check_lock(plan_values, **{stage: (claim,)})
+        assert refusal.value.code == code
 
 
 def test_a_plan_with_stages_does_not_forget_its_required_claims() -> None:
     for locked, required in (
         (lock(held_in=[1] * 30), {}),
         (lock(held_in=[1] * 30), {"held_in": ()}),
-        (lock(), {"held_in": ()}),
     ):
         with pytest.raises(ComparisonRefusal) as refusal:
-            locked.check_lock(cast(RequiredClaims, required))
+            # The form comes before each value.
+            replace(locked, one_means="good").check_lock(cast(RequiredClaims, required))
         assert refusal.value.code == "RECORD_FORM_INVALID"
 
 
@@ -1600,11 +1736,14 @@ def test_the_first_line_of_the_table_gives_the_code_at_the_lock() -> None:
     """Each plan has also the error of the next one."""
     few = [1] * 2
     alone = replace(lock(sizes=few), grouped=True)
-    claim = replace(lock(sizes=few, screen_requires=TARGET), grouped=True)
+    claim = replace(lock(sizes=few, held_in=few, screen_requires=TARGET), grouped=True)
     one_stage = replace(claim, stages=(plan(few, "held_in"),))
+    rate = lock("improvement", held_in=few, screen_requires=COMPLETE)
     for locked, code in (
+        (replace(one_stage, minimum_pairs=1), "MINIMUM_PAIRS_INVALID"),
         (one_stage, "STAGES_REQUIRED"),
         (claim, "SCREEN_CLAIM_NOT_ALLOWED"),
+        (replace(rate, grouped=True), "CASE_DROP_RATE_INVALID"),
         (alone, "GROUP_REQUIRED"),
         (lock(sizes=few), "DECLINE_NOT_REACHABLE"),
         (
@@ -1615,10 +1754,9 @@ def test_the_first_line_of_the_table_gives_the_code_at_the_lock() -> None:
         with pytest.raises(ComparisonRefusal) as refusal:
             check_lock(locked)
         assert refusal.value.code == code
-    two = lock("improvement", held_in=[1] * 30, screen_requires=COMPLETE)
     for locked, code in (
-        (replace(two, screen_requires=("critical",)), "SCREEN_CLAIM_NOT_ALLOWED"),
-        (two, "REQUIRED_CLAIM_NOT_ALLOWED"),
+        (claim, "SCREEN_CLAIM_NOT_ALLOWED"),
+        (rate, "REQUIRED_CLAIM_NOT_ALLOWED"),
     ):
         with pytest.raises(ComparisonRefusal) as refusal:
             check_lock(locked, held_out=COMPLETE)
@@ -1769,6 +1907,8 @@ def test_the_refusals_of_a_record_have_the_order_of_the_contract() -> None:
     assert code_of(no_meaning, first, closed, closed) == "OUTCOME_MEANING_REQUIRED"
     assert code_of(three, first, closed, closed) == "STAGES_REQUIRED"
     assert code_of(locked, first, closed) == "SCREEN_CLAIM_NOT_ALLOWED"
+    other_claim = replace(lock("improvement", held_in=[1] * 30), screen_requires=("critical",))
+    assert code_of(other_claim, record(SAME, True, True), CLOSED) == "SCREEN_CLAIM_NOT_ALLOWED"
     for source in ("external", "eosa"):
         assert code_of(locked, first, closed, source=source) == "RECORD_FORM_INVALID"
         outside = replace(locked, screen_requires=ABSENT)
@@ -1915,8 +2055,6 @@ def test_a_record_of_other_stages_or_an_unknown_source_is_refused() -> None:
                 lock(), records, mixed_order_kept=cast(Any, order), source=cast(Any, source)
             )
         assert refusal.value.code == "RECORD_FORM_INVALID"
-    with pytest.raises(ComparisonRefusal, match="RECORD_FORM_INVALID: the record has no outcomes"):
-        answer_question(replace(lock(), stages=()), [], mixed_order_kept=True, source="eosa")
     # Each use of a harm margin is in eosa alone.
     for source in ("external", "goppi"):
         with pytest.raises(ComparisonRefusal) as refusal:
@@ -1966,3 +2104,122 @@ def test_a_case_is_only_in_one_of_the_two_stages() -> None:
         group for _, group in groups.stages[1].cases
     }
     assert check_lock(groups) == ()
+
+
+def test_an_empty_object_of_stages_is_not_a_record_without_stages() -> None:
+    """No stage at all is `stages` without a name in it. Only goppi has stages."""
+    empty = replace(lock(), stages=())
+    for source, required, code in (
+        ("eosa", ABSENT, "STAGES_NOT_ALLOWED"),
+        ("external", ABSENT, "STAGES_NOT_ALLOWED"),
+        ("goppi", (), "STAGES_REQUIRED"),
+    ):
+        locked = replace(empty, screen_requires=required)
+        with pytest.raises(ComparisonRefusal) as refusal:
+            answer_question(locked, [], mixed_order_kept=True, source=cast(Source, source))
+        assert refusal.value.code == code
+
+
+def test_a_record_of_goppi_without_stages_has_the_types_of_its_cases_checked() -> None:
+    """The conditions about absent values do not look at these cases. The types do."""
+
+    def code_of(cases: Any, slots: Any) -> str:
+        with pytest.raises(ComparisonRefusal) as refusal:
+            locked = replace(lock(), screen_requires=(), stages=(PlannedStage(cases),))
+            given = StageRecord(slots, "evaluated")
+            answer_question(locked, [given], mixed_order_kept=True, source="goppi")
+        return refusal.value.code
+
+    cases, row = (("a", None),), SlotRecord("a", "baseline", "pass", "a run")
+    for right_cases in (cases, (), (*cases, *cases), (("a", "a group"),)):
+        assert code_of(right_cases, (row,)) == "STAGES_REQUIRED"
+    for right in (ABSENT, (), *((replace(row, run=run),) for run in (ABSENT, None, ""))):
+        assert code_of(cases, right) == "STAGES_REQUIRED"
+    for wrong_cases in (((1, None),), (("a", 1),), ((None, None),)):
+        assert code_of(wrong_cases, (row,)) == "RECORD_FORM_INVALID"
+    changes: list[Any] = [{"run": 1}, {"outcome": None}, {"case": 1}, {"arm": None}]
+    changes += [{"repeat": None}, {"repeat": True}, {"repeat": 2**60}]
+    for wrong in (None, "", *((replace(row, **change),) for change in changes)):
+        assert code_of(cases, wrong) == "RECORD_FORM_INVALID"
+
+
+LARGEST = 9007199254740991
+
+
+@pytest.mark.parametrize("sign", [1, -1])
+@pytest.mark.parametrize(
+    "number",
+    [LARGEST + 1, 10**400, 1e16, float("inf"), float("nan")],
+    ids=lambda number: f"{Decimal(number):.3e}",
+)
+def test_a_number_that_is_not_exact_everywhere_breaks_the_form(number: float, sign: int) -> None:
+    given = record(SAME)
+    for change in ({"minimum_pairs": number * sign}, {"violation_value": number * sign}):
+        with pytest.raises(ComparisonRefusal) as refusal:
+            lock("improvement", one_means="good", **cast(Any, change))
+        assert refusal.value.code == "RECORD_FORM_INVALID"
+    first, *others = slots_of(given)
+    slots = (replace(first, repeat=cast(int, number * sign)), *others)
+    with pytest.raises(ComparisonRefusal) as refusal:
+        answer_question(
+            replace(lock(), one_means="good"),
+            [replace(given, slots=slots)],
+            mixed_order_kept=True,
+            source="eosa",
+        )
+    assert refusal.value.code == "RECORD_FORM_INVALID"
+
+
+def test_the_largest_number_has_the_right_form() -> None:
+    assert lock("improvement", minimum_pairs=LARGEST).check_lock() == ()
+    first = slots_of(record(SAME))[0]
+    extra = replace(first, repeat=LARGEST, run="another run")
+    assert ask_slots(lock(), extra).result == "not_worse"
+
+
+def test_the_lock_makes_the_claims_of_the_screen() -> None:
+    plan_values = replace(lock("improvement", held_in=[1] * 30), screen_requires=ABSENT)
+    both: RequiredClaims = {"held_in": (*TARGET, *COMPLETE), "held_out": ()}
+    none: RequiredClaims = {"held_in": (), "held_out": ()}
+    with_rate = replace(plan_values, maximum_case_drop_rate="0.1")
+    assert plan_values.check_lock(none) == with_rate.check_lock(both) == ()
+
+    def code_of(locked: LockedValues, required: Any) -> str:
+        with pytest.raises(ComparisonRefusal) as refusal:
+            locked.check_lock(required)
+        return refusal.value.code
+
+    assert code_of(plan_values, both) == "CASE_DROP_RATE_INVALID"
+    assert code_of(with_rate, none) == "RECORD_FORM_INVALID"
+    assert code_of(replace(plan_values, screen_requires=()), none) == "RECORD_FORM_INVALID"
+    for wrong in ({"held_in": (1,), "held_out": ()}, {**none, "other": ()}, {"held_in": ()}, None):
+        assert code_of(plan_values, wrong) == "RECORD_FORM_INVALID"
+    first, last = plan_values.stages
+    third = PlannedStage((), cast(Stage, "third"))
+    for stages in ((), (first,), (last,), (first, last, third), lock().stages):
+        assert code_of(replace(plan_values, stages=stages), none) == "STAGES_REQUIRED"
+
+
+@pytest.mark.parametrize(
+    ("change", "code"),
+    [
+        ({}, "STAGES_REQUIRED"),
+        ({"planned_cases": 0}, "STAGES_REQUIRED"),
+        ({"outcomes": []}, "STAGES_REQUIRED"),
+        ({"outcomes": [{"baseline": "pass"}]}, "STAGES_REQUIRED"),
+        ({"groups": []}, "STAGES_REQUIRED"),
+        ({"planned_cases": None}, "RECORD_FORM_INVALID"),
+        ({"planned_cases": "30"}, "RECORD_FORM_INVALID"),
+        ({"outcomes": None}, "RECORD_FORM_INVALID"),
+        ({"outcomes": [{"baseline": 1}]}, "RECORD_FORM_INVALID"),
+        ({"outcomes": [{"new_field": 1}]}, "RECORD_FORM_INVALID"),
+        ({"groups": [{"count": "2"}]}, "RECORD_FORM_INVALID"),
+        ({"groups": [{"new_field": 2}]}, "RECORD_FORM_INVALID"),
+    ],
+)
+def test_the_short_form_of_a_record_without_stages_has_right_types(change: Any, code: str) -> None:
+    known = next(sample["input"] for sample in SAMPLES if "planned_cases" in sample["input"])
+    given = known | {"source": "goppi", "screen_requires": []} | change
+    with pytest.raises(ComparisonRefusal) as refusal:
+        answer_sample(given)
+    assert refusal.value.code == code

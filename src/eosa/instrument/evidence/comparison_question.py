@@ -27,6 +27,7 @@ from eosa.instrument.evidence.comparison_lock import (
     Stage,
     is_flag,
     is_number,
+    is_text_or_absent,
     known,
     refuse,
     require_form,
@@ -298,21 +299,26 @@ def _check_form(
     )
     require_form(is_flag(order, null=True), "`mixed_order_kept` is not true, false or null")
     require_form(len(recorded) == len(locked.stages), "a stage has no plan or no record")
-    require_form(source == "goppi" or bool(recorded), "the record has no outcomes")
+    locked.check_rate_form()
     for plan, record in zip(locked.stages, recorded, strict=True):
         # Another stage has its own code in the table, so nobody looks at its record.
         if plan.name is None or plan.name in STAGES:
-            _check_stage_form(plan.name, record, run_known=source == "goppi")
+            _check_stage_form(plan.name, record, goppi=source == "goppi")
 
 
-def _check_stage_form(name: Stage | None, record: StageRecord, *, run_known: bool) -> None:
+def _check_stage_form(name: Stage | None, record: StageRecord, *, goppi: bool) -> None:
+    # A record of goppi without stages has its own code in the table. So here only the types of
+    # its outcomes count.
+    only_types = goppi and name is None
     evaluated = record.status == "evaluated"
     require_form(
         evaluated or (name is not None and record.status in ("closed", "not_run")),
         "the state of a stage is unknown",
     )
     require_form(type(_slots(record)) is tuple, "the outcomes of a stage are not a list")
-    require_form(not evaluated or record.slots is not ABSENT, "a stage has no outcomes")
+    require_form(
+        only_types or not evaluated or record.slots is not ABSENT, "a stage has no outcomes"
+    )
     for value, needed, message in (
         (record.other_claims_passed, name is not None, "each evaluated stage of goppi"),
         (record.screen_passed, name == "held_in", "only `held_in`"),
@@ -331,9 +337,11 @@ def _check_stage_form(name: Stage | None, record: StageRecord, *, run_known: boo
             "a slot has no case, arm, outcome or repeat, or it has another type",
         )
         require_form(
-            (not run_known or is_blank(slot.outcome))
-            if slot.run is None
-            else type(slot.run) is str and slot.run != "",
+            slot.run is None or is_text_or_absent(slot.run), "the `run` of a slot is not text"
+        )
+        without_run = slot.run is None and (not goppi or is_blank(slot.outcome))
+        require_form(
+            only_types or without_run or slot.run not in (None, ABSENT, ""),
             "a slot has no name of its run",
         )
 
