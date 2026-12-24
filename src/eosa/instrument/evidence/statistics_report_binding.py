@@ -9,6 +9,7 @@ from typing import cast
 from eosa_core.canonical import content_digest
 
 from eosa.instrument.evidence.paired_decision import ExactUpper
+from eosa.instrument.evidence.paired_outcomes import PAIRED_INPUT
 from eosa.instrument.evidence.statistics_preview import with_previews
 from eosa.instrument.evidence.statistics_refusals import refusal_details
 from eosa.instrument.evidence.statistics_run_statement import ROWS, statement_rows
@@ -123,6 +124,10 @@ def primary_index(synthesis: Document, ledgers: Sequence[Artifact]) -> int:
             for view, item in zip(views, ledgers, strict=True)
         ),
         "REPORT_OUTCOME_COUNTS_MISMATCH",
+    )
+    require(
+        synthesis.get(PAIRED_INPUT) == selected.document.get(PAIRED_INPUT),
+        "REPORT_PRIMARY_LEDGER_MISMATCH",
     )
     require(
         all(

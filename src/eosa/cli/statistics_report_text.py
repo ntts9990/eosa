@@ -9,13 +9,12 @@ from typing import cast
 
 from eosa_core.canonical import content_digest
 
+from eosa.cli.statistics_comparison_text import comparison_statements
 from eosa.cli.statistics_run_statement_text import choice_statements, render_statements
 from eosa.cli.statistics_summary import (
     BOOTSTRAP_LIMIT,
-    CHOICES_REASON_TEXT,
     FINDING_TEXT,
     LIMIT_HEAD,
-    REASON_TEXT,
     RESULT_CELLS,
     blank_statements,
     conclusion_statement,
@@ -27,12 +26,14 @@ from eosa.cli.statistics_summary import (
     outcome_statements,
     pair_cells,
     rate_upper_limits,
+    reason_wording,
     reason_words,
     split_arm_text,
     stratum_scope,
     unavailable_reasons,
     violation_definition,
 )
+from eosa.instrument.evidence.paired_outcomes import PAIRED_INPUT
 from eosa.instrument.evidence.statistics_cost import ARMS, ENDPOINTS, amount_text
 from eosa.instrument.evidence.statistics_cost import RULE as COST_RULE
 from eosa.instrument.evidence.statistics_report_binding import (
@@ -145,13 +146,14 @@ def _finding(goal: Document, policy: Document, *, choices: bool) -> str:
     table = _cost_wording(policy) if criterion == "cost_time" else GOAL_WORDING.get(name)
     counts = limit_statement(goal, choices=choices)
     statement = counts or FINDING_TEXT[code].capitalize() + "."
-    if table is not None and code in DECIDED:
+    stated = "comparison" in goal
+    if table is not None and code in DECIDED and not stated:
         statement = table[DECIDED.index(code) // 2]
         if code in LIMIT_HEAD:
             statement = f"{LIMIT_HEAD[code]} {statement}"
     if (margin := margin_statement(goal, policy.get("harm_margin"))) is not None:
         statement = f"{statement} {margin}"
-    reasons = _tokens(goal["codes"], CHOICES_REASON_TEXT if choices else REASON_TEXT)
+    reasons = _tokens(goal["codes"], reason_wording(choices=choices, outcomes=stated))
     return f"{name}: {statement} ({code})" + (f" {reasons}." if reasons else "")
 
 
@@ -182,7 +184,7 @@ def _analysis(
             f"Paired harm baseline: {_rate(-cast(float, margin))}. "
             "Interval and baseline use candidate minus baseline."
         ]
-        if margin is not None
+        if margin is not None and PAIRED_INPUT not in synthesis
         else []
     )
     out.extend(_decisions(synthesis, margin))
@@ -655,6 +657,7 @@ def _section_lines(  # noqa: PLR0913 - independent admitted projection inputs
         ],
         [
             f"Recorded conclusion: {conclusion_statement(result)}",
+            *comparison_statements(result, numbered=True),
             *blank_statements(result, numbered=True),
             *outcome_statements(result, numbered=True),
             # The line of a choice has its number, as in section 4.

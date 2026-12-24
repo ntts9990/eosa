@@ -33,6 +33,7 @@ from eosa.instrument.evidence.statistics_synthesis import (
     COST_SYNTHESIS_SCHEMA,
     OUTCOME_COST_SYNTHESIS_SCHEMA,
     OUTCOME_SYNTHESIS_SCHEMA,
+    STATED_SYNTHESIS_SCHEMA,
     SYNTHESIS_SCHEMA,
     SYNTHESIS_SCHEMA_V2,
     StatisticsLedgerError,
@@ -44,6 +45,8 @@ SYNTHESIS_SCHEMAS = (
     SYNTHESIS_SCHEMA, SYNTHESIS_SCHEMA_V2, COST_SYNTHESIS_SCHEMA,
     OUTCOME_SYNTHESIS_SCHEMA, OUTCOME_COST_SYNTHESIS_SCHEMA, BLANKS_SYNTHESIS_SCHEMA,
 )
+# `capabilities` lists the last one in its own profile.
+READ_SCHEMAS = (*SYNTHESIS_SCHEMAS, STATED_SYNTHESIS_SCHEMA)
 SELECTION_SCHEMAS = (RESULT_SCHEMA, RESULT_SCHEMA_V2, COST_SELECTION_SCHEMA)
 SYNTHESIS_MAX_BYTES = 1_048_576
 _DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
@@ -78,7 +81,7 @@ def _read_profile(path: Path, location: str, schemas: tuple[str, ...]) -> Artifa
     schema = document.get("schema")
     if schema not in schemas:
         raise common_input_error("UNSUPPORTED_REPORT_INPUT_SCHEMA", location)
-    if schema in SYNTHESIS_SCHEMAS and "evidence_state" not in document:
+    if schema in READ_SCHEMAS and "evidence_state" not in document:
         # The file has the findings of earlier rules. A field that a reader adds would hide this.
         raise common_input_error("SYNTHESIS_MUST_BE_MADE_AGAIN_FROM_LEDGER", location)
     validate(
@@ -112,7 +115,7 @@ def _produce(args: argparse.Namespace) -> str:
         raise usage_error()
     if pin is not None and _DIGEST.fullmatch(pin) is None:
         raise usage_error()
-    synthesis = _read_profile(cast(Path, args.synthesis), "/synthesis", SYNTHESIS_SCHEMAS)
+    synthesis = _read_profile(cast(Path, args.synthesis), "/synthesis", READ_SCHEMAS)
     if pin is not None and pin != synthesis.identity:
         raise common_input_error(
             "REPORT_SYNTHESIS_FILE_MISMATCH", "/synthesis", code="INPUT_BINDING_MISMATCH"

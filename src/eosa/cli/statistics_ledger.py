@@ -18,6 +18,7 @@ from eosa.cli.evidence import (
 )
 from eosa.cli.local_json import validate
 from eosa.cli.project_checklist import read_checklist
+from eosa.cli.statistics_comparison_text import comparison_statements, external_statement
 from eosa.cli.statistics_input import (
     common_input_error,
     decoded_object,
@@ -447,11 +448,14 @@ def _human(report: dict[str, object]) -> str:
     """Put the conclusion, the counted outcomes, and the operator statement before the JSON."""
     if "conclusion" in report:
         stated = [
-            f"Synthesis: {conclusion_statement(report)}", *blank_statements(report),
+            f"Synthesis: {conclusion_statement(report)}", *comparison_statements(report),
+            *blank_statements(report),
             *outcome_statements(report), *synthesis_statements(report),
         ]
     elif "entries" in report:
-        stated = [*outcome_statements(report), *ledger_statement(report)]
+        stated = [
+            *external_statement(report), *outcome_statements(report), *ledger_statement(report),
+        ]
     else:
         stated = []
     head, body = plain_report(report).split("\n", 1)

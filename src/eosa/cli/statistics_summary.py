@@ -7,6 +7,11 @@ from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from typing import Final, cast
 
+from eosa.cli.statistics_comparison_text import (
+    comparison_statements,
+    external_statement,
+    points,
+)
 from eosa.cli.statistics_run_statement_text import ledger_statement, synthesis_statements
 from eosa.instrument.evidence.case_repeat_reliability import (
     RESULT_SCHEMA as CASE_REPEAT_SCHEMA,
@@ -17,7 +22,7 @@ from eosa.instrument.evidence.common_paired import (
     POLICY_SCHEMA,
     monte_carlo_resolution,
 )
-from eosa.instrument.evidence.paired_outcomes import GROUPED_REPORT
+from eosa.instrument.evidence.paired_outcomes import GROUPED_REPORT, PAIRED_INPUT
 from eosa.instrument.evidence.statistics_blanks import (
     ARMS,
     COUNT_AS_FAILURES,
@@ -196,6 +201,20 @@ def configure_output(parser: argparse.ArgumentParser) -> None:
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--json", action="store_true", help="Emit the full JSON result.")
     output.add_argument("--human", action="store_true", help="Use the default human format.")
+
+
+# The interval of a comparison result decides nothing in a synthesis of version 7.
+_OUTCOME_REASON_TEXT: Final = {
+    "HARM_PAIRED_DIFFERENCE_BELOW_MARGIN": (
+        "The candidate is worse by more than the registered margin."
+    ),
+}
+
+
+def reason_wording(*, choices: bool, outcomes: bool) -> dict[str, str]:
+    """Give the words of each code. `outcomes` is true if the recorded outcomes decided."""
+    words = CHOICES_REASON_TEXT if choices else REASON_TEXT
+    return words | _OUTCOME_REASON_TEXT if outcomes else words
 
 
 def _object(value: object) -> dict[str, object]:
@@ -630,7 +649,7 @@ def render_paired(report: dict[str, object]) -> str:
         interval = result["interval"]
         test = result["test"]
         lines = [
-            f"Grouped paired comparison: {result['state']}.",
+            f"Grouped paired comparison: {result['state']}.", *external_statement(report),
             f"Complete pairs: {counts['complete_cases']}/{counts['planned_cases']}. "
             f"Clusters: {counts['clusters']}. Effect: {_percent(result['effect'])}.",
         ]
@@ -660,6 +679,7 @@ def render_paired(report: dict[str, object]) -> str:
     external = report["schema"] == EXTERNAL_REPORT_SCHEMA
     lines = [
         f"Paired comparison: {result['state']}" + (f". {EXTERNAL_LIMIT}" if external else ""),
+        *external_statement(report),
         f"Complete pairs: {counts['complete_cases']}/{counts['planned_cases']}. "
         + pair_cells(transitions, RESULT_CELLS, measured=result["state"] == "measured"),
         *filter(None, [unavailable_reasons(result["unavailable_by_reason"])]),
@@ -818,9 +838,8 @@ def margin_statement(goal: Mapping[str, object], margin: object) -> str | None:
     """Show the registered margin, because a large one permits a large loss without a harm."""
     if goal["criterion"] != "harm_margin":
         return None
-    shown = f"{cast(float, margin) * 100:.10g}"
     return (
-        f"Registered margin: {shown} percentage points. "
+        f"Registered margin: {points(margin)} percentage points. "
         "A loss up to this margin is not called harm."
     )
 
@@ -990,6 +1009,7 @@ def _rare_values(values: dict[str, object]) -> str:
 def _render_synthesis(report: dict[str, object]) -> str:
     lines = [
         f"Synthesis: {conclusion_statement(report)}",
+        *(f"  {line}" for line in comparison_statements(report)),
         *(f"  {line}" for line in blank_statements(report)),
         *(f"  {line}" for line in outcome_statements(report)),
         *synthesis_statements(report),
@@ -1024,7 +1044,9 @@ def _render_synthesis(report: dict[str, object]) -> str:
         elif method["values"] is not None:
             lines.append(f"  {_method_values(method)}")
     lines.append("Reasons for the conclusion:")
-    wording = REASON_TEXT if report["multiverse"] is None else CHOICES_REASON_TEXT
+    wording = reason_wording(
+        choices=report["multiverse"] is not None, outcomes=PAIRED_INPUT in report
+    )
     lines.extend(f"{code}: {wording[code]}" for code in cast(list[str], report["reasons"]))
     return "\n".join([*lines, ADVISORY])
 
@@ -1041,6 +1063,7 @@ def render_ledger(report: dict[str, object]) -> str:
     ):
         lines = [
             "Statistics ledger (recorded results are source claims)",
+            *(f"  {line}" for line in external_statement(report)),
             *(f"  {line}" for line in outcome_statements(report)), *ledger_statement(report),
         ]
         for entry in _rows(report["entries"]):
