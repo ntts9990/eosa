@@ -13,8 +13,11 @@ from dataclasses import dataclass
 from typing import Final, Literal, Protocol
 
 DECISION_LEVEL: Final = 0.95
-# The two-sided level leaves this error for each direction of a finding.
+# The two-sided level leaves this error for each direction of a finding. The harm search
+# of eosa uses it.
 DECISION_ERROR: Final = 0.025
+# The largest permitted error. A statement that is checked in one direction can use it.
+LARGEST_ERROR: Final = 0.05
 # Below this error, `1 - error` has too few digits left for the exact limits.
 SMALLEST_ERROR: Final = 1e-6
 CASE_METHOD: Final = "clopper_pearson_paired_union.v1"
@@ -212,7 +215,7 @@ def decide_paired_difference(
     (Hoeffding 1956), and that is half of `error_per_direction`.
     The planned unit sizes choose the method. The outcomes do not. Every limit is rounded
     outward, and a tie with the threshold gives no finding.
-    The error rate must come from a fixed rule. A rate above DECISION_ERROR or below
+    The error rate must come from a fixed rule. A rate above LARGEST_ERROR or below
     SMALLEST_ERROR is refused. A family of comparisons passes a smaller share. An
     unavailable outcome takes its worst case for each end.
 
@@ -224,7 +227,7 @@ def decide_paired_difference(
         raise PairedDecisionError("INVALID_DECISION_THRESHOLD" if units else "NO_PLANNED_UNITS")
     if (
         type(error_per_direction) is not float
-        or not SMALLEST_ERROR <= error_per_direction <= DECISION_ERROR
+        or not SMALLEST_ERROR <= error_per_direction <= LARGEST_ERROR
     ):
         raise PairedDecisionError("INVALID_DECISION_ERROR")
     count, cases = len(units), sum(unit.cases for unit in units)
