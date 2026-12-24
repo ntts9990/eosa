@@ -1314,8 +1314,9 @@ that the supplied declarations match. Both `actual_conditions_verified` and
 `review-claim` reads one operator-declared record of a comparison and flags weak
 points: one run, extra differences, task selection on earlier results, missing
 cost, a simpler method that was not compared, and a "not worse" claim without a
-permitted decline that was fixed before the runs, or without a check against that
-decline. It does not verify the record.
+permitted decline that was fixed before the runs, without a check against that
+decline, or without a check that found no confirmed worse result inside it. It does
+not verify the record.
 No flag does not mean that the claim is true.
 `eosa capabilities --schema-version v2 --json` lists the command.
 `declared_not_checked` in the report repeats the closed claim values, for example the
@@ -1335,7 +1336,17 @@ source does not say if a simpler method was compared, or when the permitted decl
 was fixed, write `not_reported`. For a "not worse" claim that rests on a p-value
 above a limit, write `"not_worse_basis": "no_significant_difference"`. If the claim
 rests on a bound and the source gives no confidence level, write
-`"bound_error_percent": "not_reported"`. Do not fill in a value that the source does not give.
+`"bound_error_percent": "not_reported"`. The basis for a bound also says if the
+comparison confirmed a worse result. If the source confirms one inside the permitted
+decline, write `"not_worse_basis": "bound_within_decline_worse_confirmed"`. If the
+permitted decline is above zero or not known, write
+`"bound_within_decline_worse_not_reported"` in two cases: the source does not say, or
+its rule for a worse result can confirm only a decline larger than the permitted
+decline. Write
+`"bound_within_decline_worse_not_confirmed"` only in two cases: the source says that it
+checked for a worse result inside the permitted decline and did not confirm one, or the
+permitted decline is zero. With a permitted decline of zero, a bound inside it already
+excludes a worse result. Do not fill in a value that the source does not give.
 
 <a id="source-checkout-pilot-paired-binary-evidence"></a>
 
