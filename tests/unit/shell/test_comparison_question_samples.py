@@ -393,7 +393,12 @@ def test_the_contract_and_the_samples_name_the_same_codes(reference: ModuleType)
         return {name for row in rows for name in re.findall(r"^\|? ?`(\w+)`", row[place])}
 
     refusals = part("### Refused before the calculation", "### Kind of test")
-    assert column(refusals, 0) == {row["code"] for row in DOCUMENT["refused"]}
+    claims = {row["code"] for row in DOCUMENT["required_claims"]} - {None}
+    assert column(refusals, 0) == {row["code"] for row in DOCUMENT["refused"]} | claims
+    order = re.findall(r"^\| `([A-Z_]+)`", refusals, re.MULTILINE)
+    assert [code for code in order if code in reference.PROBLEM_ORDER] == list(
+        reference.PROBLEM_ORDER
+    )
     for question, section in (
         ("improvement", part("### Question `improvement`", "## Harm margin")),
         ("non_regression", part("### Question `non_regression`", "### Question `improvement`")),
@@ -418,6 +423,31 @@ def test_the_contract_and_the_samples_name_the_same_codes(reference: ModuleType)
     assert column(harm, 2) == codes
     assert {row["expected"]["reason"] for row in HARMS} == set(reference.HARM)
     assert all(f"`{name}`" in text for name in reference.READINGS)
+
+
+def test_the_table_of_the_claims_and_the_samples_agree() -> None:
+    """Each cell of the table permits a claim for a stage, or it does not."""
+    text = CONTRACT.read_text().split("### Claims that a plan requires\n")[1].split("\n### ")[0]
+    rows = [line.split(" | ") for line in text.splitlines() if line.startswith("| ")][1:]
+    cells = {row[0].removeprefix("| ").strip("`"): row[1] for row in rows}
+    for row in DOCUMENT["required_claims"]:
+        given = row["input"]
+        required = [(stage, name) for stage in ("held_in", "held_out") for name in given[stage]]
+        permitted = all(
+            f"`{stage}`" in cell and (f"`{given['question']}`" in cell or "two questions" in cell)
+            for stage, name in required
+            for cell in [cells.get(name, cells["Each other claim"])]
+        )
+        assert permitted is (row["code"] is None), row["name"]
+
+
+def test_a_record_problem_does_not_contradict_its_input() -> None:
+    for row in DOCUMENT["refused"]:
+        given = row["input"]
+        problem = given.get("record_problem", "")
+        assert "with_groups" not in problem or given["grouped"] is True
+        assert "two_stages" not in problem or set(given["stages"]) == {"held_in", "held_out"}
+        assert "run" not in problem or given["source"] != "goppi"
 
 
 def test_each_outcome_of_the_table_has_a_sample_for_each_question_and_arm(
