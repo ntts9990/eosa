@@ -20,7 +20,6 @@ from _comparison_inputs import (
 )
 from _repo_paths import repo_root
 
-from eosa.cli import statistics_input
 from eosa.instrument.evidence.common_paired import INPUT_SCHEMA, MAX_CASES
 from eosa.instrument.evidence.paired_input import INPUT_SCHEMA_V2, REASONS_V2, VALUE_NAMES
 from eosa.instrument.evidence.paired_outcomes import (
@@ -43,11 +42,6 @@ MIXED = [
     ("pass", "pass"), ("pass", "fail"), ("fail", "pass"), ("fail", "fail"), ("pass", "pass"),
     ("agent_build", "unplanned_image"), ("agent_timeout", "infra"), ("pass", "agent_timeout"),
 ]
-
-
-@pytest.fixture(autouse=True)
-def both_versions(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(statistics_input, "READS_VERSION_2", True)
 
 
 def _policy(folder: Path, source: Path, *more: object) -> Path:
