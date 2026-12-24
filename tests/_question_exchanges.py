@@ -80,6 +80,13 @@ def encode(value: object) -> bytes:
     return goppi_canonical_bytes(value, large_integers=True) + b"\n"
 
 
+def keys_of(value: Any) -> list[Any]:
+    """The keys of an object, or the places of a list. Another value has none."""
+    if type(value) is dict:
+        return list(cast(dict[Any, Any], value))
+    return list(range(len(cast(list[Any], value)))) if type(value) is list else []
+
+
 def _encode_large(value: object) -> bytes:
     """Give the same bytes as `encode`, and faster, for a document with only text and integers."""
     text = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
@@ -90,7 +97,7 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _outcome(name: str) -> dict[str, Any]:
+def outcome(name: str) -> dict[str, Any]:
     if name in ("pass", "fail"):
         value = name == "pass"
         return {
@@ -149,7 +156,7 @@ def _rows(source: dict[str, Any], stages: list[dict[str, Any]], given: dict[str,
                         "repeat_index": repeat,
                         "repeat_proof": "v1_primary_only" if repeats == 1 else "v2_attested_repeat",
                         "repeat_run_id": repeat_run(stage, repeat, repeats),
-                        "result": _outcome(pair[side] if repeat == 0 else "pass"),
+                        "result": outcome(pair[side] if repeat == 0 else "pass"),
                         "schema": "goppi.paired_run_exchange.row.v3",
                         "split": SPLITS[name],
                         "split_policy_digest": source["split_policy_digest"],
@@ -488,6 +495,15 @@ def write(members: Members, root: Path) -> Path:
         path.parent.mkdir(mode=0o700, exist_ok=True)
         path.write_bytes(data)
         path.chmod(0o600)
+    return root
+
+
+def write_again(members: Members, root: Path) -> Path:
+    """Write the same set of files over an earlier exchange."""
+    if not root.exists():
+        return write(members, root)
+    for name, data in members.items():
+        (root / name).write_bytes(data)
     return root
 
 

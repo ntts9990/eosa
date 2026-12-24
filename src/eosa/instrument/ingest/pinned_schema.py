@@ -121,15 +121,20 @@ def _list(schema: Schema, keywords: frozenset[str]) -> Check:
     if other is None and high > len(first):
         raise SchemaNotSupported("a list with items of an unknown form")
     unique = schema.get("uniqueItems") is True
+    if unique and schema["items"].get("type") != "string":
+        raise SchemaNotSupported("uniqueItems")
 
     def check(value: object) -> bool:
         if type(value) is not list:
             return False
         items = cast(list[object], value)
-        if not low <= len(items) <= high or (unique and len(set(items)) != len(items)):
+        if not low <= len(items) <= high:
             return False
         named = all(test(item) for test, item in zip(first, items, strict=False))
-        return named and (other is None or all(other(item) for item in items[len(first) :]))
+        if not named or not (other is None or all(other(item) for item in items[len(first) :])):
+            return False
+        # Only after the check of each item is it sure that the items are texts.
+        return not unique or len(set(items)) == len(items)
 
     return check
 

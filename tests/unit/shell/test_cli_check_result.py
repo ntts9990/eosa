@@ -576,6 +576,24 @@ def test_too_many_rows_or_planned_cases_are_too_large(
     assert _run(capsys, exchanges.write(members, tmp_path / "rows")) == (2, "RECORD_TOO_LARGE")
 
 
+def test_a_mark_that_eosa_only_reads_can_hide_a_change(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    """A limit that the document names: only the hash of the manifest finds this change."""
+
+    def change(documents: Documents) -> None:
+        documents[EXECUTION]["comparison"]["stages"]["held_out"]["other_claims_passed"] = True
+        documents[RESULT]["other_claims_passed"]["held_out"] = True
+
+    name = "stages-not-worse-critical-failure-in-held-out"
+    sealed = exchanges.seal(_documents(name), SCHEMA_BYTES)
+    _, answer = _changed(capsys, tmp_path, change, name)
+    assert answer["conclusion"] == "human_review_required"
+    pin = ("--expected-manifest-sha256", exchanges.sha256(sealed[MANIFEST]))
+    _, answer = _run(capsys, tmp_path / "exchange", *pin)
+    assert (answer["conclusion"], answer["reasons"]) == ("rejected", ["record_pin_mismatch"])
+
+
 def test_the_text_for_a_person_says_what_eosa_did_not_calculate(
     capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
