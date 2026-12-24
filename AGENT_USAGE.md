@@ -13,14 +13,14 @@ also wants to run a comparison, or has a goppi paired export, install `goppi`. I
 `@ntts9990/goppi` on npm: `npm install -g @ntts9990/goppi@latest`. Without `@latest`, npm can install an
 older goppi without a message. Do not guess other package names.
 
+The first command below downloads numpy and scipy, up to about 50 MB. On a slow connection, this can take several
+minutes. Do not stop it. Set the time limit of your tool to 10 minutes before you run it.
+
 ```sh
 uv tool install eosa@latest
 export PATH="$(uv tool dir --bin):$PATH"
 eosa --version
 ```
-
-The installation downloads numpy and scipy, up to about 50 MB. On a slow connection, this can take several
-minutes. Do not stop it. Set the time limit of your tool to 10 minutes.
 
 Keep `@latest`. Without it, uv does not replace an older `eosa` that is already installed. A terminal
 that is already open does not always find `eosa`. The second line corrects this for the current terminal.
@@ -81,7 +81,9 @@ the commands with the paths of the user. Put quotes around a path that has a spa
   of them, and not because of wrong answers. Tell the user. Find the cause before you use the result as evidence for
   or against the change. In the new version, the cause can be the change itself. In both versions, it can be a limit
   or a slow provider. `reason` alone does not show which of these it is. If you cannot find the cause, say so, and do
-  not use these failures as evidence for or against the change.
+  not use these failures as evidence for or against the change. If the new version has an `endpoint_failure` in a case
+  that the old version passed, tell the user this first, together with the other cases that went from pass to fail.
+  Say that goppi counts it as a failure, and that the change can be the cause.
 - `reason` says what happened for a `missing` result or an `endpoint_failure`, for example `agent_timeout`, or `infra`
   for a problem of the environment. The counts in `populations` include all these pairs. Tell the user how many
   results of each version passed, failed, have an `endpoint_failure` and are `missing`.
@@ -125,7 +127,7 @@ mean that the evaluation passed. Exit code 2 means that there is no report. Read
 | `counts` (DeepEval, Langfuse) | DeepEval: `metrics.error` and `metrics.unscored` are results without a score. They are not zeros. Langfuse: `observations_without_local_scores` counts the observations that have no score of their own. This does not always mean that a score is missing. An observation can be one step, and the score can be on the trace. If `metrics.scored` (DeepEval) or `scores` (Langfuse) is 0, `eosa` found no score in the file. |
 | `outcome.status` of `baseline` and `candidate` in `comparisons` (goppi paired export) | `missing` means that this version has no result in the pair, and that the comparison is not complete. `populations` and `next_verification_tasks` do not show this. |
 | `availability_counts` (common result), or `availability` of each entry in `items` (goppi baseline) | Shows if the items have a value. `unit` says what an item is, for example `case` or `metric_occurrence`. Do not use `observed_count` for this. It also counts the items without a value. If `planned_count` is larger than `observed_count`, some planned items are not in the file. |
-| `value` of each entry in `items` (goppi baseline) | `false` is a failure. It can also mean that the agent did not finish, for example because of its budget. `outcome.reason` in `rows.jsonl` of the export gives the cause. |
+| `value` of each entry in `items` (goppi baseline) | `false` is a failure. It can also mean that the agent did not finish, for example because of its budget. `outcome.reason` in `rows.jsonl` of the export says what happened. |
 | `next_actions`, or `next_verification_tasks` for a goppi paired export | What to check next. An empty list does not mean that the file is complete. |
 | `item_next_action_counts` (common result), or `next_action` of each entry in `items` (goppi baseline) | What to check next for the cases. The other `next_action`, for the complete file, can be `none` although cases have no value. |
 | `limitations`, `interpretation_limits` | What the file does not show. Give these limits to the user. The output for a goppi baseline does not have this list. Its section gives the limits. |
