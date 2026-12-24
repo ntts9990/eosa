@@ -201,7 +201,10 @@ class Evidence:
     def table(self, threshold: str) -> list[int]:
         key = (self.cases, threshold, self.error)
         if key not in self.tables:
-            found = case_rule.smallest_improved(self.cases, Decimal(threshold), Decimal(self.error))
+            with localcontext() as context:
+                context.prec = case_rule.DIGITS
+                limit, error = Decimal(threshold), Decimal(self.error)
+                found = case_rule.smallest_improved(self.cases, limit, error)
             self.tables[key] = case_rule.required_improved(found)
         return self.tables[key]
 
@@ -482,6 +485,8 @@ def refusal(  # noqa: C901, PLR0911, PLR0912 - one branch for each line of the c
         held_out = test.seen.get(test.main)
         if held_out and not _reachable(held_out, test.decline):
             return "DECLINE_NOT_REACHABLE"
+    if "stages" in given and given["source"] != "goppi":
+        return "STAGES_NOT_ALLOWED"
     if any(
         stage["status"] != "evaluated" and ("outcomes" in stage or "groups" in stage)
         for stage in given.get("stages", {}).values()
@@ -489,13 +494,18 @@ def refusal(  # noqa: C901, PLR0911, PLR0912 - one branch for each line of the c
         return "OUTCOMES_WITHOUT_EVALUATION"
     if marked(given, tables) != given:
         return "SCREEN_DOES_NOT_AGREE"
+    evaluated = [s for s in given.get("stages", {}).values() if s["status"] == "evaluated"]
+    if len({"groups" in stage for stage in evaluated}) > 1:
+        problem = "case_without_group_in_a_plan_with_groups"
+    else:
+        problem = given.get("record_problem")
     return {
         None: None,
         "case_that_is_not_planned": "CASE_NOT_PLANNED",
         "two_records_for_one_slot": "SLOT_RECORDED_TWICE",
         "case_without_group_in_a_plan_with_groups": "GROUP_REQUIRED",
         "one_run_for_two_arms": "ONE_RUN_FOR_TWO_ARMS",
-    }[given.get("record_problem")]
+    }[problem]
 
 
 HARM = {
@@ -1192,6 +1202,15 @@ def _not_evaluated(given: dict[str, Any], stage: str, status: str) -> dict[str, 
     return record
 
 
+def _groups_in(given: dict[str, Any], stage: str) -> dict[str, Any]:
+    """Give a record in which only one stage has groups."""
+    record = staged(given, "30 pass>pass*30", "30 pass>pass*30")
+    groups = _group_rows(((15, 2, "pass>pass*2"),))
+    rest = _without_cases(record["stages"][stage])
+    record["stages"][stage] = rest | {"groups": groups}
+    return record
+
+
 def _refused(tables: Tables) -> list[dict[str, Any]]:
     equal = "pass>pass*30"
     equal_30, bad_loss = f"30 {equal}", "pass>pass*22 pass>infra*8"
@@ -1253,6 +1272,10 @@ def _refused(tables: Tables) -> list[dict[str, Any]]:
             staged(up | complete | {"maximum_case_drop_rate": "1"}, equal_30, equal_30),
             (),
         ),
+        ("two-stages-external", staged(one | {"source": "external"}, equal_30, equal_30), ()),
+        ("two-stages-eosa", staged(up | {"source": "eosa"}, equal_30, equal_30), ()),
+        ("groups-only-in-held-in", marked(_groups_in(one, "held_in"), tables), ()),
+        ("groups-only-in-held-out", marked(_groups_in(up, "held_out"), tables), ()),
         ("outcomes-of-a-stage-not-run", _not_evaluated(up, "held_out", "not_run"), ()),
         ("outcomes-of-a-closed-stage", _not_evaluated(up, "held_out", "closed"), ()),
         ("outcomes-of-a-closed-held-in", _not_evaluated(one, "held_in", "closed"), ()),
@@ -1312,6 +1335,7 @@ def _planning(tables: Tables) -> list[dict[str, Any]]:
                 "name": name,
                 "units": units,
                 "margin": given["margin"],
+                "improvement_threshold": given["improvement_threshold"],
                 "notices": [] if reached else ["not_worse_not_reachable"],
             }
         )

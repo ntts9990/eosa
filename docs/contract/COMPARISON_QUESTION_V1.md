@@ -77,11 +77,12 @@ Check the conditions in the order of this table. Report the first code that appl
 | `SCREEN_CLAIM_NOT_ALLOWED` | The question is `non_regression`, and `held_in` requires `target_improvement` or `data_completeness`. | Lock, record |
 | `CASE_DROP_RATE_INVALID` | `held_in` requires `data_completeness`, and `maximum_case_drop_rate` is absent, or it is 1 or more. | Lock, record |
 | `DECLINE_NOT_REACHABLE` | The question is `non_regression`, and no result of the planned units of `held_out` can be a confirmed decline at `d`. | Lock, record |
+| `STAGES_NOT_ALLOWED` | The record has two stages, and its `source` is not `goppi`. | Record |
 | `OUTCOMES_WITHOUT_EVALUATION` | A stage that is `not_run` or `closed` has outcomes in the record. | Record |
 | `SCREEN_DOES_NOT_AGREE` | The recorded mark of the screen is absent or is not the calculated one. | Record. In eosa the check is `failed`. |
 | `CASE_NOT_PLANNED` | The record has a case that the plan does not have. | Record |
 | `SLOT_RECORDED_TWICE` | The record has two outcomes for the same slot and the same repeat. | Record |
-| `GROUP_REQUIRED` | The plan has groups, and a case has no group. | Lock, record |
+| `GROUP_REQUIRED` | The plan has groups in any stage, and a case of any stage has no group. | Lock, record |
 | `ONE_RUN_FOR_TWO_ARMS` | The two slots of a case name the same run, attempt, or receipt. | Record |
 
 "Lock" is the lock of a plan of the new version, and the declaration of an external test. "Record" is each record of the new version, before its calculation. "Policy" is each time that eosa reads a policy of the new version.
@@ -177,7 +178,7 @@ The result has the name of the stage that decided it. The counts of a result are
 
 ### Stages
 
-A plan of goppi has the stages `held_in` and `held_out`. An external test, and an input that eosa reads alone, has one stage.
+A plan of goppi has the stages `held_in` and `held_out`. An external test, and an input that eosa reads alone, has one stage. Two stages there are a refusal.
 
 | Question | Main stage | Work of the other stage |
 | --- | --- | --- |
@@ -345,7 +346,7 @@ For the notices with `blocked`, `clear(X)` is true if the reading `X` alone give
 | `blocked_by_stopped_baseline_and_blanks` | The `non_regression` result is `inconclusive`, `clear(recorded_without_blanks)`, and the two notices before do not apply | The answer is possible only without the stops of the old version and without the missing outcomes. |
 | `weak_baseline` | The result is `not_worse`, and it is still `not_worse` if each candidate outcome of the main stage is `fail` | The old version passes so few cases that this result is possible also if the new version passes no case. |
 | `harm_not_reachable` | A policy has `harm_margin`, and no result of the planned units can be `worse` | There are too few cases for a harm finding with this margin. |
-| `failure_without_reason` | The test is external, or eosa reads its own input, and a slot in the stage of the result has the outcome `fail` | A failure without a reason can be a time limit. The programs cannot see this. If the test has two stages, the text names the stage. |
+| `failure_without_reason` | The test is external, or eosa reads its own input, and a slot has the outcome `fail` | A failure without a reason can be a time limit. The programs cannot see this. |
 | `order_not_kept` | The test did not keep the registered mixed order, or this is not known | The two versions did not run in the registered mixed order, or this is not known. |
 
 - The three `blocked_` notices say what to remove. If it is enough to remove the stops, the first one is shown. If it is enough to remove the blanks, the second one is shown. If each of them is enough, both are shown. The third one is only for the case that the stops and the blanks must both be removed.
@@ -472,7 +473,7 @@ A release of goppi or eosa has all of these parts or none of them:
 
 - `samples`: results for a question. `input` has the locked values and the outcomes. `expected` has the result, the reason, the stage, the notices, the rule, the number of units, the counts of each reading, and the number of stopped or failed slots and of blanks for each arm and reason.
 - `harm_samples`: results of `harm_margin` in eosa alone, with the finding, the code, and the conclusion.
-- `planning`: planned units with the notice at the lock.
+- `planning`: planned units, margin and improvement threshold, with the notice at the lock.
 - `refused`: inputs that are refused before the calculation, with the code. `record_problem` and `control_arm` describe the record or the plan. They are not field names of a contract.
 - `versions`: documents of other versions, with the code, or `null` if the document is read. `stated_for_the_gate` says if the lock or the command names the gate.
 - `conclusions`: the conclusion table, one entry for each combination.
