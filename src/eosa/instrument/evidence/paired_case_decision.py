@@ -34,8 +34,8 @@ OUTWARD: Final = 1e-9
 # The upper limit is at most this much above the largest value that the search found.
 GAP: Final = 5e-11
 LIMIT_STEP: Final = Decimal("0.001")
-# A slot with one of these reasons counts as a failure of its arm, although no grader
-# judged an answer. Each other outcome that is not `pass` or `fail` is a missing outcome.
+# A slot with one of these reasons counts as a failure of its arm, also if its answer
+# is right. Each other outcome that is not `pass` or `fail` is a missing outcome.
 FAILED_SLOT_REASONS: Final = ("agent_timeout", "agent_budget", "agent_answer", "agent_build")
 _COUNTED: Final = frozenset({"pass", "fail", *FAILED_SLOT_REASONS})
 _DECIMAL: Final = re.compile(r"-?(0|[1-9][0-9]*)(\.[0-9]{1,6})?")
@@ -579,6 +579,9 @@ def count_paired_cases(
     counts as a failure. Each other reason is a missing outcome: it counts as a failure for
     the candidate and as a pass for the baseline. A planned case with no pair has two
     missing outcomes.
+
+    This is for a test in which `pass` means that the task was done. The function cannot
+    see the kind of the test.
 
     `exchange_arms` asks the opposite question. The counts then have no failed baseline
     slot, because that question has no second calculation.

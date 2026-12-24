@@ -407,8 +407,8 @@ def decide(given: dict[str, Any], limit: bool) -> dict[str, Any]:
     }
 
 
-# A slot with one of these reasons counts as a failure of its arm, although no grader
-# judged an answer. Each other outcome that is not `pass` or `fail` is a missing outcome.
+# A slot with one of these reasons counts as a failure of its arm, also if its answer
+# is right. Each other outcome that is not `pass` or `fail` is a missing outcome.
 FAILED_SLOT_REASONS = ("agent_timeout", "agent_budget", "agent_answer", "agent_build")
 
 
@@ -778,6 +778,14 @@ OUTCOMES: tuple[tuple[str, str, int, list[dict[str, Any]]], ...] = (
         "and counts as a failure.",
         20,
         _rows("pass not_started 1", "fail pass 8", "pass pass 11"),
+    ),
+    (
+        "unplanned-image",
+        "In six baseline slots the model opened an image itself, the plan did not say that it "
+        "accepts images, and the answer is wrong. The reason is not in the list, so these slots "
+        "count as passes. As failures, they would give 6 improved cases, and that is sufficient.",
+        20,
+        _rows("unplanned_image pass 6", "pass pass 14"),
     ),
     (
         "missing",

@@ -563,6 +563,20 @@ def test_the_outward_rounding_decides_the_two_edge_samples() -> None:
     assert 0 < found["edge-15-inside"] < OUTWARD
 
 
+def test_the_comparison_uses_the_upper_limit_and_not_the_best_value_that_was_found() -> None:
+    """A level between the best known truth and the upper limit is not accepted."""
+    rule = cast(Any, paired_case_decision)
+    cases, mean = 16, -0.05
+    score = paired_case_statistic(PairedCaseCounts(cases, 3, 0), "-0.05")
+    region = rule._region(cases, rule._ordered(cases, mean), score)
+    search = rule._Search(region, mean)
+    limit = search.limit()
+    level = (search.best + limit) / 2
+    assert search.best < level < limit
+    assert rule._Search(region, mean).is_at_most(limit)
+    assert not rule._Search(region, mean).is_at_most(level)
+
+
 # --- Inputs that are easy to get wrong ---
 
 
@@ -577,10 +591,9 @@ def test_the_largest_case_count_has_a_table_and_one_more_case_has_a_reason() -> 
         paired_case_probability(PairedCaseCounts(MAX_CASES + 1, 0, 0), threshold="0.05")
 
 
-@pytest.mark.parametrize("independent", (False, None))
-def test_without_declared_independent_cases_the_result_is_withheld(
-    independent: bool | None,
-) -> None:
+@pytest.mark.parametrize("independent", (False, None, 1, "true"))
+def test_without_declared_independent_cases_the_result_is_withheld(independent: Any) -> None:
+    """Only the value true declares it. A number or a text that looks like true does not."""
     result = decide(PairedCaseCounts(20, 20, 0), independent=independent)
     assert (result.state, result.reason, result.table) == (
         "withheld",
@@ -663,6 +676,18 @@ def test_one_improved_case_more_or_one_worsened_case_fewer_never_loses_the_state
                 continue
             assert states.get((improved + 1, worsened), "above") == "above"
             assert worsened == 0 or states[improved, worsened - 1] == "above"
+
+
+def test_a_wrong_answer_after_an_unplanned_image_is_a_missing_outcome() -> None:
+    """The sample is withheld. With the same slots as failures it is above."""
+    sample = next(row for row in OUTCOME_SAMPLES if row["name"] == "unplanned-image")
+    assert sample["expected"]["state"] == "withheld"
+    pairs = outcome_pairs(sample)
+    assert decide(count_paired_cases(20, pairs)).state == "withheld"
+    as_failure = [("fail" if slot == "unplanned_image" else slot, now) for slot, now in pairs]
+    assert decide(count_paired_cases(20, as_failure)).state == "above"
+    # For the candidate it counts as a failure.
+    assert count_paired_cases(1, [("pass", "unplanned_image")]) == PairedCaseCounts(1, 0, 1)
 
 
 def test_the_second_calculation_treats_each_failed_baseline_slot_as_a_pass() -> None:

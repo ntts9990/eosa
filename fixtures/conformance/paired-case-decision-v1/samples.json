@@ -4316,6 +4316,46 @@
       }
     },
     {
+      "name": "unplanned-image",
+      "description": "In six baseline slots the model opened an image itself, the plan did not say that it accepts images, and the answer is wrong. The reason is not in the list, so these slots count as passes. As failures, they would give 6 improved cases, and that is sufficient.",
+      "input": {
+        "cases": 20,
+        "outcomes": [
+          {
+            "baseline": "unplanned_image",
+            "candidate": "pass",
+            "count": 6
+          },
+          {
+            "baseline": "pass",
+            "candidate": "pass",
+            "count": 14
+          }
+        ],
+        "threshold": "0.05",
+        "error_per_direction": "0.05",
+        "cases_independent": true
+      },
+      "expected": {
+        "method": "tango_score_case_table.v1",
+        "improved": 0,
+        "worsened": 0,
+        "failed_baseline_slots": 0,
+        "failed_baseline_slots_by_reason": {
+          "agent_timeout": 0,
+          "agent_budget": 0,
+          "agent_answer": 0,
+          "agent_build": 0
+        },
+        "improved_with_failed_baseline_missing": 0,
+        "worsened_with_failed_baseline_missing": 0,
+        "state": "withheld",
+        "reason": "not_enough_improved_cases",
+        "state_with_failed_baseline_missing": null,
+        "baseline_failure_notice": false
+      }
+    },
+    {
       "name": "missing",
       "description": "Each kind of missing outcome one time. Three cases count as worsened.",
       "input": {

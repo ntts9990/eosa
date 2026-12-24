@@ -136,6 +136,7 @@ A withheld result leaves the position against the threshold open. The bounds can
 
 A failed baseline slot counts as a failure of the baseline. That helps the candidate. So the result says when it depends on these slots.
 The reasons of a failed slot are the closed list of [the rule for single cases](PAIRED_CASE_DECISION_V1.md#outcomes-of-a-slot).
+The limits of that text apply here too. It is for tests in which `pass` means that the task was done. If the mixed order of the two arms was not kept, [the second state is the result](PAIRED_CASE_DECISION_V1.md#failed-baseline-slots). For a negative threshold, [some points are open](PAIRED_CASE_DECISION_V1.md#did-the-candidate-not-get-worse), and this section says only what the function does.
 
 The first calculation counts each failed slot as `fail`. A missing outcome leaves its slot open, as in the table of [missing outcomes](#missing-outcomes).
 A planned case with no record has two missing outcomes.
