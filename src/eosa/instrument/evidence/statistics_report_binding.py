@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import cast
 
 from eosa_core.canonical import content_digest
@@ -12,7 +12,7 @@ from eosa.instrument.evidence.paired_decision import ExactUpper
 from eosa.instrument.evidence.statistics_preview import with_previews
 from eosa.instrument.evidence.statistics_refusals import refusal_details
 from eosa.instrument.evidence.statistics_run_statement import ROWS, statement_rows
-from eosa.instrument.evidence.statistics_selection import parse_declaration
+from eosa.instrument.evidence.statistics_selection import parse_declaration, select_methods
 from eosa.instrument.evidence.statistics_synthesis import (
     OUTCOME_COUNTS,
     OUTCOME_LEDGER_SCHEMAS,
@@ -183,8 +183,28 @@ def _check_primary_transitions(ledger: Document, transitions: Document) -> None:
 
 
 def explain_primary_refusals(ledger: Document) -> list[dict[str, object]]:
+    """Explain each refused method, also one that only the counted outcomes do not permit."""
     declaration = parse_declaration(object_at(ledger["declaration"])["document"])
-    return refusal_details(declaration, object_at(ledger["selection"]))
+    selection = object_at(ledger["selection"])
+    outcomes = object_at(ledger.get(OUTCOME_COUNTS, {"refused_methods": []}))
+    if not outcomes["refused_methods"]:
+        return refusal_details(declaration, selection)
+    counted = object_at(outcomes["counted"] or {
+        "complete_cases": 0, "unavailable_slots": declaration.arms * declaration.planned_cases,
+    })
+    declaration = replace(
+        declaration, complete_cases=cast(int, counted["complete_cases"]),
+        unavailable_slots=cast(int, counted["unavailable_slots"]),
+    )
+    identity = cast(str, object_at(selection["input"])["identity"])
+    details = refusal_details(declaration, select_methods(declaration, identity))
+    if outcomes["counted"] is None:
+        # The results show that the pairs are too few, but they do not show the number.
+        for row in details:
+            for condition in cast(list[dict[str, object]], row["conditions"]):
+                if condition["check"] == "two_complete_pairs":
+                    condition["current"] = None
+    return details
 
 
 def bind_report(

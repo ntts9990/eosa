@@ -40,6 +40,7 @@ type Pair = tuple[int | None, int | None]
 type Document = dict[str, Any]
 
 SHA = "sha256:" + "1" * 64
+NOT_KNOWN: Document = {"counted": None}
 # The cohort of `test_statistics_missing_cases.py`: a stratum and a cluster for each case.
 CASES = (("known_good", 0), ("known_good", 0), ("known_bad", 1), ("other", 0), ("rest", 1))
 OUTCOMES: tuple[tuple[int, int], ...] = ((1, 0), (0, 1), (1, 0), (1, 1), (1, 1))
@@ -144,11 +145,11 @@ class Methods:
                         "schema": "rare_violation_policy.v2", "dependence": "clustered",
                         "independent_clusters": not broken, "stratum": stratum,
                     })
-        self.save("judge", {
-            "schema": "judge_validity_policy.v1", "known_good_expected": 1,
-            "known_bad_expected": 0, "confidence": 0.95, "dependence": "clustered",
-            "independent_clusters": True,
-        })
+            self.save(f"judge-{broken}", {
+                "schema": "judge_validity_policy.v1", "known_good_expected": 1,
+                "known_bad_expected": 0, "confidence": 0.95, "dependence": "clustered",
+                "independent_clusters": not broken,
+            })
 
     def path(self, name: str) -> str:
         return str(self.root / f"{name}.json")
@@ -189,7 +190,7 @@ class Methods:
             if stratum is None or design == "strata"
         ]
         if design == "strata":
-            judged = self.result(statistics_judge, *groups, rule, self.path("judge"))
+            judged = self.result(statistics_judge, *groups, rule, self.path(f"judge-{broken}"))
             return bounds | {"rate": rates, "judge": [judged]}
         paired = self.result(
             statistics_paired, *groups, rule, self.path(f"cluster-{broken}")
@@ -236,6 +237,12 @@ def _codes(report: Document) -> list[set[str]]:
     return [set(report["reasons"]), *(set(goal["codes"]) for goal in report["goals"])]
 
 
+def _has_all_codes(report: Document, other: Document) -> bool:
+    return all(
+        mine >= theirs for mine, theirs in zip(_codes(report), _codes(other), strict=True)
+    )
+
+
 def _check_locked_answer(
     design: str, pairs: Sequence[Pair], results: list[Document]
 ) -> tuple[Document, bool]:
@@ -259,8 +266,8 @@ def _check_locked_answer(
             row["finding"] for row in second["goals"]
         ]
         # If the results count the cohort, no reason that the counted numbers give is hidden.
-        if (locked.get("outcome_counts") or {}).get("counted") is not None:
-            assert all(map(set.issuperset, _codes(first), _codes(second)))
+        if locked.get("outcome_counts", NOT_KNOWN)["counted"] is not None:
+            assert _has_all_codes(first, second)
     return locked, len(permitted) != len(results)
 
 
@@ -449,6 +456,60 @@ def test_each_text_names_a_method_that_the_counted_pairs_do_not_permit(
         )
 
 
+@pytest.mark.parametrize("method", ("bounds", "rate"))
+def test_refusal_details_explain_a_method_that_the_counted_pairs_do_not_permit(
+    methods: Methods, commands: Commands, method: str
+) -> None:
+    """A violation result counts one arm, so it shows that a pair is missing, not how many."""
+    methods.pairs([(1, 0), *[(None, None)] * 4], strata=False)
+    options = methods.options("independent", broken=False)
+    report = _views(commands, methods, options[method][:1])[-1]
+    synthesis = json.loads((commands.root / "synthesis.json").read_text())
+    condition = next(
+        condition for row in synthesis["refusal_details"] for condition in row["conditions"]
+        if row["rule"] == "compare_versions.paired_common.v1"
+    )
+    assert condition == {
+        "code": "INSUFFICIENT_PAIRS", "check": "two_complete_pairs",
+        "current": 1 if method == "bounds" else None, "required": {"minimum": 2},
+        "next_action": "COLLECT_MORE_COMPLETE_PAIRS",
+    }
+    assert "COLLECT_MORE_COMPLETE_PAIRS" in report
+
+
+def test_a_known_label_result_names_a_broken_rule_next_to_a_blank(methods: Methods) -> None:
+    source = _declaration("strata", 5, 0)
+    named: list[Any] = []
+    for pairs in (OUTCOMES, BLANK):
+        for broken in (False, True):
+            methods.pairs(pairs, strata=True)
+            judged = methods.options("strata", broken=broken)["judge"]
+            report: Document = synthesize(
+                _ledger(source, judged), SHA, POLICIES[0], exact_upper_limit
+            )
+            row = next(row for row in report["methods"] if row["command"] == "statistics-judge")
+            named.append(row.get("result_reasons", row["result_reason"]))
+    assert named == [
+        None, None, "unavailable_opportunities",
+        ["unavailable_opportunities", "independence_unasserted"],
+    ]
+
+
+def test_a_paired_result_with_edited_reasons_is_refused(methods: Methods) -> None:
+    methods.pairs(BLANK, strata=False)
+    for design, name, reasons in (
+        ("independent", "reasons", ["primary_unavailable", "insufficient_cases"]),
+        ("independent", "reasons", ["fixed_sample_unasserted", "primary_unavailable"]),
+        ("clustered", "reasons", ["primary_unavailable", "insufficient_cases"]),
+        ("clustered", "test_reasons", ["fixed_sample_unasserted", "primary_unavailable"]),
+    ):
+        result = methods.options(design, broken=True)["paired"][0]
+        _ledger(_declaration(design, 5, 0), [result])
+        result["result"][name] = reasons
+        with pytest.raises(StatisticsLedgerError, match="RESULT_REASONS_MISMATCH"):
+            _ledger(_declaration(design, 5, 0), [result])
+
+
 def test_a_report_refuses_a_synthesis_with_other_outcome_counts(
     methods: Methods, commands: Commands
 ) -> None:
@@ -545,7 +606,7 @@ def test_files_of_eosa_0_0_6_keep_their_answer(commands: Commands, name: str) ->
     if not EARLIER_REASONS[name]:
         assert text == (folder / "synthesis.json").read_text()
     assert _without_reasons(report) == _without_reasons(stored)
-    assert all(map(set.issuperset, _codes(report), _codes(stored)))
+    assert _has_all_codes(report, stored)
     assert {
         row["command"]: row["result_reasons"]
         for row in report["methods"] if "result_reasons" in row

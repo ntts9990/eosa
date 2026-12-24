@@ -489,8 +489,14 @@ def _check_result_shape(rule: Rule, document: Mapping[str, object]) -> None:
         inner = _mapping(document["result"])
         reasons, counts = _sequence(inner["reasons"]), _mapping(inner["counts"])
         blank = counts["complete_cases"] != counts["planned_cases"]
-        shown = [*reasons, None][0]
-        if shown != inner["reason"] or ("primary_unavailable" in reasons) != blank:
+        test_reasons = _sequence(inner.get("test_reasons", reasons))
+        if (
+            [*reasons, None][0] != inner["reason"]
+            or ("primary_unavailable" in reasons) != blank
+            or list(test_reasons[:len(reasons)]) != list(reasons)
+            or ("insufficient_cases" in reasons)
+            != (rule.rule == PAIRED_RULE and counts["planned_cases"] == 1)
+        ):
             raise StatisticsLedgerError("RESULT_REASONS_MISMATCH", binding=True)
     if document.get("schema") == MC_REPORT_SCHEMA:
         raw_test = _mapping(document["result"]).get("test")
@@ -1197,8 +1203,8 @@ class MethodView:
 def result_reasons(rule_id: str, result: Mapping[str, object]) -> tuple[str, ...]:
     """List every reason that a recorded result shows for a state that is not `measured`.
 
-    A violation result and a cost result name one reason, but their policy or design and
-    their counts show each one. A paired result that names one reason has only that one, or
+    A violation, known-label or cost result names one reason, but its policy or design and
+    its counts show each one. A paired result that names one reason has only that one, or
     it was made before eosa recorded the others.
     """
     if rule_id in (PAIRED_RULE, CLUSTER_RULE):
@@ -1209,6 +1215,10 @@ def result_reasons(rule_id: str, result: Mapping[str, object]) -> tuple[str, ...
         return tuple(cast(list[str], named))
     if rule_id == COST_RULE:
         return tuple(descriptive_reasons(result))
+    if rule_id == JUDGE_VALIDITY_RULE and result["state"] != "measured":
+        policy = _mapping(result["policy"])
+        asserted = independence_asserted(policy["dependence"], policy["independent_clusters"])
+        return ("unavailable_opportunities", *(() if asserted else ("independence_unasserted",)))
     if rule_id not in (RARE_RULE, STRATUM_RATE_RULE) or result["state"] == "measured":
         return ()
     policy, reasons = _mapping(result["policy"]), list[str]()

@@ -56,7 +56,7 @@ to discover command registrations beyond the v1 catalog.
 | `synthesis-with-outcome-counts-or-all-reasons` (v2 catalog only) | `--ledger`, optional `--policy` | `statistics_synthesis.v4`; `v5` for cost and time |
 
 eosa writes the versions of the last two rows only if they have content: counted outcomes that a locked declaration does not have, or a result with two or more reasons.
-In all other cases the version and the bytes stay the same as before. eosa 0.0.6 cannot read the new versions.
+In all other cases the version stays the same as before, and the bytes too, with one exception: an `undetermined` goal now lists each code that applies. For example, a violation result for the baseline arm can have `LIMIT_CANNOT_BE_EXCEEDED` after `VIOLATION_ARM_NOT_CANDIDATE`. eosa 0.0.6 cannot read the new versions.
 
 ## Ledger
 
@@ -94,7 +94,7 @@ eosa refuses the results in these conditions:
 | `COST_COVERAGE_MISMATCH` | `INPUT_BINDING_MISMATCH` | The coverage of a cost or time interval is not the coverage for its number of runs and the recorded `confidence`. |
 | `DECLARATION_COUNTS_MISMATCH` | `INPUT_BINDING_MISMATCH` | The planned cases, complete cases, or unavailable slots in a result differ from the declaration. For the case-by-repeat result: the cases differ from `planned_cases`, or the repeats differ from `runs`. For the known-label, stratum-rate, and rare-violation results: the unavailable counts cannot occur with the declared complete cases and unavailable slots. If the declaration states no unavailable outcome, the counted outcomes replace the declared ones in this check. |
 | `RESULT_COUNTS_MISMATCH` | `INPUT_BINDING_MISMATCH` | The declaration states no unavailable outcome, and two results count different complete cases or unavailable slots. |
-| `RESULT_REASONS_MISMATCH` | `INPUT_BINDING_MISMATCH` | The list of reasons in a paired result does not start with its `reason`, or it does not agree with the counts of the result. |
+| `RESULT_REASONS_MISMATCH` | `INPUT_BINDING_MISMATCH` | The list of reasons in a paired result does not start with its `reason`, `test_reasons` does not start with `reasons`, or `primary_unavailable` or `insufficient_cases` does not agree with the counts of the result. The result does not record its policy assumptions, so eosa cannot check the other reasons. |
 
 ### Counted outcomes
 
@@ -113,7 +113,7 @@ If the counted numbers are not the declared ones, the ledger has the member `out
 | --- | --- |
 | `declared` | `complete_cases` and `unavailable_slots` of the declaration. |
 | `counted` | The same numbers from the results, or `null`. It is `null` if there are unavailable outcomes, but no result counts the two arms of all planned cases. A violation result counts one arm, and a known-label result counts two strata. |
-| `refused_methods` | Each method that the declaration selects, but that the counted numbers do not permit, with its codes. For example, one complete pair is too few for `statistics-paired` (`INSUFFICIENT_PAIRS`). The synthesis reads this method as refused. |
+| `refused_methods` | Each method that the declaration selects, but that the counted numbers do not permit, with its codes. For example, one complete pair is too few for `statistics-paired` (`INSUFFICIENT_PAIRS`). The synthesis reads this method as refused, and `refusal_details` explains it. The top-level `refused_methods` lists only the methods that the declaration itself does not permit. |
 
 The synthesis shows the same member, and each analysis choice of a multiverse has its own. The text views show the numbers side by side.
 A blank never improves an answer: the conclusion and the evidence state are those of a declaration that states the counted numbers.
@@ -219,7 +219,7 @@ Read `finding` and `codes` in the JSON to separate the results:
 `INSUFFICIENT_INDEPENDENT_UNITS` says only that the evidence does not decide if the candidate is worse by more than `m`. The interval can still show a change in one direction. For example, if 7 of 7 cases change from pass to fail and `m = 0.1`, the interval is -100% to -6.8%.
 The clustered result records only the total change of all groups. A decision needs the change of each group, so a clustered design gets no finding.
 
-For `violation_rate` with limit `k`, the first row that applies decides the finding. An `undetermined` goal also has the codes `PRECONDITION_FAILED`, `LIMIT_CANNOT_BE_EXCEEDED`, and `MISSINGNESS_CAN_FLIP` of the later rows that apply. It never has the code of a failed criterion:
+For `violation_rate` with limit `k`, the first row that applies decides the finding. An `undetermined` goal also has the codes `PRECONDITION_FAILED`, `LIMIT_CANNOT_BE_EXCEEDED`, and `MISSINGNESS_CAN_FLIP` of the later rows that apply. A result that counts one stratum is not compared with the limit, so it adds only `VIOLATION_ARM_NOT_CANDIDATE`. An `undetermined` goal never has the code of a failed criterion:
 
 | Condition | Goal finding | Code |
 | --- | --- | --- |
@@ -472,8 +472,8 @@ A report of `render-report` says in its conclusion section that no finding says 
 Only the texts of `plan_deviations` in these rows are free text. The operator wrote them, and no rule reads them. An agent can write a narrative from the report. That narrative has no authority and cannot change the conclusion.
 The `result_reason` of a method row is `null`, a `reason` value from the result contract of that method, or `result_not_supplied`. The contract refuses all other values.
 If two or more reasons block a result, the row also has `result_reasons`, a list that starts with `result_reason`. The text views show all of them.
-`statistics-rare` and `statistics-cost` still record one `reason`. Their policy or design and their counts show the other reasons, so the synthesis lists them also for an older result.
-The known-label result has one possible reason only.
+`statistics-rare`, `statistics-judge`, and `statistics-cost` still record one `reason`. Their policy or design and their counts show the other reasons, so the synthesis lists them also for an older result.
+A known-label result without unavailable outcomes is `measured`, also if nobody asserted that its clusters are independent. It then has no reason, and its intervals are `null`.
 
 The report has these limits:
 

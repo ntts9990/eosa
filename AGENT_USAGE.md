@@ -1864,7 +1864,9 @@ counted numbers, and `counted` is `null` if no result counts the two arms of all
 cases. Tell the user both numbers. All findings use the counted ones. A declaration that
 states unavailable outcomes must match the results exactly. The same versions occur if two
 or more reasons block a result. `reasons` in the result and `result_reasons` in the method
-row then list each one, and `reason` stays the first. Tell the user all of them. eosa
+row then list each one, and `reason` stays the first. The paired report is then
+`goppi_eosa.paired_binary_common_report.v3`, so a program that accepts only v1 must add
+that version. Tell the user all of them. eosa
 writes these versions only with this content. See
 [counted outcomes](docs/contract/STATISTICS_LEDGER_V1.md#counted-outcomes).
 
