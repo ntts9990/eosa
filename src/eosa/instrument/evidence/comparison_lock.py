@@ -191,6 +191,8 @@ class LockedValues:
     control_arm: bool
     # The meaning in each input that is read together with these values.
     input_meanings: tuple[str | None, ...]
+    # The names of the fields that the reader does not know, also those inside a stage.
+    unknown_fields: tuple[str, ...]
     # The calculation of the exact binomial limit. It is not a value of the plan.
     exact_upper: ExactUpper = field(compare=False, repr=False)
     improvement_threshold: str | None = None
@@ -284,6 +286,7 @@ class LockedValues:
 
     def check_form(self) -> None:
         """Refuse an absent value, a value without an effect, and a value of another type."""
+        require_form(not self.unknown_fields, f"unknown fields: {', '.join(self.unknown_fields)}")
         require_form(
             self.harm_margin is None
             or (self.margin is None and self.improvement_threshold is None),

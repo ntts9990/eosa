@@ -119,6 +119,15 @@ NAMES = {
 }
 
 
+def unknown_fields(given: dict[str, Any]) -> tuple[str, ...]:
+    """Give the names that no field of this reader has, also inside the stages."""
+    found = set(given) - READ_INPUTS
+    for stage in given.get("stages", {}).values():
+        found |= set(stage) - {"status", "screen", "planned_cases", "outcomes", "groups"}
+        found |= set(stage.get("screen", {})) - {"other_claims_passed", "passed"}
+    return tuple(sorted(found))
+
+
 def locked_values(given: dict[str, Any], stages: Sequence[PlannedStage]) -> LockedValues:
     """Give the values of a record, as a reader does for a field that is not there."""
     values: dict[str, Any] = {name: given.get(name) for name in NAMES}
@@ -129,6 +138,7 @@ def locked_values(given: dict[str, Any], stages: Sequence[PlannedStage]) -> Lock
     values["violation_values"] = tuple(
         given[name] for name in ("violation_value",) if name in given
     )
+    values["unknown_fields"] = unknown_fields(given)
     required = given.get("screen_requires")
     values["screen_requires"] = (
         tuple(cast(list[Any], required)) if isinstance(required, list) else required
@@ -140,8 +150,6 @@ def sample_stage(given: dict[str, Any], name: Stage | None) -> tuple[PlannedStag
     """Read the planned cases and the record of one stage of a sample."""
     status = given.get("status", ABSENT) if name else "evaluated"
     if status in ("closed", "not_run"):
-        # Only a refused sample has the planned cases of a stage that was not evaluated.
-        assert set(given) in ({"status"}, {"status", "planned_cases", "outcomes"})
         slots = record([[pair] for pair in pairs(given.get("outcomes", []))]).slots
         return plan([1] * 30, name), StageRecord(slots, status)
     if "groups" in given:
@@ -151,7 +159,6 @@ def sample_stage(given: dict[str, Any], name: Stage | None) -> tuple[PlannedStag
         units = [[pair] for pair in pairs(given.get("outcomes", []))]
         sizes = [1] * given.get("planned_cases", 0)
     screen = given.get("screen", {})
-    assert set(screen) <= {"other_claims_passed", "passed"}
     recorded = record(units, screen.get("other_claims_passed"), screen.get("passed"))
     if "outcomes" not in given and "groups" not in given:
         recorded = replace(recorded, slots=ABSENT)
@@ -173,7 +180,9 @@ def with_problem(
         first = replace(first, run="run 1")
         others = [replace(others[0], run="run 1"), *others[1:]]
     elif problem == "case_without_group_in_a_plan_with_groups":
-        planned = replace(planned, cases=((planned.cases[0][0], "a group"), *planned.cases[1:]))
+        (alone, _), *rest = planned.cases
+        named = [(case, group or "a group") for case, group in rest]
+        planned = replace(planned, cases=((alone, None), *named))
     elif problem == "slot_without_a_run":
         first = replace(first, run=ABSENT)
     else:
@@ -196,9 +205,8 @@ READ_INPUTS = NAMES | {
 
 
 def answer_sample(given: dict[str, Any]) -> Answer:
-    assert set(given) <= READ_INPUTS
     problem = given.get("record_problem")
-    if problem == "case_without_group_in_a_plan_with_groups":
+    if problem == "case_without_group_in_a_plan_with_groups" and given.get("grouped") is False:
         given = given | {"grouped": True}
     if "stages" in given:
         assert set(given["stages"]) <= set(STAGES)
@@ -271,18 +279,7 @@ def test_each_kind_of_sample_and_each_field_is_read() -> None:
         assert {field for row in DOCUMENT[kind] for field in row} == fields, kind
 
 
-# Only the reader of the file can see a field that has no name in these objects.
-FOR_THE_READER = {"form-new-field"}
-
-
-def test_only_a_field_without_a_name_is_left_to_the_reader() -> None:
-    unknown = {row["name"] for row in DOCUMENT["refused"] if set(row["input"]) - READ_INPUTS}
-    assert unknown == FOR_THE_READER | {"meaning-bad-event-violation-0"}
-
-
-@pytest.mark.parametrize(
-    "sample", [row for row in DOCUMENT["refused"] if row["name"] not in FOR_THE_READER], ids=name_of
-)
+@pytest.mark.parametrize("sample", DOCUMENT["refused"], ids=name_of)
 def test_each_refused_sample_gives_its_code(sample: dict[str, Any]) -> None:
     given = sample["input"]
     with pytest.raises(ComparisonRefusal) as refusal:
@@ -347,8 +344,15 @@ def test_the_versions_that_are_not_read_are_the_table_of_the_contract() -> None:
     assert written == document_versions.NOT_READ
     with pytest.raises(VersionRefusal, match=re.escape(grouped)):
         check_version(document_versions.PAIRED_INPUT_V1, groups=True)
-    with pytest.raises(VersionRefusal, match="is not a known version"):
-        check_version("statistics_synthesis_policy.v99")
+    for version, advice in document_versions.NOT_READ.items():
+        message = f"VERSION_NOT_READ: `{version}` is not read any more. {advice}"
+        with pytest.raises(VersionRefusal, match=re.escape(message)):
+            check_version(version)
+    for unknown in ("statistics_synthesis_policy.v99", None, 4, ["goppi.measurement_policy.v2"]):
+        with pytest.raises(VersionRefusal, match="is not a known version"):
+            check_version(unknown)
+    # This policy has no comparison, so its ledger has no condition.
+    check_version("statistics_synthesis_policy.v2", action="calculate")
     assert not document_versions.READ & set(document_versions.NOT_READ)
 
 
@@ -1091,6 +1095,7 @@ def test_better_needs_its_stage_conditions(
 
 def test_a_test_with_one_stage_has_no_screen_but_it_has_a_smallest_number_of_pairs() -> None:
     assert ask(lock("improvement"), UP).result == "better"
+    assert ask(lock("improvement"), UP).screen_passed is None
     for blank in (("pass", "infrastructure"), ("infrastructure", "pass")):
         answer = ask(lock("improvement", minimum_pairs=30), [*UP[:-1], [blank]])
         assert answer.reason == "minimum_pairs_not_met"
@@ -1234,6 +1239,7 @@ def test_the_values_at_the_limits_are_accepted() -> None:
     [
         ("non_regression", {"sizes": []}),
         ("non_regression", {"held_in": []}),
+        ("non_regression", {"harm_margins": "0.1"}),
         ("non_regression", {"control_arm": 0}),
         ("non_regression", {"control_arm": None}),
         ("non_regression", {"grouped": None}),
@@ -1433,6 +1439,8 @@ def test_a_stage_that_was_not_evaluated_has_no_outcomes(status: Any) -> None:
             assert refusal.value.code == "OUTCOMES_WITHOUT_EVALUATION"
         empty = in_stages(SAME, StageRecord((), status), question)
         assert [counts.stage for counts in empty.evaluated] == ["held_in"]
+        later = in_stages(StageRecord((), status), SAME, question)
+        assert (empty.screen_passed, later.screen_passed) == (question == "non_regression", None)
     # The screen of an improvement did not pass, so `held_in` gives the reason.
     assert (empty.stage, empty.reason) == (
         ("held_in", "improvement_not_met")
@@ -1514,7 +1522,7 @@ def test_the_screen_is_calculated_and_the_opposite_mark_is_refused(
 ) -> None:
     requires: dict[str, Any] = {"screen_requires": TARGET} if question == "improvement" else {}
     locked = lock(question, held_in=[1] * 30, **(requires | change))
-    ask_marked(locked, record(first, other, passed))
+    assert ask_marked(locked, record(first, other, passed)).screen_passed is passed
     with pytest.raises(ComparisonRefusal) as refusal:
         ask_marked(locked, record(first, other, not passed))
     assert refusal.value.code == "SCREEN_DOES_NOT_AGREE"

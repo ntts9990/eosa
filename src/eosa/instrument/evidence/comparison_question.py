@@ -154,12 +154,14 @@ class Answer:
     """The answer to the locked question. It approves no change.
 
     `stage` is the stage that decided the result, or null for a test with one stage.
+    `screen_passed` is the calculated screen, or null if no evaluated stage has a screen.
     """
 
     locked: LockedValues
     result: Result
     reason: Reason
     stage: Stage | None
+    screen_passed: bool | None
     notices: tuple[Notice, ...]
     evaluated: tuple[StageCounts, ...]
 
@@ -401,16 +403,18 @@ class _Test:
             DATA_COMPLETENESS not in required or held_in.is_complete()
         )
 
-    def check_screen(self) -> None:
-        """Refuse a record in which the mark of the screen is not the calculated one."""
+    def checked_screen(self) -> bool | None:
+        """Give the calculated screen. Refuse a record in which its mark is another one."""
         record = self.stages[0].record
         if len(self.stages) == 1 or record.status != "evaluated":
-            return
-        if record.screen_passed is not self.screen_passed():
+            return None
+        passed = self.screen_passed()
+        if record.screen_passed is not passed:
             refuse(
                 "SCREEN_DOES_NOT_AGREE",
                 f"the record says {record.screen_passed}, and the outcomes give the opposite",
             )
+        return passed
 
     def enough_pairs(self) -> bool:
         return self.main.complete_pairs() >= known(self.locked.minimum_pairs)
@@ -564,10 +568,10 @@ def answer_question(
         for plan, record in zip(locked.stages, recorded, strict=True)
     )
     test = _Test(locked, stages, mixed_order_kept is True)
-    test.check_screen()
+    screen = test.checked_screen()
     result, reason, stage = _line(test)
     shown = tuple(evidence.shown() for evidence in test.evaluated)
-    return Answer(locked, result, reason, stage, _notices(test, result, source), shown)
+    return Answer(locked, result, reason, stage, screen, _notices(test, result, source), shown)
 
 
 @dataclass(frozen=True, slots=True)
