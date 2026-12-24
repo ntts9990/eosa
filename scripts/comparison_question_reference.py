@@ -27,10 +27,12 @@ import paired_case_decision_reference as case_rule
 import paired_decision_reference as group_rule
 
 ROOT = Path(__file__).resolve().parent.parent
+CONTRACT = ROOT / "docs/contract/COMPARISON_QUESTION_V1.md"
 CASE_SAMPLES = ROOT / "fixtures/conformance/paired-case-decision-v1/samples.json"
 ERROR = "0.05"
 SMALLEST_ERROR = Decimal("0.000001")
 LARGEST_ERROR = LARGEST_WORSE_THRESHOLD = Decimal("0.05")
+LARGEST_NUMBER = 9007199254740991  # The programs read larger numbers differently.
 LARGEST_MARGIN = Decimal("0.2")
 SHORTEST = re.compile(r"(0|[1-9][0-9]*)(\.[0-9]{0,5}[1-9])?")
 STAGES = ("held_in", "held_out")
@@ -481,6 +483,8 @@ FORM: dict[str, Any] = {
 
 def _fits(value: Any, form: Any) -> bool:
     """Check the names and the types of the fields."""
+    if type(value) in NUMBER and abs(value) > LARGEST_NUMBER:
+        return False
     if type(form) is tuple:
         return type(value) in form
     if type(value) is not type(form):
@@ -496,49 +500,92 @@ def refusal(given: dict[str, Any], tables: Tables) -> str | None:
     """Give the one code of the text, or nothing: the form first, then the table in its order."""
     if not _fits(given, FORM) or not _has_form(given):
         return "RECORD_FORM_INVALID"
-    return _value_refusal(given) or _stage_refusal(given) or _record_refusal(given, tables)
+    if code := next(_value_refusals(given), None):
+        return code
+    return _stage_refusal(given) or _record_refusal(given, tables)
 
 
-def _value_refusal(given: dict[str, Any]) -> str | None:  # noqa: C901, PLR0911, PLR0912
+def _codes_of(place: str) -> set[str]:
+    """Read the column "Where" of the table of refusals: the codes that apply at this place."""
+    table = CONTRACT.read_text().split("\n### Refused before the calculation\n")[1]
+    rows = [line.split(" | ") for line in table.split("\n### ")[0].splitlines()]
+    return {
+        row[0].strip("| `") for row in rows if row[0][:3] == "| `" and place in row[-1].lower()
+    }
+
+
+# compare_versions and violation_rate can be null: then the policy has no such criterion.
+COMPARE: dict[str, Any] = {
+    **dict.fromkeys(("harm_margin", "missing_outcomes", "question"), TEXT),
+    "minimum_pairs": NUMBER,
+}
+POLICY_FORM: dict[str, Any] = {
+    "schema": TEXT,
+    "one_means": TEXT,
+    "compare_versions": COMPARE,
+    "violation_rate": {"max_violations": NUMBER, "blanks": TEXT},
+}
+
+
+def policy_refusal(policy: dict[str, Any]) -> str | None:
+    """Give the code when eosa reads a policy. Only the lines for a policy apply."""
+    blocks = ("compare_versions", "violation_rate")
+    known = {name: held for name, held in policy.items() if name not in blocks or held is not None}
+    compare = known.get("compare_versions")
+    if (
+        not _fits(known, POLICY_FORM)
+        or any(name not in policy for name in blocks)
+        or compare is not None and "harm_margin" not in compare
+    ):
+        return "RECORD_FORM_INVALID"
+    means = known.get("one_means")
+    given: dict[str, Any] = {"one_means": means, "one_means_of_the_input": means}
+    given.update(compare or {})
+    applies = _codes_of("policy")
+    return next((code for code in _value_refusals(given) if code in applies), None)
+
+
+def _value_refusals(given: dict[str, Any]) -> Iterator[str]:  # noqa: C901, PLR0912
     harm, question = given.get("harm_margin"), given.get("question")
     means, counted = given.get("one_means"), given.get("violation_value")
     stated = given.get("one_means_of_the_input", None if _is_policy(given) else means)
     if means not in ("pass", "bad_event") or stated not in ("pass", "bad_event"):
-        return "OUTCOME_MEANING_REQUIRED"
+        yield "OUTCOME_MEANING_REQUIRED"
     if stated != means or counted is not None and counted != (means == "bad_event"):
-        return "OUTCOME_MEANING_MISMATCH"
+        yield "OUTCOME_MEANING_MISMATCH"
     if means == "bad_event" and (question is not None or harm is not None):
-        return "COMPARISON_NEEDS_PASS_OUTCOMES"
+        yield "COMPARISON_NEEDS_PASS_OUTCOMES"
     if harm is not None and question is not None:
-        return "HARM_MARGIN_WITH_QUESTION"
+        yield "HARM_MARGIN_WITH_QUESTION"
     if harm is None and question not in RESULTS:
-        return "QUESTION_REQUIRED"
+        yield "QUESTION_REQUIRED"
     if given.get("control_arm") and question == "non_regression":
-        return "CONTROL_ARM_NOT_ALLOWED"
+        yield "CONTROL_ARM_NOT_ALLOWED"
     texts = [name for name in (*LOCKED_TEXTS, "maximum_case_drop_rate") if name in given]
     if not all(SHORTEST.fullmatch(given[name]) for name in texts):
-        return "DECIMAL_TEXT"
+        yield "DECIMAL_TEXT"
+        return  # The lines below read the numbers.
     number = {name: Decimal(given[name]) for name in texts}
     strict = question != "improvement"
     error, limit = number.get("error_per_direction"), number.get("improvement_threshold")
     lowest = LARGEST_ERROR if strict else SMALLEST_ERROR
     if error is None or not lowest <= error <= LARGEST_ERROR:
-        return "ERROR_INVALID"
+        yield "ERROR_INVALID"
     highest = LARGEST_WORSE_THRESHOLD if strict else Decimal(1) - Decimal("0.000001")
-    if harm is None and (limit is None or limit > highest):
-        return "IMPROVEMENT_THRESHOLD_INVALID"
+    if question is not None and limit is None or limit is not None and limit > highest:
+        yield "IMPROVEMENT_THRESHOLD_INVALID"
     if question == "non_regression" and "margin" not in given:
-        return "MARGIN_REQUIRED"
+        yield "MARGIN_REQUIRED"
     if question == "improvement" and "margin" in given:
-        return "MARGIN_NOT_ALLOWED"
+        yield "MARGIN_NOT_ALLOWED"
     if number.get("harm_margin", number.get("margin", Decimal(0))) > LARGEST_MARGIN:
-        return "MARGIN_TOO_LARGE"
-    if given.get("missing_outcomes") not in ("count_against_candidate", "refuse"):
-        return "MISSING_OUTCOMES_INVALID"
+        yield "MARGIN_TOO_LARGE"
+    missing = given.get("missing_outcomes", None if harm or question else "refuse")
+    if missing not in ("count_against_candidate", "refuse"):
+        yield "MISSING_OUTCOMES_INVALID"
     pairs = given.get("minimum_pairs")
     if (pairs is None) == (question == "improvement") or pairs is not None and not _whole(pairs):
-        return "MINIMUM_PAIRS_INVALID"
-    return None
+        yield "MINIMUM_PAIRS_INVALID"
 
 
 def _whole(value: float) -> bool:
@@ -632,11 +679,14 @@ def _has_form(given: dict[str, Any]) -> bool:
         or len(set(required)) < len(required)
         or "maximum_case_drop_rate" in given and "data_completeness" not in required
         or policy and set(given) & {"improvement_threshold", "margin"}
-        or given.get("record_problem") in FORM_PROBLEMS
     ):
         return False
+    if goppi and "stages" not in given:  # Then the fourth condition does not look at the cases.
+        return True
+    if given.get("record_problem") in FORM_PROBLEMS:
+        return False
     if "stages" not in given:
-        return goppi or _units_have_form(given, given["grouped"], evaluated=True)
+        return _units_have_form(given, given["grouped"], evaluated=True)
     known = [name for name in STAGES if name in given["stages"]]
     if set(given) & set(UNITS) or not all(_stage_has_form(name, given) for name in known):
         return False
@@ -755,8 +805,8 @@ def staged(  # noqa: PLR0913
 ) -> Any:
     """Replace the cases by two stages. Each stage is a state, or a size and the outcomes.
 
-    A state can have a size: `closed 20`. `other` and `last` say if the claims that the
-    outcomes do not give have passed in held_in and in held_out.
+    A state can have a size: `closed 20`. `other` and `last` are `other_claims_passed`
+    of held_in and of held_out: false after a critical failure.
     """
 
     def stage(text: str) -> dict[str, Any]:
@@ -1005,6 +1055,11 @@ def _improvement() -> Iterator[Named]:
         better(30, "pass>infra*12", "pass>pass*18"),
     )
     yield (
+        "minimum-pairs-largest-number",
+        "The largest number of a document is accepted. The test has too few pairs for it.",
+        better(30, "fail>pass*12", "pass>pass*18", minimum_pairs=LARGEST_NUMBER),
+    )
+    yield (
         "unchanged-decline-by-stops",
         "The two versions stopped together on twelve cases.",
         better(30, "agent_timeout>agent_timeout*12", "pass>pass*18"),
@@ -1200,14 +1255,14 @@ def _stages_non_regression() -> Iterator[Named]:
     for name, state in (("evaluated", equal), ("not-run", "not_run")):
         yield case(
             f"screen-not-passed-held-out-{name}",
-            "held_in is equal, but another claim failed, such as no critical failure.",
+            "held_in is equal, but it had a critical failure.",
             equal,
             state,
             other=False,
         )
     yield case(
         "screen-not-passed-and-hidden-decline",
-        "Another claim failed, and the blanks of held_in prevent not_worse. The blanks are named.",
+        "A critical failure, and the blanks of held_in prevent not_worse. The blanks are named.",
         "30 pass>pass*23 pass>fail*6 pass>infra",
         "not_run",
         other=False,
@@ -1296,10 +1351,10 @@ def _stages_improvement() -> Iterator[Named]:
     )
     yield case("held-out-closed", "held_out was closed before its evaluation.", met, "closed")
     yield case("held-in-closed", "held_in was closed before its evaluation.", "closed", "not_run")
-    yield case("screen-not-passed", "A required claim of held_in failed.", met, up, other=False)
+    yield case("screen-not-passed", "held_in had a critical failure.", met, up, other=False)
     yield case(
         "screen-not-passed-held-out-not-run",
-        "A required claim of held_in failed, so held_out was not run.",
+        "held_in had a critical failure, so held_out was not run.",
         met,
         "not_run",
         other=False,
@@ -1551,6 +1606,10 @@ def _wrong_forms(
         yield f"form-null-{name.replace('_', '-')}-{kind}", given | {name: None}, ()
     yield "form-third-arm-is-text", one | {"control_arm": "no"}, ()
     yield "form-third-arm-is-text-improvement", up | {"control_arm": "no"}, ()
+    large = LARGEST_NUMBER + 1
+    yield "form-minimum-pairs-too-large-a-number", up | {"minimum_pairs": large}, ()
+    yield "form-planned-cases-too-large-a-number", one | {"planned_cases": large}, ()
+    yield "form-violation-value-too-small-a-number", one | {"violation_value": -large}, ()
     yield "form-minimum-pairs-is-true", up | {"minimum_pairs": True}, ()
     yield "form-claim-two-times", two | {"screen_requires": ["target_improvement"] * 2}, ()
     yield "form-screen-requires-external", up | {"screen_requires": []}, ()
@@ -1595,6 +1654,27 @@ def _wrong_forms(
     for name, changed in ends.items():
         stages = {"held_in": held_in, "held_out": changed}
         yield f"form-held-out-{name}", two | {"stages": stages}, ()
+
+
+def _goppi_without_stages(
+    one: dict[str, Any],
+) -> Iterator[tuple[str, dict[str, Any], tuple[str, ...]]]:
+    """Only the names, the types and `null` of the cases come before the absent stages."""
+    record: dict[str, Any] = {**one, "source": "goppi", "screen_requires": []}
+    row: dict[str, Any] = record["outcomes"][0]
+    unknown = record | {"outcomes": [row | {"without_run": ["candidate"]}]}
+    yield "goppi-without-stages-run-is-null", unknown, ()
+    absent = record | {"record_problem": "slot_without_a_run"}
+    yield "first-code-stages-before-slot-without-a-run", absent, ()
+    yield "first-code-stages-before-no-planned-cases", record, ("planned_cases",)
+    changes: dict[str, dict[str, Any]] = {
+        "null": {"candidate": None},
+        "a-wrong-type": {"candidate": 1},
+        "a-new-name": {"verdict": "pass"},
+    }
+    for name, change in changes.items():
+        wrong = record | {"outcomes": [row | change]}
+        yield f"first-code-{name}-in-an-outcome-before-stages", wrong, ()
 
 
 def _refused(tables: Tables) -> list[dict[str, Any]]:
@@ -1675,6 +1755,7 @@ def _refused(tables: Tables) -> list[dict[str, Any]]:
         ("goppi-without-stages", one | {"source": "goppi", "screen_requires": []}, ()),
         ("goppi-without-stages-improvement", up | {"source": "goppi", "screen_requires": []}, ()),
         ("goppi-without-stages-and-cases", two, ("stages",)),
+        *_goppi_without_stages(one),
         ("goppi-without-held-out", _without_stage(two), ()),
         ("screen-claim-unknown", two | {"screen_requires": ["critical"]}, ()),
         ("minimum-pairs-absent", up, ("minimum_pairs",)),
@@ -1781,13 +1862,68 @@ def claim_refusal(given: dict[str, Any]) -> str | None:
     screen = [name for name in given["held_in"] if name in CALCULATED_CLAIMS]
     if screen and not asked:
         return "SCREEN_CLAIM_NOT_ALLOWED"
-    fixed = {*CALCULATED_CLAIMS, "non_regression", "confirmation_readiness"}
     rest = [name for name in given["held_in"] if name not in screen] + given["held_out"]
-    return "REQUIRED_CLAIM_NOT_ALLOWED" if fixed & set(rest) else None
+    return "REQUIRED_CLAIM_NOT_ALLOWED" if rest else None
+
+
+PLAN_STAGE = {"required_claims": [TEXT]}
+PLAN_FORM: dict[str, Any] = {
+    "question": TEXT,
+    "stages": {**dict.fromkeys(STAGES, PLAN_STAGE), ANY_NAME: ANY_NAME},
+}
+
+
+def plan_refusal(plan: dict[str, Any]) -> str | None:
+    """Give the code for the stages of a plan and their required claims, at the lock."""
+    if not _fits(plan, PLAN_FORM):
+        return "RECORD_FORM_INVALID"
+    stages = plan["stages"]
+    lists = {name: stages[name].get("required_claims") for name in STAGES if name in stages}
+    if any(names is None or len(set(names)) < len(names) for names in lists.values()):
+        return "RECORD_FORM_INVALID"
+    if set(stages) - {"same_batch"} != set(STAGES):
+        return "STAGES_REQUIRED"
+    return claim_refusal({"question": plan["question"]} | lists)
+
+
+def _plans() -> Iterator[dict[str, Any]]:
+    empty: dict[str, Any] = {"required_claims": []}
+    first = {"required_claims": ["target_improvement"]}
+    twice, silent = {"required_claims": ["target_improvement"] * 2}, dict[str, Any]()
+    cases: dict[str, dict[str, Any]] = {
+        "two-stages": {"held_in": first, "held_out": empty},
+        "two-empty-lists": {"held_in": empty, "held_out": empty},
+        "two-stages-and-same-batch": {"same_batch": {}, "held_in": first, "held_out": empty},
+        "no-held-in": {"held_out": empty},
+        "no-held-out": {"held_in": first},
+        "no-stage": {},
+        "additional-stage": {"held_in": first, "held_out": empty, "held_back": {}},
+        "held-in-without-a-list": {"held_in": silent, "held_out": empty},
+        "held-out-without-a-list": {"held_in": first, "held_out": silent},
+        "list-is-null": {"held_in": first, "held_out": {"required_claims": None}},
+        "list-is-text": {"held_in": {"required_claims": "target_improvement"}, "held_out": empty},
+        "claim-two-times": {"held_in": twice, "held_out": empty},
+        "claim-not-allowed": {"held_in": empty, "held_out": first},
+        "first-code-form-before-stages": {"held_in": silent},
+    }
+    plans: dict[str, dict[str, Any]] = {
+        name: {"question": "improvement", "stages": held} for name, held in cases.items()
+    }
+    plans["screen-requires-in-a-plan"] = plans["two-stages"] | {"screen_requires": []}
+    for name, given in plans.items():
+        yield {"name": name, "input": given, "code": plan_refusal(given)}
 
 
 def _claims() -> Iterator[dict[str, Any]]:
-    names = (*CALCULATED_CLAIMS, "non_regression", "confirmation_readiness", "catastrophe_absence")
+    names = (
+        *CALCULATED_CLAIMS,
+        "non_regression",
+        "confirmation_readiness",
+        "evaluation_reliability",
+        "catastrophe_absence",
+        "selection_validity",
+        "catastrophe_absense",  # An unknown name: a wrong spelling.
+    )
     plans: list[tuple[str, dict[str, Any]]] = []
     for question in RESULTS:
         kind = question.replace("_", "-")
@@ -1797,19 +1933,57 @@ def _claims() -> Iterator[dict[str, Any]]:
                 lists: dict[str, list[str]] = {"held_in": [], "held_out": []} | {stage: [name]}
                 label = f"{kind}-{name}-{stage}".replace("_", "-")
                 plans.append((label, {"question": question} | lists))
-    every = ["catastrophe_absence", "data_completeness", "target_improvement"]
+    every, wrong = ["data_completeness", "target_improvement"], ["confirmation_readiness"]
     better_plan = {"question": "improvement", "held_in": every}
-    safe, wrong = ["catastrophe_absence"], ["catastrophe_absence", "confirmation_readiness"]
     plans += [
-        ("improvement-full-plan", better_plan | {"held_out": safe}),
+        ("improvement-full-plan", better_plan | {"held_out": []}),
         ("improvement-one-wrong-claim", better_plan | {"held_out": wrong}),
         (
             "first-code-screen-before-required",
-            {"question": "non_regression", "held_in": every[1:], "held_out": wrong},
+            {"question": "non_regression", "held_in": every, "held_out": wrong},
         ),
     ]
     for name, given in plans:
         yield {"name": name, "input": given, "code": claim_refusal(given)}
+
+
+def _policies() -> Iterator[dict[str, Any]]:
+    limit = {"max_violations": 1, "blanks": "count_as_failures"}
+    compare: dict[str, Any] = {"harm_margin": "0.1", "missing_outcomes": "count_against_candidate"}
+    only: dict[str, Any] = {"schema": "statistics_synthesis_policy.v4", "one_means": "pass"}
+    only |= {"compare_versions": None, "violation_rate": limit}
+    both = only | {"compare_versions": compare}
+    no_kind = {name: held for name, held in only.items() if name != "one_means"}
+    cases: list[tuple[str, dict[str, Any]]] = [
+        ("only-violation-rate-pass", only),
+        ("only-violation-rate-bad-event", only | {"one_means": "bad_event"}),
+        ("harm-margin-and-violation-rate", both),
+        ("only-harm-margin", both | {"violation_rate": None}),
+        ("only-violation-rate-meaning-absent", no_kind),
+        ("only-violation-rate-meaning-unknown", only | {"one_means": "good"}),
+        ("harm-margin-bad-event", both | {"one_means": "bad_event"}),
+        ("missing-outcomes-absent", both | {"compare_versions": {"harm_margin": "0.1"}}),
+        (
+            "missing-outcomes-without-harm-margin",
+            only | {"compare_versions": {"missing_outcomes": "refuse"}},
+        ),
+        ("new-field", only | {"source": "eosa"}),
+    ]
+    changes: dict[str, dict[str, Any]] = {
+        "missing-outcomes-unknown": {"missing_outcomes": "ignore"},
+        "missing-outcomes-null": {"missing_outcomes": None},
+        "question": {"question": "non_regression"},
+        "minimum-pairs": {"minimum_pairs": 20},
+        "margin": {"margin": "0.1"},
+        "harm-margin-0.10": {"harm_margin": "0.10"},
+        "harm-margin-is-a-number": {"harm_margin": 0.1},
+        "harm-margin-0.200001": {"harm_margin": "0.200001"},
+        "minimum-pairs-too-large-a-number": {"minimum_pairs": LARGEST_NUMBER + 1},
+    }
+    for name, change in changes.items():
+        cases.append((name, both | {"compare_versions": compare | change}))
+    for name, given in cases:
+        yield {"name": name, "input": given, "code": policy_refusal(given)}
 
 
 def _conclusions() -> Iterator[dict[str, Any]]:
@@ -1982,6 +2156,8 @@ def document() -> dict[str, Any]:
         "planning": planning,
         "refused": refused,
         "required_claims": list(_claims()),
+        "plans": list(_plans()),
+        "policies": list(_policies()),
         "conclusions": list(_conclusions()),
         "versions": list(_versions()),
     }
