@@ -244,7 +244,12 @@ What to do:
 - **If a newer version refuses an older file,** do not edit the file or its schema name. Read it with
   the version that wrote it. For example, `uvx eosa@0.0.5` starts `0.0.5` and does not change your
   installed eosa. To continue with the newer version, make the result again from the original input.
-- **Use the same version** of goppi and eosa.
+- **Which goppi and eosa work together:** the first two numbers of the versions must be the same, for
+  example `0.0`. The third number can differ. For example, goppi `0.0.5` with eosa `0.0.6` passed the
+  check of installed pairs. In `0.0.x`, this rule alone is not sufficient: eosa `0.0.5` refuses some
+  exports of goppi `0.0.6`.
+- **To find a pair,** use a row of the [version table](https://github.com/ntts9990/eosa/blob/main/docs/GUIDE.md#supported-profiles). If eosa refuses an export of a pair that is not in
+  the table, finish your review, install the newest release of both, and export the stored run again.
 - **Read the [changelog](https://github.com/ntts9990/eosa/blob/main/CHANGELOG.md)** before you update.
 
 This section is only about `0.0.x`. There is no decision yet about `0.1.0` and later versions.
@@ -260,8 +265,9 @@ them in person.
 Goppi owns evaluation execution, local acceptance of external patches, and paired or
 trajectory exports; eosa reads completed local exports and describes what they support
 without executing tasks, calling a model, authenticating declared model/provider
-provenance, or authorizing merges. The two packages have the same version in each release,
-such as Goppi 0.0.6 with eosa 0.0.6. eosa also reads other producers. For the Goppi
+provenance, or authorizing merges. The two packages have
+separate version numbers: the first two numbers must be the same, and the third can differ.
+[Versions and compatibility](#versions-and-compatibility) tells which pairs work. eosa also reads other producers. For the Goppi
 handoff, install Goppi 0.0.6 from npm (`npm install -g @ntts9990/goppi@0.0.6`); it includes
 the paired export and verifier commands. You must have Node.js 24.x or 26.x. On 26.x, use
 26.15.1 or later.

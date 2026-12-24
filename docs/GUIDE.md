@@ -161,8 +161,9 @@ unverified producer claims (with no fixed provider or model requirement), and of
 `--view outcome-actions`. Check `capabilities --json` on the executable you use before
 selecting a view or interpreting a verifier label.
 
-Versions `0.0.x` do not keep backward compatibility. Use the same version of Goppi and eosa. See
-[Versions and compatibility](../README.md#versions-and-compatibility).
+Versions `0.0.x` do not keep backward compatibility. The table shows the
+eosa that was released with each Goppi. Other pairs can also work if the first two numbers are the
+same; see [Versions and compatibility](../README.md#versions-and-compatibility).
 
 | Goppi | eosa | Notes |
 | --- | --- | --- |

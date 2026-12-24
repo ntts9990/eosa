@@ -156,7 +156,8 @@ eosa 0.0.6은 v1 내보내기에는 `goppi_trajectory_review.v3`을, `execution.
 주장으로 드러내고 `--view outcome-actions`도 제공합니다. 보기 선택과 검증기 상태 해석
 전에는 사용 중인 실행 파일의 `capabilities --json`을 확인하세요.
 
-`0.0.x` 버전은 과거 버전과의 호환성을 유지하지 않습니다. Goppi와 eosa는 같은 버전을 쓰세요.
+`0.0.x` 버전은 과거 버전과의 호환성을 유지하지 않습니다. 표에는 각 Goppi와
+함께 나온 eosa가 있습니다. 앞 두 자리가 같으면 다른 짝도 될 수 있습니다.
 [버전과 호환성](../README.ko.md#버전과-호환성)을 참고하세요.
 
 | Goppi | eosa | 참고 |
