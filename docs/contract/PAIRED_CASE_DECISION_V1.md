@@ -138,6 +138,7 @@ This document does not fix these points for this question:
 - the largest permitted margin.
 
 The functions count the slots as in [Outcomes of a slot](#outcomes-of-a-slot) for each threshold. For a negative threshold, that is only what the functions do. It is not a rule for this question.
+[Comparison question v1](COMPARISON_QUESTION_V1.md) fixes these points.
 
 ## Calculation
 

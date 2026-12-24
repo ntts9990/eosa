@@ -1,0 +1,6566 @@
+{
+ "schema": "goppi_eosa.comparison_question_samples.v1",
+ "rule": "docs/contract/COMPARISON_QUESTION_V1.md",
+ "rule_id": "goppi_eosa.comparison_question.v1",
+ "reference": {
+  "script": "scripts/comparison_question_reference.py",
+  "calculation": [
+   "scripts/paired_case_decision_reference.py",
+   "scripts/paired_decision_reference.py"
+  ]
+ },
+ "data": "Synthetic outcomes.",
+ "tables": [
+  {
+   "planned_cases": 6,
+   "threshold": "-0.2",
+   "error": "0.05",
+   "required_improved": [
+    3,
+    5
+   ]
+  },
+  {
+   "planned_cases": 6,
+   "threshold": "0.05",
+   "error": "0.05",
+   "required_improved": [
+    5
+   ]
+  },
+  {
+   "planned_cases": 12,
+   "threshold": "-0.2",
+   "error": "0.05",
+   "required_improved": [
+    1,
+    3,
+    5,
+    7
+   ]
+  },
+  {
+   "planned_cases": 12,
+   "threshold": "0.05",
+   "error": "0.05",
+   "required_improved": [
+    6,
+    8,
+    10
+   ]
+  },
+  {
+   "planned_cases": 14,
+   "threshold": "-0.2",
+   "error": "0.05",
+   "required_improved": [
+    1,
+    3,
+    5,
+    6,
+    8
+   ]
+  },
+  {
+   "planned_cases": 14,
+   "threshold": "0.05",
+   "error": "0.05",
+   "required_improved": [
+    6,
+    8,
+    10
+   ]
+  },
+  {
+   "planned_cases": 15,
+   "threshold": "-0.2",
+   "error": "0.05",
+   "required_improved": [
+    0,
+    2,
+    4,
+    6,
+    8,
+    10
+   ]
+  },
+  {
+   "planned_cases": 15,
+   "threshold": "0.05",
+   "error": "0.05",
+   "required_improved": [
+    6,
+    8,
+    10,
+    12
+   ]
+  },
+  {
+   "planned_cases": 20,
+   "threshold": "-0.2",
+   "error": "0.05",
+   "required_improved": [
+    0,
+    1,
+    3,
+    5,
+    6,
+    8,
+    10,
+    11
+   ]
+  },
+  {
+   "planned_cases": 20,
+   "threshold": "-0.1",
+   "error": "0.05",
+   "required_improved": [
+    2,
+    4,
+    6,
+    8,
+    9,
+    11,
+    12
+   ]
+  },
+  {
+   "planned_cases": 20,
+   "threshold": "0.05",
+   "error": "0.05",
+   "required_improved": [
+    6,
+    8,
+    10,
+    12,
+    14,
+    15
+   ]
+  },
+  {
+   "planned_cases": 20,
+   "threshold": "0.1",
+   "error": "0.05",
+   "required_improved": [
+    7,
+    9,
+    11,
+    13,
+    15
+   ]
+  },
+  {
+   "planned_cases": 30,
+   "threshold": "-0.2",
+   "error": "0.05",
+   "required_improved": [
+    0,
+    0,
+    1,
+    2,
+    4,
+    6,
+    7,
+    9,
+    10,
+    12,
+    13,
+    15,
+    16,
+    17
+   ]
+  },
+  {
+   "planned_cases": 30,
+   "threshold": "-0.1",
+   "error": "0.05",
+   "required_improved": [
+    1,
+    3,
+    4,
+    6,
+    8,
+    10,
+    11,
+    13,
+    14,
+    16,
+    17,
+    18
+   ]
+  },
+  {
+   "planned_cases": 30,
+   "threshold": "0.05",
+   "error": "0.05",
+   "required_improved": [
+    7,
+    9,
+    11,
+    13,
+    15,
+    16,
+    18,
+    20,
+    21
+   ]
+  },
+  {
+   "planned_cases": 30,
+   "threshold": "0.1",
+   "error": "0.05",
+   "required_improved": [
+    8,
+    11,
+    12,
+    14,
+    16,
+    18,
+    19,
+    21,
+    22
+   ]
+  },
+  {
+   "planned_cases": 50,
+   "threshold": "-0.2",
+   "error": "0.05",
+   "required_improved": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    2,
+    4,
+    5,
+    7,
+    8,
+    10,
+    11,
+    12,
+    14,
+    15,
+    17,
+    18,
+    19,
+    21,
+    22,
+    23,
+    24,
+    26
+   ]
+  },
+  {
+   "planned_cases": 50,
+   "threshold": "-0.1",
+   "error": "0.05",
+   "required_improved": [
+    0,
+    0,
+    2,
+    4,
+    5,
+    7,
+    9,
+    10,
+    12,
+    13,
+    14,
+    16,
+    17,
+    19,
+    20,
+    21,
+    23,
+    24,
+    25,
+    27,
+    28,
+    29
+   ]
+  },
+  {
+   "planned_cases": 50,
+   "threshold": "0.05",
+   "error": "0.05",
+   "required_improved": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    19,
+    21,
+    22,
+    24,
+    25,
+    27,
+    28,
+    29,
+    31,
+    32,
+    33
+   ]
+  },
+  {
+   "planned_cases": 50,
+   "threshold": "0.1",
+   "error": "0.05",
+   "required_improved": [
+    11,
+    14,
+    16,
+    18,
+    19,
+    21,
+    22,
+    24,
+    26,
+    27,
+    28,
+    30,
+    31,
+    33,
+    34
+   ]
+  },
+  {
+   "planned_cases": 82,
+   "threshold": "-0.2",
+   "error": "0.05",
+   "required_improved": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    2,
+    3,
+    5,
+    6,
+    7,
+    9,
+    10,
+    12,
+    13,
+    14,
+    16,
+    17,
+    18,
+    19,
+    21,
+    22,
+    23,
+    25,
+    26,
+    27,
+    28,
+    30,
+    31,
+    32,
+    33,
+    35,
+    36,
+    37,
+    38,
+    39,
+    41
+   ]
+  },
+  {
+   "planned_cases": 82,
+   "threshold": "0.05",
+   "error": "0.05",
+   "required_improved": [
+    10,
+    13,
+    15,
+    17,
+    18,
+    20,
+    22,
+    23,
+    25,
+    26,
+    28,
+    29,
+    30,
+    32,
+    33,
+    35,
+    36,
+    37,
+    39,
+    40,
+    41,
+    43,
+    44,
+    45,
+    47,
+    48,
+    49,
+    51,
+    52,
+    53
+   ]
+  },
+  {
+   "planned_cases": 100,
+   "threshold": "-0.2",
+   "error": "0.05",
+   "required_improved": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    2,
+    3,
+    5,
+    6,
+    7,
+    9,
+    10,
+    11,
+    13,
+    14,
+    15,
+    17,
+    18,
+    19,
+    20,
+    22,
+    23,
+    24,
+    25,
+    27,
+    28,
+    29,
+    30,
+    32,
+    33,
+    34,
+    35,
+    37,
+    38,
+    39,
+    40,
+    41,
+    43,
+    44,
+    45,
+    46,
+    47,
+    49
+   ]
+  },
+  {
+   "planned_cases": 100,
+   "threshold": "0",
+   "error": "0.05",
+   "required_improved": [
+    5,
+    7,
+    9,
+    11,
+    13,
+    14,
+    16,
+    17,
+    19,
+    20,
+    22,
+    23,
+    25,
+    26,
+    27,
+    29,
+    30,
+    31,
+    33,
+    34,
+    35,
+    37,
+    38,
+    39,
+    41,
+    42,
+    43,
+    44,
+    46,
+    47,
+    48,
+    49,
+    51,
+    52,
+    53,
+    54,
+    56,
+    57,
+    58,
+    59
+   ]
+  },
+  {
+   "planned_cases": 100,
+   "threshold": "0.05",
+   "error": "0.05",
+   "required_improved": [
+    11,
+    14,
+    16,
+    18,
+    19,
+    21,
+    23,
+    24,
+    26,
+    27,
+    29,
+    30,
+    32,
+    33,
+    34,
+    36,
+    37,
+    39,
+    40,
+    41,
+    43,
+    44,
+    45,
+    47,
+    48,
+    49,
+    50,
+    52,
+    53,
+    54,
+    56,
+    57,
+    58,
+    59,
+    61,
+    62,
+    63
+   ]
+  },
+  {
+   "planned_cases": 200,
+   "threshold": "0.05",
+   "error": "0.05",
+   "required_improved": [
+    16,
+    18,
+    20,
+    22,
+    23,
+    25,
+    26,
+    27,
+    29,
+    30,
+    32,
+    33,
+    34,
+    36,
+    37,
+    38,
+    40,
+    41,
+    42,
+    43,
+    45,
+    46,
+    47,
+    48,
+    50,
+    51,
+    52,
+    53,
+    55,
+    56,
+    57,
+    58,
+    59,
+    61,
+    62,
+    63,
+    64,
+    65,
+    67,
+    68,
+    69,
+    70,
+    71,
+    73,
+    74,
+    75,
+    76,
+    77,
+    79,
+    80,
+    81,
+    82,
+    83,
+    84,
+    86,
+    87,
+    88,
+    89,
+    90,
+    91,
+    93,
+    94,
+    95,
+    96,
+    97,
+    98,
+    99,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    108,
+    109,
+    110,
+    111,
+    112,
+    113,
+    114,
+    116,
+    117,
+    118
+   ]
+  }
+ ],
+ "samples": [
+  {
+   "name": "equal-6",
+   "text": "No case changes in 6 cases. The margin is 20 points.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 6,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 6
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "inconclusive",
+    "reason": "margin_not_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "equal-12",
+   "text": "No case changes in 12 cases. The margin is 20 points.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 12,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 12
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "inconclusive",
+    "reason": "margin_not_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "equal-14",
+   "text": "No case changes in 14 cases. The margin is 20 points.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 14,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 14
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "inconclusive",
+    "reason": "margin_not_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "equal-15",
+   "text": "No case changes in 15 cases. The margin is 20 points.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 15,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 15
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "not_worse",
+    "reason": "margin_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "equal-30",
+   "text": "No case changes in 30 cases. The margin is 20 points.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "not_worse",
+    "reason": "margin_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "equal-100-margin-0",
+   "text": "No case changes. A margin of zero needs an improvement.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0",
+    "planned_cases": 100,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 100
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "inconclusive",
+    "reason": "margin_not_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "case-limit-200",
+   "text": "200 single cases are accepted.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "planned_cases": 200,
+    "outcomes": [
+     {
+      "baseline": "fail",
+      "candidate": "pass",
+      "cases": 30
+     },
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 170
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 30,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 30,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 30,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "better",
+    "reason": "improvement_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "decline-82-9",
+   "text": "82 cases. A confirmed decline inside the margin is worse, not not_worse.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 82,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 73
+     },
+     {
+      "baseline": "pass",
+      "candidate": "fail",
+      "cases": 9
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 9
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 9
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 9
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "not_worse",
+    "reason": "margin_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "decline-82-10",
+   "text": "82 cases. A confirmed decline inside the margin is worse, not not_worse.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 82,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 72
+     },
+     {
+      "baseline": "pass",
+      "candidate": "fail",
+      "cases": 10
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 10
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 10
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 10
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "worse",
+    "reason": "decline_confirmed",
+    "notices": []
+   }
+  },
+  {
+   "name": "decline-82-9-and-1-blank",
+   "text": "As decline-82-10, but one failure is a blank. The blank does not give not_worse.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 82,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 72
+     },
+     {
+      "baseline": "pass",
+      "candidate": "fail",
+      "cases": 9
+     },
+     {
+      "baseline": "pass",
+      "candidate": "infrastructure",
+      "cases": 1
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 9
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 10
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 10
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 1
+     }
+    },
+    "result": "inconclusive",
+    "reason": "decline_with_blanks_counted",
+    "notices": [
+     "blocked_by_blanks"
+    ]
+   }
+  },
+  {
+   "name": "decline-82-9-and-1-stopped-baseline",
+   "text": "As decline-82-10, but on one of the cases the two versions stopped.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 82,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 72
+     },
+     {
+      "baseline": "pass",
+      "candidate": "fail",
+      "cases": 9
+     },
+     {
+      "baseline": "agent_timeout",
+      "candidate": "agent_timeout",
+      "cases": 1
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 9
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 9
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 10
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 1,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 1,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "inconclusive",
+    "reason": "decline_with_stopped_baseline_as_pass",
+    "notices": [
+     "blocked_by_stopped_baseline"
+    ]
+   }
+  },
+  {
+   "name": "decline-100-20",
+   "text": "The recorded loss is the margin.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 100,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 80
+     },
+     {
+      "baseline": "pass",
+      "candidate": "fail",
+      "cases": 20
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 20
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 20
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 20
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "worse",
+    "reason": "decline_confirmed",
+    "notices": []
+   }
+  },
+  {
+   "name": "weak-baseline",
+   "text": "The old version passes 4 of 50 cases and the new version passes none.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 50,
+    "outcomes": [
+     {
+      "baseline": "fail",
+      "candidate": "fail",
+      "cases": 46
+     },
+     {
+      "baseline": "pass",
+      "candidate": "fail",
+      "cases": 4
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 4
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 4
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 4
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "not_worse",
+    "reason": "margin_met",
+    "notices": [
+     "weak_baseline"
+    ]
+   }
+  },
+  {
+   "name": "not-independent",
+   "text": "The independence is not declared.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": false,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "not_available",
+    "reason": "independence_not_declared",
+    "notices": []
+   }
+  },
+  {
+   "name": "refuse-blank",
+   "text": "The plan refuses missing outcomes.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "refuse",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 29
+     },
+     {
+      "baseline": "pass",
+      "candidate": "infrastructure",
+      "cases": 1
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 1
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 1
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 1
+     }
+    },
+    "result": "not_available",
+    "reason": "missing_outcome_refused",
+    "notices": []
+   }
+  },
+  {
+   "name": "refuse-blank-worse",
+   "text": "A confirmed decline comes before the refusal of missing outcomes.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "refuse",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "fail",
+      "cases": 20
+     },
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 9
+     },
+     {
+      "baseline": "pass",
+      "candidate": "infra",
+      "cases": 1
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 20
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 21
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 21
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 1
+     }
+    },
+    "result": "worse",
+    "reason": "decline_confirmed",
+    "notices": []
+   }
+  },
+  {
+   "name": "external-order-unknown",
+   "text": "An external test. The order has no effect on this question.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": null,
+    "source": "external",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 29
+     },
+     {
+      "baseline": "fail",
+      "candidate": "fail",
+      "cases": 1
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "not_worse",
+    "reason": "margin_met",
+    "notices": [
+     "failure_without_reason",
+     "order_not_kept"
+    ]
+   }
+  },
+  {
+   "name": "joint-agent_timeout-30-2",
+   "text": "30 cases. The two versions fail together on two cases, and the others are equal.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "agent_timeout",
+      "candidate": "agent_timeout",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 2
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 2,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 2,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "inconclusive",
+    "reason": "margin_not_met",
+    "notices": [
+     "blocked_by_stopped_baseline"
+    ]
+   }
+  },
+  {
+   "name": "joint-agent_budget-30-2",
+   "text": "30 cases. The two versions fail together on two cases, and the others are equal.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "agent_budget",
+      "candidate": "agent_budget",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 2
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 2,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 2,
+      "blanks": 0
+     }
+    },
+    "result": "inconclusive",
+    "reason": "margin_not_met",
+    "notices": [
+     "blocked_by_stopped_baseline"
+    ]
+   }
+  },
+  {
+   "name": "joint-agent_build-30-2",
+   "text": "30 cases. The two versions fail together on two cases, and the others are equal.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "agent_build",
+      "candidate": "agent_build",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 2
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 2,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 2,
+      "blanks": 0
+     }
+    },
+    "result": "inconclusive",
+    "reason": "margin_not_met",
+    "notices": [
+     "blocked_by_stopped_baseline"
+    ]
+   }
+  },
+  {
+   "name": "joint-agent_answer-30-2",
+   "text": "30 cases. The two versions fail together on two cases, and the others are equal.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "agent_answer",
+      "candidate": "agent_answer",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 2
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 2,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 2,
+      "blanks": 0
+     }
+    },
+    "result": "inconclusive",
+    "reason": "margin_not_met",
+    "notices": [
+     "blocked_by_stopped_baseline"
+    ]
+   }
+  },
+  {
+   "name": "joint-unplanned_image-30-2",
+   "text": "30 cases. The two versions fail together on two cases, and the others are equal.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "unplanned_image",
+      "candidate": "unplanned_image",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 2,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 2
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 2
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 2
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 2
+     }
+    },
+    "result": "inconclusive",
+    "reason": "margin_not_met",
+    "notices": [
+     "blocked_by_blanks"
+    ]
+   }
+  },
+  {
+   "name": "joint-timeout-30-1",
+   "text": "One joint time limit in 30 cases does not prevent the answer.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 29
+     },
+     {
+      "baseline": "agent_timeout",
+      "candidate": "agent_timeout",
+      "cases": 1
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 1
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 1,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 1,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "not_worse",
+    "reason": "margin_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "joint-timeout-20-3",
+   "text": "Three joint time limits in 20 cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 20,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 17
+     },
+     {
+      "baseline": "agent_timeout",
+      "candidate": "agent_timeout",
+      "cases": 3
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 3
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 3,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 3,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "inconclusive",
+    "reason": "margin_not_met",
+    "notices": [
+     "blocked_by_stopped_baseline"
+    ]
+   }
+  },
+  {
+   "name": "joint-timeout-100-11",
+   "text": "Eleven joint time limits in 100 cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 100,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 89
+     },
+     {
+      "baseline": "agent_timeout",
+      "candidate": "agent_timeout",
+      "cases": 11
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 11
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 11,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 11,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "inconclusive",
+    "reason": "decline_with_stopped_baseline_as_pass",
+    "notices": [
+     "blocked_by_stopped_baseline"
+    ]
+   }
+  },
+  {
+   "name": "joint-fail-30-2",
+   "text": "The same two cases are judged wrong answers. Then there is no change.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "fail",
+      "candidate": "fail",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "not_worse",
+    "reason": "margin_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "row-improvement-pass-baseline",
+   "text": "The old version has the outcome pass on two cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "pass",
+      "candidate": "fail",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 2
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 2
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 2
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "unchanged",
+    "reason": "improvement_not_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "row-improvement-pass-candidate",
+   "text": "The new version has the outcome pass on two cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "unchanged",
+    "reason": "improvement_not_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "row-improvement-fail-baseline",
+   "text": "The old version has the outcome fail on two cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "fail",
+      "candidate": "fail",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "unchanged",
+    "reason": "improvement_not_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "row-improvement-fail-candidate",
+   "text": "The new version has the outcome fail on two cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "pass",
+      "candidate": "fail",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 2
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 2
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 2
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "unchanged",
+    "reason": "improvement_not_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "row-improvement-agent_timeout-baseline",
+   "text": "The old version has the outcome agent_timeout on two cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "agent_timeout",
+      "candidate": "fail",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 2
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 2,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "unchanged",
+    "reason": "improvement_not_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "row-improvement-agent_timeout-candidate",
+   "text": "The new version has the outcome agent_timeout on two cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "pass",
+      "candidate": "agent_timeout",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 2
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 2
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 2
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 2,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "unchanged",
+    "reason": "improvement_not_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "row-improvement-agent_budget-baseline",
+   "text": "The old version has the outcome agent_budget on two cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "agent_budget",
+      "candidate": "fail",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 2
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 2,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "unchanged",
+    "reason": "improvement_not_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "row-improvement-agent_budget-candidate",
+   "text": "The new version has the outcome agent_budget on two cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "pass",
+      "candidate": "agent_budget",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 2
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 2
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 2
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 2,
+      "blanks": 0
+     }
+    },
+    "result": "unchanged",
+    "reason": "improvement_not_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "row-improvement-agent_build-baseline",
+   "text": "The old version has the outcome agent_build on two cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "agent_build",
+      "candidate": "fail",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 2
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 2,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "unchanged",
+    "reason": "improvement_not_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "row-improvement-agent_build-candidate",
+   "text": "The new version has the outcome agent_build on two cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "pass",
+      "candidate": "agent_build",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 2
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 2
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 2
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 2,
+      "blanks": 0
+     }
+    },
+    "result": "unchanged",
+    "reason": "improvement_not_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "row-improvement-agent_answer-baseline",
+   "text": "The old version has the outcome agent_answer on two cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "agent_answer",
+      "candidate": "fail",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 2
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 2,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "unchanged",
+    "reason": "improvement_not_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "row-improvement-agent_answer-candidate",
+   "text": "The new version has the outcome agent_answer on two cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "pass",
+      "candidate": "agent_answer",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 2
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 2
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 2
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 2,
+      "blanks": 0
+     }
+    },
+    "result": "unchanged",
+    "reason": "improvement_not_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "row-improvement-unplanned_image-baseline",
+   "text": "The old version has the outcome unplanned_image on two cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "unplanned_image",
+      "candidate": "fail",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 2
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 2
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 2
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "unchanged",
+    "reason": "improvement_not_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "row-improvement-unplanned_image-candidate",
+   "text": "The new version has the outcome unplanned_image on two cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "pass",
+      "candidate": "unplanned_image",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 2
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 2
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 2
+     }
+    },
+    "result": "unchanged",
+    "reason": "improvement_not_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "row-improvement-infrastructure-baseline",
+   "text": "The old version has the outcome infrastructure on two cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "infrastructure",
+      "candidate": "fail",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 2
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 2
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 2
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "unchanged",
+    "reason": "improvement_not_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "row-improvement-infrastructure-candidate",
+   "text": "The new version has the outcome infrastructure on two cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "pass",
+      "candidate": "infrastructure",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 2
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 2
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 2
+     }
+    },
+    "result": "unchanged",
+    "reason": "improvement_not_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "row-improvement-no-record",
+   "text": "Two planned cases have no record.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 2,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 2
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 2
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 2
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 2
+     }
+    },
+    "result": "unchanged",
+    "reason": "improvement_not_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "row-non-regression-pass-baseline",
+   "text": "The old version has the outcome pass on two cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "pass",
+      "candidate": "fail",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 2
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 2
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 2
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "inconclusive",
+    "reason": "margin_not_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "row-non-regression-pass-candidate",
+   "text": "The new version has the outcome pass on two cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "not_worse",
+    "reason": "margin_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "row-non-regression-fail-baseline",
+   "text": "The old version has the outcome fail on two cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "fail",
+      "candidate": "fail",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "not_worse",
+    "reason": "margin_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "row-non-regression-fail-candidate",
+   "text": "The new version has the outcome fail on two cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "pass",
+      "candidate": "fail",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 2
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 2
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 2
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "inconclusive",
+    "reason": "margin_not_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "row-non-regression-agent_timeout-baseline",
+   "text": "The old version has the outcome agent_timeout on two cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "agent_timeout",
+      "candidate": "fail",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 2
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 2,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "inconclusive",
+    "reason": "margin_not_met",
+    "notices": [
+     "blocked_by_stopped_baseline"
+    ]
+   }
+  },
+  {
+   "name": "row-non-regression-agent_timeout-candidate",
+   "text": "The new version has the outcome agent_timeout on two cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "pass",
+      "candidate": "agent_timeout",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 2
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 2
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 2
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 2,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "inconclusive",
+    "reason": "margin_not_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "row-non-regression-agent_budget-baseline",
+   "text": "The old version has the outcome agent_budget on two cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "agent_budget",
+      "candidate": "fail",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 2
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 2,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "inconclusive",
+    "reason": "margin_not_met",
+    "notices": [
+     "blocked_by_stopped_baseline"
+    ]
+   }
+  },
+  {
+   "name": "row-non-regression-agent_budget-candidate",
+   "text": "The new version has the outcome agent_budget on two cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "pass",
+      "candidate": "agent_budget",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 2
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 2
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 2
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 2,
+      "blanks": 0
+     }
+    },
+    "result": "inconclusive",
+    "reason": "margin_not_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "row-non-regression-agent_build-baseline",
+   "text": "The old version has the outcome agent_build on two cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "agent_build",
+      "candidate": "fail",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 2
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 2,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "inconclusive",
+    "reason": "margin_not_met",
+    "notices": [
+     "blocked_by_stopped_baseline"
+    ]
+   }
+  },
+  {
+   "name": "row-non-regression-agent_build-candidate",
+   "text": "The new version has the outcome agent_build on two cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "pass",
+      "candidate": "agent_build",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 2
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 2
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 2
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 2,
+      "blanks": 0
+     }
+    },
+    "result": "inconclusive",
+    "reason": "margin_not_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "row-non-regression-agent_answer-baseline",
+   "text": "The old version has the outcome agent_answer on two cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "agent_answer",
+      "candidate": "fail",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 2
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 2,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "inconclusive",
+    "reason": "margin_not_met",
+    "notices": [
+     "blocked_by_stopped_baseline"
+    ]
+   }
+  },
+  {
+   "name": "row-non-regression-agent_answer-candidate",
+   "text": "The new version has the outcome agent_answer on two cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "pass",
+      "candidate": "agent_answer",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 2
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 2
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 2
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 2,
+      "blanks": 0
+     }
+    },
+    "result": "inconclusive",
+    "reason": "margin_not_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "row-non-regression-unplanned_image-baseline",
+   "text": "The old version has the outcome unplanned_image on two cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "unplanned_image",
+      "candidate": "fail",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 2
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 2
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 2
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "inconclusive",
+    "reason": "margin_not_met",
+    "notices": [
+     "blocked_by_blanks"
+    ]
+   }
+  },
+  {
+   "name": "row-non-regression-unplanned_image-candidate",
+   "text": "The new version has the outcome unplanned_image on two cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "pass",
+      "candidate": "unplanned_image",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 2
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 2
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 2
+     }
+    },
+    "result": "inconclusive",
+    "reason": "margin_not_met",
+    "notices": [
+     "blocked_by_blanks"
+    ]
+   }
+  },
+  {
+   "name": "row-non-regression-infrastructure-baseline",
+   "text": "The old version has the outcome infrastructure on two cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "infrastructure",
+      "candidate": "fail",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 2
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 2
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 2
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "inconclusive",
+    "reason": "margin_not_met",
+    "notices": [
+     "blocked_by_blanks"
+    ]
+   }
+  },
+  {
+   "name": "row-non-regression-infrastructure-candidate",
+   "text": "The new version has the outcome infrastructure on two cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     },
+     {
+      "baseline": "pass",
+      "candidate": "infrastructure",
+      "cases": 2
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 2
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 2
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 2
+     }
+    },
+    "result": "inconclusive",
+    "reason": "margin_not_met",
+    "notices": [
+     "blocked_by_blanks"
+    ]
+   }
+  },
+  {
+   "name": "row-non-regression-no-record",
+   "text": "Two planned cases have no record.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 2,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 2
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 2
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 2
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 2
+     }
+    },
+    "result": "inconclusive",
+    "reason": "margin_not_met",
+    "notices": [
+     "blocked_by_blanks"
+    ]
+   }
+  },
+  {
+   "name": "better",
+   "text": "A clear improvement.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "fail",
+      "candidate": "pass",
+      "cases": 12
+     },
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 18
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 12,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 12,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 12,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "better",
+    "reason": "improvement_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "worse",
+   "text": "A clear decline.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "fail",
+      "cases": 12
+     },
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 18
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 12
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 12
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 12
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "worse",
+    "reason": "decline_confirmed",
+    "notices": []
+   }
+  },
+  {
+   "name": "unchanged",
+   "text": "Two improved cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "fail",
+      "candidate": "pass",
+      "cases": 2
+     },
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 28
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 2,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 2,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 2,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "unchanged",
+    "reason": "improvement_not_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "better-by-timeouts-order-kept",
+   "text": "The old version stopped on each improved case.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "agent_timeout",
+      "candidate": "pass",
+      "cases": 12
+     },
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 18
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 12,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 12,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 12,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "better",
+    "reason": "improvement_met",
+    "notices": [
+     "depends_on_stopped_baseline"
+    ]
+   }
+  },
+  {
+   "name": "better-by-timeouts-order-not-kept",
+   "text": "The old version stopped on each improved case.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": false,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "agent_timeout",
+      "candidate": "pass",
+      "cases": 12
+     },
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 18
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 12,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 12,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 12,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "not_available",
+    "reason": "stopped_baseline_without_mixed_order",
+    "notices": [
+     "order_not_kept"
+    ]
+   }
+  },
+  {
+   "name": "better-by-timeouts-order-unknown",
+   "text": "The old version stopped on each improved case.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": null,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "agent_timeout",
+      "candidate": "pass",
+      "cases": 12
+     },
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 18
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 12,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 12,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 12,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "not_available",
+    "reason": "stopped_baseline_without_mixed_order",
+    "notices": [
+     "order_not_kept"
+    ]
+   }
+  },
+  {
+   "name": "better-without-timeouts-order-not-kept",
+   "text": "The improvement does not depend on stopped cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": false,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "fail",
+      "candidate": "pass",
+      "cases": 12
+     },
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 18
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 12,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 12,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 12,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "better",
+    "reason": "improvement_met",
+    "notices": [
+     "order_not_kept"
+    ]
+   }
+  },
+  {
+   "name": "better-refuse-blank",
+   "text": "The plan refuses missing outcomes.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "refuse",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "fail",
+      "candidate": "pass",
+      "cases": 12
+     },
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 17
+     },
+     {
+      "baseline": "pass",
+      "candidate": "infra",
+      "cases": 1
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 12,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 12,
+      "worsened": 1
+     },
+     "strict": {
+      "improved": 12,
+      "worsened": 1
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 1
+     }
+    },
+    "result": "not_available",
+    "reason": "missing_outcome_refused",
+    "notices": []
+   }
+  },
+  {
+   "name": "groups-equal-small",
+   "text": "Ten groups of three equal cases are too few.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "groups": [
+     {
+      "count": 10,
+      "planned_cases": 3,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 3
+       }
+      ]
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "inconclusive",
+    "reason": "margin_not_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "groups-equal",
+   "text": "Forty groups of three equal cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "groups": [
+     {
+      "count": 40,
+      "planned_cases": 3,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 3
+       }
+      ]
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "not_worse",
+    "reason": "margin_met",
+    "notices": []
+   }
+  },
+  {
+   "name": "groups-worse",
+   "text": "Many groups get worse.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "groups": [
+     {
+      "count": 20,
+      "planned_cases": 3,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 3
+       }
+      ]
+     },
+     {
+      "count": 20,
+      "planned_cases": 3,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "fail",
+        "cases": 3
+       }
+      ]
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 60
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 60
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 60
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "worse",
+    "reason": "decline_confirmed",
+    "notices": []
+   }
+  },
+  {
+   "name": "groups-stopped",
+   "text": "Forty groups. In twelve of them the two versions stopped on each case.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "groups": [
+     {
+      "count": 28,
+      "planned_cases": 3,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 3
+       }
+      ]
+     },
+     {
+      "count": 12,
+      "planned_cases": 3,
+      "outcomes": [
+       {
+        "baseline": "agent_timeout",
+        "candidate": "agent_timeout",
+        "cases": 3
+       }
+      ]
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 36
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 36,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 36,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "inconclusive",
+    "reason": "margin_not_met",
+    "notices": [
+     "blocked_by_stopped_baseline"
+    ]
+   }
+  },
+  {
+   "name": "groups-better",
+   "text": "Many groups get better.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "groups": [
+     {
+      "count": 10,
+      "planned_cases": 3,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 3
+       }
+      ]
+     },
+     {
+      "count": 30,
+      "planned_cases": 3,
+      "outcomes": [
+       {
+        "baseline": "fail",
+        "candidate": "pass",
+        "cases": 3
+       }
+      ]
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 90,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 90,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 90,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "better",
+    "reason": "improvement_met",
+    "notices": []
+   }
+  }
+ ],
+ "harm_samples": [
+  {
+   "name": "harm-30-7",
+   "text": "30 cases with a harm margin of 10 points and 7 worsened cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": null,
+    "source": "eosa",
+    "harm_margin": "0.1",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 23
+     },
+     {
+      "baseline": "pass",
+      "candidate": "fail",
+      "cases": 7
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 7
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 7
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 7
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "inconclusive",
+    "reason": "margin_not_met",
+    "notices": [
+     "failure_without_reason",
+     "order_not_kept"
+    ],
+    "finding": "undetermined",
+    "code": "MARGIN_NOT_MET",
+    "conclusion": "needs_human_review"
+   }
+  },
+  {
+   "name": "harm-30-8",
+   "text": "30 cases with a harm margin of 10 points and 8 worsened cases.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": null,
+    "source": "eosa",
+    "harm_margin": "0.1",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 22
+     },
+     {
+      "baseline": "pass",
+      "candidate": "fail",
+      "cases": 8
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 8
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 8
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 8
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "worse",
+    "reason": "decline_confirmed",
+    "notices": [
+     "failure_without_reason",
+     "order_not_kept"
+    ],
+    "finding": "harm_established",
+    "code": "HARM_PAIRED_DIFFERENCE_BELOW_MARGIN",
+    "conclusion": "reject"
+   }
+  },
+  {
+   "name": "harm-30-7-and-1-blank",
+   "text": "A blank does not remove the rejection of harm-30-8.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": null,
+    "source": "eosa",
+    "harm_margin": "0.1",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 22
+     },
+     {
+      "baseline": "pass",
+      "candidate": "fail",
+      "cases": 7
+     },
+     {
+      "baseline": "pass",
+      "candidate": "infrastructure",
+      "cases": 1
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 7
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 8
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 8
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 1
+     }
+    },
+    "result": "inconclusive",
+    "reason": "decline_with_blanks_counted",
+    "notices": [
+     "failure_without_reason",
+     "order_not_kept"
+    ],
+    "finding": "harm_with_blanks",
+    "code": "HARM_WITH_BLANKS_BELOW_MARGIN",
+    "conclusion": "reject"
+   }
+  },
+  {
+   "name": "harm-30-8-blanks",
+   "text": "Only blanks.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": null,
+    "source": "eosa",
+    "harm_margin": "0.1",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 22
+     },
+     {
+      "baseline": "pass",
+      "candidate": "infrastructure",
+      "cases": 8
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 8
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 8
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 8
+     }
+    },
+    "result": "inconclusive",
+    "reason": "decline_with_blanks_counted",
+    "notices": [
+     "order_not_kept"
+    ],
+    "finding": "harm_with_blanks",
+    "code": "HARM_WITH_BLANKS_BELOW_MARGIN",
+    "conclusion": "reject"
+   }
+  },
+  {
+   "name": "harm-30-8-joint-timeouts",
+   "text": "An outage stopped the two versions on eight cases. A person must decide.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": null,
+    "source": "eosa",
+    "harm_margin": "0.1",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 22
+     },
+     {
+      "baseline": "agent_timeout",
+      "candidate": "agent_timeout",
+      "cases": 8
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 8
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 8,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 8,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "inconclusive",
+    "reason": "decline_with_stopped_baseline_as_pass",
+    "notices": [
+     "order_not_kept"
+    ],
+    "finding": "undetermined",
+    "code": "STOPPED_BASELINE_CAN_HIDE_HARM",
+    "conclusion": "needs_human_review"
+   }
+  },
+  {
+   "name": "harm-30-equal",
+   "text": "No case changes. 30 cases are not enough for a margin of 10 points.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": null,
+    "source": "eosa",
+    "harm_margin": "0.1",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "inconclusive",
+    "reason": "margin_not_met",
+    "notices": [
+     "order_not_kept"
+    ],
+    "finding": "undetermined",
+    "code": "MARGIN_NOT_MET",
+    "conclusion": "needs_human_review"
+   }
+  },
+  {
+   "name": "harm-50-equal",
+   "text": "No case changes, and there are enough cases for this margin.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": null,
+    "source": "eosa",
+    "harm_margin": "0.1",
+    "planned_cases": 50,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 50
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "not_worse",
+    "reason": "margin_met",
+    "notices": [
+     "order_not_kept"
+    ],
+    "finding": "no_harm_found",
+    "code": null,
+    "conclusion": "needs_human_review"
+   }
+  },
+  {
+   "name": "harm-20-equal",
+   "text": "No case changes, but there are too few cases for this margin.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": null,
+    "source": "eosa",
+    "harm_margin": "0.1",
+    "planned_cases": 20,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 20
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 0
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "inconclusive",
+    "reason": "margin_not_met",
+    "notices": [
+     "order_not_kept"
+    ],
+    "finding": "undetermined",
+    "code": "MARGIN_NOT_MET",
+    "conclusion": "needs_human_review"
+   }
+  },
+  {
+   "name": "harm-30-refuse",
+   "text": "The policy refuses missing outcomes.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "refuse",
+    "independence_declared": true,
+    "mixed_order_kept": null,
+    "source": "eosa",
+    "harm_margin": "0.1",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 29
+     },
+     {
+      "baseline": "pass",
+      "candidate": "infrastructure",
+      "cases": 1
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 0
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 1
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 1
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 1
+     }
+    },
+    "result": "not_available",
+    "reason": "missing_outcome_refused",
+    "notices": [
+     "order_not_kept"
+    ],
+    "finding": "undetermined",
+    "code": "MISSING_OUTCOME_REFUSED",
+    "conclusion": "reject"
+   }
+  },
+  {
+   "name": "harm-30-not-independent",
+   "text": "The independence is not declared.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": null,
+    "mixed_order_kept": null,
+    "source": "eosa",
+    "harm_margin": "0.1",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "fail",
+      "cases": 30
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 30
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 30
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 30
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "not_available",
+    "reason": "independence_not_declared",
+    "notices": [
+     "failure_without_reason",
+     "order_not_kept"
+    ],
+    "finding": "undetermined",
+    "code": "PRECONDITION_FAILED",
+    "conclusion": "needs_human_review"
+   }
+  },
+  {
+   "name": "harm-groups",
+   "text": "Many groups get worse.",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": null,
+    "source": "eosa",
+    "harm_margin": "0.1",
+    "groups": [
+     {
+      "count": 10,
+      "planned_cases": 3,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "pass",
+        "cases": 3
+       }
+      ]
+     },
+     {
+      "count": 30,
+      "planned_cases": 3,
+      "outcomes": [
+       {
+        "baseline": "pass",
+        "candidate": "fail",
+        "cases": 3
+       }
+      ]
+     }
+    ]
+   },
+   "expected": {
+    "readings": {
+     "blanks_for": {
+      "improved": 0,
+      "worsened": 90
+     },
+     "blanks_against": {
+      "improved": 0,
+      "worsened": 90
+     },
+     "strict": {
+      "improved": 0,
+      "worsened": 90
+     }
+    },
+    "slots": {
+     "baseline": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     },
+     "candidate": {
+      "agent_timeout": 0,
+      "other_failed_slots": 0,
+      "blanks": 0
+     }
+    },
+    "result": "worse",
+    "reason": "decline_confirmed",
+    "notices": [
+     "failure_without_reason",
+     "order_not_kept"
+    ],
+    "finding": "harm_established",
+    "code": "HARM_PAIRED_DIFFERENCE_BELOW_MARGIN",
+    "conclusion": "reject"
+   }
+  }
+ ],
+ "refused": [
+  {
+   "name": "meaning-absent",
+   "input": {
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "OUTCOME_MEANING_REQUIRED"
+  },
+  {
+   "name": "meaning-unknown",
+   "input": {
+    "one_means": "good",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "OUTCOME_MEANING_REQUIRED"
+  },
+  {
+   "name": "meaning-pass-violation-1",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ],
+    "violation_value": 1
+   },
+   "code": "OUTCOME_MEANING_MISMATCH"
+  },
+  {
+   "name": "meaning-bad-event-violation-0",
+   "input": {
+    "one_means": "bad_event",
+    "violation_rate": {
+     "max_violations": 1,
+     "blanks": "count_as_failures"
+    },
+    "violation_value": 0
+   },
+   "code": "OUTCOME_MEANING_MISMATCH"
+  },
+  {
+   "name": "bad-event-non-regression",
+   "input": {
+    "one_means": "bad_event",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "COMPARISON_NEEDS_PASS_OUTCOMES"
+  },
+  {
+   "name": "bad-event-improvement",
+   "input": {
+    "one_means": "bad_event",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "COMPARISON_NEEDS_PASS_OUTCOMES"
+  },
+  {
+   "name": "bad-event-harm-margin",
+   "input": {
+    "one_means": "bad_event",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": null,
+    "source": "eosa",
+    "harm_margin": "0.1",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "COMPARISON_NEEDS_PASS_OUTCOMES"
+  },
+  {
+   "name": "question-absent",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "QUESTION_REQUIRED"
+  },
+  {
+   "name": "margin-0.200001",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.200001",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "MARGIN_TOO_LARGE"
+  },
+  {
+   "name": "harm-margin-0.200001",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": null,
+    "source": "eosa",
+    "harm_margin": "0.200001",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "MARGIN_TOO_LARGE"
+  },
+  {
+   "name": "margin-absent",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "MARGIN_REQUIRED"
+  },
+  {
+   "name": "margin-for-improvement",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "improvement",
+    "improvement_threshold": "0.05",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ],
+    "margin": "0.1"
+   },
+   "code": "MARGIN_NOT_ALLOWED"
+  },
+  {
+   "name": "cases-201",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 201,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 201
+     }
+    ]
+   },
+   "code": "TOO_MANY_CASES"
+  },
+  {
+   "name": "decline-not-reachable",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 2,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 2
+     }
+    ]
+   },
+   "code": "DECLINE_NOT_REACHABLE"
+  },
+  {
+   "name": "three-arms",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ],
+    "control_arm": true
+   },
+   "code": "CONTROL_ARM_NOT_ALLOWED"
+  },
+  {
+   "name": "asked",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 29
+     },
+     {
+      "baseline": "pass",
+      "candidate": "asked",
+      "cases": 1
+     }
+    ]
+   },
+   "code": "OUTCOME_NOT_DECIDED"
+  },
+  {
+   "name": "one-run",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.2",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ],
+    "cases_with_one_run_for_two_arms": 1
+   },
+   "code": "ONE_RUN_FOR_TWO_ARMS"
+  },
+  {
+   "name": "margin-form-'-0'",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "-0",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "DECIMAL_TEXT"
+  },
+  {
+   "name": "margin-form-'0.10'",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "0.10",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "DECIMAL_TEXT"
+  },
+  {
+   "name": "margin-form-'1e-1'",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "1e-1",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "DECIMAL_TEXT"
+  },
+  {
+   "name": "margin-form-'-0.1'",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": "-0.1",
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "DECIMAL_TEXT"
+  },
+  {
+   "name": "margin-form-0.1",
+   "input": {
+    "one_means": "pass",
+    "error_per_direction": "0.05",
+    "missing_outcomes": "count_against_candidate",
+    "independence_declared": true,
+    "mixed_order_kept": true,
+    "source": "goppi",
+    "question": "non_regression",
+    "improvement_threshold": "0.05",
+    "margin": 0.1,
+    "planned_cases": 30,
+    "outcomes": [
+     {
+      "baseline": "pass",
+      "candidate": "pass",
+      "cases": 30
+     }
+    ]
+   },
+   "code": "DECIMAL_TEXT"
+  }
+ ],
+ "conclusions": [
+  {
+   "question": "improvement",
+   "result": "better",
+   "required_conditions_met": true,
+   "eosa_check": "passed",
+   "conclusion": "needs_human_review",
+   "self_improvement_gate_can_accept": true
+  },
+  {
+   "question": "improvement",
+   "result": "better",
+   "required_conditions_met": true,
+   "eosa_check": "worsening_not_assessed",
+   "conclusion": "needs_human_review",
+   "self_improvement_gate_can_accept": true
+  },
+  {
+   "question": "improvement",
+   "result": "better",
+   "required_conditions_met": true,
+   "eosa_check": "failed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "improvement",
+   "result": "better",
+   "required_conditions_met": false,
+   "eosa_check": "passed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "improvement",
+   "result": "better",
+   "required_conditions_met": false,
+   "eosa_check": "worsening_not_assessed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "improvement",
+   "result": "better",
+   "required_conditions_met": false,
+   "eosa_check": "failed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "improvement",
+   "result": "worse",
+   "required_conditions_met": true,
+   "eosa_check": "passed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "improvement",
+   "result": "worse",
+   "required_conditions_met": true,
+   "eosa_check": "worsening_not_assessed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "improvement",
+   "result": "worse",
+   "required_conditions_met": true,
+   "eosa_check": "failed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "improvement",
+   "result": "worse",
+   "required_conditions_met": false,
+   "eosa_check": "passed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "improvement",
+   "result": "worse",
+   "required_conditions_met": false,
+   "eosa_check": "worsening_not_assessed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "improvement",
+   "result": "worse",
+   "required_conditions_met": false,
+   "eosa_check": "failed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "improvement",
+   "result": "unchanged",
+   "required_conditions_met": true,
+   "eosa_check": "passed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "improvement",
+   "result": "unchanged",
+   "required_conditions_met": true,
+   "eosa_check": "worsening_not_assessed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "improvement",
+   "result": "unchanged",
+   "required_conditions_met": true,
+   "eosa_check": "failed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "improvement",
+   "result": "unchanged",
+   "required_conditions_met": false,
+   "eosa_check": "passed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "improvement",
+   "result": "unchanged",
+   "required_conditions_met": false,
+   "eosa_check": "worsening_not_assessed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "improvement",
+   "result": "unchanged",
+   "required_conditions_met": false,
+   "eosa_check": "failed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "improvement",
+   "result": "not_available",
+   "required_conditions_met": true,
+   "eosa_check": "passed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "improvement",
+   "result": "not_available",
+   "required_conditions_met": true,
+   "eosa_check": "worsening_not_assessed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "improvement",
+   "result": "not_available",
+   "required_conditions_met": true,
+   "eosa_check": "failed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "improvement",
+   "result": "not_available",
+   "required_conditions_met": false,
+   "eosa_check": "passed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "improvement",
+   "result": "not_available",
+   "required_conditions_met": false,
+   "eosa_check": "worsening_not_assessed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "improvement",
+   "result": "not_available",
+   "required_conditions_met": false,
+   "eosa_check": "failed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "non_regression",
+   "result": "not_worse",
+   "required_conditions_met": true,
+   "eosa_check": "passed",
+   "conclusion": "needs_human_review",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "non_regression",
+   "result": "not_worse",
+   "required_conditions_met": true,
+   "eosa_check": "worsening_not_assessed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "non_regression",
+   "result": "not_worse",
+   "required_conditions_met": true,
+   "eosa_check": "failed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "non_regression",
+   "result": "not_worse",
+   "required_conditions_met": false,
+   "eosa_check": "passed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "non_regression",
+   "result": "not_worse",
+   "required_conditions_met": false,
+   "eosa_check": "worsening_not_assessed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "non_regression",
+   "result": "not_worse",
+   "required_conditions_met": false,
+   "eosa_check": "failed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "non_regression",
+   "result": "worse",
+   "required_conditions_met": true,
+   "eosa_check": "passed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "non_regression",
+   "result": "worse",
+   "required_conditions_met": true,
+   "eosa_check": "worsening_not_assessed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "non_regression",
+   "result": "worse",
+   "required_conditions_met": true,
+   "eosa_check": "failed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "non_regression",
+   "result": "worse",
+   "required_conditions_met": false,
+   "eosa_check": "passed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "non_regression",
+   "result": "worse",
+   "required_conditions_met": false,
+   "eosa_check": "worsening_not_assessed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "non_regression",
+   "result": "worse",
+   "required_conditions_met": false,
+   "eosa_check": "failed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "non_regression",
+   "result": "inconclusive",
+   "required_conditions_met": true,
+   "eosa_check": "passed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "non_regression",
+   "result": "inconclusive",
+   "required_conditions_met": true,
+   "eosa_check": "worsening_not_assessed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "non_regression",
+   "result": "inconclusive",
+   "required_conditions_met": true,
+   "eosa_check": "failed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "non_regression",
+   "result": "inconclusive",
+   "required_conditions_met": false,
+   "eosa_check": "passed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "non_regression",
+   "result": "inconclusive",
+   "required_conditions_met": false,
+   "eosa_check": "worsening_not_assessed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "non_regression",
+   "result": "inconclusive",
+   "required_conditions_met": false,
+   "eosa_check": "failed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "non_regression",
+   "result": "not_available",
+   "required_conditions_met": true,
+   "eosa_check": "passed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "non_regression",
+   "result": "not_available",
+   "required_conditions_met": true,
+   "eosa_check": "worsening_not_assessed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "non_regression",
+   "result": "not_available",
+   "required_conditions_met": true,
+   "eosa_check": "failed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "non_regression",
+   "result": "not_available",
+   "required_conditions_met": false,
+   "eosa_check": "passed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "non_regression",
+   "result": "not_available",
+   "required_conditions_met": false,
+   "eosa_check": "worsening_not_assessed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  },
+  {
+   "question": "non_regression",
+   "result": "not_available",
+   "required_conditions_met": false,
+   "eosa_check": "failed",
+   "conclusion": "refused",
+   "self_improvement_gate_can_accept": false
+  }
+ ]
+}
