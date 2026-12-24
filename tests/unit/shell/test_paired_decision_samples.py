@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import subprocess
@@ -15,12 +16,19 @@ import pytest
 from _repo_paths import repo_root
 
 from eosa.instrument.evidence import paired_decision
+from eosa.instrument.evidence.paired_case_decision import FAILED_SLOT_REASONS
 from eosa.instrument.evidence.paired_decision import (
+    DECISION_ERROR,
+    LARGEST_ERROR,
     OUTWARD,
     SMALLEST_ERROR,
     PairedDecision,
     PairedUnit,
     decide_paired_difference,
+)
+from eosa.instrument.evidence.paired_outcome_decision import (
+    PairedOutcomeDecision,
+    decide_paired_outcomes,
 )
 from eosa.instrument.service.rare_violation import exact_upper_limit
 
@@ -28,8 +36,12 @@ ROOT = repo_root(Path(__file__).resolve())
 FILE = ROOT / "fixtures/conformance/paired-decision-v1/samples.json"
 DOCUMENT = cast(dict[str, Any], json.loads(FILE.read_text()))
 SAMPLES = cast(list[dict[str, Any]], DOCUMENT["samples"])
+OUTCOME_SAMPLES = cast(list[dict[str, Any]], DOCUMENT["outcome_samples"])
 EDGES = [row for row in SAMPLES if row["name"].startswith("edge-")]
 CLOSE = cast(list[str], DOCUMENT["tolerance"]["applies_to"])
+# The samples of the earlier version of the file. Their error is 0.025 or less.
+FIRST_SAMPLES = 59
+FIRST_DIGEST = "10403e33da851792585b372b54671549344c4ce3576b4786b8382a37713118bb"
 
 
 def _decide(sample: dict[str, Any]) -> PairedDecision:
@@ -57,6 +69,127 @@ def test_the_function_gives_the_shared_sample(sample: dict[str, Any]) -> None:
             assert actual == pytest.approx(expected, rel=0, abs=DOCUMENT["tolerance"]["absolute"])
         else:
             assert actual == expected, name
+
+
+def test_the_samples_of_the_earlier_version_do_not_change() -> None:
+    """A result that an older eosa gave with an error of 0.025 or less stays the same."""
+    first = SAMPLES[:FIRST_SAMPLES]
+    text = json.dumps(first, sort_keys=True, separators=(",", ":"))
+    assert hashlib.sha256(text.encode()).hexdigest() == FIRST_DIGEST
+    assert max(row["input"]["error_per_direction"] for row in first) == DECISION_ERROR
+    later = {row["input"]["error_per_direction"] for row in SAMPLES[FIRST_SAMPLES:]}
+    assert later == {DECISION_ERROR, 0.03, LARGEST_ERROR}
+
+
+def test_each_pair_of_error_samples_differs_only_in_the_error_and_the_state() -> None:
+    wide = {row["name"]: row for row in SAMPLES if row["name"].startswith("error-wide-")}
+    assert len(wide) == len(("cases", "cases-below", "groups", "family"))
+    for name, row in wide.items():
+        narrow = next(
+            other for other in SAMPLES if other["name"] == name.replace("-wide-", "-narrow-")
+        )
+        assert row["input"] == narrow["input"] | {"error_per_direction": LARGEST_ERROR}
+        assert narrow["input"]["error_per_direction"] == DECISION_ERROR
+        assert row["expected"]["state"] in ("at_or_above", "below")
+        assert narrow["expected"]["state"] == "withheld"
+
+
+def _decide_outcomes(sample: dict[str, Any]) -> PairedOutcomeDecision:
+    given = sample["input"]
+    units = [
+        (row["cases"], [
+            (slot["baseline"], slot["candidate"])
+            for slot in row["outcomes"]
+            for _ in range(slot["count"])
+        ])
+        for row in given["units"]
+        for _ in range(row["count"])
+    ]
+    return decide_paired_outcomes(
+        units,
+        independence_declared=given["independence_declared"],
+        threshold=given["threshold"],
+        error_per_direction=given["error_per_direction"],
+        exact_upper=exact_upper_limit,
+    )
+
+
+def _rows(sample: dict[str, Any], name: str) -> list[PairedUnit]:
+    return [
+        PairedUnit(row["cases"], row["lowest"], row["highest"])
+        for row in sample["expected"][name]
+        for _ in range(row["count"])
+    ]
+
+
+@pytest.mark.parametrize("sample", OUTCOME_SAMPLES, ids=[row["name"] for row in OUTCOME_SAMPLES])
+def test_the_function_gives_the_shared_outcome_sample(sample: dict[str, Any]) -> None:
+    result, expected = _decide_outcomes(sample), sample["expected"]
+    close = pytest.approx(expected["lower"], rel=0, abs=DOCUMENT["tolerance"]["absolute"])
+    first, second = result.decision, result.decision_with_failed_baseline_missing
+    assert list(result.units) == _rows(sample, "units")
+    assert (first.state, first.reason, first.method) == (
+        expected["state"], expected["reason"], expected["method"]
+    )
+    assert first.lower == (None if expected["lower"] is None else close)
+    assert first.upper == (None if expected["upper"] is None else pytest.approx(
+        expected["upper"], rel=0, abs=DOCUMENT["tolerance"]["absolute"]
+    ))
+    assert result.failed_baseline_slots == expected["failed_baseline_slots"]
+    assert result.failed_baseline_slots_by_reason() == expected["failed_baseline_slots_by_reason"]
+    assert list(expected["failed_baseline_slots_by_reason"]) == list(FAILED_SLOT_REASONS)
+    assert result.state_with_failed_baseline_missing == (
+        expected["state_with_failed_baseline_missing"]
+    )
+    assert result.baseline_failure_notice is expected["baseline_failure_notice"]
+    if second is None:
+        assert expected["lower_with_failed_baseline_missing"] is None
+    else:
+        assert second.lower == pytest.approx(
+            expected["lower_with_failed_baseline_missing"],
+            rel=0, abs=DOCUMENT["tolerance"]["absolute"],
+        )
+        # The second calculation is the plain rule on the second units of the sample.
+        given = sample["input"]
+        assert second == decide_paired_difference(
+            _rows(sample, "units_with_failed_baseline_missing"),
+            independence_declared=given["independence_declared"],
+            threshold=given["threshold"],
+            error_per_direction=given["error_per_direction"],
+            exact_upper=exact_upper_limit,
+        )
+
+
+def test_the_outcome_samples_cover_each_reason_with_and_without_a_notice() -> None:
+    seen: set[tuple[str, bool]] = set()
+    for sample in OUTCOME_SAMPLES:
+        expected = sample["expected"]
+        if expected["state_with_failed_baseline_missing"] is None:
+            assert expected["baseline_failure_notice"] is False
+            continue
+        assert expected["state"] == "at_or_above" and expected["failed_baseline_slots"] > 0
+        assert expected["baseline_failure_notice"] is (
+            expected["state_with_failed_baseline_missing"] != "at_or_above"
+        )
+        for reason, count in expected["failed_baseline_slots_by_reason"].items():
+            if count:
+                seen.add((reason, expected["baseline_failure_notice"]))
+    assert seen == {(reason, notice) for reason in FAILED_SLOT_REASONS for notice in (True, False)}
+    methods = {
+        (row["expected"]["method"], row["expected"]["baseline_failure_notice"])
+        for row in OUTCOME_SAMPLES if row["expected"]["state_with_failed_baseline_missing"]
+    }
+    assert len(methods) == len(("case", "group")) * len((True, False))
+    errors = {row["input"]["error_per_direction"] for row in OUTCOME_SAMPLES}
+    assert errors == {DECISION_ERROR, LARGEST_ERROR}
+
+
+def test_no_outcome_sample_threshold_is_within_the_tolerance_of_a_bound() -> None:
+    for sample in OUTCOME_SAMPLES:
+        expected, threshold = sample["expected"], sample["input"]["threshold"]
+        for name in ("lower", "upper", "lower_with_failed_baseline_missing"):
+            if expected[name] is not None:
+                assert abs(expected[name] - threshold) > OUTWARD
 
 
 def _changed() -> set[str]:

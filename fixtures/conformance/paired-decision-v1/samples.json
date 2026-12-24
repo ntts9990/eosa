@@ -12,7 +12,8 @@
       "size_ratio",
       "estimate",
       "lower",
-      "upper"
+      "upper",
+      "lower_with_failed_baseline_missing"
     ],
     "note": "All other expected values must be equal. The tolerance never decides a state."
   },
@@ -1576,6 +1577,2850 @@
         "minimum_units_at_or_above": 90,
         "minimum_units_below": 127,
         "minimum_units_no_change": 401
+      }
+    },
+    {
+      "name": "wide-declared",
+      "description": "The sample `declared` with the largest permitted error.",
+      "input": {
+        "units": [
+          {"count": 15, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 5, "cases": 1, "lowest": -1, "highest": -1},
+          {"count": 80, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "independence_declared": true,
+        "threshold": -0.1,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "state": "at_or_above",
+        "reason": null,
+        "method": "clopper_pearson_paired_union.v1",
+        "independent_units": 100,
+        "planned_cases": 100,
+        "size_ratio": 1.0000000000000000e+00,
+        "estimate": 1.0000000000000001e-01,
+        "lower": -2.6701343548979243e-02,
+        "upper": 2.1916641529833725e-01,
+        "minimum_units_at_or_above": 5,
+        "minimum_units_below": 7
+      }
+    },
+    {
+      "name": "wide-not-declared",
+      "description": "Independence is declared as false.",
+      "input": {
+        "units": [
+          {"count": 15, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 5, "cases": 1, "lowest": -1, "highest": -1},
+          {"count": 80, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "independence_declared": false,
+        "threshold": -0.1,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "state": "withheld",
+        "reason": "independence_not_declared",
+        "method": "clopper_pearson_paired_union.v1",
+        "independent_units": 100,
+        "planned_cases": 100,
+        "size_ratio": 1.0000000000000000e+00,
+        "estimate": 1.0000000000000001e-01,
+        "lower": null,
+        "upper": null,
+        "minimum_units_at_or_above": 5,
+        "minimum_units_below": 7
+      }
+    },
+    {
+      "name": "error-wide-cases",
+      "description": "Nine of twenty cases change to pass. The error is 0.05.",
+      "input": {
+        "units": [
+          {"count": 9, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 11, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "independence_declared": true,
+        "threshold": 0.05,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "state": "at_or_above",
+        "reason": null,
+        "method": "clopper_pearson_paired_union.v1",
+        "independent_units": 20,
+        "planned_cases": 20,
+        "size_ratio": 1.0000000000000000e+00,
+        "estimate": 4.5000000000000001e-01,
+        "lower": 6.1165174244870398e-02,
+        "upper": 6.8524690737222349e-01,
+        "minimum_units_at_or_above": 6,
+        "minimum_units_below": 5
+      }
+    },
+    {
+      "name": "error-narrow-cases",
+      "description": "Nine of twenty cases change to pass. The error is 0.025.",
+      "input": {
+        "units": [
+          {"count": 9, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 11, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "independence_declared": true,
+        "threshold": 0.05,
+        "error_per_direction": 0.025
+      },
+      "expected": {
+        "state": "withheld",
+        "reason": "interval_crosses_threshold",
+        "method": "clopper_pearson_paired_union.v1",
+        "independent_units": 20,
+        "planned_cases": 20,
+        "size_ratio": 1.0000000000000000e+00,
+        "estimate": 4.5000000000000001e-01,
+        "lower": 9.7135636838732217e-03,
+        "upper": 7.1215430078730002e-01,
+        "minimum_units_at_or_above": 7,
+        "minimum_units_below": 6
+      }
+    },
+    {
+      "name": "error-wide-cases-below",
+      "description": "Ten of twenty cases change to fail. The error is 0.05.",
+      "input": {
+        "units": [
+          {"count": 10, "cases": 1, "lowest": -1, "highest": -1},
+          {"count": 10, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "independence_declared": true,
+        "threshold": -0.1,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "state": "below",
+        "reason": null,
+        "method": "clopper_pearson_paired_union.v1",
+        "independent_units": 20,
+        "planned_cases": 20,
+        "size_ratio": 1.0000000000000000e+00,
+        "estimate": -5.0000000000000000e-01,
+        "lower": -7.2853719338647172e-01,
+        "upper": -1.0251085001878137e-01,
+        "minimum_units_at_or_above": 5,
+        "minimum_units_below": 7
+      }
+    },
+    {
+      "name": "error-narrow-cases-below",
+      "description": "Ten of twenty cases change to fail. The error is 0.025.",
+      "input": {
+        "units": [
+          {"count": 10, "cases": 1, "lowest": -1, "highest": -1},
+          {"count": 10, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "independence_declared": true,
+        "threshold": -0.1,
+        "error_per_direction": 0.025
+      },
+      "expected": {
+        "state": "withheld",
+        "reason": "interval_crosses_threshold",
+        "method": "clopper_pearson_paired_union.v1",
+        "independent_units": 20,
+        "planned_cases": 20,
+        "size_ratio": 1.0000000000000000e+00,
+        "estimate": -5.0000000000000000e-01,
+        "lower": -7.5379371259143735e-01,
+        "upper": -4.9195894709942123e-02,
+        "minimum_units_at_or_above": 6,
+        "minimum_units_below": 8
+      }
+    },
+    {
+      "name": "error-wide-groups",
+      "description": "Ten of twenty groups of four change to pass. The error is 0.05.",
+      "input": {
+        "units": [
+          {"count": 10, "cases": 4, "lowest": 4, "highest": 4},
+          {"count": 10, "cases": 4, "lowest": 0, "highest": 0}
+        ],
+        "independence_declared": true,
+        "threshold": 0.05,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "state": "at_or_above",
+        "reason": null,
+        "method": "chernoff_kl_group_union.v1",
+        "independent_units": 20,
+        "planned_cases": 80,
+        "size_ratio": 1.0000000000000000e+00,
+        "estimate": 5.0000000000000000e-01,
+        "lower": 5.2947724223933540e-02,
+        "upper": 7.7810031918131950e-01,
+        "minimum_units_at_or_above": 6,
+        "minimum_units_below": 5
+      }
+    },
+    {
+      "name": "error-narrow-groups",
+      "description": "Ten of twenty groups of four change to pass. The error is 0.025.",
+      "input": {
+        "units": [
+          {"count": 10, "cases": 4, "lowest": 4, "highest": 4},
+          {"count": 10, "cases": 4, "lowest": 0, "highest": 0}
+        ],
+        "independence_declared": true,
+        "threshold": 0.05,
+        "error_per_direction": 0.025
+      },
+      "expected": {
+        "state": "withheld",
+        "reason": "interval_crosses_threshold",
+        "method": "chernoff_kl_group_union.v1",
+        "independent_units": 20,
+        "planned_cases": 80,
+        "size_ratio": 1.0000000000000000e+00,
+        "estimate": 5.0000000000000000e-01,
+        "lower": 4.9930924962691414e-03,
+        "upper": 7.9799651480511036e-01,
+        "minimum_units_at_or_above": 7,
+        "minimum_units_below": 6
+      }
+    },
+    {
+      "name": "error-wide-family",
+      "description": "The outcomes of `family-one`, and a larger threshold. The error is 0.05.",
+      "input": {
+        "units": [
+          {"count": 24, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 1, "cases": 1, "lowest": -1, "highest": -1},
+          {"count": 25, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "independence_declared": true,
+        "threshold": 0.2,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "state": "at_or_above",
+        "reason": null,
+        "method": "clopper_pearson_paired_union.v1",
+        "independent_units": 50,
+        "planned_cases": 50,
+        "size_ratio": 1.0000000000000000e+00,
+        "estimate": 4.6000000000000002e-01,
+        "lower": 2.2952435904783311e-01,
+        "upper": 6.2570485165459833e-01,
+        "minimum_units_at_or_above": 8,
+        "minimum_units_below": 5
+      }
+    },
+    {
+      "name": "error-narrow-family",
+      "description": "The outcomes of `family-one`, and a larger threshold. The error is 0.025.",
+      "input": {
+        "units": [
+          {"count": 24, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 1, "cases": 1, "lowest": -1, "highest": -1},
+          {"count": 25, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "independence_declared": true,
+        "threshold": 0.2,
+        "error_per_direction": 0.025
+      },
+      "expected": {
+        "state": "withheld",
+        "reason": "interval_crosses_threshold",
+        "method": "clopper_pearson_paired_union.v1",
+        "independent_units": 50,
+        "planned_cases": 50,
+        "size_ratio": 1.0000000000000000e+00,
+        "estimate": 4.6000000000000002e-01,
+        "lower": 1.9729518607310487e-01,
+        "upper": 6.4443965781451418e-01,
+        "minimum_units_at_or_above": 9,
+        "minimum_units_below": 5
+      }
+    },
+    {
+      "name": "error-between-cases",
+      "description": "Nine of twenty cases change to pass. The error is 0.03.",
+      "input": {
+        "units": [
+          {"count": 9, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 11, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "independence_declared": true,
+        "threshold": 0.05,
+        "error_per_direction": 0.03
+      },
+      "expected": {
+        "state": "withheld",
+        "reason": "interval_crosses_threshold",
+        "method": "clopper_pearson_paired_union.v1",
+        "independent_units": 20,
+        "planned_cases": 20,
+        "size_ratio": 1.0000000000000000e+00,
+        "estimate": 4.5000000000000001e-01,
+        "lower": 2.2831059400766750e-02,
+        "upper": 7.0541917895863859e-01,
+        "minimum_units_at_or_above": 7,
+        "minimum_units_below": 6
+      }
+    },
+    {
+      "name": "smallest-above-wide-5",
+      "description": "5 cases, and each changes to pass. The smallest number is 5.",
+      "input": {
+        "units": [
+          {"count": 5, "cases": 1, "lowest": 1, "highest": 1}
+        ],
+        "independence_declared": true,
+        "threshold": -0.1,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "state": "at_or_above",
+        "reason": null,
+        "method": "clopper_pearson_paired_union.v1",
+        "independent_units": 5,
+        "planned_cases": 5,
+        "size_ratio": 1.0000000000000000e+00,
+        "estimate": 1.0000000000000000e+00,
+        "lower": -4.6030428794111365e-02,
+        "upper": 1.0000000000000000e+00,
+        "minimum_units_at_or_above": 5,
+        "minimum_units_below": 7
+      }
+    },
+    {
+      "name": "smallest-above-wide-4",
+      "description": "4 cases, and each changes to pass. The smallest number is 5.",
+      "input": {
+        "units": [
+          {"count": 4, "cases": 1, "lowest": 1, "highest": 1}
+        ],
+        "independence_declared": true,
+        "threshold": -0.1,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "state": "withheld",
+        "reason": "too_few_independent_units",
+        "method": "clopper_pearson_paired_union.v1",
+        "independent_units": 4,
+        "planned_cases": 4,
+        "size_ratio": 1.0000000000000000e+00,
+        "estimate": 1.0000000000000000e+00,
+        "lower": -2.0720545376513236e-01,
+        "upper": 1.0000000000000000e+00,
+        "minimum_units_at_or_above": 5,
+        "minimum_units_below": 7
+      }
+    },
+    {
+      "name": "smallest-below-wide-7",
+      "description": "7 cases, and each changes to fail. The smallest number is 7.",
+      "input": {
+        "units": [
+          {"count": 7, "cases": 1, "lowest": -1, "highest": -1}
+        ],
+        "independence_declared": true,
+        "threshold": -0.1,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "state": "below",
+        "reason": null,
+        "method": "clopper_pearson_paired_union.v1",
+        "independent_units": 7,
+        "planned_cases": 7,
+        "size_ratio": 1.0000000000000000e+00,
+        "estimate": -1.0000000000000000e+00,
+        "lower": -1.0000000000000000e+00,
+        "upper": -1.7866495704690602e-01,
+        "minimum_units_at_or_above": 5,
+        "minimum_units_below": 7
+      }
+    },
+    {
+      "name": "smallest-below-wide-6",
+      "description": "6 cases, and each changes to fail. The smallest number is 7.",
+      "input": {
+        "units": [
+          {"count": 6, "cases": 1, "lowest": -1, "highest": -1}
+        ],
+        "independence_declared": true,
+        "threshold": -0.1,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "state": "withheld",
+        "reason": "too_few_independent_units",
+        "method": "clopper_pearson_paired_union.v1",
+        "independent_units": 6,
+        "planned_cases": 6,
+        "size_ratio": 1.0000000000000000e+00,
+        "estimate": -1.0000000000000000e+00,
+        "lower": -1.0000000000000000e+00,
+        "upper": -7.9237683478092236e-02,
+        "minimum_units_at_or_above": 5,
+        "minimum_units_below": 7
+      }
+    },
+    {
+      "name": "smallest-no-change-wide-36",
+      "description": "36 cases without a change. The smallest number is 36.",
+      "input": {
+        "units": [
+          {"count": 36, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "independence_declared": true,
+        "threshold": -0.1,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "state": "at_or_above",
+        "reason": null,
+        "method": "clopper_pearson_paired_union.v1",
+        "independent_units": 36,
+        "planned_cases": 36,
+        "size_ratio": 1.0000000000000000e+00,
+        "estimate": 0.0000000000000000e+00,
+        "lower": -9.7706454758935288e-02,
+        "upper": 9.7706454758935288e-02,
+        "minimum_units_at_or_above": 5,
+        "minimum_units_below": 7
+      }
+    },
+    {
+      "name": "smallest-no-change-wide-35",
+      "description": "35 cases without a change. The smallest number is 36.",
+      "input": {
+        "units": [
+          {"count": 35, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "independence_declared": true,
+        "threshold": -0.1,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "state": "withheld",
+        "reason": "interval_crosses_threshold",
+        "method": "clopper_pearson_paired_union.v1",
+        "independent_units": 35,
+        "planned_cases": 35,
+        "size_ratio": 1.0000000000000000e+00,
+        "estimate": 0.0000000000000000e+00,
+        "lower": -1.0035312679396299e-01,
+        "upper": 1.0035312679396299e-01,
+        "minimum_units_at_or_above": 5,
+        "minimum_units_below": 7
+      }
+    },
+    {
+      "name": "smallest-sizes-differ-wide-12",
+      "description": "12 units: half have one case and half have three. Each case changes to pass.",
+      "input": {
+        "units": [
+          {"count": 6, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 6, "cases": 3, "lowest": 3, "highest": 3}
+        ],
+        "independence_declared": true,
+        "threshold": 0.03,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "state": "at_or_above",
+        "reason": null,
+        "method": "chernoff_kl_group_union.v1",
+        "independent_units": 12,
+        "planned_cases": 24,
+        "size_ratio": 1.5000000000000000e+00,
+        "estimate": 1.0000000000000000e+00,
+        "lower": 3.2364891474195544e-02,
+        "upper": 1.0000000000000000e+00,
+        "minimum_units_at_or_above": 12,
+        "minimum_units_below": 11
+      }
+    },
+    {
+      "name": "smallest-sizes-differ-wide-10",
+      "description": "10 units: half have one case and half have three. Each case changes to pass.",
+      "input": {
+        "units": [
+          {"count": 5, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 5, "cases": 3, "lowest": 3, "highest": 3}
+        ],
+        "independence_declared": true,
+        "threshold": 0.03,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "state": "withheld",
+        "reason": "too_few_independent_units",
+        "method": "chernoff_kl_group_union.v1",
+        "independent_units": 10,
+        "planned_cases": 20,
+        "size_ratio": 1.5000000000000000e+00,
+        "estimate": 1.0000000000000000e+00,
+        "lower": -7.9824983286642753e-02,
+        "upper": 1.0000000000000000e+00,
+        "minimum_units_at_or_above": 12,
+        "minimum_units_below": 11
+      }
+    },
+    {
+      "name": "wide-missing-several",
+      "description": "Eight cases passed in the baseline and have no candidate outcome.",
+      "input": {
+        "units": [
+          {"count": 12, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 40, "cases": 1, "lowest": 0, "highest": 0},
+          {"count": 8, "cases": 1, "lowest": -1, "highest": 0}
+        ],
+        "independence_declared": true,
+        "threshold": -0.1,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "state": "withheld",
+        "reason": "interval_crosses_threshold",
+        "method": "clopper_pearson_paired_union.v1",
+        "independent_units": 60,
+        "planned_cases": 60,
+        "size_ratio": 1.0000000000000000e+00,
+        "estimate": null,
+        "lower": -1.3858704249374823e-01,
+        "upper": 3.2363348573877482e-01,
+        "minimum_units_at_or_above": 5,
+        "minimum_units_below": 7
+      }
+    },
+    {
+      "name": "wide-missing-in-groups",
+      "description": "One group has a partial range, and one group has no outcome.",
+      "input": {
+        "units": [
+          {"count": 10, "cases": 3, "lowest": 3, "highest": 3},
+          {"count": 1, "cases": 3, "lowest": 1, "highest": 2},
+          {"count": 1, "cases": 3, "lowest": -3, "highest": 3}
+        ],
+        "independence_declared": true,
+        "threshold": -0.1,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "state": "at_or_above",
+        "reason": null,
+        "method": "chernoff_kl_group_union.v1",
+        "independent_units": 12,
+        "planned_cases": 36,
+        "size_ratio": 1.0000000000000000e+00,
+        "estimate": null,
+        "lower": 5.0800779137819815e-02,
+        "upper": 9.9999984502255301e-01,
+        "minimum_units_at_or_above": 5,
+        "minimum_units_below": 7
+      }
+    },
+    {
+      "name": "wide-sizes-differ",
+      "description": "Small groups gain and large groups lose.",
+      "input": {
+        "units": [
+          {"count": 14, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 2, "cases": 1, "lowest": 0, "highest": 0},
+          {"count": 2, "cases": 20, "lowest": -20, "highest": -20},
+          {"count": 2, "cases": 20, "lowest": 0, "highest": 0}
+        ],
+        "independence_declared": true,
+        "threshold": -0.1,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "state": "withheld",
+        "reason": "too_few_independent_units",
+        "method": "chernoff_kl_group_union.v1",
+        "independent_units": 20,
+        "planned_cases": 96,
+        "size_ratio": 4.1666666666666670e+00,
+        "estimate": -2.7083333333333331e-01,
+        "lower": -9.9972353223711163e-01,
+        "upper": 9.7311339240013772e-01,
+        "minimum_units_at_or_above": 33,
+        "minimum_units_below": 47
+      }
+    },
+    {
+      "name": "edge-wide-cases-lower-above",
+      "description": "The threshold is 1e-09 above the lower bound.",
+      "input": {
+        "units": [
+          {"count": 20, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 10, "cases": 1, "lowest": -1, "highest": -1},
+          {"count": 30, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "independence_declared": true,
+        "threshold": -0.06894258333240105,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "state": "withheld",
+        "reason": "interval_crosses_threshold",
+        "method": "clopper_pearson_paired_union.v1",
+        "independent_units": 60,
+        "planned_cases": 60,
+        "size_ratio": 1.0000000000000000e+00,
+        "estimate": 1.6666666666666666e-01,
+        "lower": -6.8942584332401052e-02,
+        "upper": 3.8445834883519259e-01,
+        "minimum_units_at_or_above": 5,
+        "minimum_units_below": 6
+      }
+    },
+    {
+      "name": "edge-wide-cases-lower-under",
+      "description": "The threshold is 1e-09 under the lower bound.",
+      "input": {
+        "units": [
+          {"count": 20, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 10, "cases": 1, "lowest": -1, "highest": -1},
+          {"count": 30, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "independence_declared": true,
+        "threshold": -0.06894258533240105,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "state": "at_or_above",
+        "reason": null,
+        "method": "clopper_pearson_paired_union.v1",
+        "independent_units": 60,
+        "planned_cases": 60,
+        "size_ratio": 1.0000000000000000e+00,
+        "estimate": 1.6666666666666666e-01,
+        "lower": -6.8942584332401052e-02,
+        "upper": 3.8445834883519259e-01,
+        "minimum_units_at_or_above": 5,
+        "minimum_units_below": 6
+      }
+    },
+    {
+      "name": "edge-wide-cases-upper-above",
+      "description": "The threshold is 1e-09 above the upper bound.",
+      "input": {
+        "units": [
+          {"count": 20, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 10, "cases": 1, "lowest": -1, "highest": -1},
+          {"count": 30, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "independence_declared": true,
+        "threshold": 0.3844583498351926,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "state": "below",
+        "reason": null,
+        "method": "clopper_pearson_paired_union.v1",
+        "independent_units": 60,
+        "planned_cases": 60,
+        "size_ratio": 1.0000000000000000e+00,
+        "estimate": 1.6666666666666666e-01,
+        "lower": -6.8942584332401052e-02,
+        "upper": 3.8445834883519259e-01,
+        "minimum_units_at_or_above": 11,
+        "minimum_units_below": 4
+      }
+    },
+    {
+      "name": "edge-wide-cases-upper-under",
+      "description": "The threshold is 1e-09 under the upper bound.",
+      "input": {
+        "units": [
+          {"count": 20, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 10, "cases": 1, "lowest": -1, "highest": -1},
+          {"count": 30, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "independence_declared": true,
+        "threshold": 0.3844583478351926,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "state": "withheld",
+        "reason": "interval_crosses_threshold",
+        "method": "clopper_pearson_paired_union.v1",
+        "independent_units": 60,
+        "planned_cases": 60,
+        "size_ratio": 1.0000000000000000e+00,
+        "estimate": 1.6666666666666666e-01,
+        "lower": -6.8942584332401052e-02,
+        "upper": 3.8445834883519259e-01,
+        "minimum_units_at_or_above": 11,
+        "minimum_units_below": 4
+      }
+    },
+    {
+      "name": "edge-wide-groups-lower-above",
+      "description": "The threshold is 1e-09 above the lower bound.",
+      "input": {
+        "units": [
+          {"count": 6, "cases": 4, "lowest": 4, "highest": 4},
+          {"count": 4, "cases": 4, "lowest": -2, "highest": -2},
+          {"count": 20, "cases": 4, "lowest": 0, "highest": 0}
+        ],
+        "independence_declared": true,
+        "threshold": -0.20191291197145786,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "state": "withheld",
+        "reason": "interval_crosses_threshold",
+        "method": "chernoff_kl_group_union.v1",
+        "independent_units": 30,
+        "planned_cases": 120,
+        "size_ratio": 1.0000000000000000e+00,
+        "estimate": 1.3333333333333333e-01,
+        "lower": -2.0191291297145786e-01,
+        "upper": 4.3134899975667129e-01,
+        "minimum_units_at_or_above": 5,
+        "minimum_units_below": 8
+      }
+    },
+    {
+      "name": "edge-wide-groups-lower-under",
+      "description": "The threshold is 1e-09 under the lower bound.",
+      "input": {
+        "units": [
+          {"count": 6, "cases": 4, "lowest": 4, "highest": 4},
+          {"count": 4, "cases": 4, "lowest": -2, "highest": -2},
+          {"count": 20, "cases": 4, "lowest": 0, "highest": 0}
+        ],
+        "independence_declared": true,
+        "threshold": -0.20191291397145786,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "state": "at_or_above",
+        "reason": null,
+        "method": "chernoff_kl_group_union.v1",
+        "independent_units": 30,
+        "planned_cases": 120,
+        "size_ratio": 1.0000000000000000e+00,
+        "estimate": 1.3333333333333333e-01,
+        "lower": -2.0191291297145786e-01,
+        "upper": 4.3134899975667129e-01,
+        "minimum_units_at_or_above": 5,
+        "minimum_units_below": 8
+      }
+    },
+    {
+      "name": "edge-wide-groups-upper-above",
+      "description": "The threshold is 1e-09 above the upper bound.",
+      "input": {
+        "units": [
+          {"count": 6, "cases": 4, "lowest": 4, "highest": 4},
+          {"count": 4, "cases": 4, "lowest": -2, "highest": -2},
+          {"count": 20, "cases": 4, "lowest": 0, "highest": 0}
+        ],
+        "independence_declared": true,
+        "threshold": 0.4313490007566713,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "state": "below",
+        "reason": null,
+        "method": "chernoff_kl_group_union.v1",
+        "independent_units": 30,
+        "planned_cases": 120,
+        "size_ratio": 1.0000000000000000e+00,
+        "estimate": 1.3333333333333333e-01,
+        "lower": -2.0191291297145786e-01,
+        "upper": 4.3134899975667129e-01,
+        "minimum_units_at_or_above": 12,
+        "minimum_units_below": 3
+      }
+    },
+    {
+      "name": "edge-wide-groups-upper-under",
+      "description": "The threshold is 1e-09 under the upper bound.",
+      "input": {
+        "units": [
+          {"count": 6, "cases": 4, "lowest": 4, "highest": 4},
+          {"count": 4, "cases": 4, "lowest": -2, "highest": -2},
+          {"count": 20, "cases": 4, "lowest": 0, "highest": 0}
+        ],
+        "independence_declared": true,
+        "threshold": 0.4313489987566713,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "state": "withheld",
+        "reason": "interval_crosses_threshold",
+        "method": "chernoff_kl_group_union.v1",
+        "independent_units": 30,
+        "planned_cases": 120,
+        "size_ratio": 1.0000000000000000e+00,
+        "estimate": 1.3333333333333333e-01,
+        "lower": -2.0191291297145786e-01,
+        "upper": 4.3134899975667129e-01,
+        "minimum_units_at_or_above": 12,
+        "minimum_units_below": 3
+      }
+    },
+    {
+      "name": "edge-wide-sizes-differ-lower-above",
+      "description": "The threshold is 2e-09 above the lower bound.",
+      "input": {
+        "units": [
+          {"count": 20, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 4, "cases": 6, "lowest": 6, "highest": 6},
+          {"count": 4, "cases": 6, "lowest": -3, "highest": -3},
+          {"count": 12, "cases": 6, "lowest": 0, "highest": 0}
+        ],
+        "independence_declared": true,
+        "threshold": -0.23944331350605258,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "state": "withheld",
+        "reason": "interval_crosses_threshold",
+        "method": "chernoff_kl_group_union.v1",
+        "independent_units": 40,
+        "planned_cases": 140,
+        "size_ratio": 1.7142857142857142e+00,
+        "estimate": 2.2857142857142856e-01,
+        "lower": -2.3944331550605258e-01,
+        "upper": 6.4840406084270619e-01,
+        "minimum_units_at_or_above": 10,
+        "minimum_units_below": 22
+      }
+    },
+    {
+      "name": "edge-wide-sizes-differ-lower-under",
+      "description": "The threshold is 2e-09 under the lower bound.",
+      "input": {
+        "units": [
+          {"count": 20, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 4, "cases": 6, "lowest": 6, "highest": 6},
+          {"count": 4, "cases": 6, "lowest": -3, "highest": -3},
+          {"count": 12, "cases": 6, "lowest": 0, "highest": 0}
+        ],
+        "independence_declared": true,
+        "threshold": -0.23944331750605258,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "state": "at_or_above",
+        "reason": null,
+        "method": "chernoff_kl_group_union.v1",
+        "independent_units": 40,
+        "planned_cases": 140,
+        "size_ratio": 1.7142857142857142e+00,
+        "estimate": 2.2857142857142856e-01,
+        "lower": -2.3944331550605258e-01,
+        "upper": 6.4840406084270619e-01,
+        "minimum_units_at_or_above": 10,
+        "minimum_units_below": 22
+      }
+    },
+    {
+      "name": "edge-wide-sizes-differ-upper-above",
+      "description": "The threshold is 2e-09 above the upper bound.",
+      "input": {
+        "units": [
+          {"count": 20, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 4, "cases": 6, "lowest": 6, "highest": 6},
+          {"count": 4, "cases": 6, "lowest": -3, "highest": -3},
+          {"count": 12, "cases": 6, "lowest": 0, "highest": 0}
+        ],
+        "independence_declared": true,
+        "threshold": 0.6484040628427061,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "state": "below",
+        "reason": null,
+        "method": "chernoff_kl_group_union.v1",
+        "independent_units": 40,
+        "planned_cases": 140,
+        "size_ratio": 1.7142857142857142e+00,
+        "estimate": 2.2857142857142856e-01,
+        "lower": -2.3944331550605258e-01,
+        "upper": 6.4840406084270619e-01,
+        "minimum_units_at_or_above": 75,
+        "minimum_units_below": 6
+      }
+    },
+    {
+      "name": "edge-wide-sizes-differ-upper-under",
+      "description": "The threshold is 2e-09 under the upper bound.",
+      "input": {
+        "units": [
+          {"count": 20, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 4, "cases": 6, "lowest": 6, "highest": 6},
+          {"count": 4, "cases": 6, "lowest": -3, "highest": -3},
+          {"count": 12, "cases": 6, "lowest": 0, "highest": 0}
+        ],
+        "independence_declared": true,
+        "threshold": 0.6484040588427061,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "state": "withheld",
+        "reason": "too_few_independent_units",
+        "method": "chernoff_kl_group_union.v1",
+        "independent_units": 40,
+        "planned_cases": 140,
+        "size_ratio": 1.7142857142857142e+00,
+        "estimate": 2.2857142857142856e-01,
+        "lower": -2.3944331550605258e-01,
+        "upper": 6.4840406084270619e-01,
+        "minimum_units_at_or_above": 75,
+        "minimum_units_below": 6
+      }
+    },
+    {
+      "name": "edge-wide-sizes-differ-more-lower-above",
+      "description": "The threshold is 2e-09 above the lower bound.",
+      "input": {
+        "units": [
+          {"count": 60, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 6, "cases": 8, "lowest": 8, "highest": 8},
+          {"count": 4, "cases": 8, "lowest": -8, "highest": -8},
+          {"count": 20, "cases": 8, "lowest": 0, "highest": 0}
+        ],
+        "independence_declared": true,
+        "threshold": -0.14760707695469455,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "state": "withheld",
+        "reason": "interval_crosses_threshold",
+        "method": "chernoff_kl_group_union.v1",
+        "independent_units": 90,
+        "planned_cases": 300,
+        "size_ratio": 2.3999999999999999e+00,
+        "estimate": 2.5333333333333335e-01,
+        "lower": -1.4760707895469455e-01,
+        "upper": 6.2887952116218493e-01,
+        "minimum_units_at_or_above": 17,
+        "minimum_units_below": 28
+      }
+    },
+    {
+      "name": "edge-wide-sizes-differ-more-lower-under",
+      "description": "The threshold is 2e-09 under the lower bound.",
+      "input": {
+        "units": [
+          {"count": 60, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 6, "cases": 8, "lowest": 8, "highest": 8},
+          {"count": 4, "cases": 8, "lowest": -8, "highest": -8},
+          {"count": 20, "cases": 8, "lowest": 0, "highest": 0}
+        ],
+        "independence_declared": true,
+        "threshold": -0.14760708095469455,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "state": "at_or_above",
+        "reason": null,
+        "method": "chernoff_kl_group_union.v1",
+        "independent_units": 90,
+        "planned_cases": 300,
+        "size_ratio": 2.3999999999999999e+00,
+        "estimate": 2.5333333333333335e-01,
+        "lower": -1.4760707895469455e-01,
+        "upper": 6.2887952116218493e-01,
+        "minimum_units_at_or_above": 17,
+        "minimum_units_below": 28
+      }
+    },
+    {
+      "name": "edge-wide-sizes-differ-more-upper-above",
+      "description": "The threshold is 2e-09 above the upper bound.",
+      "input": {
+        "units": [
+          {"count": 60, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 6, "cases": 8, "lowest": 8, "highest": 8},
+          {"count": 4, "cases": 8, "lowest": -8, "highest": -8},
+          {"count": 20, "cases": 8, "lowest": 0, "highest": 0}
+        ],
+        "independence_declared": true,
+        "threshold": 0.6288795231621849,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "state": "below",
+        "reason": null,
+        "method": "chernoff_kl_group_union.v1",
+        "independent_units": 90,
+        "planned_cases": 300,
+        "size_ratio": 2.3999999999999999e+00,
+        "estimate": 2.5333333333333335e-01,
+        "lower": -1.4760707895469455e-01,
+        "upper": 6.2887952116218493e-01,
+        "minimum_units_at_or_above": 111,
+        "minimum_units_below": 9
+      }
+    },
+    {
+      "name": "edge-wide-sizes-differ-more-upper-under",
+      "description": "The threshold is 2e-09 under the upper bound.",
+      "input": {
+        "units": [
+          {"count": 60, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 6, "cases": 8, "lowest": 8, "highest": 8},
+          {"count": 4, "cases": 8, "lowest": -8, "highest": -8},
+          {"count": 20, "cases": 8, "lowest": 0, "highest": 0}
+        ],
+        "independence_declared": true,
+        "threshold": 0.6288795191621849,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "state": "withheld",
+        "reason": "too_few_independent_units",
+        "method": "chernoff_kl_group_union.v1",
+        "independent_units": 90,
+        "planned_cases": 300,
+        "size_ratio": 2.3999999999999999e+00,
+        "estimate": 2.5333333333333335e-01,
+        "lower": -1.4760707895469455e-01,
+        "upper": 6.2887952116218493e-01,
+        "minimum_units_at_or_above": 111,
+        "minimum_units_below": 9
+      }
+    }
+  ],
+  "outcome_samples": [
+    {
+      "name": "no-failed-slot",
+      "description": "No slot failed.",
+      "input": {
+        "units": [
+          {
+            "count": 9,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "fail", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 11,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "pass", "candidate": "pass", "count": 1}
+            ]
+          }
+        ],
+        "independence_declared": true,
+        "threshold": 0.05,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "units": [
+          {"count": 9, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 11, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "units_with_failed_baseline_missing": [
+          {"count": 9, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 11, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "failed_baseline_slots": 0,
+        "failed_baseline_slots_by_reason": {
+          "agent_timeout": 0,
+          "agent_budget": 0,
+          "agent_answer": 0,
+          "agent_build": 0
+        },
+        "state": "at_or_above",
+        "reason": null,
+        "method": "clopper_pearson_paired_union.v1",
+        "lower": 6.1165174244870398e-02,
+        "upper": 6.8524690737222349e-01,
+        "state_with_failed_baseline_missing": null,
+        "lower_with_failed_baseline_missing": null,
+        "baseline_failure_notice": false
+      }
+    },
+    {
+      "name": "timeout-improved-notice",
+      "description": "Three improved cases have a baseline slot that reached its time limit. Without them, 6 improved cases stay.",
+      "input": {
+        "units": [
+          {
+            "count": 3,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "agent_timeout", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 6,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "fail", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 11,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "pass", "candidate": "pass", "count": 1}
+            ]
+          }
+        ],
+        "independence_declared": true,
+        "threshold": 0.05,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "units": [
+          {"count": 3, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 6, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 11, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "units_with_failed_baseline_missing": [
+          {"count": 3, "cases": 1, "lowest": 0, "highest": 1},
+          {"count": 6, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 11, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "failed_baseline_slots": 3,
+        "failed_baseline_slots_by_reason": {
+          "agent_timeout": 3,
+          "agent_budget": 0,
+          "agent_answer": 0,
+          "agent_build": 0
+        },
+        "state": "at_or_above",
+        "reason": null,
+        "method": "clopper_pearson_paired_union.v1",
+        "lower": 6.1165174244870398e-02,
+        "upper": 6.8524690737222349e-01,
+        "state_with_failed_baseline_missing": "withheld",
+        "lower_with_failed_baseline_missing": -5.0351471072414937e-02,
+        "baseline_failure_notice": true
+      }
+    },
+    {
+      "name": "timeout-improved-no-notice",
+      "description": "One improved case has a baseline slot that reached its time limit. Without it, 9 improved cases stay.",
+      "input": {
+        "units": [
+          {
+            "count": 1,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "agent_timeout", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 9,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "fail", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 10,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "pass", "candidate": "pass", "count": 1}
+            ]
+          }
+        ],
+        "independence_declared": true,
+        "threshold": 0.05,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "units": [
+          {"count": 1, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 9, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 10, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "units_with_failed_baseline_missing": [
+          {"count": 1, "cases": 1, "lowest": 0, "highest": 1},
+          {"count": 9, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 10, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "failed_baseline_slots": 1,
+        "failed_baseline_slots_by_reason": {
+          "agent_timeout": 1,
+          "agent_budget": 0,
+          "agent_answer": 0,
+          "agent_build": 0
+        },
+        "state": "at_or_above",
+        "reason": null,
+        "method": "clopper_pearson_paired_union.v1",
+        "lower": 1.0251085001878137e-01,
+        "upper": 7.2853719338647172e-01,
+        "state_with_failed_baseline_missing": "at_or_above",
+        "lower_with_failed_baseline_missing": 6.1165174244870398e-02,
+        "baseline_failure_notice": false
+      }
+    },
+    {
+      "name": "budget-both-failed-notice",
+      "description": "The two versions failed one case, and its baseline slot used up its budget. As missing, the case can be worse. Then 10 improved cases are not sufficient.",
+      "input": {
+        "units": [
+          {
+            "count": 1,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "agent_budget", "candidate": "fail", "count": 1}
+            ]
+          },
+          {
+            "count": 10,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "fail", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 9,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "pass", "candidate": "pass", "count": 1}
+            ]
+          }
+        ],
+        "independence_declared": true,
+        "threshold": 0.05,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "units": [
+          {"count": 1, "cases": 1, "lowest": 0, "highest": 0},
+          {"count": 10, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 9, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "units_with_failed_baseline_missing": [
+          {"count": 1, "cases": 1, "lowest": -1, "highest": 0},
+          {"count": 10, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 9, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "failed_baseline_slots": 1,
+        "failed_baseline_slots_by_reason": {
+          "agent_timeout": 0,
+          "agent_budget": 1,
+          "agent_answer": 0,
+          "agent_build": 0
+        },
+        "state": "at_or_above",
+        "reason": null,
+        "method": "clopper_pearson_paired_union.v1",
+        "lower": 1.0251085001878137e-01,
+        "upper": 7.2853719338647172e-01,
+        "state_with_failed_baseline_missing": "withheld",
+        "lower_with_failed_baseline_missing": 2.2162658732928976e-02,
+        "baseline_failure_notice": true
+      }
+    },
+    {
+      "name": "budget-both-failed-no-notice",
+      "description": "The two versions failed one case, and its baseline slot used up its budget. As missing, the case can be worse. Then 11 improved cases are sufficient.",
+      "input": {
+        "units": [
+          {
+            "count": 1,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "agent_budget", "candidate": "fail", "count": 1}
+            ]
+          },
+          {
+            "count": 11,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "fail", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 8,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "pass", "candidate": "pass", "count": 1}
+            ]
+          }
+        ],
+        "independence_declared": true,
+        "threshold": 0.05,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "units": [
+          {"count": 1, "cases": 1, "lowest": 0, "highest": 0},
+          {"count": 11, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 8, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "units_with_failed_baseline_missing": [
+          {"count": 1, "cases": 1, "lowest": -1, "highest": 0},
+          {"count": 11, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 8, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "failed_baseline_slots": 1,
+        "failed_baseline_slots_by_reason": {
+          "agent_timeout": 0,
+          "agent_budget": 1,
+          "agent_answer": 0,
+          "agent_build": 0
+        },
+        "state": "at_or_above",
+        "reason": null,
+        "method": "clopper_pearson_paired_union.v1",
+        "lower": 1.4580113603302958e-01,
+        "upper": 7.6988286916038262e-01,
+        "state_with_failed_baseline_missing": "at_or_above",
+        "lower_with_failed_baseline_missing": 6.5452944747177180e-02,
+        "baseline_failure_notice": false
+      }
+    },
+    {
+      "name": "answer-two-kinds-notice",
+      "description": "A baseline slot gave no answer on an improved case and on a case that the two versions failed.",
+      "input": {
+        "units": [
+          {
+            "count": 1,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "agent_answer", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 1,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "agent_answer", "candidate": "fail", "count": 1}
+            ]
+          },
+          {
+            "count": 9,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "fail", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 9,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "pass", "candidate": "pass", "count": 1}
+            ]
+          }
+        ],
+        "independence_declared": true,
+        "threshold": 0.05,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "units": [
+          {"count": 1, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 1, "cases": 1, "lowest": 0, "highest": 0},
+          {"count": 9, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 9, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "units_with_failed_baseline_missing": [
+          {"count": 1, "cases": 1, "lowest": 0, "highest": 1},
+          {"count": 1, "cases": 1, "lowest": -1, "highest": 0},
+          {"count": 9, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 9, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "failed_baseline_slots": 2,
+        "failed_baseline_slots_by_reason": {
+          "agent_timeout": 0,
+          "agent_budget": 0,
+          "agent_answer": 2,
+          "agent_build": 0
+        },
+        "state": "at_or_above",
+        "reason": null,
+        "method": "clopper_pearson_paired_union.v1",
+        "lower": 1.0251085001878137e-01,
+        "upper": 7.2853719338647172e-01,
+        "state_with_failed_baseline_missing": "withheld",
+        "lower_with_failed_baseline_missing": -1.9183017040981999e-02,
+        "baseline_failure_notice": true
+      }
+    },
+    {
+      "name": "answer-two-kinds-no-notice",
+      "description": "A baseline slot gave no answer on an improved case and on a case that the two versions failed.",
+      "input": {
+        "units": [
+          {
+            "count": 1,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "agent_answer", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 1,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "agent_answer", "candidate": "fail", "count": 1}
+            ]
+          },
+          {
+            "count": 12,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "fail", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 6,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "pass", "candidate": "pass", "count": 1}
+            ]
+          }
+        ],
+        "independence_declared": true,
+        "threshold": 0.05,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "units": [
+          {"count": 1, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 1, "cases": 1, "lowest": 0, "highest": 0},
+          {"count": 12, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 6, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "units_with_failed_baseline_missing": [
+          {"count": 1, "cases": 1, "lowest": 0, "highest": 1},
+          {"count": 1, "cases": 1, "lowest": -1, "highest": 0},
+          {"count": 12, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 6, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "failed_baseline_slots": 2,
+        "failed_baseline_slots_by_reason": {
+          "agent_timeout": 0,
+          "agent_budget": 0,
+          "agent_answer": 2,
+          "agent_build": 0
+        },
+        "state": "at_or_above",
+        "reason": null,
+        "method": "clopper_pearson_paired_union.v1",
+        "lower": 2.3828758841927419e-01,
+        "upper": 8.4646981764327933e-01,
+        "state_with_failed_baseline_missing": "at_or_above",
+        "lower_with_failed_baseline_missing": 1.1069172241378214e-01,
+        "baseline_failure_notice": false
+      }
+    },
+    {
+      "name": "build-improved-notice",
+      "description": "The build of two baseline slots failed, on improved cases.",
+      "input": {
+        "units": [
+          {
+            "count": 2,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "agent_build", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 7,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "fail", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 11,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "pass", "candidate": "pass", "count": 1}
+            ]
+          }
+        ],
+        "independence_declared": true,
+        "threshold": 0.05,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "units": [
+          {"count": 2, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 7, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 11, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "units_with_failed_baseline_missing": [
+          {"count": 2, "cases": 1, "lowest": 0, "highest": 1},
+          {"count": 7, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 11, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "failed_baseline_slots": 2,
+        "failed_baseline_slots_by_reason": {
+          "agent_timeout": 0,
+          "agent_budget": 0,
+          "agent_answer": 0,
+          "agent_build": 2
+        },
+        "state": "at_or_above",
+        "reason": null,
+        "method": "clopper_pearson_paired_union.v1",
+        "lower": 6.1165174244870398e-02,
+        "upper": 6.8524690737222349e-01,
+        "state_with_failed_baseline_missing": "withheld",
+        "lower_with_failed_baseline_missing": -1.5421774238026317e-02,
+        "baseline_failure_notice": true
+      }
+    },
+    {
+      "name": "build-improved-no-notice",
+      "description": "The build of two baseline slots failed, on improved cases.",
+      "input": {
+        "units": [
+          {
+            "count": 2,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "agent_build", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 9,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "fail", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 9,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "pass", "candidate": "pass", "count": 1}
+            ]
+          }
+        ],
+        "independence_declared": true,
+        "threshold": 0.05,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "units": [
+          {"count": 2, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 9, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 9, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "units_with_failed_baseline_missing": [
+          {"count": 2, "cases": 1, "lowest": 0, "highest": 1},
+          {"count": 9, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 9, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "failed_baseline_slots": 2,
+        "failed_baseline_slots_by_reason": {
+          "agent_timeout": 0,
+          "agent_budget": 0,
+          "agent_answer": 0,
+          "agent_build": 2
+        },
+        "state": "at_or_above",
+        "reason": null,
+        "method": "clopper_pearson_paired_union.v1",
+        "lower": 1.4580113603302958e-01,
+        "upper": 7.6988286916038262e-01,
+        "state_with_failed_baseline_missing": "at_or_above",
+        "lower_with_failed_baseline_missing": 6.1165174244870398e-02,
+        "baseline_failure_notice": false
+      }
+    },
+    {
+      "name": "several-reasons-notice",
+      "description": "Four failed baseline slots with four reasons.",
+      "input": {
+        "units": [
+          {
+            "count": 1,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "agent_timeout", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 1,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "agent_build", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 1,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "agent_budget", "candidate": "fail", "count": 1}
+            ]
+          },
+          {
+            "count": 1,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "agent_answer", "candidate": "fail", "count": 1}
+            ]
+          },
+          {
+            "count": 11,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "fail", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 5,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "pass", "candidate": "pass", "count": 1}
+            ]
+          }
+        ],
+        "independence_declared": true,
+        "threshold": 0.05,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "units": [
+          {"count": 1, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 1, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 1, "cases": 1, "lowest": 0, "highest": 0},
+          {"count": 1, "cases": 1, "lowest": 0, "highest": 0},
+          {"count": 11, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 5, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "units_with_failed_baseline_missing": [
+          {"count": 1, "cases": 1, "lowest": 0, "highest": 1},
+          {"count": 1, "cases": 1, "lowest": 0, "highest": 1},
+          {"count": 1, "cases": 1, "lowest": -1, "highest": 0},
+          {"count": 1, "cases": 1, "lowest": -1, "highest": 0},
+          {"count": 11, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 5, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "failed_baseline_slots": 4,
+        "failed_baseline_slots_by_reason": {
+          "agent_timeout": 1,
+          "agent_budget": 1,
+          "agent_answer": 1,
+          "agent_build": 1
+        },
+        "state": "at_or_above",
+        "reason": null,
+        "method": "clopper_pearson_paired_union.v1",
+        "lower": 2.3828758841927419e-01,
+        "upper": 8.4646981764327933e-01,
+        "state_with_failed_baseline_missing": "withheld",
+        "lower_with_failed_baseline_missing": -2.8214419985079123e-03,
+        "baseline_failure_notice": true
+      }
+    },
+    {
+      "name": "several-reasons-no-notice",
+      "description": "Three failed baseline slots with two reasons.",
+      "input": {
+        "units": [
+          {
+            "count": 2,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "agent_timeout", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 1,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "agent_budget", "candidate": "fail", "count": 1}
+            ]
+          },
+          {
+            "count": 13,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "fail", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 4,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "pass", "candidate": "pass", "count": 1}
+            ]
+          }
+        ],
+        "independence_declared": true,
+        "threshold": 0.05,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "units": [
+          {"count": 2, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 1, "cases": 1, "lowest": 0, "highest": 0},
+          {"count": 13, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 4, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "units_with_failed_baseline_missing": [
+          {"count": 2, "cases": 1, "lowest": 0, "highest": 1},
+          {"count": 1, "cases": 1, "lowest": -1, "highest": 0},
+          {"count": 13, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 4, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "failed_baseline_slots": 3,
+        "failed_baseline_slots_by_reason": {
+          "agent_timeout": 2,
+          "agent_budget": 1,
+          "agent_answer": 0,
+          "agent_build": 0
+        },
+        "state": "at_or_above",
+        "reason": null,
+        "method": "clopper_pearson_paired_union.v1",
+        "lower": 3.3940258981641408e-01,
+        "upper": 9.1370650739821402e-01,
+        "state_with_failed_baseline_missing": "at_or_above",
+        "lower_with_failed_baseline_missing": 1.5793939713342178e-01,
+        "baseline_failure_notice": false
+      }
+    },
+    {
+      "name": "first-withheld",
+      "description": "The first result is withheld. A second calculation is not necessary.",
+      "input": {
+        "units": [
+          {
+            "count": 2,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "agent_timeout", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 4,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "fail", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 14,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "pass", "candidate": "pass", "count": 1}
+            ]
+          }
+        ],
+        "independence_declared": true,
+        "threshold": 0.05,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "units": [
+          {"count": 2, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 4, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 14, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "units_with_failed_baseline_missing": [
+          {"count": 2, "cases": 1, "lowest": 0, "highest": 1},
+          {"count": 4, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 14, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "failed_baseline_slots": 2,
+        "failed_baseline_slots_by_reason": {
+          "agent_timeout": 2,
+          "agent_budget": 0,
+          "agent_answer": 0,
+          "agent_build": 0
+        },
+        "state": "withheld",
+        "reason": "interval_crosses_threshold",
+        "method": "clopper_pearson_paired_union.v1",
+        "lower": -5.0351471072414937e-02,
+        "upper": 5.4337754665401405e-01,
+        "state_with_failed_baseline_missing": null,
+        "lower_with_failed_baseline_missing": null,
+        "baseline_failure_notice": false
+      }
+    },
+    {
+      "name": "two-arms-failed-notice",
+      "description": "The two slots of one case failed. As missing, the baseline slot can be a pass.",
+      "input": {
+        "units": [
+          {
+            "count": 1,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "agent_timeout", "candidate": "agent_timeout", "count": 1}
+            ]
+          },
+          {
+            "count": 9,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "fail", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 10,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "pass", "candidate": "pass", "count": 1}
+            ]
+          }
+        ],
+        "independence_declared": true,
+        "threshold": 0.05,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "units": [
+          {"count": 1, "cases": 1, "lowest": 0, "highest": 0},
+          {"count": 9, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 10, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "units_with_failed_baseline_missing": [
+          {"count": 1, "cases": 1, "lowest": -1, "highest": 0},
+          {"count": 9, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 10, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "failed_baseline_slots": 1,
+        "failed_baseline_slots_by_reason": {
+          "agent_timeout": 1,
+          "agent_budget": 0,
+          "agent_answer": 0,
+          "agent_build": 0
+        },
+        "state": "at_or_above",
+        "reason": null,
+        "method": "clopper_pearson_paired_union.v1",
+        "lower": 6.1165174244870398e-02,
+        "upper": 6.8524690737222349e-01,
+        "state_with_failed_baseline_missing": "withheld",
+        "lower_with_failed_baseline_missing": -1.9183017040981999e-02,
+        "baseline_failure_notice": true
+      }
+    },
+    {
+      "name": "two-arms-failed-no-notice",
+      "description": "The two slots of one case failed. As missing, the baseline slot can be a pass.",
+      "input": {
+        "units": [
+          {
+            "count": 1,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "agent_build", "candidate": "agent_build", "count": 1}
+            ]
+          },
+          {
+            "count": 12,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "fail", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 7,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "pass", "candidate": "pass", "count": 1}
+            ]
+          }
+        ],
+        "independence_declared": true,
+        "threshold": 0.05,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "units": [
+          {"count": 1, "cases": 1, "lowest": 0, "highest": 0},
+          {"count": 12, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 7, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "units_with_failed_baseline_missing": [
+          {"count": 1, "cases": 1, "lowest": -1, "highest": 0},
+          {"count": 12, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 7, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "failed_baseline_slots": 1,
+        "failed_baseline_slots_by_reason": {
+          "agent_timeout": 0,
+          "agent_budget": 0,
+          "agent_answer": 0,
+          "agent_build": 1
+        },
+        "state": "at_or_above",
+        "reason": null,
+        "method": "clopper_pearson_paired_union.v1",
+        "lower": 1.9103991369963452e-01,
+        "upper": 8.0923208730325313e-01,
+        "state_with_failed_baseline_missing": "at_or_above",
+        "lower_with_failed_baseline_missing": 1.1069172241378214e-01,
+        "baseline_failure_notice": false
+      }
+    },
+    {
+      "name": "candidate-failed-only",
+      "description": "A failed candidate slot is a failure in each calculation. There is no notice for it.",
+      "input": {
+        "units": [
+          {
+            "count": 1,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "pass", "candidate": "agent_timeout", "count": 1}
+            ]
+          },
+          {
+            "count": 12,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "fail", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 7,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "pass", "candidate": "pass", "count": 1}
+            ]
+          }
+        ],
+        "independence_declared": true,
+        "threshold": 0.05,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "units": [
+          {"count": 1, "cases": 1, "lowest": -1, "highest": -1},
+          {"count": 12, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 7, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "units_with_failed_baseline_missing": [
+          {"count": 1, "cases": 1, "lowest": -1, "highest": -1},
+          {"count": 12, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 7, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "failed_baseline_slots": 0,
+        "failed_baseline_slots_by_reason": {
+          "agent_timeout": 0,
+          "agent_budget": 0,
+          "agent_answer": 0,
+          "agent_build": 0
+        },
+        "state": "at_or_above",
+        "reason": null,
+        "method": "clopper_pearson_paired_union.v1",
+        "lower": 1.1069172241378214e-01,
+        "upper": 8.0798286922783402e-01,
+        "state_with_failed_baseline_missing": null,
+        "lower_with_failed_baseline_missing": null,
+        "baseline_failure_notice": false
+      }
+    },
+    {
+      "name": "failed-baseline-missing-candidate",
+      "description": "A failed baseline slot with a missing candidate outcome.",
+      "input": {
+        "units": [
+          {
+            "count": 1,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "agent_budget", "candidate": "missing", "count": 1}
+            ]
+          },
+          {
+            "count": 9,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "fail", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 10,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "pass", "candidate": "pass", "count": 1}
+            ]
+          }
+        ],
+        "independence_declared": true,
+        "threshold": 0.05,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "units": [
+          {"count": 1, "cases": 1, "lowest": 0, "highest": 1},
+          {"count": 9, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 10, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "units_with_failed_baseline_missing": [
+          {"count": 1, "cases": 1, "lowest": -1, "highest": 1},
+          {"count": 9, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 10, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "failed_baseline_slots": 1,
+        "failed_baseline_slots_by_reason": {
+          "agent_timeout": 0,
+          "agent_budget": 1,
+          "agent_answer": 0,
+          "agent_build": 0
+        },
+        "state": "at_or_above",
+        "reason": null,
+        "method": "clopper_pearson_paired_union.v1",
+        "lower": 6.1165174244870398e-02,
+        "upper": 7.2853719338647172e-01,
+        "state_with_failed_baseline_missing": "withheld",
+        "lower_with_failed_baseline_missing": -1.9183017040981999e-02,
+        "baseline_failure_notice": true
+      }
+    },
+    {
+      "name": "reason-outside-the-list",
+      "description": "Three baseline slots have a reason that is not in the list. They are missing outcomes. The first calculation uses their worst case, and there is no second calculation.",
+      "input": {
+        "units": [
+          {
+            "count": 3,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "infrastructure", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 9,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "fail", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 8,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "pass", "candidate": "pass", "count": 1}
+            ]
+          }
+        ],
+        "independence_declared": true,
+        "threshold": 0.05,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "units": [
+          {"count": 3, "cases": 1, "lowest": 0, "highest": 1},
+          {"count": 9, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 8, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "units_with_failed_baseline_missing": [
+          {"count": 3, "cases": 1, "lowest": 0, "highest": 1},
+          {"count": 9, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 8, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "failed_baseline_slots": 0,
+        "failed_baseline_slots_by_reason": {
+          "agent_timeout": 0,
+          "agent_budget": 0,
+          "agent_answer": 0,
+          "agent_build": 0
+        },
+        "state": "at_or_above",
+        "reason": null,
+        "method": "clopper_pearson_paired_union.v1",
+        "lower": 6.1165174244870398e-02,
+        "upper": 8.0923208730325313e-01,
+        "state_with_failed_baseline_missing": null,
+        "lower_with_failed_baseline_missing": null,
+        "baseline_failure_notice": false
+      }
+    },
+    {
+      "name": "reason-outside-the-list-candidate",
+      "description": "A candidate slot has a reason that is not in the list. It is a missing outcome.",
+      "input": {
+        "units": [
+          {
+            "count": 1,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "pass", "candidate": "infrastructure", "count": 1}
+            ]
+          },
+          {
+            "count": 12,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "fail", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 7,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "pass", "candidate": "pass", "count": 1}
+            ]
+          }
+        ],
+        "independence_declared": true,
+        "threshold": 0.05,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "units": [
+          {"count": 1, "cases": 1, "lowest": -1, "highest": 0},
+          {"count": 12, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 7, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "units_with_failed_baseline_missing": [
+          {"count": 1, "cases": 1, "lowest": -1, "highest": 0},
+          {"count": 12, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 7, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "failed_baseline_slots": 0,
+        "failed_baseline_slots_by_reason": {
+          "agent_timeout": 0,
+          "agent_budget": 0,
+          "agent_answer": 0,
+          "agent_build": 0
+        },
+        "state": "at_or_above",
+        "reason": null,
+        "method": "clopper_pearson_paired_union.v1",
+        "lower": 1.1069172241378214e-01,
+        "upper": 8.0923208730325313e-01,
+        "state_with_failed_baseline_missing": null,
+        "lower_with_failed_baseline_missing": null,
+        "baseline_failure_notice": false
+      }
+    },
+    {
+      "name": "no-record",
+      "description": "Eight planned cases have no record. Each has two missing outcomes.",
+      "input": {
+        "units": [
+          {
+            "count": 8,
+            "cases": 1,
+            "outcomes": []
+          },
+          {
+            "count": 12,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "fail", "candidate": "pass", "count": 1}
+            ]
+          }
+        ],
+        "independence_declared": true,
+        "threshold": 0.05,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "units": [
+          {"count": 8, "cases": 1, "lowest": -1, "highest": 1},
+          {"count": 12, "cases": 1, "lowest": 1, "highest": 1}
+        ],
+        "units_with_failed_baseline_missing": [
+          {"count": 8, "cases": 1, "lowest": -1, "highest": 1},
+          {"count": 12, "cases": 1, "lowest": 1, "highest": 1}
+        ],
+        "failed_baseline_slots": 0,
+        "failed_baseline_slots_by_reason": {
+          "agent_timeout": 0,
+          "agent_budget": 0,
+          "agent_answer": 0,
+          "agent_build": 0
+        },
+        "state": "withheld",
+        "reason": "interval_crosses_threshold",
+        "method": "clopper_pearson_paired_union.v1",
+        "lower": -2.8001625941123703e-01,
+        "upper": 1.0000000000000000e+00,
+        "state_with_failed_baseline_missing": null,
+        "lower_with_failed_baseline_missing": null,
+        "baseline_failure_notice": false
+      }
+    },
+    {
+      "name": "failed-not-declared",
+      "description": "Independence is unknown. The failed slots are counted, and nothing more is calculated.",
+      "input": {
+        "units": [
+          {
+            "count": 3,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "agent_timeout", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 17,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "fail", "candidate": "pass", "count": 1}
+            ]
+          }
+        ],
+        "independence_declared": null,
+        "threshold": 0.05,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "units": [
+          {"count": 3, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 17, "cases": 1, "lowest": 1, "highest": 1}
+        ],
+        "units_with_failed_baseline_missing": [
+          {"count": 3, "cases": 1, "lowest": 0, "highest": 1},
+          {"count": 17, "cases": 1, "lowest": 1, "highest": 1}
+        ],
+        "failed_baseline_slots": 3,
+        "failed_baseline_slots_by_reason": {
+          "agent_timeout": 3,
+          "agent_budget": 0,
+          "agent_answer": 0,
+          "agent_build": 0
+        },
+        "state": "withheld",
+        "reason": "independence_not_declared",
+        "method": "clopper_pearson_paired_union.v1",
+        "lower": null,
+        "upper": null,
+        "state_with_failed_baseline_missing": null,
+        "lower_with_failed_baseline_missing": null,
+        "baseline_failure_notice": false
+      }
+    },
+    {
+      "name": "first-below",
+      "description": "Two failed baseline slots and ten worse cases. `below` has no second calculation.",
+      "input": {
+        "units": [
+          {
+            "count": 2,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "agent_timeout", "candidate": "fail", "count": 1}
+            ]
+          },
+          {
+            "count": 10,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "pass", "candidate": "fail", "count": 1}
+            ]
+          },
+          {
+            "count": 8,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "pass", "candidate": "pass", "count": 1}
+            ]
+          }
+        ],
+        "independence_declared": true,
+        "threshold": -0.1,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "units": [
+          {"count": 2, "cases": 1, "lowest": 0, "highest": 0},
+          {"count": 10, "cases": 1, "lowest": -1, "highest": -1},
+          {"count": 8, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "units_with_failed_baseline_missing": [
+          {"count": 2, "cases": 1, "lowest": -1, "highest": 0},
+          {"count": 10, "cases": 1, "lowest": -1, "highest": -1},
+          {"count": 8, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "failed_baseline_slots": 2,
+        "failed_baseline_slots_by_reason": {
+          "agent_timeout": 2,
+          "agent_budget": 0,
+          "agent_answer": 0,
+          "agent_build": 0
+        },
+        "state": "below",
+        "reason": null,
+        "method": "clopper_pearson_paired_union.v1",
+        "lower": -7.2853719338647172e-01,
+        "upper": -1.0251085001878137e-01,
+        "state_with_failed_baseline_missing": null,
+        "lower_with_failed_baseline_missing": null,
+        "baseline_failure_notice": false
+      }
+    },
+    {
+      "name": "narrow-error-notice",
+      "description": "The error of the harm search, 0.025. Eleven improved cases are sufficient, and eight are not.",
+      "input": {
+        "units": [
+          {
+            "count": 3,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "agent_timeout", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 8,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "fail", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 9,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "pass", "candidate": "pass", "count": 1}
+            ]
+          }
+        ],
+        "independence_declared": true,
+        "threshold": 0.05,
+        "error_per_direction": 0.025
+      },
+      "expected": {
+        "units": [
+          {"count": 3, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 8, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 9, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "units_with_failed_baseline_missing": [
+          {"count": 3, "cases": 1, "lowest": 0, "highest": 1},
+          {"count": 8, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 9, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "failed_baseline_slots": 3,
+        "failed_baseline_slots_by_reason": {
+          "agent_timeout": 3,
+          "agent_budget": 0,
+          "agent_answer": 0,
+          "agent_build": 0
+        },
+        "state": "at_or_above",
+        "reason": null,
+        "method": "clopper_pearson_paired_union.v1",
+        "lower": 9.0835306514079381e-02,
+        "upper": 7.9327604361750625e-01,
+        "state_with_failed_baseline_missing": "withheld",
+        "lower_with_failed_baseline_missing": -2.7557559359121984e-02,
+        "baseline_failure_notice": true
+      }
+    },
+    {
+      "name": "narrow-error-no-notice",
+      "description": "The error of the harm search, 0.025. Eleven improved cases are sufficient.",
+      "input": {
+        "units": [
+          {
+            "count": 1,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "agent_timeout", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 11,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "fail", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 8,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "pass", "candidate": "pass", "count": 1}
+            ]
+          }
+        ],
+        "independence_declared": true,
+        "threshold": 0.05,
+        "error_per_direction": 0.025
+      },
+      "expected": {
+        "units": [
+          {"count": 1, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 11, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 8, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "units_with_failed_baseline_missing": [
+          {"count": 1, "cases": 1, "lowest": 0, "highest": 1},
+          {"count": 11, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 8, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "failed_baseline_slots": 1,
+        "failed_baseline_slots_by_reason": {
+          "agent_timeout": 1,
+          "agent_budget": 0,
+          "agent_answer": 0,
+          "agent_build": 0
+        },
+        "state": "at_or_above",
+        "reason": null,
+        "method": "clopper_pearson_paired_union.v1",
+        "lower": 1.3463822056450969e-01,
+        "upper": 8.3054716666050143e-01,
+        "state_with_failed_baseline_missing": "at_or_above",
+        "lower_with_failed_baseline_missing": 9.0835306514079381e-02,
+        "baseline_failure_notice": false
+      }
+    },
+    {
+      "name": "harm-margin-notice",
+      "description": "A harm margin of 0.1 with the error 0.025. The finding depends on four failed baseline slots.",
+      "input": {
+        "units": [
+          {
+            "count": 4,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "agent_answer", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 2,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "fail", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 14,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "pass", "candidate": "pass", "count": 1}
+            ]
+          }
+        ],
+        "independence_declared": true,
+        "threshold": -0.1,
+        "error_per_direction": 0.025
+      },
+      "expected": {
+        "units": [
+          {"count": 4, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 2, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 14, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "units_with_failed_baseline_missing": [
+          {"count": 4, "cases": 1, "lowest": 0, "highest": 1},
+          {"count": 2, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 14, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "failed_baseline_slots": 4,
+        "failed_baseline_slots_by_reason": {
+          "agent_timeout": 0,
+          "agent_budget": 0,
+          "agent_answer": 4,
+          "agent_build": 0
+        },
+        "state": "at_or_above",
+        "reason": null,
+        "method": "clopper_pearson_paired_union.v1",
+        "lower": -9.4891386028787592e-02,
+        "upper": 5.7390952101546910e-01,
+        "state_with_failed_baseline_missing": "withheld",
+        "lower_with_failed_baseline_missing": -1.8850255871168747e-01,
+        "baseline_failure_notice": true
+      }
+    },
+    {
+      "name": "harm-margin-no-notice",
+      "description": "A harm margin of 0.1 with the error 0.025. The finding does not depend on the failed baseline slot.",
+      "input": {
+        "units": [
+          {
+            "count": 1,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "agent_answer", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 6,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "fail", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 13,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "pass", "candidate": "pass", "count": 1}
+            ]
+          }
+        ],
+        "independence_declared": true,
+        "threshold": -0.1,
+        "error_per_direction": 0.025
+      },
+      "expected": {
+        "units": [
+          {"count": 1, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 6, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 13, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "units_with_failed_baseline_missing": [
+          {"count": 1, "cases": 1, "lowest": 0, "highest": 1},
+          {"count": 6, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 13, "cases": 1, "lowest": 0, "highest": 0}
+        ],
+        "failed_baseline_slots": 1,
+        "failed_baseline_slots_by_reason": {
+          "agent_timeout": 0,
+          "agent_budget": 0,
+          "agent_answer": 1,
+          "agent_build": 0
+        },
+        "state": "at_or_above",
+        "reason": null,
+        "method": "clopper_pearson_paired_union.v1",
+        "lower": -6.2495397789741371e-02,
+        "upper": 6.2231669827674052e-01,
+        "state_with_failed_baseline_missing": "at_or_above",
+        "lower_with_failed_baseline_missing": -9.4891386028787592e-02,
+        "baseline_failure_notice": false
+      }
+    },
+    {
+      "name": "groups-notice",
+      "description": "Ten groups of three improved cases. Each has one failed baseline slot.",
+      "input": {
+        "units": [
+          {
+            "count": 10,
+            "cases": 3,
+            "outcomes": [
+              {"baseline": "agent_build", "candidate": "pass", "count": 1},
+              {"baseline": "fail", "candidate": "pass", "count": 2}
+            ]
+          }
+        ],
+        "independence_declared": true,
+        "threshold": 0.05,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "units": [
+          {"count": 10, "cases": 3, "lowest": 3, "highest": 3}
+        ],
+        "units_with_failed_baseline_missing": [
+          {"count": 10, "cases": 3, "lowest": 2, "highest": 3}
+        ],
+        "failed_baseline_slots": 10,
+        "failed_baseline_slots_by_reason": {
+          "agent_timeout": 0,
+          "agent_budget": 0,
+          "agent_answer": 0,
+          "agent_build": 10
+        },
+        "state": "at_or_above",
+        "reason": null,
+        "method": "chernoff_kl_group_union.v1",
+        "lower": 3.8128170221959085e-01,
+        "upper": 1.0000000000000000e+00,
+        "state_with_failed_baseline_missing": "withheld",
+        "lower_with_failed_baseline_missing": -5.3216655524428502e-02,
+        "baseline_failure_notice": true
+      }
+    },
+    {
+      "name": "groups-no-notice",
+      "description": "Thirty groups of three improved cases. One has a failed slot.",
+      "input": {
+        "units": [
+          {
+            "count": 1,
+            "cases": 3,
+            "outcomes": [
+              {"baseline": "agent_build", "candidate": "pass", "count": 1},
+              {"baseline": "fail", "candidate": "pass", "count": 2}
+            ]
+          },
+          {
+            "count": 29,
+            "cases": 3,
+            "outcomes": [
+              {"baseline": "fail", "candidate": "pass", "count": 3}
+            ]
+          }
+        ],
+        "independence_declared": true,
+        "threshold": 0.05,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "units": [
+          {"count": 1, "cases": 3, "lowest": 3, "highest": 3},
+          {"count": 29, "cases": 3, "lowest": 3, "highest": 3}
+        ],
+        "units_with_failed_baseline_missing": [
+          {"count": 1, "cases": 3, "lowest": 2, "highest": 3},
+          {"count": 29, "cases": 3, "lowest": 3, "highest": 3}
+        ],
+        "failed_baseline_slots": 1,
+        "failed_baseline_slots_by_reason": {
+          "agent_timeout": 0,
+          "agent_budget": 0,
+          "agent_answer": 0,
+          "agent_build": 1
+        },
+        "state": "at_or_above",
+        "reason": null,
+        "method": "chernoff_kl_group_union.v1",
+        "lower": 7.6785815573897664e-01,
+        "upper": 1.0000000000000000e+00,
+        "state_with_failed_baseline_missing": "at_or_above",
+        "lower_with_failed_baseline_missing": 7.3151675744437250e-01,
+        "baseline_failure_notice": false
+      }
+    },
+    {
+      "name": "groups-sizes-differ-notice",
+      "description": "Sizes one and five. Four large groups have two failed baseline slots.",
+      "input": {
+        "units": [
+          {
+            "count": 6,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "fail", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 4,
+            "cases": 5,
+            "outcomes": [
+              {"baseline": "agent_timeout", "candidate": "pass", "count": 2},
+              {"baseline": "fail", "candidate": "pass", "count": 3}
+            ]
+          },
+          {
+            "count": 6,
+            "cases": 5,
+            "outcomes": [
+              {"baseline": "fail", "candidate": "pass", "count": 4},
+              {"baseline": "pass", "candidate": "pass", "count": 1}
+            ]
+          }
+        ],
+        "independence_declared": true,
+        "threshold": 0.05,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "units": [
+          {"count": 6, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 4, "cases": 5, "lowest": 5, "highest": 5},
+          {"count": 6, "cases": 5, "lowest": 4, "highest": 4}
+        ],
+        "units_with_failed_baseline_missing": [
+          {"count": 6, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 4, "cases": 5, "lowest": 3, "highest": 5},
+          {"count": 6, "cases": 5, "lowest": 4, "highest": 4}
+        ],
+        "failed_baseline_slots": 8,
+        "failed_baseline_slots_by_reason": {
+          "agent_timeout": 8,
+          "agent_budget": 0,
+          "agent_answer": 0,
+          "agent_build": 0
+        },
+        "state": "at_or_above",
+        "reason": null,
+        "method": "chernoff_kl_group_union.v1",
+        "lower": 1.2744998327262852e-01,
+        "upper": 1.0000000000000000e+00,
+        "state_with_failed_baseline_missing": "withheld",
+        "lower_with_failed_baseline_missing": 1.1127306446204025e-02,
+        "baseline_failure_notice": true
+      }
+    },
+    {
+      "name": "groups-sizes-differ-no-notice",
+      "description": "Sizes one and five. One large group has a failed baseline slot.",
+      "input": {
+        "units": [
+          {
+            "count": 12,
+            "cases": 1,
+            "outcomes": [
+              {"baseline": "fail", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 1,
+            "cases": 5,
+            "outcomes": [
+              {"baseline": "agent_timeout", "candidate": "pass", "count": 1},
+              {"baseline": "fail", "candidate": "pass", "count": 4}
+            ]
+          },
+          {
+            "count": 12,
+            "cases": 5,
+            "outcomes": [
+              {"baseline": "fail", "candidate": "pass", "count": 5}
+            ]
+          }
+        ],
+        "independence_declared": true,
+        "threshold": 0.05,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "units": [
+          {"count": 12, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 1, "cases": 5, "lowest": 5, "highest": 5},
+          {"count": 12, "cases": 5, "lowest": 5, "highest": 5}
+        ],
+        "units_with_failed_baseline_missing": [
+          {"count": 12, "cases": 1, "lowest": 1, "highest": 1},
+          {"count": 1, "cases": 5, "lowest": 4, "highest": 5},
+          {"count": 12, "cases": 5, "lowest": 5, "highest": 5}
+        ],
+        "failed_baseline_slots": 1,
+        "failed_baseline_slots_by_reason": {
+          "agent_timeout": 1,
+          "agent_budget": 0,
+          "agent_answer": 0,
+          "agent_build": 0
+        },
+        "state": "at_or_above",
+        "reason": null,
+        "method": "chernoff_kl_group_union.v1",
+        "lower": 3.4210940154971337e-01,
+        "upper": 1.0000000000000000e+00,
+        "state_with_failed_baseline_missing": "at_or_above",
+        "lower_with_failed_baseline_missing": 3.3005840742742865e-01,
+        "baseline_failure_notice": false
+      }
+    },
+    {
+      "name": "groups-partial-record-no-notice",
+      "description": "One group has a failed baseline slot and two cases with no record. One group has no record. The threshold is 0.05.",
+      "input": {
+        "units": [
+          {
+            "count": 12,
+            "cases": 3,
+            "outcomes": [
+              {"baseline": "fail", "candidate": "pass", "count": 3}
+            ]
+          },
+          {
+            "count": 1,
+            "cases": 3,
+            "outcomes": [
+              {"baseline": "agent_budget", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 1,
+            "cases": 3,
+            "outcomes": []
+          }
+        ],
+        "independence_declared": true,
+        "threshold": 0.05,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "units": [
+          {"count": 12, "cases": 3, "lowest": 3, "highest": 3},
+          {"count": 1, "cases": 3, "lowest": -1, "highest": 3},
+          {"count": 1, "cases": 3, "lowest": -3, "highest": 3}
+        ],
+        "units_with_failed_baseline_missing": [
+          {"count": 12, "cases": 3, "lowest": 3, "highest": 3},
+          {"count": 1, "cases": 3, "lowest": -2, "highest": 3},
+          {"count": 1, "cases": 3, "lowest": -3, "highest": 3}
+        ],
+        "failed_baseline_slots": 1,
+        "failed_baseline_slots_by_reason": {
+          "agent_timeout": 0,
+          "agent_budget": 1,
+          "agent_answer": 0,
+          "agent_build": 0
+        },
+        "state": "at_or_above",
+        "reason": null,
+        "method": "chernoff_kl_group_union.v1",
+        "lower": 9.0750729528675383e-02,
+        "upper": 1.0000000000000000e+00,
+        "state_with_failed_baseline_missing": "at_or_above",
+        "lower_with_failed_baseline_missing": 5.7598390410319632e-02,
+        "baseline_failure_notice": false
+      }
+    },
+    {
+      "name": "groups-partial-record-notice",
+      "description": "One group has a failed baseline slot and two cases with no record. One group has no record. The threshold is 0.06.",
+      "input": {
+        "units": [
+          {
+            "count": 12,
+            "cases": 3,
+            "outcomes": [
+              {"baseline": "fail", "candidate": "pass", "count": 3}
+            ]
+          },
+          {
+            "count": 1,
+            "cases": 3,
+            "outcomes": [
+              {"baseline": "agent_budget", "candidate": "pass", "count": 1}
+            ]
+          },
+          {
+            "count": 1,
+            "cases": 3,
+            "outcomes": []
+          }
+        ],
+        "independence_declared": true,
+        "threshold": 0.06,
+        "error_per_direction": 0.05
+      },
+      "expected": {
+        "units": [
+          {"count": 12, "cases": 3, "lowest": 3, "highest": 3},
+          {"count": 1, "cases": 3, "lowest": -1, "highest": 3},
+          {"count": 1, "cases": 3, "lowest": -3, "highest": 3}
+        ],
+        "units_with_failed_baseline_missing": [
+          {"count": 12, "cases": 3, "lowest": 3, "highest": 3},
+          {"count": 1, "cases": 3, "lowest": -2, "highest": 3},
+          {"count": 1, "cases": 3, "lowest": -3, "highest": 3}
+        ],
+        "failed_baseline_slots": 1,
+        "failed_baseline_slots_by_reason": {
+          "agent_timeout": 0,
+          "agent_budget": 1,
+          "agent_answer": 0,
+          "agent_build": 0
+        },
+        "state": "at_or_above",
+        "reason": null,
+        "method": "chernoff_kl_group_union.v1",
+        "lower": 9.0750729528675383e-02,
+        "upper": 1.0000000000000000e+00,
+        "state_with_failed_baseline_missing": "withheld",
+        "lower_with_failed_baseline_missing": 5.7598390410319632e-02,
+        "baseline_failure_notice": true
       }
     }
   ]
