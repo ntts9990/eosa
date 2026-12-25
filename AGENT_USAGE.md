@@ -31,9 +31,10 @@ If your tool starts a new shell for each command, run `export PATH="$HOME/.local
 second line again before you use `eosa`.
 If uv stops with `Executable already exists`, a different tool, for example pipx, installed an `eosa` before. The
 old version stays. Ask the user before you remove it.
-On macOS, the first `eosa` command after the installation can take about 30 seconds, or one to two minutes if
-the Mac is busy. It prints nothing during this time. Do not stop it. Set the time limit of your tool to
-5 minutes.
+On macOS, eosa 0.0.6 or earlier can take about 30 seconds for the first command after the installation, or one to
+two minutes if the Mac is busy. macOS checks the new libraries of scipy during this time. In later versions, only
+the first command that calculates with scipy, for example `statistics-rare`, has this wait. Your tool sees no
+output during this time. Do not stop the command. Set the time limit of your tool to 5 minutes.
 
 **Choose the command for the file.** Look at the file first, not only at its name. Replace the names in
 the commands with the paths of the user. Put quotes around a path that has a space.
