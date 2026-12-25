@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import cast
 
 from eosa.cli.evidence import EvidenceError, ReportOutput, run_cli
+from eosa.cli.trajectory_notice import comparability_notice
 from eosa.instrument.evidence.goppi_trajectory import (
     MAX_REPORT_BYTES,
     OUTCOME_ACTIONS_SCHEMA_V3,
@@ -103,5 +104,6 @@ def main(argv: list[str]) -> int:
                 else (RESULT_SCHEMA, RESULT_SCHEMA_V4)
             ),
             max_bytes=MAX_REPORT_BYTES,
+            notice=comparability_notice,
         ),
     )
