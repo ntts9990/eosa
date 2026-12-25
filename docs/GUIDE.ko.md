@@ -156,13 +156,17 @@ eosa 0.0.6은 v1 내보내기에는 `goppi_trajectory_review.v3`을, `execution.
 주장으로 드러내고 `--view outcome-actions`도 제공합니다. 보기 선택과 검증기 상태 해석
 전에는 사용 중인 실행 파일의 `capabilities --json`을 확인하세요.
 
+`0.0.x` 버전은 과거 버전과의 호환성을 유지하지 않습니다. 표에는 각 Goppi와
+함께 나온 eosa가 있습니다. 앞 두 자리가 같으면 다른 짝도 될 수 있습니다.
+[버전과 호환성](../README.ko.md#버전과-호환성)을 참고하세요.
+
 | Goppi | eosa | 참고 |
 | --- | --- | --- |
 | 0.0.6 | 0.0.6 | 2026-12-24 배포. 결과가 나오기 전에 통계 방법을 고르는 `statistics-select`와, 결과를 기록하고 전체 결론 하나를 내는 `statistics-ledger`를 추가합니다. 결론은 `reject` 또는 `needs_human_review`이며 승인은 없습니다. [변경 기록](../CHANGELOG.md#006)을 참고하세요. |
 | 0.0.5 | 0.0.5 | 2026-12-18 배포. Goppi, `eosa`, `eosa-core`는 같은 버전을 씁니다. `statistics-paired`, `statistics-bounds`, `statistics-rare`를 추가합니다. `eosa`는 이제 `scipy==1.18.1`이 필요합니다. `claude_code_2_1_341_native` 실행 프로필을 받습니다. stderr 오류 출력은 `evidence_error.v2`를 씁니다. `ingest`와 `project` 오류는 `instrument_error.v2`를 씁니다. [변경 기록](../CHANGELOG.md#005)을 참고하세요. |
 | 0.0.4 | 0.0.4 | Goppi 공개 evalset authoring 교환을 검사하는 `audit-authoring`을 추가합니다. `eosa-core` 0.0.4가 `eosa` 0.0.4와 함께 배포됩니다. |
-| 0.0.3 | 0.0.3 | 앞으로 호환성을 유지할 최초 기준선(유지관리자 결정(2026-12-14))이며, 0.0.2와 Pi 1.5.0 기록을 포함한 이전 사양·기록의 호환성 및 마이그레이션은 보장 범위 밖입니다. `pi_1_8_0` / `native_pi_1_8_lifecycle.v1` trajectory 검토·기록 검증을 추가하며 `eosa-core` 0.0.3이 함께 배포됩니다. |
-| 0.0.2 | 0.0.2 | 이전 짝 배포본이며 0.0.3 전방 호환성 보장 대상이 아닙니다. |
+| 0.0.3 | 0.0.3 | `pi_1_8_0` / `native_pi_1_8_lifecycle.v1` trajectory 검토·기록 검증을 추가하며 `eosa-core` 0.0.3이 함께 배포됩니다. |
+| 0.0.2 | 0.0.2 | 이전 짝 배포본입니다. 이후 버전은 이 버전의 네이티브 입력을 거부합니다. |
 
 범용 `ingest` / `project`는 지원되는 내보내기를 정규화하며, 외부 관측은 현재 `measure`
 경로로 이어지지 않습니다. Goppi `audit-baseline`은 설명용 공통 근거를,

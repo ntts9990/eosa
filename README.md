@@ -226,6 +226,36 @@ lists every MCP tool and CLI route with its limits.
 | [Contributing](https://github.com/ntts9990/eosa/blob/main/CONTRIBUTING.md) · [Architecture rules](https://github.com/ntts9990/eosa/blob/main/AGENTS.md) | Extend the CLI and the pure calculation core |
 | [Changelog](https://github.com/ntts9990/eosa/blob/main/CHANGELOG.md) | Release history |
 
+## Versions and compatibility
+
+**Versions `0.0.x` do not keep backward compatibility** (maintainer decision, 2026-12-24). This
+replaces the decision of 2026-12-14, which made `0.0.3` the first version that keeps compatibility.
+
+- Policies, ledgers, records, results and commands of an earlier `0.0.x` version can stop working
+  in a later one. The files that goppi and eosa exchange can also change.
+- A version can still read some older files. That does not mean that the next version reads them.
+  For example, `0.0.6` reads a trajectory record that `0.0.3` or `0.0.5` stored. It refuses a native
+  evidence bundle of `0.0.2`.
+
+What to do:
+
+- **Before you update,** finish each review that you started, with the version that started it.
+  `eosa --version` shows your version.
+- **Keep** the original input files, the policies and the full record folder. Write down the
+  version that you used.
+- **If a newer version refuses an older file,** do not edit the file or its schema name. Read it with
+  the version that wrote it. For example, `uvx eosa@0.0.5` starts `0.0.5` and does not change your
+  installed eosa. To continue with the newer version, make the result again from the original input.
+- **Which goppi and eosa work together:** the first two numbers of the versions must be the same, for
+  example `0.0`. The third number can differ. For example, goppi `0.0.5` with eosa `0.0.6` passed the
+  check of installed pairs. In `0.0.x`, this rule alone is not sufficient: eosa `0.0.5` refuses some
+  exports of goppi `0.0.6`.
+- **To find a pair,** use a row of the [version table](https://github.com/ntts9990/eosa/blob/main/docs/GUIDE.md#supported-profiles). If eosa refuses an export of a pair that is not in
+  the table, finish your review, install the newest release of both, and export the stored run again.
+- **Read the [changelog](https://github.com/ntts9990/eosa/blob/main/CHANGELOG.md)** before you update.
+
+This section is only about `0.0.x`. There is no decision yet about `0.1.0` and later versions.
+
 ## FAQ
 
 **What does the name mean?** *eosa* (어사, "EO-sa") comes from the Joseon secret royal
@@ -237,8 +267,9 @@ them in person.
 Goppi owns evaluation execution, local acceptance of external patches, and paired or
 trajectory exports; eosa reads completed local exports and describes what they support
 without executing tasks, calling a model, authenticating declared model/provider
-provenance, or authorizing merges. The two packages have the same version in each release,
-such as Goppi 0.0.6 with eosa 0.0.6. eosa also reads other producers. For the Goppi
+provenance, or authorizing merges. The two packages have
+separate version numbers: the first two numbers must be the same, and the third can differ.
+[Versions and compatibility](#versions-and-compatibility) tells which pairs work. eosa also reads other producers. For the Goppi
 handoff, install Goppi 0.0.6 from npm (`npm install -g @ntts9990/goppi@0.0.6`); it includes
 the paired export and verifier commands. You must have Node.js 24.x or 26.x. On 26.x, use
 26.15.1 or later.
