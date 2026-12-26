@@ -253,6 +253,7 @@ known_first_party = [
     "build_langfuse_accounting", "build_langfuse_cli_accounting",
     "build_deepeval_bound_record",
     "build_deepeval_metric_bindings",
+    "paired_case_decision_reference", "paired_decision_reference",
 ]
 # The workspace distribution imports as eosa_core.
 package_module_name_map = { "eosa-core" = ["eosa_core"] }
