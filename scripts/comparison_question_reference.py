@@ -230,7 +230,9 @@ class Test:
         self.margin = self.harm or given.get("margin")
         self.staged = "stages" in given
         stages: dict[str | None, dict[str, Any]] = (
-            dict(given["stages"]) if self.staged else {None: given | {"status": "evaluated"}}
+            {name: given["stages"][name] for name in STAGES}
+            if self.staged
+            else {None: given | {"status": "evaluated"}}
         )
         self.status = {name: stage["status"] for name, stage in stages.items()}
         self.seen = {
@@ -328,11 +330,14 @@ def improvement(test: Test) -> tuple[Answer, bool]:  # noqa: C901
     known = _common(test)
     if known:
         return known, False
-    main, last_name = test.seen[test.main], list(test.seen)[-1]
-    last = test.seen[last_name]
+    main = test.seen[test.main]
+    last_name: str | None = "held_out" if test.staged else None
+    last = test.seen.get(last_name)
     enough = test.enough(main)
 
     def positive(reading: str) -> bool:
+        if last is None:
+            return False
         improved, worsened = last.counts(reading)
         return improved > worsened
 
@@ -345,7 +350,8 @@ def improvement(test: Test) -> tuple[Answer, bool]:  # noqa: C901
     if met("blanks_against"):
         if test.given["mixed_order_kept"] is True:
             return ("better", "improvement_met", test.main), True
-        return ("not_available", "stopped_baseline_without_mixed_order", test.main), False
+        stop_stage = test.main if not main.exceeds("strict", test.decline) else last_name
+        return ("not_available", "stopped_baseline_without_mixed_order", stop_stage), False
     hidden = _hidden_decline(test, "unchanged")
     if hidden:
         return hidden, False
@@ -377,6 +383,8 @@ def _blocked(test: Test) -> list[str]:
     """Find what could prevent `not_worse`: the stops, the blanks, or only the two together."""
 
     def clear(reading: str) -> bool:
+        if test.staged and not test.given["stages"]["held_in"]["screen"]["other_claims_passed"]:
+            return False
         if test.first_stage(lambda seen: seen.declines(reading, test.decline)):
             return False
         seen = test.seen.get(test.main)
@@ -607,7 +615,7 @@ def _stage_refusal(given: dict[str, Any]) -> str | None:
     rate = given.get("maximum_case_drop_rate")
     if "data_completeness" in required and (rate is None or Decimal(rate) >= 1):
         return "CASE_DROP_RATE_INVALID"
-    found: list[dict[str, Any]] = list((stages or {}).values())
+    found: list[dict[str, Any]] = [stages[name] for name in STAGES] if stages is not None else []
     for stage in found:
         shown: list[dict[str, Any]] = [stage, *stage.get("groups", [])]
         if stage.get("status") in ("not_run", "closed") and any("outcomes" in s for s in shown):
@@ -618,7 +626,7 @@ def _stage_refusal(given: dict[str, Any]) -> str | None:
 def _record_refusal(  # noqa: PLR0911
     given: dict[str, Any], tables: Tables
 ) -> str | None:
-    stages = list(given["stages"].values() if "stages" in given else [given])
+    stages = [given["stages"][name] for name in STAGES] if "stages" in given else [given]
     units = [unit for stage in stages for unit in stage.get("groups", [stage])]
     found = {PROBLEMS[given["record_problem"]]} if "record_problem" in given else set[str]()
     if given["grouped"] and any("groups" not in stage for stage in stages):
@@ -628,8 +636,9 @@ def _record_refusal(  # noqa: PLR0911
     for code in PROBLEM_ORDER:
         if code in found:
             return code
+    main = given["stages"]["held_out"] if "stages" in given else given
     if given.get("question") == "non_regression" and not _reachable(
-        _planned_only(stages[-1], given, tables), given["improvement_threshold"]
+        _planned_only(main, given, tables), given["improvement_threshold"]
     ):
         return "DECLINE_NOT_REACHABLE"
     return "SCREEN_DOES_NOT_AGREE" if marked(given, tables) != given else None
@@ -1586,6 +1595,12 @@ def _single_rules() -> Iterator[Named]:
     yield "run-unknown-external", "The runs of an external test can be unknown.", given
 
 
+def _reversed_stages(record: dict[str, Any]) -> dict[str, Any]:
+    """Put held_out before held_in in the JSON object; stage order must not depend on key order."""
+    stages = record["stages"]
+    return record | {"stages": {"held_out": stages["held_out"], "held_in": stages["held_in"]}}
+
+
 def _single_rules_of_stages() -> Iterator[Named]:
     equal, up = "30 pass>pass*30", "30 fail>pass pass>pass*29"
     stop, blank = "30 agent_timeout>pass*10 pass>pass*20", "30 fail>infra*10 pass>pass*20"
@@ -1617,6 +1632,42 @@ def _single_rules_of_stages() -> Iterator[Named]:
         "stages-not-worse-refuse-without-a-blank",
         "The plan refuses missing outcomes, and there is none.",
         staged(not_worse(0, missing_outcomes="refuse"), equal, equal),
+    )
+    yield (
+        "stages-better-held-out-equal-reversed-keys",
+        "held_out comes before held_in in JSON keys. Stage order still gives unchanged.",
+        _reversed_stages(staged(better(0), "30 fail>pass*12 pass>pass*18", equal)),
+    )
+    yield (
+        "stages-not-worse-held-in-small-reversed-keys",
+        "held_out comes before held_in in JSON keys. Only held_out checks reachability.",
+        _reversed_stages(staged(not_worse(0), "3 pass>pass*3", equal)),
+    )
+    yield (
+        "stages-not-worse-held-out-worse-with-a-stop",
+        "Only held_out has stops of the old version. Removing them makes not_worse possible.",
+        staged(not_worse(0), equal, "30 pass>pass*22 agent_timeout>agent_timeout*8"),
+    )
+    yield (
+        "stages-not-worse-screen-not-passed-held-out-blanks",
+        "held_in had a critical failure. Removing held_out blanks still blocks not_worse.",
+        staged(not_worse(0), equal, "30 pass>pass*22 pass>infra*8", other=False),
+    )
+    yield (
+        "stages-not-worse-screen-not-passed-held-out-stops",
+        "held_in had a critical failure. Removing held_out stops still blocks not_worse.",
+        staged(not_worse(0), equal, "30 pass>pass*22 agent_timeout>agent_timeout*8", other=False),
+    )
+    both_ho = "30 pass>pass*22 agent_timeout>fail*4 pass>infra*4"
+    yield (
+        "stages-not-worse-screen-not-passed-held-out-stops-and-blanks",
+        "held_in had a critical failure. Removing stops and blanks still blocks not_worse.",
+        staged(not_worse(0), equal, both_ho, other=False),
+    )
+    yield (
+        "stages-better-held-in-by-a-stop-order-unknown",
+        "Only held_in depends on stopped baselines, and order is unknown. Stage is held_in.",
+        staged(better(0, mixed_order_kept=None), stop, up),
     )
     for name, order in (("kept", True), ("unknown", None)):
         yield (
@@ -2062,19 +2113,17 @@ PLAN_FORM: dict[str, Any] = {
 
 def plan_refusal(plan: dict[str, Any]) -> str | None:
     """Give the code for the stages of a plan and their required claims, at the lock."""
-    if "held_in" not in plan["stages"]:
-        plan = {name: held for name, held in plan.items() if name != "maximum_case_drop_rate"}
     if not _fits(plan, PLAN_FORM):
         return "RECORD_FORM_INVALID"
-    stages = plan["stages"]
+    stages = plan.get("stages", {})
     lists = {name: stages[name].get("required_claims") for name in STAGES if name in stages}
     if any(names is None or len(set(names)) < len(names) for names in lists.values()):
         return "RECORD_FORM_INVALID"
     complete = "data_completeness" in (lists.get("held_in") or [])
     stated = "maximum_case_drop_rate" in plan
-    if stated and not complete:
+    if stated and not complete and "held_in" in stages:
         return "RECORD_FORM_INVALID"
-    if set(stages) - {"same_batch"} != set(STAGES):
+    if "stages" not in plan or set(stages) - {"same_batch"} != set(STAGES):
         return "STAGES_REQUIRED"
     code = claim_refusal({"question": plan["question"]} | lists)
     return code or ("CASE_DROP_RATE_INVALID" if complete and not stated else None)
@@ -2122,8 +2171,30 @@ def _plans() -> Iterator[dict[str, Any]]:
     plans["case-drop-rate-absent"] = {"question": "improvement", "stages": complete}
     plans["case-drop-rate-without-its-claim"] = plans["two-stages"] | rate
     plans["first-code-stages-before-case-drop-rate"] = plans["no-held-in"] | rate
-    number = plans["no-held-in"] | {"maximum_case_drop_rate": 0.1}
-    plans["first-code-stages-before-case-drop-rate-is-a-number"] = number
+    plans["first-code-form-before-stages-case-drop-rate-is-a-number"] = plans["no-held-in"] | {
+        "maximum_case_drop_rate": 0.1
+    }
+    plans["first-code-form-before-stages-case-drop-rate-is-null"] = plans["no-held-in"] | {
+        "maximum_case_drop_rate": None
+    }
+    plans["first-code-form-before-stages-case-drop-rate-too-large"] = plans["no-held-in"] | {
+        "maximum_case_drop_rate": LARGEST_NUMBER + 1
+    }
+    plans["no-stages"] = {"question": "improvement"}
+    plans["no-stages-with-case-drop-rate"] = {"question": "improvement"} | rate
+    plans["first-code-form-before-no-stages-case-drop-rate-is-null"] = {
+        "question": "improvement",
+        "maximum_case_drop_rate": None,
+    }
+    plans["first-code-form-before-no-stages-case-drop-rate-is-a-number"] = {
+        "question": "improvement",
+        "maximum_case_drop_rate": 0.1,
+    }
+    plans["first-code-form-before-no-stages-case-drop-rate-too-large"] = {
+        "question": "improvement",
+        "maximum_case_drop_rate": LARGEST_NUMBER + 1,
+    }
+    plans["stages-is-null"] = {"question": "improvement", "stages": None}
     plans["first-code-case-drop-rate-before-stages"] = plans["no-held-out"] | rate
     for name, given in plans.items():
         yield {"name": name, "input": given, "code": plan_refusal(given)}
@@ -2242,6 +2313,18 @@ def _policies() -> Iterator[dict[str, Any]]:
         ("test-family", both | {"test_family": [family]}),
         ("test-family-null", both | {"test_family": None}),
         ("violation-rate-blanks-null", only | {"violation_rate": limit | {"blanks": None}}),
+        (
+            "violation-rate-large-number",
+            only | {"violation_rate": limit | {"max_violations": LARGEST_NUMBER + 1}},
+        ),
+        (
+            "multiverse-large-number",
+            both | {"multiverse": {"primary": "a", "choices": ["a"], "limit": LARGEST_NUMBER + 1}},
+        ),
+        (
+            "test-family-large-number",
+            both | {"test_family": [family | {"rank": LARGEST_NUMBER + 1}]},
+        ),
     ]
     changes: dict[str, dict[str, Any]] = {
         "missing-outcomes-unknown": {"missing_outcomes": "ignore"},
@@ -2305,14 +2388,23 @@ COUNTS_ONLY = {
     for kind in ("plan", "submission")
     for number in (1, 2)
 }
+EXTERNAL_EOSA = {
+    "eosa.statistics_paired_external_report.v1",
+    "eosa.statistics_paired_external_ledger.v1",
+}
 READ = {
     *FOR_THE_GATE,
     *PAIRS,
     *PAIRS.values(),
     *COUNTS_ONLY,
+    *EXTERNAL_EOSA,
     "statistics_synthesis_policy.v2",
 }
-STATED, LEDGER = "stated_for_the_gate", "input_of_the_ledger"
+STATED, LOCK_STATED, LEDGER = (
+    "stated_for_the_gate",
+    "lock_stated_for_the_gate",
+    "input_of_the_ledger",
+)
 
 
 def version_refusal(given: dict[str, Any]) -> str | None:
@@ -2320,11 +2412,34 @@ def version_refusal(given: dict[str, Any]) -> str | None:
     version = given.get("version")
     if version not in READ or version == INPUT_V1 and given.get("groups") is not False:
         return "VERSION_NOT_READ"
-    if version in FOR_THE_GATE and given["action"] != "show" and given.get(STATED) is not True:
-        return "VERSION_ONLY_FOR_THE_GATE"
+    if version in FOR_THE_GATE and given["action"] != "show":
+        if given.get(STATED) is not True:
+            return "VERSION_ONLY_FOR_THE_GATE"
+        if (
+            version == "goppi.measurement_policy.v2"
+            and given["action"] in ("start", "continue")
+            and given.get(LOCK_STATED) is not True
+        ):
+            return "VERSION_ONLY_FOR_THE_GATE"
     if version in PAIRS and given["action"] == "calculate" and PAIRS[version] != given.get(LEDGER):
         return "VERSIONS_NOT_FOR_EACH_OTHER"
     return None
+
+
+def _gate_version_cases() -> list[dict[str, Any]]:
+    cases: list[dict[str, Any]] = [{"version": "goppi.measurement_policy.v2", "action": "lock"}]
+    for action in ("lock", "show"):
+        for stated in (True, False):
+            gate = {"version": "goppi.measurement_policy.v2", "action": action}
+            cases.append(gate | {"stated_for_the_gate": stated})
+    for stated in (True, False):
+        gate = {"version": "goppi.measurement_policy.v2", "action": "continue"}
+        cases.append(gate | {"stated_for_the_gate": stated})
+        for lock_stated in (True, False):
+            cases.append(
+                gate | {"stated_for_the_gate": stated, "lock_stated_for_the_gate": lock_stated}
+            )
+    return cases
 
 
 def _versions() -> Iterator[dict[str, Any]]:
@@ -2332,14 +2447,10 @@ def _versions() -> Iterator[dict[str, Any]]:
         {"version": version, "action": "read"}
         for version in (*sorted(NOT_READ), "statistics_synthesis_policy.v99", None)
     ]
-    for version in (*sorted(COUNTS_ONLY), "statistics_synthesis_policy.v2"):
+    for version in (*sorted(COUNTS_ONLY), *sorted(EXTERNAL_EOSA), "statistics_synthesis_policy.v2"):
         cases.append({"version": version, "action": "read"})
-    cases.append({"version": "goppi.measurement_policy.v2", "action": "lock"})
+    cases.extend(_gate_version_cases())
     cases.append({"version": "statistics_synthesis_policy.v4", "action": "calculate"})
-    for action in ("lock", "continue", "show"):
-        for stated in (True, False):
-            gate = {"version": "goppi.measurement_policy.v2", "action": action}
-            cases.append(gate | {"stated_for_the_gate": stated})
     for action in ("calculate", "show"):
         old = {"version": "statistics_synthesis_policy.v1", "action": action}
         cases.append(old | {"stated_for_the_gate": False})

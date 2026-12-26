@@ -11,6 +11,7 @@ import json
 import random
 import re
 from collections.abc import Callable, Iterator
+from itertools import product
 from pathlib import Path
 from types import ModuleType
 from typing import Any, cast
@@ -496,3 +497,157 @@ def test_the_samples_that_show_a_limit_have_an_answer_on_each_side() -> None:
         results[name] for name in values if name.rsplit("-", 1)[0] == limit
     ]
     assert limits and all(answers(limit) == ["unchanged", "better"] for limit in limits)
+
+
+def _reverse_stages(record: dict[str, Any]) -> dict[str, Any]:
+    stages = record["stages"]
+    ordered = {name: stages[name] for name in reversed(list(stages))}
+    return record | {"stages": ordered}
+
+
+def test_reversing_stage_keys_never_changes_expected_or_refusal(reference: ModuleType) -> None:
+    """JSON key order in `stages` must never alter stage precedence or reachability checks."""
+    known = _tables()
+    staged_samples = [row for row in QUESTIONS if "stages" in row["input"]]
+    assert staged_samples
+    for row in staged_samples:
+        reversed_input = _reverse_stages(row["input"])
+        assert list(reversed_input["stages"]) != list(row["input"]["stages"])
+        assert reference.refusal(reversed_input, known) is None, row["name"]
+        assert reference.expected(reversed_input, known) == row["expected"], row["name"]
+    staged_refused = [
+        row
+        for row in REFUSED
+        if isinstance(row["input"].get("stages"), dict) and len(row["input"]["stages"]) > 1
+    ]
+    assert staged_refused
+    for row in staged_refused:
+        reversed_input = _reverse_stages(row["input"])
+        assert reference.refusal(reversed_input, known) == row["code"], row["name"]
+    sample = next(
+        row for row in QUESTIONS if row["name"] == "stages-better-held-out-equal-reversed-keys"
+    )
+    assert list(sample["input"]["stages"]) == ["held_out", "held_in"]
+    assert sample["expected"]["result"] == "unchanged"
+    assert sample["expected"]["stage"] == "held_out"
+    asymmetric = next(
+        row for row in QUESTIONS if row["name"] == "stages-not-worse-held-in-small-reversed-keys"
+    )
+    assert list(asymmetric["input"]["stages"]) == ["held_out", "held_in"]
+    assert reference.refusal(asymmetric["input"], known) is None
+    assert asymmetric["expected"]["result"] == "not_worse"
+    assert asymmetric["expected"]["stage"] == "held_out"
+
+
+def test_blocked_notices_require_held_in_other_claims_and_stopped_stage_matches() -> None:
+    by_name = {row["name"]: row["expected"] for row in QUESTIONS}
+    for name in (
+        "stages-not-worse-screen-not-passed-held-out-blanks",
+        "stages-not-worse-screen-not-passed-held-out-stops",
+        "stages-not-worse-screen-not-passed-held-out-stops-and-blanks",
+    ):
+        assert by_name[name]["result"] == "inconclusive"
+        assert by_name[name]["stage"] == "held_out"
+        assert not [n for n in by_name[name]["notices"] if n.startswith("blocked_")]
+    assert by_name["stages-not-worse-held-out-worse-with-a-stop"]["stage"] == "held_out"
+    assert by_name["stages-not-worse-held-out-worse-with-a-stop"]["notices"] == [
+        "blocked_by_stopped_baseline"
+    ]
+    assert by_name["stages-better-held-in-by-a-stop-order-unknown"]["stage"] == "held_in"
+    assert by_name["stages-better-held-out-by-a-stop-order-unknown"]["stage"] == "held_out"
+    assert by_name["stages-better-decline-by-stops-order-unknown"]["stage"] == "held_out"
+
+
+def test_plan_drop_rate_and_policy_large_number_exemptions(reference: ModuleType) -> None:
+    plans = {row["name"]: row for row in DOCUMENT["plans"]}
+    assert plans["no-stages"]["code"] == "STAGES_REQUIRED"
+    assert plans["no-stages-with-case-drop-rate"]["code"] == "STAGES_REQUIRED"
+    assert plans["first-code-stages-before-case-drop-rate"]["code"] == "STAGES_REQUIRED"
+    for name in (
+        "stages-is-null",
+        "first-code-form-before-stages-case-drop-rate-is-a-number",
+        "first-code-form-before-stages-case-drop-rate-is-null",
+        "first-code-form-before-stages-case-drop-rate-too-large",
+        "first-code-form-before-no-stages-case-drop-rate-is-null",
+        "first-code-form-before-no-stages-case-drop-rate-is-a-number",
+        "first-code-form-before-no-stages-case-drop-rate-too-large",
+    ):
+        assert plans[name]["code"] == "RECORD_FORM_INVALID", name
+        assert reference.plan_refusal(plans[name]["input"]) == "RECORD_FORM_INVALID", name
+    policies = {row["name"]: row for row in DOCUMENT["policies"]}
+    for name in (
+        "violation-rate-large-number",
+        "multiverse-large-number",
+        "test-family-large-number",
+    ):
+        assert policies[name]["code"] is None, name
+        assert reference.policy_refusal(policies[name]["input"]) is None, name
+
+
+def test_all_392_multiverse_combinations_follow_the_table(reference: ModuleType) -> None:
+    named = ("finding", "code", "conclusion")
+    entries = [dict(zip(named, values, strict=True)) for values in reference.HARM.values()]
+    checked = 0
+    for count in (2, 3):
+        for combo in product(entries, repeat=count):
+            checked += 1
+            choices = list(combo)
+            got = reference.joined(choices)
+            findings = {c["finding"] for c in choices}
+            conclusions = {c["conclusion"] for c in choices}
+            all_codes = list(dict.fromkeys(c["code"] for c in choices if c["code"]))
+            if conclusions == {"reject"}:
+                assert got["conclusion"] == "reject"
+                assert got["codes"] == all_codes
+                if len(findings) == 1:
+                    assert got["finding"] == choices[0]["finding"]
+                elif findings <= {"harm_established", "harm_with_blanks"}:
+                    assert got["finding"] == "harm_with_blanks"
+                else:
+                    assert got["finding"] == "undetermined"
+            elif len(findings) == 1 and len(conclusions) == 1:
+                assert got == {
+                    "finding": choices[0]["finding"],
+                    "codes": all_codes,
+                    "conclusion": "needs_human_review",
+                }
+            else:
+                rejected_codes = {c["code"] for c in choices if c["conclusion"] == "reject"}
+                expected_codes = [c for c in all_codes if c not in rejected_codes] + [
+                    "MULTIVERSE_UNSTABLE"
+                ]
+                assert got == {
+                    "finding": "undetermined",
+                    "codes": expected_codes,
+                    "conclusion": "needs_human_review",
+                }
+    assert checked == len(entries) ** 2 + len(entries) ** 3
+
+
+def test_versions_cover_external_paired_and_old_lock_without_purpose(
+    reference: ModuleType,
+) -> None:
+    still_read = CONTRACT.read_text().split("### Still read\n")[1].split("\n### ")[0]
+    by_input = {
+        json.dumps(row["input"], sort_keys=True): row["code"] for row in DOCUMENT["versions"]
+    }
+    for schema in (
+        "eosa.statistics_paired_external_report.v1",
+        "eosa.statistics_paired_external_ledger.v1",
+    ):
+        assert f"`{schema}`" in still_read
+        assert (ROOT / f"contracts/{schema}.schema.json").is_file()
+        key = json.dumps({"action": "read", "version": schema}, sort_keys=True)
+        assert by_input[key] is None
+    old_continue = {
+        "version": "goppi.measurement_policy.v2",
+        "action": "continue",
+        "stated_for_the_gate": True,
+    }
+    assert by_input[json.dumps(old_continue, sort_keys=True)] == "VERSION_ONLY_FOR_THE_GATE"
+    assert reference.version_refusal(old_continue) == "VERSION_ONLY_FOR_THE_GATE"
+    assert (
+        reference.version_refusal(old_continue | {"lock_stated_for_the_gate": False})
+        == "VERSION_ONLY_FOR_THE_GATE"
+    )
+    assert reference.version_refusal(old_continue | {"lock_stated_for_the_gate": True}) is None
