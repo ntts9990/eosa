@@ -246,6 +246,14 @@ What to do:
 - **If a newer version refuses an older file,** do not edit the file or its schema name. Read it with
   the version that wrote it. For example, `uvx eosa@0.0.5` starts `0.0.5` and does not change your
   installed eosa. To continue with the newer version, make the result again from the original input.
+  To read a goppi export with an older eosa, goppi must also be the version that wrote it, because
+  eosa first checks the file with the `goppi` on `PATH`. For example, run this command in the folder
+  that contains `goppi-export`, an export of goppi `0.0.4`:
+
+  ```sh
+  npx -p @ntts9990/goppi@0.0.4 -- uvx eosa@0.0.4 audit-trajectory --exchange "$(pwd -P)/goppi-export" --json
+  ```
+
 - **Which goppi and eosa work together:** the first two numbers of the versions must be the same, for
   example `0.0`. The third number can differ. For example, goppi `0.0.5` with eosa `0.0.6` passed the
   check of installed pairs. In `0.0.x`, this rule alone is not sufficient: eosa `0.0.5` refuses some
