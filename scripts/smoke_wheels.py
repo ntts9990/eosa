@@ -11,9 +11,11 @@ import subprocess
 import sys
 import tempfile
 from collections import Counter
+from collections.abc import Callable
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from itertools import islice
 from pathlib import Path
 from typing import Any, cast
-from unittest.mock import patch
 
 from jsonschema import Draft202012Validator
 
@@ -76,8 +78,10 @@ def _pin_cli_pilot(cli: Path, work: Path) -> None:
         encoding="utf-8",
     )
 
-    def invoke(*args: str) -> tuple[int, dict[str, object]]:
-        observed = wheel.command([str(cli), *args, "--json"], work)
+    def invoke(
+        *args: str, siblings_root: Path | None = None
+    ) -> tuple[int, dict[str, object]]:
+        observed = wheel.command([str(cli), *args, "--json"], work, siblings_root=siblings_root)
         wheel.require(observed.stderr == "", f"pin CLI emitted stderr: {observed.stderr[:300]}")
         result = cast(dict[str, object], json.loads(observed.stdout))
         wheel.require(
@@ -86,27 +90,33 @@ def _pin_cli_pilot(cli: Path, work: Path) -> None:
         )
         return observed.returncode, result
 
-    with patch.dict(os.environ, {"EOSA_SIBLINGS_ROOT": str(work / "absent")}, clear=False):
-        code, result = invoke("drift", "check")
-        wheel.require(
-            code == EVIDENCE_ERROR_EXIT
-            and result["details"] == {"reason": "PINS_ROOT_REQUIRED", "location": "/pins"},
-            "installed drift inferred an implicit pin registry",
-        )
-        code, result = invoke("drift", "check", "--pins-root", str(pins))
-        wheel.require(
-            code == EVIDENCE_ERROR_EXIT
-            and result["state"] == "UNCONFIGURED"
-            and cast(dict[str, object], result["details"])["unconfigured_repos"] == ["smoke-repo"],
-            "installed drift ignored the siblings environment override",
-        )
-        code, result = invoke(
-            "drift", "check", "--pins-root", str(pins), "--siblings-root", str(siblings)
-        )
-        wheel.require(
-            code == 0 and result["state"] == "PASS",
-            "installed drift ignored the explicit siblings root",
-        )
+    absent = work / "absent"
+    code, result = invoke("drift", "check", siblings_root=absent)
+    wheel.require(
+        code == EVIDENCE_ERROR_EXIT
+        and result["details"] == {"reason": "PINS_ROOT_REQUIRED", "location": "/pins"},
+        "installed drift inferred an implicit pin registry",
+    )
+    code, result = invoke("drift", "check", "--pins-root", str(pins), siblings_root=absent)
+    wheel.require(
+        code == EVIDENCE_ERROR_EXIT
+        and result["state"] == "UNCONFIGURED"
+        and cast(dict[str, object], result["details"])["unconfigured_repos"] == ["smoke-repo"],
+        "installed drift ignored the siblings environment override",
+    )
+    code, result = invoke(
+        "drift",
+        "check",
+        "--pins-root",
+        str(pins),
+        "--siblings-root",
+        str(siblings),
+        siblings_root=absent,
+    )
+    wheel.require(
+        code == 0 and result["state"] == "PASS",
+        "installed drift ignored the explicit siblings root",
+    )
     code, result = invoke(
         "drift", "check", "--pins-root", str(work / "missing"), "--siblings-root", str(siblings)
     )
@@ -5197,6 +5207,78 @@ def _trajectory_record_v4_summary_pilot(
     )
 
 
+def _malformed_ingest_pilot(cli: Path, work: Path) -> None:
+    malformed = work / "malformed-bundle.json"
+    malformed.write_text(
+        '{"schema_version":"eosa.evidence-bundle.v1","run_id":"",'
+        '"sources":[],"readings":[],"availability":[]}\n',
+        encoding="utf-8",
+    )
+    error = wheel.command(
+        [
+            str(cli),
+            "ingest",
+            "--format",
+            "eosa.evidence-bundle",
+            "--version",
+            "v1",
+            "--file",
+            str(malformed),
+            "--json",
+        ],
+        work,
+    )
+    wheel.require(error.returncode == 1, f"malformed ingest exit was {error.returncode}")
+    wheel.require(error.stdout == "", "malformed ingest wrote stdout")
+    try:
+        diagnostic: object = json.loads(error.stderr)
+    except json.JSONDecodeError as exc:
+        raise wheel.SmokeFailure("malformed ingest did not write JSON stderr") from exc
+    wheel.require(
+        diagnostic
+        == {
+            "schema": "instrument_error.v2",
+            "command": "ingest",
+            "code": "INVALID_INPUT",
+            "reason": "MALFORMED_EVIDENCE_BUNDLE_PAYLOAD",
+            "exit_code": 1,
+        },
+        "malformed ingest diagnostic mismatch",
+    )
+
+
+def _baseline_and_measurement_chain(cli: Path, fixtures: Path, work: Path) -> None:
+    # These four pilots pass recorded baseline and measurement outputs through `work`.
+    _baseline_event_pilot(cli, fixtures, work)
+    _baseline_record_pilot(cli, fixtures, work)
+    _measurement_record_pilot(cli, work)
+    _measurement_replay_pilot(cli, work)
+
+
+def smoke_worker_count(task_count: int) -> int:
+    return min(task_count, os.cpu_count() or 1, 8)
+
+
+def run_pilots(work: Path, pilots: tuple[tuple[str, Callable[[Path], None]], ...]) -> None:
+    # Keep queued work in this thread. A failed future stops dispatch, and exiting
+    # the pool joins the other running pilots before the temporary tree is removed.
+    wheel.require(bool(pilots), "no installed wheel pilots selected")
+    limit = smoke_worker_count(len(pilots))
+    remaining = iter(pilots)
+    pending: set[Future[None]] = set()
+    with ThreadPoolExecutor(max_workers=limit) as pool:
+        while True:
+            for name, pilot in islice(remaining, limit - len(pending)):
+                pilot_work = work / name
+                pilot_work.mkdir()
+                pending.add(pool.submit(pilot, pilot_work))
+            if not pending:
+                return
+            done, pending = wait(pending, return_when=FIRST_COMPLETED)
+            for future in done:
+                future.result()
+
+
 def _smoke(dist: Path) -> None:
     core_wheel, app_wheel = wheel.wheels(dist)
     fixtures = wheel.ROOT / "fixtures/examples"
@@ -5210,70 +5292,39 @@ def _smoke(dist: Path) -> None:
         wheels = (core_wheel, app_wheel)
         wheel.install_wheels(work, venv, wheels)
         wheel.check_wheel_origins(venv, wheels)
-        wheel.stale_core_upgrade(work, wheels)
-        _legacy_usage_pilot(cli, work)
-        _mcp_surface_pilot(cli, work)
-        _pin_cli_pilot(cli, work)
-        _evidence_pilots(cli, fixtures, work)
-        _statistics_common_pilot(cli, work)
-        _statistics_report_pilot(cli, work)
-        _statistics_measurement_pilot(cli, work)
-        _record_pilots(cli, fixtures, work)
-        _deepeval_pilot(cli, work)
-        _deepeval_flaky_fields_pilot(cli, work)
-        _deepeval_trace_pilot(cli, work)
-        _deepeval_auto_pilot(cli, work)
-        _langfuse_pilot(cli, work)
-        _langfuse_cli_pilot(cli, work)
-        _langfuse_auto_pilot(cli, work)
-        _authoring_pilot(cli, work)
-        _trajectory_pilot(cli, work)
 
-        _native_measurement_pilot(cli, fixtures, work)
-        _baseline_event_pilot(cli, fixtures, work)
-        _common_result_inspection_pilot(cli, fixtures, work)
-        _cross_artifact_review_pilot(cli, work)
-        _baseline_record_pilot(cli, fixtures, work)
-        _measurement_record_pilot(cli, work)
-        _measurement_replay_pilot(cli, work)
-
-        malformed = work / "malformed-bundle.json"
-        malformed.write_text(
-            '{"schema_version":"eosa.evidence-bundle.v1","run_id":"",'
-            '"sources":[],"readings":[],"availability":[]}\n',
-            encoding="utf-8",
+        # Each pilot group gets its own subdirectory under `work` so independent CLI flows can run
+        # concurrently without colliding on output paths or process-global environment state.
+        # Schedule the longest pilot chains first to minimize straggler tail latency.
+        pilots: tuple[tuple[str, Callable[[Path], None]], ...] = (
+            (
+                "baseline-measurement-chain",
+                lambda d: _baseline_and_measurement_chain(cli, fixtures, d),
+            ),
+            ("mcp-surface", lambda d: _mcp_surface_pilot(cli, d)),
+            ("stale-core", lambda d: wheel.stale_core_upgrade(d, wheels)),
+            ("trajectory", lambda d: _trajectory_pilot(cli, d)),
+            ("records", lambda d: _record_pilots(cli, fixtures, d)),
+            ("evidence", lambda d: _evidence_pilots(cli, fixtures, d)),
+            ("langfuse-auto", lambda d: _langfuse_auto_pilot(cli, d)),
+            ("deepeval-auto", lambda d: _deepeval_auto_pilot(cli, d)),
+            ("native-measurement", lambda d: _native_measurement_pilot(cli, fixtures, d)),
+            ("cross-artifact-review", lambda d: _cross_artifact_review_pilot(cli, d)),
+            ("common-result", lambda d: _common_result_inspection_pilot(cli, fixtures, d)),
+            ("statistics-common", lambda d: _statistics_common_pilot(cli, d)),
+            ("statistics-measurement", lambda d: _statistics_measurement_pilot(cli, d)),
+            ("statistics-report", lambda d: _statistics_report_pilot(cli, d)),
+            ("deepeval", lambda d: _deepeval_pilot(cli, d)),
+            ("deepeval-flaky", lambda d: _deepeval_flaky_fields_pilot(cli, d)),
+            ("deepeval-trace", lambda d: _deepeval_trace_pilot(cli, d)),
+            ("langfuse", lambda d: _langfuse_pilot(cli, d)),
+            ("langfuse-cli", lambda d: _langfuse_cli_pilot(cli, d)),
+            ("pin-cli", lambda d: _pin_cli_pilot(cli, d)),
+            ("authoring", lambda d: _authoring_pilot(cli, d)),
+            ("legacy-usage", lambda d: _legacy_usage_pilot(cli, d)),
+            ("malformed-ingest", lambda d: _malformed_ingest_pilot(cli, d)),
         )
-        error = wheel.command(
-            [
-                str(cli),
-                "ingest",
-                "--format",
-                "eosa.evidence-bundle",
-                "--version",
-                "v1",
-                "--file",
-                str(malformed),
-                "--json",
-            ],
-            work,
-        )
-        wheel.require(error.returncode == 1, f"malformed ingest exit was {error.returncode}")
-        wheel.require(error.stdout == "", "malformed ingest wrote stdout")
-        try:
-            diagnostic: object = json.loads(error.stderr)
-        except json.JSONDecodeError as exc:
-            raise wheel.SmokeFailure("malformed ingest did not write JSON stderr") from exc
-        wheel.require(
-            diagnostic
-            == {
-                "schema": "instrument_error.v2",
-                "command": "ingest",
-                "code": "INVALID_INPUT",
-                "reason": "MALFORMED_EVIDENCE_BUNDLE_PAYLOAD",
-                "exit_code": 1,
-            },
-            "malformed ingest diagnostic mismatch",
-        )
+        run_pilots(work, pilots)
 
 
 def main(argv: list[str] | None = None) -> int:

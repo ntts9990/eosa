@@ -49,6 +49,7 @@ def command(
     *,
     project_environment: Path | None = None,
     registry_only: bool = False,
+    siblings_root: Path | None = None,
 ) -> subprocess.CompletedProcess[str]:
     env = os.environ.copy()
     if registry_only:
@@ -57,6 +58,8 @@ def command(
         env.pop(name, None)
     if project_environment is not None:
         env["UV_PROJECT_ENVIRONMENT"] = str(project_environment)
+    if siblings_root is not None:
+        env["EOSA_SIBLINGS_ROOT"] = str(siblings_root)
     try:
         return subprocess.run(
             args,

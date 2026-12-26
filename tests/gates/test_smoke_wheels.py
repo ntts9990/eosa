@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import tomllib
 import zipfile
 from pathlib import Path
+from threading import Barrier, Event, Lock
 from typing import Any, cast
 
 import pytest
@@ -397,3 +399,122 @@ def test_registry_redirect_is_refused_before_following(monkeypatch: pytest.Monke
     ):
         smoke_wheels.wheel.registry_bytes("https://pypi.org/pypi/eosa-core/0.0.2/json")
     assert requested == ["https://pypi.org/pypi/eosa-core/0.0.2/json"]
+
+
+def test_command_siblings_root_does_not_mutate_process_environment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    captured_env: dict[str, str] = {}
+
+    def record(args: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        captured_env.clear()
+        captured_env.update(cast(dict[str, str], kwargs["env"]))
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    monkeypatch.delenv("EOSA_SIBLINGS_ROOT", raising=False)
+    monkeypatch.setattr(smoke_wheels.wheel.subprocess, "run", record)
+    smoke_wheels.wheel.command(
+        ["eosa", "--help"],
+        tmp_path,
+        siblings_root=tmp_path / "absent",
+    )
+    assert captured_env["EOSA_SIBLINGS_ROOT"] == str(tmp_path / "absent")
+    assert "EOSA_SIBLINGS_ROOT" not in os.environ
+    smoke_wheels.wheel.command(["eosa", "--help"], tmp_path)
+    assert "EOSA_SIBLINGS_ROOT" not in captured_env
+
+
+@pytest.mark.parametrize(
+    ("cpus", "tasks", "expected"), [(None, 10, 1), (1, 10, 1), (4, 2, 2), (32, 40, 8)]
+)
+def test_smoke_concurrency_is_bounded(
+    cpus: int | None, tasks: int, expected: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(os, "cpu_count", lambda: cpus)
+    assert smoke_wheels.smoke_worker_count(tasks) == expected
+
+
+def test_empty_smoke_selection_cannot_pass(tmp_path: Path) -> None:
+    with pytest.raises(smoke_wheels.wheel.SmokeFailure, match="no installed wheel pilots"):
+        smoke_wheels.run_pilots(tmp_path, ())
+
+
+def test_parallel_pilots_have_private_workspaces(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(os, "cpu_count", lambda: 2)
+    rendezvous = Barrier(2)
+    active = 0
+    peak = 0
+    lock = Lock()
+
+    def pilot(work: Path) -> None:
+        nonlocal active, peak
+        with lock:
+            active += 1
+            peak = max(peak, active)
+        marker = work / "same-name"
+        marker.write_text(work.name, encoding="utf-8")
+        rendezvous.wait(timeout=CHILD_LIMIT_SECONDS)
+        assert marker.read_text(encoding="utf-8") == work.name
+        with lock:
+            active -= 1
+
+    names = ("a", "b", "c", "d")
+    smoke_wheels.run_pilots(tmp_path, tuple((name, pilot) for name in names))
+    assert {p.name for p in tmp_path.iterdir()} == set(names)
+    assert peak == rendezvous.parties
+    assert active == 0
+
+
+def test_smoke_failure_stops_new_pilots_and_cleans_up(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for name in ("eosa_core", "eosa"):
+        (tmp_path / f"{name}-0.0.2-py3-none-any.whl").write_bytes(b"candidate")
+    calls: list[Path] = []
+
+    def fail(cli: Path, fixtures: Path, work: Path) -> None:
+        calls.append(work)
+        raise smoke_wheels.wheel.SmokeFailure("pilot failed")
+
+    def unexpected(*args: object) -> None:
+        calls.append(tmp_path)
+        raise AssertionError("another pilot ran after failure")
+
+    def installed(*args: object) -> None:
+        pass
+
+    monkeypatch.setattr(os, "cpu_count", lambda: 1)
+    monkeypatch.setattr(smoke_wheels.wheel, "install_wheels", installed)
+    monkeypatch.setattr(smoke_wheels.wheel, "check_wheel_origins", installed)
+    monkeypatch.setattr(smoke_wheels, "_baseline_and_measurement_chain", fail)
+    monkeypatch.setattr(smoke_wheels, "_mcp_surface_pilot", unexpected)
+    assert smoke_wheels.main(["--dist", str(tmp_path)]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == "wheel smoke failed: pilot failed\n"
+    assert len(calls) == 1
+    assert not calls[0].parent.exists()
+
+
+def test_failure_waits_for_the_other_running_pilot(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(os, "cpu_count", lambda: 2)
+    started = Barrier(2)
+    finished = Event()
+
+    def fail(work: Path) -> None:
+        started.wait(timeout=CHILD_LIMIT_SECONDS)
+        raise smoke_wheels.wheel.SmokeFailure("worker error")
+
+    def finish(work: Path) -> None:
+        started.wait(timeout=CHILD_LIMIT_SECONDS)
+        (work / "result").write_text("done", encoding="utf-8")
+        finished.set()
+
+    with pytest.raises(smoke_wheels.wheel.SmokeFailure, match="worker error"):
+        smoke_wheels.run_pilots(tmp_path, (("fail", fail), ("finish", finish)))
+    assert finished.is_set()
+    assert (tmp_path / "finish/result").read_text(encoding="utf-8") == "done"
