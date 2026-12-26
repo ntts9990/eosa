@@ -12,7 +12,8 @@ import sys
 import tempfile
 from collections import Counter
 from collections.abc import Callable
-from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from concurrent.futures import FIRST_COMPLETED, CancelledError, Future, ThreadPoolExecutor, wait
+from contextvars import copy_context
 from itertools import islice
 from pathlib import Path
 from typing import Any, cast
@@ -599,12 +600,9 @@ def _check_mcp_record_read_json(
 def _check_mcp_inspect(
     cli: Path, work: Path, projected: dict[str, Any], case: Path, state: str
 ) -> None:
-    observed = subprocess.run(
+    observed = wheel.run_child(
         [str(cli), "inspect", str(case), "--json"],
-        capture_output=True,
-        text=True,
         cwd=work,
-        check=False,
         timeout=wheel.COMMAND_TIMEOUT,
     )
     wheel.require(
@@ -1222,14 +1220,11 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
     for name in ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV"):
         env.pop(name, None)
     try:
-        observed = subprocess.run(
+        observed = wheel.run_child(
             [str(mcp)],
             input=request,
-            capture_output=True,
-            text=True,
             cwd=work,
             env=env,
-            check=False,
             timeout=wheel.COMMAND_TIMEOUT,
         )
     except subprocess.TimeoutExpired as exc:
@@ -4998,14 +4993,11 @@ def _trajectory_record_pilot(
     env = os.environ.copy()
     for name in ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV"):
         env.pop(name, None)
-    observed = subprocess.run(
+    observed = wheel.run_child(
         [str(mcp)],
         input=request,
-        capture_output=True,
-        text=True,
         cwd=work,
         env=env,
-        check=False,
         timeout=wheel.COMMAND_TIMEOUT,
     )
     wheel.require(observed.returncode == 0 and observed.stderr == "", "MCP retained read failed")
@@ -5249,9 +5241,13 @@ def _malformed_ingest_pilot(cli: Path, work: Path) -> None:
 
 def _baseline_and_measurement_chain(cli: Path, fixtures: Path, work: Path) -> None:
     # These four pilots pass recorded baseline and measurement outputs through `work`.
+    wheel.check_cancelled()
     _baseline_event_pilot(cli, fixtures, work)
+    wheel.check_cancelled()
     _baseline_record_pilot(cli, fixtures, work)
+    wheel.check_cancelled()
     _measurement_record_pilot(cli, work)
+    wheel.check_cancelled()
     _measurement_replay_pilot(cli, work)
 
 
@@ -5259,19 +5255,36 @@ def smoke_worker_count(task_count: int) -> int:
     return min(task_count, os.cpu_count() or 1, 8)
 
 
+def _invoke_pilot(run: wheel.SmokeRun, pilot: Callable[[Path], None], directory: Path) -> None:
+    try:
+        wheel.check_cancelled()
+        pilot(directory)
+    except CancelledError:
+        if not run.stopped():
+            run.failed.set()
+            raise
+    except BaseException:
+        # Publish failure before the future completes, even if wait already
+        # returned another successful future and the main thread is refilling.
+        run.failed.set()
+        raise
+
+
 def run_pilots(work: Path, pilots: tuple[tuple[str, Callable[[Path], None]], ...]) -> None:
-    # Keep queued work in this thread. A failed future stops dispatch, and exiting
-    # the pool joins the other running pilots before the temporary tree is removed.
     wheel.require(bool(pilots), "no installed wheel pilots selected")
     limit = smoke_worker_count(len(pilots))
     remaining = iter(pilots)
     pending: set[Future[None]] = set()
-    with ThreadPoolExecutor(max_workers=limit) as pool:
+    with wheel.smoke_run() as run, ThreadPoolExecutor(max_workers=limit) as pool:
         while True:
             for name, pilot in islice(remaining, limit - len(pending)):
-                pilot_work = work / name
-                pilot_work.mkdir()
-                pending.add(pool.submit(pilot, pilot_work))
+                if run.stopped():
+                    break
+                directory = work / name
+                directory.mkdir()
+                if run.stopped():
+                    break
+                pending.add(pool.submit(copy_context().run, _invoke_pilot, run, pilot, directory))
             if not pending:
                 return
             done, pending = wait(pending, return_when=FIRST_COMPLETED)
@@ -5282,7 +5295,7 @@ def run_pilots(work: Path, pilots: tuple[tuple[str, Callable[[Path], None]], ...
 def _smoke(dist: Path) -> None:
     core_wheel, app_wheel = wheel.wheels(dist)
     fixtures = wheel.ROOT / "fixtures/examples"
-    with tempfile.TemporaryDirectory(prefix="eosa-wheel-smoke-") as directory:
+    with wheel.smoke_run(), tempfile.TemporaryDirectory(prefix="eosa-wheel-smoke-") as directory:
         work = Path(directory).resolve()
         wheel.require(
             not work.is_relative_to(wheel.ROOT), "temporary directory must be outside checkout"
@@ -5291,6 +5304,7 @@ def _smoke(dist: Path) -> None:
         cli = venv / "bin/eosa"
         wheels = (core_wheel, app_wheel)
         wheel.install_wheels(work, venv, wheels)
+        wheel.check_cancelled()
         wheel.check_wheel_origins(venv, wheels)
 
         # Each pilot group gets its own subdirectory under `work` so independent CLI flows can run
