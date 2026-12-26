@@ -3,7 +3,9 @@
 `records` stores explicitly selected files in a private, immutable local bundle.
 It does not discover inputs, execute an evaluation, or certify provenance.
 Use `eosa records --help` and `eosa capabilities --json` to confirm installed
-profiles; older packages can differ. A GitHub checkout is needed only for repository fixtures.
+profiles; older packages can differ. This page says which older records the current version
+reads. A later `0.0.x` version can stop reading them; see
+[Versions and compatibility](README.md#versions-and-compatibility). A GitHub checkout is needed only for repository fixtures.
 
 Saved input diagnostics in record envelopes and `analysis/error.json` use
 `evidence_error.v1`. They keep `code`, `reason`, and `location`. They do not keep

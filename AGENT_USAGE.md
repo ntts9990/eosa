@@ -22,15 +22,19 @@ export PATH="$(uv tool dir --bin):$PATH"
 eosa --version
 ```
 
-Keep `@latest`. Without it, uv does not replace an older `eosa` that is already installed. A terminal
+Keep `@latest`. Without it, uv does not replace an older `eosa` that is already installed. If the user
+has a review that an older `eosa` started, finish it with that version before you update. Versions `0.0.x`
+do not keep backward compatibility; see [Versions and compatibility](README.md#versions-and-compatibility).
+A terminal
 that is already open does not always find `eosa`. The second line corrects this for the current terminal.
 If your tool starts a new shell for each command, run `export PATH="$HOME/.local/bin:$PATH"` and then the
 second line again before you use `eosa`.
 If uv stops with `Executable already exists`, a different tool, for example pipx, installed an `eosa` before. The
 old version stays. Ask the user before you remove it.
-On macOS, the first `eosa` command after the installation can take about 30 seconds, or one to two minutes if
-the Mac is busy. It prints nothing during this time. Do not stop it. Set the time limit of your tool to
-5 minutes.
+On macOS, eosa 0.0.6 or earlier can take about 30 seconds for the first command after the installation, or one to
+two minutes if the Mac is busy. macOS checks the new libraries of scipy during this time. In later versions, only
+the first command that calculates with scipy, for example `statistics-rare`, has this wait. Your tool sees no
+output during this time. Do not stop the command. Set the time limit of your tool to 5 minutes.
 
 **Choose the command for the file.** Look at the file first, not only at its name. Replace the names in
 the commands with the paths of the user. Put quotes around a path that has a space.
@@ -41,6 +45,7 @@ the commands with the paths of the user. Put quotes around a path that has a spa
 | A DeepEval test run | JSON with `testCases` | `eosa audit-deepeval test_run.json --view summary --json` | [DeepEval scores and errors](#account-for-deepeval-scores-and-evaluator-errors) |
 | Two Langfuse files | One file with observations and one with scores | `eosa audit-langfuse --observations observations.json --scores scores.json --view summary --json` | [Langfuse scores](#account-for-langfuse-score-kinds-and-associations) |
 | A goppi paired export | A directory with `paired/` and `trajectory/` | `eosa audit-trajectory --exchange goppi-export --json > eosa-result.json` | [Goppi paired trajectory](#compare-a-goppi-paired-trajectory) |
+| A goppi external export | The same two directories, but `paired/manifest.json` has `"format_scope": "external_declared_paired_run"` | `eosa statistics-paired --external` with a policy. eosa 0.0.6 does not have it. | [External declared paired runs](#external-declared-paired-runs) |
 | A goppi baseline export | A directory with `manifest.json`, `scope.json` and `rows.jsonl` | `eosa audit-baseline --exchange agent-exchange --json` | [Goppi baseline](#audit-a-completed-goppi-baseline-as-common-evidence) |
 | A common result | JSON with `"schema": "evidence_result.v1"` or `v2` | `eosa inspect-result evidence-result.json --view actions --json` | [External common result](#inspect-an-external-common-result) |
 | A different file | | `eosa capabilities --json` | [Get the right producer artifact](#get-the-right-producer-artifact) |
@@ -57,6 +62,8 @@ the commands with the paths of the user. Put quotes around a path that has a spa
   it. Read `populations`, `cycle`, `stages` and `interpretation_limits`. The outcomes of each pair are in
   `comparisons`. `authority` has the same values in each output. It tells you that a person must decide, and
   nothing about this change.
+- With exit code 0, versions of eosa after 0.0.6 can also print a note on stderr. It starts with `Note:`, it is text and
+  not JSON, and it gives the cause of `unknown` pairs. Do not put stderr and the JSON in the same file with `2>&1`.
 - This output is not the decision of goppi about the change. To get the decision, run
   `goppi gate --run YOUR_RUN` in the goppi project. `rejected` with exit code 3 is a decision, not an error. If
   the user has only the export, say that you cannot give this decision. You can report the outcomes, and the
@@ -94,10 +101,13 @@ the commands with the paths of the user. Put quotes around a path that has a spa
 - Read the `state` in `comparability` of each pair. `not_comparable` means that at least one field is different, for
   example the model. This can cause a different outcome. Give the user the names of the fields that have
   `different_context` in `reasons`. `unknown` means that the export does not have some fields, so `eosa` cannot tell
-  if the conditions were the same for the two versions. This is usual for the goppi example. Tell the user this, but
-  not the full list of fields. A pair with a `missing` result or an `endpoint_failure` is never `comparable`,
-  because at least one result has no value from the grader. If `reasons` has only `outcome.value_kind`, this is the
-  only cause.
+  if the conditions were the same for the two versions. All pairs of the goppi example are `unknown`: the runner of the
+  example calls no model, and goppi does not export the run conditions for it. This is not an error, and a new export
+  does not change it. For a different export, `unavailable_reason` in `baseline` and `candidate` can give the cause.
+  `profile_not_supported` means that goppi does not export the conditions for this runner. Tell the user the cause,
+  but not the full list of fields. Do not say that the conditions were the same, or that they were different. A pair
+  with a `missing` result or an `endpoint_failure` is never `comparable`, because at least one result has no value
+  from the grader. If `reasons` has only `outcome.value_kind`, this is the only cause.
 - A stage with the `execution_status` `closed` has no results in the export, so the comparison is not complete.
   Do not give a conclusion about the change, also if the `classification` of this stage is `rejected`. If an
   earlier stage is `evaluated`, give its outcomes, and say that they are only from the part that ran. If cases
@@ -1313,8 +1323,9 @@ that the supplied declarations match. Both `actual_conditions_verified` and
 `review-claim` reads one operator-declared record of a comparison and flags weak
 points: one run, extra differences, task selection on earlier results, missing
 cost, a simpler method that was not compared, and a "not worse" claim without a
-permitted decline that was fixed before the runs, or without a check against that
-decline. It does not verify the record.
+permitted decline that was fixed before the runs, without a check against that
+decline, or without a check that found no confirmed worse result inside it. It does
+not verify the record.
 No flag does not mean that the claim is true.
 `eosa capabilities --schema-version v2 --json` lists the command.
 `declared_not_checked` in the report repeats the closed claim values, for example the
@@ -1334,7 +1345,17 @@ source does not say if a simpler method was compared, or when the permitted decl
 was fixed, write `not_reported`. For a "not worse" claim that rests on a p-value
 above a limit, write `"not_worse_basis": "no_significant_difference"`. If the claim
 rests on a bound and the source gives no confidence level, write
-`"bound_error_percent": "not_reported"`. Do not fill in a value that the source does not give.
+`"bound_error_percent": "not_reported"`. The basis for a bound also says if the
+comparison confirmed a worse result. If the source confirms one inside the permitted
+decline, write `"not_worse_basis": "bound_within_decline_worse_confirmed"`. If the
+permitted decline is above zero or not known, write
+`"bound_within_decline_worse_not_reported"` in two cases: the source does not say, or
+its rule for a worse result can confirm only a decline larger than the permitted
+decline. Write
+`"bound_within_decline_worse_not_confirmed"` only in two cases: the source says that it
+checked for a worse result inside the permitted decline and did not confirm one, or the
+permitted decline is zero. With a permitted decline of zero, a bound inside it already
+excludes a worse result. Do not fill in a value that the source does not give.
 
 <a id="source-checkout-pilot-paired-binary-evidence"></a>
 
@@ -1710,6 +1731,95 @@ When a planned opportunity is unavailable, the complete upper limit is null.
 The command reports a separate upper limit with missing opportunities counted as
 violations. It keeps the planned denominator. The example policy is synthetic;
 review the event polarity and case independence for a real source.
+
+### External declared paired runs
+
+Use the external profile with a complete external paired v1 and trajectory v1 exchange
+and a Goppi executable. eosa asks that executable to check the exchange
+(`goppi run verify-paired`), so eosa alone cannot read it. The released versions
+0.0.6 of eosa and Goppi do not support this exchange.
+
+| Reason | What to do |
+| --- | --- |
+| `EXTERNAL_PAIRED_NEEDS_GOPPI_EXECUTABLE_SEE_HELP` | eosa did not find Goppi. Install it, or give its path with `--goppi-executable`. |
+| `EXTERNAL_PAIRED_GOPPI_REFUSED_OR_TOO_OLD_SEE_HELP` | Run `goppi --version`. Goppi 0.0.6 and earlier refuse each external exchange. If a newer Goppi refuses it, the exchange can be damaged or changed. Export it again, and do not repair it. |
+
+```sh
+eosa statistics-paired --external --exchange /physical/path/to/external-export \
+  --stage held_out --split confirm --policy /path/to/reviewed-common-policy.json \
+  --goppi-executable /path/to/installed/goppi --json > external-report.json
+eosa statistics-ledger --external-report external-report.json --view summary
+```
+
+`--make-policy` reads a common input, not an exchange. To make the policy, export
+the common input of the same import with `goppi external export-common`. Then
+follow the policy example in
+[optional common paired statistics](#optional-common-paired-statistics) with that
+`common-input.json` as the input. The policy takes only the case count from the
+file. Choose the seed, the replicates and `--alpha` before you see any outcome.
+The four assumption options are off by default. Assert one only if a reviewer can
+support it for these cases.
+
+An exchange that an earlier Goppi build wrote is refused with
+`EXTERNAL_PAIRED_EXPORT_AGAIN_REQUIRED`. Run `goppi external export-paired` again
+on the closed import with a current Goppi, and use the new directory.
+
+The `eosa.statistics_paired_external_report.v1` binds the external verifier's
+response to all seven captured files. The statistic uses repeat zero. All
+trajectory units are unsupported and external execution is unobserved by
+Goppi. The verifier profile describes the configured method. The grading
+counts classify each planned slot as transcribed, recomputed, or unevaluated.
+A fixed-condition exclusion can make a recorded grade unavailable to the
+statistic. Transcription scope is `none` at zero transcribed slots, `all` when
+every planned slot has a transcribed grade, and `partial` between those counts.
+The report keeps slot history in source order and omits
+source slot identifiers. Each entry records whether a reservation exists, the
+reservation count and limit, the terminal state, and the outcome origin. A
+slot marked `not_started` had no reservation in the supplied record. The
+reservation count gives no evidence of external starts or reruns. The exchange
+keeps a missing result's original reason even when the reservation history
+distinguishes why the slot was unavailable. This profile uses the seven
+exchange files. Goppi's separate common-input export carries its own history
+and manifest.
+
+One attached arm with another value than the declared fixed condition is a mismatch,
+also if the other arm is not attached. Goppi uses the same rule. With the source policy
+`exclude`, the pair does not enter the statistic. With `record`, the mismatch is only
+counted. `unassessed_cases` counts the pairs without a mismatch in which an arm is not
+attached, or all pairs if no condition is declared.
+An attached arm always has a graded slot at repeat zero. If the attached mark and the slot
+history disagree, eosa refuses the exchange with
+`EXTERNAL_PAIRED_ATTACHMENT_HISTORY_MISMATCH`. Do not edit the exchange. Run
+`goppi external export-paired` again on the closed import, and use the new directory. If the
+new export is also refused, keep it and report it to Goppi. The exchange has no attached
+mark for the other repeats, so eosa checks only their slot history and their result.
+
+Fixed-condition mismatches and pairs with both outcomes
+wrong have separate counts. The `confirm` selection is the producer's split
+label. The report leaves confirmation unestablished and preregistration
+unverified, and requires human review. The reviewer and the verifier are not
+authenticated. Leave any unsupported statistical assumption unasserted to keep
+inference at `not_measured`. The summary then gives each reason and a next step for it.
+The summary shows the cases of each arm that have a usable grade.
+
+The report only describes the difference. It is not a result of the comparison: it does not say
+better, unchanged or worse. In the JSON, `comparison_result` is always
+`not_given_description_only`. Do not read `direction`, the interval, the p-value or
+`test_decision` as a result. The interval and `test_decision` use the significance level of
+the policy.
+The coverage of the interval is not established for small samples.
+
+`statistics-ledger --external-report FILE --json` records the report and its raw
+file identity in `eosa.statistics_paired_external_ledger.v1` as a source claim.
+The external ledger is for advisory accounting of a single paired report.
+`statistics-ledger --ledger` and `render-report` refuse it with
+`EXTERNAL_PAIRED_LEDGER_UNSUPPORTED_HERE`.
+
+Before it records a report, the command checks that the state, reason, effect,
+direction, p-value and test decision agree with the counts, transitions and slot
+history in the same report. It refuses a contradiction with
+`INPUT_BINDING_MISMATCH`. It cannot check the interval ends or a Monte Carlo
+`extreme` count, because the report does not contain the resampling matrices.
 
 ## Checklist, known-label, cost, and report commands
 
@@ -2367,10 +2477,8 @@ The current checkout reviews an existing Goppi paired+trajectory export and
 returns review and outcome-action v3 with record/read v3, accepts the Goppi Pi 1.8.0
 native capture profile (`pi_1_8_0` / `native_pi_1_8_lifecycle.v1`), and offers `--view outcome-actions`. Inspect the selected executable's
 `capabilities --json` before using the v3 interpretation or action view described
-below. `0.0.3` is the first forward-compatibility baseline (maintainer decision,
-2026-12-14); compatibility with and migration from earlier specifications and
-records (including `0.0.2` and Pi `1.5.0` records) are outside the compatibility
-guarantee.
+below. Versions `0.0.x` do not keep backward compatibility; see
+[Versions and compatibility](README.md#versions-and-compatibility).
 
 The checkout also consumes the Goppi execution.v2 family only when
 `paired/execution.json` is execution.v2, `paired/rows.jsonl` contains row.v2, and
@@ -2493,6 +2601,20 @@ Evaluated stages add `evaluated_stage_verdicts_are_digest_only` and an
 comparisons: an export with no comparable pairs, or with improved outcomes in
 its recorded stages, can still need them. Report them with the comparisons, and
 do not describe a stopped cycle as a completed improvement.
+
+If the `comparability` of a pair is `unknown`, `audit-trajectory` also prints a note on
+stderr after the report. For the goppi example, the note is:
+
+```text
+Note: eosa cannot tell if the two versions had the same conditions in 24 of 24 pairs (`comparability` is `unknown`). This is not an error.
+  Cause, 24 pairs: for the runner deterministic_node_conformance, goppi does not export the run conditions, for example the model and the budget (profile_not_supported). This runner calls no model. The example of `goppi try` uses it, so this is normal for the example.
+  A new export of the same run does not add the conditions.
+  Next: report the outcomes as goppi recorded them. For the `unknown` pairs, do not say that the conditions were the same, or that they were different.
+```
+
+The note names each cause one time, with the number of pairs. It does not change stdout,
+the exit code or a state. It is text for people. Programs must read `comparisons`.
+`records audit-trajectory` does not print it.
 
 Compare within the complete case/stage/repeat key;
 stages can reuse run IDs and cases. Paired rows, repeated observations and tool

@@ -1,5 +1,9 @@
 # Current contract consolidation milestone
 
+Versions `0.0.x` do not keep backward compatibility; see
+[Versions and compatibility](README.md#versions-and-compatibility). Where this page says that eosa
+reads or keeps an older contract, it describes the current version, not a later one.
+
 ## 0.0.3 native identity break
 
 0.0.3 uses new native evidence and integrity identities. Inputs from 0.0.2

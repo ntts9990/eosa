@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import os
 import re
 import tempfile
 from collections.abc import Mapping
@@ -45,6 +44,7 @@ from eosa.instrument.ingest.local_capture import (
     CapturePolicy,
     RootReader,
     decode_captured_object,
+    write_private_snapshot,
 )
 from eosa.instrument.ingest.schema import SchemaConfigurationError, packaged_validator
 from eosa.instrument.ingest.transport import DecodeError, decode_json
@@ -94,6 +94,25 @@ class TrajectoryInputError(ValueError):
     def __init__(self, code: str, reason: str, location: str = "") -> None:
         self.code, self.reason, self.location = code, reason, location
         super().__init__(reason)
+
+
+def require_verifier_response_size(raw: bytes, *, location: str = "") -> None:
+    """Apply the paired verifier output limit before decoding its response."""
+    if type(raw) is not bytes or len(raw) > STDOUT_MAX_BYTES:
+        raise TrajectoryInputError("OUTPUT_LIMIT_EXCEEDED", "GOPPI_VERIFIER_OUTPUT_LIMIT", location)
+
+
+def verifier_binding_error(
+    reason: Literal[
+        "GOPPI_VERIFIER_BINDING_MISMATCH",
+        "GOPPI_EXTERNAL_VERIFIER_BINDING_MISMATCH",
+        "GOPPI_VERIFIER_SNAPSHOT_CHANGED",
+    ],
+    *,
+    location: str = "",
+) -> TrajectoryInputError:
+    """Classify discrepancies between a local snapshot and its verifier response."""
+    return TrajectoryInputError("INPUT_BINDING_MISMATCH", reason, location)
 
 
 def _unsupported_format(
@@ -223,8 +242,7 @@ def _response(
     row_count: int,
     format_version: int,
 ) -> None:
-    if type(raw) is not bytes or len(raw) > STDOUT_MAX_BYTES:
-        raise TrajectoryInputError("OUTPUT_LIMIT_EXCEEDED", "GOPPI_VERIFIER_OUTPUT_LIMIT")
+    require_verifier_response_size(raw)
     try:
         value = decode_json(raw, MAX_DEPTH)
     except DecodeError:
@@ -256,7 +274,7 @@ def _response(
         (companion["format"], f"v{format_version}"),
     )
     if any(not _same_binding(actual, expected) for actual, expected in bindings):
-        raise TrajectoryInputError("INPUT_BINDING_MISMATCH", "GOPPI_VERIFIER_BINDING_MISMATCH")
+        raise verifier_binding_error("GOPPI_VERIFIER_BINDING_MISMATCH")
 
 
 def _same_binding(actual: object, expected: object) -> bool:
@@ -270,27 +288,15 @@ def _same_binding(actual: object, expected: object) -> bool:
     return actual == expected
 
 
-def _write_snapshot(snapshot: Path, captured: Mapping[str, CapturedBytes]) -> None:
-    os.chmod(snapshot, 0o700)
-    for family in ("paired", "trajectory"):
-        (snapshot / family).mkdir(mode=0o700)
-    for name, item in captured.items():
-        descriptor = os.open(snapshot / name, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        with os.fdopen(descriptor, "wb") as stream:
-            stream.write(item.data)
-
-
 def _check_snapshot(snapshot: Path, captured: Mapping[str, CapturedBytes]) -> None:
     try:
         checked = _capture(snapshot)
     except CaptureError as exc:
         if exc.reason not in {"CAPTURE_TOPOLOGY_INVALID", "CAPTURE_TOPOLOGY_CHANGED"}:
             raise
-        raise TrajectoryInputError(
-            "INPUT_BINDING_MISMATCH", "GOPPI_VERIFIER_SNAPSHOT_CHANGED"
-        ) from None
+        raise verifier_binding_error("GOPPI_VERIFIER_SNAPSHOT_CHANGED") from None
     if any(checked[name].data != item.data for name, item in captured.items()):
-        raise TrajectoryInputError("INPUT_BINDING_MISMATCH", "GOPPI_VERIFIER_SNAPSHOT_CHANGED")
+        raise verifier_binding_error("GOPPI_VERIFIER_SNAPSHOT_CHANGED")
 
 
 @dataclass(frozen=True)
@@ -606,7 +612,7 @@ def _audit_captured_goppi_trajectory(
     try:
         with tempfile.TemporaryDirectory(prefix="eosa-trajectory-") as temporary:
             snapshot = Path(temporary).resolve()
-            _write_snapshot(snapshot, captured)
+            write_private_snapshot(snapshot, captured, ("paired", "trajectory"))
             raw = verifier.verify(snapshot)
             _response(
                 raw,

@@ -23,6 +23,8 @@ from scripts.build_common_statistics_report_contract import (
     build_mc_result,
     build_outcome_contracts,
 )
+from scripts.build_external_paired_contracts import build_ledger as build_external_ledger
+from scripts.build_external_paired_contracts import build_report as build_external_report
 from scripts.build_statistics_blanks_contracts import build_contracts as build_blanks_contracts
 
 ROOT = repo_root(Path(__file__).resolve())
@@ -112,6 +114,14 @@ def test_v1_contract_bytes_are_pinned() -> None:
 def test_grouped_report_embeds_the_authored_result_contract() -> None:
     path = ROOT / "contracts/paired_binary_cluster_report.v1.schema.json"
     assert json.loads(path.read_text()) == build_grouped_report()
+
+
+def test_external_paired_contracts_embed_the_owned_report_and_statistic() -> None:
+    for kind, document in (
+        ("report", build_external_report()), ("ledger", build_external_ledger()),
+    ):
+        path = ROOT / "contracts" / f"eosa.statistics_paired_external_{kind}.v1.schema.json"
+        assert json.loads(path.read_text()) == document
 
 
 def test_documented_matrix_replay_runs_from_this_repository() -> None:
