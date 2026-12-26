@@ -2,12 +2,19 @@
 
 from __future__ import annotations
 
+import errno
 import json
+import os
+import signal
 import subprocess
 import sys
+import time
 import tomllib
 import zipfile
+from concurrent.futures import CancelledError, Future, ThreadPoolExecutor, wait
+from contextlib import ExitStack
 from pathlib import Path
+from threading import Barrier, Event, Lock
 from typing import Any, cast
 
 import pytest
@@ -37,7 +44,7 @@ def test_command_timeout_has_finite_failure(
         assert kwargs["timeout"] == smoke_wheels.wheel.COMMAND_TIMEOUT
         raise subprocess.TimeoutExpired(args, smoke_wheels.wheel.COMMAND_TIMEOUT)
 
-    monkeypatch.setattr(smoke_wheels.wheel.subprocess, "run", timeout)
+    monkeypatch.setattr(smoke_wheels.wheel, "run_child", timeout)
     with pytest.raises(smoke_wheels.wheel.SmokeFailure) as caught:
         smoke_wheels.wheel.command(["uv", "sync"], tmp_path)
     assert str(caught.value) == (
@@ -59,7 +66,7 @@ def test_local_install_failure_prevents_origin_checks_and_pilots(
     def forbidden(*args: object) -> None:
         pytest.fail("failed local installation must stop before origin checks or pilots")
 
-    monkeypatch.setattr(smoke_wheels.wheel.subprocess, "run", response)
+    monkeypatch.setattr(smoke_wheels.wheel, "run_child", response)
     monkeypatch.setattr(smoke_wheels.wheel, "check_wheel_origins", forbidden)
     monkeypatch.setattr(smoke_wheels, "_evidence_pilots", forbidden)
     assert smoke_wheels.main(["--dist", str(tmp_path)]) == 1
@@ -104,7 +111,7 @@ def test_locked_dependency_sync_precedes_app_only_local_resolution(
             args, 1 if args[:2] == [str(venv / "bin/python"), "-I"] else 0, "", ""
         )
 
-    monkeypatch.setattr(smoke_wheels.wheel.subprocess, "run", record)
+    monkeypatch.setattr(smoke_wheels.wheel, "run_child", record)
     venv = tmp_path / "smoke-venv"
     wheels = (tmp_path / "core.whl", tmp_path / "app.whl")
     smoke_wheels.wheel.install_wheels(tmp_path, venv, wheels)
@@ -265,7 +272,7 @@ def test_registry_core_install_has_no_local_dependency_sources(
         assert work == tmp_path and version == "0.0.2"
         return core, {"version": version}
 
-    monkeypatch.setattr(smoke_wheels.wheel.subprocess, "run", record)
+    monkeypatch.setattr(smoke_wheels.wheel, "run_child", record)
     monkeypatch.setattr(smoke_wheels.wheel, "published_core", published)
 
     def origin(venv: Path, wheels: tuple[Path, Path]) -> None:
@@ -308,7 +315,7 @@ def test_registry_install_failure_prevents_fetch_and_tasks(
     def forbidden(*args: object) -> None:
         pytest.fail("failed dependency resolution must stop before origin fetch or tasks")
 
-    monkeypatch.setattr(smoke_wheels.wheel.subprocess, "run", response)
+    monkeypatch.setattr(smoke_wheels.wheel, "run_child", response)
     monkeypatch.setattr(smoke_wheels.wheel, "published_core", forbidden)
     monkeypatch.setattr(smoke_wheels, "_native_measurement_pilot", forbidden)
     assert smoke_wheels.main(["--dist", str(tmp_path), "--registry-core"]) == 1
@@ -397,3 +404,413 @@ def test_registry_redirect_is_refused_before_following(monkeypatch: pytest.Monke
     ):
         smoke_wheels.wheel.registry_bytes("https://pypi.org/pypi/eosa-core/0.0.2/json")
     assert requested == ["https://pypi.org/pypi/eosa-core/0.0.2/json"]
+
+
+def test_command_siblings_root_does_not_mutate_process_environment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    captured_env: dict[str, str] = {}
+
+    def record(args: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        captured_env.clear()
+        captured_env.update(cast(dict[str, str], kwargs["env"]))
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    monkeypatch.delenv("EOSA_SIBLINGS_ROOT", raising=False)
+    monkeypatch.setattr(smoke_wheels.wheel, "run_child", record)
+    smoke_wheels.wheel.command(
+        ["eosa", "--help"],
+        tmp_path,
+        siblings_root=tmp_path / "absent",
+    )
+    assert captured_env["EOSA_SIBLINGS_ROOT"] == str(tmp_path / "absent")
+    assert "EOSA_SIBLINGS_ROOT" not in os.environ
+    smoke_wheels.wheel.command(["eosa", "--help"], tmp_path)
+    assert "EOSA_SIBLINGS_ROOT" not in captured_env
+
+
+@pytest.mark.parametrize(
+    ("cpus", "tasks", "expected"), [(None, 10, 1), (1, 10, 1), (4, 2, 2), (32, 40, 8)]
+)
+def test_smoke_concurrency_is_bounded(
+    cpus: int | None, tasks: int, expected: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(os, "cpu_count", lambda: cpus)
+    assert smoke_wheels.smoke_worker_count(tasks) == expected
+
+
+def test_empty_smoke_selection_cannot_pass(tmp_path: Path) -> None:
+    with pytest.raises(smoke_wheels.wheel.SmokeFailure, match="no installed wheel pilots"):
+        smoke_wheels.run_pilots(tmp_path, ())
+
+
+def test_parallel_pilots_have_private_workspaces(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(os, "cpu_count", lambda: 2)
+    rendezvous = Barrier(2)
+    active = 0
+    peak = 0
+    lock = Lock()
+
+    def pilot(work: Path) -> None:
+        nonlocal active, peak
+        with lock:
+            active += 1
+            peak = max(peak, active)
+        marker = work / "same-name"
+        marker.write_text(work.name, encoding="utf-8")
+        rendezvous.wait(timeout=CHILD_LIMIT_SECONDS)
+        assert marker.read_text(encoding="utf-8") == work.name
+        with lock:
+            active -= 1
+
+    names = ("a", "b", "c", "d")
+    smoke_wheels.run_pilots(tmp_path, tuple((name, pilot) for name in names))
+    assert {p.name for p in tmp_path.iterdir()} == set(names)
+    assert peak == rendezvous.parties
+    assert active == 0
+
+
+def test_smoke_failure_stops_new_pilots_and_cleans_up(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for name in ("eosa_core", "eosa"):
+        (tmp_path / f"{name}-0.0.2-py3-none-any.whl").write_bytes(b"candidate")
+    calls: list[Path] = []
+
+    def fail(cli: Path, fixtures: Path, work: Path) -> None:
+        calls.append(work)
+        raise smoke_wheels.wheel.SmokeFailure("pilot failed")
+
+    def unexpected(*args: object) -> None:
+        calls.append(tmp_path)
+        raise AssertionError("another pilot ran after failure")
+
+    def installed(*args: object) -> None:
+        pass
+
+    monkeypatch.setattr(os, "cpu_count", lambda: 1)
+    monkeypatch.setattr(smoke_wheels.wheel, "install_wheels", installed)
+    monkeypatch.setattr(smoke_wheels.wheel, "check_wheel_origins", installed)
+    monkeypatch.setattr(smoke_wheels, "_baseline_and_measurement_chain", fail)
+    monkeypatch.setattr(smoke_wheels, "_mcp_surface_pilot", unexpected)
+    assert smoke_wheels.main(["--dist", str(tmp_path)]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == "wheel smoke failed: pilot failed\n"
+    assert len(calls) == 1
+    assert not calls[0].parent.exists()
+
+
+def test_failure_waits_for_the_other_running_pilot(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(os, "cpu_count", lambda: 2)
+    started = Barrier(2)
+    finished = Event()
+
+    def fail(work: Path) -> None:
+        started.wait(timeout=CHILD_LIMIT_SECONDS)
+        raise smoke_wheels.wheel.SmokeFailure("worker error")
+
+    def finish(work: Path) -> None:
+        started.wait(timeout=CHILD_LIMIT_SECONDS)
+        (work / "result").write_text("done", encoding="utf-8")
+        finished.set()
+
+    with pytest.raises(smoke_wheels.wheel.SmokeFailure, match="worker error"):
+        smoke_wheels.run_pilots(tmp_path, (("fail", fail), ("finish", finish)))
+    assert finished.is_set()
+    assert (tmp_path / "finish/result").read_text(encoding="utf-8") == "done"
+
+
+def test_failure_before_refill_prevents_another_pilot(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    release = Event()
+    late = Event()
+    monkeypatch.setattr(os, "cpu_count", lambda: 2)
+
+    def fail(work: Path) -> None:
+        assert release.wait(CHILD_LIMIT_SECONDS)
+        raise smoke_wheels.wheel.SmokeFailure("failure between waits")
+
+    def paused_wait(
+        pending: set[Future[None]], *, return_when: str
+    ) -> tuple[set[Future[None]], set[Future[None]]]:
+        done, remaining = wait(pending, timeout=CHILD_LIMIT_SECONDS, return_when=return_when)
+        assert done
+        if not release.is_set():
+            release.set()
+            assert not wait(remaining, timeout=CHILD_LIMIT_SECONDS).not_done
+        return done, remaining
+
+    monkeypatch.setattr(smoke_wheels, "wait", paused_wait)
+    with pytest.raises(smoke_wheels.wheel.SmokeFailure, match="failure between waits"):
+        smoke_wheels.run_pilots(
+            tmp_path,
+            (("fast", lambda work: None), ("fail", fail), ("late", lambda work: late.set())),
+        )
+    assert not late.is_set()
+    assert not (tmp_path / "late").exists()
+
+
+_SIGNAL_SMOKE = """
+import os, sys
+from pathlib import Path
+from scripts import smoke_wheels as smoke
+
+root = Path(sys.argv[1])
+os.cpu_count = lambda: 2
+smoke.wheel.install_wheels = lambda *args: None
+smoke.wheel.check_wheel_origins = lambda *args: None
+
+def block(*args):
+    work = args[-1]
+    code = (
+        "import os,signal,sys,time; from pathlib import Path; "
+        "signal.signal(signal.SIGTERM, signal.SIG_IGN); "
+        "Path(sys.argv[1]).write_text(str(os.getpid())); time.sleep(5); "
+        "Path(sys.argv[1]).with_suffix('.finished').touch()"
+    )
+    smoke.wheel.command([sys.executable, "-c", code, str(root / work.name)], work)
+    smoke.wheel.command([sys.executable, "-c", "open('late', 'w').close()"], root)
+
+def late(*args):
+    (root / "late").touch()
+    raise smoke.wheel.SmokeFailure("late pilot")
+
+smoke._baseline_event_pilot = block
+smoke._baseline_record_pilot = late
+smoke._mcp_surface_pilot = block
+smoke.wheel.stale_core_upgrade = late
+raise SystemExit(smoke.main(["--dist", str(root)]))
+"""
+
+
+def _owned_process(pid: int, parent: int, marker: Path) -> None:
+    details = subprocess.check_output(
+        ["ps", "-p", str(pid), "-o", "pid,ppid,lstart,command"], text=True
+    )
+    assert details.splitlines()[1].split()[:2] == [str(pid), str(parent)]
+    assert str(marker) in details
+
+
+@pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM])
+def test_parent_signal_reaps_children_before_removing_work(
+    tmp_path: Path, sig: signal.Signals
+) -> None:
+    for name in ("eosa_core", "eosa"):
+        (tmp_path / f"{name}-0.0.2-py3-none-any.whl").write_bytes(b"candidate")
+    markers = (tmp_path / "baseline-measurement-chain", tmp_path / "mcp-surface")
+    with subprocess.Popen(
+        [sys.executable, "-c", _SIGNAL_SMOKE, str(tmp_path)],
+        cwd=smoke_wheels.wheel.ROOT,
+        env={**os.environ, "TMPDIR": str(tmp_path)},
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    ) as process:
+        deadline = time.monotonic() + CHILD_LIMIT_SECONDS
+        while not all(p.exists() and p.stat().st_size for p in markers):
+            assert process.poll() is None and time.monotonic() < deadline
+            time.sleep(0.01)
+        children = [int(p.read_text()) for p in markers]
+        for pid, marker in zip(children, markers, strict=True):
+            _owned_process(pid, process.pid, marker)
+        _owned_process(process.pid, os.getpid(), tmp_path)
+        process.send_signal(sig)
+        stdout, stderr = process.communicate(timeout=CHILD_LIMIT_SECONDS)
+        assert process.returncode == -sig, stderr
+        assert not stdout
+    for pid in children:
+        with pytest.raises(ProcessLookupError):
+            os.kill(pid, 0)
+    assert not (tmp_path / "late").exists()
+    assert not list(tmp_path.glob("*.finished"))
+    assert not list(tmp_path.glob("eosa-wheel-smoke-*"))
+
+
+def test_pilot_failure_reaps_a_running_sibling(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(os, "cpu_count", lambda: 2)
+    marker = tmp_path / "child.pid"
+
+    def fail(work: Path) -> None:
+        deadline = time.monotonic() + CHILD_LIMIT_SECONDS
+        while not marker.exists() or not marker.stat().st_size:
+            assert time.monotonic() < deadline
+            time.sleep(0.01)
+        _owned_process(int(marker.read_text()), os.getpid(), marker)
+        raise smoke_wheels.wheel.SmokeFailure("primary failure")
+
+    def sibling(work: Path) -> None:
+        code = (
+            "import os, sys, time; from pathlib import Path; "
+            "Path(sys.argv[1]).write_text(str(os.getpid())); "
+            "time.sleep(5); Path('finished').touch()"
+        )
+        smoke_wheels.wheel.command([sys.executable, "-c", code, str(marker)], work)
+        (work / "late").touch()
+
+    with pytest.raises(smoke_wheels.wheel.SmokeFailure, match="primary failure"):
+        smoke_wheels.run_pilots(tmp_path, (("fail", fail), ("sibling", sibling)))
+    with pytest.raises(ProcessLookupError):
+        os.kill(int(marker.read_text()), 0)
+    assert not list((tmp_path / "sibling").iterdir())
+
+
+def test_child_communication_retries_keep_all_input_and_output(tmp_path: Path) -> None:
+    payload = "input" * 65536
+    code = (
+        "import sys,time; print('ready', flush=True); time.sleep(0.25); "
+        "sys.stdout.write(sys.stdin.read()); print('done', file=sys.stderr)"
+    )
+    result = smoke_wheels.wheel.run_child(
+        [sys.executable, "-c", code], cwd=tmp_path, timeout=CHILD_LIMIT_SECONDS, input=payload
+    )
+    assert result.returncode == 0
+    assert result.stdout == "ready\n" + payload
+    assert result.stderr == "done\n"
+
+
+def test_primary_error_survives_later_cleanup_in_the_same_batch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    both_started = Barrier(2)
+    cleanup = Event()
+    primary = smoke_wheels.wheel.SmokeFailure("original failure")
+
+    def fail(work: Path) -> None:
+        both_started.wait(CHILD_LIMIT_SECONDS)
+        raise primary
+
+    def fail_cleanup(work: Path) -> None:
+        both_started.wait(CHILD_LIMIT_SECONDS)
+        assert cleanup.wait(CHILD_LIMIT_SECONDS)
+        raise OSError(errno.EIO, "secondary cleanup")
+
+    def cleanup_first(
+        pending: set[Future[None]], *, return_when: str
+    ) -> tuple[list[Future[None]], set[Future[None]]]:
+        done, remaining = wait(pending, timeout=CHILD_LIMIT_SECONDS, return_when=return_when)
+        assert len(done) == 1 and len(remaining) == 1
+        cleanup.set()
+        assert not wait(remaining, timeout=CHILD_LIMIT_SECONDS).not_done
+        # A completed set has no ordering guarantee. Deliver cleanup first.
+        return [*remaining, *done], set()
+
+    monkeypatch.setattr(os, "cpu_count", lambda: 2)
+    monkeypatch.setattr(smoke_wheels, "wait", cleanup_first)
+    with pytest.raises(smoke_wheels.wheel.SmokeFailure) as caught:
+        smoke_wheels.run_pilots(tmp_path, (("primary", fail), ("cleanup", fail_cleanup)))
+    assert caught.value is primary
+    assert caught.value.__notes__ == [f"Secondary failure: OSError (errno {errno.EIO})"]
+
+
+@pytest.mark.parametrize("stage", ["mkdir", "submit"])
+def test_dispatch_error_stops_running_group_before_shutdown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stage: str
+) -> None:
+    marker = tmp_path / "active.pid"
+    release = tmp_path / "release"
+    original_mkdir = Path.mkdir
+    original_submit = ThreadPoolExecutor.submit
+    original_shutdown = ThreadPoolExecutor.shutdown
+
+    def fail_dispatch() -> None:
+        deadline = time.monotonic() + CHILD_LIMIT_SECONDS
+        while not marker.exists() or not marker.stat().st_size:
+            assert time.monotonic() < deadline
+            time.sleep(0.01)
+        _owned_process(int(marker.read_text()), os.getpid(), marker)
+        raise OSError(errno.ENOSPC, "setup failure")
+
+    def mkdir(path: Path, *args: Any, **kwargs: Any) -> None:
+        if stage == "mkdir" and path == tmp_path / "second":
+            fail_dispatch()
+        original_mkdir(path, *args, **kwargs)
+
+    def submit(pool: ThreadPoolExecutor, *args: Any, **kwargs: Any) -> Future[Any]:
+        if stage == "submit" and (tmp_path / "second").exists():
+            fail_dispatch()
+        return original_submit(pool, *args, **kwargs)
+
+    def shutdown(pool: ThreadPoolExecutor, *args: Any, **kwargs: Any) -> None:
+        release.touch()
+        original_shutdown(pool, *args, **kwargs)
+
+    def first(work: Path) -> None:
+        code = (
+            "import os,sys,time\nfrom pathlib import Path\n"
+            "Path(sys.argv[1]).write_text(str(os.getpid()))\n"
+            "end = time.monotonic() + 5\n"
+            "while not Path(sys.argv[2]).exists() and time.monotonic() < end: time.sleep(.01)\n"
+        )
+        smoke_wheels.wheel.command([sys.executable, "-c", code, str(marker), str(release)], work)
+        smoke_wheels.wheel.command([sys.executable, "-c", "open('late','w').close()"], work)
+
+    monkeypatch.setattr(os, "cpu_count", lambda: 2)
+    monkeypatch.setattr(Path, "mkdir", mkdir)
+    monkeypatch.setattr(ThreadPoolExecutor, "submit", submit)
+    monkeypatch.setattr(ThreadPoolExecutor, "shutdown", shutdown)
+    with pytest.raises(OSError) as caught:
+        smoke_wheels.run_pilots(tmp_path, (("first", first), ("second", lambda work: None)))
+    assert caught.value.errno == errno.ENOSPC
+    assert not (tmp_path / "first/late").exists()
+    with pytest.raises(ProcessLookupError):
+        os.kill(int(marker.read_text()), 0)
+
+
+def test_no_process_is_created_after_failure_publication(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    constructor = Event()
+    order: list[str] = []
+    original = subprocess.Popen
+
+    def fail(work: Path) -> None:
+        assert constructor.wait(CHILD_LIMIT_SECONDS)
+        raise smoke_wheels.wheel.SmokeFailure("peer failure")
+
+    def launch(work: Path) -> None:
+        smoke_wheels.wheel.command([sys.executable, "-c", "pass"], work)
+
+    def pause(*args: Any, **kwargs: Any) -> subprocess.Popen[bytes]:
+        constructor.set()
+        # Pause inside Popen until the peer requests cancellation. The in-flight
+        # constructor must finish before the failure is published to its future.
+        assert run.stop_requested.wait(CHILD_LIMIT_SECONDS)
+        assert run.first_error is None
+        child = cast("subprocess.Popen[bytes]", original(*args, **kwargs))
+        order.append("created")
+        return child
+
+    monkeypatch.setattr(os, "cpu_count", lambda: 2)
+    monkeypatch.setattr(subprocess, "Popen", pause)
+    with smoke_wheels.wheel.smoke_run() as run:
+        with pytest.raises(smoke_wheels.wheel.SmokeFailure, match="peer failure"):
+            smoke_wheels.run_pilots(tmp_path, (("launch", launch), ("failure", fail)))
+        assert isinstance(run.first_error, smoke_wheels.wheel.SmokeFailure)
+        with pytest.raises(CancelledError):
+            launch(tmp_path)
+    assert order == ["created"]
+
+
+def test_final_cleanup_error_keeps_the_original_failure(tmp_path: Path) -> None:
+    primary = smoke_wheels.wheel.SmokeFailure("pilot failed")
+
+    def fail(work: Path) -> None:
+        raise primary
+
+    def cleanup() -> None:
+        raise OSError(errno.EIO, "final cleanup")
+
+    with pytest.raises(smoke_wheels.wheel.SmokeFailure) as caught:
+        with smoke_wheels.wheel.smoke_run(), ExitStack() as stack:
+            stack.callback(cleanup)
+            smoke_wheels.run_pilots(tmp_path, (("only", fail),))
+    assert caught.value is primary
+    assert caught.value.__notes__ == [f"Secondary failure: OSError (errno {errno.EIO})"]

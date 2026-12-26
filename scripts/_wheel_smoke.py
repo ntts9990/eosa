@@ -7,15 +7,25 @@ from __future__ import annotations
 
 import hashlib
 import json
+import locale
 import os
+import selectors
+import signal
 import subprocess
 import sys
+import time
 import tomllib
 import urllib.parse
 import urllib.request
 import zipfile
+from collections import deque
+from collections.abc import Generator
+from concurrent.futures import CancelledError
+from contextlib import ExitStack, contextmanager, nullcontext
+from contextvars import ContextVar
 from email.parser import BytesParser
 from pathlib import Path
+from threading import Event, Lock, current_thread, main_thread
 from typing import Any, cast
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -43,12 +53,205 @@ def wheels(dist: Path) -> tuple[Path, Path]:
     return pairs[0], pairs[1]
 
 
+class SmokeRun:
+    """One invocation shares cancellation across its workers, never across invocations."""
+
+    def __init__(self) -> None:
+        self._admission = Lock()
+        self.stop_requested = Event()
+        self._pending: deque[BaseException] = deque()
+        self.first_error: BaseException | None = None
+        self._secondary: list[BaseException] = []
+        self.interrupt: int | None = None
+
+    def request_interrupt(self, signum: int, frame: object) -> None:
+        # A signal can interrupt the thread that holds the admission lock.
+        if self.interrupt is None:
+            self.interrupt = signum
+
+    def stopped(self) -> bool:
+        return self.interrupt is not None or self.stop_requested.is_set()
+
+    @contextmanager
+    def admission(self) -> Generator[None, None, None]:
+        # Only construction holds this lock. An admitted spawn precedes failure
+        # publication. A pending failure closes admission to later spawns.
+        with self._admission:
+            if self.stopped():
+                raise CancelledError()
+            yield
+
+    def fail(self, error: BaseException) -> None:
+        if isinstance(error, CancelledError) and self.stopped():
+            return
+        # Preserve arrival order even if two failures wait behind the same spawn.
+        self._pending.append(error)
+        self.stop_requested.set()
+        with self._admission:
+            error = self._pending.popleft()
+            if self.first_error is None:
+                self.first_error = error
+            elif error is not self.first_error and all(error is not e for e in self._secondary):
+                # A worker and the scheduler may observe the same exception via Future.result().
+                self._secondary.append(error)
+                detail = f" (errno {error.errno})" if isinstance(error, OSError) else ""
+                self.first_error.add_note(f"Secondary failure: {type(error).__name__}{detail}")
+
+    @contextmanager
+    def capture_failure(self) -> Generator[None, None, None]:
+        try:
+            yield
+        except BaseException as error:
+            self.fail(error)
+            raise
+
+
+_current_run: ContextVar[SmokeRun | None] = ContextVar("wheel_smoke", default=None)
+
+
+@contextmanager
+def smoke_run() -> Generator[SmokeRun, None, None]:
+    run = _current_run.get()
+    if run is not None:
+        yield run
+        return
+    run = SmokeRun()
+    token = _current_run.set(run)
+    try:
+        with ExitStack() as restore:
+            if current_thread() is main_thread():
+                for sig in (signal.SIGINT, signal.SIGTERM):
+                    previous = signal.signal(sig, run.request_interrupt)
+                    restore.callback(signal.signal, sig, previous)
+            try:
+                yield run
+            except BaseException as error:
+                if run.first_error is None or error is run.first_error:
+                    raise
+                # A temporary directory cleanup error must not replace a pilot failure.
+                run.fail(error)
+                raise run.first_error from error
+    finally:
+        _current_run.reset(token)
+        # Preserve the caller's signal semantics after joining workers and removing work.
+        if run.interrupt is not None:
+            signal.raise_signal(run.interrupt)
+
+
+def check_cancelled() -> None:
+    run = _current_run.get()
+    if run is not None and run.stopped():
+        raise CancelledError()
+
+
+def _exchange(
+    child: subprocess.Popen[bytes], payload: str | None, timeout: float
+) -> tuple[str, str]:
+    """Drain both pipes while writing a possibly larger-than-pipe MCP transcript."""
+    assert child.stdout is not None and child.stderr is not None
+    encoding = locale.getpreferredencoding(False)
+    output = {child.stdout.fileno(): bytearray(), child.stderr.fileno(): bytearray()}
+    deadline = time.monotonic() + timeout
+    with selectors.DefaultSelector() as selector:
+        for fd in output:
+            selector.register(fd, selectors.EVENT_READ)
+        data = memoryview(b"")
+        if child.stdin is not None:
+            data = memoryview((payload or "").encode(encoding))
+            os.set_blocking(child.stdin.fileno(), False)
+            selector.register(child.stdin, selectors.EVENT_WRITE)
+        while selector.get_map():
+            check_cancelled()
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise subprocess.TimeoutExpired(child.args, timeout)
+            for key, event in selector.select(min(0.1, remaining)):
+                if event == selectors.EVENT_WRITE:
+                    data = _write_input(child, data, selector)
+                elif chunk := os.read(key.fd, 65536):
+                    output[key.fd].extend(chunk)
+                else:
+                    selector.unregister(key.fd)
+    _wait_for_exit(child, deadline, timeout)
+    check_cancelled()
+    return (
+        _decode_output(output[child.stdout.fileno()], encoding),
+        _decode_output(output[child.stderr.fileno()], encoding),
+    )
+
+
+def _wait_for_exit(child: subprocess.Popen[bytes], deadline: float, timeout: float) -> None:
+    while child.poll() is None:
+        check_cancelled()
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise subprocess.TimeoutExpired(child.args, timeout)
+        try:
+            child.wait(timeout=min(0.1, remaining))
+        except subprocess.TimeoutExpired:
+            continue
+
+
+def _write_input(
+    child: subprocess.Popen[bytes], data: memoryview, selector: selectors.BaseSelector
+) -> memoryview:
+    assert child.stdin is not None
+    try:
+        data = data[os.write(child.stdin.fileno(), data) :]
+    except BrokenPipeError:
+        data = data[:0]
+    except BlockingIOError:
+        return data
+    if not data:
+        selector.unregister(child.stdin)
+        child.stdin.close()
+    return data
+
+
+def _decode_output(output: bytearray, encoding: str) -> str:
+    return output.decode(encoding).replace("\r\n", "\n").replace("\r", "\n")
+
+
+def run_child(
+    args: list[str],
+    *,
+    cwd: Path,
+    timeout: float,
+    env: dict[str, str] | None = None,
+    input: str | None = None,
+) -> subprocess.CompletedProcess[str]:
+    """Communicate in bounded intervals so a parent-only signal also stops active children."""
+    run = _current_run.get()
+    with run.admission() if run is not None else nullcontext():
+        child = subprocess.Popen(
+            args,
+            cwd=cwd,
+            env=env,
+            stdin=subprocess.PIPE if input is not None else None,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+    try:
+        stdout, stderr = _exchange(child, input, timeout)
+        return subprocess.CompletedProcess(args, child.returncode, stdout, stderr)
+    finally:
+        # Only this worker owns and waits for this direct child. Descendants can hold
+        # inherited pipe ends open, so do not drain the pipes again on cancellation.
+        if child.poll() is None:
+            child.kill()
+            child.wait(timeout=2)
+        for stream in (child.stdin, child.stdout, child.stderr):
+            if stream is not None:
+                stream.close()
+
+
 def command(
     args: list[str],
     cwd: Path,
     *,
     project_environment: Path | None = None,
     registry_only: bool = False,
+    siblings_root: Path | None = None,
 ) -> subprocess.CompletedProcess[str]:
     env = os.environ.copy()
     if registry_only:
@@ -57,14 +260,13 @@ def command(
         env.pop(name, None)
     if project_environment is not None:
         env["UV_PROJECT_ENVIRONMENT"] = str(project_environment)
+    if siblings_root is not None:
+        env["EOSA_SIBLINGS_ROOT"] = str(siblings_root)
     try:
-        return subprocess.run(
+        return run_child(
             args,
             cwd=cwd,
             env=env,
-            capture_output=True,
-            text=True,
-            check=False,
             timeout=COMMAND_TIMEOUT,
         )
     except subprocess.TimeoutExpired as exc:
