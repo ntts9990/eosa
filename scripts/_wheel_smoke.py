@@ -18,13 +18,14 @@ import tomllib
 import urllib.parse
 import urllib.request
 import zipfile
+from collections import deque
 from collections.abc import Generator
 from concurrent.futures import CancelledError
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, contextmanager, nullcontext
 from contextvars import ContextVar
 from email.parser import BytesParser
 from pathlib import Path
-from threading import Event, current_thread, main_thread
+from threading import Event, Lock, current_thread, main_thread
 from typing import Any, cast
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -56,16 +57,53 @@ class SmokeRun:
     """One invocation shares cancellation across its workers, never across invocations."""
 
     def __init__(self) -> None:
-        self.failed = Event()
+        self._admission = Lock()
+        self.stop_requested = Event()
+        self._pending: deque[BaseException] = deque()
+        self.first_error: BaseException | None = None
+        self._secondary: list[BaseException] = []
         self.interrupt: int | None = None
 
     def request_interrupt(self, signum: int, frame: object) -> None:
-        # Do not raise or take a lock while the main thread may be spawning a child.
+        # A signal can interrupt the thread that holds the admission lock.
         if self.interrupt is None:
             self.interrupt = signum
 
     def stopped(self) -> bool:
-        return self.interrupt is not None or self.failed.is_set()
+        return self.interrupt is not None or self.stop_requested.is_set()
+
+    @contextmanager
+    def admission(self) -> Generator[None, None, None]:
+        # Only construction holds this lock. An admitted spawn precedes failure
+        # publication. A pending failure closes admission to later spawns.
+        with self._admission:
+            if self.stopped():
+                raise CancelledError()
+            yield
+
+    def fail(self, error: BaseException) -> None:
+        if isinstance(error, CancelledError) and self.stopped():
+            return
+        # Preserve arrival order even if two failures wait behind the same spawn.
+        self._pending.append(error)
+        self.stop_requested.set()
+        with self._admission:
+            error = self._pending.popleft()
+            if self.first_error is None:
+                self.first_error = error
+            elif error is not self.first_error and all(error is not e for e in self._secondary):
+                # A worker and the scheduler may observe the same exception via Future.result().
+                self._secondary.append(error)
+                detail = f" (errno {error.errno})" if isinstance(error, OSError) else ""
+                self.first_error.add_note(f"Secondary failure: {type(error).__name__}{detail}")
+
+    @contextmanager
+    def capture_failure(self) -> Generator[None, None, None]:
+        try:
+            yield
+        except BaseException as error:
+            self.fail(error)
+            raise
 
 
 _current_run: ContextVar[SmokeRun | None] = ContextVar("wheel_smoke", default=None)
@@ -85,7 +123,14 @@ def smoke_run() -> Generator[SmokeRun, None, None]:
                 for sig in (signal.SIGINT, signal.SIGTERM):
                     previous = signal.signal(sig, run.request_interrupt)
                     restore.callback(signal.signal, sig, previous)
-            yield run
+            try:
+                yield run
+            except BaseException as error:
+                if run.first_error is None or error is run.first_error:
+                    raise
+                # A temporary directory cleanup error must not replace a pilot failure.
+                run.fail(error)
+                raise run.first_error from error
     finally:
         _current_run.reset(token)
         # Preserve the caller's signal semantics after joining workers and removing work.
@@ -176,15 +221,16 @@ def run_child(
     input: str | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Communicate in bounded intervals so a parent-only signal also stops active children."""
-    check_cancelled()
-    child = subprocess.Popen(
-        args,
-        cwd=cwd,
-        env=env,
-        stdin=subprocess.PIPE if input is not None else None,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-    )
+    run = _current_run.get()
+    with run.admission() if run is not None else nullcontext():
+        child = subprocess.Popen(
+            args,
+            cwd=cwd,
+            env=env,
+            stdin=subprocess.PIPE if input is not None else None,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
     try:
         stdout, stderr = _exchange(child, input, timeout)
         return subprocess.CompletedProcess(args, child.returncode, stdout, stderr)

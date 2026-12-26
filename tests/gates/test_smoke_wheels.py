@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import json
 import os
 import signal
@@ -10,7 +11,8 @@ import sys
 import time
 import tomllib
 import zipfile
-from concurrent.futures import Future, wait
+from concurrent.futures import CancelledError, Future, ThreadPoolExecutor, wait
+from contextlib import ExitStack
 from pathlib import Path
 from threading import Barrier, Event, Lock
 from typing import Any, cast
@@ -672,3 +674,143 @@ def test_child_communication_retries_keep_all_input_and_output(tmp_path: Path) -
     assert result.returncode == 0
     assert result.stdout == "ready\n" + payload
     assert result.stderr == "done\n"
+
+
+def test_primary_error_survives_later_cleanup_in_the_same_batch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    both_started = Barrier(2)
+    cleanup = Event()
+    primary = smoke_wheels.wheel.SmokeFailure("original failure")
+
+    def fail(work: Path) -> None:
+        both_started.wait(CHILD_LIMIT_SECONDS)
+        raise primary
+
+    def fail_cleanup(work: Path) -> None:
+        both_started.wait(CHILD_LIMIT_SECONDS)
+        assert cleanup.wait(CHILD_LIMIT_SECONDS)
+        raise OSError(errno.EIO, "secondary cleanup")
+
+    def cleanup_first(
+        pending: set[Future[None]], *, return_when: str
+    ) -> tuple[list[Future[None]], set[Future[None]]]:
+        done, remaining = wait(pending, timeout=CHILD_LIMIT_SECONDS, return_when=return_when)
+        assert len(done) == 1 and len(remaining) == 1
+        cleanup.set()
+        assert not wait(remaining, timeout=CHILD_LIMIT_SECONDS).not_done
+        # A completed set has no ordering guarantee. Deliver cleanup first.
+        return [*remaining, *done], set()
+
+    monkeypatch.setattr(os, "cpu_count", lambda: 2)
+    monkeypatch.setattr(smoke_wheels, "wait", cleanup_first)
+    with pytest.raises(smoke_wheels.wheel.SmokeFailure) as caught:
+        smoke_wheels.run_pilots(tmp_path, (("primary", fail), ("cleanup", fail_cleanup)))
+    assert caught.value is primary
+    assert caught.value.__notes__ == [f"Secondary failure: OSError (errno {errno.EIO})"]
+
+
+@pytest.mark.parametrize("stage", ["mkdir", "submit"])
+def test_dispatch_error_stops_running_group_before_shutdown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stage: str
+) -> None:
+    marker = tmp_path / "active.pid"
+    release = tmp_path / "release"
+    original_mkdir = Path.mkdir
+    original_submit = ThreadPoolExecutor.submit
+    original_shutdown = ThreadPoolExecutor.shutdown
+
+    def fail_dispatch() -> None:
+        deadline = time.monotonic() + CHILD_LIMIT_SECONDS
+        while not marker.exists() or not marker.stat().st_size:
+            assert time.monotonic() < deadline
+            time.sleep(0.01)
+        _owned_process(int(marker.read_text()), os.getpid(), marker)
+        raise OSError(errno.ENOSPC, "setup failure")
+
+    def mkdir(path: Path, *args: Any, **kwargs: Any) -> None:
+        if stage == "mkdir" and path == tmp_path / "second":
+            fail_dispatch()
+        original_mkdir(path, *args, **kwargs)
+
+    def submit(pool: ThreadPoolExecutor, *args: Any, **kwargs: Any) -> Future[Any]:
+        if stage == "submit" and (tmp_path / "second").exists():
+            fail_dispatch()
+        return original_submit(pool, *args, **kwargs)
+
+    def shutdown(pool: ThreadPoolExecutor, *args: Any, **kwargs: Any) -> None:
+        release.touch()
+        original_shutdown(pool, *args, **kwargs)
+
+    def first(work: Path) -> None:
+        code = (
+            "import os,sys,time\nfrom pathlib import Path\n"
+            "Path(sys.argv[1]).write_text(str(os.getpid()))\n"
+            "end = time.monotonic() + 5\n"
+            "while not Path(sys.argv[2]).exists() and time.monotonic() < end: time.sleep(.01)\n"
+        )
+        smoke_wheels.wheel.command([sys.executable, "-c", code, str(marker), str(release)], work)
+        smoke_wheels.wheel.command([sys.executable, "-c", "open('late','w').close()"], work)
+
+    monkeypatch.setattr(os, "cpu_count", lambda: 2)
+    monkeypatch.setattr(Path, "mkdir", mkdir)
+    monkeypatch.setattr(ThreadPoolExecutor, "submit", submit)
+    monkeypatch.setattr(ThreadPoolExecutor, "shutdown", shutdown)
+    with pytest.raises(OSError) as caught:
+        smoke_wheels.run_pilots(tmp_path, (("first", first), ("second", lambda work: None)))
+    assert caught.value.errno == errno.ENOSPC
+    assert not (tmp_path / "first/late").exists()
+    with pytest.raises(ProcessLookupError):
+        os.kill(int(marker.read_text()), 0)
+
+
+def test_no_process_is_created_after_failure_publication(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    constructor = Event()
+    order: list[str] = []
+    original = subprocess.Popen
+
+    def fail(work: Path) -> None:
+        assert constructor.wait(CHILD_LIMIT_SECONDS)
+        raise smoke_wheels.wheel.SmokeFailure("peer failure")
+
+    def launch(work: Path) -> None:
+        smoke_wheels.wheel.command([sys.executable, "-c", "pass"], work)
+
+    def pause(*args: Any, **kwargs: Any) -> subprocess.Popen[bytes]:
+        constructor.set()
+        # Pause inside Popen until the peer requests cancellation. The in-flight
+        # constructor must finish before the failure is published to its future.
+        assert run.stop_requested.wait(CHILD_LIMIT_SECONDS)
+        assert run.first_error is None
+        child = cast("subprocess.Popen[bytes]", original(*args, **kwargs))
+        order.append("created")
+        return child
+
+    monkeypatch.setattr(os, "cpu_count", lambda: 2)
+    monkeypatch.setattr(subprocess, "Popen", pause)
+    with smoke_wheels.wheel.smoke_run() as run:
+        with pytest.raises(smoke_wheels.wheel.SmokeFailure, match="peer failure"):
+            smoke_wheels.run_pilots(tmp_path, (("launch", launch), ("failure", fail)))
+        assert isinstance(run.first_error, smoke_wheels.wheel.SmokeFailure)
+        with pytest.raises(CancelledError):
+            launch(tmp_path)
+    assert order == ["created"]
+
+
+def test_final_cleanup_error_keeps_the_original_failure(tmp_path: Path) -> None:
+    primary = smoke_wheels.wheel.SmokeFailure("pilot failed")
+
+    def fail(work: Path) -> None:
+        raise primary
+
+    def cleanup() -> None:
+        raise OSError(errno.EIO, "final cleanup")
+
+    with pytest.raises(smoke_wheels.wheel.SmokeFailure) as caught:
+        with smoke_wheels.wheel.smoke_run(), ExitStack() as stack:
+            stack.callback(cleanup)
+            smoke_wheels.run_pilots(tmp_path, (("only", fail),))
+    assert caught.value is primary
+    assert caught.value.__notes__ == [f"Secondary failure: OSError (errno {errno.EIO})"]

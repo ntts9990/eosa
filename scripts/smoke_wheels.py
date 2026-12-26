@@ -12,7 +12,7 @@ import sys
 import tempfile
 from collections import Counter
 from collections.abc import Callable
-from concurrent.futures import FIRST_COMPLETED, CancelledError, Future, ThreadPoolExecutor, wait
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from contextvars import copy_context
 from itertools import islice
 from pathlib import Path
@@ -5256,40 +5256,46 @@ def smoke_worker_count(task_count: int) -> int:
 
 
 def _invoke_pilot(run: wheel.SmokeRun, pilot: Callable[[Path], None], directory: Path) -> None:
-    try:
+    with run.capture_failure():
         wheel.check_cancelled()
         pilot(directory)
-    except CancelledError:
-        if not run.stopped():
-            run.failed.set()
-            raise
-    except BaseException:
-        # Publish failure before the future completes, even if wait already
-        # returned another successful future and the main thread is refilling.
-        run.failed.set()
-        raise
+
+
+def _dispatch(
+    run: wheel.SmokeRun,
+    pool: ThreadPoolExecutor,
+    work: Path,
+    pilots: tuple[tuple[str, Callable[[Path], None]], ...],
+    limit: int,
+) -> None:
+    remaining = iter(pilots)
+    pending: set[Future[None]] = set()
+    while not run.stopped():
+        for name, pilot in islice(remaining, limit - len(pending)):
+            wheel.check_cancelled()
+            directory = work / name
+            directory.mkdir()
+            wheel.check_cancelled()
+            pending.add(pool.submit(copy_context().run, _invoke_pilot, run, pilot, directory))
+        if not pending:
+            return
+        done, pending = wait(pending, return_when=FIRST_COMPLETED)
+        for future in done:
+            future.result()
 
 
 def run_pilots(work: Path, pilots: tuple[tuple[str, Callable[[Path], None]], ...]) -> None:
     wheel.require(bool(pilots), "no installed wheel pilots selected")
     limit = smoke_worker_count(len(pilots))
-    remaining = iter(pilots)
-    pending: set[Future[None]] = set()
-    with wheel.smoke_run() as run, ThreadPoolExecutor(max_workers=limit) as pool:
-        while True:
-            for name, pilot in islice(remaining, limit - len(pending)):
-                if run.stopped():
-                    break
-                directory = work / name
-                directory.mkdir()
-                if run.stopped():
-                    break
-                pending.add(pool.submit(copy_context().run, _invoke_pilot, run, pilot, directory))
-            if not pending:
-                return
-            done, pending = wait(pending, return_when=FIRST_COMPLETED)
-            for future in done:
-                future.result()
+    with wheel.smoke_run() as run:
+        try:
+            # Record preparation and submission errors before the executor joins workers.
+            with ThreadPoolExecutor(max_workers=limit) as pool, run.capture_failure():
+                _dispatch(run, pool, work, pilots, limit)
+        finally:
+            # Completion sets are unordered. The first published failure owns the result.
+            if run.first_error is not None:
+                raise run.first_error
 
 
 def _smoke(dist: Path) -> None:
