@@ -254,6 +254,8 @@ SECRET = "private-payload"
         _set("claim", "conclusion", value="equal"),
         _set("claim", "conclusion", value=None),
         _set("claim", "not_worse_basis", value=SECRET),
+        # This value does not say if a worse result was confirmed.
+        _set("claim", "not_worse_basis", value="bound_within_decline"),
         _set("claim", "not_worse_basis", value=None),
         _set("claim", "not_worse_basis", value=["not_reported"]),
         _set("claim", "simplest_method", value=SECRET),

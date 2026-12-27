@@ -1,11 +1,11 @@
-"""Optional common paired statistic over explicit input or verified Goppi v2."""
+"""Optional common paired statistic over explicit input or verified Goppi exchanges."""
 
 from __future__ import annotations
 
 import argparse
 import re
 from pathlib import Path
-from typing import cast
+from typing import Final, cast
 
 from eosa.cli.audit_trajectory import trajectory_cli_error
 from eosa.cli.evidence import EvidenceError, OutputSchemas, ReportOutput, run_cli, usage_error
@@ -47,12 +47,17 @@ from eosa.instrument.evidence.statistics_cluster_paired import (
     compute_cluster_paired,
     parse_cluster_policy,
 )
+from eosa.instrument.evidence.statistics_external_paired import LIMITATIONS as EXTERNAL_LIMITATIONS
+from eosa.instrument.evidence.statistics_external_paired import (
+    REPORT_SCHEMA as EXTERNAL_REPORT_SCHEMA,
+)
 from eosa.instrument.evidence.statistics_selection import (
     CLUSTER_REPORT_SCHEMA,
     SelectionInputError,
     parse_declaration,
 )
 from eosa.instrument.ingest.goppi_common_statistics import project_goppi_common_input
+from eosa.instrument.ingest.goppi_external_paired import read_external_paired
 from eosa.instrument.ingest.goppi_trajectory import TrajectoryInputError
 from eosa.instrument.ingest.goppi_verifier import VerifierError
 from eosa.instrument.ingest.local_capture import CaptureError
@@ -68,12 +73,26 @@ LIMITATIONS = [
 ]
 
 
+# The external profile needs Goppi, and the released versions of Goppi cannot check it.
+EXTERNAL_REASONS: Final = {
+    "GOPPI_VERIFIER_UNAVAILABLE": "EXTERNAL_PAIRED_NEEDS_GOPPI_EXECUTABLE_SEE_HELP",
+    "GOPPI_VERIFIER_REFUSED": "EXTERNAL_PAIRED_GOPPI_REFUSED_OR_TOO_OLD_SEE_HELP",
+}
+
+
 def configure(parser: argparse.ArgumentParser) -> None:
     parser.description = (
         "Compute the optional common paired statistic from one explicit input or one "
-        "verified Goppi v2 stage. Results are advisory and require human review."
+        "verified Goppi stage. Results are advisory and require human review."
     )
     configure_source(parser)
+    parser.add_argument(
+        "--external", action="store_true",
+        help="Read an external paired exchange of Goppi. eosa asks a Goppi executable to check "
+        "it. Install Goppi, or give its path with --goppi-executable. Goppi 0.0.6 and earlier "
+        "cannot check this exchange and refuse it. The report describes the difference. It is "
+        "not a result of the comparison.",
+    )
     parser.add_argument("--groups", type=Path, metavar="FILE", help="Use whole-cluster resampling.")
     parser.add_argument("--independent-clusters", action="store_true")
     parser.add_argument("--cluster-sign-flip-invariance", action="store_true")
@@ -262,6 +281,46 @@ def _make_policy(
     return policy
 
 
+def _external(args: argparse.Namespace) -> dict[str, object]:
+    if (
+        args.exchange is None or args.stage is None or args.split is None
+        or args.groups is not None or args.include_mc_resolution
+    ):
+        raise usage_error()
+    try:
+        projection, source = read_external_paired(
+            cast(Path, args.exchange),
+            stage=cast(str, args.stage), split=cast(str, args.split),
+            goppi_executable=cast(Path | None, args.goppi_executable),
+        )
+    except (CaptureError, TrajectoryInputError, VerifierError) as exc:
+        raise trajectory_cli_error(exc, EXTERNAL_REASONS) from None
+    data = projection.data
+    policy_doc, identity = decoded_object(
+        cast(Path, args.policy), location="/policy", maximum=POLICY_MAX_BYTES,
+    )
+    try:
+        policy = parse_common_policy(policy_doc, len(data.cases))
+    except CommonPairedError as exc:
+        raise _policy_error(exc) from exc
+    validate(
+        packaged_validator(POLICY_SCHEMA), policy_doc, EvidenceError, "INVALID_INPUT", "/policy",
+    )
+    return {
+        "schema": EXTERNAL_REPORT_SCHEMA,
+        "source": source,
+        "policy": {"file_sha256": identity},
+        "conditions": dict(projection.conditions),
+        "grading": projection.grading.report(),
+        "slot_history": list(projection.slot_history),
+        "comparison_result": "not_given_description_only",
+        "confirmation": "not_established",
+        "preregistration": "unverified",
+        "limitations": list(EXTERNAL_LIMITATIONS),
+        "result": compute_common_paired(data, policy),
+    }
+
+
 def produce(args: argparse.Namespace) -> dict[str, object]:
     options = (
         args.seed_hex,
@@ -282,6 +341,8 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
             raise usage_error()
     elif any(option is not None for option in options) or asserted:
         raise usage_error()
+    if args.external:
+        return _external(args)
     document, source = read_common_input(args)
     try:
         data = parse_common_input(document)
@@ -343,6 +404,8 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
 
 
 def _output_schema(args: argparse.Namespace) -> OutputSchemas:
+    if args.external:
+        return EXTERNAL_REPORT_SCHEMA
     if args.groups is not None:
         return CLUSTER_POLICY_SCHEMA if args.make_policy else (
             CLUSTER_REPORT_SCHEMA, CLUSTER_REASONS_REPORT_SCHEMA

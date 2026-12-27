@@ -33,7 +33,10 @@ def display(value: object) -> str:
 
 @dataclass(frozen=True)
 class ReportOutput:
-    """Output contract and presentation for a composed CLI report."""
+    """Output contract and presentation for a composed CLI report.
+
+    `notice` can explain a successful report on stderr. It never changes stdout or the
+    exit code."""
 
     schema: OutputSchemas | Callable[[argparse.Namespace], OutputSchemas]
     max_bytes: int = REPORT_MAX_BYTES
@@ -41,6 +44,7 @@ class ReportOutput:
     human: Callable[[dict[str, object]], str] | None = None
     json_encoder: Callable[[dict[str, object]], str] | None = None
     summary: Callable[[dict[str, object]], str] | None = None
+    notice: Callable[[dict[str, object]], str | None] | None = None
 
 
 def output_line_size(encoded: str | bytes) -> int:
@@ -254,8 +258,10 @@ def emit_error(error: EvidenceError, *, as_json: bool) -> int:
     return error.exit_code
 
 
-def _emit_report(output: str, exit_code: int, *, as_json: bool) -> int:
+def _emit_report(output: str, exit_code: int, *, as_json: bool, notice: str | None = None) -> int:
     if _write_line(sys.stdout, output):
+        if notice is not None:
+            _write_line(sys.stderr, notice)
         return exit_code
     return emit_error(EvidenceError("INTERNAL_ERROR", "OUTPUT_WRITE_FAILED"), as_json=as_json)
 
@@ -332,6 +338,7 @@ def run_cli(
         exit_code = (
             specification.exit_status(report) if specification.exit_status is not None else 0
         )
+        notice = specification.notice(report) if specification.notice is not None else None
     except EvidenceError as exc:
         return emit_error(exc, as_json="--json" in argv)
     except SchemaConfigurationError:
@@ -343,4 +350,4 @@ def run_cli(
         return emit_error(
             EvidenceError("INTERNAL_ERROR", "INTERNAL_ERROR"), as_json="--json" in argv
         )
-    return _emit_report(output, exit_code, as_json=args.json)
+    return _emit_report(output, exit_code, as_json=args.json, notice=notice)

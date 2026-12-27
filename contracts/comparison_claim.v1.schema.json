@@ -19,11 +19,11 @@
           "$ref": "#/$defs/attribute_name"
         },
         "conclusion": {
-          "description": "What the claim says about the result of the task. better: one setting has the better result. not_worse: the decline is inside the permitted decline. Also write not_worse for a claim that the result is the same, equal, or kept.",
+          "description": "What the claim says about the result of the task. better: one setting has the better result. not_worse: the claim says that the result did not become worse. The record supports this only if the decline is inside the permitted decline and the comparison did not confirm a worse result. Also write not_worse for a claim that the result is the same, equal, or kept.",
           "enum": ["better", "not_worse", "not_reported"]
         },
         "permitted_decline": {
-          "description": "The limit for the decline of the pass rate. not_worse means that the decline is inside this value. not_a_pass_rate: the claim gives a permitted decline for another result, for example a score or a time. The command accepts not_applicable only with the conclusion better, and better only with not_applicable.",
+          "description": "The limit for the decline of the pass rate. not_a_pass_rate: the claim gives a permitted decline for another result, for example a score or a time. The command accepts not_applicable only with the conclusion better, and better only with not_applicable.",
           "oneOf": [
             {"enum": ["not_applicable", "not_a_pass_rate", "not_reported"]},
             {
@@ -46,11 +46,11 @@
           ]
         },
         "not_worse_basis": {
-          "description": "What the conclusion not_worse rests on. bound_within_decline: the worst value of a confidence interval is inside the permitted decline, or a test for not worse with this permitted decline shows it. The method of the comparison decides whether a worst value exactly equal to the permitted decline is inside. With a permitted decline of zero, an equal value is not inside. no_significant_difference: a test found no significant difference. point_values_only: only the measured values were compared. The command accepts not_applicable only with the conclusion better, and better only with not_applicable.",
-          "enum": ["not_applicable", "bound_within_decline", "no_significant_difference", "point_values_only", "not_reported"]
+          "description": "What the conclusion not_worse rests on. The three values that start with bound_within_decline: the worst value of a confidence interval is inside the permitted decline, or a test for not worse with this permitted decline shows it. The method of the comparison decides whether a worst value exactly equal to the permitted decline is inside. With a permitted decline of zero, an equal value is not inside. The end of these three values says if the comparison also confirmed a worse result, by its own rule for a worse result. worse_not_confirmed: it checked this and did not confirm it. This alone is not evidence for not worse. With a permitted decline of zero, a bound inside it already excludes a worse result: then write worse_not_confirmed, even without such a check or rule. worse_confirmed: it confirmed a worse result, although the decline is inside the permitted decline. worse_not_reported, only with a permitted decline that is above zero or not known: it did not check this, it has no rule for it, its rule can confirm only a decline larger than the permitted decline, or you do not know. no_significant_difference: a test found no significant difference. point_values_only: only the measured values were compared. The command accepts not_applicable only with the conclusion better, and better only with not_applicable.",
+          "enum": ["not_applicable", "bound_within_decline_worse_not_confirmed", "bound_within_decline_worse_confirmed", "bound_within_decline_worse_not_reported", "no_significant_difference", "point_values_only", "not_reported"]
         },
         "bound_error_percent": {
-          "description": "The error probability of the bound, in percent: the largest probability that the method says not worse although the decline is as large as the permitted decline or larger. For example, the lower end of a two-sided 95% interval has 2.5. Do not write the confidence level: a 95% interval is not 95 here. The command accepts a number or not_reported only with the basis bound_within_decline, and that basis only with one of them. Write not_applicable with each other basis.",
+          "description": "The error probability of the bound, in percent: the largest probability that the method says not worse although the decline is as large as the permitted decline or larger. For example, the lower end of a two-sided 95% interval has 2.5. Do not write the confidence level: a 95% interval is not 95 here. The command accepts a number or not_reported only with a basis that starts with bound_within_decline, and such a basis only with one of them. Write not_applicable with each other basis.",
           "oneOf": [
             {"enum": ["not_applicable", "not_reported"]},
             {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 50}

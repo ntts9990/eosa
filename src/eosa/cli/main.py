@@ -651,6 +651,13 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 ("goppi_eosa.paired_binary_common_report.v1",),
             ),
             profile(
+                "goppi-external-declared-paired-v1",
+                ("external", "exchange", "stage", "split", "policy", "goppi_executable"),
+                ("goppi_eosa.paired_binary_common_policy.v1",),
+                (statistics_paired.EXTERNAL_REPORT_SCHEMA,),
+                v2_only=True,
+            ),
+            profile(
                 "goppi-paired-trajectory-execution-v2",
                 ("exchange", "stage", "split", "policy", "goppi_executable"),
                 ("goppi_eosa.paired_binary_common_policy.v1",),
@@ -901,6 +908,11 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                     "statistics_case_repeat_reliability.v1",
                 ),
                 (statistics_ledger.LEDGER_SCHEMA, statistics_ledger.MC_LEDGER_SCHEMA),
+            ),
+            profile(
+                "record-external-paired", ("external_report",),
+                (statistics_ledger.EXTERNAL_REPORT_SCHEMA,),
+                (statistics_ledger.EXTERNAL_LEDGER_SCHEMA,), v2_only=True,
             ),
             profile(
                 "synthesis",

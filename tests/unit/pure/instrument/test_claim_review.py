@@ -401,17 +401,21 @@ def test_a_simplest_method_that_was_compared_is_not_flagged(clean: Document, val
 
 
 MARGIN = {"percentage_points": 5, "fixed": "before_compared_runs"}
+BOUND_NOT_CONFIRMED = "bound_within_decline_worse_not_confirmed"
+BOUND_CONFIRMED = "bound_within_decline_worse_confirmed"
+BOUND_NOT_REPORTED = "bound_within_decline_worse_not_reported"
+BOUNDS = (BOUND_NOT_CONFIRMED, BOUND_CONFIRMED, BOUND_NOT_REPORTED)
 
 
 def _not_worse(
     document: Document,
     decline: object,
     conclusion: str = "not_worse",
-    basis: str = "bound_within_decline",
+    basis: str = BOUND_NOT_CONFIRMED,
     error: object = None,
 ) -> None:
     if error is None:
-        error = 2.5 if basis == "bound_within_decline" else "not_applicable"
+        error = 2.5 if basis in BOUNDS else "not_applicable"
     document["claim"] |= {
         "conclusion": conclusion,
         "permitted_decline": decline,
@@ -480,7 +484,7 @@ def test_a_decline_that_contradicts_the_conclusion_is_refused(
         clean,
         decline,
         conclusion,
-        "not_applicable" if conclusion == "better" else "bound_within_decline",
+        "not_applicable" if conclusion == "better" else BOUND_NOT_CONFIRMED,
     )
     with pytest.raises(ClaimInputError) as caught:
         review_claim(clean, DIGEST)
@@ -492,7 +496,9 @@ def test_a_decline_that_contradicts_the_conclusion_is_refused(
 @pytest.mark.parametrize(
     "basis,code",
     (
-        ("bound_within_decline", None),
+        (BOUND_NOT_CONFIRMED, None),
+        (BOUND_CONFIRMED, "WORSE_RESULT_CONFIRMED_WITHIN_DECLINE"),
+        (BOUND_NOT_REPORTED, "WORSE_RESULT_CHECK_NOT_REPORTED"),
         ("no_significant_difference", "NO_SIGNIFICANT_DIFFERENCE_ONLY"),
         ("point_values_only", "POINT_VALUES_ONLY"),
         ("not_reported", "NOT_WORSE_BASIS_NOT_REPORTED"),
@@ -512,7 +518,7 @@ def test_a_good_margin_does_not_hide_a_weak_basis(
     (
         ("not_worse", "not_applicable"),
         ("not_reported", "not_applicable"),
-        ("better", "bound_within_decline"),
+        *(("better", bound) for bound in BOUNDS),
         ("better", "no_significant_difference"),
         ("better", "point_values_only"),
         ("better", "not_reported"),
@@ -551,8 +557,15 @@ DECLINES: tuple[tuple[object, list[str]], ...] = (
     ("not_reported", ["PERMITTED_DECLINE_NOT_REPORTED"]),
 )
 BASES: tuple[tuple[str, object, list[str]], ...] = (
-    ("bound_within_decline", 2.5, []),
-    ("bound_within_decline", "not_reported", ["BOUND_ERROR_NOT_REPORTED"]),
+    *(
+        (basis, error, [*worse, *unknown_error])
+        for basis, worse in (
+            (BOUND_NOT_CONFIRMED, []),
+            (BOUND_CONFIRMED, ["WORSE_RESULT_CONFIRMED_WITHIN_DECLINE"]),
+            (BOUND_NOT_REPORTED, ["WORSE_RESULT_CHECK_NOT_REPORTED"]),
+        )
+        for error, unknown_error in ((2.5, []), ("not_reported", ["BOUND_ERROR_NOT_REPORTED"]))
+    ),
     ("no_significant_difference", "not_applicable", ["NO_SIGNIFICANT_DIFFERENCE_ONLY"]),
     ("point_values_only", "not_applicable", ["POINT_VALUES_ONLY"]),
     ("not_reported", "not_applicable", ["NOT_WORSE_BASIS_NOT_REPORTED"]),
@@ -573,6 +586,20 @@ def test_each_weak_value_has_its_flag_beside_each_other_value(
     assert [code for _, code, _ in _found(clean)] == expected
 
 
+def test_a_confirmed_worse_result_inside_the_decline_says_so(clean: Document) -> None:
+    _not_worse(clean, MARGIN, basis=BOUND_CONFIRMED)
+    (flag,) = _flags(clean)
+    assert flag["evidence"] == [
+        {"pointer": "/claim/conclusion", "recorded": "not_worse"},
+        {"pointer": "/claim/not_worse_basis", "recorded": BOUND_CONFIRMED},
+    ]
+    assert "inside the permitted decline" in flag["statement"]
+    assert "confirmed a worse result" in flag["statement"]
+    assert flag["next_action"] == "REPORT_WORSE_RESULT"
+    report = cast(dict[str, Any], review_claim(clean, DIGEST))
+    assert report["declared_not_checked"]["not_worse_basis"] == BOUND_CONFIRMED
+
+
 def test_an_unknown_error_probability_is_flagged(clean: Document) -> None:
     _not_worse(clean, MARGIN, error="not_reported")
     pointers = ("/claim/not_worse_basis", "/claim/bound_error_percent")
@@ -582,7 +609,7 @@ def test_an_unknown_error_probability_is_flagged(clean: Document) -> None:
 @pytest.mark.parametrize(
     "conclusion,basis,error",
     (
-        ("not_worse", "bound_within_decline", "not_applicable"),
+        *(("not_worse", bound, "not_applicable") for bound in BOUNDS),
         *(
             (conclusion, basis, error)
             for conclusion, basis in (
@@ -615,7 +642,7 @@ def test_the_declared_values_are_repeated_without_a_flag(clean: Document, points
     assert report["declared_not_checked"] == {
         "conclusion": "not_worse",
         "permitted_decline": decline,
-        "not_worse_basis": "bound_within_decline",
+        "not_worse_basis": BOUND_NOT_CONFIRMED,
         "bound_error_percent": 49,
         "simplest_method": "compared_setting",
         "settings": [
@@ -881,6 +908,16 @@ STATEMENTS = {
     "NOT_WORSE_BASIS_NOT_REPORTED": (
         "It is not reported what the conclusion rests on. The reader cannot conclude that a "
         "larger decline is excluded."
+    ),
+    "WORSE_RESULT_CONFIRMED_WITHIN_DECLINE": (
+        "The claim says that the decline is inside the permitted decline, but the record "
+        "says that the comparison confirmed a worse result. The reader cannot conclude that "
+        "the result is not worse."
+    ),
+    "WORSE_RESULT_CHECK_NOT_REPORTED": (
+        "The record does not show that the comparison checked for a worse result inside the "
+        "permitted decline and did not confirm one. The reader cannot conclude that the result "
+        "is not worse."
     ),
     "BOUND_ERROR_NOT_REPORTED": (
         "The error probability of the bound is not reported. The reader cannot conclude how "

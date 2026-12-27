@@ -1,0 +1,115 @@
+{
+  "schema": "eosa.goppi_external_paired_pins.v1",
+  "source_commit": "227cbef47fab15376ba1d8cd67c1cc5bbf6f8007",
+  "schemas": {
+    "paired/schema.json": "sha256:5ee0e96f5568e2196d729b828311c1eb60111fc6a7e70a0da0d885f5ec921609",
+    "trajectory/schema.json": "sha256:0396e13adaa6510eb4eb3fe543f581f2bfc747f0538390d8515a69afd6341d92"
+  },
+  "exchanges": {
+    "complete": {
+      "origin": "goppi_repository",
+      "list_root": "tests/fixtures/external-paired-v1",
+      "list_sha256": "sha256:b6d4179bcf1e8a944653d8c0e4400160fef4c888e3d88ebb1227bc065c7f5438",
+      "verify_result_sha256": "sha256:992ada5558e69cdd7b39a48e1ef01b9ba58dab5f58bf6c15f7240b1f01a7a1ba",
+      "files": {
+        "paired/execution.json": "sha256:18eb22da3caf455c5fa6a6fbf05caac3abc0f1edb27c10e5e203b2f08b9bcb13",
+        "paired/manifest.json": "sha256:8e760d381d7c50fc9fd936ae82286a1a6faf8be2dff86575da76217b91e0154c",
+        "paired/rows.jsonl": "sha256:aa7bf146443fa3d92d43f5acdd5482ebdd0af8ab8d5ea5ae2d7bd2071c3a9893",
+        "paired/schema.json": "sha256:5ee0e96f5568e2196d729b828311c1eb60111fc6a7e70a0da0d885f5ec921609",
+        "trajectory/manifest.json": "sha256:960b2e3182abe88b89734b2dd271d5f72b4cce0e7addda0897374788fe4d9cef",
+        "trajectory/schema.json": "sha256:0396e13adaa6510eb4eb3fe543f581f2bfc747f0538390d8515a69afd6341d92",
+        "trajectory/trajectory.json": "sha256:a0ae48859991f8067d27fa51efb2f6404caecad0cbd46520ce087365410892e7"
+      }
+    },
+    "missing": {
+      "origin": "goppi_repository",
+      "list_root": "tests/fixtures/external-paired-v1-missing",
+      "list_sha256": "sha256:516254c9708521298d0c77cf5d14c5341e7c4dc4ab84b084345563e00132c6ce",
+      "verify_result_sha256": "sha256:2d7e0ae8b6afa7a361814ff1a27fa2f066197333fddb22dba636db9c7ef2f927",
+      "files": {
+        "paired/execution.json": "sha256:d576def56501631d889400ae8f225f3b6ea8743816336af898759df8eba48c66",
+        "paired/manifest.json": "sha256:aacf1dbbe7d9564154e2d76f7cfe5d3debfce2d5003458c84696bd9880d4e742",
+        "paired/rows.jsonl": "sha256:9a2590b92413016f578e92be2973d53ee6fc29c68fd136121d804fb8033d0f03",
+        "paired/schema.json": "sha256:5ee0e96f5568e2196d729b828311c1eb60111fc6a7e70a0da0d885f5ec921609",
+        "trajectory/manifest.json": "sha256:724273e0a955e214e86f6f91dfe2cdc4fcb9d2a63b9bc31f551e9eae48be90d9",
+        "trajectory/schema.json": "sha256:0396e13adaa6510eb4eb3fe543f581f2bfc747f0538390d8515a69afd6341d92",
+        "trajectory/trajectory.json": "sha256:58db2703b6a0216373b7d882392bddf689bd808db9ee437153b19e80e2f5f0ee"
+      }
+    },
+    "one-arm-baseline-exclude": {
+      "origin": "goppi_cli_export",
+      "list_root": "tests/fixtures/external-paired-v1-one-arm-baseline-exclude",
+      "list_sha256": "sha256:a452b4ad6591725380cbf59c1e87400ef08171dc6ee66a2e95965cab2680d7fb",
+      "verify_result_sha256": "sha256:c6c5b95411533bbc2f6d630c58fc43e1d96c5dad5677b64600948abb8b2b921c",
+      "files": {
+        "paired/execution.json": "sha256:6846f2f30403a1b922fa305a8099d075c66400b0fa7892c4684b7e850fa64c37",
+        "paired/manifest.json": "sha256:e00c9fc747de4b6d717783e68cb84561b84e96baf0bb9c433a562ff87c3c611e",
+        "paired/rows.jsonl": "sha256:da8e1b6e385677bf37d9151ab1936d052c2f428560200df050e1b643f864bc6e",
+        "paired/schema.json": "sha256:5ee0e96f5568e2196d729b828311c1eb60111fc6a7e70a0da0d885f5ec921609",
+        "trajectory/manifest.json": "sha256:6527abc411068da98ff2f24d01bc934e60f0fd4c9032a8037f3d9ec14afb3c94",
+        "trajectory/schema.json": "sha256:0396e13adaa6510eb4eb3fe543f581f2bfc747f0538390d8515a69afd6341d92",
+        "trajectory/trajectory.json": "sha256:d6fc433752ebacd36dd28c5ae3663176629e7508c2d892731d838f4526d1a993"
+      }
+    },
+    "one-arm-baseline-record": {
+      "origin": "goppi_cli_export",
+      "list_root": "tests/fixtures/external-paired-v1-one-arm-baseline-record",
+      "list_sha256": "sha256:6ee5f99b44b6c83af6904b6350b97f2d97cffc6c3d269bedaf7eb288ce3ad6aa",
+      "verify_result_sha256": "sha256:a173ac8821a18a6b24fb32db64bc2c866948a8b0f46d65862aac02f2e01b25c6",
+      "files": {
+        "paired/execution.json": "sha256:e46026e9c586c800077cdcf659df5cb0443a03115ec98d3f55b609f49f570e01",
+        "paired/manifest.json": "sha256:f4ee60e410498408f61d052198b40a519cb0c4f899c9508e9c037545cb33bd65",
+        "paired/rows.jsonl": "sha256:b17c93cca46273ab07234ca8a6d62945f18a13c6f8932b353b19e2b576b015fb",
+        "paired/schema.json": "sha256:5ee0e96f5568e2196d729b828311c1eb60111fc6a7e70a0da0d885f5ec921609",
+        "trajectory/manifest.json": "sha256:c75aefcba84060e28b3a6e1034e162a2108f61718625e1020236ca4a09d80d90",
+        "trajectory/schema.json": "sha256:0396e13adaa6510eb4eb3fe543f581f2bfc747f0538390d8515a69afd6341d92",
+        "trajectory/trajectory.json": "sha256:05fd19df86d865f9c339fea2c8b57499e0d8801675cd64b4dfb2900eb6c3b760"
+      }
+    },
+    "one-arm-candidate-exclude": {
+      "origin": "goppi_cli_export",
+      "list_root": "tests/fixtures/external-paired-v1-one-arm-candidate-exclude",
+      "list_sha256": "sha256:6fa034e7f4e28d67204145d27f442cd0371ad35892c59025867fb7258d7cf992",
+      "verify_result_sha256": "sha256:b5598c9c0a07b6f0d77529367bd45fdd61c05d92131917055ab5789d06d725d1",
+      "files": {
+        "paired/execution.json": "sha256:219fefe64cc178d5800f8ac54d6f5c2cb2504d08ee34de686b20cb99d98c487a",
+        "paired/manifest.json": "sha256:7e4ef79a78cc88119fa58491218dbc51ad1948efe6e78288742cc65296a17585",
+        "paired/rows.jsonl": "sha256:e7db941eb3a1a03207e8be3dd7f40c65116d41a583299ccc1c4dfba2b6e6d073",
+        "paired/schema.json": "sha256:5ee0e96f5568e2196d729b828311c1eb60111fc6a7e70a0da0d885f5ec921609",
+        "trajectory/manifest.json": "sha256:c8e2ef3b38dd87d0b34ae5020a659a87fd13b3c630b900af800affb73d8d38ba",
+        "trajectory/schema.json": "sha256:0396e13adaa6510eb4eb3fe543f581f2bfc747f0538390d8515a69afd6341d92",
+        "trajectory/trajectory.json": "sha256:d8da3126c60f9eb59d306be2e922c82b395336a8babf0c65f9061b5642a7ef00"
+      }
+    },
+    "one-arm-candidate-record": {
+      "origin": "goppi_cli_export",
+      "list_root": "tests/fixtures/external-paired-v1-one-arm-candidate-record",
+      "list_sha256": "sha256:69a7868a0901a307188dce61a82ca17beadf8f4774d6cfc8339e9051b40dba1c",
+      "verify_result_sha256": "sha256:b53eba7c91b66af89f0a0389c9a767526f6c83cedb699e50371bf118ca9b981d",
+      "files": {
+        "paired/execution.json": "sha256:6ca9886aec3f176fcd1dfc995a45c4e056ca813020ba825edc253a83ad2748f0",
+        "paired/manifest.json": "sha256:2f468ac55bd811682024a1af284489e47e830069d3ef7e2b5a6ae0d9e58c1f7c",
+        "paired/rows.jsonl": "sha256:0b8a253372b038b5d77c3b9d0c7842d42044f28bccf743bfc80ff39556f38cc5",
+        "paired/schema.json": "sha256:5ee0e96f5568e2196d729b828311c1eb60111fc6a7e70a0da0d885f5ec921609",
+        "trajectory/manifest.json": "sha256:2dbe5d9e7a38581e870ba9c358cf5c47b4606494a7d5daf70a4c9d64607a4fea",
+        "trajectory/schema.json": "sha256:0396e13adaa6510eb4eb3fe543f581f2bfc747f0538390d8515a69afd6341d92",
+        "trajectory/trajectory.json": "sha256:ef563f2f9a673306b7e851bb0b6521331cd878c2f3d9138f3527baa7467cf030"
+      }
+    },
+    "unjudged": {
+      "origin": "goppi_repository",
+      "list_root": "tests/fixtures/external-paired-v1-unjudged",
+      "list_sha256": "sha256:ec1437f13ace63de26dbd9fa3ae3b0afd76d05e21acbf071f13bba87d5abaa19",
+      "verify_result_sha256": "sha256:0adb9ce4d525bd9d2d55ebf49cd5aef8077e457ef6f420c1f7f03b0deec6fd9b",
+      "files": {
+        "paired/execution.json": "sha256:339e59d57cc973a134d5591b7540a51dde1507238b94e038ea974c00baca2c9b",
+        "paired/manifest.json": "sha256:eefa70365f622616af5cfb0cd24fb9340be215e793ca23e651f86a7f667395f7",
+        "paired/rows.jsonl": "sha256:645b9d14e2b5d8bf7e2a794327eae6f03025153eaf98dd2fe9cf170ce69282b4",
+        "paired/schema.json": "sha256:5ee0e96f5568e2196d729b828311c1eb60111fc6a7e70a0da0d885f5ec921609",
+        "trajectory/manifest.json": "sha256:2b77d72d8df0ddfd774bf197adbe91af1176a6baea5c708ec98d4c102629b4e3",
+        "trajectory/schema.json": "sha256:0396e13adaa6510eb4eb3fe543f581f2bfc747f0538390d8515a69afd6341d92",
+        "trajectory/trajectory.json": "sha256:53011b213e7566e594af5efcabdf1cfb01520182dc9e7f0d5029bcd786fd4a64"
+      }
+    }
+  }
+}

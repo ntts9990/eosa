@@ -5,7 +5,7 @@
     "attribute": "stop_method",
     "conclusion": "not_worse",
     "permitted_decline": {"percentage_points": 5, "fixed": "before_compared_runs"},
-    "not_worse_basis": "bound_within_decline",
+    "not_worse_basis": "bound_within_decline_worse_not_confirmed",
     "bound_error_percent": 2.5,
     "simplest_method": "third_method_compared"
   },

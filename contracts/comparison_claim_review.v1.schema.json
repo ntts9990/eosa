@@ -48,7 +48,7 @@
           ]
         },
         "not_worse_basis": {
-          "enum": ["not_applicable", "bound_within_decline", "no_significant_difference", "point_values_only", "not_reported"]
+          "enum": ["not_applicable", "bound_within_decline_worse_not_confirmed", "bound_within_decline_worse_confirmed", "bound_within_decline_worse_not_reported", "no_significant_difference", "point_values_only", "not_reported"]
         },
         "bound_error_percent": {
           "oneOf": [
@@ -224,6 +224,8 @@
             "NO_SIGNIFICANT_DIFFERENCE_ONLY",
             "POINT_VALUES_ONLY",
             "NOT_WORSE_BASIS_NOT_REPORTED",
+            "WORSE_RESULT_CONFIRMED_WITHIN_DECLINE",
+            "WORSE_RESULT_CHECK_NOT_REPORTED",
             "BOUND_ERROR_NOT_REPORTED"
           ]
         },
@@ -260,6 +262,8 @@
             "COMPARE_SIMPLEST_METHOD",
             "FIX_PERMITTED_DECLINE_BEFORE_RUNS",
             "TEST_AGAINST_PERMITTED_DECLINE",
+            "REPORT_WORSE_RESULT",
+            "CHECK_FOR_WORSE_RESULT",
             "CHECK_PERMITTED_DECLINE_BY_HAND"
           ]
         }

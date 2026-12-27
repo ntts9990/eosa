@@ -36,6 +36,11 @@ _UNKNOWN_WORDS: Final = frozenset(
         "미상 모름 알수없음 不明 未知 unbekannt inconnu desconocido"
     ).split()
 )
+# Each value for a bound also says if the comparison confirmed a worse result.
+_BOUND_NOT_CONFIRMED: Final = "bound_within_decline_worse_not_confirmed"
+_BOUND_CONFIRMED: Final = "bound_within_decline_worse_confirmed"
+_BOUND_NOT_REPORTED: Final = "bound_within_decline_worse_not_reported"
+_BOUNDS: Final = (_BOUND_NOT_CONFIRMED, _BOUND_CONFIRMED, _BOUND_NOT_REPORTED)
 # Closed claim values. The report repeats them also without a flag.
 DECLARED_FIELDS: Final = (
     "conclusion",
@@ -247,6 +252,20 @@ CODES: Final[dict[str, Code]] = {
         "The reader cannot conclude that a larger decline is excluded.",
         "REPORT_MISSING_VALUE",
     ),
+    "WORSE_RESULT_CONFIRMED_WITHIN_DECLINE": Code(
+        _EQUAL,
+        "The claim says that the decline is inside the permitted decline, "
+        "but the record says that the comparison confirmed a worse result. "
+        "The reader cannot conclude that the result is not worse.",
+        "REPORT_WORSE_RESULT",
+    ),
+    "WORSE_RESULT_CHECK_NOT_REPORTED": Code(
+        _EQUAL,
+        "The record does not show that the comparison checked for a worse result "
+        "inside the permitted decline and did not confirm one. "
+        "The reader cannot conclude that the result is not worse.",
+        "CHECK_FOR_WORSE_RESULT",
+    ),
     "BOUND_ERROR_NOT_REPORTED": Code(
         _EQUAL,
         "The error probability of the bound is not reported. "
@@ -330,7 +349,7 @@ def _check(claim: Record, settings: list[Record], selection: Record) -> None:
     ):
         if (claim["conclusion"] == "better") != (claim[field] == "not_applicable"):
             raise ClaimInputError(reason, f"/claim/{field}")
-    has_bound = claim["not_worse_basis"] == "bound_within_decline"
+    has_bound = claim["not_worse_basis"] in _BOUNDS
     if has_bound == (claim["bound_error_percent"] == "not_applicable"):
         raise ClaimInputError("BOUND_ERROR_INCONSISTENT", "/claim/bound_error_percent")
     method, source = selection["method"], selection["results_from"]
@@ -461,16 +480,18 @@ def _equal_findings(claim: Record) -> Iterator[Finding]:
                 for field in ("percentage_points", "fixed")
             ),
         )
-    if claim["not_worse_basis"] != "bound_within_decline":
+    if claim["not_worse_basis"] != _BOUND_NOT_CONFIRMED:
         yield (
             {
                 "no_significant_difference": "NO_SIGNIFICANT_DIFFERENCE_ONLY",
                 "point_values_only": "POINT_VALUES_ONLY",
                 NOT_REPORTED: "NOT_WORSE_BASIS_NOT_REPORTED",
+                _BOUND_CONFIRMED: "WORSE_RESULT_CONFIRMED_WITHIN_DECLINE",
+                _BOUND_NOT_REPORTED: "WORSE_RESULT_CHECK_NOT_REPORTED",
             }[claim["not_worse_basis"]],
             (conclusion, Evidence("/claim/not_worse_basis", claim["not_worse_basis"])),
         )
-    elif claim["bound_error_percent"] == NOT_REPORTED:
+    if claim["bound_error_percent"] == NOT_REPORTED:
         yield (
             "BOUND_ERROR_NOT_REPORTED",
             tuple(
