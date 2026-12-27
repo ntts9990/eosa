@@ -1,11 +1,11 @@
 """The versions of documents that goppi and eosa do not read, or read only for one use.
 
-The rule is `docs/contract/COMPARISON_QUESTION_V1.md`, section "Versions". No command uses this
-module yet: the present readers keep their versions until the new documents are ready.
+The rule is `docs/contract/COMPARISON_QUESTION_V1.md`, section "Versions".
 """
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from typing import Final, Literal
 
 type VersionCode = Literal[
@@ -81,6 +81,19 @@ class VersionRefusal(ValueError):
         self.code: VersionCode = code
 
 
+def known_version(version: object, accepted: Collection[str]) -> str:
+    """Require a version from the document family expected by the reader."""
+    if not isinstance(version, str) or version not in accepted:
+        advice = NOT_READ.get(version) if isinstance(version, str) else None
+        raise VersionRefusal(
+            "VERSION_NOT_READ",
+            f"`{version}` is not read any more. {advice}"
+            if advice
+            else "`schema` is not a known version. Use the program that wrote the document.",
+        )
+    return version
+
+
 def check_version(
     version: object,
     *,
@@ -99,14 +112,7 @@ def check_version(
     shown without it. `input_of_the_ledger` is for a calculation with a policy of eosa. `groups`
     is for version 1 of the paired input, which is read only if it says that it has no groups.
     """
-    if not isinstance(version, str) or version not in READ:
-        advice = NOT_READ.get(version) if isinstance(version, str) else None
-        raise VersionRefusal(
-            "VERSION_NOT_READ",
-            f"`{version}` is not read any more. {advice}"
-            if advice
-            else f"`{version}` is not a known version. Use the program that wrote the document.",
-        )
+    version = known_version(version, READ)
     if version == PAIRED_INPUT_V1 and groups is not False:
         raise VersionRefusal(
             "VERSION_NOT_READ", f"`{version}` with groups is not read any more. {_INPUT}"
@@ -128,10 +134,18 @@ def check_version(
                 f"`{version}` cannot be started or continued because its lock does not say what "
                 "the test is for. Finish it with the version that started it, or start a new test.",
             )
+    if action == "calculate":
+        check_policy_input(version, input_of_the_ledger)
+
+
+def check_policy_input(version: str, input_of_the_ledger: object) -> None:
+    """Match a policy already admitted for its purpose to one ledger."""
     expected = INPUT_OF_POLICY.get(version)
-    if expected is not None and action == "calculate" and input_of_the_ledger != expected:
+    if expected is not None and input_of_the_ledger != expected:
+        # Unknown values are from an untrusted file and must not appear in a CLI diagnostic.
+        given = input_of_the_ledger if input_of_the_ledger in INPUT_OF_POLICY.values() else None
         raise VersionRefusal(
             "VERSIONS_NOT_FOR_EACH_OTHER",
             f"`{version}` reads only ledgers from `{expected}`, and this ledger is from "
-            f"`{input_of_the_ledger}`.",
+            f"`{given}`.",
         )

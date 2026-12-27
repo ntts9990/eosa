@@ -412,7 +412,9 @@ def _views(commands: Commands, methods: Methods, results: Sequence[Document]) ->
         "schema": "statistics_synthesis_policy.v1", "compare_versions": {"harm_margin": 0.1},
         "violation_rate": None,
     })
-    read = ["statistics-ledger", "--ledger", ledger, "--policy", policy]
+    read = [
+        "statistics-ledger", "--ledger", ledger, "--for-self-improvement-gate", "--policy", policy,
+    ]
     synthesis = commands.save("synthesis.json", *read, "--report-ready", "--json")
     selection = commands.save("selection.json", "statistics-select", "--input", declaration,
                               "--json")
@@ -579,7 +581,7 @@ def test_analysis_choices_can_mix_a_locked_and_a_complete_ledger(
         "violation_rate": None,
         "multiverse": {"primary": "complete", "choices": ["complete", "blank"]},
     })
-    read = ["statistics-ledger", *ledgers, "--policy", policy]
+    read = ["statistics-ledger", *ledgers, "--for-self-improvement-gate", "--policy", policy]
     ready = commands.save("ready.json", *read, "--report-ready", "--json")
     report = json.loads(Path(ready).read_text())
     assert report["schema"] == "statistics_synthesis.v4" and "outcome_counts" not in report
@@ -632,7 +634,10 @@ def test_files_of_eosa_0_0_6_keep_their_answer(commands: Commands, name: str) ->
     folder = EARLIER / name
     ledger = str(folder / "ledger.json")
     stored = json.loads((folder / "synthesis.json").read_text())
-    read = ["statistics-ledger", "--ledger", ledger, "--policy", str(folder / "policy.json")]
+    read = [
+        "statistics-ledger", "--ledger", ledger, "--for-self-improvement-gate",
+        "--policy", str(folder / "policy.json"),
+    ]
     text = commands.text(*read, "--report-ready", "--json")
     report = json.loads(text)
     if not EARLIER_REASONS[name]:

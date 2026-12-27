@@ -120,11 +120,12 @@
             "paired_binary_cluster_report.v1",
             "rare_violation_upper.v2",
             "judge_validity_known_label.v1",
-            "goppi_eosa.paired_binary_common_report.v2",
-            "goppi_eosa.paired_binary_common_report.v3",
-            "paired_binary_cluster_report.v2",
-            "rare_violation_upper.v3",
-            "rare_violation_upper.v4"
+            "goppi_eosa.paired_binary_common_report.v4",
+            "paired_binary_cluster_report.v3",
+            "paired_missingness_bounds.v2",
+            "rare_violation_upper.v5",
+            "rare_violation_upper.v6",
+            "judge_validity_known_label.v2"
           ]
         },
         "rule": {
@@ -192,10 +193,10 @@
       ]
     }
   },
-  "$id": "urn:eosa:contract:statistics_ledger.v8",
+  "$id": "urn:eosa:contract:statistics_ledger.v9",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "A statistics ledger with a violation result that counts observed failures and blanks separately. It can also have the content of statistics_ledger.v6. The declaration, the selection, and each result meet their own contracts; eosa checks these separately. A ledger grants no approval.",
+  "description": "A statistics ledger with results from version 2 of the paired input. All these results have the same `paired_input`. The counts of each result agree with the outcomes of the comparison result, if the ledger has one. The declaration, the selection, and each result meet their own contracts; eosa checks these separately. A ledger grants no approval.",
   "properties": {
     "checklist_binding": {
       "additionalProperties": false,
@@ -335,8 +336,12 @@
         "properties": {
           "result_schema": {
             "enum": [
-              "rare_violation_upper.v3",
-              "rare_violation_upper.v4"
+              "goppi_eosa.paired_binary_common_report.v4",
+              "paired_binary_cluster_report.v3",
+              "paired_missingness_bounds.v2",
+              "rare_violation_upper.v5",
+              "rare_violation_upper.v6",
+              "judge_validity_known_label.v2"
             ]
           },
           "state": {
@@ -492,6 +497,43 @@
       ],
       "type": "object"
     },
+    "paired_input": {
+      "additionalProperties": false,
+      "description": "What the paired input said about the test. eosa does not check it.",
+      "properties": {
+        "mixed_order_kept": {
+          "description": "If the test kept the registered mixed order of the two versions. Null if this is not known.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "one_means": {
+          "description": "What the recorded value 1 is: the task was done, or a bad event occurred.",
+          "enum": [
+            "pass",
+            "bad_event"
+          ]
+        },
+        "schema": {
+          "const": "goppi_eosa.paired_binary_common_input.v2"
+        },
+        "source": {
+          "description": "Who ran the test. `external`: a test that ran outside goppi. Then this document describes the difference, and it is not a result of the comparison.",
+          "enum": [
+            "external",
+            "eosa"
+          ]
+        }
+      },
+      "required": [
+        "schema",
+        "one_means",
+        "mixed_order_kept",
+        "source"
+      ],
+      "type": "object"
+    },
     "run_statement": {
       "additionalProperties": false,
       "description": "What the operator states about the run. eosa does not check it, and no finding or conclusion reads it.",
@@ -526,7 +568,7 @@
       "type": "object"
     },
     "schema": {
-      "const": "statistics_ledger.v8"
+      "const": "statistics_ledger.v9"
     },
     "selection": {
       "properties": {
@@ -552,8 +594,9 @@
     "human_review",
     "merge_authorized",
     "execution_authorized",
-    "limitations"
+    "limitations",
+    "paired_input"
   ],
-  "title": "statistics_ledger.v8",
+  "title": "statistics_ledger.v9",
   "type": "object"
 }

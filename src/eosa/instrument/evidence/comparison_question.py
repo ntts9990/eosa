@@ -666,6 +666,7 @@ class HarmFinding:
     conclusion: Literal["reject", "needs_human_review"]
 
 
+HARM_FINDINGS: Final = frozenset({"harm_established", "harm_with_blanks"})
 HARM_TABLE: Final[dict[tuple[Result, Reason], HarmFinding]] = {
     ("worse", "decline_confirmed"): HarmFinding(
         "harm_established", "HARM_PAIRED_DIFFERENCE_BELOW_MARGIN", "reject"
@@ -713,7 +714,7 @@ def join_harm_findings(choices: Sequence[HarmFinding]) -> JoinedHarmFinding:
     if conclusions == {"reject"}:
         if len(findings) == 1:
             return JoinedHarmFinding(choices[0].finding, every, "reject")
-        if findings <= {"harm_established", "harm_with_blanks"}:
+        if findings <= HARM_FINDINGS:
             return JoinedHarmFinding("harm_with_blanks", every, "reject")
         return JoinedHarmFinding("undetermined", every, "reject")
     if len(findings) == 1 and len(conclusions) == 1:

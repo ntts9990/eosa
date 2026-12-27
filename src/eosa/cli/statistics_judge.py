@@ -6,10 +6,11 @@ import argparse
 from pathlib import Path
 from typing import cast
 
-from eosa.cli.evidence import run_cli, usage_error
+from eosa.cli.evidence import ReportOutput, run_cli, usage_error
 from eosa.cli.statistics_groups import group_binding, read_resampling
 from eosa.cli.statistics_input import common_input_error, validated_file
 from eosa.cli.statistics_paired import configure_source, read_grouped_input
+from eosa.instrument.evidence.paired_outcomes import JUDGE_RESULT, stated
 from eosa.instrument.evidence.statistics_stratum import (
     KNOWN_LABELS,
     Arm,
@@ -92,7 +93,7 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
     except RareViolationLimitError as exc:
         raise common_input_error(str(exc), "/policy") from exc
     data = groups.data
-    return {
+    return stated({
         "schema": RESULT_SCHEMA,
         "method": METHOD,
         "state": "not_measured" if missing else "measured",
@@ -113,8 +114,11 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
         "human_review": "required",
         "merge_authorized": False,
         "execution_authorized": False,
-    }
+    }, data)
 
 
 def main(argv: list[str]) -> int:
-    return run_cli("statistics-judge", argv, configure, produce, RESULT_SCHEMA, 4 * 1024 * 1024)
+    return run_cli(
+        "statistics-judge", argv, configure, produce,
+        ReportOutput((RESULT_SCHEMA, JUDGE_RESULT), max_bytes=4 * 1024 * 1024),
+    )

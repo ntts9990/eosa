@@ -8,7 +8,7 @@ from eosa.cli.evidence import ReportOutput, run_cli
 from eosa.cli.statistics_input import common_input_error
 from eosa.cli.statistics_paired import configure_source, read_common_input
 from eosa.cli.statistics_summary import configure_output, render_bounds
-from eosa.instrument.evidence.common_paired import CommonPairedError, parse_common_input
+from eosa.instrument.evidence.paired_outcomes import BOUNDS_RESULT, stated
 from eosa.instrument.evidence.paired_sensitivity import (
     PairedSensitivityError,
     missingness_bounds,
@@ -28,15 +28,14 @@ def configure(parser: argparse.ArgumentParser) -> None:
 
 
 def produce(args: argparse.Namespace) -> dict[str, object]:
-    document, source = read_common_input(args)
+    data, source = read_common_input(args)
     try:
-        data = parse_common_input(document)
         bounds = missingness_bounds(
             tuple((case.baseline.value, case.candidate.value) for case in data.cases)
         )
-    except (CommonPairedError, PairedSensitivityError) as exc:
+    except PairedSensitivityError as exc:
         raise common_input_error(str(exc), "/input") from exc
-    return {
+    return stated({
         "schema": RESULT_SCHEMA,
         "method": METHOD,
         "state": "bounded",
@@ -69,7 +68,7 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
             "missing_values_can_be_zero_or_one",
             "no_approval_authority",
         ],
-    }
+    }, data)
 
 
 def main(argv: list[str]) -> int:
@@ -78,5 +77,5 @@ def main(argv: list[str]) -> int:
         argv,
         configure,
         produce,
-        ReportOutput(RESULT_SCHEMA, summary=render_bounds),
+        ReportOutput((RESULT_SCHEMA, BOUNDS_RESULT), summary=render_bounds),
     )

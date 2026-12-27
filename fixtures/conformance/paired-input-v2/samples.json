@@ -1,0 +1,1231 @@
+{
+  "contract": "goppi_eosa.paired_binary_common_input.v2",
+  "data": "All outcomes are synthetic.",
+  "samples": [
+    {
+      "code": null,
+      "input": {
+        "additional_repeat_slots_excluded": 0,
+        "cases": [
+          {
+            "baseline": {
+              "run": "run-1-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-1-candidate",
+              "status": "observed",
+              "value": 1
+            },
+            "case_id": "case-1"
+          },
+          {
+            "baseline": {
+              "run": "run-2-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-2-candidate",
+              "status": "observed",
+              "value": 0
+            },
+            "case_id": "case-2"
+          }
+        ],
+        "mixed_order_kept": true,
+        "one_means": "pass",
+        "primary_repeat_index": 0,
+        "schema": "goppi_eosa.paired_binary_common_input.v2",
+        "source": "external",
+        "split": "confirm",
+        "stage": "held_out"
+      },
+      "name": "right-answers",
+      "text": "Two cases of a test that ran outside goppi."
+    },
+    {
+      "code": null,
+      "input": {
+        "additional_repeat_slots_excluded": 0,
+        "cases": [
+          {
+            "baseline": {
+              "reason": "agent_timeout",
+              "run": "run-1-baseline",
+              "status": "endpoint_failure"
+            },
+            "candidate": {
+              "reason": "agent_budget",
+              "run": "run-1-candidate",
+              "status": "endpoint_failure"
+            },
+            "case_id": "case-1"
+          },
+          {
+            "baseline": {
+              "reason": "agent_answer",
+              "run": "run-2-baseline",
+              "status": "endpoint_failure"
+            },
+            "candidate": {
+              "reason": "agent_build",
+              "run": "run-2-candidate",
+              "status": "endpoint_failure"
+            },
+            "case_id": "case-2"
+          },
+          {
+            "baseline": {
+              "reason": "infra",
+              "run": "run-3-baseline",
+              "status": "missing"
+            },
+            "candidate": {
+              "reason": "verifier_infra",
+              "run": "run-3-candidate",
+              "status": "missing"
+            },
+            "case_id": "case-3"
+          },
+          {
+            "baseline": {
+              "reason": "exhausted_retries",
+              "run": "run-4-baseline",
+              "status": "missing"
+            },
+            "candidate": {
+              "reason": "not_started",
+              "run": "run-4-candidate",
+              "status": "missing"
+            },
+            "case_id": "case-4"
+          },
+          {
+            "baseline": {
+              "reason": "verifier",
+              "run": "run-5-baseline",
+              "status": "missing"
+            },
+            "candidate": {
+              "reason": "unknown",
+              "run": "run-5-candidate",
+              "status": "missing"
+            },
+            "case_id": "case-5"
+          },
+          {
+            "baseline": {
+              "reason": "abstained",
+              "run": "run-6-baseline",
+              "status": "missing"
+            },
+            "candidate": {
+              "reason": "unplanned_image",
+              "run": "run-6-candidate",
+              "status": "missing"
+            },
+            "case_id": "case-6"
+          }
+        ],
+        "mixed_order_kept": true,
+        "one_means": "pass",
+        "primary_repeat_index": 0,
+        "schema": "goppi_eosa.paired_binary_common_input.v2",
+        "source": "external",
+        "split": "confirm",
+        "stage": "held_out"
+      },
+      "name": "each-reason",
+      "text": "Each reason of a slot without a judged answer."
+    },
+    {
+      "code": null,
+      "input": {
+        "additional_repeat_slots_excluded": 0,
+        "cases": [
+          {
+            "baseline": {
+              "run": "run-1-baseline",
+              "status": "observed",
+              "value": 0
+            },
+            "candidate": {
+              "run": "run-1-candidate",
+              "status": "observed",
+              "value": 1
+            },
+            "case_id": "case-1"
+          },
+          {
+            "baseline": {
+              "run": "run-2-baseline",
+              "status": "observed",
+              "value": 0
+            },
+            "candidate": {
+              "reason": "agent_build",
+              "run": "run-2-candidate",
+              "status": "endpoint_failure"
+            },
+            "case_id": "case-2"
+          }
+        ],
+        "mixed_order_kept": true,
+        "one_means": "bad_event",
+        "primary_repeat_index": 0,
+        "schema": "goppi_eosa.paired_binary_common_input.v2",
+        "source": "external",
+        "split": "confirm",
+        "stage": "held_out"
+      },
+      "name": "bad-events",
+      "text": "1 is a bad event."
+    },
+    {
+      "code": null,
+      "input": {
+        "additional_repeat_slots_excluded": 0,
+        "cases": [
+          {
+            "baseline": {
+              "run": "run-1-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-1-candidate",
+              "status": "observed",
+              "value": 1
+            },
+            "case_id": "case-1"
+          },
+          {
+            "baseline": {
+              "run": "run-2-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-2-candidate",
+              "status": "observed",
+              "value": 0
+            },
+            "case_id": "case-2"
+          }
+        ],
+        "mixed_order_kept": null,
+        "one_means": "pass",
+        "primary_repeat_index": 0,
+        "schema": "goppi_eosa.paired_binary_common_input.v2",
+        "source": "eosa",
+        "split": "confirm",
+        "stage": "held_out"
+      },
+      "name": "only-eosa",
+      "text": "A file that only eosa reads. The order is not known."
+    },
+    {
+      "code": null,
+      "input": {
+        "additional_repeat_slots_excluded": 0,
+        "cases": [
+          {
+            "baseline": {
+              "run": "run-1-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-1-candidate",
+              "status": "observed",
+              "value": 1
+            },
+            "case_id": "case-1"
+          },
+          {
+            "baseline": {
+              "run": "run-2-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-2-candidate",
+              "status": "observed",
+              "value": 0
+            },
+            "case_id": "case-2"
+          }
+        ],
+        "mixed_order_kept": false,
+        "one_means": "pass",
+        "primary_repeat_index": 0,
+        "schema": "goppi_eosa.paired_binary_common_input.v2",
+        "source": "external",
+        "split": "confirm",
+        "stage": "held_out"
+      },
+      "name": "order-not-kept",
+      "text": "The test did not keep the order."
+    },
+    {
+      "code": null,
+      "input": {
+        "additional_repeat_slots_excluded": 0,
+        "cases": [
+          {
+            "baseline": {
+              "run": null,
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": null,
+              "status": "observed",
+              "value": 1
+            },
+            "case_id": "case-1"
+          },
+          {
+            "baseline": {
+              "run": null,
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": null,
+              "status": "observed",
+              "value": 0
+            },
+            "case_id": "case-2"
+          }
+        ],
+        "mixed_order_kept": null,
+        "one_means": "pass",
+        "primary_repeat_index": 0,
+        "schema": "goppi_eosa.paired_binary_common_input.v2",
+        "source": "external",
+        "split": "confirm",
+        "stage": "held_out"
+      },
+      "name": "runs-not-known",
+      "text": "No slot names its run."
+    },
+    {
+      "code": null,
+      "input": {
+        "additional_repeat_slots_excluded": 0,
+        "cases": [
+          {
+            "baseline": {
+              "run": "run-1-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-1-candidate",
+              "status": "observed",
+              "value": 1
+            },
+            "case_id": "case-1"
+          },
+          {
+            "baseline": {
+              "run": "run-1-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-2-candidate",
+              "status": "observed",
+              "value": 0
+            },
+            "case_id": "case-2"
+          }
+        ],
+        "mixed_order_kept": true,
+        "one_means": "pass",
+        "primary_repeat_index": 0,
+        "schema": "goppi_eosa.paired_binary_common_input.v2",
+        "source": "external",
+        "split": "confirm",
+        "stage": "held_out"
+      },
+      "name": "one-run-for-two-cases",
+      "text": "One run answered two cases of one version. This is no refusal."
+    },
+    {
+      "code": null,
+      "input": {
+        "additional_repeat_slots_excluded": 0,
+        "cases": [
+          {
+            "baseline": {
+              "run": "run-1-baseline",
+              "status": "observed",
+              "value": 1.0
+            },
+            "candidate": {
+              "run": "run-1-candidate",
+              "status": "observed",
+              "value": 1
+            },
+            "case_id": "case-1"
+          },
+          {
+            "baseline": {
+              "run": "run-2-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-2-candidate",
+              "status": "observed",
+              "value": 0
+            },
+            "case_id": "case-2"
+          }
+        ],
+        "mixed_order_kept": true,
+        "one_means": "pass",
+        "primary_repeat_index": 0,
+        "schema": "goppi_eosa.paired_binary_common_input.v2",
+        "source": "external",
+        "split": "confirm",
+        "stage": "held_out"
+      },
+      "name": "number-with-a-fraction-of-zero",
+      "text": "`1.0` and `1` are the same number."
+    },
+    {
+      "code": null,
+      "input": {
+        "additional_repeat_slots_excluded": 4,
+        "cases": [
+          {
+            "baseline": {
+              "run": "run-1-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-1-candidate",
+              "status": "observed",
+              "value": 1
+            },
+            "case_id": "case-1"
+          },
+          {
+            "baseline": {
+              "run": "run-2-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-2-candidate",
+              "status": "observed",
+              "value": 0
+            },
+            "case_id": "case-2"
+          }
+        ],
+        "mixed_order_kept": true,
+        "one_means": "pass",
+        "primary_repeat_index": 0,
+        "schema": "goppi_eosa.paired_binary_common_input.v2",
+        "source": "external",
+        "split": "confirm",
+        "stage": "held_out"
+      },
+      "name": "other-repeats",
+      "text": "The slots of other repeats are only counted."
+    },
+    {
+      "code": "RECORD_FORM_INVALID",
+      "input": {
+        "additional_repeat_slots_excluded": 0,
+        "cases": [
+          {
+            "baseline": {
+              "run": "run-1-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-1-candidate",
+              "status": "observed",
+              "value": 1
+            },
+            "case_id": "case-1"
+          },
+          {
+            "baseline": {
+              "run": "run-2-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-2-candidate",
+              "status": "observed",
+              "value": 0
+            },
+            "case_id": "case-2"
+          }
+        ],
+        "harm_margin": "0.1",
+        "mixed_order_kept": true,
+        "one_means": "pass",
+        "primary_repeat_index": 0,
+        "schema": "goppi_eosa.paired_binary_common_input.v2",
+        "source": "external",
+        "split": "confirm",
+        "stage": "held_out"
+      },
+      "name": "new-name",
+      "text": "A field with another name."
+    },
+    {
+      "code": "RECORD_FORM_INVALID",
+      "input": {
+        "additional_repeat_slots_excluded": 0,
+        "cases": [
+          {
+            "baseline": {
+              "run": "run-1-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-1-candidate",
+              "status": "observed",
+              "value": 1
+            },
+            "case_id": "case-1"
+          },
+          {
+            "baseline": {
+              "run": "run-2-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-2-candidate",
+              "status": "observed",
+              "value": 0
+            },
+            "case_id": "case-2"
+          }
+        ],
+        "mixed_order_kept": true,
+        "one_means": null,
+        "primary_repeat_index": 0,
+        "schema": "goppi_eosa.paired_binary_common_input.v2",
+        "source": "external",
+        "split": "confirm",
+        "stage": "held_out"
+      },
+      "name": "meaning-is-null",
+      "text": "`one_means` cannot be null."
+    },
+    {
+      "code": "RECORD_FORM_INVALID",
+      "input": {
+        "additional_repeat_slots_excluded": 0,
+        "cases": [
+          {
+            "baseline": {
+              "run": "run-1-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-1-candidate",
+              "status": "observed",
+              "value": 1
+            },
+            "case_id": "case-1"
+          },
+          {
+            "baseline": {
+              "run": "run-2-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-2-candidate",
+              "status": "observed",
+              "value": 0
+            },
+            "case_id": "case-2"
+          }
+        ],
+        "one_means": "pass",
+        "primary_repeat_index": 0,
+        "schema": "goppi_eosa.paired_binary_common_input.v2",
+        "source": "external",
+        "split": "confirm",
+        "stage": "held_out"
+      },
+      "name": "order-absent",
+      "text": "Write null if it is not known."
+    },
+    {
+      "code": "RECORD_FORM_INVALID",
+      "input": {
+        "additional_repeat_slots_excluded": 0,
+        "cases": [
+          {
+            "baseline": {
+              "run": "run-1-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-1-candidate",
+              "status": "observed",
+              "value": 1
+            },
+            "case_id": "case-1"
+          },
+          {
+            "baseline": {
+              "run": "run-2-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-2-candidate",
+              "status": "observed",
+              "value": 0
+            },
+            "case_id": "case-2"
+          }
+        ],
+        "mixed_order_kept": "yes",
+        "one_means": "pass",
+        "primary_repeat_index": 0,
+        "schema": "goppi_eosa.paired_binary_common_input.v2",
+        "source": "external",
+        "split": "confirm",
+        "stage": "held_out"
+      },
+      "name": "order-is-text",
+      "text": "`mixed_order_kept` is not text."
+    },
+    {
+      "code": "RECORD_FORM_INVALID",
+      "input": {
+        "additional_repeat_slots_excluded": 0,
+        "cases": [
+          {
+            "baseline": {
+              "run": "run-1-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-1-candidate",
+              "status": "observed",
+              "value": 1
+            },
+            "case_id": "case-1"
+          },
+          {
+            "baseline": {
+              "run": "run-2-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-2-candidate",
+              "status": "observed",
+              "value": 0
+            },
+            "case_id": "case-2"
+          }
+        ],
+        "mixed_order_kept": true,
+        "one_means": "pass",
+        "primary_repeat_index": 0,
+        "schema": "goppi_eosa.paired_binary_common_input.v2",
+        "split": "confirm",
+        "stage": "held_out"
+      },
+      "name": "source-absent",
+      "text": "There is no default."
+    },
+    {
+      "code": "RECORD_FORM_INVALID",
+      "input": {
+        "additional_repeat_slots_excluded": 0,
+        "cases": [
+          {
+            "baseline": {
+              "run": "run-1-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-1-candidate",
+              "status": "observed",
+              "value": 1
+            },
+            "case_id": "case-1"
+          },
+          {
+            "baseline": {
+              "run": "run-2-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-2-candidate",
+              "status": "observed",
+              "value": 0
+            },
+            "case_id": "case-2"
+          }
+        ],
+        "mixed_order_kept": true,
+        "one_means": "pass",
+        "primary_repeat_index": 0,
+        "schema": "goppi_eosa.paired_binary_common_input.v2",
+        "source": "goppi",
+        "split": "confirm",
+        "stage": "held_out"
+      },
+      "name": "source-goppi",
+      "text": "A sealed record has another format."
+    },
+    {
+      "code": "RECORD_FORM_INVALID",
+      "input": {
+        "additional_repeat_slots_excluded": 0,
+        "cases": [],
+        "mixed_order_kept": true,
+        "one_means": "pass",
+        "primary_repeat_index": 0,
+        "schema": "goppi_eosa.paired_binary_common_input.v2",
+        "source": "external",
+        "split": "confirm",
+        "stage": "held_out"
+      },
+      "name": "no-cases",
+      "text": "A test has one case or more."
+    },
+    {
+      "code": "RECORD_FORM_INVALID",
+      "input": {
+        "additional_repeat_slots_excluded": 0,
+        "cases": [
+          {
+            "baseline": {
+              "run": "run-1-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-1-candidate",
+              "status": "observed",
+              "value": 1
+            },
+            "case_id": "case-1"
+          },
+          {
+            "baseline": {
+              "run": "run-1-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-1-candidate",
+              "status": "observed",
+              "value": 1
+            },
+            "case_id": "case-1"
+          }
+        ],
+        "mixed_order_kept": true,
+        "one_means": "pass",
+        "primary_repeat_index": 0,
+        "schema": "goppi_eosa.paired_binary_common_input.v2",
+        "source": "external",
+        "split": "confirm",
+        "stage": "held_out"
+      },
+      "name": "case-two-times",
+      "text": "Each case has its own name."
+    },
+    {
+      "code": "RECORD_FORM_INVALID",
+      "input": {
+        "additional_repeat_slots_excluded": 0,
+        "cases": [
+          {
+            "baseline": {
+              "run": "run-1-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "status": "observed",
+              "value": 1
+            },
+            "case_id": "case-1"
+          },
+          {
+            "baseline": {
+              "run": "run-2-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-2-candidate",
+              "status": "observed",
+              "value": 0
+            },
+            "case_id": "case-2"
+          }
+        ],
+        "mixed_order_kept": true,
+        "one_means": "pass",
+        "primary_repeat_index": 0,
+        "schema": "goppi_eosa.paired_binary_common_input.v2",
+        "source": "external",
+        "split": "confirm",
+        "stage": "held_out"
+      },
+      "name": "run-absent",
+      "text": "Write null if it is not known."
+    },
+    {
+      "code": "RECORD_FORM_INVALID",
+      "input": {
+        "additional_repeat_slots_excluded": 0,
+        "cases": [
+          {
+            "baseline": {
+              "run": "run-1-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "",
+              "status": "observed",
+              "value": 1
+            },
+            "case_id": "case-1"
+          },
+          {
+            "baseline": {
+              "run": "run-2-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-2-candidate",
+              "status": "observed",
+              "value": 0
+            },
+            "case_id": "case-2"
+          }
+        ],
+        "mixed_order_kept": true,
+        "one_means": "pass",
+        "primary_repeat_index": 0,
+        "schema": "goppi_eosa.paired_binary_common_input.v2",
+        "source": "external",
+        "split": "confirm",
+        "stage": "held_out"
+      },
+      "name": "run-is-empty",
+      "text": "A run has one character or more."
+    },
+    {
+      "code": "RECORD_FORM_INVALID",
+      "input": {
+        "additional_repeat_slots_excluded": 0,
+        "cases": [
+          {
+            "baseline": {
+              "run": "run-1-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": null,
+              "status": "observed",
+              "value": true
+            },
+            "case_id": "case-1"
+          },
+          {
+            "baseline": {
+              "run": "run-2-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-2-candidate",
+              "status": "observed",
+              "value": 0
+            },
+            "case_id": "case-2"
+          }
+        ],
+        "mixed_order_kept": true,
+        "one_means": "pass",
+        "primary_repeat_index": 0,
+        "schema": "goppi_eosa.paired_binary_common_input.v2",
+        "source": "external",
+        "split": "confirm",
+        "stage": "held_out"
+      },
+      "name": "value-is-true",
+      "text": "`true` is not a number."
+    },
+    {
+      "code": "RECORD_FORM_INVALID",
+      "input": {
+        "additional_repeat_slots_excluded": 0,
+        "cases": [
+          {
+            "baseline": {
+              "run": "run-1-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "reason": "agent_build",
+              "run": null,
+              "status": "missing"
+            },
+            "case_id": "case-1"
+          },
+          {
+            "baseline": {
+              "run": "run-2-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-2-candidate",
+              "status": "observed",
+              "value": 0
+            },
+            "case_id": "case-2"
+          }
+        ],
+        "mixed_order_kept": true,
+        "one_means": "pass",
+        "primary_repeat_index": 0,
+        "schema": "goppi_eosa.paired_binary_common_input.v2",
+        "source": "external",
+        "split": "confirm",
+        "stage": "held_out"
+      },
+      "name": "build-failure-as-missing",
+      "text": "A build failure is an endpoint failure."
+    },
+    {
+      "code": "RECORD_FORM_INVALID",
+      "input": {
+        "additional_repeat_slots_excluded": 0,
+        "cases": [
+          {
+            "baseline": {
+              "run": "run-1-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "reason": "unplanned_image",
+              "run": null,
+              "status": "endpoint_failure"
+            },
+            "case_id": "case-1"
+          },
+          {
+            "baseline": {
+              "run": "run-2-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-2-candidate",
+              "status": "observed",
+              "value": 0
+            },
+            "case_id": "case-2"
+          }
+        ],
+        "mixed_order_kept": true,
+        "one_means": "pass",
+        "primary_repeat_index": 0,
+        "schema": "goppi_eosa.paired_binary_common_input.v2",
+        "source": "external",
+        "split": "confirm",
+        "stage": "held_out"
+      },
+      "name": "image-as-failure",
+      "text": "An image without a declaration is a missing outcome."
+    },
+    {
+      "code": "RECORD_FORM_INVALID",
+      "input": {
+        "additional_repeat_slots_excluded": 9007199254740992,
+        "cases": [
+          {
+            "baseline": {
+              "run": "run-1-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-1-candidate",
+              "status": "observed",
+              "value": 1
+            },
+            "case_id": "case-1"
+          },
+          {
+            "baseline": {
+              "run": "run-2-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-2-candidate",
+              "status": "observed",
+              "value": 0
+            },
+            "case_id": "case-2"
+          }
+        ],
+        "mixed_order_kept": true,
+        "one_means": "pass",
+        "primary_repeat_index": 0,
+        "schema": "goppi_eosa.paired_binary_common_input.v2",
+        "source": "external",
+        "split": "confirm",
+        "stage": "held_out"
+      },
+      "name": "too-many-repeats",
+      "text": "The number is above 2^53 - 1."
+    },
+    {
+      "code": "RECORD_FORM_INVALID",
+      "input": {
+        "additional_repeat_slots_excluded": 0,
+        "cases": [
+          {
+            "baseline": {
+              "run": "run-1-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-1-candidate",
+              "status": "observed",
+              "value": 1
+            },
+            "case_id": "case-1"
+          },
+          {
+            "baseline": {
+              "run": "run-2-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-2-candidate",
+              "status": "observed",
+              "value": 0
+            },
+            "case_id": "case-2"
+          }
+        ],
+        "mixed_order_kept": true,
+        "primary_repeat_index": 0,
+        "schema": "goppi_eosa.paired_binary_common_input.v2",
+        "source": "goppi",
+        "split": "confirm",
+        "stage": "held_out"
+      },
+      "name": "first-code-form",
+      "text": "The form comes before the meaning of 1."
+    },
+    {
+      "code": "OUTCOME_MEANING_REQUIRED",
+      "input": {
+        "additional_repeat_slots_excluded": 0,
+        "cases": [
+          {
+            "baseline": {
+              "run": "run-1-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-1-candidate",
+              "status": "observed",
+              "value": 1
+            },
+            "case_id": "case-1"
+          },
+          {
+            "baseline": {
+              "run": "run-2-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-2-candidate",
+              "status": "observed",
+              "value": 0
+            },
+            "case_id": "case-2"
+          }
+        ],
+        "mixed_order_kept": true,
+        "primary_repeat_index": 0,
+        "schema": "goppi_eosa.paired_binary_common_input.v2",
+        "source": "external",
+        "split": "confirm",
+        "stage": "held_out"
+      },
+      "name": "meaning-absent",
+      "text": "The author writes what 1 is."
+    },
+    {
+      "code": "OUTCOME_MEANING_REQUIRED",
+      "input": {
+        "additional_repeat_slots_excluded": 0,
+        "cases": [
+          {
+            "baseline": {
+              "run": "run-1-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-1-candidate",
+              "status": "observed",
+              "value": 1
+            },
+            "case_id": "case-1"
+          },
+          {
+            "baseline": {
+              "run": "run-2-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-2-candidate",
+              "status": "observed",
+              "value": 0
+            },
+            "case_id": "case-2"
+          }
+        ],
+        "mixed_order_kept": true,
+        "one_means": "good",
+        "primary_repeat_index": 0,
+        "schema": "goppi_eosa.paired_binary_common_input.v2",
+        "source": "external",
+        "split": "confirm",
+        "stage": "held_out"
+      },
+      "name": "meaning-unknown",
+      "text": "`good` is not a value."
+    },
+    {
+      "code": "ONE_RUN_FOR_TWO_ARMS",
+      "input": {
+        "additional_repeat_slots_excluded": 0,
+        "cases": [
+          {
+            "baseline": {
+              "run": "run-1-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-1-candidate",
+              "status": "observed",
+              "value": 1
+            },
+            "case_id": "case-1"
+          },
+          {
+            "baseline": {
+              "run": "run-2-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-2-baseline",
+              "status": "observed",
+              "value": 0
+            },
+            "case_id": "case-2"
+          }
+        ],
+        "mixed_order_kept": true,
+        "one_means": "pass",
+        "primary_repeat_index": 0,
+        "schema": "goppi_eosa.paired_binary_common_input.v2",
+        "source": "external",
+        "split": "confirm",
+        "stage": "held_out"
+      },
+      "name": "one-run-for-two-versions",
+      "text": "The two slots of a case name one run."
+    },
+    {
+      "code": "OUTCOME_MEANING_REQUIRED",
+      "input": {
+        "additional_repeat_slots_excluded": 0,
+        "cases": [
+          {
+            "baseline": {
+              "run": "run-1-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-1-candidate",
+              "status": "observed",
+              "value": 1
+            },
+            "case_id": "case-1"
+          },
+          {
+            "baseline": {
+              "run": "run-2-baseline",
+              "status": "observed",
+              "value": 1
+            },
+            "candidate": {
+              "run": "run-2-baseline",
+              "status": "observed",
+              "value": 0
+            },
+            "case_id": "case-2"
+          }
+        ],
+        "mixed_order_kept": true,
+        "primary_repeat_index": 0,
+        "schema": "goppi_eosa.paired_binary_common_input.v2",
+        "source": "external",
+        "split": "confirm",
+        "stage": "held_out"
+      },
+      "name": "first-code-meaning",
+      "text": "The meaning of 1 comes before the runs."
+    }
+  ],
+  "schema": "paired_input_samples.v1"
+}

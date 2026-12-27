@@ -46,6 +46,7 @@ from eosa.instrument.evidence.comparison_question import (
     join_harm_findings,
 )
 from eosa.instrument.evidence.document_versions import VersionRefusal, check_version
+from eosa.instrument.evidence.harm_margin import parse_comparison
 from eosa.instrument.evidence.outcome_classes import OUTCOME_TABLE, slot_class
 from eosa.instrument.evidence.paired_case_decision import paired_case_table
 
@@ -512,33 +513,6 @@ def test_the_stages_of_a_plan_give_their_code(row: dict[str, Any]) -> None:
     assert refusal.value.code == row["code"]
 
 
-def read_policy(document: dict[str, Any]) -> None:
-    """Read a policy of eosa as its reader must do it. Without a margin there is no comparison.
-
-    The contracts of the three last blocks check their content later, with their own codes.
-    """
-    blocks = {"violation_rate", "multiverse", "test_family"}
-    if set(document) - {"schema", "one_means", "compare_versions"} - blocks:
-        refuse("RECORD_FORM_INVALID", "an unknown field")
-    if not {"compare_versions", "violation_rate"} <= set(document):
-        refuse("RECORD_FORM_INVALID", "each of the two blocks is there, or it is null")
-    if type(document.get("schema")) is not str:
-        refuse("RECORD_FORM_INVALID", "`schema` is not text")
-    compare = document["compare_versions"]
-    if compare is not None and (type(compare) is not dict or "harm_margin" not in compare):
-        refuse("RECORD_FORM_INVALID", "not an object, or no `harm_margin`")
-    means = document.get("one_means", ABSENT)
-    if compare is None:
-        check_outcome_meaning(means, ABSENT, ())
-        return
-    known = {"harm_margin", "missing_outcomes", "question", "minimum_pairs"}
-    compare_map = cast(dict[str, Any], compare)
-    given = {name: value for name, value in compare_map.items() if name in known}
-    usual = lock("harm", one_means=means, one_means_of_the_input=means, missing_outcomes=ABSENT)
-    unknown = tuple(set(compare_map) - known)
-    replace(usual, **given, unknown_fields=unknown).check_values()
-
-
 @pytest.mark.parametrize("row", DOCUMENT["multiverse"], ids=name_of)
 def test_each_multiverse_sample_gives_its_joined_finding(row: dict[str, Any]) -> None:
     choices = [
@@ -599,10 +573,10 @@ def test_all_392_multiverse_combinations_match_the_contract_table() -> None:
 @pytest.mark.parametrize("row", DOCUMENT["policies"], ids=name_of)
 def test_a_policy_of_eosa_gives_its_code(row: dict[str, Any]) -> None:
     if row["code"] is None:
-        read_policy(row["input"])
+        parse_comparison(row["input"], exact_upper)
         return
     with pytest.raises(ComparisonRefusal) as refusal:
-        read_policy(row["input"])
+        parse_comparison(row["input"], exact_upper)
     assert refusal.value.code == row["code"]
 
 

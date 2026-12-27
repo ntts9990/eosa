@@ -1,0 +1,697 @@
+{
+  "$id": "urn:eosa:contract:judge_validity_known_label.v2",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The answers of two judges for cases with a known label, with what the input said about the test.",
+  "properties": {
+    "case_groups": {
+      "additionalProperties": false,
+      "properties": {
+        "file_sha256": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "strata": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "planned_cases": {
+                "maximum": 10000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "stratum": {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "stratum",
+              "planned_cases"
+            ],
+            "type": "object"
+          },
+          "maxItems": 10000,
+          "type": "array"
+        }
+      },
+      "required": [
+        "file_sha256",
+        "strata"
+      ],
+      "type": "object"
+    },
+    "execution_authorized": {
+      "const": false
+    },
+    "human_review": {
+      "const": "required"
+    },
+    "limitations": {
+      "const": [
+        "known_labels_operator_declared",
+        "label_representativeness_not_verified",
+        "independence_and_registration_time_not_verified",
+        "bootstrap_coverage_not_established_for_design",
+        "exact_endpoints_require_independent_units_and_target_their_mean_event_probability",
+        "no_approval_authority"
+      ]
+    },
+    "merge_authorized": {
+      "const": false
+    },
+    "method": {
+      "const": "known_label_confusion.v1"
+    },
+    "paired_input": {
+      "additionalProperties": false,
+      "description": "What the paired input said about the test. eosa does not check it.",
+      "properties": {
+        "mixed_order_kept": {
+          "description": "If the test kept the registered mixed order of the two versions. Null if this is not known.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "one_means": {
+          "description": "What the recorded value 1 is: the task was done, or a bad event occurred.",
+          "enum": [
+            "pass",
+            "bad_event"
+          ]
+        },
+        "schema": {
+          "const": "goppi_eosa.paired_binary_common_input.v2"
+        },
+        "source": {
+          "description": "Who ran the test. `external`: a test that ran outside goppi. Then this document describes the difference, and it is not a result of the comparison.",
+          "enum": [
+            "external",
+            "eosa"
+          ]
+        }
+      },
+      "required": [
+        "schema",
+        "one_means",
+        "mixed_order_kept",
+        "source"
+      ],
+      "type": "object"
+    },
+    "policy": {
+      "additionalProperties": false,
+      "else": {
+        "properties": {
+          "independent_clusters": {
+            "const": false
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "dependence": {
+            "const": "clustered"
+          }
+        }
+      },
+      "properties": {
+        "confidence": {
+          "exclusiveMaximum": 1,
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "dependence": {
+          "enum": [
+            "independent",
+            "clustered",
+            "unknown"
+          ]
+        },
+        "file_sha256": {
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])",
+          "type": "string"
+        },
+        "independent_clusters": {
+          "type": "boolean"
+        },
+        "known_bad_expected": {
+          "enum": [
+            0,
+            1
+          ],
+          "type": "integer"
+        },
+        "known_good_expected": {
+          "enum": [
+            0,
+            1
+          ],
+          "type": "integer"
+        },
+        "resampling_file_sha256": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])",
+              "type": "string"
+            }
+          ]
+        },
+        "schema": {
+          "const": "judge_validity_policy.v1"
+        }
+      },
+      "required": [
+        "schema",
+        "known_good_expected",
+        "known_bad_expected",
+        "confidence",
+        "dependence",
+        "independent_clusters",
+        "file_sha256",
+        "resampling_file_sha256"
+      ],
+      "type": "object"
+    },
+    "reason": {
+      "enum": [
+        null,
+        "unavailable_opportunities"
+      ]
+    },
+    "schema": {
+      "const": "judge_validity_known_label.v2"
+    },
+    "selection": {
+      "additionalProperties": false,
+      "properties": {
+        "primary_repeat_index": {
+          "const": 0
+        },
+        "split": {
+          "enum": [
+            "explore",
+            "confirm"
+          ]
+        },
+        "stage": {
+          "enum": [
+            "same_batch",
+            "held_in",
+            "held_out"
+          ]
+        }
+      },
+      "required": [
+        "stage",
+        "split",
+        "primary_repeat_index"
+      ],
+      "type": "object"
+    },
+    "source": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "operator_supplied"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "identity_scope": {
+                "const": "input_file_bytes"
+              },
+              "portable_content_verified": {
+                "const": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "verified_goppi_exchange"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "identity_scope": {
+                "const": "paired_manifest_content"
+              },
+              "portable_content_verified": {
+                "const": true
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "authentication": {
+          "const": "not_independently_verified"
+        },
+        "identity": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "identity_scope": {
+          "enum": [
+            "input_file_bytes",
+            "paired_manifest_content"
+          ]
+        },
+        "kind": {
+          "enum": [
+            "operator_supplied",
+            "verified_goppi_exchange"
+          ]
+        },
+        "portable_content_verified": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "identity",
+        "identity_scope",
+        "portable_content_verified",
+        "authentication"
+      ],
+      "type": "object"
+    },
+    "state": {
+      "enum": [
+        "measured",
+        "not_measured"
+      ]
+    },
+    "strata": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "arms": {
+            "additionalProperties": false,
+            "properties": {
+              "baseline": {
+                "additionalProperties": false,
+                "properties": {
+                  "cluster_any_incorrect_upper": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "maximum": 1,
+                        "minimum": 0,
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "cluster_bootstrap_interval": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "high": {
+                            "maximum": 1,
+                            "minimum": 0,
+                            "type": "number"
+                          },
+                          "low": {
+                            "maximum": 1,
+                            "minimum": 0,
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "low",
+                          "high"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  "clusters_with_any_incorrect": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "maximum": 10000,
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "counts": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "correct": {
+                        "maximum": 10000,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "incorrect": {
+                        "maximum": 10000,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "planned": {
+                        "maximum": 10000,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "unavailable": {
+                        "maximum": 10000,
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "correct",
+                      "incorrect",
+                      "unavailable",
+                      "planned"
+                    ],
+                    "type": "object"
+                  },
+                  "estimate": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "maximum": 1,
+                        "minimum": 0,
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "exact_case_interval": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "high": {
+                            "maximum": 1,
+                            "minimum": 0,
+                            "type": "number"
+                          },
+                          "low": {
+                            "maximum": 1,
+                            "minimum": 0,
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "low",
+                          "high"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "estimate",
+                  "counts",
+                  "exact_case_interval",
+                  "cluster_bootstrap_interval",
+                  "clusters_with_any_incorrect",
+                  "cluster_any_incorrect_upper"
+                ],
+                "type": "object"
+              },
+              "candidate": {
+                "additionalProperties": false,
+                "properties": {
+                  "cluster_any_incorrect_upper": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "maximum": 1,
+                        "minimum": 0,
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "cluster_bootstrap_interval": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "high": {
+                            "maximum": 1,
+                            "minimum": 0,
+                            "type": "number"
+                          },
+                          "low": {
+                            "maximum": 1,
+                            "minimum": 0,
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "low",
+                          "high"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  "clusters_with_any_incorrect": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "maximum": 10000,
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "counts": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "correct": {
+                        "maximum": 10000,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "incorrect": {
+                        "maximum": 10000,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "planned": {
+                        "maximum": 10000,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "unavailable": {
+                        "maximum": 10000,
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "correct",
+                      "incorrect",
+                      "unavailable",
+                      "planned"
+                    ],
+                    "type": "object"
+                  },
+                  "estimate": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "maximum": 1,
+                        "minimum": 0,
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "exact_case_interval": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "high": {
+                            "maximum": 1,
+                            "minimum": 0,
+                            "type": "number"
+                          },
+                          "low": {
+                            "maximum": 1,
+                            "minimum": 0,
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "low",
+                          "high"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "estimate",
+                  "counts",
+                  "exact_case_interval",
+                  "cluster_bootstrap_interval",
+                  "clusters_with_any_incorrect",
+                  "cluster_any_incorrect_upper"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "baseline",
+              "candidate"
+            ],
+            "type": "object"
+          },
+          "both_wrong": {
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "cluster_counts": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "baseline_correct": {
+                  "maximum": 10000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "baseline_unavailable": {
+                  "maximum": 10000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "candidate_correct": {
+                  "maximum": 10000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "candidate_unavailable": {
+                  "maximum": 10000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "cluster_index": {
+                  "maximum": 9999,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "planned_cases": {
+                  "maximum": 10000,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "cluster_index",
+                "planned_cases",
+                "baseline_correct",
+                "candidate_correct",
+                "baseline_unavailable",
+                "candidate_unavailable"
+              ],
+              "type": "object"
+            },
+            "maxItems": 10000,
+            "minItems": 1,
+            "type": "array"
+          },
+          "estimand": {
+            "enum": [
+              "specificity",
+              "sensitivity"
+            ]
+          },
+          "label_source": {
+            "enum": [
+              "reference_label",
+              "injected_mutation",
+              "operator_declared"
+            ]
+          },
+          "planned_cases": {
+            "maximum": 10000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "stratum": {
+            "enum": [
+              "known_good",
+              "known_bad"
+            ]
+          }
+        },
+        "required": [
+          "stratum",
+          "label_source",
+          "estimand",
+          "planned_cases",
+          "both_wrong",
+          "arms",
+          "cluster_counts"
+        ],
+        "type": "object"
+      },
+      "maxItems": 2,
+      "minItems": 2,
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "method",
+    "state",
+    "reason",
+    "policy",
+    "strata",
+    "limitations",
+    "source",
+    "case_groups",
+    "selection",
+    "human_review",
+    "merge_authorized",
+    "execution_authorized",
+    "paired_input"
+  ],
+  "title": "judge_validity_known_label.v2",
+  "type": "object"
+}

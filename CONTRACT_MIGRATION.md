@@ -103,17 +103,28 @@ consumer that checks the `schema` of `statistics-paired` must accept the new ver
 Goppi and eosa share [version 3 of the paired result](docs/contract/STATISTICS_COMMON_REASONS_V3.md).
 The new fields are `reasons`, `test_reasons`, `result_reasons`, and `outcome_counts`.
 
-Blanks and the violation limit. The new versions are `statistics_synthesis_policy.v3`,
-`rare_violation_upper.v3` and `v4`, `statistics_ledger.v8`, `statistics_synthesis.v6`, and
-`evidence_error.v3`. eosa writes a violation result of these versions only with
-`statistics-rare --split-blanks`, the ledger only for such a result, and the synthesis only
-for such a ledger or a version 3 policy. `evidence_error.v3` is only for a version 3 policy
-without a permitted `blanks` value. It has the fields of version 2 and `choice_required`.
-Policies of version 1 and 2 and their outputs do not change. In the new results,
+Blanks and the violation limit. `statistics_synthesis_policy.v4` says how blanks count, and
+`evidence_error.v3` is only for such a policy without a permitted `blanks` value. It has the
+fields of version 2 and `choice_required`. In `rare_violation_upper.v5` and `v6`,
 `observed_failures` includes the counted endpoint failures and `blanks` excludes them. Do not
-read them as the earlier `observed_violations` and `unavailable_opportunities`. eosa 0.0.6
-cannot read the new versions. See
+read them as the earlier `observed_violations` and `unavailable_opportunities`.
+`statistics_synthesis_policy.v3`, `rare_violation_upper.v3` and `v4`, `statistics_ledger.v8`,
+and `statistics_synthesis.v6` were in no release and are not read. Write a version 4 policy,
+and make the paired input with version 2, the results, and the ledger again. See
 [blanks and the limit](docs/contract/STATISTICS_BLANKS_V1.md).
+
+The comparison question. Version 2 of the paired input starts a separate path:
+`goppi_eosa.paired_binary_common_input.v2`, the result and report versions
+`goppi_eosa.paired_binary_common_*.v4`, `paired_binary_cluster_*.v3`,
+`paired_missingness_bounds.v2`, `rare_violation_upper.v5` and `v6`,
+`judge_validity_known_label.v2`, then `statistics_ledger.v9`,
+`statistics_synthesis_policy.v4`, and `statistics_synthesis.v7`. `evidence_error.v4` has
+the fields of version 2 and a `message` that says what to write. No program changes an old
+document into a new one: write the input again with `one_means`, `mixed_order_kept`, `source`,
+and the `run` of each slot. A ledger has results from one version of the input, and each
+policy reads one version. `statistics_synthesis_policy.v1` now needs the option
+`--for-self-improvement-gate`. Its calculation and its JSON output do not change. See
+[the versions](docs/contract/COMPARISON_QUESTION_V1.md#versions).
 
 Scope: development changes across the entire repository. eosa 0.0.3 to 0.0.6
 release them. Published 0.2.0 remains unchanged. [Milestone #2](https://github.com/ntts9990/eosa/milestone/2)

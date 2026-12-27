@@ -19,6 +19,7 @@
                     "enum": [
                       "agent_answer",
                       "agent_budget",
+                      "agent_build",
                       "agent_timeout"
                     ]
                   },
@@ -36,6 +37,7 @@
                       "infra",
                       "not_started",
                       "unknown",
+                      "unplanned_image",
                       "verifier",
                       "verifier_infra"
                     ]
@@ -56,12 +58,14 @@
                 "enum": [
                   "agent_answer",
                   "agent_budget",
+                  "agent_build",
                   "agent_timeout",
                   "abstained",
                   "exhausted_retries",
                   "infra",
                   "not_started",
                   "unknown",
+                  "unplanned_image",
                   "verifier",
                   "verifier_infra"
                 ]
@@ -80,7 +84,7 @@
             ],
             "type": "object"
           },
-          "maxItems": 10,
+          "maxItems": 12,
           "type": "array"
         },
         "endpoint_failures_by_reason": {
@@ -96,7 +100,9 @@
                 "enum": [
                   "agent_answer",
                   "agent_budget",
-                  "agent_timeout"
+                  "agent_build",
+                  "agent_timeout",
+                  "unplanned_image"
                 ]
               }
             },
@@ -106,11 +112,11 @@
             ],
             "type": "object"
           },
-          "maxItems": 3,
+          "maxItems": 5,
           "type": "array"
         },
         "endpoint_failures_counted": {
-          "description": "The part of observed_failures that has no recorded outcome. It is 0 if the violation value is 1: an endpoint failure then stays a blank.",
+          "description": "The part of observed_failures for which the input has a reason and no value: the endpoint failures and `unplanned_image`, which is the reason of a wrong answer. It is 0 if the violation value is 1: these slots are then blanks.",
           "maximum": 10000,
           "minimum": 0,
           "type": "integer"
@@ -132,10 +138,10 @@
       "type": "object"
     }
   },
-  "$id": "urn:eosa:contract:rare_violation_upper.v3",
+  "$id": "urn:eosa:contract:rare_violation_upper.v5",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "A violation result that counts observed failures and blanks separately for the two arms. A timeout, a cost overrun, a build failure or no acceptable answer is an observed failure if the violation value is 0. Every rate and limit is for the arm of the policy and uses this count.",
+  "description": "A violation result that counts observed failures and blanks separately for the two arms. A timeout, a cost overrun, a build failure or no acceptable answer is an observed failure if the violation value is 0. Every rate and limit is for the arm of the policy and uses this count. A wrong answer with the reason `unplanned_image` counts in the same way. The result also has what the input said about the test.",
   "properties": {
     "counts": {
       "additionalProperties": false,
@@ -186,6 +192,43 @@
     "method": {
       "const": "clopper_pearson_one_sided_upper.v1"
     },
+    "paired_input": {
+      "additionalProperties": false,
+      "description": "What the paired input said about the test. eosa does not check it.",
+      "properties": {
+        "mixed_order_kept": {
+          "description": "If the test kept the registered mixed order of the two versions. Null if this is not known.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "one_means": {
+          "description": "What the recorded value 1 is: the task was done, or a bad event occurred.",
+          "enum": [
+            "pass",
+            "bad_event"
+          ]
+        },
+        "schema": {
+          "const": "goppi_eosa.paired_binary_common_input.v2"
+        },
+        "source": {
+          "description": "Who ran the test. `external`: a test that ran outside goppi. Then this document describes the difference, and it is not a result of the comparison.",
+          "enum": [
+            "external",
+            "eosa"
+          ]
+        }
+      },
+      "required": [
+        "schema",
+        "one_means",
+        "mixed_order_kept",
+        "source"
+      ],
+      "type": "object"
+    },
     "policy": {
       "additionalProperties": false,
       "properties": {
@@ -232,7 +275,7 @@
       ]
     },
     "schema": {
-      "const": "rare_violation_upper.v3"
+      "const": "rare_violation_upper.v5"
     },
     "selection": {
       "additionalProperties": false,
@@ -341,8 +384,9 @@
     "human_review",
     "merge_authorized",
     "execution_authorized",
-    "limitations"
+    "limitations",
+    "paired_input"
   ],
-  "title": "rare_violation_upper.v3",
+  "title": "rare_violation_upper.v5",
   "type": "object"
 }

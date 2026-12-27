@@ -4,70 +4,492 @@
       "pattern": "^[a-z][a-z0-9_]{0,31}(?![\\s\\S])",
       "type": "string"
     },
-    "decision_interval": {
-      "description": "Bounds on the expected paired difference that hold at any number of independent units. Only these bounds decide a compare_versions finding.",
+    "comparison": {
+      "description": "What decided the harm margin. It is null if no comparison was possible or if the policy has no harm margin.",
       "oneOf": [
         {
           "type": "null"
         },
         {
           "additionalProperties": false,
-          "properties": {
-            "high": {
-              "maximum": 1,
-              "minimum": -1,
-              "type": "number"
+          "oneOf": [
+            {
+              "properties": {
+                "reason": {
+                  "const": "decline_confirmed"
+                },
+                "result": {
+                  "const": "worse"
+                }
+              }
             },
-            "independent_units": {
-              "maximum": 10000,
-              "minimum": 2,
+            {
+              "properties": {
+                "reason": {
+                  "const": "decline_with_blanks_counted"
+                },
+                "result": {
+                  "const": "inconclusive"
+                }
+              }
+            },
+            {
+              "properties": {
+                "reason": {
+                  "const": "missing_outcome_refused"
+                },
+                "result": {
+                  "const": "not_available"
+                }
+              }
+            },
+            {
+              "properties": {
+                "reason": {
+                  "const": "margin_met"
+                },
+                "result": {
+                  "const": "not_worse"
+                }
+              }
+            },
+            {
+              "properties": {
+                "reason": {
+                  "const": "decline_with_stopped_baseline_as_pass"
+                },
+                "result": {
+                  "const": "inconclusive"
+                }
+              }
+            },
+            {
+              "properties": {
+                "reason": {
+                  "const": "margin_not_met"
+                },
+                "result": {
+                  "const": "inconclusive"
+                }
+              }
+            },
+            {
+              "properties": {
+                "reason": {
+                  "const": "independence_not_declared"
+                },
+                "result": {
+                  "const": "not_available"
+                }
+              }
+            }
+          ],
+          "properties": {
+            "calculation": {
+              "description": "The calculation rule. The planned units choose it before an outcome is known.",
+              "enum": [
+                "cases",
+                "groups"
+              ]
+            },
+            "locked": {
+              "additionalProperties": false,
+              "properties": {
+                "error_per_direction": {
+                  "const": "0.05"
+                },
+                "harm_margin": {
+                  "description": "The largest decline that is permitted, as decimal text from 0 to 0.2 in the shortest form. Example: \"0.1\" is 10 percentage points.",
+                  "pattern": "^(?:0|0\\.[0-9]{0,5}[1-9])(?![\\s\\S])",
+                  "type": "string"
+                },
+                "independence_declared": {
+                  "type": "boolean"
+                },
+                "missing_outcomes": {
+                  "description": "How the comparison counts a missing outcome. `count_against_candidate`: the comparison gives it the value that does not help the candidate. `refuse`: one missing outcome gives the conclusion reject.",
+                  "enum": [
+                    "count_against_candidate",
+                    "refuse"
+                  ]
+                },
+                "one_means": {
+                  "const": "pass"
+                }
+              },
+              "required": [
+                "one_means",
+                "harm_margin",
+                "error_per_direction",
+                "missing_outcomes",
+                "independence_declared"
+              ],
+              "type": "object"
+            },
+            "notices": {
+              "items": {
+                "enum": [
+                  "depends_on_stopped_baseline",
+                  "blocked_by_stopped_baseline",
+                  "blocked_by_blanks",
+                  "blocked_by_stopped_baseline_and_blanks",
+                  "weak_baseline",
+                  "harm_not_reachable",
+                  "failure_without_reason",
+                  "order_not_kept"
+                ]
+              },
+              "maxItems": 8,
+              "type": "array"
+            },
+            "other_repeats": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
               "type": "integer"
             },
-            "level": {
-              "const": 0.95
-            },
-            "low": {
-              "maximum": 1,
-              "minimum": -1,
-              "type": "number"
-            },
-            "method": {
-              "const": "clopper_pearson_paired_union.v1"
-            },
-            "minimum_units_harm": {
-              "description": "Smallest unit count that gives harm_established if every case changes from pass to fail. Other outcomes need more units. Null when no practical count does.",
+            "planned_cases": {
+              "maximum": 10000,
               "minimum": 1,
-              "type": [
-                "integer",
-                "null"
+              "type": "integer"
+            },
+            "readings": {
+              "additionalProperties": false,
+              "description": "The cases that changed in each reading of the outcomes.",
+              "properties": {
+                "blanks_against": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "improved": {
+                      "maximum": 10000,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "worsened": {
+                      "maximum": 10000,
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "improved",
+                    "worsened"
+                  ],
+                  "type": "object"
+                },
+                "blanks_for": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "improved": {
+                      "maximum": 10000,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "worsened": {
+                      "maximum": 10000,
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "improved",
+                    "worsened"
+                  ],
+                  "type": "object"
+                },
+                "recorded_without_blanks": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "improved": {
+                      "maximum": 10000,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "worsened": {
+                      "maximum": 10000,
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "improved",
+                    "worsened"
+                  ],
+                  "type": "object"
+                },
+                "strict": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "improved": {
+                      "maximum": 10000,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "worsened": {
+                      "maximum": 10000,
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "improved",
+                    "worsened"
+                  ],
+                  "type": "object"
+                },
+                "strict_without_blanks": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "improved": {
+                      "maximum": 10000,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "worsened": {
+                      "maximum": 10000,
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "improved",
+                    "worsened"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "blanks_for",
+                "blanks_against",
+                "strict",
+                "strict_without_blanks",
+                "recorded_without_blanks"
+              ],
+              "type": "object"
+            },
+            "reason": {
+              "enum": [
+                "decline_confirmed",
+                "decline_with_blanks_counted",
+                "missing_outcome_refused",
+                "margin_met",
+                "decline_with_stopped_baseline_as_pass",
+                "margin_not_met",
+                "independence_not_declared"
               ]
             },
-            "minimum_units_no_harm": {
-              "description": "Smallest unit count that gives no_harm_found if every case changes from fail to pass. Other outcomes need more units. Null when no practical count does.",
-              "minimum": 1,
-              "type": [
-                "integer",
-                "null"
+            "result": {
+              "enum": [
+                "inconclusive",
+                "not_available",
+                "not_worse",
+                "worse"
               ]
             },
-            "minimum_units_no_harm_unchanged": {
-              "description": "Smallest unit count that gives no_harm_found if no case changes. Null when no practical count does, as for a margin of zero.",
+            "rule": {
+              "const": "goppi_eosa.comparison_question.v1"
+            },
+            "slots": {
+              "additionalProperties": false,
+              "properties": {
+                "baseline": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "agent_timeout": {
+                      "description": "The time limits, also if there is none.",
+                      "maximum": 10000,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "blanks": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "count": {
+                            "maximum": 10000,
+                            "minimum": 1,
+                            "type": "integer"
+                          },
+                          "reason": {
+                            "enum": [
+                              "agent_answer",
+                              "agent_budget",
+                              "agent_build",
+                              "agent_timeout",
+                              "abstained",
+                              "exhausted_retries",
+                              "infra",
+                              "not_started",
+                              "unknown",
+                              "unplanned_image",
+                              "verifier",
+                              "verifier_infra"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "reason",
+                          "count"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 12,
+                      "type": "array"
+                    },
+                    "stopped_or_failed": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "count": {
+                            "maximum": 10000,
+                            "minimum": 1,
+                            "type": "integer"
+                          },
+                          "reason": {
+                            "enum": [
+                              "agent_answer",
+                              "agent_budget",
+                              "agent_build",
+                              "agent_timeout",
+                              "abstained",
+                              "exhausted_retries",
+                              "infra",
+                              "not_started",
+                              "unknown",
+                              "unplanned_image",
+                              "verifier",
+                              "verifier_infra"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "reason",
+                          "count"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 12,
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "agent_timeout",
+                    "stopped_or_failed",
+                    "blanks"
+                  ],
+                  "type": "object"
+                },
+                "candidate": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "agent_timeout": {
+                      "description": "The time limits, also if there is none.",
+                      "maximum": 10000,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "blanks": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "count": {
+                            "maximum": 10000,
+                            "minimum": 1,
+                            "type": "integer"
+                          },
+                          "reason": {
+                            "enum": [
+                              "agent_answer",
+                              "agent_budget",
+                              "agent_build",
+                              "agent_timeout",
+                              "abstained",
+                              "exhausted_retries",
+                              "infra",
+                              "not_started",
+                              "unknown",
+                              "unplanned_image",
+                              "verifier",
+                              "verifier_infra"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "reason",
+                          "count"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 12,
+                      "type": "array"
+                    },
+                    "stopped_or_failed": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "count": {
+                            "maximum": 10000,
+                            "minimum": 1,
+                            "type": "integer"
+                          },
+                          "reason": {
+                            "enum": [
+                              "agent_answer",
+                              "agent_budget",
+                              "agent_build",
+                              "agent_timeout",
+                              "abstained",
+                              "exhausted_retries",
+                              "infra",
+                              "not_started",
+                              "unknown",
+                              "unplanned_image",
+                              "verifier",
+                              "verifier_infra"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "reason",
+                          "count"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 12,
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "agent_timeout",
+                    "stopped_or_failed",
+                    "blanks"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "baseline",
+                "candidate"
+              ],
+              "type": "object"
+            },
+            "units": {
+              "maximum": 10000,
               "minimum": 1,
-              "type": [
-                "integer",
-                "null"
-              ]
+              "type": "integer"
             }
           },
           "required": [
-            "method",
-            "level",
-            "low",
-            "high",
-            "independent_units",
-            "minimum_units_no_harm",
-            "minimum_units_harm",
-            "minimum_units_no_harm_unchanged"
+            "rule",
+            "result",
+            "reason",
+            "calculation",
+            "units",
+            "planned_cases",
+            "notices",
+            "readings",
+            "slots",
+            "other_repeats",
+            "locked"
           ],
           "type": "object"
         }
@@ -86,6 +508,7 @@
               "finding": {
                 "enum": [
                   "harm_established",
+                  "harm_with_blanks",
                   "no_harm_found"
                 ]
               },
@@ -96,7 +519,7 @@
           },
           "then": {
             "properties": {
-              "decision_interval": {
+              "comparison": {
                 "type": "object"
               }
             }
@@ -131,6 +554,7 @@
                 "not": {
                   "enum": [
                     "harm_established",
+                    "harm_with_blanks",
                     "no_harm_found"
                   ]
                 }
@@ -212,15 +636,16 @@
           "items": {
             "enum": [
               "HARM_PAIRED_DIFFERENCE_BELOW_MARGIN",
+              "HARM_WITH_BLANKS_BELOW_MARGIN",
               "VIOLATIONS_ABOVE_LIMIT",
               "VIOLATIONS_AND_BLANKS_ABOVE_LIMIT",
+              "MISSING_OUTCOME_REFUSED",
               "NO_METHOD_SELECTED",
               "PRECONDITION_FAILED",
               "VIOLATION_ARM_NOT_CANDIDATE",
-              "GROUP_OUTCOMES_NOT_RECORDED",
               "METHOD_NOT_MEASURED",
-              "INSUFFICIENT_INDEPENDENT_UNITS",
-              "INTERVAL_CROSSES_MARGIN",
+              "STOPPED_BASELINE_CAN_HIDE_HARM",
+              "MARGIN_NOT_MET",
               "LIMIT_CANNOT_BE_EXCEEDED",
               "MISSINGNESS_CAN_FLIP",
               "BLANKS_WOULD_EXCEED_LIMIT",
@@ -232,6 +657,9 @@
           "type": "array",
           "uniqueItems": true
         },
+        "comparison": {
+          "$ref": "#/$defs/comparison"
+        },
         "criterion": {
           "enum": [
             null,
@@ -239,12 +667,10 @@
             "max_violations"
           ]
         },
-        "decision_interval": {
-          "$ref": "#/$defs/decision_interval"
-        },
         "finding": {
           "enum": [
             "harm_established",
+            "harm_with_blanks",
             "no_harm_found",
             "limit_exceeded",
             "limit_not_exceeded",
@@ -274,7 +700,7 @@
         "criterion",
         "finding",
         "codes",
-        "decision_interval",
+        "comparison",
         "limit_counts"
       ],
       "type": "object"
@@ -581,16 +1007,18 @@
                       },
                       "reason": {
                         "enum": [
-                          "infra",
-                          "verifier_infra",
-                          "exhausted_retries",
-                          "not_started",
-                          "verifier",
-                          "unknown",
-                          "abstained",
-                          "agent_timeout",
+                          "agent_answer",
                           "agent_budget",
-                          "agent_answer"
+                          "agent_build",
+                          "agent_timeout",
+                          "abstained",
+                          "exhausted_retries",
+                          "infra",
+                          "not_started",
+                          "unknown",
+                          "unplanned_image",
+                          "verifier",
+                          "verifier_infra"
                         ]
                       },
                       "source_status": {
@@ -607,7 +1035,7 @@
                     ],
                     "type": "object"
                   },
-                  "maxItems": 10,
+                  "maxItems": 12,
                   "type": "array"
                 }
               },
@@ -1600,8 +2028,10 @@
     "reject_reason": {
       "enum": [
         "HARM_PAIRED_DIFFERENCE_BELOW_MARGIN",
+        "HARM_WITH_BLANKS_BELOW_MARGIN",
         "VIOLATIONS_ABOVE_LIMIT",
-        "VIOLATIONS_AND_BLANKS_ABOVE_LIMIT"
+        "VIOLATIONS_AND_BLANKS_ABOVE_LIMIT",
+        "MISSING_OUTCOME_REFUSED"
       ]
     },
     "review_reason": {
@@ -1609,10 +2039,9 @@
         "NO_METHOD_SELECTED",
         "PRECONDITION_FAILED",
         "VIOLATION_ARM_NOT_CANDIDATE",
-        "GROUP_OUTCOMES_NOT_RECORDED",
         "METHOD_NOT_MEASURED",
-        "INSUFFICIENT_INDEPENDENT_UNITS",
-        "INTERVAL_CROSSES_MARGIN",
+        "STOPPED_BASELINE_CAN_HIDE_HARM",
+        "MARGIN_NOT_MET",
         "LIMIT_CANNOT_BE_EXCEEDED",
         "MISSINGNESS_CAN_FLIP",
         "BLANKS_WOULD_EXCEED_LIMIT",
@@ -1652,6 +2081,7 @@
                     "enum": [
                       "agent_answer",
                       "agent_budget",
+                      "agent_build",
                       "agent_timeout"
                     ]
                   },
@@ -1669,6 +2099,7 @@
                       "infra",
                       "not_started",
                       "unknown",
+                      "unplanned_image",
                       "verifier",
                       "verifier_infra"
                     ]
@@ -1689,12 +2120,14 @@
                 "enum": [
                   "agent_answer",
                   "agent_budget",
+                  "agent_build",
                   "agent_timeout",
                   "abstained",
                   "exhausted_retries",
                   "infra",
                   "not_started",
                   "unknown",
+                  "unplanned_image",
                   "verifier",
                   "verifier_infra"
                 ]
@@ -1713,7 +2146,7 @@
             ],
             "type": "object"
           },
-          "maxItems": 10,
+          "maxItems": 12,
           "type": "array"
         },
         "endpoint_failures_by_reason": {
@@ -1729,7 +2162,9 @@
                 "enum": [
                   "agent_answer",
                   "agent_budget",
-                  "agent_timeout"
+                  "agent_build",
+                  "agent_timeout",
+                  "unplanned_image"
                 ]
               }
             },
@@ -1739,11 +2174,11 @@
             ],
             "type": "object"
           },
-          "maxItems": 3,
+          "maxItems": 5,
           "type": "array"
         },
         "endpoint_failures_counted": {
-          "description": "The part of observed_failures that has no recorded outcome. It is 0 if the violation value is 1: an endpoint failure then stays a blank.",
+          "description": "The part of observed_failures for which the input has a reason and no value: the endpoint failures and `unplanned_image`, which is the reason of a wrong answer. It is 0 if the violation value is 1: these slots are then blanks.",
           "maximum": 10000,
           "minimum": 0,
           "type": "integer"
@@ -1765,7 +2200,7 @@
       "type": "object"
     }
   },
-  "$id": "urn:eosa:contract:statistics_synthesis.v6",
+  "$id": "urn:eosa:contract:statistics_synthesis.v7",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "allOf": [
@@ -1814,14 +2249,30 @@
           "goals": {
             "not": {
               "contains": {
-                "properties": {
-                  "finding": {
-                    "enum": [
-                      "harm_established",
-                      "limit_exceeded"
-                    ]
+                "anyOf": [
+                  {
+                    "properties": {
+                      "finding": {
+                        "enum": [
+                          "harm_established",
+                          "harm_with_blanks",
+                          "limit_exceeded"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "codes": {
+                        "contains": {
+                          "enum": [
+                            "MISSING_OUTCOME_REFUSED"
+                          ]
+                        }
+                      }
+                    }
                   }
-                }
+                ]
               }
             }
           }
@@ -1838,14 +2289,30 @@
         "properties": {
           "goals": {
             "contains": {
-              "properties": {
-                "finding": {
-                  "enum": [
-                    "harm_established",
-                    "limit_exceeded"
-                  ]
+              "anyOf": [
+                {
+                  "properties": {
+                    "finding": {
+                      "enum": [
+                        "harm_established",
+                        "harm_with_blanks",
+                        "limit_exceeded"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "properties": {
+                    "codes": {
+                      "contains": {
+                        "enum": [
+                          "MISSING_OUTCOME_REFUSED"
+                        ]
+                      }
+                    }
+                  }
                 }
-              }
+              ]
             }
           }
         }
@@ -1985,7 +2452,7 @@
       }
     }
   ],
-  "description": "A statistics synthesis for a policy that says how blanks count against the limit, or for a violation result that counts observed failures and blanks separately. It can also have the content of statistics_synthesis.v4. The synthesis grants no approval.",
+  "description": "A statistics synthesis of a ledger from version 2 of the paired input. The harm margin uses the outcomes of the planned cases with the rule goppi_eosa.comparison_question.v1. The synthesis grants no approval.",
   "properties": {
     "conclusion": {
       "enum": [
@@ -2059,11 +2526,20 @@
       "type": "object"
     },
     "limitations": {
-      "const": [
-        "deterministic_rules_only",
-        "criteria_registration_time_not_verified",
-        "ledger_not_authenticated",
-        "no_approval_authority"
+      "enum": [
+        [
+          "deterministic_rules_only",
+          "criteria_registration_time_not_verified",
+          "ledger_not_authenticated",
+          "no_approval_authority"
+        ],
+        [
+          "deterministic_rules_only",
+          "criteria_registration_time_not_verified",
+          "ledger_not_authenticated",
+          "no_approval_authority",
+          "external_test_not_a_comparison_result"
+        ]
       ]
     },
     "merge_authorized": {
@@ -2225,6 +2701,43 @@
     "outcome_counts": {
       "$ref": "#/$defs/outcome_counts"
     },
+    "paired_input": {
+      "additionalProperties": false,
+      "description": "What the paired input said about the test. eosa does not check it.",
+      "properties": {
+        "mixed_order_kept": {
+          "description": "If the test kept the registered mixed order of the two versions. Null if this is not known.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "one_means": {
+          "description": "What the recorded value 1 is: the task was done, or a bad event occurred.",
+          "enum": [
+            "pass",
+            "bad_event"
+          ]
+        },
+        "schema": {
+          "const": "goppi_eosa.paired_binary_common_input.v2"
+        },
+        "source": {
+          "description": "Who ran the test. `external`: a test that ran outside goppi. Then this document describes the difference, and it is not a result of the comparison.",
+          "enum": [
+            "external",
+            "eosa"
+          ]
+        }
+      },
+      "required": [
+        "schema",
+        "one_means",
+        "mixed_order_kept",
+        "source"
+      ],
+      "type": "object"
+    },
     "policy": {
       "oneOf": [
         {
@@ -2250,9 +2763,9 @@
                   "type": "null"
                 },
                 {
-                  "exclusiveMaximum": 1,
-                  "minimum": 0,
-                  "type": "number"
+                  "description": "The largest decline that is permitted, as decimal text from 0 to 0.2 in the shortest form. Example: \"0.1\" is 10 percentage points.",
+                  "pattern": "^(?:0|0\\.[0-9]{0,5}[1-9])(?![\\s\\S])",
+                  "type": "string"
                 }
               ]
             },
@@ -2266,6 +2779,13 @@
                   "minimum": 0,
                   "type": "integer"
                 }
+              ]
+            },
+            "missing_outcomes": {
+              "enum": [
+                null,
+                "count_against_candidate",
+                "refuse"
               ]
             },
             "multiverse": {
@@ -2290,6 +2810,12 @@
               "type": [
                 "object",
                 "null"
+              ]
+            },
+            "one_means": {
+              "enum": [
+                "pass",
+                "bad_event"
               ]
             },
             "test_family": {
@@ -2322,7 +2848,10 @@
             "harm_margin",
             "max_violations",
             "multiverse",
-            "test_family"
+            "test_family",
+            "one_means",
+            "missing_outcomes",
+            "blanks"
           ],
           "type": "object"
         }
@@ -2332,15 +2861,16 @@
       "items": {
         "enum": [
           "HARM_PAIRED_DIFFERENCE_BELOW_MARGIN",
+          "HARM_WITH_BLANKS_BELOW_MARGIN",
           "VIOLATIONS_ABOVE_LIMIT",
           "VIOLATIONS_AND_BLANKS_ABOVE_LIMIT",
+          "MISSING_OUTCOME_REFUSED",
           "NO_METHOD_SELECTED",
           "PRECONDITION_FAILED",
           "VIOLATION_ARM_NOT_CANDIDATE",
-          "GROUP_OUTCOMES_NOT_RECORDED",
           "METHOD_NOT_MEASURED",
-          "INSUFFICIENT_INDEPENDENT_UNITS",
-          "INTERVAL_CROSSES_MARGIN",
+          "STOPPED_BASELINE_CAN_HIDE_HARM",
+          "MARGIN_NOT_MET",
           "LIMIT_CANNOT_BE_EXCEEDED",
           "MISSINGNESS_CAN_FLIP",
           "BLANKS_WOULD_EXCEED_LIMIT",
@@ -2350,7 +2880,7 @@
           "HUMAN_DECISION_REQUIRED"
         ]
       },
-      "maxItems": 14,
+      "maxItems": 13,
       "type": "array",
       "uniqueItems": true
     },
@@ -2718,7 +3248,7 @@
       "type": "array"
     },
     "schema": {
-      "const": "statistics_synthesis.v6"
+      "const": "statistics_synthesis.v7"
     }
   },
   "required": [
@@ -2737,8 +3267,9 @@
     "human_review",
     "merge_authorized",
     "execution_authorized",
-    "limitations"
+    "limitations",
+    "paired_input"
   ],
-  "title": "statistics_synthesis.v6",
+  "title": "statistics_synthesis.v7",
   "type": "object"
 }

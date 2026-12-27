@@ -1,28 +1,26 @@
-"""Compose the contracts in which the user says how blanks count against a limit."""
+"""Compose the parts of the contracts in which the user says how blanks count against a limit.
+
+Only the documents from version 2 of the paired input have these parts. Their script is
+`build_comparison_question_contracts.py`. This script writes only the error document.
+"""
 
 from __future__ import annotations
 
 import json
 from typing import Any, cast
 
-from eosa.instrument.evidence.common_paired import ENDPOINT_REASONS, MAX_CASES
-from eosa.instrument.evidence.statistics_blanks import (
-    BLANK_RULES,
-    RATE_NAMES,
-    REASON_ROWS,
-    SPLIT_GROUPED_RESULT_SCHEMA,
-    SPLIT_RESULT_SCHEMA,
-    SPLIT_SCHEMAS,
-)
-from eosa.instrument.evidence.statistics_synthesis import (
-    BLANKS_LEDGER_SCHEMA,
-    BLANKS_POLICY_SCHEMA,
-    BLANKS_SYNTHESIS_SCHEMA,
-)
+from eosa.instrument.evidence.common_paired import ENDPOINT_REASONS, MAX_CASES, MISSING_REASONS
+from eosa.instrument.evidence.statistics_blanks import BLANK_RULES, ENDPOINT, RATE_NAMES
 from scripts.build_common_statistics_report_contract import ROOT, contract, count, renamed
 
 ERROR = "evidence_error.v3"
 SOURCE_REASONS_LIMIT = "endpoint_failures_and_reasons_are_source_claims"
+# The reasons of version 1 of the paired input. The other script puts those of version 2 here.
+REASON_ROWS = tuple(
+    (status, reason)
+    for status, reasons in ((ENDPOINT, ENDPOINT_REASONS), ("missing", MISSING_REASONS))
+    for reason in sorted(reasons)
+)
 RULES = " ".join(f"`{name}`: {effect}" for name, effect in BLANK_RULES.items())
 NULLABLE_COUNT = {"type": ["integer", "null"], "minimum": 0, "maximum": MAX_CASES}
 
@@ -107,12 +105,12 @@ def _rename_rates(properties: dict[str, Any]) -> None:
 
 def build_split_result(*, grouped: bool = False) -> dict[str, Any]:
     result = contract("rare_violation_upper.v2" if grouped else "rare_violation_upper.v1")
-    renamed(result, SPLIT_GROUPED_RESULT_SCHEMA if grouped else SPLIT_RESULT_SCHEMA, (
+    result["description"] = (
         "A violation result that counts observed failures and blanks separately for the two "
         "arms. A timeout, a cost overrun, a build failure or no acceptable answer is an observed "
         "failure if the violation value is 0. Every rate and limit is for the arm of the policy "
         "and uses this count."
-    ))
+    )
     properties = result["properties"]
     result["$defs"] = {"arm_counts": arm_counts()}
     properties["counts"] = _closed(_split_counts({"$ref": "#/$defs/arm_counts"}))
@@ -128,10 +126,6 @@ def build_split_result(*, grouped: bool = False) -> dict[str, Any]:
 
 def build_policy() -> dict[str, Any]:
     policy = contract("statistics_synthesis_policy.v1")
-    renamed(policy, BLANKS_POLICY_SCHEMA, (
-        policy["description"] + " A limit on violations must say how blanks count. eosa has no "
-        "default for this and recommends no value."
-    ))
     rate = policy["properties"]["violation_rate"]["oneOf"][1]
     rate["required"].append("blanks")
     rate["properties"]["blanks"] = {
@@ -143,18 +137,10 @@ def build_policy() -> dict[str, Any]:
 
 def build_ledger() -> dict[str, Any]:
     ledger = contract("statistics_ledger.v6")
-    renamed(ledger, BLANKS_LEDGER_SCHEMA, (
-        "A statistics ledger with a violation result that counts observed failures and blanks "
-        "separately. It can also have the content of statistics_ledger.v6. The declaration, the "
-        "selection, and each result meet their own contracts; eosa checks these separately. A "
-        "ledger grants no approval."
-    ))
-    schemas = list(SPLIT_SCHEMAS)
-    ledger["$defs"]["entry"]["properties"]["result_schema"]["enum"] += schemas
     del ledger["anyOf"]
     ledger["properties"]["entries"]["contains"] = {
         "required": ["result_schema", "state"],
-        "properties": {"result_schema": {"enum": schemas}, "state": {"const": "recorded"}},
+        "properties": {"result_schema": {"enum": []}, "state": {"const": "recorded"}},
     }
     return ledger
 
@@ -217,11 +203,6 @@ def _method_values(options: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def build_synthesis() -> dict[str, Any]:
     synthesis = contract("statistics_synthesis.v4")
-    renamed(synthesis, BLANKS_SYNTHESIS_SCHEMA, (
-        "A statistics synthesis for a policy that says how blanks count against the limit, or "
-        "for a violation result that counts observed failures and blanks separately. It can also "
-        "have the content of statistics_synthesis.v4. The synthesis grants no approval."
-    ))
     definitions, properties = synthesis["$defs"], synthesis["properties"]
     failed, review = "VIOLATIONS_AND_BLANKS_ABOVE_LIMIT", "BLANKS_WOULD_EXCEED_LIMIT"
     for codes in (
@@ -282,14 +263,7 @@ def build_error() -> dict[str, Any]:
 
 
 def build_contracts() -> dict[str, dict[str, Any]]:
-    return {
-        SPLIT_RESULT_SCHEMA: build_split_result(),
-        SPLIT_GROUPED_RESULT_SCHEMA: build_split_result(grouped=True),
-        BLANKS_POLICY_SCHEMA: build_policy(),
-        BLANKS_LEDGER_SCHEMA: build_ledger(),
-        BLANKS_SYNTHESIS_SCHEMA: build_synthesis(),
-        ERROR: build_error(),
-    }
+    return {ERROR: build_error()}
 
 
 def main() -> None:
