@@ -125,13 +125,16 @@ def _rows(sample: dict[str, Any], name: str) -> list[PairedUnit]:
 @pytest.mark.parametrize("sample", OUTCOME_SAMPLES, ids=[row["name"] for row in OUTCOME_SAMPLES])
 def test_the_function_gives_the_shared_outcome_sample(sample: dict[str, Any]) -> None:
     result, expected = _decide_outcomes(sample), sample["expected"]
-    close = pytest.approx(expected["lower"], rel=0, abs=DOCUMENT["tolerance"]["absolute"])
+    # A newer pytest refuses `approx(None)` in a comparison.
+    close = None if expected["lower"] is None else pytest.approx(
+        expected["lower"], rel=0, abs=DOCUMENT["tolerance"]["absolute"]
+    )
     first, second = result.decision, result.decision_with_failed_baseline_missing
     assert list(result.units) == _rows(sample, "units")
     assert (first.state, first.reason, first.method) == (
         expected["state"], expected["reason"], expected["method"]
     )
-    assert first.lower == (None if expected["lower"] is None else close)
+    assert first.lower == close
     assert first.upper == (None if expected["upper"] is None else pytest.approx(
         expected["upper"], rel=0, abs=DOCUMENT["tolerance"]["absolute"]
     ))
@@ -254,6 +257,21 @@ def test_small_errors_keep_the_bounds_within_the_tolerance(name: str, error: flo
     )
     assert [result.lower, result.upper] == pytest.approx(
         expected, rel=0, abs=DOCUMENT["tolerance"]["absolute"]
+    )
+
+
+@pytest.mark.parametrize("row", ((1, 5, 4, 4), (1, 40, 39, 39), (2, 10, 9, 9), (3, 40, 39, 39)))
+def test_few_groups_and_a_small_error_do_not_need_a_context(row: tuple[int, ...]) -> None:
+    """With the 28 digits of Python, a limit near 1 was 1, and the script divided by zero."""
+    reference = _reference()
+    found = [float(bound) for bound in reference.Rule([row], SMALLEST_ERROR).bounds([row])]
+    result = decide_paired_difference(
+        [PairedUnit(*row[1:])] * row[0],
+        independence_declared=True, threshold=0.0, error_per_direction=SMALLEST_ERROR,
+        exact_upper=exact_upper_limit,
+    )
+    assert [result.lower, result.upper] == pytest.approx(
+        found, rel=0, abs=DOCUMENT["tolerance"]["absolute"]
     )
 
 

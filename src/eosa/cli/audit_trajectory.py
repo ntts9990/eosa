@@ -6,10 +6,12 @@ Describe an exported trajectory through a configured offline verifier port.
 from __future__ import annotations
 
 import argparse
+from collections.abc import Mapping
 from pathlib import Path
 from typing import cast
 
 from eosa.cli.evidence import EvidenceError, ReportOutput, run_cli
+from eosa.cli.trajectory_notice import comparability_notice
 from eosa.instrument.evidence.goppi_trajectory import (
     MAX_REPORT_BYTES,
     OUTCOME_ACTIONS_SCHEMA_V3,
@@ -65,14 +67,17 @@ def configure(parser: argparse.ArgumentParser) -> None:
 
 def trajectory_cli_error(
     error: CaptureError | TrajectoryInputError | TrajectoryError | VerifierError,
+    reasons: Mapping[str, str] | None = None,
 ) -> EvidenceError:
-    """Map trajectory failures to the option or artifact the caller can correct."""
+    """Map trajectory failures to the option or artifact the caller can correct.
+
+    `reasons` has the profile's own names for some of the shared reasons.
+    """
+    reason = (reasons or {}).get(error.reason, error.reason)
     if error.reason == "GOPPI_VERIFIER_UNAVAILABLE":
-        return EvidenceError(
-            error.code, error.reason, "/goppi_executable", context="verifier_executable"
-        )
+        return EvidenceError(error.code, reason, "/goppi_executable", context="verifier_executable")
     location = "/verifier" if isinstance(error, VerifierError) else error.location or "/exchange"
-    return EvidenceError(error.code, error.reason, location)
+    return EvidenceError(error.code, reason, location)
 
 
 def produce(args: argparse.Namespace) -> dict[str, object]:
@@ -99,5 +104,6 @@ def main(argv: list[str]) -> int:
                 else (RESULT_SCHEMA, RESULT_SCHEMA_V4)
             ),
             max_bytes=MAX_REPORT_BYTES,
+            notice=comparability_notice,
         ),
     )

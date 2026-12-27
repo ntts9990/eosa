@@ -339,6 +339,19 @@ def decode_captured_object(
     return cast(dict[str, object], value)
 
 
+def write_private_snapshot(
+    root: Path, captured: Mapping[str, CapturedBytes], families: tuple[str, ...],
+) -> None:
+    """Materialize an owned capture at caller-declared paths under a fresh private root."""
+    os.chmod(root, 0o700)
+    for family in families:
+        (root / family).mkdir(mode=0o700)
+    for name, item in captured.items():
+        descriptor = os.open(root / name, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(item.data)
+
+
 def _tree_children(members: Mapping[str, int], maximum: int) -> dict[str, set[str]]:
     children: dict[str, set[str]] = {"": set()}
     for name in members:

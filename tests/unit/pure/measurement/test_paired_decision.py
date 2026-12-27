@@ -6,6 +6,7 @@ import itertools
 import math
 from collections.abc import Iterator, Sequence
 from functools import cache
+from typing import Any
 
 import pytest
 
@@ -51,7 +52,7 @@ def decide(
     units: Sequence[PairedUnit],
     threshold: float = -MARGIN,
     *,
-    declared: bool | None = True,
+    declared: Any = True,
     error: float = DECISION_ERROR,
 ) -> PairedDecision:
     return decide_paired_difference(
@@ -76,8 +77,9 @@ def test_the_error_of_each_direction_matches_the_stated_level() -> None:
     assert math.isclose(1 - 2 * DECISION_ERROR, DECISION_LEVEL)
 
 
-@pytest.mark.parametrize("declared", (None, False))
-def test_no_decision_without_declared_independence(declared: bool | None) -> None:
+@pytest.mark.parametrize("declared", (None, False, 1, "true"))
+def test_no_decision_without_declared_independence(declared: Any) -> None:
+    """Only the value true declares it. A number or a text that looks like true does not."""
     result = decide(fixed([1] * 100, [-1] * 100), declared=declared)
     assert (result.state, result.reason) == ("withheld", "independence_not_declared")
     assert result.lower is None and result.upper is None
