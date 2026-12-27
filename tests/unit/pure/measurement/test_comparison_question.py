@@ -1673,6 +1673,8 @@ def test_a_number_is_not_true_and_not_a_text(name: str) -> None:
 def test_a_plan_has_one_stage_or_the_two_stages() -> None:
     first, last = plan([1] * 30, "held_in"), plan([1] * 30, "held_out")
     double = PlannedStage((("a", None), ("a", None)))
+    double_named = PlannedStage((("a", None), ("a", None)), "held_in")
+    empty_named = PlannedStage((), "held_out")
     number = PlannedStage(((cast(str, 1), None),))
     group = PlannedStage((("a", cast(str, 1)),))
     two = lock(held_in=[1] * 30)
@@ -1681,13 +1683,25 @@ def test_a_plan_has_one_stage_or_the_two_stages() -> None:
     with pytest.raises(ComparisonRefusal) as reversed_single:
         check_lock(replace(lock(grouped=True), stages=(last, first)))
     assert reversed_single.value.code == "RECORD_FORM_INVALID"
-    for stages in ((), (first, first), (first,), (last,), (double,), (number,), (group,)):
+    for stages in (
+        (),
+        (first, first),
+        (first,),
+        (last,),
+        (double,),
+        (double_named,),
+        (empty_named,),
+        (number,),
+        (group,),
+    ):
         for usual in (lock(grouped=True), replace(two, grouped=True)):
             with pytest.raises(ComparisonRefusal) as refusal:
                 check_lock(replace(usual, stages=stages))
             # A plan of eosa has no stages, so there it is a wrong call of the lock.
+            # A goppi plan without `stages` defers Condition 4 on top-level cases to
+            # `STAGES_REQUIRED`, while named stages and Conditions 1-3 stay `RECORD_FORM_INVALID`.
             goppi = usual.screen_requires is not ABSENT
-            wrong_names = goppi and not {double, number, group} & set(stages)
+            wrong_names = goppi and not {double_named, empty_named, number, group} & set(stages)
             assert refusal.value.code == (
                 "STAGES_REQUIRED" if wrong_names else "RECORD_FORM_INVALID"
             )
@@ -2255,12 +2269,17 @@ def test_a_record_of_goppi_without_stages_has_the_types_of_its_cases_checked() -
         return refusal.value.code
 
     cases, row = (("a", None),), SlotRecord("a", "baseline", "pass", "a run")
-    for right_cases in (cases, (), (*cases, *cases), (("a", "a group"),)):
+    for right_cases in (cases, (), (*cases, *cases), (("a", "a group"),), ((ABSENT, None),)):
         assert code_of(right_cases, (row,)) == "STAGES_REQUIRED"
     for right in (
         ABSENT,
         (),
         *((replace(row, run=run),) for run in (ABSENT, None, "")),
+        (replace(row, case=ABSENT),),
+        (replace(row, arm=ABSENT),),
+        (replace(row, outcome=ABSENT),),
+        (replace(row, repeat=ABSENT),),
+        (SlotRecord(ABSENT, ABSENT, ABSENT, ABSENT, ABSENT),),
         (replace(row, repeat=-1),),
         (replace(row, repeat=cast(int, 0.5)),),
         (replace(row, arm=cast(Any, "control")),),
@@ -2268,10 +2287,80 @@ def test_a_record_of_goppi_without_stages_has_the_types_of_its_cases_checked() -
         assert code_of(cases, right) == "STAGES_REQUIRED"
     for wrong_cases in (((1, None),), (("a", 1),), ((None, None),)):
         assert code_of(wrong_cases, (row,)) == "RECORD_FORM_INVALID"
-    changes: list[Any] = [{"run": 1}, {"outcome": None}, {"case": 1}, {"arm": None}, {"arm": 1}]
-    changes += [{"repeat": None}, {"repeat": True}, {"repeat": 2**60}]
+    changes: list[Any] = [
+        {"run": 1},
+        {"outcome": None},
+        {"outcome": 1},
+        {"case": None},
+        {"case": 1},
+        {"arm": None},
+        {"arm": 1},
+        {"repeat": None},
+        {"repeat": True},
+        {"repeat": "0"},
+        {"repeat": LARGEST + 1},
+        {"repeat": -(LARGEST + 1)},
+        {"repeat": 2**60},
+    ]
     for wrong in (None, "", *((replace(row, **change),) for change in changes)):
         assert code_of(cases, wrong) == "RECORD_FORM_INVALID"
+    # Non-goppi single-stage records and staged goppi records still refuse omitted case/slot fields.
+    for source in ("eosa", "external"):
+        with pytest.raises(ComparisonRefusal) as bad_case:
+            answer_question(
+                replace(lock(), stages=(PlannedStage(((ABSENT, None),)),)),
+                [StageRecord((row,), "evaluated")],
+                mixed_order_kept=True,
+                source=source,
+            )
+        assert bad_case.value.code == "RECORD_FORM_INVALID"
+        for omitted in (
+            replace(row, case=ABSENT),
+            replace(row, arm=ABSENT),
+            replace(row, outcome=ABSENT),
+            replace(row, repeat=ABSENT),
+            replace(row, run=ABSENT),
+        ):
+            with pytest.raises(ComparisonRefusal) as bad_slot:
+                answer_question(
+                    replace(lock(), stages=(PlannedStage(cases),)),
+                    [StageRecord((omitted,), "evaluated")],
+                    mixed_order_kept=True,
+                    source=source,
+                )
+            assert bad_slot.value.code == "RECORD_FORM_INVALID"
+
+
+def test_a_plan_of_goppi_without_stages_has_the_types_of_its_cases_checked() -> None:
+    """At the lock, a goppi plan without `stages` defers Condition 4 on top-level cases."""
+    plan_values = replace(lock("improvement", held_in=[1] * 30), screen_requires=ABSENT)
+
+    def code_of(cases: Any, *, name: Stage | None = None, goppi: bool = True) -> str:
+        with pytest.raises(ComparisonRefusal) as refusal:
+            base = plan_values if goppi else lock("improvement")
+            locked = replace(base, grouped=False, stages=(PlannedStage(cases, name),))
+            locked.check_lock(
+                cast(RequiredClaims, {name: ()} if name is not None else {}) if goppi else None
+            )
+        return refusal.value.code
+
+    # Goppi plan without `stages`: Condition 4 issues on top-level cases yield STAGES_REQUIRED.
+    for right_cases in (
+        (("a", None),),
+        (),
+        (("a", None), ("a", None)),
+        (("a", "g1"),),
+        ((ABSENT, None),),
+    ):
+        assert code_of(right_cases) == "STAGES_REQUIRED"
+    # Conditions 1-3 remain RECORD_FORM_INVALID even without `stages`.
+    for wrong_cases in (((None, None),), ((123, None),), (("a", 1),)):
+        assert code_of(wrong_cases) == "RECORD_FORM_INVALID"
+    # Named stages (even with a missing sibling stage) and single-stage non-goppi plans still
+    # enforce Condition 4 on cases and groups.
+    for bad_cases in ((), (("a", None), ("a", None)), (("a", "g1"),), ((ABSENT, None),)):
+        assert code_of(bad_cases, name="held_out", goppi=True) == "RECORD_FORM_INVALID"
+        assert code_of(bad_cases, name=None, goppi=False) == "RECORD_FORM_INVALID"
 
 
 LARGEST = 9007199254740991

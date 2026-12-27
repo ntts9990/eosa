@@ -105,14 +105,14 @@ class SlotRecord:
     """One recorded outcome of one arm of one case.
 
     `run` is null if it is not known. This is possible only for a test that goppi did not run.
-    It has the value `ABSENT` if the record does not have the field.
+    Any field that the record omits has the value `ABSENT` (never null).
     """
 
-    case: str
-    arm: Arm
-    outcome: str
+    case: str | Absent
+    arm: Arm | Absent
+    outcome: str | Absent
     run: str | None | Absent
-    repeat: int = 0
+    repeat: int | Absent = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -274,7 +274,7 @@ class _Evidence:
             {reading: self.counts(reading) for reading in _READING_NAMES},
             self.without_answer("baseline"),
             self.without_answer("candidate"),
-            sum(slot.repeat > 0 for slot in _slots(self.record)),
+            sum(known(slot.repeat) > 0 for slot in _slots(self.record)),
         )
 
 
@@ -300,6 +300,7 @@ def _check_form(
     )
     require_form(is_flag(order, null=True), "`mixed_order_kept` is not true, false or null")
     require_form(len(recorded) == len(locked.stages), "a stage has no plan or no record")
+    locked.check_case_form(goppi=source == "goppi")
     locked.check_rate_form()
     for plan, record in zip(locked.stages, recorded, strict=True):
         # Another stage has its own code in the table, so nobody looks at its record.
@@ -330,23 +331,28 @@ def _check_stage_form(name: Stage | None, record: StageRecord, *, goppi: bool) -
         )
     for slot in _slots(record):
         require_form(
-            all(type(value) is str for value in (slot.case, slot.arm, slot.outcome))
-            and is_number(slot.repeat),
-            "a slot has no case, arm, outcome or repeat, or it has another type",
+            all(is_text_or_absent(value) for value in (slot.case, slot.arm, slot.outcome))
+            and (slot.repeat is ABSENT or is_number(slot.repeat)),
+            "a slot has a case, arm, outcome or repeat of another type",
         )
         require_form(
             only_types
             or (
-                slot.arm in ("baseline", "candidate")
+                slot.case is not ABSENT
+                and slot.outcome is not ABSENT
+                and slot.arm in ("baseline", "candidate")
+                and slot.repeat is not ABSENT
                 and slot.repeat >= 0
                 and float(slot.repeat).is_integer()
             ),
-            "the arm is not one of the two versions, or the repeat is below 0 or has a fraction",
+            "a slot has no case, arm, outcome or repeat, or its arm or repeat is not permitted",
         )
         require_form(
             slot.run is None or is_text_or_absent(slot.run), "the `run` of a slot is not text"
         )
-        without_run = slot.run is None and (not goppi or is_blank(slot.outcome))
+        without_run = slot.run is None and (
+            not goppi or (slot.outcome is not ABSENT and is_blank(slot.outcome))
+        )
         require_form(
             only_types or without_run or slot.run not in (None, ABSENT, ""),
             "a slot has no name of its run",
@@ -376,12 +382,15 @@ def _check_stages(
 def _check_slots(stages: Sequence[tuple[PlannedStage, StageRecord]]) -> None:
     """Refuse slots that do not agree with the plan, in the order of the contract."""
     for plan, record in stages:
-        planned = {case for case, _ in plan.cases}
+        planned = {known(case) for case, _ in plan.cases}
         for slot in _slots(record):
-            if slot.case not in planned:
-                refuse("CASE_NOT_PLANNED", f"the plan does not have the case `{slot.case}`")
+            case = known(slot.case)
+            if case not in planned:
+                refuse("CASE_NOT_PLANNED", f"the plan does not have the case `{case}`")
     for _, record in stages:
-        keys = Counter((slot.case, slot.arm, slot.repeat) for slot in _slots(record))
+        keys = Counter(
+            (known(slot.case), known(slot.arm), known(slot.repeat)) for slot in _slots(record)
+        )
         for (case, arm, repeat), count in keys.items():
             if count > 1:
                 refuse(
@@ -391,9 +400,9 @@ def _check_slots(stages: Sequence[tuple[PlannedStage, StageRecord]]) -> None:
     for _, record in stages:
         old, new = (
             {
-                (slot.case, slot.run)
+                (known(slot.case), slot.run)
                 for slot in _slots(record)
-                if slot.run is not None and slot.arm == arm
+                if isinstance(slot.run, str) and slot.arm == arm
             }
             for arm in ("baseline", "candidate")
         )
@@ -403,10 +412,14 @@ def _check_slots(stages: Sequence[tuple[PlannedStage, StageRecord]]) -> None:
 
 def _evidence(locked: LockedValues, plan: PlannedStage, record: StageRecord) -> _Evidence:
     """Give each planned case its two outcomes of repeat 0. A slot with no record is a blank."""
-    known = {(slot.case, slot.arm): slot.outcome for slot in _slots(record) if slot.repeat == 0}
+    found = {
+        (known(slot.case), known(slot.arm)): known(slot.outcome)
+        for slot in _slots(record)
+        if known(slot.repeat) == 0
+    }
     units = tuple(
         tuple(
-            (known.get((case, "baseline"), NO_RECORD), known.get((case, "candidate"), NO_RECORD))
+            (found.get((case, "baseline"), NO_RECORD), found.get((case, "candidate"), NO_RECORD))
             for case in unit
         )
         for unit in plan.units

@@ -232,7 +232,7 @@ class PlannedStage:
     Each case has its name and the name of its group, or null for a single case.
     """
 
-    cases: tuple[tuple[str, str | None], ...]
+    cases: tuple[tuple[str | Absent, str | None], ...]
     name: Stage | None = None
 
     @property
@@ -240,7 +240,8 @@ class PlannedStage:
         """The cases of each independent unit, in the order of the plan."""
         found: dict[str, list[str]] = {}
         for case, group in self.cases:
-            found.setdefault(case if group is None else group, []).append(case)
+            name = known(case)
+            found.setdefault(name if group is None else group, []).append(name)
         return tuple(tuple(cases) for cases in found.values())
 
     @property
@@ -294,7 +295,27 @@ class LockedValues:
         for stage in self.stages:
             # Another stage has its own code in the table, so nobody looks at its cases.
             if stage.name is None or stage.name in STAGES:
-                self._check_cases(stage)
+                self._check_case_types(stage)
+
+    def check_case_form(self, *, goppi: bool) -> None:
+        """Condition 4 for planned cases: absent name, empty stage, duplicate case, or group."""
+        for stage in self.stages:
+            if stage.name is not None and stage.name not in STAGES:
+                continue
+            if stage.name is None and goppi:
+                # A goppi plan or record without `stages` has its own code (`STAGES_REQUIRED`),
+                # so Condition 4 does not look at its top-level cases.
+                continue
+            cases = tuple(case for case, _ in stage.cases)
+            groups = tuple(group for _, group in stage.cases if group is not None)
+            require_form(
+                bool(cases) and _are_names(cases),
+                "a stage has no planned case, or its cases do not have different names",
+            )
+            require_form(
+                self.grouped is True or not groups,
+                "a case has a group and the plan has no groups",
+            )
 
     def check_rate_form(self) -> None:
         """Refuse a rate without its claim. At the lock, this needs the claims of the plan."""
@@ -329,23 +350,14 @@ class LockedValues:
             "`screen_requires` is not a list of different names",
         )
 
-    def _check_cases(self, stage: PlannedStage) -> None:
+    def _check_case_types(self, stage: PlannedStage) -> None:
+        """Conditions 1 to 3 for planned cases: types and null."""
         cases = tuple(case for case, _ in stage.cases)
         groups = tuple(group for _, group in stage.cases if group is not None)
         require_form(
-            all(type(name) is str for name in (*cases, *groups)),
+            all(is_text_or_absent(name) for name in cases)
+            and all(type(name) is str for name in groups),
             "the name of a case or of a group is not text",
-        )
-        if stage.name is None and self.screen_requires is not ABSENT:
-            # Only goppi has `screen_requires`. Its record without stages has its own code in
-            # the table, so only the types of these cases count.
-            return
-        require_form(
-            bool(cases) and _are_names(cases),
-            "a stage has no planned case, or its cases do not have different names",
-        )
-        require_form(
-            self.grouped is True or not groups, "a case has a group and the plan has no groups"
         )
 
     @property
@@ -442,7 +454,7 @@ class LockedValues:
             refuse("GROUP_REQUIRED", "the plan has groups, so write the group of each case")
         seen: set[str] = set()
         for stage in self.stages:
-            cases = {case for case, _ in stage.cases}
+            cases = {known(case) for case, _ in stage.cases}
             if both := sorted(seen & cases):
                 refuse("CASE_IN_TWO_STAGES", f"the two stages have the case `{both[0]}`")
             seen |= cases
@@ -480,6 +492,7 @@ class LockedValues:
     def _lock(
         self, required_claims: RequiredClaims, *, check_rate: bool = True
     ) -> tuple[LockNotice, ...]:
+        self.check_case_form(goppi=self.screen_requires is not ABSENT)
         if check_rate:
             self.check_rate_form()
         self.check_values()
