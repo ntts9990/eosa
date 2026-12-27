@@ -154,6 +154,12 @@ def is_text_or_absent(value: object) -> bool:
     return value is ABSENT or type(value) is str
 
 
+def has_exact_stages(stages: Sequence[PlannedStage]) -> bool:
+    """Tell if the stages are `held_in` and `held_out`, in any order and without repeats."""
+    names = tuple(stage.name for stage in stages)
+    return len(names) == len(STAGES) and set(names) == set(STAGES)
+
+
 def is_flag(value: object, *, null: bool = False) -> bool:
     """Tell if a value is true or false. Only some fields can be null."""
     return type(value) is bool or (null and value is None)
@@ -421,8 +427,11 @@ class LockedValues:
         Eosa reads the record and not the plan. So only the lock sees the required claims.
         """
         _check_claims("SCREEN_CLAIM_NOT_ALLOWED", self.question, "held_in", self.claims)
-        for stage, claims in required_claims.items():
-            _check_claims("REQUIRED_CLAIM_NOT_ALLOWED", self.question, stage, claims)
+        for stage in STAGES:
+            if stage in required_claims:
+                _check_claims(
+                    "REQUIRED_CLAIM_NOT_ALLOWED", self.question, stage, required_claims[stage]
+                )
         rate = self.maximum_case_drop_rate
         if DATA_COMPLETENESS in self.claims and (rate is ABSENT or Decimal(rate) >= 1):
             refuse("CASE_DROP_RATE_INVALID", "write `maximum_case_drop_rate` from 0 to below 1")
@@ -466,13 +475,15 @@ class LockedValues:
             self,
             stages=tuple(stage for stage in self.stages if str(stage.name) != _NOT_READ),
             screen_requires=tuple(calculated),
-        )._lock(required_claims)
+        )._lock(required_claims, check_rate="held_in" in names)
 
-    def _lock(self, required_claims: RequiredClaims) -> tuple[LockNotice, ...]:
-        self.check_rate_form()
+    def _lock(
+        self, required_claims: RequiredClaims, *, check_rate: bool = True
+    ) -> tuple[LockNotice, ...]:
+        if check_rate:
+            self.check_rate_form()
         self.check_values()
-        names = tuple(stage.name for stage in self.stages)
-        if self.screen_requires is not ABSENT and names != STAGES:
+        if self.screen_requires is not ABSENT and not has_exact_stages(self.stages):
             refuse("STAGES_REQUIRED", "a plan of goppi has exactly `held_in` and `held_out`")
         self.check_claims(required_claims)
         self.check_cases()
@@ -485,7 +496,10 @@ class LockedValues:
 
     @property
     def main_stage(self) -> PlannedStage:
-        return self.stages[0 if self.question == "improvement" else -1]
+        if len(self.stages) == 1:
+            return self.stages[0]
+        target: Stage = "held_in" if self.question == "improvement" else "held_out"
+        return next(stage for stage in self.stages if stage.name == target)
 
     @property
     def d(self) -> str:

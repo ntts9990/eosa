@@ -25,6 +25,7 @@ from eosa.instrument.evidence.comparison_lock import (
     PlannedStage,
     Rule,
     Stage,
+    has_exact_stages,
     is_flag,
     is_number,
     is_text_or_absent,
@@ -329,12 +330,18 @@ def _check_stage_form(name: Stage | None, record: StageRecord, *, goppi: bool) -
         )
     for slot in _slots(record):
         require_form(
-            all(type(value) is str for value in (slot.case, slot.outcome))
-            and slot.arm in ("baseline", "candidate")
-            and is_number(slot.repeat)
-            and slot.repeat >= 0
-            and float(slot.repeat).is_integer(),
+            all(type(value) is str for value in (slot.case, slot.arm, slot.outcome))
+            and is_number(slot.repeat),
             "a slot has no case, arm, outcome or repeat, or it has another type",
+        )
+        require_form(
+            only_types
+            or (
+                slot.arm in ("baseline", "candidate")
+                and slot.repeat >= 0
+                and float(slot.repeat).is_integer()
+            ),
+            "the arm is not one of the two versions, or the repeat is below 0 or has a fraction",
         )
         require_form(
             slot.run is None or is_text_or_absent(slot.run), "the `run` of a slot is not text"
@@ -348,22 +355,26 @@ def _check_stage_form(name: Stage | None, record: StageRecord, *, goppi: bool) -
 
 def _check_stages(
     locked: LockedValues, recorded: Sequence[StageRecord], source: Source | Absent
-) -> None:
-    """Use the lines of the table for the stages. The claims of the screen are between them."""
+) -> list[tuple[PlannedStage, StageRecord]]:
+    """Use the lines of the table for the stages, and put two stages in contract order."""
     names = tuple(stage.name for stage in locked.stages)
-    if source == "goppi" and names != STAGES:
+    if source == "goppi" and not has_exact_stages(locked.stages):
         refuse("STAGES_REQUIRED", "a record of goppi has exactly `held_in` and `held_out`")
     if source != "goppi" and names != (None,):
         refuse("STAGES_NOT_ALLOWED", "only a test of goppi has stages")
     locked.check_claims()
-    for record in recorded:
+    pairs = list(zip(locked.stages, recorded, strict=True))
+    if source == "goppi":
+        by_name = {plan.name: (plan, record) for plan, record in pairs}
+        pairs = [by_name[name] for name in STAGES]
+    for _, record in pairs:
         if record.status != "evaluated" and record.slots is not ABSENT:
             refuse("OUTCOMES_WITHOUT_EVALUATION", f"a stage is `{record.status}`")
+    return pairs
 
 
-def _check_slots(locked: LockedValues, recorded: Sequence[StageRecord]) -> None:
+def _check_slots(stages: Sequence[tuple[PlannedStage, StageRecord]]) -> None:
     """Refuse slots that do not agree with the plan, in the order of the contract."""
-    stages = list(zip(locked.stages, recorded, strict=True))
     for plan, record in stages:
         planned = {case for case, _ in plan.cases}
         for slot in _slots(record):
@@ -420,7 +431,7 @@ class _Test:
 
     @property
     def main(self) -> _Evidence:
-        return self.stages[self.locked.stages.index(self.locked.main_stage)]
+        return self.stages[0 if self.locked.question == "improvement" else -1]
 
     def first(self, condition: Callable[[_Evidence], bool]) -> _Evidence | None:
         """Look at `held_in` first and then at `held_out`."""
@@ -491,7 +502,8 @@ class _Test:
     def clear(self, reading: Reading) -> bool:
         """Tell if one reading alone gives `not_worse`. Only the notices ask it."""
         return (
-            self.main.record.status == "evaluated"
+            (len(self.stages) == 1 or self.stages[0].record.other_claims_passed is True)
+            and self.main.record.status == "evaluated"
             and self.first(lambda stage: stage.declines(reading)) is None
             and self.main.exceeds(reading, self.locked.minus_m)
         )
@@ -542,7 +554,10 @@ def _improvement_line(test: _Test) -> _Line:
     if test.met("blanks_against"):
         if test.order_kept:
             return "better", "improvement_met", main
-        return "not_available", "stopped_baseline_without_mixed_order", main
+        stop_stage = (
+            main if not test.main.exceeds("strict", test.locked.d) else test.stages[-1].plan.name
+        )
+        return "not_available", "stopped_baseline_without_mixed_order", stop_stage
     if hidden := _hidden_decline(test, "unchanged"):
         return hidden
     if not test.main.exceeds("blanks_against", test.locked.d):
@@ -617,14 +632,11 @@ def answer_question(
     """
     _check_form(locked, recorded, source, mixed_order_kept)
     locked.check_values()
-    _check_stages(locked, recorded, source)
+    ordered = _check_stages(locked, recorded, source)
     locked.check_cases()
-    _check_slots(locked, recorded)
+    _check_slots(ordered)
     locked.check_decline()
-    stages = tuple(
-        _evidence(locked, plan, record)
-        for plan, record in zip(locked.stages, recorded, strict=True)
-    )
+    stages = tuple(_evidence(locked, plan, record) for plan, record in ordered)
     test = _Test(locked, stages, mixed_order_kept is True)
     screen = test.checked_screen()
     result, reason, stage = _line(test)
@@ -667,6 +679,39 @@ HARM_TABLE: Final[dict[tuple[Result, Reason], HarmFinding]] = {
 def harm_finding(answer: Answer) -> HarmFinding:
     """Give the finding for an answer whose locked values have a harm margin."""
     return HARM_TABLE[answer.result, answer.reason]
+
+
+@dataclass(frozen=True, slots=True)
+class JoinedHarmFinding:
+    """The joined finding of a multiverse for the comparison of two versions."""
+
+    finding: Literal["harm_established", "harm_with_blanks", "undetermined", "no_harm_found"]
+    codes: tuple[str, ...]
+    conclusion: Literal["reject", "needs_human_review"]
+
+
+def join_harm_findings(choices: Sequence[HarmFinding]) -> JoinedHarmFinding:
+    """Join the findings of a multiverse by conclusion, in the order of the contract."""
+    if not choices:
+        raise ValueError("a multiverse has at least one choice")
+    findings = {choice.finding for choice in choices}
+    conclusions = {choice.conclusion for choice in choices}
+    every = tuple(dict.fromkeys(choice.code for choice in choices if choice.code is not None))
+    if conclusions == {"reject"}:
+        if len(findings) == 1:
+            return JoinedHarmFinding(choices[0].finding, every, "reject")
+        if findings <= {"harm_established", "harm_with_blanks"}:
+            return JoinedHarmFinding("harm_with_blanks", every, "reject")
+        return JoinedHarmFinding("undetermined", every, "reject")
+    if len(findings) == 1 and len(conclusions) == 1:
+        return JoinedHarmFinding(choices[0].finding, every, "needs_human_review")
+    rejected = {
+        choice.code
+        for choice in choices
+        if choice.conclusion == "reject" and choice.code is not None
+    }
+    codes = (*[code for code in every if code not in rejected], "MULTIVERSE_UNSTABLE")
+    return JoinedHarmFinding("undetermined", codes, "needs_human_review")
 
 
 type ConclusionReason = Literal["check_failed", "result_not_accepted", "required_condition_not_met"]

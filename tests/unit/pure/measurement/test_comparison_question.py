@@ -8,6 +8,7 @@ import re
 from collections.abc import Sequence
 from dataclasses import asdict, replace
 from decimal import Decimal
+from itertools import product
 from pathlib import Path
 from typing import Any, cast, get_args
 
@@ -34,6 +35,7 @@ from eosa.instrument.evidence.comparison_question import (
     HARM_TABLE,
     Answer,
     ArmSlots,
+    HarmFinding,
     SlotRecord,
     Source,
     StageCounts,
@@ -41,6 +43,7 @@ from eosa.instrument.evidence.comparison_question import (
     answer_question,
     conclusion,
     harm_finding,
+    join_harm_findings,
 )
 from eosa.instrument.evidence.document_versions import VersionRefusal, check_version
 from eosa.instrument.evidence.outcome_classes import OUTCOME_TABLE, slot_class
@@ -288,7 +291,15 @@ def with_problem(
     if problem is None:
         return planned, recorded
     first, *others = slots_of(recorded)
-    if problem == "case_that_is_not_planned":
+    slot_change: dict[str, dict[str, Any]] = {
+        "slot_without_a_run": {"run": ABSENT},
+        "repeat_below_0": {"repeat": -1},
+        "repeat_with_a_fraction": {"repeat": cast(int, 0.5)},
+        "unknown_arm": {"arm": cast(Any, "control")},
+    }
+    if problem in slot_change:
+        first = replace(first, **slot_change[problem])
+    elif problem == "case_that_is_not_planned":
         others += [replace(first, case="other")]
     elif problem == "two_records_for_one_slot":
         others += [replace(first, outcome="fail")]
@@ -301,8 +312,6 @@ def with_problem(
         planned = replace(planned, cases=((alone, None), *named))
     elif problem == "case_name_two_times_in_one_stage":
         planned = replace(planned, cases=(*planned.cases, planned.cases[0]))
-    elif problem == "slot_without_a_run":
-        first = replace(first, run=ABSENT)
     else:
         raise AssertionError(problem)
     return planned, replace(recorded, slots=(first, *others))
@@ -336,7 +345,7 @@ def answer_sample(given: dict[str, Any]) -> Answer:
             read[1] = replace(last, cases=(*last.cases, first.cases[0])), recorded
     else:
         read = [sample_stage(given, None, only_types=without_stages(given))]
-        if not without_stages(given):
+        if problem is not None:
             read = [with_problem(*read[0], problem)]
     return answer_question(
         locked_values(given, [planned for planned, _ in read]),
@@ -391,6 +400,7 @@ def test_each_shared_sample_gives_its_expected_answer(sample: dict[str, Any]) ->
 KINDS = {
     "samples": {"name", "text", "input", "expected"},
     "harm_samples": {"name", "text", "input", "expected"},
+    "multiverse": {"name", "input", "expected"},
     "planning": {"name", "units", "margin", "improvement_threshold", "notices"},
     "refused": {"name", "input", "code", "eosa_check"},
     "required_claims": {"name", "input", "code"},
@@ -462,17 +472,37 @@ def test_the_claims_that_a_plan_requires_give_their_code(row: dict[str, Any]) ->
 def test_the_stages_of_a_plan_give_their_code(row: dict[str, Any]) -> None:
     """The samples have only the question and the claims. The other values are the usual ones."""
     given = row["input"]
-    stages: dict[Any, Any] = given["stages"]
     usual = replace(lock(given["question"], held_in=[1] * 30), screen_requires=ABSENT)
     named = {stage.name: stage for stage in usual.stages}
-    unknown = tuple(set(given) - {"question", "stages"})
+    unknown = set(given) - {"question", "stages", "maximum_case_drop_rate"}
+    rate = given.get("maximum_case_drop_rate", ABSENT)
 
-    def code() -> str | None:
-        lists = {name: held["required_claims"] for name, held in stages.items() if held}
-        for claims in lists.values():
-            require_type(claims, str)
+    def code() -> None:
+        raw_stages = given.get("stages", {})
+        if type(raw_stages) is not dict:
+            refuse("RECORD_FORM_INVALID", "`stages` is not an object")
+        stages = cast(dict[Any, Any], raw_stages)
+        lists: dict[Stage, Any] = {}
+        stage_unknown = set(unknown)
+        for name in STAGES:
+            if name not in stages:
+                continue
+            held = stages[name]
+            if type(held) is not dict:
+                refuse("RECORD_FORM_INVALID", "a stage is not an object")
+            held_map = cast(dict[str, Any], held)
+            stage_unknown |= set(held_map) - {"required_claims"}
+            if "required_claims" in held_map:
+                require_type(held_map["required_claims"], str)
+                lists[name] = held_map["required_claims"]
         plans = tuple(named.get(name, PlannedStage((), name)) for name in stages)
-        replace(usual, stages=plans, unknown_fields=unknown).check_lock(lists)
+        locked = replace(
+            usual,
+            stages=plans,
+            maximum_case_drop_rate=rate,
+            unknown_fields=tuple(sorted(stage_unknown)),
+        )
+        locked.check_lock(cast(RequiredClaims, lists))
 
     if row["code"] is None:
         code()
@@ -483,20 +513,87 @@ def test_the_stages_of_a_plan_give_their_code(row: dict[str, Any]) -> None:
 
 
 def read_policy(document: dict[str, Any]) -> None:
-    """Read a policy of eosa as its reader must do it. Without a margin there is no comparison."""
+    """Read a policy of eosa as its reader must do it. Without a margin there is no comparison.
+
+    The contracts of the three last blocks check their content later, with their own codes.
+    """
+    blocks = {"violation_rate", "multiverse", "test_family"}
+    if set(document) - {"schema", "one_means", "compare_versions"} - blocks:
+        refuse("RECORD_FORM_INVALID", "an unknown field")
+    if not {"compare_versions", "violation_rate"} <= set(document):
+        refuse("RECORD_FORM_INVALID", "each of the two blocks is there, or it is null")
+    if type(document.get("schema")) is not str:
+        refuse("RECORD_FORM_INVALID", "`schema` is not text")
     compare = document["compare_versions"]
-    unknown = set(document) - {"schema", "one_means", "compare_versions", "violation_rate"}
-    if unknown or (compare is not None and "harm_margin" not in compare):
-        refuse("RECORD_FORM_INVALID", "an unknown field, or no `harm_margin`")
+    if compare is not None and (type(compare) is not dict or "harm_margin" not in compare):
+        refuse("RECORD_FORM_INVALID", "not an object, or no `harm_margin`")
     means = document.get("one_means", ABSENT)
     if compare is None:
         check_outcome_meaning(means, ABSENT, ())
         return
     known = {"harm_margin", "missing_outcomes", "question", "minimum_pairs"}
-    given = {name: value for name, value in compare.items() if name in known}
+    compare_map = cast(dict[str, Any], compare)
+    given = {name: value for name, value in compare_map.items() if name in known}
     usual = lock("harm", one_means=means, one_means_of_the_input=means, missing_outcomes=ABSENT)
-    unknown = tuple(set(compare) - known)
+    unknown = tuple(set(compare_map) - known)
     replace(usual, **given, unknown_fields=unknown).check_values()
+
+
+@pytest.mark.parametrize("row", DOCUMENT["multiverse"], ids=name_of)
+def test_each_multiverse_sample_gives_its_joined_finding(row: dict[str, Any]) -> None:
+    choices = [
+        HarmFinding(choice["finding"], choice["code"], choice["conclusion"])
+        for choice in row["input"]
+    ]
+    found = join_harm_findings(choices)
+    assert {
+        "finding": found.finding,
+        "codes": list(found.codes),
+        "conclusion": found.conclusion,
+    } == row["expected"]
+
+
+def test_all_392_multiverse_combinations_match_the_contract_table() -> None:
+    entries = list(HARM_TABLE.values())
+    checked = 0
+    for count in (2, 3):
+        for combo in product(entries, repeat=count):
+            checked += 1
+            found = join_harm_findings(combo)
+            findings = {choice.finding for choice in combo}
+            conclusions = {choice.conclusion for choice in combo}
+            all_codes = tuple(dict.fromkeys(c.code for c in combo if c.code is not None))
+            if conclusions == {"reject"}:
+                assert found.conclusion == "reject"
+                assert found.codes == all_codes
+                if len(findings) == 1:
+                    assert found.finding == combo[0].finding
+                elif findings <= {"harm_established", "harm_with_blanks"}:
+                    assert found.finding == "harm_with_blanks"
+                else:
+                    assert found.finding == "undetermined"
+            elif len(findings) == 1 and len(conclusions) == 1:
+                assert (found.finding, found.codes, found.conclusion) == (
+                    combo[0].finding,
+                    all_codes,
+                    "needs_human_review",
+                )
+            else:
+                rejected = {
+                    c.code for c in combo if c.conclusion == "reject" and c.code is not None
+                }
+                expected_codes = (
+                    *[code for code in all_codes if code not in rejected],
+                    "MULTIVERSE_UNSTABLE",
+                )
+                assert (found.finding, found.codes, found.conclusion) == (
+                    "undetermined",
+                    expected_codes,
+                    "needs_human_review",
+                )
+    assert checked == len(entries) ** 2 + len(entries) ** 3
+    with pytest.raises(ValueError, match="at least one choice"):
+        join_harm_findings(())
 
 
 @pytest.mark.parametrize("row", DOCUMENT["policies"], ids=name_of)
@@ -570,15 +667,37 @@ def test_the_policies_of_the_gate_need_its_statement_except_to_show_a_result() -
     ):
         for action in get_args(document_versions.Action.__value__):
             source = document_versions.INPUT_OF_POLICY.get(policy)
+            needs_lock = policy == "goppi.measurement_policy.v2" and action in ("start", "continue")
             check_version(
-                policy, action=action, stated_for_the_gate=True, input_of_the_ledger=source
+                policy,
+                action=action,
+                stated_for_the_gate=True,
+                lock_stated_for_the_gate=needs_lock,
+                input_of_the_ledger=source,
             )
             if action == "show":
                 check_version(policy, action=action)
                 continue
             with pytest.raises(VersionRefusal, match=advice) as refusal:
-                check_version(policy, action=action)
+                check_version(
+                    policy,
+                    action=action,
+                    lock_stated_for_the_gate=True,
+                    input_of_the_ledger=source,
+                )
             assert refusal.value.code == "VERSION_ONLY_FOR_THE_GATE"
+            if needs_lock:
+                for lock_flag in (False,):
+                    with pytest.raises(
+                        VersionRefusal, match="Finish it with the version that started it"
+                    ) as lock_refusal:
+                        check_version(
+                            policy,
+                            action=action,
+                            stated_for_the_gate=True,
+                            lock_stated_for_the_gate=lock_flag,
+                        )
+                    assert lock_refusal.value.code == "VERSION_ONLY_FOR_THE_GATE"
 
 
 @pytest.mark.parametrize(
@@ -1320,7 +1439,7 @@ STOPS_UP = singles(("agent_timeout", "pass", 12), ("pass", "pass", 18))
         (UP, SAME, {}, "held_out", "last_stage_not_positive"),
         # With the mixed order kept, the stops of the old version count as recorded.
         (UP, MANY_STOPS, {}, "held_in", "improvement_met"),
-        (UP, MANY_STOPS, {"order": False}, "held_in", "stopped_baseline_without_mixed_order"),
+        (UP, MANY_STOPS, {"order": False}, "held_out", "stopped_baseline_without_mixed_order"),
         # The first condition that is not met gives the reason.
         (UP, SAME, {"screen": False, "minimum_pairs": 31}, "held_in", "minimum_pairs_not_met"),
         (UP, SAME, {"screen": False}, "held_in", "held_in_screen_not_passed"),
@@ -1330,7 +1449,7 @@ STOPS_UP = singles(("agent_timeout", "pass", 12), ("pass", "pass", 18))
         (UP, [*ONE_UP, *ONE_BLANK[-1:], *UP], {"minimum_pairs": 30}, "held_in", "improvement_met"),
         (UP, ONE_BLANK, {"missing_outcomes": REFUSE}, "held_out", "missing_outcome_refused"),
         (STOPS_UP, ONE_UP, {"order": False}, "held_in", "stopped_baseline_without_mixed_order"),
-        (UP, STOP_UP, {"order": False}, "held_in", "stopped_baseline_without_mixed_order"),
+        (UP, STOP_UP, {"order": False}, "held_out", "stopped_baseline_without_mixed_order"),
     ],
 )
 def test_better_needs_its_stage_conditions(
@@ -1551,13 +1670,18 @@ def test_a_number_is_not_true_and_not_a_text(name: str) -> None:
         assert refusal.value.code == "RECORD_FORM_INVALID"
 
 
-def test_a_plan_has_one_stage_or_the_two_stages_in_their_order() -> None:
+def test_a_plan_has_one_stage_or_the_two_stages() -> None:
     first, last = plan([1] * 30, "held_in"), plan([1] * 30, "held_out")
     double = PlannedStage((("a", None), ("a", None)))
     number = PlannedStage(((cast(str, 1), None),))
     group = PlannedStage((("a", cast(str, 1)),))
     two = lock(held_in=[1] * 30)
-    for stages in ((), (last, first), (first, first), (first,), (double,), (number,), (group,)):
+    # Reversed stage order is accepted for a two-stage plan and refused for a single-stage plan.
+    assert check_lock(replace(two, stages=(last, first))) == ()
+    with pytest.raises(ComparisonRefusal) as reversed_single:
+        check_lock(replace(lock(grouped=True), stages=(last, first)))
+    assert reversed_single.value.code == "RECORD_FORM_INVALID"
+    for stages in ((), (first, first), (first,), (last,), (double,), (number,), (group,)):
         for usual in (lock(grouped=True), replace(two, grouped=True)):
             with pytest.raises(ComparisonRefusal) as refusal:
                 check_lock(replace(usual, stages=stages))
@@ -2133,11 +2257,18 @@ def test_a_record_of_goppi_without_stages_has_the_types_of_its_cases_checked() -
     cases, row = (("a", None),), SlotRecord("a", "baseline", "pass", "a run")
     for right_cases in (cases, (), (*cases, *cases), (("a", "a group"),)):
         assert code_of(right_cases, (row,)) == "STAGES_REQUIRED"
-    for right in (ABSENT, (), *((replace(row, run=run),) for run in (ABSENT, None, ""))):
+    for right in (
+        ABSENT,
+        (),
+        *((replace(row, run=run),) for run in (ABSENT, None, "")),
+        (replace(row, repeat=-1),),
+        (replace(row, repeat=cast(int, 0.5)),),
+        (replace(row, arm=cast(Any, "control")),),
+    ):
         assert code_of(cases, right) == "STAGES_REQUIRED"
     for wrong_cases in (((1, None),), (("a", 1),), ((None, None),)):
         assert code_of(wrong_cases, (row,)) == "RECORD_FORM_INVALID"
-    changes: list[Any] = [{"run": 1}, {"outcome": None}, {"case": 1}, {"arm": None}]
+    changes: list[Any] = [{"run": 1}, {"outcome": None}, {"case": 1}, {"arm": None}, {"arm": 1}]
     changes += [{"repeat": None}, {"repeat": True}, {"repeat": 2**60}]
     for wrong in (None, "", *((replace(row, **change),) for change in changes)):
         assert code_of(cases, wrong) == "RECORD_FORM_INVALID"
@@ -2206,9 +2337,52 @@ def test_the_lock_makes_the_claims_of_the_screen() -> None:
     for wrong in ({"held_in": (1,), "held_out": ()}, {**none, "other": ()}, {"held_in": ()}, None):
         assert code_of(plan_values, wrong) == "RECORD_FORM_INVALID"
     first, last = plan_values.stages
+    # Without `held_in`, Condition 4 skips `maximum_case_drop_rate`, while Conditions 1-3 and
+    # earlier refusal lines (`DECIMAL_TEXT`) still apply.
+    for stages, required in (
+        ((last,), {"held_out": ()}),
+        ((), {}),
+    ):
+        assert code_of(replace(with_rate, stages=stages), required) == "STAGES_REQUIRED"
+        non_shortest = replace(with_rate, stages=stages, maximum_case_drop_rate="0.10")
+        assert code_of(non_shortest, required) == "DECIMAL_TEXT"
+        for bad_rate in (0.1, None, LARGEST + 1):
+            with pytest.raises(ComparisonRefusal) as bad_refusal:
+                replace(plan_values, stages=stages, maximum_case_drop_rate=cast(Any, bad_rate))
+            assert bad_refusal.value.code == "RECORD_FORM_INVALID"
+    # Stage order passed directly to the pure API never changes lock or answer behavior.
+    reversed_plan = replace(plan_values, stages=(last, first))
+    assert reversed_plan.check_lock({"held_out": (), "held_in": ()}) == ()
+    assert (
+        replace(with_rate, stages=(last, first)).check_lock(
+            {"held_out": (), "held_in": (*TARGET, *COMPLETE)}
+        )
+        == ()
+    )
     third = PlannedStage((), cast(Stage, "third"))
     for stages in ((), (first,), (last,), (first, last, third), lock().stages):
         assert code_of(replace(plan_values, stages=stages), none) == "STAGES_REQUIRED"
+
+
+def test_direct_reversed_stage_order_matches_canonical_order() -> None:
+    """Passing `(held_out, held_in)` directly to `answer_question` gives the same answer."""
+    for question, first_units, last_units, order in (
+        ("improvement", UP, SAME, True),
+        ("improvement", UP, [*SAME[:29], [("agent_timeout", "pass")]], None),
+        ("non_regression", SAME[:3], SAME, True),
+        ("non_regression", SAME, [*SAME[:22], *singles(("pass", "infrastructure", 8))], True),
+    ):
+        locked = lock(question, held_in=[1] * len(first_units), sizes=[1] * len(last_units))
+        first_rec = record(first_units, True, True)
+        last_rec = record(last_units, True, first=LAST)
+        canonical = answer_question(
+            locked, [first_rec, last_rec], mixed_order_kept=order, source="goppi"
+        )
+        reversed_locked = replace(locked, stages=(locked.stages[1], locked.stages[0]))
+        reversed_answer = answer_question(
+            reversed_locked, [last_rec, first_rec], mixed_order_kept=order, source="goppi"
+        )
+        assert replace(reversed_answer, locked=canonical.locked) == canonical
 
 
 @pytest.mark.parametrize(

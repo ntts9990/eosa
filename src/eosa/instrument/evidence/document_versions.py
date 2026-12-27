@@ -55,13 +55,16 @@ INPUT_OF_POLICY: Final[dict[str, str]] = {
     "statistics_synthesis_policy.v1": PAIRED_INPUT_V1,
     "statistics_synthesis_policy.v4": PAIRED_INPUT_V2,
 }
-# These documents are read. Goppi shows only counts for the tests of the first four.
+# These documents are read. Goppi shows only counts for the tests of the first four, and eosa
+# only describes the difference in the next two.
 READ: Final = frozenset(
     {
         "goppi.external_paired_plan.v1",
         "goppi.external_paired_plan.v2",
         "goppi.external_paired_submission.v1",
         "goppi.external_paired_submission.v2",
+        "eosa.statistics_paired_external_report.v1",
+        "eosa.statistics_paired_external_ledger.v1",
         "statistics_synthesis_policy.v2",
         *FOR_THE_GATE,
         *INPUT_OF_POLICY,
@@ -83,15 +86,18 @@ def check_version(
     *,
     action: Action = "read",
     stated_for_the_gate: bool = False,
+    lock_stated_for_the_gate: bool = False,
     input_of_the_ledger: object = None,
     groups: bool | None = None,
 ) -> None:
     """Refuse a document of another version. Call this before all other conditions.
 
     A value that the document does not have is null. `stated_for_the_gate` is what the person
-    says who locks a plan or starts a calculation. A saved result can be shown without it.
-    `input_of_the_ledger` is for a calculation with a policy of eosa. `groups` is for version 1
-    of the paired input, which is read only if it says that it has no groups.
+    says who locks a plan or starts a calculation. `lock_stated_for_the_gate` says if an existing
+    lock of `goppi.measurement_policy.v2` records that the test is for the gate; starting or
+    continuing without it is refused even when the command names the gate. A saved result can be
+    shown without it. `input_of_the_ledger` is for a calculation with a policy of eosa. `groups`
+    is for version 1 of the paired input, which is read only if it says that it has no groups.
     """
     if not isinstance(version, str) or version not in READ:
         advice = NOT_READ.get(version) if isinstance(version, str) else None
@@ -105,12 +111,23 @@ def check_version(
         raise VersionRefusal(
             "VERSION_NOT_READ", f"`{version}` with groups is not read any more. {_INPUT}"
         )
-    if version in FOR_THE_GATE and action != "show" and stated_for_the_gate is not True:
-        raise VersionRefusal(
-            "VERSION_ONLY_FOR_THE_GATE",
-            f"`{version}` is the old rule. It is only for the gate of an agent that improves "
-            f"itself. For each other test, {FOR_THE_GATE[version]}",
-        )
+    if version in FOR_THE_GATE and action != "show":
+        if stated_for_the_gate is not True:
+            raise VersionRefusal(
+                "VERSION_ONLY_FOR_THE_GATE",
+                f"`{version}` is the old rule. It is only for the gate of an agent that improves "
+                f"itself. For each other test, {FOR_THE_GATE[version]}",
+            )
+        if (
+            version == "goppi.measurement_policy.v2"
+            and action in ("start", "continue")
+            and lock_stated_for_the_gate is not True
+        ):
+            raise VersionRefusal(
+                "VERSION_ONLY_FOR_THE_GATE",
+                f"`{version}` cannot be started or continued because its lock does not say what "
+                "the test is for. Finish it with the version that started it, or start a new test.",
+            )
     expected = INPUT_OF_POLICY.get(version)
     if expected is not None and action == "calculate" and input_of_the_ledger != expected:
         raise VersionRefusal(
