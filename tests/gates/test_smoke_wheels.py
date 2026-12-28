@@ -8,6 +8,7 @@ import os
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 import tomllib
 import zipfile
@@ -557,10 +558,14 @@ def test_failure_before_refill_prevents_another_pilot(
 
 
 _SIGNAL_SMOKE = """
-import os, sys
+import os, signal, sys
 from pathlib import Path
 from scripts import smoke_wheels as smoke
 
+# A launching shell passes ignored signals on to a background job; start from the
+# interpreter defaults so the test exercises the smoke, not the launcher.
+signal.signal(signal.SIGINT, signal.default_int_handler)
+signal.signal(signal.SIGTERM, signal.SIG_DFL)
 root = Path(sys.argv[1])
 os.cpu_count = lambda: 2
 smoke.wheel.install_wheels = lambda *args: None
@@ -590,8 +595,9 @@ raise SystemExit(smoke.main(["--dist", str(root)]))
 
 
 def _owned_process(pid: int, parent: int, marker: Path) -> None:
+    # -ww: older procps truncates a piped command line to 80 columns and hides the marker.
     details = subprocess.check_output(
-        ["ps", "-p", str(pid), "-o", "pid,ppid,lstart,command"], text=True
+        ["ps", "-ww", "-p", str(pid), "-o", "pid,ppid,lstart,command"], text=True
     )
     assert details.splitlines()[1].split()[:2] == [str(pid), str(parent)]
     assert str(marker) in details
@@ -662,6 +668,289 @@ def test_pilot_failure_reaps_a_running_sibling(
     assert not list((tmp_path / "sibling").iterdir())
 
 
+# One direct child starts one grandchild in the process group it inherited, publishes both
+# PIDs under the marker directory, then blocks. Every process ends on its own within the
+# limit, so a failed test cannot leave one behind.
+_TREE = """\
+import os, signal, subprocess, sys, time
+from pathlib import Path
+
+limit = sys.argv[2]
+markers = Path(sys.argv[1])
+markers.mkdir(parents=True, exist_ok=True)
+grandchild = (
+    "import os, signal, sys, time; from pathlib import Path; "
+    "signal.signal(signal.SIGTERM, signal.SIG_IGN); "
+    "Path(sys.argv[1]).write_text(str(os.getpid())); time.sleep(float(sys.argv[2]))"
+)
+subprocess.Popen([sys.executable, "-c", grandchild, str(markers / "grandchild.pid"), limit])
+(markers / "child.pid").write_text(str(os.getpid()), encoding="utf-8")
+published = markers / "grandchild.pid"
+deadline = time.monotonic() + float(limit)
+while not (published.exists() and published.stat().st_size):
+    assert time.monotonic() < deadline, "grandchild did not publish its pid"
+    time.sleep(0.01)
+signal.signal(signal.SIGTERM, signal.SIG_IGN)
+(markers / "ready").write_text("ready", encoding="utf-8")
+time.sleep(float(limit))
+"""
+_TREE_LIMIT = "5"
+_GRANDCHILD_SIGNAL_SMOKE = """
+import json, os, signal, subprocess, sys, tempfile
+from pathlib import Path
+from scripts import smoke_wheels as smoke
+
+root, tree, limit = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
+# Start from the interpreter defaults, whatever the launching shell passed on.
+signal.signal(signal.SIGINT, signal.default_int_handler)
+signal.signal(signal.SIGTERM, signal.SIG_DFL)
+if sys.argv[4:] == ["ignore-int"]:
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+os.cpu_count = lambda: 2
+smoke.wheel.install_wheels = lambda *args: None
+smoke.wheel.check_wheel_origins = lambda *args: None
+
+
+def state(pid):
+    details = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True)
+    found = details.stdout.strip()
+    return found if details.returncode == 0 and found else "gone"
+
+
+def block(*args):
+    work = args[-1]
+    smoke.wheel.command([sys.executable, str(tree), str(root / work.name), limit], work)
+    smoke.wheel.command([sys.executable, "-c", "open('late', 'w').close()"], root)
+
+
+def observe(directory):
+    # Each grandchild state is recorded when the smoke work directory goes away.
+    if Path(directory.name).name.startswith("eosa-wheel-smoke-"):
+        published = {path.parent.name: state(int(path.read_text()))
+                     for path in root.glob("*/grandchild.pid")}
+        (root / "states.json").write_text(json.dumps(published))
+    cleanup(directory)
+
+
+cleanup = tempfile.TemporaryDirectory.cleanup
+tempfile.TemporaryDirectory.cleanup = observe
+smoke._baseline_and_measurement_chain = block
+smoke._mcp_surface_pilot = block
+raise SystemExit(smoke.main(["--dist", str(root)]))
+"""
+
+
+def _write_tree(root: Path) -> Path:
+    tree = root / "tree.py"
+    tree.write_text(_TREE, encoding="utf-8")
+    return tree
+
+
+def _run_tree(tree: Path, markers: Path, work: Path) -> None:
+    smoke_wheels.wheel.command([sys.executable, str(tree), str(markers), _TREE_LIMIT], work)
+
+
+def _process_state(pid: int) -> str:
+    """Scheduler state of a PID; a zombie has already terminated and cannot run again."""
+    details = subprocess.run(
+        ["ps", "-o", "stat=", "-p", str(pid)],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=CHILD_LIMIT_SECONDS,
+    )
+    state = details.stdout.strip()
+    return state if details.returncode == 0 and state else "gone"
+
+
+def _terminated(state: str) -> bool:
+    return state == "gone" or state.startswith("Z")
+
+
+def _wait_for_trees(*markers: Path) -> None:
+    deadline = time.monotonic() + CHILD_LIMIT_SECONDS
+    while not all(_published(directory) for directory in markers):
+        assert time.monotonic() < deadline, "tree did not publish its processes"
+        time.sleep(0.01)
+
+
+def _published(directory: Path) -> bool:
+    ready = directory / "ready"
+    return ready.exists() and all(
+        (directory / name).stat().st_size for name in ("child.pid", "grandchild.pid")
+    )
+
+
+def _record_grandchildren_at_work_removal(
+    monkeypatch: pytest.MonkeyPatch, root: Path
+) -> list[dict[str, str]]:
+    """Record each tracked grandchild's state whenever a smoke work directory is removed."""
+    records: list[dict[str, str]] = []
+
+    class ObservedDirectory(tempfile.TemporaryDirectory[str]):
+        def cleanup(self) -> None:
+            if Path(self.name).name.startswith("eosa-wheel-smoke-"):
+                published = {
+                    path.parent.name: _process_state(int(path.read_text()))
+                    for path in root.glob("*/grandchild.pid")
+                }
+                records.append(published)
+            super().cleanup()
+
+    monkeypatch.setattr(tempfile, "TemporaryDirectory", ObservedDirectory)
+    return records
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX process groups")
+def test_run_child_timeout_reaps_grandchildren_before_work_removal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tree = _write_tree(tmp_path)
+    markers = tmp_path / "timeout"
+    records = _record_grandchildren_at_work_removal(monkeypatch, tmp_path)
+    with tempfile.TemporaryDirectory(prefix="eosa-wheel-smoke-", dir=tmp_path) as directory:
+        with pytest.raises(subprocess.TimeoutExpired):
+            smoke_wheels.wheel.run_child(
+                [sys.executable, str(tree), str(markers), _TREE_LIMIT],
+                cwd=Path(directory),
+                timeout=1,
+            )
+        assert _published(markers), "the tree never reached the timeout path"
+        child = int((markers / "child.pid").read_text())
+        grandchild = int((markers / "grandchild.pid").read_text())
+        with pytest.raises(ProcessLookupError):
+            os.kill(child, 0)
+        assert _terminated(_process_state(grandchild))
+    assert len(records) == 1 and set(records[0]) == {"timeout"}
+    assert all(_terminated(state) for state in records[0].values())
+    assert _terminated(_process_state(grandchild))
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX process groups")
+def test_pilot_failure_reaps_a_running_siblings_grandchildren(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    for name in ("eosa_core", "eosa"):
+        (tmp_path / f"{name}-0.0.2-py3-none-any.whl").write_bytes(b"candidate")
+    tree = _write_tree(tmp_path)
+    sibling_markers = tmp_path / "baseline-measurement-chain"
+    grandchildren: list[int] = []
+
+    def fail(cli: Path, work: Path) -> None:
+        _wait_for_trees(sibling_markers)
+        grandchildren.append(int((sibling_markers / "grandchild.pid").read_text()))
+        raise smoke_wheels.wheel.SmokeFailure("primary failure")
+
+    def sibling(cli: Path, fixtures: Path, work: Path) -> None:
+        _run_tree(tree, sibling_markers, work)
+        (work / "late").touch()
+
+    def installed(*args: object) -> None:
+        pass
+
+    monkeypatch.setattr(os, "cpu_count", lambda: 2)
+    monkeypatch.setattr(smoke_wheels.wheel, "install_wheels", installed)
+    monkeypatch.setattr(smoke_wheels.wheel, "check_wheel_origins", installed)
+    monkeypatch.setattr(smoke_wheels, "_baseline_and_measurement_chain", sibling)
+    monkeypatch.setattr(smoke_wheels, "_mcp_surface_pilot", fail)
+    records = _record_grandchildren_at_work_removal(monkeypatch, tmp_path)
+    assert smoke_wheels.main(["--dist", str(tmp_path)]) == 1
+    assert len(records) == 1 and set(records[0]) == {"baseline-measurement-chain"}
+    assert all(_terminated(state) for state in records[0].values())
+    assert len(grandchildren) == 1
+    assert _terminated(_process_state(grandchildren[0]))
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == "wheel smoke failed: primary failure\n"
+    assert not list(tmp_path.glob("eosa-wheel-smoke-*"))
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX process groups")
+@pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM])
+def test_parent_signal_reaps_grandchildren_before_removing_work(
+    tmp_path: Path, sig: signal.Signals
+) -> None:
+    for name in ("eosa_core", "eosa"):
+        (tmp_path / f"{name}-0.0.2-py3-none-any.whl").write_bytes(b"candidate")
+    tree = _write_tree(tmp_path)
+    names = ("baseline-measurement-chain", "mcp-surface")
+    markers = [tmp_path / name for name in names]
+    with subprocess.Popen(
+        [sys.executable, "-c", _GRANDCHILD_SIGNAL_SMOKE, str(tmp_path), str(tree), _TREE_LIMIT],
+        cwd=smoke_wheels.wheel.ROOT,
+        env={**os.environ, "TMPDIR": str(tmp_path)},
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    ) as process:
+        _wait_for_trees(*markers)
+        trees = [
+            (
+                int((directory / "child.pid").read_text()),
+                int((directory / "grandchild.pid").read_text()),
+            )
+            for directory in markers
+        ]
+        for directory, (child, grandchild) in zip(markers, trees, strict=True):
+            _owned_process(grandchild, child, directory)
+            _owned_process(child, process.pid, directory)
+        process.send_signal(sig)
+        stdout, stderr = process.communicate(timeout=CHILD_LIMIT_SECONDS)
+        assert process.returncode == -sig, stderr
+        assert not stdout
+        if sig == signal.SIGTERM:
+            assert stderr == ""
+        else:
+            # Only the interpreter's own SIGINT report; no chained cancellation from this run.
+            assert "KeyboardInterrupt" in stderr and "CancelledError" not in stderr
+    states = json.loads((tmp_path / "states.json").read_text())
+    assert set(states) == set(names) and all(_terminated(state) for state in states.values())
+    assert all(_terminated(_process_state(grandchild)) for _, grandchild in trees)
+    assert not (tmp_path / "late").exists()
+    assert not list(tmp_path.glob("eosa-wheel-smoke-*"))
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX process groups")
+def test_an_ignored_interrupt_cannot_report_success(tmp_path: Path) -> None:
+    """A parent passes an ignored SIGINT on to a background child; pilots were cancelled."""
+    for name in ("eosa_core", "eosa"):
+        (tmp_path / f"{name}-0.0.2-py3-none-any.whl").write_bytes(b"candidate")
+    tree = _write_tree(tmp_path)
+    names = ("baseline-measurement-chain", "mcp-surface")
+    markers = [tmp_path / name for name in names]
+    with subprocess.Popen(
+        [
+            sys.executable,
+            "-c",
+            _GRANDCHILD_SIGNAL_SMOKE,
+            str(tmp_path),
+            str(tree),
+            _TREE_LIMIT,
+            "ignore-int",
+        ],
+        cwd=smoke_wheels.wheel.ROOT,
+        env={**os.environ, "TMPDIR": str(tmp_path)},
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    ) as process:
+        _wait_for_trees(*markers)
+        grandchildren = [int((directory / "grandchild.pid").read_text()) for directory in markers]
+        process.send_signal(signal.SIGINT)
+        stdout, stderr = process.communicate(timeout=CHILD_LIMIT_SECONDS)
+        assert process.returncode == 1, (stdout, stderr)
+        assert stdout == ""
+        assert stderr == (
+            "wheel smoke failed: interrupted by signal 2: the caller's handler ignored it\n"
+        )
+    assert all(_terminated(_process_state(pid)) for pid in grandchildren)
+    states = json.loads((tmp_path / "states.json").read_text())
+    assert set(states) == set(names) and all(_terminated(state) for state in states.values())
+    assert not list(tmp_path.glob("eosa-wheel-smoke-*"))
+
+
 def test_child_communication_retries_keep_all_input_and_output(tmp_path: Path) -> None:
     payload = "input" * 65536
     code = (
@@ -674,6 +963,16 @@ def test_child_communication_retries_keep_all_input_and_output(tmp_path: Path) -
     assert result.returncode == 0
     assert result.stdout == "ready\n" + payload
     assert result.stderr == "done\n"
+
+
+def test_command_without_input_gets_a_closed_stdin(tmp_path: Path) -> None:
+    result = smoke_wheels.wheel.run_child(
+        [sys.executable, "-c", "import sys; print(sys.stdin.read() == '', sys.stdin.isatty())"],
+        cwd=tmp_path,
+        timeout=CHILD_LIMIT_SECONDS,
+    )
+    assert result.returncode == 0
+    assert result.stdout == "True False\n"
 
 
 def test_primary_error_survives_later_cleanup_in_the_same_batch(

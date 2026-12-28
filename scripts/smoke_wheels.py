@@ -12,7 +12,7 @@ import sys
 import tempfile
 from collections import Counter
 from collections.abc import Callable
-from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from concurrent.futures import FIRST_COMPLETED, CancelledError, Future, ThreadPoolExecutor, wait
 from contextvars import copy_context
 from itertools import islice
 from pathlib import Path
@@ -5292,6 +5292,12 @@ def run_pilots(work: Path, pilots: tuple[tuple[str, Callable[[Path], None]], ...
             # Record preparation and submission errors before the executor joins workers.
             with ThreadPoolExecutor(max_workers=limit) as pool, run.capture_failure():
                 _dispatch(run, pool, work, pilots, limit)
+        except CancelledError:
+            # Only this run's own stop request cancels a worker. The interrupt or the first
+            # failure owns the result, so the signal is re-raised without this exception
+            # chained into the caller's handler report.
+            if run.first_error is None and run.interrupt is None:
+                raise
         finally:
             # Completion sets are unordered. The first published failure owns the result.
             if run.first_error is not None:

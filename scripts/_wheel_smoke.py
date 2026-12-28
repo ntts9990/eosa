@@ -21,7 +21,7 @@ import zipfile
 from collections import deque
 from collections.abc import Generator
 from concurrent.futures import CancelledError
-from contextlib import ExitStack, contextmanager, nullcontext
+from contextlib import ExitStack, contextmanager, nullcontext, suppress
 from contextvars import ContextVar
 from email.parser import BytesParser
 from pathlib import Path
@@ -30,6 +30,7 @@ from typing import Any, cast
 
 ROOT = Path(__file__).resolve().parents[1]
 COMMAND_TIMEOUT = 120
+REAP_SECONDS = 2
 REGISTRY_INDEX = "https://pypi.org/simple/"
 REGISTRY_MAX_BYTES = 16 * 1024 * 1024
 
@@ -136,6 +137,12 @@ def smoke_run() -> Generator[SmokeRun, None, None]:
         # Preserve the caller's signal semantics after joining workers and removing work.
         if run.interrupt is not None:
             signal.raise_signal(run.interrupt)
+            if sys.exc_info()[1] is None:
+                # Still running: the restored handler ignored the signal, which a parent
+                # passes on to a background child. Cancelled pilots must not pass.
+                raise SmokeFailure(
+                    f"interrupted by signal {run.interrupt}: the caller's handler ignored it"
+                ) from None
 
 
 def check_cancelled() -> None:
@@ -212,6 +219,39 @@ def _decode_output(output: bytearray, encoding: str) -> str:
     return output.decode(encoding).replace("\r\n", "\n").replace("\r", "\n")
 
 
+def _wait_for_group(pgid: int, deadline: float) -> None:
+    """Return once the process group is empty, or when the reap budget is spent.
+
+    SIGKILL is already pending for every member. What remains is a zombie waiting for
+    its reaper or a process blocked in the kernel. Only signal 0 is sent here.
+    """
+    while True:
+        try:
+            os.killpg(pgid, 0)
+        except ProcessLookupError:
+            return
+        if time.monotonic() >= deadline:
+            return
+        time.sleep(0.005)
+
+
+def _reap_tree(child: subprocess.Popen[bytes]) -> None:
+    """End the command's whole process tree before its work directory can be removed."""
+    if child.returncode is not None:
+        return  # A completed command was reaped; its PID may belong to another process.
+    # The direct child is unreaped, so its PID still names this command's group only.
+    # Signal the group before reaping: an unreaped PID cannot have been reused.
+    if os.name == "posix":
+        with suppress(ProcessLookupError):
+            os.killpg(child.pid, signal.SIGKILL)
+    elif child.poll() is None:
+        child.kill()
+    deadline = time.monotonic() + REAP_SECONDS
+    child.wait(timeout=REAP_SECONDS)
+    if os.name == "posix":
+        _wait_for_group(child.pid, deadline)
+
+
 def run_child(
     args: list[str],
     *,
@@ -227,19 +267,23 @@ def run_child(
             args,
             cwd=cwd,
             env=env,
-            stdin=subprocess.PIPE if input is not None else None,
+            # No input is expected: a closed stdin keeps tools non-interactive and never
+            # reads the caller's terminal from a background process group.
+            stdin=subprocess.PIPE if input is not None else subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
+            # POSIX: the child leads its own group, so one signal ends its descendants too.
+            process_group=0 if os.name == "posix" else -1,
         )
     try:
         stdout, stderr = _exchange(child, input, timeout)
         return subprocess.CompletedProcess(args, child.returncode, stdout, stderr)
-    finally:
+    except BaseException:
         # Only this worker owns and waits for this direct child. Descendants can hold
         # inherited pipe ends open, so do not drain the pipes again on cancellation.
-        if child.poll() is None:
-            child.kill()
-            child.wait(timeout=2)
+        _reap_tree(child)
+        raise
+    finally:
         for stream in (child.stdin, child.stdout, child.stderr):
             if stream is not None:
                 stream.close()
