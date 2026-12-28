@@ -2119,6 +2119,15 @@ def _statistics_common_pilot(cli: Path, work: Path) -> None:
         )
 
 
+def _names_smoke_path(cli: Path, output: str) -> bool:
+    """Whether ``output`` contains a path of this smoke, also one of the installed packages.
+
+    ``cli`` is ``<smoke directory>/venv/bin/eosa``. The directory of one pilot is not enough:
+    the installation is outside it.
+    """
+    return str(cli.parents[2]) in output
+
+
 def _statistics_report_pilot(cli: Path, work: Path) -> None:
     """Run selection, synthesis, and both render formats from installed wheels."""
     fixture = wheel.ROOT / "fixtures/examples/statistics"
@@ -2147,14 +2156,16 @@ def _statistics_report_pilot(cli: Path, work: Path) -> None:
         wheel.require(
             result.returncode == 0 and not result.stderr and "INSUFFICIENT_CASES" in result.stdout
             and ("<!doctype html>" in result.stdout) == (fmt == "html")
-            and "merge_authorized: false" in result.stdout and str(work) not in result.stdout,
+            and "merge_authorized: false" in result.stdout
+            and not _names_smoke_path(cli, result.stdout),
             f"installed statistics report failed its {fmt} projection",
         )
     ledger.write_bytes(ledger.read_bytes() + b"\n")
     error = wheel.command([*base, "md"], work)
     wheel.require(
         error.returncode == EVIDENCE_ERROR_EXIT and not error.stdout
-        and "INPUT_BINDING_MISMATCH" in error.stderr and str(work) not in error.stderr,
+        and "INPUT_BINDING_MISMATCH" in error.stderr
+        and not _names_smoke_path(cli, error.stderr),
         "installed statistics report did not refuse changed ledger file bytes",
     )
 
@@ -2167,7 +2178,7 @@ def _statistics_measurement_pilot(cli: Path, work: Path) -> None:
         wheel.require(
             result.returncode == EVIDENCE_ERROR_EXIT and not result.stdout
             and json.loads(result.stderr)["reason"] == reason
-            and str(work) not in result.stderr,
+            and not _names_smoke_path(cli, result.stderr),
             f"installed {arguments[0]} did not refuse with {reason}",
         )
 
@@ -5209,32 +5220,43 @@ def _finish_despite_interrupts(task: Callable[[], None]) -> None:
     """Run ``task`` on a thread, because Python raises KeyboardInterrupt only in the main one.
 
     An interrupt keeps new commands from starting; ``task`` still waits for the running ones
-    before it removes their directory. As in a serial run, only a burst of many interrupts
-    within milliseconds can end the process earlier.
+    before it removes their directory. An interrupt can arrive between any two statements, so
+    the outer loop catches one that misses the inner handler, for example while that handles
+    an earlier one. ``task`` does not begin before both loops can. Only an interrupt that also
+    misses the outer handler leaves this function early; after that, the next one can end the
+    process while commands run.
     """
     ended: list[BaseException | None] = []
+    waiting = False
 
     def run() -> None:
+        # Under load the main thread can still be in start() when this thread runs. No command
+        # may start before the loops below can catch an interrupt.
+        while not waiting and not wheel.interrupted:
+            time.sleep(0.01)
+        failure = None
         try:
             task()
         except BaseException as error:
-            ended.append(error)
-        else:
-            ended.append(None)
+            failure = error
+        ended.append(failure)
 
-    interrupt: KeyboardInterrupt | None = None
     try:
         threading.Thread(target=run).start()
         while not ended:
             try:
-                time.sleep(0.05)
-            except KeyboardInterrupt as error:
+                waiting = True
+                while not ended:
+                    try:
+                        time.sleep(0.05)
+                    except KeyboardInterrupt:
+                        wheel.interrupted = True
+            except KeyboardInterrupt:
                 wheel.interrupted = True
-                interrupt = error
+        if wheel.interrupted:
+            raise KeyboardInterrupt
     finally:
-        wheel.interrupted = not ended  # an interrupt can also hit outside the inner try
-    if interrupt is not None:
-        raise interrupt
+        wheel.interrupted = not ended
     if ended[0] is not None:
         raise ended[0]
 

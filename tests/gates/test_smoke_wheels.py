@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import fcntl
+import hashlib
 import json
 import os
 import re
@@ -29,7 +30,7 @@ STOP_SECONDS = 20
 # commands. Each command locks a file of its own, so a held lock is a live command: the system
 # frees it when the process ends, even if nobody has reaped the process yet.
 STOP_DRIVER = """
-import signal, sys
+import linecache, signal, sys, threading, time
 from pathlib import Path
 signal.signal(signal.SIGINT, signal.default_int_handler)  # a background job inherits "ignore"
 sys.path.insert(0, sys.argv[1])
@@ -50,6 +51,27 @@ smoke._pin_cli_pilot = lambda *args: None
 smoke.wheel.stale_core_upgrade = pilot
 smoke.wheel.wheels = lambda dist: (dist, dist)
 smoke.wheel.install_wheels = smoke.wheel.check_wheel_origins = lambda *args: None
+def interrupt_the_loop_condition(frame, event, arg):
+    if frame.f_code.co_name != "_finish_despite_interrupts":
+        return None
+    line = linecache.getline(frame.f_code.co_filename, frame.f_lineno)
+    running = len(list(trial.glob("lock-*"))) == smoke.PILOT_WORKERS
+    if event == "line" and "while not ended" in line and running:
+        (trial / "forced").touch()
+        signal.raise_signal(signal.SIGINT)
+    return interrupt_the_loop_condition
+def interrupted_start(thread, start=threading.Thread.start):
+    start(thread)
+    if threading.current_thread() is threading.main_thread():
+        end = time.monotonic() + 2  # as if the system did not schedule this thread
+        while len(list(trial.glob("lock-*"))) < smoke.PILOT_WORKERS and time.monotonic() < end:
+            time.sleep(0.01)
+        (trial / "forced").touch()
+        signal.raise_signal(signal.SIGINT)
+if sys.argv[3:] == ["loop"]:
+    sys.settrace(interrupt_the_loop_condition)
+elif sys.argv[3:] == ["start"]:
+    threading.Thread.start = interrupted_start
 raise SystemExit(smoke.main(["--dist", str(trial)]))
 """
 
@@ -583,7 +605,8 @@ def test_interrupt_refuses_commands_until_the_task_ended_and_not_after(
     class Clock:
         @staticmethod
         def sleep(seconds: float) -> None:
-            if not smoke_wheels.wheel.interrupted:
+            main = threading.current_thread() is threading.main_thread()
+            if main and not smoke_wheels.wheel.interrupted:
                 raise KeyboardInterrupt
 
     monkeypatch.setattr(smoke_wheels, "time", Clock)
@@ -591,6 +614,163 @@ def test_interrupt_refuses_commands_until_the_task_ended_and_not_after(
         smoke_wheels._finish_despite_interrupts(task)  # pyright: ignore[reportPrivateUsage]
     assert refused.is_set()
     assert smoke_wheels.wheel.command([sys.executable, "-c", ""], tmp_path).returncode == 0
+
+
+@pytest.mark.parametrize("leak", ["", "md", "html", "refusal"])
+def test_report_pilot_rejects_a_path_of_the_installed_package(
+    leak: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cli, work = tmp_path / "smoke/venv/bin/eosa", tmp_path / "smoke/pilot-00"
+    work.mkdir(parents=True)
+    installed = str(cli.parents[1] / "lib/python/site-packages/eosa/cli/statistics_report.py")
+
+    def saved(cli: Path, args: list[str], output: Path, cwd: Path) -> dict[str, object]:
+        output.write_text("{}", encoding="utf-8")
+        condition = {"next_action": "COLLECT_MORE_CASES"}
+        detail = {"goal": "judge_reliability", "conditions": [condition]}
+        return {"report_binding": {}, "refusal_details": [detail]}
+
+    def command(args: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
+        if (work / "report-ledger.json").read_text(encoding="utf-8") != "{}":
+            error = "INPUT_BINDING_MISMATCH" + installed * (leak == "refusal")
+            return subprocess.CompletedProcess(args, smoke_wheels.EVIDENCE_ERROR_EXIT, "", error)
+        report = "<!doctype html>" * (args[-1] == "html") + installed * (leak == args[-1])
+        report += "INSUFFICIENT_CASES merge_authorized: false"
+        return subprocess.CompletedProcess(args, 0, report, "")
+
+    monkeypatch.setattr(smoke_wheels, "_cli_json", saved)
+    monkeypatch.setattr(smoke_wheels.wheel, "command", command)
+    pilot = smoke_wheels._statistics_report_pilot  # pyright: ignore[reportPrivateUsage]
+    if not leak:
+        pilot(cli, work)
+        return
+    expected = "changed ledger file bytes" if leak == "refusal" else f"failed its {leak} projection"
+    with pytest.raises(smoke_wheels.wheel.SmokeFailure, match=expected):
+        pilot(cli, work)
+
+
+@pytest.mark.parametrize("leak", [False, True])
+def test_measurement_pilot_rejects_a_path_of_the_installed_package(
+    leak: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cli, work = tmp_path / "smoke/venv/bin/eosa", tmp_path / "smoke/pilot-00"
+    work.mkdir(parents=True)
+
+    class FirstRefusalAccepted(Exception):
+        pass
+
+    def saved(cli: Path, args: list[str], output: Path, cwd: Path) -> dict[str, object]:
+        if args[0] == "statistics-judge":
+            raise FirstRefusalAccepted
+        output.write_text("{}", encoding="utf-8")
+        return {"input_identity": "sha256:" + hashlib.sha256(b"{}").hexdigest()}
+
+    def command(args: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
+        diagnostic = {"reason": "INVALID_ARGUMENTS_SEE_HELP"}
+        if leak:
+            diagnostic["module"] = str(cli.parents[1] / "lib/python/site-packages/eosa/cli/x.py")
+        return subprocess.CompletedProcess(
+            args, smoke_wheels.EVIDENCE_ERROR_EXIT, "", json.dumps(diagnostic)
+        )
+
+    monkeypatch.setattr(smoke_wheels, "_cli_json", saved)
+    monkeypatch.setattr(smoke_wheels.wheel, "command", command)
+    with pytest.raises(smoke_wheels.wheel.SmokeFailure if leak else FirstRefusalAccepted):
+        smoke_wheels._statistics_measurement_pilot(  # pyright: ignore[reportPrivateUsage]
+            cli, work
+        )
+
+
+def test_no_check_searches_only_for_the_directory_of_one_pilot() -> None:
+    source = Path(smoke_wheels.__file__).read_text(encoding="utf-8")
+    assert re.findall(r"str\((?:work|own)\) (?:not )?in .*", source) == []
+
+
+def test_second_interrupt_inside_the_first_handler_does_not_end_the_wait(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    finished = threading.Event()
+
+    class Wheel:
+        value = False
+        missed = 0
+
+        @property
+        def interrupted(self) -> bool:
+            return self.value
+
+        @interrupted.setter
+        def interrupted(self, value: bool) -> None:
+            if value and not self.missed:
+                self.missed = 1
+                raise KeyboardInterrupt
+            self.value = value
+
+    class Clock:
+        @staticmethod
+        def sleep(seconds: float) -> None:
+            if threading.current_thread() is threading.main_thread() and not fake.missed:
+                raise KeyboardInterrupt
+
+    fake = Wheel()
+
+    def task() -> None:
+        _until(lambda: fake.interrupted, "the interrupt")
+        time.sleep(0.2)
+        finished.set()
+
+    monkeypatch.setattr(smoke_wheels, "wheel", fake)
+    monkeypatch.setattr(smoke_wheels, "time", Clock)
+    with pytest.raises(KeyboardInterrupt):
+        smoke_wheels._finish_despite_interrupts(task)  # pyright: ignore[reportPrivateUsage]
+    assert finished.is_set() and fake.missed == 1
+
+
+def test_interrupt_of_the_loop_condition_and_a_later_one_wait_for_every_command(
+    stop_driver: tuple[list[str], Path, Path],
+) -> None:
+    argv, trial, temporary = stop_driver
+    process = subprocess.Popen([*argv, "loop"], start_new_session=True, stderr=subprocess.PIPE)
+    try:
+        _until((trial / "forced").exists, "the interrupt of the loop condition")
+        for _ in range(2):
+            time.sleep(0.5)
+            assert process.poll() is None and len(list(temporary.iterdir())) == 1
+            assert _live_commands(trial) == smoke_wheels.PILOT_WORKERS
+            process.send_signal(signal.SIGINT)
+        time.sleep(0.5)
+        assert process.poll() is None and len(list(temporary.iterdir())) == 1
+        (trial / "release").touch()
+        process.communicate(timeout=STOP_SECONDS)
+    finally:
+        (trial / "release").touch()
+        if process.poll() is None:
+            os.killpg(process.pid, signal.SIGKILL)
+            process.wait()
+    assert process.returncode == -signal.SIGINT
+    assert _live_commands(trial) == 0 and list(temporary.iterdir()) == []
+
+
+@pytest.mark.parametrize("repeated", [False, True])
+def test_interrupt_while_the_thread_starts_meets_no_running_command(
+    repeated: bool, stop_driver: tuple[list[str], Path, Path]
+) -> None:
+    argv, trial, temporary = stop_driver
+    process = subprocess.Popen([*argv, "start"], start_new_session=True, stderr=subprocess.PIPE)
+    try:
+        _until((trial / "forced").exists, "the interrupt of the thread start")
+        time.sleep(0.5)
+        if repeated and process.poll() is None:
+            process.send_signal(signal.SIGINT)
+        process.communicate(timeout=STOP_SECONDS)
+        assert _live_commands(trial) == 0
+    finally:
+        (trial / "release").touch()
+        if process.poll() is None:
+            os.killpg(process.pid, signal.SIGKILL)
+            process.wait()
+    assert process.returncode == -signal.SIGINT
+    assert list(trial.glob("lock-*")) == [] and list(temporary.iterdir()) == []
 
 
 @pytest.mark.parametrize(("to_group", "gap"), [(True, 0.0), (False, 0.2), (False, 0.0)])
