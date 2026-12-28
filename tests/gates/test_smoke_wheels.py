@@ -2,18 +2,56 @@
 
 from __future__ import annotations
 
+import fcntl
 import json
+import os
+import re
+import signal
 import subprocess
 import sys
+import tempfile
+import threading
+import time
 import tomllib
 import zipfile
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
 from _child_limit import CHILD_LIMIT_SECONDS
 
-from scripts import smoke_wheels
+from scripts import preflight, smoke_wheels
+
+# Far below the 50 seconds that a held command lives, so a missed command fails the test.
+STOP_SECONDS = 20
+# The checkout's own `_smoke`, with an empty installation and every pilot replaced by two
+# commands. Each command locks a file of its own, so a held lock is a live command: the system
+# frees it when the process ends, even if nobody has reaped the process yet.
+STOP_DRIVER = """
+import signal, sys
+from pathlib import Path
+signal.signal(signal.SIGINT, signal.default_int_handler)  # a background job inherits "ignore"
+sys.path.insert(0, sys.argv[1])
+from scripts import smoke_wheels as smoke
+trial = Path(sys.argv[2])
+HOLD = (
+    "import fcntl, os, sys, time; from pathlib import Path; trial = Path(sys.argv[1]); "
+    "held = (trial / f'lock-{os.getpid()}').open('w'); fcntl.flock(held, fcntl.LOCK_EX); "
+    "end = time.monotonic() + 50\\n"
+    "while not (trial / 'release').exists() and time.monotonic() < end: time.sleep(0.01)"
+)
+def pilot(*args):
+    for _ in range(2):
+        smoke.wheel.success([sys.executable, "-c", HOLD, str(trial)], trial)
+for name in [name for name in vars(smoke) if name.startswith("_") and "pilot" in name]:
+    setattr(smoke, name, pilot)
+smoke._pin_cli_pilot = lambda *args: None
+smoke.wheel.stale_core_upgrade = pilot
+smoke.wheel.wheels = lambda dist: (dist, dist)
+smoke.wheel.install_wheels = smoke.wheel.check_wheel_origins = lambda *args: None
+raise SystemExit(smoke.main(["--dist", str(trial)]))
+"""
 
 
 def test_direct_script_help_outside_checkout(tmp_path: Path) -> None:
@@ -397,3 +435,190 @@ def test_registry_redirect_is_refused_before_following(monkeypatch: pytest.Monke
     ):
         smoke_wheels.wheel.registry_bytes("https://pypi.org/pypi/eosa-core/0.0.2/json")
     assert requested == ["https://pypi.org/pypi/eosa-core/0.0.2/json"]
+
+
+def _until(condition: Callable[[], bool], what: str, seconds: int = CHILD_LIMIT_SECONDS) -> None:
+    end = time.monotonic() + seconds
+    while not condition():
+        assert time.monotonic() < end, f"timed out waiting for {what}"
+        time.sleep(0.01)
+
+
+def _live_commands(trial: Path) -> int:
+    live = 0
+    for path in trial.glob("lock-*"):
+        with path.open() as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                live += 1
+    return live
+
+
+@pytest.fixture
+def stop_driver(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[list[str], Path, Path]:
+    trial = tmp_path / "trial"
+    temporary = tmp_path / "temporary"
+    trial.mkdir()
+    temporary.mkdir()
+    monkeypatch.setenv("TMPDIR", str(temporary))
+    driver = tmp_path / "driver.py"
+    driver.write_text(STOP_DRIVER, encoding="utf-8")
+    return [sys.executable, str(driver), str(smoke_wheels.wheel.ROOT), str(trial)], trial, temporary
+
+
+@pytest.mark.parametrize("earlier_fails_first", [True, False])
+def test_two_pilot_failures_are_reported_in_list_order(
+    earlier_fails_first: bool,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    started = {name: tmp_path / f"{name}-started" for name in ("earlier", "later")}
+    failing = tmp_path / "failing"
+
+    def fail(name: str, other: str, first: bool) -> Callable[[Path], None]:
+        def pilot(own: Path) -> None:
+            started[name].touch()
+            _until(started[other].exists if first else failing.exists, "the other pilot")
+            if first:
+                failing.touch()
+            else:
+                time.sleep(0.1)
+            raise smoke_wheels.wheel.SmokeFailure(f"{name} broke")
+
+        return pilot
+
+    def smoke(dist: Path) -> None:
+        with tempfile.TemporaryDirectory(dir=tmp_path) as work:
+            smoke_wheels.run_pilots(
+                Path(work),
+                [
+                    fail("earlier", "later", earlier_fails_first),
+                    fail("later", "earlier", not earlier_fails_first),
+                ],
+            )
+
+    monkeypatch.setattr(smoke_wheels, "_smoke", smoke)
+    assert smoke_wheels.main(["--dist", str(tmp_path)]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == (
+        "wheel smoke failed: earlier broke\n"
+        "another pilot also failed: SmokeFailure('later broke')\n"
+    )
+
+
+def test_pilot_failure_waits_for_running_commands_and_starts_no_later_pilot(
+    tmp_path: Path,
+) -> None:
+    started, failing, finished = (tmp_path / name for name in ("started", "failing", "finished"))
+    code = (
+        "import sys, time; from pathlib import Path; own, *paths = map(Path, sys.argv[1:]); "
+        "paths[0].touch(); end = time.monotonic() + 50\n"
+        "while not paths[1].exists() and time.monotonic() < end: time.sleep(0.01)\n"
+        "time.sleep(0.3); (own / 'result').write_text('kept'); paths[2].touch()"
+    )
+    later: list[Path] = []
+
+    def running(own: Path) -> None:
+        paths = (str(path) for path in (own, started, failing, finished))
+        smoke_wheels.wheel.success([sys.executable, "-c", code, *paths], own)
+
+    def broken(own: Path) -> None:
+        _until(started.exists, "the running command")
+        failing.touch()
+        raise smoke_wheels.wheel.SmokeFailure("broken pilot")
+
+    work = tmp_path / "work"
+    work.mkdir()
+    pilots = [running, broken, *[later.append] * (3 * smoke_wheels.PILOT_WORKERS)]
+    pilots[2:2] = [running] * (smoke_wheels.PILOT_WORKERS - 2)
+    with pytest.raises(smoke_wheels.wheel.SmokeFailure, match="broken pilot") as caught:
+        smoke_wheels.run_pilots(work, pilots)
+    assert finished.exists()
+    assert not hasattr(caught.value, "__notes__")
+    assert later == []
+
+
+@pytest.mark.parametrize("stop", [subprocess.TimeoutExpired("smoke", 0), KeyboardInterrupt()])
+def test_preflight_stop_leaves_no_wheel_command(
+    stop: BaseException,
+    stop_driver: tuple[list[str], Path, Path],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    argv, trial, _ = stop_driver
+
+    class StoppedWait(subprocess.Popen[bytes]):
+        def wait(self, timeout: float | None = None) -> int:
+            if timeout is None:
+                return super().wait()
+            _until(lambda: _live_commands(trial) == smoke_wheels.PILOT_WORKERS, "the commands")
+            raise stop
+
+    monkeypatch.setattr(preflight.subprocess, "Popen", StoppedWait)
+    step = preflight.Step("wheel_smoke", tuple(argv), 600)
+    status, _, _ = preflight._execute_step(step, trial)  # pyright: ignore[reportPrivateUsage]
+    assert status in {"timed_out", "interrupted"}
+    _until(lambda: _live_commands(trial) == 0, "the killed commands", STOP_SECONDS)
+    assert len(list(trial.glob("lock-*"))) == smoke_wheels.PILOT_WORKERS
+
+
+def test_every_command_goes_through_the_interruptible_owner() -> None:
+    source = Path(smoke_wheels.__file__).read_text(encoding="utf-8")
+    assert re.search(r"^\s*(import|from) subprocess", source, re.MULTILINE) is None
+
+
+def test_interrupt_refuses_commands_until_the_task_ended_and_not_after(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    refused = threading.Event()
+
+    def task() -> None:
+        _until(lambda: smoke_wheels.wheel.interrupted, "the interrupt")
+        with pytest.raises(smoke_wheels.wheel.SmokeFailure, match="interrupted"):
+            smoke_wheels.wheel.command([sys.executable, "-c", ""], tmp_path)
+        refused.set()
+
+    class Clock:
+        @staticmethod
+        def sleep(seconds: float) -> None:
+            if not smoke_wheels.wheel.interrupted:
+                raise KeyboardInterrupt
+
+    monkeypatch.setattr(smoke_wheels, "time", Clock)
+    with pytest.raises(KeyboardInterrupt):
+        smoke_wheels._finish_despite_interrupts(task)  # pyright: ignore[reportPrivateUsage]
+    assert refused.is_set()
+    assert smoke_wheels.wheel.command([sys.executable, "-c", ""], tmp_path).returncode == 0
+
+
+@pytest.mark.parametrize(("to_group", "gap"), [(True, 0.0), (False, 0.2), (False, 0.0)])
+def test_interrupt_ends_every_command_before_the_work_directory_goes(
+    to_group: bool, gap: float, stop_driver: tuple[list[str], Path, Path]
+) -> None:
+    argv, trial, temporary = stop_driver
+    process = subprocess.Popen(argv, start_new_session=True, stderr=subprocess.PIPE)
+    try:
+        _until(lambda: _live_commands(trial) == smoke_wheels.PILOT_WORKERS, "the commands")
+        if to_group:  # what a terminal does on Ctrl-C
+            os.killpg(process.pid, signal.SIGINT)
+        else:
+            for _ in range(4):  # an impatient user must not remove files in use
+                process.send_signal(signal.SIGINT)
+                time.sleep(gap)
+            for _ in range(20):
+                time.sleep(0.02)
+                assert _live_commands(trial) == smoke_wheels.PILOT_WORKERS
+                assert process.poll() is None and len(list(temporary.iterdir())) == 1
+            (trial / "release").touch()
+        _, stderr = process.communicate(timeout=STOP_SECONDS)
+    finally:
+        if process.poll() is None:
+            os.killpg(process.pid, signal.SIGKILL)
+            process.wait()
+    assert process.returncode == -signal.SIGINT
+    assert stderr.rstrip().endswith(b"KeyboardInterrupt")
+    assert _live_commands(trial) == 0
+    assert list(temporary.iterdir()) == []
+    assert len(list(trial.glob("lock-*"))) == smoke_wheels.PILOT_WORKERS
