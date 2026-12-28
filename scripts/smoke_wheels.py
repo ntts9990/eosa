@@ -9,7 +9,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 from collections import Counter
 from collections.abc import Callable
 from concurrent.futures import FIRST_COMPLETED, CancelledError, Future, ThreadPoolExecutor, wait
@@ -1433,7 +1432,7 @@ def _registry_core_smoke(dist: Path) -> None:
     candidates = sorted(dist.glob("eosa-*.whl"))
     wheel.require(len(candidates) == 1, "expected one application wheel for registry-core smoke")
     app = candidates[0]
-    with tempfile.TemporaryDirectory(prefix="eosa-registry-core-smoke-") as directory:
+    with wheel.smoke_run(), wheel.work_directory("eosa-registry-core-smoke-") as directory:
         work = Path(directory).resolve()
         wheel.require(
             not work.is_relative_to(wheel.ROOT), "temporary directory must be outside checkout"
@@ -1450,6 +1449,7 @@ def _registry_core_smoke(dist: Path) -> None:
         _measurement_record_pilot(cli, work)
         _measurement_replay_pilot(cli, work)
         _trajectory_pilot(cli, work)
+        wheel.check_cancelled()
         print(
             json.dumps(
                 {
@@ -5307,7 +5307,7 @@ def run_pilots(work: Path, pilots: tuple[tuple[str, Callable[[Path], None]], ...
 def _smoke(dist: Path) -> None:
     core_wheel, app_wheel = wheel.wheels(dist)
     fixtures = wheel.ROOT / "fixtures/examples"
-    with wheel.smoke_run(), tempfile.TemporaryDirectory(prefix="eosa-wheel-smoke-") as directory:
+    with wheel.smoke_run(), wheel.work_directory("eosa-wheel-smoke-") as directory:
         work = Path(directory).resolve()
         wheel.require(
             not work.is_relative_to(wheel.ROOT), "temporary directory must be outside checkout"

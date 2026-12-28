@@ -12,8 +12,9 @@ import tempfile
 import time
 import tomllib
 import zipfile
+from collections.abc import Iterator
 from concurrent.futures import CancelledError, Future, ThreadPoolExecutor, wait
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
 from pathlib import Path
 from threading import Barrier, Event, Lock
 from typing import Any, cast
@@ -725,7 +726,7 @@ def block(*args):
 
 def observe(directory):
     # Each grandchild state is recorded when the smoke work directory goes away.
-    if Path(directory.name).name.startswith("eosa-wheel-smoke-"):
+    if Path(directory.name).name.startswith(("eosa-wheel-smoke-", "eosa-registry-core-smoke-")):
         published = {path.parent.name: state(int(path.read_text()))
                      for path in root.glob("*/grandchild.pid")}
         (root / "states.json").write_text(json.dumps(published))
@@ -736,7 +737,12 @@ cleanup = tempfile.TemporaryDirectory.cleanup
 tempfile.TemporaryDirectory.cleanup = observe
 smoke._baseline_and_measurement_chain = block
 smoke._mcp_surface_pilot = block
-raise SystemExit(smoke.main(["--dist", str(root)]))
+mode = []
+if sys.argv[4:] == ["registry"]:
+    mode = ["--registry-core"]
+    smoke.wheel.install_registry_core = lambda work, venv, app: smoke.wheel.command(
+        [sys.executable, str(tree), str(root / "registry"), limit], work)
+raise SystemExit(smoke.main(["--dist", str(root), *mode]))
 """
 
 
@@ -827,6 +833,291 @@ def test_run_child_timeout_reaps_grandchildren_before_work_removal(
 
 
 @pytest.mark.skipif(os.name != "posix", reason="POSIX process groups")
+def test_timeout_survives_a_group_that_holds_only_its_exited_leader(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The command exited, but a process outside its group holds the output pipe open."""
+    release, ended, started = (tmp_path / name for name in ("release", "ended", "started"))
+    holder = (
+        "import sys, time; from pathlib import Path; "
+        "Path(sys.argv[4]).touch(); end = time.monotonic() + float(sys.argv[3])\n"
+        "while not Path(sys.argv[1]).exists() and time.monotonic() < end: time.sleep(0.01)\n"
+        "Path(sys.argv[2]).touch()"
+    )
+    code = (
+        "import subprocess, sys; "
+        "subprocess.Popen([sys.executable, '-c', *sys.argv[1:]], start_new_session=True)"
+    )
+    limit = str(CHILD_LIMIT_SECONDS)
+    states: list[str] = []
+    original = smoke_wheels.wheel.reap_tree
+
+    def reap_tree(child: subprocess.Popen[bytes]) -> None:
+        states.append(_process_state(child.pid))
+        original(child)
+
+    monkeypatch.setattr(smoke_wheels.wheel, "reap_tree", reap_tree)
+    try:
+        # macOS answers EPERM, not success, when every member of the group is a zombie.
+        with pytest.raises(subprocess.TimeoutExpired):
+            smoke_wheels.wheel.run_child(
+                [sys.executable, "-c", code, holder]
+                + [str(release), str(ended), limit, str(started)],
+                cwd=tmp_path,
+                timeout=3,
+            )
+        assert started.exists() and not ended.exists(), "the pipe was not held open"
+        assert len(states) == 1 and states[0].startswith("Z"), "the command had not exited"
+    finally:
+        release.touch()
+        deadline = time.monotonic() + CHILD_LIMIT_SECONDS
+        while started.exists() and not ended.exists() and time.monotonic() < deadline:
+            time.sleep(0.01)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX process groups")
+@pytest.mark.parametrize("ending", ["success", "failure", "undecodable", "cancelled"])
+def test_an_exited_command_leaves_no_grandchild_behind(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ending: str
+) -> None:
+    """The grandchild holds no pipe, so the command completes while it still runs."""
+    marker = tmp_path / "grandchild.pid"
+    code = (
+        "import subprocess, sys, time; from pathlib import Path\n"
+        "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(5)'],"
+        " stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\n"
+        "Path(sys.argv[1]).write_text(str(child.pid))\n"
+        "if sys.argv[2] == 'undecodable': sys.stdout.buffer.write(bytes([255]))\n"
+        "raise SystemExit(3 if sys.argv[2] == 'failure' else 0)"
+    )
+    before: list[str] = []
+    original = smoke_wheels.wheel.reap_tree
+
+    def reap_tree(child: subprocess.Popen[bytes]) -> None:
+        before.append(_process_state(int(marker.read_text())))
+        original(child)
+
+    monkeypatch.setattr(smoke_wheels.wheel, "reap_tree", reap_tree)
+    args = [sys.executable, "-c", code, str(marker), ending]
+    with smoke_wheels.wheel.smoke_run() as run:
+        if ending == "cancelled":
+
+            def cancel(child: subprocess.Popen[bytes], *limits: float) -> None:
+                while not _terminated(_process_state(child.pid)):
+                    time.sleep(0.01)
+                run.stop_requested.set()
+
+            monkeypatch.setattr(smoke_wheels.wheel, "_wait_for_exit", cancel)
+        if ending in {"success", "failure"}:
+            result = smoke_wheels.wheel.run_child(args, cwd=tmp_path, timeout=CHILD_LIMIT_SECONDS)
+            assert result.returncode == (3 if ending == "failure" else 0)
+        else:
+            error = CancelledError if ending == "cancelled" else UnicodeDecodeError
+            with pytest.raises(error):
+                smoke_wheels.wheel.run_child(args, cwd=tmp_path, timeout=CHILD_LIMIT_SECONDS)
+    assert len(before) == 1 and not _terminated(before[0])
+    assert _terminated(_process_state(int(marker.read_text())))
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX process groups")
+@pytest.mark.parametrize(
+    "fault", ["member alive", "leader alive", "no process table", "failing process table"]
+)
+def test_a_live_process_keeps_the_work_directory(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    fault: str,
+) -> None:
+    for name in ("eosa_core", "eosa"):
+        (tmp_path / f"{name}-0.0.2-py3-none-any.whl").write_bytes(b"candidate")
+    real_killpg = os.killpg
+
+    def refuse(pgid: int, sig: int) -> None:
+        if sig == signal.SIGKILL and fault != "leader alive":
+            real_killpg(pgid, sig)
+        raise PermissionError(errno.EPERM, "Operation not permitted")
+
+    def install(work: Path, venv: Path, wheels: tuple[Path, Path]) -> None:
+        seconds = 4 if fault == "leader alive" else 0
+        code = f"import os, time; os.close(1); os.close(2); time.sleep({seconds})"
+        smoke_wheels.wheel.command([sys.executable, "-c", code], work)
+
+    def live(pgid: int) -> bool:
+        return True
+
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    monkeypatch.setattr(os, "killpg", refuse)
+    monkeypatch.setattr(smoke_wheels.wheel, "REAP_SECONDS", 1)
+    monkeypatch.setattr(smoke_wheels.wheel, "install_wheels", install)
+    if fault == "member alive":
+        monkeypatch.setattr(smoke_wheels.wheel, "_has_live_member", live)
+        message = "still has a live member after SIGKILL"
+    elif fault == "leader alive":
+        monkeypatch.setattr(smoke_wheels.wheel, "COMMAND_TIMEOUT", 1)
+        message = "is still alive after SIGKILL"
+    else:
+        if fault == "failing process table":
+            (tmp_path / "ps").write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+            (tmp_path / "ps").chmod(0o755)
+        monkeypatch.setenv("PATH", str(tmp_path))
+        message = "after SIGKILL"
+    assert smoke_wheels.main(["--dist", str(tmp_path)]) == 1
+    kept = list(tmp_path.glob("eosa-wheel-smoke-*"))
+    captured = capsys.readouterr()
+    assert len(kept) == 1
+    assert captured.err.startswith(f"wheel smoke kept its work directory: {kept[0]}\n")
+    assert captured.err.endswith(f"{message}\n") and captured.out == ""
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX process groups")
+def test_a_live_process_of_a_failed_run_keeps_the_work_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The first failure owns the result, although the live process belongs to its sibling."""
+    for name in ("eosa_core", "eosa"):
+        (tmp_path / f"{name}-0.0.2-py3-none-any.whl").write_bytes(b"candidate")
+    tree = _write_tree(tmp_path)
+    markers = tmp_path / "sibling"
+
+    def fail(cli: Path, work: Path) -> None:
+        _wait_for_trees(markers)
+        raise smoke_wheels.wheel.SmokeFailure("primary failure")
+
+    def sibling(cli: Path, fixtures: Path, work: Path) -> None:
+        _run_tree(tree, markers, work)
+
+    def installed(*args: object) -> None:
+        pass
+
+    def refuse(pgid: int, sig: int) -> None:
+        if sig == signal.SIGKILL:  # Only then is the leader still unreaped.
+            os.kill(pgid, sig)
+        raise PermissionError(errno.EPERM, "Operation not permitted")
+
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    monkeypatch.setattr(os, "cpu_count", lambda: 2)
+    monkeypatch.setattr(os, "killpg", refuse)
+    monkeypatch.setattr(smoke_wheels.wheel, "REAP_SECONDS", 1)
+    monkeypatch.setattr(smoke_wheels.wheel, "install_wheels", installed)
+    monkeypatch.setattr(smoke_wheels.wheel, "check_wheel_origins", installed)
+    monkeypatch.setattr(smoke_wheels, "_baseline_and_measurement_chain", sibling)
+    monkeypatch.setattr(smoke_wheels, "_mcp_surface_pilot", fail)
+    assert smoke_wheels.main(["--dist", str(tmp_path)]) == 1
+    # The grandchild is really alive here and ends by itself at the limit of the tree.
+    kept = list(tmp_path.glob("eosa-wheel-smoke-*"))
+    assert len(kept) == 1
+    assert capsys.readouterr().err == (
+        f"wheel smoke kept its work directory: {kept[0]}\nwheel smoke failed: primary failure\n"
+    )
+
+
+@pytest.fixture
+def group(tmp_path: Path) -> Iterator[tuple[subprocess.Popen[bytes], subprocess.Popen[bytes]]]:
+    """A group leader and a second member. This process reaps both, so it decides when."""
+    args = [sys.executable, "-c", f"import time; time.sleep({CHILD_LIMIT_SECONDS})"]
+    with ExitStack() as stack:
+        leader = stack.enter_context(subprocess.Popen(args, process_group=0))
+        stack.callback(leader.kill)
+        member = stack.enter_context(subprocess.Popen(args, process_group=leader.pid))
+        stack.callback(member.kill)
+        yield leader, member
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX process groups")
+def test_reaping_waits_until_an_exited_member_has_left_the_group(
+    group: tuple[subprocess.Popen[bytes], subprocess.Popen[bytes]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    leader, member = group
+    original = os.killpg
+    probes: list[str] = []
+    reaped_at = 3
+
+    def killpg(pgid: int, sig: int) -> None:
+        if sig == 0:
+            probes.append(_process_state(member.pid))
+            if len(probes) == reaped_at:
+                member.wait(CHILD_LIMIT_SECONDS)
+        original(pgid, sig)
+
+    monkeypatch.setattr(smoke_wheels.wheel, "REAP_SECONDS", CHILD_LIMIT_SECONDS)
+    monkeypatch.setattr(os, "killpg", killpg)
+    smoke_wheels.wheel.reap_tree(leader)
+    # No probe of the zombie ended the wait. The probe after it was reaped did.
+    assert len(probes) == reaped_at and all(state != "gone" for state in probes)
+    assert leader.returncode == member.returncode == -signal.SIGKILL
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX process groups")
+@pytest.mark.parametrize("alive", [True, False])
+def test_a_refused_group_signal_hides_no_live_member(
+    group: tuple[subprocess.Popen[bytes], subprocess.Popen[bytes]],
+    monkeypatch: pytest.MonkeyPatch,
+    alive: bool,
+) -> None:
+    """EPERM also means a live member of another user; only that case is a failure."""
+    leader, member = group
+
+    def refuse(pgid: int, sig: int) -> None:
+        leader.kill()
+        raise PermissionError(errno.EPERM, "Operation not permitted")
+
+    if not alive:
+        member.kill()
+        deadline = time.monotonic() + CHILD_LIMIT_SECONDS
+        while not _terminated(_process_state(member.pid)):
+            assert time.monotonic() < deadline
+            time.sleep(0.01)
+    monkeypatch.setattr(os, "killpg", refuse)
+    expected = (
+        pytest.raises(smoke_wheels.wheel.SmokeFailure, match="live member")
+        if alive
+        else nullcontext()
+    )
+    with expected:
+        smoke_wheels.wheel.reap_tree(leader)
+    assert member.returncode is None
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX process groups")
+@pytest.mark.parametrize("answers", ["accept", "refuse", "refuse accept refuse"])
+def test_a_member_missed_by_the_group_signal_cannot_stay_unnoticed(
+    group: tuple[subprocess.Popen[bytes], subprocess.Popen[bytes]],
+    monkeypatch: pytest.MonkeyPatch,
+    answers: str,
+) -> None:
+    """macOS signals a snapshot of the group and misses a member forked at that moment.
+
+    The call is refused if everyone in the snapshot has exited by then.
+    """
+    leader, member = group
+    original = os.killpg
+    missed = answers.split()
+
+    def killpg(pgid: int, sig: int) -> None:
+        if sig == signal.SIGKILL and missed:
+            leader.kill()
+            if missed.pop(0) == "refuse":
+                raise PermissionError(errno.EPERM, "Operation not permitted")
+            return
+        original(pgid, sig)
+        if sig == signal.SIGKILL:
+            member.wait(CHILD_LIMIT_SECONDS)
+
+    monkeypatch.setattr(os, "killpg", killpg)
+    if answers == "refuse" or sys.platform == "darwin":
+        smoke_wheels.wheel.reap_tree(leader)
+        assert member.returncode == -signal.SIGKILL
+    else:
+        # Linux restarts a fork that a group signal interrupts, so one signal reaches
+        # everyone. If that did not hold, the live member would be reported.
+        with pytest.raises(smoke_wheels.wheel.SmokeFailure, match="live member"):
+            smoke_wheels.wheel.reap_tree(leader)
+        assert member.returncode is None
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX process groups")
 def test_pilot_failure_reaps_a_running_siblings_grandchildren(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -910,6 +1201,34 @@ def test_parent_signal_reaps_grandchildren_before_removing_work(
     assert all(_terminated(_process_state(grandchild)) for _, grandchild in trees)
     assert not (tmp_path / "late").exists()
     assert not list(tmp_path.glob("eosa-wheel-smoke-*"))
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX process groups")
+@pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM])
+def test_parent_signal_ends_the_registry_smoke_before_removing_work(
+    tmp_path: Path, sig: signal.Signals
+) -> None:
+    (tmp_path / "eosa-0.0.2-py3-none-any.whl").write_bytes(b"candidate")
+    tree = _write_tree(tmp_path)
+    markers = tmp_path / "registry"
+    harness = [str(tmp_path), str(tree), _TREE_LIMIT, "registry"]
+    with subprocess.Popen(
+        [sys.executable, "-c", _GRANDCHILD_SIGNAL_SMOKE, *harness],
+        cwd=smoke_wheels.wheel.ROOT,
+        env={**os.environ, "TMPDIR": str(tmp_path)},
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    ) as process:
+        _wait_for_trees(markers)
+        process.send_signal(sig)
+        stdout, stderr = process.communicate(timeout=CHILD_LIMIT_SECONDS)
+        assert process.returncode == -sig, stderr
+        assert not stdout
+    states = json.loads((tmp_path / "states.json").read_text())
+    assert set(states) == {"registry"} and _terminated(states["registry"])
+    assert _terminated(_process_state(int((markers / "grandchild.pid").read_text())))
+    assert not list(tmp_path.glob("eosa-registry-core-smoke-*"))
 
 
 @pytest.mark.skipif(os.name != "posix", reason="POSIX process groups")

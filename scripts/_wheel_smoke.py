@@ -9,10 +9,12 @@ import hashlib
 import json
 import locale
 import os
+import select
 import selectors
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 import tomllib
 import urllib.parse
@@ -21,7 +23,7 @@ import zipfile
 from collections import deque
 from collections.abc import Generator
 from concurrent.futures import CancelledError
-from contextlib import ExitStack, contextmanager, nullcontext, suppress
+from contextlib import ExitStack, closing, contextmanager, nullcontext
 from contextvars import ContextVar
 from email.parser import BytesParser
 from pathlib import Path
@@ -31,12 +33,17 @@ from typing import Any, cast
 ROOT = Path(__file__).resolve().parents[1]
 COMMAND_TIMEOUT = 120
 REAP_SECONDS = 2
+PROCESS_TABLE_TIMEOUT = 10
 REGISTRY_INDEX = "https://pypi.org/simple/"
 REGISTRY_MAX_BYTES = 16 * 1024 * 1024
 
 
 class SmokeFailure(Exception):
     """A wheel or installed CLI did not satisfy the release smoke contract."""
+
+
+class LiveProcessError(SmokeFailure):
+    """A command's process group could not be shown to have ended."""
 
 
 def require(condition: bool, message: str) -> None:
@@ -64,6 +71,7 @@ class SmokeRun:
         self.first_error: BaseException | None = None
         self._secondary: list[BaseException] = []
         self.interrupt: int | None = None
+        self.live_process = False
 
     def request_interrupt(self, signum: int, frame: object) -> None:
         # A signal can interrupt the thread that holds the admission lock.
@@ -151,6 +159,25 @@ def check_cancelled() -> None:
         raise CancelledError()
 
 
+@contextmanager
+def work_directory(prefix: str) -> Generator[str, None, None]:
+    """A temporary directory that is removed unless a live process may still use it."""
+    temporary = tempfile.TemporaryDirectory(prefix=prefix, delete=False)
+    run = _current_run.get()
+    keep = False
+    try:
+        yield temporary.name
+    except LiveProcessError:
+        keep = True
+        raise
+    finally:
+        # Another pilot's failure can own the result, so also ask the run.
+        if keep or (run is not None and run.live_process):
+            print(f"wheel smoke kept its work directory: {temporary.name}", file=sys.stderr)
+        else:
+            temporary.cleanup()
+
+
 def _exchange(
     child: subprocess.Popen[bytes], payload: str | None, timeout: float
 ) -> tuple[str, str]:
@@ -187,16 +214,28 @@ def _exchange(
     )
 
 
+def _has_exited(child: subprocess.Popen[bytes]) -> bool:
+    """Look for the exit without reaping on POSIX, so the PID keeps naming the group."""
+    if sys.platform == "darwin":
+        # Python 3.12 has no os.waitid on macOS. For a process that has already exited,
+        # the registration itself comes back as an ESRCH event.
+        exit_event = select.kevent(
+            child.pid, select.KQ_FILTER_PROC, select.KQ_EV_ADD, select.KQ_NOTE_EXIT
+        )
+        with closing(select.kqueue()) as queue:
+            return bool(queue.control([exit_event], 1, 0))
+    if os.name == "posix":
+        options = os.WEXITED | os.WNOWAIT | os.WNOHANG
+        return os.waitid(os.P_PID, child.pid, options) is not None
+    return child.poll() is not None
+
+
 def _wait_for_exit(child: subprocess.Popen[bytes], deadline: float, timeout: float) -> None:
-    while child.poll() is None:
+    while not _has_exited(child):
         check_cancelled()
-        remaining = deadline - time.monotonic()
-        if remaining <= 0:
+        if time.monotonic() >= deadline:
             raise subprocess.TimeoutExpired(child.args, timeout)
-        try:
-            child.wait(timeout=min(0.1, remaining))
-        except subprocess.TimeoutExpired:
-            continue
+        time.sleep(0.005)
 
 
 def _write_input(
@@ -219,35 +258,90 @@ def _decode_output(output: bytearray, encoding: str) -> str:
     return output.decode(encoding).replace("\r\n", "\n").replace("\r", "\n")
 
 
-def _wait_for_group(pgid: int, deadline: float) -> None:
-    """Return once the process group is empty, or when the reap budget is spent.
+def _kill_group(pgid: int, deadline: float) -> None:
+    """Send SIGKILL to every member. The caller has not reaped the leader yet.
 
-    SIGKILL is already pending for every member. What remains is a zombie waiting for
-    its reaper or a process blocked in the kernel. Only signal 0 is sent here.
+    One signal reaches everyone on Linux, which restarts a fork that a signal interrupts.
+    macOS signals a snapshot of the group and can miss a member forked at that moment, so
+    signal again until no live member accepts it. A group of zombies answers EPERM there.
+    A second refusal is needed: a member can fork and exit while the first one is decided.
+    """
+    refused = False
+    while True:
+        try:
+            os.killpg(pgid, signal.SIGKILL)
+        except ProcessLookupError:
+            return
+        except PermissionError:
+            if refused:
+                return
+            refused = True
+            continue
+        refused = False
+        if sys.platform != "darwin" or time.monotonic() >= deadline:
+            return
+        time.sleep(0.005)
+
+
+def _has_live_member(pgid: int) -> bool:
+    """Read the process table: a signal cannot tell a zombie from a live process."""
+    try:
+        table = subprocess.run(
+            ["ps", "-A", "-o", "pgid=", "-o", "stat="],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=PROCESS_TABLE_TIMEOUT,
+            process_group=0,  # A second terminal interrupt must not end this check.
+        )
+    except (OSError, subprocess.SubprocessError) as error:
+        raise LiveProcessError(f"cannot check process group {pgid} after SIGKILL") from error
+    rows = (line.split() for line in table.stdout.splitlines())
+    return any(row[0] == str(pgid) and not row[1].startswith("Z") for row in rows)
+
+
+def _wait_for_group(pgid: int, deadline: float) -> None:
+    """Return once no live process is left in the group; fail if one outlives the budget.
+
+    What remains is a zombie waiting for its reaper or a process blocked in the kernel.
+    Only ESRCH proves that the group is empty. EPERM does not: macOS reports it for a
+    group of zombies and also for a live member of another user. The leader is reaped, so
+    its group ID can be reused once the group is empty. Only signal 0 is sent here.
     """
     while True:
         try:
             os.killpg(pgid, 0)
         except ProcessLookupError:
             return
+        except PermissionError:
+            pass
         if time.monotonic() >= deadline:
-            return
+            break
         time.sleep(0.005)
+    # An orphaned zombie can stay for good, for example in a container without an init.
+    if _has_live_member(pgid):
+        raise LiveProcessError(f"process group {pgid} still has a live member after SIGKILL")
 
 
-def _reap_tree(child: subprocess.Popen[bytes]) -> None:
-    """End the command's whole process tree before its work directory can be removed."""
+def reap_tree(child: subprocess.Popen[bytes]) -> None:
+    """End the command's process group before its work directory can be removed.
+
+    This also covers a command that exited by itself and left a process behind. A
+    descendant that moved to its own session or group is outside this group and is missed.
+    """
     if child.returncode is not None:
-        return  # A completed command was reaped; its PID may belong to another process.
+        return  # Already reaped; its PID may belong to another process.
     # The direct child is unreaped, so its PID still names this command's group only.
     # Signal the group before reaping: an unreaped PID cannot have been reused.
+    deadline = time.monotonic() + REAP_SECONDS
     if os.name == "posix":
-        with suppress(ProcessLookupError):
-            os.killpg(child.pid, signal.SIGKILL)
+        _kill_group(child.pid, deadline)
     elif child.poll() is None:
         child.kill()
-    deadline = time.monotonic() + REAP_SECONDS
-    child.wait(timeout=REAP_SECONDS)
+    try:
+        child.wait(timeout=REAP_SECONDS)
+    except subprocess.TimeoutExpired as error:
+        raise LiveProcessError(f"process {child.pid} is still alive after SIGKILL") from error
     if os.name == "posix":
         _wait_for_group(child.pid, deadline)
 
@@ -276,12 +370,16 @@ def run_child(
             process_group=0 if os.name == "posix" else -1,
         )
     try:
-        stdout, stderr = _exchange(child, input, timeout)
+        try:
+            stdout, stderr = _exchange(child, input, timeout)
+        finally:
+            # Only this worker owns and waits for this direct child. Descendants can hold
+            # inherited pipe ends open, so do not drain the pipes again on cancellation.
+            reap_tree(child)
         return subprocess.CompletedProcess(args, child.returncode, stdout, stderr)
-    except BaseException:
-        # Only this worker owns and waits for this direct child. Descendants can hold
-        # inherited pipe ends open, so do not drain the pipes again on cancellation.
-        _reap_tree(child)
+    except LiveProcessError:
+        if run is not None:
+            run.live_process = True
         raise
     finally:
         for stream in (child.stdin, child.stdout, child.stderr):
