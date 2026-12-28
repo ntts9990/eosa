@@ -177,8 +177,8 @@ jobs:
           name: pypi-distributions
           path: dist
       # Signs each file with this job's OIDC identity and writes <file>.publish.attestation.
-      # It runs before setup-uv: uv 0.12.5 rejects the action's lock file, so the action
-      # installs its own pinned uv. A skipped upload leaves the attestations unused.
+      # It runs before setup-uv so the action uses its own uv rather than the pinned release.
+      # A skipped upload leaves the attestations unused.
       - name: Make a PEP 740 attestation for each eosa-core file
         uses: astral-sh/attest-action@feb3cb0c981e24ce823147a4d0027be06c8276d5 # v0.0.8
         with:
@@ -233,8 +233,8 @@ jobs:
           name: pypi-distributions
           path: dist
       # Signs each file with this job's OIDC identity and writes <file>.publish.attestation.
-      # It runs before setup-uv: uv 0.12.5 rejects the action's lock file, so the action
-      # installs its own pinned uv. A skipped upload leaves the attestations unused.
+      # It runs before setup-uv so the action uses its own uv rather than the pinned release.
+      # A skipped upload leaves the attestations unused.
       - name: Make a PEP 740 attestation for each eosa file
         uses: astral-sh/attest-action@feb3cb0c981e24ce823147a4d0027be06c8276d5 # v0.0.8
         with:

@@ -84,19 +84,34 @@ def _check_pax_headers(path: Path, label: str, headers: Mapping[str, str]) -> No
         _check_pax_key(path, label, key)
 
 
-def _parse_tar_size(size_field: bytes, path: Path, offset: int) -> int:
-    if size_field[0] & TAR_BASE256_MASK:
+def _parse_tar_octal(field: bytes, label: str, path: Path, offset: int) -> int | None:
+    """Return the value of a strict ASCII octal header field, or None when it is blank."""
+    if field[0] & TAR_BASE256_MASK:
         raise AssertionError(
-            f"{path.name}: offset {offset}: GNU base-256 tar size not allowed ({size_field!r})"
+            f"{path.name}: offset {offset}: GNU base-256 tar {label} not allowed ({field!r})"
         )
-    octal = size_field.lstrip(b" ").rstrip(b"\x00 ")
+    octal = field.lstrip(b" ").rstrip(b"\x00 ")
     if not octal:
-        return 0
+        return None
     if any(byte not in OCTAL_DIGITS for byte in octal):
         raise AssertionError(
-            f"{path.name}: offset {offset}: invalid octal tar size {size_field!r}"
+            f"{path.name}: offset {offset}: invalid octal tar {label} {field!r}"
         )
     return int(octal.decode("ascii"), 8)
+
+
+def _parse_tar_size(size_field: bytes, path: Path, offset: int) -> int:
+    return _parse_tar_octal(size_field, "size", path, offset) or 0
+
+
+def _check_tar_checksum(header: bytes, path: Path, offset: int) -> None:
+    stored = _parse_tar_octal(header[148:156], "checksum", path, offset)
+    assert stored is not None, f"{path.name}: offset {offset}: empty tar header checksum"
+    # POSIX sums the unsigned header bytes with the checksum field itself read as spaces.
+    computed = sum(header[:148]) + 8 * 0x20 + sum(header[156 : tarfile.BLOCKSIZE])
+    assert stored == computed, (
+        f"{path.name}: offset {offset}: tar header checksum {stored:o} != {computed:o}"
+    )
 
 
 def _padded_tar_size(size: int) -> int:
@@ -104,11 +119,13 @@ def _padded_tar_size(size: int) -> int:
     return ((size + block - 1) // block) * block
 
 
-def _parse_pax_size(value: str, path: Path, offset: int) -> int:
-    assert value.isascii() and value.isdigit(), (
-        f"{path.name}: offset {offset}: invalid PAX size {value!r}"
-    )
-    return int(value)
+def _parse_pax_decimal(value: str, label: str, path: Path, offset: int) -> int:
+    message = f"{path.name}: offset {offset}: invalid PAX {label} {value[:32]!r}"
+    assert value.isascii() and value.isdigit(), message
+    try:
+        return int(value)
+    except ValueError as error:  # more digits than int() converts
+        raise AssertionError(message) from error
 
 
 def _parse_raw_pax_records(payload: bytes, path: Path, offset: int) -> dict[str, str]:
@@ -117,11 +134,8 @@ def _parse_raw_pax_records(payload: bytes, path: Path, offset: int) -> dict[str,
     while pos < len(payload):
         space = payload.find(b" ", pos)
         assert space > pos, f"{path.name}: offset {offset}: malformed PAX record length"
-        length_bytes = payload[pos:space]
-        assert length_bytes.isdigit(), (
-            f"{path.name}: offset {offset}: non-decimal PAX record length {length_bytes!r}"
-        )
-        length = int(length_bytes.decode("ascii"))
+        length_text = payload[pos:space].decode("ascii", "backslashreplace")
+        length = _parse_pax_decimal(length_text, "record length", path, offset)
         end = pos + length
         assert length > space - pos + 1, (
             f"{path.name}: offset {offset}: too-short PAX record length {length}"
@@ -133,7 +147,12 @@ def _parse_raw_pax_records(payload: bytes, path: Path, offset: int) -> dict[str,
         body = payload[space + 1 : end - 1]
         eq = body.find(b"=")
         assert eq > 0, f"{path.name}: offset {offset}: malformed PAX record {body!r}"
-        key = body[:eq].decode("utf-8", "strict")
+        try:
+            key = body[:eq].decode("utf-8", "strict")
+        except UnicodeDecodeError as error:
+            raise AssertionError(
+                f"{path.name}: offset {offset}: non-UTF-8 PAX key {body[:eq]!r}"
+            ) from error
         value = body[eq + 1 :].decode("utf-8", "surrogateescape")
         _check_pax_key(path, f"raw PAX header at offset {offset}", key)
         records[key] = value
@@ -161,6 +180,7 @@ def _check_raw_header_block(header: bytes, path: Path, offset: int) -> bytes:
         f"{path.name}: offset {offset} ({entry_name!r}): "
         f"raw tar header identity {identity!r} != {TAR_PAX_IDENTITY!r} (typeflag={typeflag!r})"
     )
+    _check_tar_checksum(header, path, offset)
     return typeflag
 
 
@@ -178,11 +198,16 @@ def _check_eof_zero_blocks(raw: bytes, offset: int, path: Path) -> None:
     )
 
 
-def _check_tarfile_members(path: Path) -> None:
+def _check_tarfile_members(path: Path, raw_member_count: int) -> None:
     with tarfile.open(path, "r:gz") as archive:
         members = archive.getmembers()
         _check_pax_headers(path, "global PAX header", archive.pax_headers)
         assert members, f"{path.name}: empty tar archive"
+        # After the first member, tarfile treats an invalid header as the end of the archive.
+        assert len(members) == raw_member_count, (
+            f"{path.name}: tarfile reads {len(members)} members, "
+            f"raw tar stream has {raw_member_count}"
+        )
         fileobj = archive.fileobj
         assert fileobj is not None, f"{path.name}: unreadable tar stream"
         for member in members:
@@ -206,7 +231,8 @@ def _check_tarfile_members(path: Path) -> None:
             )
 
 
-def _check_raw_tar_blocks(path: Path) -> None:
+def _check_raw_tar_blocks(path: Path) -> int:
+    """Check every raw header block and return the number of non-PAX member headers."""
     raw = gzip.decompress(path.read_bytes())
     block = tarfile.BLOCKSIZE
     assert len(raw) >= block and len(raw) % block == 0, (
@@ -214,7 +240,8 @@ def _check_raw_tar_blocks(path: Path) -> None:
     )
     zero_block = b"\x00" * block
     offset = 0
-    non_zero_headers = 0
+    member_count = 0
+    pending_pax: tuple[int, bytes] | None = None
     saw_eof = False
     next_pax_size: int | None = None
     global_pax_size: int | None = None
@@ -222,9 +249,12 @@ def _check_raw_tar_blocks(path: Path) -> None:
         header = raw[offset : offset + block]
         if header == zero_block:
             _check_eof_zero_blocks(raw, offset, path)
+            assert pending_pax is None, (
+                f"{path.name}: offset {pending_pax[0]}: "
+                f"orphan PAX header {pending_pax[1]!r} without a following member"
+            )
             saw_eof = True
             break
-        non_zero_headers += 1
         typeflag = _check_raw_header_block(header, path, offset)
         header_size = _parse_tar_size(header[124:136], path, offset)
         if typeflag in (b"x", b"g"):
@@ -236,26 +266,30 @@ def _check_raw_tar_blocks(path: Path) -> None:
             )
             records = _parse_raw_pax_records(raw[data_start:data_end], path, offset)
             if "size" in records:
-                parsed_size = _parse_pax_size(records["size"], path, offset)
+                parsed_size = _parse_pax_decimal(records["size"], "size", path, offset)
                 if typeflag == b"x":
                     next_pax_size = parsed_size
                 else:
                     global_pax_size = parsed_size
+            pending_pax = (offset, typeflag)
             offset = next_offset
             continue
+        member_count += 1
+        pending_pax = None
         payload_size = next_pax_size if next_pax_size is not None else global_pax_size
         effective_size = header_size if payload_size is None else payload_size
         next_pax_size = None
         offset += block + _padded_tar_size(effective_size)
         assert offset <= len(raw), f"{path.name}: truncated tar payload past offset {len(raw)}"
-    assert non_zero_headers > 0, f"{path.name}: empty tar archive"
+    assert member_count > 0, f"{path.name}: empty tar archive"
     assert saw_eof, f"{path.name}: missing POSIX {TAR_EOF_ZERO_BLOCKS}-zero-block EOF marker"
+    return member_count
 
 
 def check_sdist_pax(path: Path) -> None:
     """Require a PEP 625 / PyPI-compliant PAX tar.gz sdist without GNU or vendor extensions."""
-    _check_raw_tar_blocks(path)
-    _check_tarfile_members(path)
+    raw_member_count = _check_raw_tar_blocks(path)
+    _check_tarfile_members(path, raw_member_count)
 
 
 def read_metadata_bytes(path: Path) -> bytes:
@@ -773,7 +807,7 @@ def test_sdist_pax_check_rejects_pax_gnu_sparse_headers(tmp_path: Path) -> None:
     with tarfile.open(artifact, "r:gz") as archive:
         assert archive.getmembers()[0].issparse()
     with pytest.raises(AssertionError, match="sparse member"):
-        _check_tarfile_members(artifact)
+        _check_tarfile_members(artifact, 1)
     with pytest.raises(AssertionError, match="sparse member|disallowed PAX header"):
         check_sdist_pax(artifact)
 
@@ -922,7 +956,7 @@ def test_sdist_pax_check_rejects_mid_archive_global_pax_header(tmp_path: Path) -
     eof = b"\x00" * (tarfile.BLOCKSIZE * TAR_EOF_ZERO_BLOCKS)
     artifact.write_bytes(gzip.compress(first + mid_global + second + eof))
     with pytest.raises(AssertionError, match="disallowed PAX header"):
-        _check_tarfile_members(artifact)
+        _check_tarfile_members(artifact, 2)
     with pytest.raises(AssertionError, match="disallowed PAX header"):
         check_sdist_pax(artifact)
 
@@ -1017,4 +1051,147 @@ def test_sdist_pax_check_rejects_truncated_tar_stream(tmp_path: Path) -> None:
     raw = gzip.decompress(artifact.read_bytes())
     artifact.write_bytes(gzip.compress(raw[:-100]))
     with pytest.raises(AssertionError, match="not a positive multiple of 512"):
+        check_sdist_pax(artifact)
+
+
+TAR_EOF = b"\x00" * (tarfile.BLOCKSIZE * TAR_EOF_ZERO_BLOCKS)
+CORRUPT_CHECKSUM = b"000000\x00 "
+
+
+def _with_checksum_field(entry: bytes, field: bytes) -> bytes:
+    return entry[:148] + field + entry[156:]
+
+
+@pytest.mark.parametrize(
+    "case", ["second-member", "mid-x-before-member", "trailing-x", "trailing-g"]
+)
+def test_sdist_pax_check_rejects_corrupt_checksum_after_first_member(
+    tmp_path: Path, case: str
+) -> None:
+    first = _raw_tar_entry(b"demo-0.0.1/PKG-INFO", b"0", b"Name: demo\n")
+    second = _raw_tar_entry(b"demo-0.0.1/README.md", b"0", b"# demo\n")
+    pax_x = _raw_tar_entry(b"PaxHeaders/README.md", b"x", _pax_record("comment", "x"))
+    pax_g = _raw_tar_entry(b"pax_global_header", b"g", _pax_record("comment", "g"))
+    corrupt, follower = {
+        "second-member": (second, b""),
+        "mid-x-before-member": (pax_x, second),
+        "trailing-x": (pax_x, b""),
+        "trailing-g": (pax_g, b""),
+    }[case]
+    artifact = tmp_path / "corrupt_checksum.tar.gz"
+    artifact.write_bytes(
+        gzip.compress(
+            first + _with_checksum_field(corrupt, CORRUPT_CHECKSUM) + follower + TAR_EOF
+        )
+    )
+    with tarfile.open(artifact, "r:gz") as archive:
+        assert archive.getnames() == ["demo-0.0.1/PKG-INFO"]
+    with pytest.raises(AssertionError, match=f"offset {len(first)}: tar header checksum 0 != "):
+        check_sdist_pax(artifact)
+
+
+@pytest.mark.parametrize(
+    ("field", "expected_message"),
+    [
+        (b"        ", "empty tar header checksum"),
+        (b"\x00" * 8, "empty tar header checksum"),
+        (b"\x80" + b"\x00" * 7, "GNU base-256 tar checksum not allowed"),
+        (b"-00001\x00 ", "invalid octal tar checksum"),
+        (b"+00001\x00 ", "invalid octal tar checksum"),
+        (b"00_001\x00 ", "invalid octal tar checksum"),
+        (b"000008\x00 ", "invalid octal tar checksum"),
+    ],
+    ids=["spaces", "nuls", "base256", "minus", "plus", "underscore", "non-octal-digit"],
+)
+def test_sdist_pax_check_rejects_malformed_checksum_field(
+    tmp_path: Path, field: bytes, expected_message: str
+) -> None:
+    entry = _raw_tar_entry(b"demo-0.0.1/PKG-INFO", b"0", b"Name: demo\n")
+    artifact = tmp_path / "bad_checksum_field.tar.gz"
+    artifact.write_bytes(gzip.compress(_with_checksum_field(entry, field) + TAR_EOF))
+    with pytest.raises(AssertionError, match=expected_message):
+        check_sdist_pax(artifact)
+
+
+def test_sdist_pax_check_rejects_signed_byte_checksum(tmp_path: Path) -> None:
+    entry = _raw_tar_entry("demo-0.0.1/유니코드.txt".encode(), b"0", b"demo\n")
+    header = entry[: tarfile.BLOCKSIZE]
+    high_bytes = sum(byte & TAR_BASE256_MASK != 0 for byte in header)
+    signed = int(header[148:154], 8) - 256 * high_bytes
+    artifact = tmp_path / "signed_checksum.tar.gz"
+    artifact.write_bytes(
+        gzip.compress(_with_checksum_field(entry, f"{signed:06o}\x00 ".encode()) + TAR_EOF)
+    )
+    with tarfile.open(artifact, "r:gz") as archive:
+        assert len(archive.getmembers()) == 1
+    with pytest.raises(AssertionError, match="tar header checksum"):
+        check_sdist_pax(artifact)
+
+
+@pytest.mark.parametrize("typeflag", [b"x", b"g"], ids=["x", "g"])
+@pytest.mark.parametrize("with_member", [True, False], ids=["after-member", "no-member"])
+def test_sdist_pax_check_rejects_orphan_pax_header(
+    tmp_path: Path, typeflag: bytes, with_member: bool
+) -> None:
+    member = _raw_tar_entry(b"demo-0.0.1/PKG-INFO", b"0", b"Name: demo\n")
+    orphan = _raw_tar_entry(b"PaxHeaders/orphan", typeflag, _pax_record("comment", "demo"))
+    artifact = tmp_path / "orphan_pax.tar.gz"
+    artifact.write_bytes(gzip.compress((member if with_member else b"") + orphan + TAR_EOF))
+    with pytest.raises(AssertionError, match=f"orphan PAX header {typeflag!r}"):
+        _check_raw_tar_blocks(artifact)
+    with pytest.raises(AssertionError, match=f"orphan PAX header {typeflag!r}"):
+        check_sdist_pax(artifact)
+
+
+def test_sdist_pax_check_accepts_x_and_g_headers_before_a_member(tmp_path: Path) -> None:
+    first = _raw_tar_entry(b"demo-0.0.1/PKG-INFO", b"0", b"Name: demo\n")
+    pax_g = _raw_tar_entry(b"pax_global_header", b"g", _pax_record("comment", "g"))
+    pax_x = _raw_tar_entry(b"PaxHeaders/README.md", b"x", _pax_record("comment", "x"))
+    second = _raw_tar_entry(b"demo-0.0.1/README.md", b"0", b"# demo\n")
+    artifact = tmp_path / "x_and_g.tar.gz"
+    artifact.write_bytes(gzip.compress(first + pax_g + pax_x + second + TAR_EOF))
+    check_sdist_pax(artifact)
+
+
+def test_sdist_pax_check_rejects_member_count_mismatch(tmp_path: Path) -> None:
+    # tarfile ignores the size of a directory, so it reads this payload as another member.
+    hidden = _raw_tar_entry(b"demo-0.0.1/hidden.py", b"0", b"x = 1\n")
+    first = _raw_tar_entry(b"demo-0.0.1/PKG-INFO", b"0", b"Name: demo\n")
+    directory = _raw_tar_entry(b"demo-0.0.1/src", b"5", hidden)
+    artifact = tmp_path / "member_count.tar.gz"
+    artifact.write_bytes(gzip.compress(first + directory + TAR_EOF))
+    with pytest.raises(AssertionError, match="tarfile reads 3 members, raw tar stream has 2"):
+        check_sdist_pax(artifact)
+
+
+def test_check_tarfile_members_rejects_silent_truncation(tmp_path: Path) -> None:
+    first = _raw_tar_entry(b"demo-0.0.1/PKG-INFO", b"0", b"Name: demo\n")
+    second = _raw_tar_entry(b"demo-0.0.1/README.md", b"0", b"# demo\n")
+    artifact = tmp_path / "silent_truncation.tar.gz"
+    artifact.write_bytes(
+        gzip.compress(first + _with_checksum_field(second, CORRUPT_CHECKSUM) + TAR_EOF)
+    )
+    with pytest.raises(AssertionError, match="tarfile reads 1 members, raw tar stream has 2"):
+        _check_tarfile_members(artifact, 2)
+
+
+@pytest.mark.parametrize(
+    ("records", "expected_message"),
+    [
+        (b"8 \xff\xfe=ab\n", "non-UTF-8 PAX key"),
+        (b"\xb2 a=b\n", "invalid PAX record length"),
+        ("９ a=b\n".encode(), "invalid PAX record length"),
+        (b"9" * 5000 + b" a=b\n", "invalid PAX record length"),
+        (_pax_record("size", "9" * 5000), "invalid PAX size"),
+    ],
+    ids=["non-utf8-key", "non-ascii-length", "fullwidth-length", "huge-length", "huge-size"],
+)
+def test_sdist_pax_check_rejects_undecodable_pax_records(
+    tmp_path: Path, records: bytes, expected_message: str
+) -> None:
+    pax_block = _raw_tar_entry(b"PaxHeaders/PKG-INFO", b"x", records)
+    member = _raw_tar_entry(b"demo-0.0.1/PKG-INFO", b"0", b"Name: demo\n")
+    artifact = tmp_path / "bad_pax_record.tar.gz"
+    artifact.write_bytes(gzip.compress(pax_block + member + TAR_EOF))
+    with pytest.raises(AssertionError, match=expected_message):
         check_sdist_pax(artifact)
