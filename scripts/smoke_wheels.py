@@ -7,10 +7,13 @@ import hashlib
 import json
 import os
 import shutil
-import subprocess
 import sys
 import tempfile
+import threading
+import time
 from collections import Counter
+from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, cast
 from unittest.mock import patch
@@ -24,6 +27,7 @@ else:
 
 EVIDENCE_ERROR_EXIT = 2
 STORAGE_ERROR_EXIT = 3
+PILOT_WORKERS = 4
 BASELINE_RECORD_FILE_COUNT = 7
 TRAJECTORY_OUTCOME_ACTION_SCOPE_COUNT = 64
 LEGACY_USAGE_CANARY = "PRIVATE_AGENT_TOKEN"
@@ -589,14 +593,7 @@ def _check_mcp_record_read_json(
 def _check_mcp_inspect(
     cli: Path, work: Path, projected: dict[str, Any], case: Path, state: str
 ) -> None:
-    observed = subprocess.run(
-        [str(cli), "inspect", str(case), "--json"],
-        capture_output=True,
-        text=True,
-        cwd=work,
-        check=False,
-        timeout=wheel.COMMAND_TIMEOUT,
-    )
+    observed = wheel.command([str(cli), "inspect", str(case), "--json"], work)
     wheel.require(
         observed.returncode == (0 if state == "created" else 1) and observed.stderr == "",
         "installed CLI inspect result drift",
@@ -1208,22 +1205,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
         },
     )
     request = "".join(json.dumps(message, separators=(",", ":")) + "\n" for message in messages)
-    env = os.environ.copy()
-    for name in ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV"):
-        env.pop(name, None)
-    try:
-        observed = subprocess.run(
-            [str(mcp)],
-            input=request,
-            capture_output=True,
-            text=True,
-            cwd=work,
-            env=env,
-            check=False,
-            timeout=wheel.COMMAND_TIMEOUT,
-        )
-    except subprocess.TimeoutExpired as exc:
-        raise wheel.SmokeFailure("installed MCP stdio transcript timed out") from exc
+    observed = wheel.command([str(mcp)], work, stdin=request)
     wheel.require(observed.returncode == 0 and observed.stderr == "", "installed MCP failed")
     responses = [json.loads(line) for line in observed.stdout.splitlines()]
     wheel.require(
@@ -2137,6 +2119,15 @@ def _statistics_common_pilot(cli: Path, work: Path) -> None:
         )
 
 
+def _names_smoke_path(cli: Path, output: str) -> bool:
+    """Whether ``output`` contains a path of this smoke, also one of the installed packages.
+
+    ``cli`` is ``<smoke directory>/venv/bin/eosa``. The directory of one pilot is not enough:
+    the installation is outside it.
+    """
+    return str(cli.parents[2]) in output
+
+
 def _statistics_report_pilot(cli: Path, work: Path) -> None:
     """Run selection, synthesis, and both render formats from installed wheels."""
     fixture = wheel.ROOT / "fixtures/examples/statistics"
@@ -2165,14 +2156,16 @@ def _statistics_report_pilot(cli: Path, work: Path) -> None:
         wheel.require(
             result.returncode == 0 and not result.stderr and "INSUFFICIENT_CASES" in result.stdout
             and ("<!doctype html>" in result.stdout) == (fmt == "html")
-            and "merge_authorized: false" in result.stdout and str(work) not in result.stdout,
+            and "merge_authorized: false" in result.stdout
+            and not _names_smoke_path(cli, result.stdout),
             f"installed statistics report failed its {fmt} projection",
         )
     ledger.write_bytes(ledger.read_bytes() + b"\n")
     error = wheel.command([*base, "md"], work)
     wheel.require(
         error.returncode == EVIDENCE_ERROR_EXIT and not error.stdout
-        and "INPUT_BINDING_MISMATCH" in error.stderr and str(work) not in error.stderr,
+        and "INPUT_BINDING_MISMATCH" in error.stderr
+        and not _names_smoke_path(cli, error.stderr),
         "installed statistics report did not refuse changed ledger file bytes",
     )
 
@@ -2185,7 +2178,7 @@ def _statistics_measurement_pilot(cli: Path, work: Path) -> None:
         wheel.require(
             result.returncode == EVIDENCE_ERROR_EXIT and not result.stdout
             and json.loads(result.stderr)["reason"] == reason
-            and str(work) not in result.stderr,
+            and not _names_smoke_path(cli, result.stderr),
             f"installed {arguments[0]} did not refuse with {reason}",
         )
 
@@ -4985,19 +4978,7 @@ def _trajectory_record_pilot(
         },
     )
     request = "".join(json.dumps(message, separators=(",", ":")) + "\n" for message in messages)
-    env = os.environ.copy()
-    for name in ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV"):
-        env.pop(name, None)
-    observed = subprocess.run(
-        [str(mcp)],
-        input=request,
-        capture_output=True,
-        text=True,
-        cwd=work,
-        env=env,
-        check=False,
-        timeout=wheel.COMMAND_TIMEOUT,
-    )
+    observed = wheel.command([str(mcp)], work, stdin=request)
     wheel.require(observed.returncode == 0 and observed.stderr == "", "MCP retained read failed")
     responses = [json.loads(line) for line in observed.stdout.splitlines()]
     wheel.require([item["id"] for item in responses] == [1, 2], "MCP retained read ids")
@@ -5197,6 +5178,89 @@ def _trajectory_record_v4_summary_pilot(
     )
 
 
+def _baseline_measurement_pilots(cli: Path, fixtures: Path, work: Path) -> None:
+    """These pilots read each other's records, so they share one directory and stay in order."""
+    _baseline_event_pilot(cli, fixtures, work)
+    _baseline_record_pilot(cli, fixtures, work)
+    _measurement_record_pilot(cli, work)
+    _measurement_replay_pilot(cli, work)
+
+
+def run_pilots(work: Path, pilots: Sequence[Callable[[Path], None]]) -> None:
+    """Run independent pilots on a few threads, each in its own directory below ``work``.
+
+    A running pilot is never cancelled: this returns or raises only after every started
+    command ended, by itself or at its own time limit. After a failure no later pilot starts.
+    The first failure in list order is raised, as a serial run would do; a later pilot that
+    also failed is added as a note.
+    """
+    failed: list[int] = []
+
+    def run(index: int, pilot: Callable[[Path], None]) -> None:
+        if any(other < index for other in failed):
+            return
+        try:
+            directory = work / f"pilot-{index:02d}"
+            directory.mkdir()
+            pilot(directory)
+        except BaseException:
+            failed.append(index)
+            raise
+
+    with ThreadPoolExecutor(max_workers=PILOT_WORKERS) as pool:
+        futures = [pool.submit(run, index, pilot) for index, pilot in enumerate(pilots)]
+    errors = [error for future in futures if (error := future.exception()) is not None]
+    if errors:
+        for error in errors[1:]:
+            errors[0].add_note(f"another pilot also failed: {error!r}")
+        raise errors[0]
+
+
+def _finish_despite_interrupts(task: Callable[[], None]) -> None:
+    """Run ``task`` on a thread, because Python raises KeyboardInterrupt only in the main one.
+
+    An interrupt keeps new commands from starting; ``task`` still waits for the running ones
+    before it removes their directory. An interrupt can arrive between any two statements, so
+    the outer loop catches one that misses the inner handler, for example while that handles
+    an earlier one. ``task`` does not begin before both loops can. Only an interrupt that also
+    misses the outer handler leaves this function early; after that, the next one can end the
+    process while commands run.
+    """
+    ended: list[BaseException | None] = []
+    waiting = False
+
+    def run() -> None:
+        # Under load the main thread can still be in start() when this thread runs. No command
+        # may start before the loops below can catch an interrupt.
+        while not waiting and not wheel.interrupted:
+            time.sleep(0.01)
+        failure = None
+        try:
+            task()
+        except BaseException as error:
+            failure = error
+        ended.append(failure)
+
+    try:
+        threading.Thread(target=run).start()
+        while not ended:
+            try:
+                waiting = True
+                while not ended:
+                    try:
+                        time.sleep(0.05)
+                    except KeyboardInterrupt:
+                        wheel.interrupted = True
+            except KeyboardInterrupt:
+                wheel.interrupted = True
+        if wheel.interrupted:
+            raise KeyboardInterrupt
+    finally:
+        wheel.interrupted = not ended
+    if ended[0] is not None:
+        raise ended[0]
+
+
 def _smoke(dist: Path) -> None:
     core_wheel, app_wheel = wheel.wheels(dist)
     fixtures = wheel.ROOT / "fixtures/examples"
@@ -5210,32 +5274,34 @@ def _smoke(dist: Path) -> None:
         wheels = (core_wheel, app_wheel)
         wheel.install_wheels(work, venv, wheels)
         wheel.check_wheel_origins(venv, wheels)
-        wheel.stale_core_upgrade(work, wheels)
-        _legacy_usage_pilot(cli, work)
-        _mcp_surface_pilot(cli, work)
+        # Not in the pool: this pilot changes os.environ, which every thread would see.
         _pin_cli_pilot(cli, work)
-        _evidence_pilots(cli, fixtures, work)
-        _statistics_common_pilot(cli, work)
-        _statistics_report_pilot(cli, work)
-        _statistics_measurement_pilot(cli, work)
-        _record_pilots(cli, fixtures, work)
-        _deepeval_pilot(cli, work)
-        _deepeval_flaky_fields_pilot(cli, work)
-        _deepeval_trace_pilot(cli, work)
-        _deepeval_auto_pilot(cli, work)
-        _langfuse_pilot(cli, work)
-        _langfuse_cli_pilot(cli, work)
-        _langfuse_auto_pilot(cli, work)
-        _authoring_pilot(cli, work)
-        _trajectory_pilot(cli, work)
-
-        _native_measurement_pilot(cli, fixtures, work)
-        _baseline_event_pilot(cli, fixtures, work)
-        _common_result_inspection_pilot(cli, fixtures, work)
-        _cross_artifact_review_pilot(cli, work)
-        _baseline_record_pilot(cli, fixtures, work)
-        _measurement_record_pilot(cli, work)
-        _measurement_replay_pilot(cli, work)
+        run_pilots(
+            work,
+            (
+                lambda own: wheel.stale_core_upgrade(own, wheels),
+                lambda own: _legacy_usage_pilot(cli, own),
+                lambda own: _mcp_surface_pilot(cli, own),
+                lambda own: _evidence_pilots(cli, fixtures, own),
+                lambda own: _statistics_common_pilot(cli, own),
+                lambda own: _statistics_report_pilot(cli, own),
+                lambda own: _statistics_measurement_pilot(cli, own),
+                lambda own: _record_pilots(cli, fixtures, own),
+                lambda own: _deepeval_pilot(cli, own),
+                lambda own: _deepeval_flaky_fields_pilot(cli, own),
+                lambda own: _deepeval_trace_pilot(cli, own),
+                lambda own: _deepeval_auto_pilot(cli, own),
+                lambda own: _langfuse_pilot(cli, own),
+                lambda own: _langfuse_cli_pilot(cli, own),
+                lambda own: _langfuse_auto_pilot(cli, own),
+                lambda own: _authoring_pilot(cli, own),
+                lambda own: _trajectory_pilot(cli, own),
+                lambda own: _native_measurement_pilot(cli, fixtures, own),
+                lambda own: _baseline_measurement_pilots(cli, fixtures, own),
+                lambda own: _common_result_inspection_pilot(cli, fixtures, own),
+                lambda own: _cross_artifact_review_pilot(cli, own),
+            ),
+        )
 
         malformed = work / "malformed-bundle.json"
         malformed.write_text(
@@ -5294,9 +5360,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.registry_core:
             _registry_core_smoke(args.dist.resolve())
         else:
-            _smoke(args.dist.resolve())
+            _finish_despite_interrupts(lambda: _smoke(args.dist.resolve()))
     except (wheel.SmokeFailure, OSError, json.JSONDecodeError) as exc:
-        print(f"wheel smoke failed: {exc}", file=sys.stderr)
+        lines = (f"wheel smoke failed: {exc}", *getattr(exc, "__notes__", ()))
+        print(*lines, sep="\n", file=sys.stderr)
         return 1
     print(
         "installed wheel native/evidence flows and malformed-input smoke passed"
