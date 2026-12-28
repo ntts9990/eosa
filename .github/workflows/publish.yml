@@ -51,7 +51,7 @@ jobs:
       - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
         with:
           # Matches the pinned uv_build backend so release archives use one build engine.
-          version: "0.12.5"
+          version: "0.14.0"
       - run: uv python install 3.12
       - name: Require the tag to name the package version and its changelog
         id: tag
@@ -77,7 +77,12 @@ jobs:
 
           sys.path[:0] = ["tests", "tests/gates"]
           from test_packaged_contracts import (
-              check_source, check_sdist, check_wheel, population, read_metadata_bytes,
+              check_source,
+              check_sdist,
+              check_sdist_pax,
+              check_wheel,
+              population,
+              read_metadata_bytes,
           )
 
           projects = {
@@ -94,6 +99,8 @@ jobs:
           artifacts = [path for path in Path("dist").iterdir() if path.name != ".gitignore"]
           assert {path.name for path in artifacts} == expected
           for path in artifacts:
+              if path.name.endswith(".tar.gz"):
+                  check_sdist_pax(path)
               metadata = BytesParser().parsebytes(read_metadata_bytes(path))
               package = "eosa-core" if path.name.startswith("eosa_core-") else "eosa"
               assert metadata["Name"] == package
@@ -178,7 +185,7 @@ jobs:
           paths: dist/eosa_core-*-py3-none-any.whl dist/eosa_core-*.tar.gz
       - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
         with:
-          version: "0.12.5"
+          version: "0.14.0"
       - name: Decide whether eosa-core needs an upload
         id: plan
         run: uv run --no-project --python 3.12 python scripts/pypi_release.py plan --dist dist --project eosa-core
@@ -234,7 +241,7 @@ jobs:
           paths: dist/eosa-*-py3-none-any.whl dist/eosa-*.tar.gz
       - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
         with:
-          version: "0.12.5"
+          version: "0.14.0"
       - name: Decide whether eosa needs an upload
         id: plan
         run: uv run --no-project --python 3.12 python scripts/pypi_release.py plan --dist dist --project eosa
@@ -285,7 +292,7 @@ jobs:
           path: dist
       - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
         with:
-          version: "0.12.5"
+          version: "0.14.0"
       - name: Require PyPI to serve every built file
         id: verify
         run: uv run --no-project --python 3.12 python scripts/pypi_release.py verify --dist dist
@@ -446,7 +453,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
         with:
-          version: "0.12.5"
+          version: "0.14.0"
       - name: Summarize the result
         env:
           RESULT_BUILD: ${{ needs.build.result }}

@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import gzip
 import io
 import stat
 import subprocess
 import tarfile
 import tomllib
 import zipfile
+from collections.abc import Mapping
 from email.parser import BytesParser
 from html.parser import HTMLParser
 from pathlib import Path
@@ -21,6 +23,10 @@ ROOT = repo_root(Path(__file__).resolve())
 PACKAGED = Path("src/eosa/_contracts")
 OWNERS = Path("contracts")
 WHEEL_DIR = "eosa/_contracts/"
+TAR_PAX_IDENTITY = b"ustar\x0000"
+TAR_BASE256_POSITIVE = 0x80
+DISALLOWED_PAX_PREFIXES = ("SCHILY.", "LIBARCHIVE.", "GNU.")
+GNU_TAR_TYPEFLAGS = frozenset({b"L", b"K", b"S", b"D", b"M", b"N", b"V"})
 
 
 def population(root: Path) -> list[str]:
@@ -63,6 +69,96 @@ def check_sdist(path: Path, name: str, expected: bytes) -> None:
             stream = archive.extractfile(matches[0])
             assert stream is not None
             assert stream.read() == expected, "RESOURCE_BYTES_DIFFER"
+
+
+def _check_pax_headers(path: Path, label: str, headers: Mapping[str, str]) -> None:
+    for key in headers:
+        if key.startswith(DISALLOWED_PAX_PREFIXES):
+            raise AssertionError(f"{path.name}: {label}: disallowed PAX header {key!r}")
+
+
+def _parse_tar_size(size_field: bytes, path: Path, offset: int) -> int:
+    if size_field[0] & TAR_BASE256_POSITIVE:
+        if size_field[0] != TAR_BASE256_POSITIVE:
+            raise AssertionError(
+                f"{path.name}: offset {offset}: unsupported base-256 tar size {size_field!r}"
+            )
+        return int.from_bytes(size_field[1:], "big")
+    octal = size_field.rstrip(b"\x00 ")
+    if not octal:
+        return 0
+    try:
+        return int(octal.decode("ascii"), 8)
+    except (UnicodeDecodeError, ValueError) as error:
+        raise AssertionError(
+            f"{path.name}: offset {offset}: invalid octal tar size {size_field!r}"
+        ) from error
+
+
+def _check_tarfile_members(path: Path) -> None:
+    with tarfile.open(path, "r:gz") as archive:
+        _check_pax_headers(path, "global PAX header", archive.pax_headers)
+        members = archive.getmembers()
+        assert members, f"{path.name}: empty tar archive"
+        fileobj = archive.fileobj
+        assert fileobj is not None, f"{path.name}: unreadable tar stream"
+        for member in members:
+            assert not member.issparse(), f"{path.name}: {member.name}: sparse member not allowed"
+            assert member.type != tarfile.CONTTYPE, (
+                f"{path.name}: {member.name}: contiguous member (typeflag b'7') not allowed"
+            )
+            _check_pax_headers(path, member.name, member.pax_headers)
+            assert member.offset_data >= tarfile.BLOCKSIZE, (
+                f"{path.name}: {member.name}: invalid member header offset {member.offset_data}"
+            )
+            fileobj.seek(member.offset_data - tarfile.BLOCKSIZE)
+            raw_header = fileobj.read(tarfile.BLOCKSIZE)
+            assert len(raw_header) == tarfile.BLOCKSIZE, (
+                f"{path.name}: {member.name}: truncated 512-byte tar header"
+            )
+            identity = raw_header[257:265]
+            assert identity == TAR_PAX_IDENTITY, (
+                f"{path.name}: {member.name}: tar header identity {identity!r} "
+                f"!= {TAR_PAX_IDENTITY!r}"
+            )
+
+
+def _check_raw_tar_blocks(path: Path) -> None:
+    raw = gzip.decompress(path.read_bytes())
+    block = tarfile.BLOCKSIZE
+    assert len(raw) >= block and len(raw) % block == 0, (
+        f"{path.name}: tar stream length {len(raw)} is not a positive multiple of {block}"
+    )
+    zero_block = b"\x00" * block
+    offset = 0
+    non_zero_headers = 0
+    while offset < len(raw):
+        header = raw[offset : offset + block]
+        if header == zero_block:
+            offset += block
+            continue
+        non_zero_headers += 1
+        entry_name = header[0:100].split(b"\x00", 1)[0].decode("utf-8", "replace")
+        typeflag = header[156:157]
+        identity = header[257:265]
+        assert typeflag not in GNU_TAR_TYPEFLAGS, (
+            f"{path.name}: offset {offset} ({entry_name!r}): "
+            f"GNU tar extension typeflag {typeflag!r} not allowed"
+        )
+        assert identity == TAR_PAX_IDENTITY, (
+            f"{path.name}: offset {offset} ({entry_name!r}): "
+            f"raw header identity {identity!r} != {TAR_PAX_IDENTITY!r} (typeflag={typeflag!r})"
+        )
+        size = _parse_tar_size(header[124:136], path, offset)
+        offset += block + ((size + block - 1) // block) * block
+        assert offset <= len(raw), f"{path.name}: truncated tar payload past offset {len(raw)}"
+    assert non_zero_headers > 0, f"{path.name}: empty tar archive"
+
+
+def check_sdist_pax(path: Path) -> None:
+    """Require a PEP 625 / PyPI-compliant PAX tar.gz sdist without GNU or vendor extensions."""
+    _check_tarfile_members(path)
+    _check_raw_tar_blocks(path)
 
 
 def read_metadata_bytes(path: Path) -> bytes:
@@ -256,6 +352,13 @@ def test_distributions_ship_only_runtime_build_and_legal_files(
             },
             sdist_files,
         )
+
+
+@pytest.mark.parametrize("project_root", [Path("."), Path("packages/eosa-core")])
+def test_distributions_ship_sdist_in_pax_format(distributions: Path, project_root: Path) -> None:
+    project = tomllib.loads((ROOT / project_root / "pyproject.toml").read_text())["project"]
+    archive_name = f"{project['name'].replace('-', '_')}-{project['version']}"
+    check_sdist_pax(distributions / f"{archive_name}.tar.gz")
 
 
 def test_population_is_the_build_includes() -> None:
@@ -458,3 +561,174 @@ def test_archive_guard_requires_one_resource_member(tmp_path: Path, count: int) 
                 archive.writestr(info, expected)
     with pytest.raises(AssertionError, match="^RESOURCE_MEMBER_POPULATION"):
         check_wheel(wheel, name, expected)
+
+
+def _rewrite_tar_checksum(header: bytearray) -> None:
+    header[148:156] = b"        "
+    checksum = sum(header[: tarfile.BLOCKSIZE])
+    header[148:156] = f"{checksum:06o}\x00 ".encode("ascii")
+
+
+def _write_synthetic_sdist(
+    path: Path,
+    tar_format: int,
+    member_name: str = "demo-0.0.1/PKG-INFO",
+    *,
+    member_type: bytes = tarfile.REGTYPE,
+    pax_headers: dict[str, str] | None = None,
+    global_pax_headers: dict[str, str] | None = None,
+) -> Path:
+    payload = b"Name: demo\nVersion: 0.0.1\n"
+    with tarfile.open(
+        path, "w:gz", format=tar_format, pax_headers=global_pax_headers or {}
+    ) as archive:
+        member = tarfile.TarInfo(member_name)
+        member.type = member_type
+        member.size = len(payload)
+        if pax_headers:
+            member.pax_headers = pax_headers
+        archive.addfile(member, io.BytesIO(payload))
+    return path
+
+
+@pytest.mark.parametrize(
+    ("tar_format", "member_name"),
+    [
+        (tarfile.PAX_FORMAT, "demo-0.0.1/PKG-INFO"),
+        (tarfile.PAX_FORMAT, "demo-0.0.1/" + ("long_segment_" * 9) + "유니코드.txt"),
+        (tarfile.USTAR_FORMAT, "demo-0.0.1/PKG-INFO"),
+    ],
+    ids=["pax-short-ascii", "pax-long-unicode", "pure-ustar"],
+)
+def test_sdist_pax_check_accepts_pax_and_pure_ustar(
+    tmp_path: Path, tar_format: int, member_name: str
+) -> None:
+    artifact = _write_synthetic_sdist(tmp_path / "valid.tar.gz", tar_format, member_name)
+    check_sdist_pax(artifact)
+
+
+@pytest.mark.parametrize(
+    "member_name",
+    ["demo-0.0.1/PKG-INFO", "demo-0.0.1/" + ("gnu_long_path_" * 9) + "PKG-INFO"],
+    ids=["gnu-short", "gnu-longname-L"],
+)
+def test_sdist_pax_check_rejects_gnu_tar(tmp_path: Path, member_name: str) -> None:
+    artifact = _write_synthetic_sdist(tmp_path / "gnu.tar.gz", tarfile.GNU_FORMAT, member_name)
+    with pytest.raises(AssertionError, match="ustar  "):
+        check_sdist_pax(artifact)
+
+
+def test_sdist_pax_check_rejects_v7_tar(tmp_path: Path) -> None:
+    artifact = _write_synthetic_sdist(tmp_path / "v7.tar.gz", tarfile.USTAR_FORMAT)
+    raw = bytearray(gzip.decompress(artifact.read_bytes()))
+    raw[257:265] = b"\x00" * 8
+    _rewrite_tar_checksum(raw)
+    artifact.write_bytes(gzip.compress(bytes(raw)))
+    with pytest.raises(AssertionError, match="tar header identity"):
+        check_sdist_pax(artifact)
+
+
+def test_sdist_pax_check_rejects_contiguous_member(tmp_path: Path) -> None:
+    artifact = _write_synthetic_sdist(
+        tmp_path / "contiguous.tar.gz", tarfile.PAX_FORMAT, member_type=tarfile.CONTTYPE
+    )
+    with pytest.raises(AssertionError, match="contiguous member"):
+        check_sdist_pax(artifact)
+
+
+def test_sdist_pax_check_rejects_gnu_sparse_typeflag(tmp_path: Path) -> None:
+    artifact = tmp_path / "gnu_sparse.tar.gz"
+    header = bytearray(tarfile.BLOCKSIZE)
+    header[0:19] = b"demo-0.0.1/PKG-INFO"
+    header[100:108] = b"0000644\x00"
+    header[108:116] = b"0000000\x00"
+    header[116:124] = b"0000000\x00"
+    header[124:136] = b"00000000000\x00"
+    header[136:148] = b"00000000000\x00"
+    header[156:157] = b"S"
+    header[257:265] = TAR_PAX_IDENTITY
+    _rewrite_tar_checksum(header)
+    artifact.write_bytes(gzip.compress(bytes(header) + b"\x00" * (tarfile.BLOCKSIZE * 2)))
+    with pytest.raises(AssertionError, match="sparse member|GNU tar extension typeflag"):
+        check_sdist_pax(artifact)
+
+
+def test_sdist_pax_check_rejects_pax_gnu_sparse_headers(tmp_path: Path) -> None:
+    artifact = tmp_path / "pax_sparse.tar.gz"
+    body = b"Name: demo\nVersion: 0.0.1\n"
+    sparse_map = f"1\n0\n{len(body)}\n".encode("ascii").ljust(tarfile.BLOCKSIZE, b"\x00")
+    payload = sparse_map + body
+    with tarfile.open(artifact, "w:gz", format=tarfile.PAX_FORMAT) as archive:
+        member = tarfile.TarInfo("demo-0.0.1/PKG-INFO")
+        member.size = len(payload)
+        member.pax_headers = {
+            "GNU.sparse.major": "1",
+            "GNU.sparse.minor": "0",
+            "GNU.sparse.name": "demo-0.0.1/PKG-INFO",
+            "GNU.sparse.realsize": str(len(body)),
+        }
+        archive.addfile(member, io.BytesIO(payload))
+    with tarfile.open(artifact, "r:gz") as archive:
+        assert archive.getmembers()[0].issparse()
+    with pytest.raises(AssertionError, match="sparse member"):
+        check_sdist_pax(artifact)
+
+
+@pytest.mark.parametrize(
+    "header_key",
+    ["SCHILY.xattr.user.test", "LIBARCHIVE.xattr.user.test", "GNU.dumpdir"],
+)
+def test_sdist_pax_check_rejects_vendor_and_gnu_pax_headers(
+    tmp_path: Path, header_key: str
+) -> None:
+    artifact = _write_synthetic_sdist(
+        tmp_path / "vendor.tar.gz", tarfile.PAX_FORMAT, pax_headers={header_key: "1"}
+    )
+    with pytest.raises(AssertionError, match="disallowed PAX header"):
+        check_sdist_pax(artifact)
+
+
+def test_sdist_pax_check_rejects_global_vendor_pax_header(tmp_path: Path) -> None:
+    artifact = _write_synthetic_sdist(
+        tmp_path / "global_vendor.tar.gz",
+        tarfile.PAX_FORMAT,
+        global_pax_headers={"SCHILY.xattr.user.global": "1"},
+    )
+    with pytest.raises(AssertionError, match="disallowed PAX header"):
+        check_sdist_pax(artifact)
+
+
+def test_sdist_pax_check_rejects_empty_tar_archive(tmp_path: Path) -> None:
+    artifact = tmp_path / "empty.tar.gz"
+    with tarfile.open(artifact, "w:gz", format=tarfile.PAX_FORMAT):
+        pass
+    with pytest.raises(AssertionError, match="empty tar archive"):
+        check_sdist_pax(artifact)
+
+
+def test_sdist_pax_check_rejects_gnu_longname_block_even_with_pax_identity(
+    tmp_path: Path,
+) -> None:
+    artifact = _write_synthetic_sdist(
+        tmp_path / "spoofed_L.tar.gz",
+        tarfile.GNU_FORMAT,
+        "demo-0.0.1/" + ("spoofed_long_path_" * 8) + "PKG-INFO",
+    )
+    raw = bytearray(gzip.decompress(artifact.read_bytes()))
+    offset = 0
+    block = tarfile.BLOCKSIZE
+    zero_block = b"\x00" * block
+    while offset < len(raw):
+        chunk = raw[offset : offset + block]
+        if bytes(chunk) == zero_block:
+            offset += block
+            continue
+        raw[offset + 257 : offset + 265] = TAR_PAX_IDENTITY
+        sub = bytearray(raw[offset : offset + block])
+        _rewrite_tar_checksum(sub)
+        raw[offset : offset + block] = sub
+        size = _parse_tar_size(bytes(sub[124:136]), artifact, offset)
+        offset += block + ((size + block - 1) // block) * block
+    artifact.write_bytes(gzip.compress(bytes(raw)))
+    with pytest.raises(AssertionError, match="GNU tar extension typeflag b'L'"):
+        check_sdist_pax(artifact)
