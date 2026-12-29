@@ -263,9 +263,7 @@ def inspect_exchange_contract(
         else (
             "; ".join(problems) + ". Update fixtures/conformance/goppi-exchange-contract with "
             "scripts/import_goppi_exchange_contract.py if the copy differs. For an existing "
-            "contract pin, restore the pinned index bytes. To add missing contract fields, "
-            "follow docs/release/GOPPI_PIN.md and use scripts/goppi_release_pin.py refresh "
-            "--contract with the original candidate inputs."
+            "contract pin, restore the pinned index bytes."
         )
     )
     return {
@@ -335,15 +333,15 @@ def refresh(  # noqa: PLR0913
             key: value for key, value in previous.items() if key != "exchange_contract_path"
         }
     else:
-        if previous["source_commit"] is not None and source_commit is None:
-            source_commit = cast(str, previous["source_commit"])
-            new_release["source_commit"] = source_commit
         backfill = (
             bool(contract_fields)
             and not previous.keys() & contract_fields.keys()
             and previous
             == {key: value for key, value in new_release.items() if key not in contract_fields}
         )
+        if previous["source_commit"] is not None and source_commit is None:
+            source_commit = cast(str, previous["source_commit"])
+            new_release["source_commit"] = source_commit
         if previous != new_release and not backfill:
             raise PinError(f"release pin for {version} already exists with different content")
     pins["release_history"] = history

@@ -53,6 +53,10 @@ def is_safe_relative_path(name: object) -> TypeGuard[str]:
         return False
     if "\\" in name or "\0" in name or name.startswith("/") or name.endswith("/"):
         return False
+    try:
+        name.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
     parts = name.split("/")
     if any(part in {"", ".", ".."} for part in parts):
         return False
@@ -224,10 +228,11 @@ def _validate_format_examples(
         if ex_name in seen_examples:
             problems.append(f"{label}: format {fmt_id}: duplicate example {ex_name}")
         seen_examples.add(ex_name)
-        if not is_safe_relative_path(example.get("path")):
+        path = example.get("path")
+        if not is_safe_relative_path(path):
+            detail = f"{path}: " if isinstance(path, str) else ""
             problems.append(
-                f"{label}: format {fmt_id}/{ex_name}: {example.get('path')}: "
-                "not a relative contract path"
+                f"{label}: format {fmt_id}/{ex_name}: {detail}not a relative contract path"
             )
 
 
@@ -301,8 +306,10 @@ def parse_contract_index(raw: bytes, label: str) -> tuple[dict[str, Any] | None,
         return None, [f"{label} is not a JSON object"]
     value = cast(dict[str, Any], parsed)
     problems: list[str] = []
-    if value.get("schema") != CONTRACT_SCHEMA:
-        problems.append(f"{label}: unknown schema {value.get('schema')}")
+    schema = value.get("schema")
+    if schema != CONTRACT_SCHEMA:
+        detail = f" {schema}" if isinstance(schema, str) else ""
+        problems.append(f"{label}: unknown schema{detail}")
     version = value.get("contract_version")
     if not isinstance(version, str) or not version:
         problems.append(f"{label}: missing contract_version")
@@ -457,7 +464,10 @@ def _compare_contracts(
     _verify_copy_files_on_disk(
         eosa_copy, cast(dict[str, dict[str, Any]], eosa_contract["files"]), problems
     )
-    _check_files_and_schemas_containment(goppi_contract, eosa_contract, problems)
+    try:
+        _check_files_and_schemas_containment(goppi_contract, eosa_contract, problems)
+    except RecursionError:
+        problems.append("exchange contract values are nested too deeply")
     eosa_formats = {
         cast(str, fmt["id"]): fmt for fmt in cast(list[dict[str, Any]], eosa_contract["formats"])
     }
@@ -473,7 +483,7 @@ def _compare_contracts(
     return list(dict.fromkeys(problems))
 
 
-def _parse_release_contract_pin(pins_path: Path) -> tuple[str, str, str | None]:
+def _parse_release_contract_pin(pins_path: Path) -> tuple[str, str, str]:
     try:
         pins_raw = read_safe_regular_file(
             pins_path.parent, pins_path.name, max_bytes=MAX_CONTRACT_BYTES
@@ -494,18 +504,27 @@ def _parse_release_contract_pin(pins_path: Path) -> tuple[str, str, str | None]:
     release_map = cast(dict[str, Any], release)
     contract_rel = release_map.get("exchange_contract_path")
     expected_sha = release_map.get("exchange_contract_sha256")
+    if (
+        "exchange_contract_path" not in release_map
+        and "exchange_contract_sha256" not in release_map
+    ):
+        raise ContractError(
+            "release.exchange_contract_path and release.exchange_contract_sha256 are missing. "
+            "Use scripts/goppi_release_pin.py refresh --contract with the original candidate "
+            "inputs as described in docs/release/GOPPI_PIN.md"
+        )
     if not is_safe_relative_path(contract_rel):
         raise ContractError(
-            "release.exchange_contract_path is missing or not a relative contract path; "
-            "refresh the pin with scripts/goppi_release_pin.py refresh --contract"
+            "release.exchange_contract_path is missing or not a relative contract path. "
+            "Restore the contract fields from the reviewed release pin"
         )
     if not isinstance(expected_sha, str) or not DIGEST.fullmatch(expected_sha):
         raise ContractError(
-            "release.exchange_contract_sha256 is missing or invalid; "
-            "refresh the pin with scripts/goppi_release_pin.py refresh --contract"
+            "release.exchange_contract_sha256 is missing or invalid. "
+            "Restore the contract fields from the reviewed release pin"
         )
     version = release_map.get("goppi_version")
-    if version is not None and (not isinstance(version, str) or not version):
+    if not isinstance(version, str) or not version:
         raise ContractError("release.goppi_version is invalid")
     return contract_rel, expected_sha, version
 

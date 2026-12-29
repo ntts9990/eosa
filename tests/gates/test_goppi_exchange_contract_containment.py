@@ -302,7 +302,13 @@ def test_pinned_contract_missing_broken_mismatch_or_symlink_stops(tmp_path: Path
 
     def write_pins(release: Json) -> None:
         pins_path.write_text(
-            json.dumps({"schema": pin.SCHEMA, "members": {}, "release": release}),
+            json.dumps(
+                {
+                    "schema": pin.SCHEMA,
+                    "members": {},
+                    "release": {"goppi_version": "0.0.6", **release},
+                }
+            ),
             encoding="utf-8",
         )
 
@@ -395,7 +401,7 @@ def test_pinned_contract_missing_broken_mismatch_or_symlink_stops(tmp_path: Path
         (b"{", "is not JSON"),
         (b"[]", "JSON object|invalid"),
         (b'{"release": [], "contract_version": [], "files": []}', "schema|invalid"),
-        (b"[" * 2_000 + b"]" * 2_000, "is not JSON|JSON object|invalid"),
+        (b"[" * 20_000 + b"]" * 20_000, "is not JSON"),
         (b"1" * 5_000, "is not JSON"),
         (b'{"extra":"\xff"}', "is not JSON"),
         (b" " * 1_048_577, "exceeds 1048576 bytes"),
@@ -451,7 +457,9 @@ def test_exchange_contract_cli_rejects_invalid_json_inputs(
     assert result["problems"]
 
 
-@pytest.mark.parametrize("invalid", [None, "symlink", "escape", "oversized", "pin shape"])
+@pytest.mark.parametrize(
+    "invalid", [None, "symlink", "escape", "nul", "surrogate", "oversized", "pin shape", "version"]
+)
 def test_exchange_contract_cli_reads_each_input_once(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
@@ -466,14 +474,18 @@ def test_exchange_contract_cli_reads_each_input_once(
     pins["release"]["exchange_contract_sha256"] = _sha256(CURRENT_CONTRACT_BYTES)
     if invalid == "symlink":
         pins_path.symlink_to(PINS)
-    elif invalid == "escape":
-        pins["release"]["exchange_contract_path"] = "../goppi-exchange-contract.json"
-    elif invalid == "pin shape":
-        pins["release"]["exchange_contract_path"] = ["goppi-exchange-contract.json"]
+    else:
+        overrides = {
+            "escape": {"exchange_contract_path": "../goppi-exchange-contract.json"},
+            "nul": {"exchange_contract_path": "index\x00.json"},
+            "surrogate": {"exchange_contract_path": "index\ud800.json"},
+            "pin shape": {"exchange_contract_path": ["goppi-exchange-contract.json"]},
+            "version": {"goppi_version": None},
+        }
+        pins["release"].update(overrides.get(invalid or "", {}))
+        pins_path.write_text(json.dumps(pins))
     if invalid == "oversized":
         index.write_bytes(b" " * 1_048_577)
-    if invalid != "symlink":
-        pins_path.write_text(json.dumps(pins))
 
     tracked = dict.fromkeys(
         (pins_path, index, eosa_copy / "pins.json", eosa_copy / "exchange-contract/contract.json"),
@@ -508,26 +520,65 @@ def test_exchange_contract_cli_reads_each_input_once(
     else:
         assert result["goppi_contract_version"] is None
         assert result["reason"]
+    if invalid in {"escape", "nul", "surrogate", "pin shape"}:
+        assert "not a relative contract path" in result["reason"]
+        assert "refresh --contract" not in result["reason"]
 
 
-def test_offline_containment_accepts_both_contract_indexes_at_the_limit(tmp_path: Path) -> None:
+def test_containment_refuses_contract_values_nested_too_deeply(tmp_path: Path) -> None:
+    target, raw = _build_eosa_copy(tmp_path, CURRENT_CONTRACT)
+    deep = b'{"n":' * 20_000 + b"0" + b"}" * 20_000
+    raw = raw.replace(b'"facts": {', b'"facts": {"deep":' + deep + b",", 1)
+    (target / "exchange-contract/contract.json").write_bytes(raw)
+    path = target / "pins.json"
+    pins = cast(Json, json.loads(path.read_bytes()))
+    pins["contract_sha256"] = _sha256(raw)
+    path.write_text(json.dumps(pins))
+    assert importer.containment_problems(raw, target)
+
+
+@pytest.mark.parametrize(
+    ("pinned_extra", "copy_extra", "problem"),
+    [
+        (0, 0, None),
+        (1, 0, "pinned Goppi contract goppi-exchange-contract.json: exceeds 1048576 bytes"),
+        (0, 1, "eosa exchange-contract/contract.json: exceeds 1048576 bytes"),
+    ],
+)
+def test_offline_containment_accepts_both_contract_indexes_at_the_limit(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    pinned_extra: int,
+    copy_extra: int,
+    problem: str | None,
+) -> None:
     target, raw = _build_eosa_copy(tmp_path, CURRENT_CONTRACT)
     copy_index = target / "exchange-contract/contract.json"
     copy_pins = target / "pins.json"
-    at_limit = raw.ljust(1_048_576, b" ")
-    oversized = at_limit + b" "
+    copied_bytes = raw.ljust(1_048_576 + copy_extra, b" ")
+    copy_index.write_bytes(copied_bytes)
     pins = cast(Json, json.loads(copy_pins.read_bytes()))
-    for payload, expected in (
-        (at_limit, []),
-        (oversized, ["eosa exchange-contract/contract.json: exceeds 1048576 bytes"]),
-    ):
-        copy_index.write_bytes(payload)
-        pins["contract_sha256"] = _sha256(payload)
-        copy_pins.write_text(json.dumps(pins))
-        assert importer.containment_problems(at_limit, target) == expected
-    assert importer.containment_problems(oversized, target) == [
-        "goppi contract.json: exceeds 1048576 bytes"
-    ]
+    pins["contract_sha256"] = _sha256(copied_bytes)
+    copy_pins.write_text(json.dumps(pins))
+    pinned_bytes = raw.ljust(1_048_576 + pinned_extra, b" ")
+    pinned_index = tmp_path / "goppi-exchange-contract.json"
+    pinned_index.write_bytes(pinned_bytes)
+    path = tmp_path / "pins.json"
+    pins = cast(Json, json.loads(PINS.read_bytes()))
+    pins["release"]["exchange_contract_sha256"] = _sha256(pinned_bytes)
+    path.write_text(json.dumps(pins))
+    assert pin.main(
+        [
+            "check",
+            "--mode",
+            "exchange-contract",
+            "--pins",
+            str(path),
+            "--exchange-contract-copy",
+            str(target),
+        ]
+    ) == (0 if problem is None else 1)
+    assert json.loads(capsys.readouterr().out)["problems"] == ([] if problem is None else [problem])
 
 
 def test_release_pin_refresh_and_exchange_contract_cli(

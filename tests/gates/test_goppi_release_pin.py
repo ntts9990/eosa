@@ -192,6 +192,36 @@ def test_refresh_same_version_is_idempotent_or_refused() -> None:
     assert json.dumps(pins, sort_keys=True) == original
 
 
+@pytest.mark.parametrize(
+    ("original_commit", "source_commit", "partial_contract"),
+    [
+        (COMMIT, OTHER_COMMIT, {}),
+        (None, COMMIT, {}),
+        (COMMIT, None, {}),
+        (COMMIT, COMMIT, {"exchange_contract_path": "goppi-exchange-contract.json"}),
+        (COMMIT, COMMIT, {"exchange_contract_sha256": "sha256:" + "0" * 64}),
+    ],
+)
+def test_refresh_requires_matching_source_and_absent_contract_fields_for_backfill(
+    original_commit: str | None, source_commit: str | None, partial_contract: dict[str, str]
+) -> None:
+    body = _tarball()
+    pins = _pins(body)
+    pins["release"].update({"source_commit": original_commit, **partial_contract})
+    before = json.dumps(pins, sort_keys=True)
+    contract = pin.EXCHANGE_CONTRACT_COPY / "exchange-contract/contract.json"
+    with pytest.raises(pin.PinError, match="already exists with different content"):
+        pin.refresh(
+            pins=pins,
+            version="0.0.5",
+            body=body,
+            source_commit=source_commit,
+            eosa="0.0.5",
+            contract_bytes=contract.read_bytes(),
+        )
+    assert json.dumps(pins, sort_keys=True) == before
+
+
 def test_command_json_and_failure_status(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
