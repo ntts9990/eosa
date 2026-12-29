@@ -21,6 +21,7 @@ from eosa.instrument.evidence.paired_outcomes import (
 )
 from eosa.instrument.evidence.paired_sensitivity import missingness_bounds
 from eosa.instrument.evidence.statistics_blanks import split_slice
+from eosa.instrument.evidence.statistics_numbers import checked_integer
 from eosa.instrument.evidence.statistics_stratum import Arm, CaseSlice, count_events
 
 
@@ -64,11 +65,17 @@ def _bounds_agree(units: Units, document: Mapping[str, object]) -> bool:
     )
 
 
-def _limit_agrees(units: Units, document: Mapping[str, object]) -> bool:
+def _violation_value(document: Mapping[str, object]) -> int:
+    try:
+        return checked_integer(_object(document["policy"])["violation_value"], 0, 1)
+    except ValueError as exc:
+        raise OutcomesError("INVALID_VIOLATION_POLARITY") from exc
+
+
+def _limit_agrees(units: Units, document: Mapping[str, object], value: int) -> bool:
     policy = _object(document["policy"])
     if policy.get("stratum") is not None:
         return True
-    value = int(cast(int, policy["violation_value"]))
     counts, counted = split_slice(CaseSlice(None, None, units), value)
     if counts != document["counts"]:
         return False
@@ -86,9 +93,10 @@ def _limit_agrees(units: Units, document: Mapping[str, object]) -> bool:
 
 def check_stated_results(results: StatedResults) -> None:
     """Calculate each count again from the outcomes, and refuse a result with another one."""
-    for document in results.limits:
+    limits = [(document, _violation_value(document)) for document in results.limits]
+    for document, value in limits:
         bad = 0 if _object(document[PAIRED_INPUT])["one_means"] == "pass" else 1
-        if _object(document["policy"])["violation_value"] != bad:
+        if value != bad:
             raise OutcomesError("OUTCOME_MEANING_MISMATCH")
     if results.comparison is None:
         return
@@ -97,6 +105,6 @@ def check_stated_results(results: StatedResults) -> None:
         units is None
         or not outcomes_agree(results.comparison)
         or (results.bounds is not None and not _bounds_agree(units, results.bounds))
-        or not all(_limit_agrees(units, document) for document in results.limits)
+        or not all(_limit_agrees(units, document, value) for document, value in limits)
     ):
         raise OutcomesError("RESULT_OUTCOMES_MISMATCH")

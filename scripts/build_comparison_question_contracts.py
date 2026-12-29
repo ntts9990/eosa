@@ -10,7 +10,7 @@ import json
 from typing import Any, get_args
 
 from eosa.cli.evidence import MAX_ERROR_MESSAGE_LENGTH, REFUSAL_ERROR_SCHEMA
-from eosa.instrument.evidence.common_paired import MAX_CASES
+from eosa.instrument.evidence.common_paired import MAX_CASES, MAX_REPLICATES, MIN_REPLICATES
 from eosa.instrument.evidence.comparison_question import (
     HARM_FINDINGS,
     HARM_TABLE,
@@ -44,6 +44,7 @@ from eosa.instrument.evidence.statistics_blanks import (
     STATED_GROUPED_RESULT_SCHEMA,
     STATED_RESULT_SCHEMA,
 )
+from eosa.instrument.evidence.statistics_numbers import MAX_SAFE_INTEGER
 from eosa.instrument.evidence.statistics_selection import RULES_V2
 from eosa.instrument.evidence.statistics_synthesis import (
     EXTERNAL_LIMITATION,
@@ -174,6 +175,23 @@ def build_paired_result() -> Document:
 
 def build_grouped_result() -> Document:
     result = contract(GROUPED_RESULT)
+    properties = result["properties"]
+    properties["counts"]["properties"].update({
+        "additional_repeat_slots_excluded": count(0, MAX_SAFE_INTEGER),
+        "clusters": count(1, MAX_CASES),
+        "complete_cases": count(0, MAX_CASES),
+        "planned_cases": count(1, MAX_CASES),
+        "unavailable_slots": count(0, 2 * MAX_CASES),
+    })
+    properties["cluster_sizes"]["properties"].update({
+        name: count(1, MAX_CASES) for name in ("min", "max")
+    })
+    properties["interval"]["oneOf"][0]["properties"]["replicates"] = count(
+        MIN_REPLICATES, MAX_REPLICATES,
+    )
+    properties["test"]["oneOf"][0]["properties"].update({
+        "extreme": count(0, MAX_REPLICATES), "total": count(1, MAX_REPLICATES),
+    })
     _all_reasons(result, {"reasons": "reason", "test_reasons": "test_reason"})
     result["required"] = list(dict.fromkeys(result["required"]))
     return _with_outcomes(result, grouped=True)
@@ -336,7 +354,7 @@ def _comparison() -> Document:
             for name in get_args(Reading.__value__)
         }, description="The cases that changed in each reading of the outcomes."),
         "slots": closed({"baseline": arm, "candidate": arm}),
-        "other_repeats": {"type": "integer", "minimum": 0, "maximum": 2**53 - 1},
+        "other_repeats": count(0, MAX_SAFE_INTEGER),
         "locked": closed({
             "one_means": {"const": "pass"}, "harm_margin": _HARM_MARGIN,
             "error_per_direction": {"const": ERROR_PER_DIRECTION},
@@ -417,6 +435,10 @@ def build_synthesis() -> Document:
     _goal_rows(definitions["goal_report"])
     _rejecting_goals(synthesis)
     _method_values(definitions)
+    scalar, _, refusal_shape = definitions["refusal_value"]["oneOf"]
+    scalar.update(minimum=-MAX_SAFE_INTEGER, maximum=MAX_SAFE_INTEGER)
+    for name in ("arms", "minimum"):
+        refusal_shape["properties"][name]["maximum"] = MAX_SAFE_INTEGER
     for codes in (properties["reasons"]["items"]["enum"], definitions["reject_reason"]["enum"]):
         _new_codes(codes)
     for codes in (properties["reasons"]["items"]["enum"], definitions["review_reason"]["enum"]):

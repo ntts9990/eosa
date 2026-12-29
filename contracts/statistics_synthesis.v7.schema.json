@@ -1953,6 +1953,8 @@
       "oneOf": [
         {
           "maxLength": 48,
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
           "type": [
             "null",
             "string",
@@ -1991,6 +1993,7 @@
               "type": "array"
             },
             "arms": {
+              "maximum": 9007199254740991,
               "minimum": 0,
               "type": "integer"
             },
@@ -2010,6 +2013,7 @@
               "type": "boolean"
             },
             "minimum": {
+              "maximum": 9007199254740991,
               "minimum": 0,
               "type": "integer"
             },

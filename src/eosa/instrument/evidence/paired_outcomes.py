@@ -38,6 +38,7 @@ from eosa.instrument.evidence.statistics_cluster_paired import (
     cluster_counts,
     compute_cluster_paired,
 )
+from eosa.instrument.evidence.statistics_numbers import MAX_SAFE_INTEGER, checked_integer
 
 PAIRED_INPUT: Final = "paired_input"
 OUTCOMES: Final = "outcomes"
@@ -134,13 +135,11 @@ def outcome_rows(units: Iterable[Sequence[Case]], one_means: str) -> list[dict[s
     ]
 
 
-def _whole(value: object) -> int:
-    """Convert a validated integral JSON number (including `1.0`) to an `int`."""
-    if type(value) is int:
-        return value
-    if type(value) is float and value.is_integer():
-        return int(value)
-    raise OutcomesError("OUTCOMES_NOT_THE_PLANNED_CASES")
+def _whole(value: object, minimum: int = 1, maximum: int = MAX_CASES) -> int:
+    try:
+        return checked_integer(value, minimum, maximum)
+    except ValueError as exc:
+        raise OutcomesError("OUTCOMES_NOT_THE_PLANNED_CASES") from exc
 
 
 def read_units(rows: object, one_means: str) -> Units:
@@ -165,6 +164,8 @@ def read_units(rows: object, one_means: str) -> Units:
             ]
             for _ in range(_whole(row["count"])):
                 units.append(tuple(Case(f"case-{next(number)}", *cell) for cell in cells))
+    except OutcomesError:
+        raise
     except ValueError as exc:
         raise OutcomesError("OUTCOME_NAME_NOT_KNOWN") from exc
     if outcome_rows(units, one_means) != list(recorded):
@@ -215,7 +216,7 @@ def outcomes_agree(report: Mapping[str, object]) -> bool:
         return False
     result = cast(Mapping[str, object], report["result"])
     counts = cast(Mapping[str, object], result["counts"])
-    excluded = _whole(counts["additional_repeat_slots_excluded"])
+    excluded = _whole(counts["additional_repeat_slots_excluded"], 0, MAX_SAFE_INTEGER)
     cases = tuple(case for unit in units for case in unit)
     data = CommonInput("", "", excluded, cases, read_facts(report))
     if report["schema"] == PAIRED_REPORT:

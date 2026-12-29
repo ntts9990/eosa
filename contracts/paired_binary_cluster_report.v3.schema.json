@@ -97,10 +97,12 @@
           "additionalProperties": false,
           "properties": {
             "max": {
+              "maximum": 10000,
               "minimum": 1,
               "type": "integer"
             },
             "min": {
+              "maximum": 10000,
               "minimum": 1,
               "type": "integer"
             }
@@ -123,22 +125,27 @@
           "additionalProperties": false,
           "properties": {
             "additional_repeat_slots_excluded": {
+              "maximum": 9007199254740991,
               "minimum": 0,
               "type": "integer"
             },
             "clusters": {
+              "maximum": 10000,
               "minimum": 1,
               "type": "integer"
             },
             "complete_cases": {
+              "maximum": 10000,
               "minimum": 0,
               "type": "integer"
             },
             "planned_cases": {
+              "maximum": 10000,
               "minimum": 1,
               "type": "integer"
             },
             "unavailable_slots": {
+              "maximum": 20000,
               "minimum": 0,
               "type": "integer"
             }
@@ -191,6 +198,7 @@
                   "type": "number"
                 },
                 "replicates": {
+                  "maximum": 10000,
                   "minimum": 64,
                   "type": "integer"
                 }
@@ -444,6 +452,7 @@
               ],
               "properties": {
                 "extreme": {
+                  "maximum": 10000,
                   "minimum": 0,
                   "type": "integer"
                 },
@@ -475,6 +484,7 @@
                   ]
                 },
                 "total": {
+                  "maximum": 10000,
                   "minimum": 1,
                   "type": "integer"
                 }

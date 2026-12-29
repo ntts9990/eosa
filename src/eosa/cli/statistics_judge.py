@@ -12,6 +12,7 @@ from eosa.cli.statistics_groups import group_binding, read_resampling
 from eosa.cli.statistics_input import common_input_error, validated_file
 from eosa.cli.statistics_paired import configure_source, read_grouped_input
 from eosa.instrument.evidence.paired_outcomes import JUDGE_RESULT, stated
+from eosa.instrument.evidence.statistics_numbers import checked_integer
 from eosa.instrument.evidence.statistics_stratum import (
     KNOWN_LABELS,
     Arm,
@@ -49,6 +50,10 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
     plan, plan_hash = read_resampling(plan_path, len(groups.clusters))
     confidence = float(cast(float, policy["confidence"]))
     attributes = (("known_good", "specificity"), ("known_bad", "sensitivity"))
+    expected_values = {
+        f"{name}_expected": checked_integer(policy[f"{name}_expected"], 0, 1)
+        for name, _ in attributes
+    }
     arms: tuple[Arm, ...] = ("baseline", "candidate")
     strata: list[dict[str, object]] = []
     missing = 0
@@ -57,7 +62,7 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
     try:
         for name, estimand in attributes:
             cases = slice_cases(groups, name)
-            expected = int(cast(int, policy[f"{name}_expected"]))
+            expected = expected_values[f"{name}_expected"]
             arm_results: dict[str, object] = {}
             arm_counts = {}
             for arm in arms:
@@ -100,7 +105,10 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
         "state": "not_measured" if missing else "measured",
         "reason": "unavailable_opportunities" if missing else None,
         "source": source,
-        "policy": {**policy, "file_sha256": policy_hash, "resampling_file_sha256": plan_hash},
+        "policy": {
+            **policy, **expected_values, "file_sha256": policy_hash,
+            "resampling_file_sha256": plan_hash,
+        },
         "case_groups": group_binding(groups, group_hash),
         "selection": {"stage": data.stage, "split": data.split, "primary_repeat_index": 0},
         "strata": strata,

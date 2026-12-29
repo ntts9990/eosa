@@ -5,12 +5,13 @@ from __future__ import annotations
 import copy
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from _comparison_inputs import (
     Document,
     declaration,
+    groups_of,
     ledger_arguments,
     make_ledger,
     make_results,
@@ -20,9 +21,12 @@ from _comparison_inputs import (
     write,
 )
 from eosa_core.canonical import content_digest
+from jsonschema.exceptions import ValidationError
 
+from eosa.cli.local_json import Validator
 from eosa.instrument.evidence.statistics_selection import parse_declaration
 from eosa.instrument.evidence.statistics_synthesis import StatisticsLedgerError, check_ledger
+from eosa.instrument.ingest.schema import packaged_validator
 
 MIXED = [
     ("pass", "pass"), ("pass", "fail"), ("fail", "pass"), ("fail", "fail"), ("pass", "pass"),
@@ -30,10 +34,38 @@ MIXED = [
 ]
 SIZES = [3, 3, 2]
 FORMS = pytest.mark.parametrize("sizes", [None, SIZES], ids=["cases", "groups"])
+SAFE_MAX = 9007199254740991
+
+
+def _rate_input(one_means: str) -> Document:
+    names = {"pass": "no_bad_event", "fail": "bad_event"} if one_means == "bad_event" else {}
+    pairs = [(names.get(old, old), names.get(new, new)) for old, new in MIXED]
+    return paired_input(pairs, one_means)
+
+
+def _policy(path: Path, one_means: str = "pass") -> Path:
+    return write(path, {
+        "schema": "statistics_synthesis_policy.v4", "one_means": one_means,
+        "compare_versions": None if one_means == "bad_event" else {
+            "harm_margin": "0.1", "missing_outcomes": "count_against_candidate",
+        },
+        "violation_rate": {"max_violations": 2, "blanks": "person_decides"},
+    })
 
 
 def _read(path: Path) -> Document:
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _integral_floats(value: object) -> Any:
+    if type(value) is int:
+        return float(value)
+    if isinstance(value, list):
+        return [_integral_floats(item) for item in cast(list[object], value)]
+    if isinstance(value, dict):
+        mapping = cast(dict[str, object], value)
+        return {name: _integral_floats(item) for name, item in mapping.items()}
+    return value
 
 
 def _code(ledger: Document) -> str | None:
@@ -184,44 +216,146 @@ def test_only_the_outcomes_show_groups_that_were_mixed(tmp_path: Path) -> None:
 
 
 @FORMS
-def test_integral_float_outcome_counts_assemble_and_synthesize(
+def test_integral_float_fields_compute_assemble_and_synthesize(
     tmp_path: Path, sizes: list[int] | None
 ) -> None:
     """JSON Schema accepts 1.0 as an integer; assembling and reading a ledger must too."""
-    document = paired_input(MIXED)
+    document = _integral_floats(paired_input(MIXED))
     results = make_results(tmp_path, document, sizes)
-    paired = _read(results["paired"])
-    for unit in paired["result"]["outcomes"]["units"]:
-        unit["count"] = float(unit["count"])
-        unit["planned_cases"] = float(unit["planned_cases"])
-        for cell in unit["outcomes"]:
-            cell["cases"] = float(cell["cases"])
-    write(results["paired"], paired)
+    paired_policy = tmp_path / "policy.json"
+    paired_args = ["--input", str(tmp_path / "input.json")]
     if sizes is not None:
-        rare = _read(results["rare"])
-        rare["policy"]["violation_value"] = float(rare["policy"]["violation_value"])
-        write(results["rare"], rare)
+        paired_args += ["--groups", str(tmp_path / "groups.json")]
+    paired = result("paired", *paired_args, "--policy", write(
+        paired_policy, _integral_floats(_read(paired_policy)),
+    ))
+    write(results["paired"], paired)
+    for path in results.values():
+        write(path, _integral_floats(_read(path)))
     declared = write(
         tmp_path / "declaration.json",
         declaration(document, groups=None if sizes is None else len(sizes)),
     )
     ledger_doc = result("ledger", *ledger_arguments(declared, results))
     assert ledger_doc["schema"] == "statistics_ledger.v9"
-    # Also verify reading a saved ledger whose embedded outcome counts are integral floats.
-    saved = copy.deepcopy(ledger_doc)
-    entry = next(row for row in saved["entries"] if row["command"] == "statistics-paired")
-    for unit in entry["result"]["result"]["outcomes"]["units"]:
-        unit["count"] = float(unit["count"])
-        for cell in unit["outcomes"]:
-            cell["cases"] = float(cell["cases"])
-    entry["result_digest"] = content_digest(entry["result"])
+    saved = _integral_floats(ledger_doc)
+    saved["declaration"] = ledger_doc["declaration"]
     ledger_path = write(tmp_path / "saved-float-ledger.json", saved)
-    policy = write(tmp_path / "policy.json", {
-        "schema": "statistics_synthesis_policy.v4", "one_means": "pass",
-        "compare_versions": {
-            "harm_margin": "0.1", "missing_outcomes": "count_against_candidate",
-        },
-        "violation_rate": None,
-    })
+    policy = _policy(tmp_path / "synthesis-policy.json")
+    write(policy, _integral_floats(_read(policy)))
     synthesis = result("ledger", "--ledger", ledger_path, "--policy", policy)
     assert synthesis["schema"] == "statistics_synthesis.v7"
+
+
+@FORMS
+def test_saved_repeat_exclusion_accepts_integral_float(
+    tmp_path: Path, sizes: list[int] | None
+) -> None:
+    ledger_path = make_ledger(tmp_path, paired_input(MIXED), sizes)
+    ledger = _read(ledger_path)
+    paired = next(row for row in ledger["entries"] if row["command"] == "statistics-paired")
+    paired["result"]["result"]["counts"]["additional_repeat_slots_excluded"] = 0.0
+    assert content_digest(paired["result"]) == paired["result_digest"]
+    policy = _policy(tmp_path / "policy.json")
+    before = result("ledger", "--ledger", ledger_path, "--policy", policy)
+    after = result("ledger", "--ledger", write(ledger_path, ledger), "--policy", policy)
+    assert before["goals"] == after["goals"]
+
+
+@pytest.mark.parametrize("numeric", (int, float), ids=("integer", "integral-float"))
+def test_grouped_repeat_exclusion_obeys_safe_integer_limit(
+    tmp_path: Path, numeric: type[int] | type[float]
+) -> None:
+    document = paired_input(MIXED)
+    results = make_results(tmp_path, document, SIZES)
+    declared = write(tmp_path / "declared.json", declaration(document, groups=len(SIZES)))
+    policy = _policy(tmp_path / "policy.json")
+    args = ledger_arguments(declared, results)
+    paired = _read(results["paired"])
+    counts = paired["result"]["counts"]
+    counts["additional_repeat_slots_excluded"] = numeric(SAFE_MAX)
+    write(results["paired"], paired)
+    ledger_path = write(tmp_path / "ledger.json", result("ledger", *args))
+    synthesis = result("ledger", "--ledger", ledger_path, "--policy", policy)
+    assert synthesis["goals"][0]["comparison"]["other_repeats"] == SAFE_MAX
+
+    counts["additional_repeat_slots_excluded"] = numeric(SAFE_MAX + 1)
+    write(results["paired"], paired)
+    error = refusal("ledger", *args)
+    assert (error["code"], error["reason"], error["location"]) == (
+        "INVALID_INPUT", "SCHEMA_VALIDATION_FAILED", "/result/0",
+    )
+    validator = cast(Validator, packaged_validator(paired["result"]["schema"]))
+    with pytest.raises(ValidationError, match="maximum"):
+        validator.validate(paired["result"])
+
+    ledger = _read(ledger_path)
+    entry = next(row for row in ledger["entries"] if row["command"] == "statistics-paired")
+    entry["result"] = paired
+    entry["result_digest"] = content_digest(paired)
+    assert _code(ledger) in {"OUTCOMES_NOT_THE_PLANNED_CASES", "RESULT_OUTCOMES_MISMATCH"}
+    error = refusal("ledger", "--ledger", write(ledger_path, ledger), "--policy", policy)
+    assert (error["code"], error["reason"], error["location"]) == (
+        "INVALID_INPUT", "SCHEMA_VALIDATION_FAILED", "/ledger",
+    )
+
+
+@FORMS
+@pytest.mark.parametrize("one_means,polarity", (("pass", 0.0), ("bad_event", 1.0)))
+def test_ledger_accepts_integral_float_rate_result_policy(
+    tmp_path: Path, sizes: list[int] | None, one_means: str, polarity: float
+) -> None:
+    document = _rate_input(one_means)
+    results = make_results(tmp_path, document, sizes)
+    declared = write(tmp_path / "declared.json", declaration(
+        document, groups=None if sizes is None else len(sizes)
+    ))
+    rare = _read(results["rare"])
+    rare["policy"]["violation_value"] = polarity
+    write(results["rare"], rare)
+    assembled = result("ledger", *ledger_arguments(declared, results))
+    policy = _policy(tmp_path / "policy.json", one_means)
+    ledger_path = write(tmp_path / "ledger.json", assembled)
+    synthesis = result("ledger", "--ledger", ledger_path, "--policy", policy)
+    assert synthesis["schema"] == "statistics_synthesis.v7"
+    entry = next(row for row in assembled["entries"] if row["command"] == "statistics-rare")
+    for invalid in (True, False, 0.5):
+        rare["policy"]["violation_value"] = invalid
+        write(results["rare"], rare)
+        error = refusal("ledger", *ledger_arguments(declared, results))
+        assert (error["reason"], error["location"]) == ("SCHEMA_VALIDATION_FAILED", "/result/2")
+        entry["result"] = rare
+        entry["result_digest"] = content_digest(rare)
+        error = refusal("ledger", "--ledger", write(ledger_path, assembled), "--policy", policy)
+        assert (error["reason"], error["location"]) == ("SCHEMA_VALIDATION_FAILED", "/ledger")
+
+
+@FORMS
+@pytest.mark.parametrize("one_means,polarity", (("pass", 0.0), ("bad_event", 1.0)))
+def test_rare_accepts_integral_float_policy_polarity(
+    tmp_path: Path, sizes: list[int] | None, one_means: str, polarity: float
+) -> None:
+    document = _rate_input(one_means)
+    source = write(tmp_path / "input.json", document)
+    args: list[object] = ["--input", source]
+    if sizes is not None:
+        args += ["--groups", write(tmp_path / "groups.json", groups_of(document, source, sizes))]
+    policy = {
+        "schema": f"rare_violation_policy.v{1 if sizes is None else 2}",
+        "arm": "candidate", "confidence": 0.95, "violation_value": polarity,
+    } | (
+        {"independent_units": True} if sizes is None else {
+            "dependence": "clustered", "independent_clusters": True, "stratum": None,
+        }
+    )
+    policy_path = tmp_path / "rare-policy.json"
+    accepted = result("rare", *args, "--policy", write(policy_path, policy))
+    assert type(accepted["policy"]["violation_value"]) is int
+    assert accepted["policy"]["violation_value"] == polarity
+    for invalid in (
+        True, False, 0.5, -1, 2, SAFE_MAX + 1, float(SAFE_MAX + 1), float("nan"), float("inf"),
+    ):
+        error = refusal("rare", *args, "--policy", write(policy_path, policy | {
+            "violation_value": invalid,
+        }))
+        assert error["reason"] in {"SCHEMA_VALIDATION_FAILED", "INVALID_JSON_INPUT"}

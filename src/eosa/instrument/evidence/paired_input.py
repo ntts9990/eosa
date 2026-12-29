@@ -26,10 +26,10 @@ from eosa.instrument.evidence.comparison_lock import (
     ABSENT,
     check_outcome_meaning,
     is_flag,
-    is_number,
     refuse,
     require_form,
 )
+from eosa.instrument.evidence.statistics_numbers import checked_integer
 
 INPUT_SCHEMA_V2: Final = "goppi_eosa.paired_binary_common_input.v2"
 ONE_MEANS: Final = ("pass", "bad_event")
@@ -65,9 +65,10 @@ def _fields(value: object, names: frozenset[str] | set[str]) -> Mapping[str, obj
 
 def _whole(value: object, maximum: int) -> int:
     """Read a whole number from 0. `1.0` and `1` are the same number."""
-    valid = is_number(value) and 0 <= cast(float, value) <= maximum
-    require_form(valid and float(cast(float, value)).is_integer(), "a number is not permitted")
-    return int(cast(float, value))
+    try:
+        return checked_integer(value, 0, maximum)
+    except ValueError:
+        refuse("RECORD_FORM_INVALID", "a number is not permitted")
 
 
 def _choice(value: object, choices: Sequence[str] | frozenset[str]) -> str:

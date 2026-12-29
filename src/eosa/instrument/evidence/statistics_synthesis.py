@@ -12,7 +12,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Final, cast
 
-from eosa_core.canonical import content_digest
+from eosa_core.canonical import CanonicalizationError, content_digest
 
 from eosa.instrument.evidence import comparison_question
 from eosa.instrument.evidence.common_paired import (
@@ -78,6 +78,7 @@ from eosa.instrument.evidence.statistics_cost import (
     median_interval,
 )
 from eosa.instrument.evidence.statistics_cost import RULE as COST_RULE
+from eosa.instrument.evidence.statistics_numbers import MAX_SAFE_INTEGER, checked_integer
 from eosa.instrument.evidence.statistics_selection import (
     CLUSTER_RULE,
     COST_RULES,
@@ -368,9 +369,12 @@ def blanks_choice_missing(document: Mapping[str, object]) -> bool:
 
 
 def _cost_limit(value: object) -> int | None:
-    if value is not None and (type(value) is not int or not 0 <= value <= LIMIT):
-        raise StatisticsLedgerError("INVALID_SYNTHESIS_POLICY")
-    return value
+    if value is None:
+        return None
+    try:
+        return checked_integer(value, 0, LIMIT)
+    except ValueError as exc:
+        raise StatisticsLedgerError("INVALID_SYNTHESIS_POLICY") from exc
 
 
 def _parse_cost_policy(document: Mapping[str, object], file_sha256: str) -> SynthesisPolicy:
@@ -421,10 +425,11 @@ def _sequence(value: object) -> Sequence[object]:
     return cast(Sequence[object], value)
 
 
-def _int(value: object) -> int:
-    if type(value) is not int:
-        raise StatisticsLedgerError("INVALID_LEDGER")
-    return value
+def _int(value: object, minimum: int = -MAX_SAFE_INTEGER, maximum: int = MAX_SAFE_INTEGER) -> int:
+    try:
+        return checked_integer(value, minimum, maximum)
+    except ValueError as exc:
+        raise StatisticsLedgerError("INVALID_LEDGER") from exc
 
 
 def _number(value: object) -> float:
@@ -648,8 +653,13 @@ def _check_result_shape(rule: Rule, document: Mapping[str, object]) -> None:
             raise StatisticsLedgerError("RESULT_INPUT_IDENTITY_MISMATCH", binding=True)
     if rule.rule == RELIABILITY_RULE and not _case_repeat_sources_hold(document):
         raise StatisticsLedgerError("CASE_REPEAT_SOURCES_MISMATCH")
-    if is_split(document) and not split_counts_hold(document):
-        raise StatisticsLedgerError("RESULT_BLANKS_MISMATCH", binding=True)
+    if is_split(document):
+        try:
+            holds = split_counts_hold(document)
+        except ValueError as exc:
+            raise StatisticsLedgerError("RESULT_BLANKS_MISMATCH", binding=True) from exc
+        if not holds:
+            raise StatisticsLedgerError("RESULT_BLANKS_MISMATCH", binding=True)
     if document.get("schema") in REASONS_SCHEMAS | STATED_COMPARISONS:
         if not _reasons_hold(rule.rule, _mapping(document["result"])):
             raise StatisticsLedgerError("RESULT_REASONS_MISMATCH", binding=True)
@@ -667,20 +677,18 @@ def _check_resolution(document: Mapping[str, object]) -> None:
         test: Mapping[str, object] = (
             cast(Mapping[str, object], raw_test) if isinstance(raw_test, Mapping) else {}
         )
-        total = test.get("total")
-        if (
-            test.get("mode") != "supplied_monte_carlo"
-            or type(total) is not int
-            or total <= 0
-            or test.get("smallest_reachable_p") != monte_carlo_resolution(total)
-        ):
+        if test.get("mode") != "supplied_monte_carlo" or not _resolution_holds(test):
             raise StatisticsLedgerError("MONTE_CARLO_RESOLUTION_MISMATCH")
 
 
 def _resolution_holds(test: Mapping[str, object]) -> bool:
     """Tell if the smallest reachable p follows from the number of the rows."""
-    expected = None if test["mode"] == "exact" else monte_carlo_resolution(_int(test["total"]))
-    return test["smallest_reachable_p"] == expected
+    try:
+        total = checked_integer(test.get("total"), 1)
+    except ValueError:
+        return False
+    expected = None if test["mode"] == "exact" else monte_carlo_resolution(total)
+    return "smallest_reachable_p" in test and test["smallest_reachable_p"] == expected
 
 
 def rule_of(schema: object) -> Rule | None:
@@ -780,7 +788,7 @@ def _other_arm_counts(
     slots = _mapping(_mapping(paired["result"])["counts"])
     observed = [_int(slots[name]) for name in ("observed_zero_slots", "observed_one_slots")]
     return (
-        observed[_int(policy["violation_value"])] - violations,
+        observed[_int(policy["violation_value"], 0, 1)] - violations,
         _int(slots["planned_slots"]) - sum(observed) - unavailable,
     )
 
@@ -799,7 +807,7 @@ def _arm_counts_hold(
     slots, cells = _mapping(inner["counts"]), _mapping(inner["transitions"])
     incomplete = _int(slots["planned_cases"]) - _int(slots["complete_cases"])
     counted = ARMS.index(cast(str, policy["arm"]))
-    word = ("fail", "pass")[_int(policy["violation_value"])]
+    word = ("fail", "pass")[_int(policy["violation_value"], 0, 1)]
     arms = (
         (counted, *value_counts(rate)),
         (counted ^ 1, *_other_arm_counts(paired, rate)),
@@ -1143,6 +1151,13 @@ def _randomness(rule: Rule, document: Mapping[str, object] | None) -> dict[str, 
     return {"kind": kind, "seed": None}
 
 
+def _result_digest(result: Mapping[str, object]) -> str:
+    try:
+        return content_digest(dict(result))
+    except CanonicalizationError as exc:
+        raise StatisticsLedgerError("INVALID_LEDGER") from exc
+
+
 def _entry(rule: Rule, supplied: SuppliedResult | None) -> dict[str, object]:
     entry: dict[str, object] = {
         "rule": rule.rule,
@@ -1169,7 +1184,7 @@ def _entry(rule: Rule, supplied: SuppliedResult | None) -> dict[str, object]:
         "input_identity": identity,
         "policy_sha256": policy_sha,
         "result_file_sha256": supplied.file_sha256,
-        "result_digest": content_digest(dict(supplied.document)),
+        "result_digest": _result_digest(supplied.document),
         "result": dict(supplied.document),
     }
 
@@ -1283,7 +1298,7 @@ def _checked_entry(
         or result.get("schema") != schema
     ):
         raise StatisticsLedgerError("LEDGER_ENTRIES_MISMATCH", binding=True)
-    if content_digest(dict(result)) != entry["result_digest"]:
+    if _result_digest(result) != entry["result_digest"]:
         raise StatisticsLedgerError("LEDGER_ENTRY_DIGEST_MISMATCH", binding=True)
     _check_result_shape(rule, result)
     identity, _, policy_sha = _result_binding(rule, result)
@@ -1635,7 +1650,7 @@ def _stated_comparison(
         grouped=report["schema"] == GROUPED_REPORT,
         independent=_NOT_INDEPENDENT.isdisjoint(cast(list[str], result["reasons"])),
         facts=known_result_facts(report),
-        other_repeats=_int(_mapping(result["counts"])["additional_repeat_slots_excluded"]),
+        other_repeats=_int(_mapping(result["counts"])["additional_repeat_slots_excluded"], 0),
     )
     return compare(rule, evidence, exact_upper)
 
@@ -1742,8 +1757,8 @@ def _limit_counts(
     )
     return {
         "limit": limit,
-        "violation_value": policy["violation_value"],
-        "planned_opportunities": counts["planned_opportunities"],
+        "violation_value": _int(policy["violation_value"], 0, 1),
+        "planned_opportunities": _int(counts["planned_opportunities"]),
         "candidate": candidate,
         "baseline": baseline,
         "baseline_source": source,
@@ -1773,8 +1788,8 @@ def _blank_limit_counts(limit: int, blanks: str, rate: Mapping[str, object]) -> 
         ]
     return {
         "limit": limit,
-        "violation_value": policy["violation_value"],
-        "planned_opportunities": _mapping(rate["counts"])["planned_opportunities"],
+        "violation_value": _int(policy["violation_value"], 0, 1),
+        "planned_opportunities": _int(_mapping(rate["counts"])["planned_opportunities"]),
         "blanks_rule": blanks,
         "candidate": None if candidate is None else candidate.report(),
         "baseline": read_split(rate, "baseline").report(),
@@ -2130,7 +2145,10 @@ def outcomes_possible(
     checklist = ledger.get("checklist_binding")
     counted = _counted(supplied, declaration, None if checklist is None else _mapping(checklist))
     reference = counted.declaration
-    if type(complete) is not int or type(unavailable) is not int:
+    try:
+        complete = checked_integer(complete, 0)
+        unavailable = checked_integer(unavailable, 0)
+    except ValueError:
         return False
     if counted.known:
         return (complete, unavailable) == (

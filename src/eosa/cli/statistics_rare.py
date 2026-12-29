@@ -25,6 +25,7 @@ from eosa.instrument.evidence.statistics_blanks import (
     STATED_SCHEMAS,
     split_slice,
 )
+from eosa.instrument.evidence.statistics_numbers import checked_integer
 from eosa.instrument.evidence.statistics_stratum import (
     Arm,
     CaseSlice,
@@ -61,19 +62,16 @@ def configure(parser: argparse.ArgumentParser) -> None:
     configure_output(parser)
 
 
-def _policy(document: dict[str, object]) -> tuple[str, int, float, bool]:
+def _policy(document: dict[str, object]) -> tuple[str, float, bool]:
     if set(document) != {"schema", "arm", "violation_value", "confidence", "independent_units"}:
         raise common_input_error("INVALID_RARE_POLICY", "/policy")
     arm = document["arm"]
-    polarity = document["violation_value"]
     raw_confidence = document["confidence"]
     independent = document["independent_units"]
     if (
         document["schema"] != POLICY_SCHEMA
         or type(arm) is not str
         or arm not in ("baseline", "candidate")
-        or type(polarity) is not int
-        or polarity not in (0, 1)
         or type(raw_confidence) not in (int, float)
         or type(independent) is not bool
     ):
@@ -84,7 +82,7 @@ def _policy(document: dict[str, object]) -> tuple[str, int, float, bool]:
         raise common_input_error("INVALID_RARE_POLICY", "/policy") from exc
     if not math.isfinite(confidence) or not 0 < confidence < 1:
         raise common_input_error("INVALID_RARE_POLICY", "/policy")
-    return arm, polarity, confidence, independent
+    return arm, confidence, independent
 
 
 def _check_meaning(data: CommonInput, violation_value: int) -> bool:
@@ -104,6 +102,7 @@ def _produce_v2(
     source: dict[str, object],
     policy: dict[str, object],
     policy_hash: str,
+    polarity: int,
 ) -> dict[str, object]:
     if args.groups is None:
         raise usage_error()
@@ -115,12 +114,12 @@ def _produce_v2(
     if plan_path is not None and not design.clustered:
         raise usage_error()
     plan, plan_hash = read_resampling(plan_path, len(groups.clusters))
-    _check_meaning(data, cast(int, policy["violation_value"]))
+    _check_meaning(data, polarity)
     try:
         population = slice_cases(groups, cast(str | None, policy["stratum"]))
-        arm, value = cast(Arm, policy["arm"]), cast(int, policy["violation_value"])
+        arm = cast(Arm, policy["arm"])
         confidence = float(cast(float, policy["confidence"]))
-        report = split_rare_report(population, arm, value, design, confidence, plan)
+        report = split_rare_report(population, arm, polarity, design, confidence, plan)
     except StratumError as exc:
         raise common_input_error(str(exc), "/groups") from exc
     except (PairedSensitivityError, RareViolationLimitError) as exc:
@@ -129,7 +128,10 @@ def _produce_v2(
         "schema": RESULT_SCHEMA_V2,
         "method": METHOD_V2,
         "source": source,
-        "policy": {**policy, "file_sha256": policy_hash, "resampling_file_sha256": plan_hash},
+        "policy": {
+            **policy, "violation_value": polarity, "file_sha256": policy_hash,
+            "resampling_file_sha256": plan_hash,
+        },
         "case_groups": group_binding(groups, groups_hash),
         "selection": {"stage": data.stage, "split": data.split, "primary_repeat_index": 0},
         **report,
@@ -154,11 +156,15 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
     )
     schema = POLICY_SCHEMA_V2 if policy_doc.get("schema") == POLICY_SCHEMA_V2 else POLICY_SCHEMA
     validate(packaged_validator(schema), policy_doc, EvidenceError, "INVALID_INPUT", "/policy")
+    try:
+        polarity = checked_integer(policy_doc["violation_value"], 0, 1)
+    except ValueError as exc:
+        raise common_input_error("INVALID_RARE_POLICY", "/policy") from exc
     if schema == POLICY_SCHEMA_V2:
-        return _produce_v2(args, data, source, policy_doc, policy_sha)
+        return _produce_v2(args, data, source, policy_doc, policy_sha, polarity)
     if args.groups is not None or args.cluster_policy is not None:
         raise usage_error()
-    arm, polarity, confidence, independent = _policy(policy_doc)
+    arm, confidence, independent = _policy(policy_doc)
     separate = _check_meaning(data, polarity)
     try:
         split, population = split_slice(CaseSlice(None, None, (data.cases,)), polarity)
