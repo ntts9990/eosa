@@ -940,15 +940,30 @@ def test_null_order_when_only_same_batch_was_evaluated(
     assert answer["recomputed"]["notices"] == ["order_not_kept"]
 
 
-@pytest.mark.parametrize("stage", exchanges.STAGES)
-def test_planned_case_limit_applies_to_each_closed_stage(
-    capsys: pytest.CaptureFixture[str], tmp_path: Path, stage: str
+@pytest.mark.parametrize(
+    ("stage", "status"),
+    [
+        *((stage, "evaluated") for stage in exchanges.STAGES),
+        *((stage, "closed") for stage in exchanges.STAGES),
+        ("held_in", "not_run"),
+        ("held_out", "not_run"),
+    ],
+)
+def test_planned_case_limit_applies_in_each_stage_state(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, stage: str, status: str
 ) -> None:
-    documents = _closed(BETTER, stage)
+    if status == "evaluated":
+        documents = _documents(BETTER)
+    else:
+        documents = _closed(BETTER, stage if status == "closed" else "same_batch")
     execution = documents[EXECUTION]
+    target = execution["stages"][exchanges.STAGES.index(stage)]
+    assert target["execution_status"] == status
     limit = 10_000
-    for count in (limit, limit + 1):
-        execution["stages"][exchanges.STAGES.index(stage)]["planned_case_count"] = count
+    # An evaluated stage would need 20,000 rows at the limit, above the exchange row cap.
+    counts = (limit + 1,) if status == "evaluated" else (limit, limit + 1)
+    for count in counts:
+        target["planned_case_count"] = count
         exchanges.recount(execution, execution["stages"])
         code, answer = _run(capsys, _write(documents, tmp_path / str(count)))
         if count == limit:
