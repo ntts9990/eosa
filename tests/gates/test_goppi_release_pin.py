@@ -294,6 +294,49 @@ def test_refresh_rejects_malformed_fields_without_writing(
     assert not (tmp_path / "goppi-exchange-contract.json").exists()
 
 
+@pytest.mark.parametrize(
+    ("record", "field", "reason"),
+    [
+        ("release", "exchange_contract_path", "exchange_contract_path is invalid"),
+        ("release", "exchange_contract_sha256", "exchange_contract_sha256 is invalid"),
+        (
+            "candidate_verification",
+            "source_commit",
+            "candidate verification source commit is invalid",
+        ),
+    ],
+)
+def test_refresh_refuses_null_fields_on_a_confirmed_pin(
+    record: str, field: str, reason: str
+) -> None:
+    body = _tarball()
+    pins = pin.refresh(
+        pins=_pins(body), version="0.0.5", body=body, source_commit=COMMIT, eosa="0.0.5"
+    )
+    pins[record][field] = None
+    original = json.dumps(pins, sort_keys=True)
+    with pytest.raises(pin.PinError, match=reason):
+        pin.refresh(
+            pins=pins,
+            version="0.0.6",
+            body=_tarball("0.0.6"),
+            source_commit=OTHER_COMMIT,
+            eosa="0.0.6",
+        )
+    assert json.dumps(pins, sort_keys=True) == original
+
+
+def test_refresh_preserves_an_explicitly_unconfirmed_older_pin() -> None:
+    body = _tarball()
+    pins = _pins(body)
+    pins["release"]["source_commit"] = None
+    pin.refresh(pins=pins, version="0.0.5", body=body, source_commit=None, eosa="0.0.5")
+    assert pins["candidate_verification"]["source_commit"] is None
+    before = json.dumps(pins, sort_keys=True)
+    pin.refresh(pins=pins, version="0.0.5", body=body, source_commit=None, eosa="0.0.5")
+    assert json.dumps(pins, sort_keys=True) == before
+
+
 def test_command_json_and_failure_status(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

@@ -314,12 +314,17 @@ def _parse_json_number(token: str) -> int | float:
     value = float(token)
     if not math.isfinite(value):
         raise ValueError("non-finite JSON number")
+    if value == 0:
+        significand = token.lower().partition("e")[0]
+        if any(digit in significand for digit in "123456789"):
+            raise ValueError("JSON number changes value when read as binary64")
+        if token.startswith("-"):
+            raise ValueError("negative zero JSON number")
+        return 0
     if value.is_integer() and abs(value) > MAX_SAFE_INTEGER:
         raise ValueError("JSON integer outside the safe range")
     if _decimal_value(token) != _decimal_value(repr(value)):
         raise ValueError("JSON number changes value when read as binary64")
-    if value == 0 and token.startswith("-"):
-        raise ValueError("negative zero JSON number")
     return int(value) if value.is_integer() else value
 
 
@@ -353,13 +358,16 @@ def load_contract_json(raw: bytes) -> Any:
     """Read the JSON profile shared by both exchange-contract release checks."""
     if len(raw) > MAX_CONTRACT_BYTES:
         raise ValueError(f"JSON exceeds {MAX_CONTRACT_BYTES} bytes")
-    value = json.loads(
-        raw.decode("utf-8"),
-        parse_constant=_reject_json_constant,
-        parse_int=_parse_json_number,
-        parse_float=_parse_json_number,
-        object_pairs_hook=_json_object,
-    )
+    try:
+        value = json.loads(
+            raw.decode("utf-8"),
+            parse_constant=_reject_json_constant,
+            parse_int=_parse_json_number,
+            parse_float=_parse_json_number,
+            object_pairs_hook=_json_object,
+        )
+    except RecursionError as error:
+        raise ValueError("JSON values are nested too deeply") from error
     _check_json_strings(value)
     return value
 

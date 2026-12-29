@@ -94,12 +94,14 @@ def release_pin(pins: dict[str, Any]) -> dict[str, Any]:
     if commit is not None and (not isinstance(commit, str) or not COMMIT.fullmatch(commit)):
         raise PinError("release source_commit is invalid")
     contract_sha = value.get("exchange_contract_sha256")
-    if contract_sha is not None and (
+    if "exchange_contract_sha256" in value and (
         not isinstance(contract_sha, str) or not CONTRACT_SHA256.fullmatch(contract_sha)
     ):
         raise PinError("release exchange_contract_sha256 is invalid")
     contract_path = value.get("exchange_contract_path")
-    if contract_path is not None and not exchange_contract.is_safe_relative_path(contract_path):
+    if "exchange_contract_path" in value and not exchange_contract.is_safe_relative_path(
+        contract_path
+    ):
         raise PinError("release exchange_contract_path is invalid")
     return value
 
@@ -338,7 +340,7 @@ def refresh(  # noqa: PLR0913
     contract_fields = _contract_release_fields(contract_bytes, contract_path)
     previous = release_pin(pins)
     if "candidate_verification" in pins:
-        _candidate_record(pins, allow_unconfirmed=True)
+        _candidate_record(pins, allow_unconfirmed=previous["source_commit"] is None)
     history = pins.get("release_history", {})
     if not isinstance(history, dict):
         raise PinError("release_history is invalid")

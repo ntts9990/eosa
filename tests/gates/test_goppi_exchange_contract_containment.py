@@ -284,6 +284,8 @@ def test_exchange_json_preserves_value_across_numeric_spellings_and_unicode_esca
     assert read(b"-9007199254740991") == -((1 << 53) - 1)
     assert read(b"5e-324") == float.fromhex("0x0.0000000000001p-1022")
     assert read(rb'[{"a":1},{"a":2},"{\"a\":3}"]') == [{"a": 1}, {"a": 2}, '{"a":3}']
+    assert read('{"é":1,"e\\u0301":2}'.encode()) == {"é": 1, "e\u0301": 2}
+    read(b"[" * 128 + b"0" + b"]" * 128)
 
 
 @pytest.mark.parametrize(
@@ -292,7 +294,11 @@ def test_exchange_json_preserves_value_across_numeric_spellings_and_unicode_esca
         (b"9007199254740992", "safe range"),
         (b"-9007199254740992", "safe range"),
         (b"1e400", "non-finite"),
+        (b"-1e400", "non-finite"),
         (b"1e-400", "changes value"),
+        (b"-1e-400", "changes value"),
+        pytest.param(b"1e-" + b"1" * 4301, "changes value", id="very-long-underflow-exponent"),
+        (b"9007199254740991.5", "safe range"),
         (b"0.10000000000000001", "changes value"),
         (b"4e-324", "changes value"),
         (b"-0", "negative zero"),
@@ -302,6 +308,7 @@ def test_exchange_json_preserves_value_across_numeric_spellings_and_unicode_esca
         (rb'"\udc00"', "surrogate"),
         ("\ufeff{}".encode(), "BOM"),
         (b"[" * 129 + b"0" + b"]" * 129, "nested too deeply"),
+        pytest.param(b"[" * 20_000 + b"0" + b"]" * 20_000, "nested too deeply", id="very-deep"),
     ],
 )
 def test_exchange_json_rejects_ambiguous_data_before_schema_checks(raw: bytes, reason: str) -> None:
