@@ -181,3 +181,47 @@ def test_only_the_outcomes_show_groups_that_were_mixed(tmp_path: Path) -> None:
     ]
     entry["result_digest"] = content_digest(entry["result"])
     assert _code(edited) == "RESULT_OUTCOMES_MISMATCH"
+
+
+@FORMS
+def test_integral_float_outcome_counts_assemble_and_synthesize(
+    tmp_path: Path, sizes: list[int] | None
+) -> None:
+    """JSON Schema accepts 1.0 as an integer; assembling and reading a ledger must too."""
+    document = paired_input(MIXED)
+    results = make_results(tmp_path, document, sizes)
+    paired = _read(results["paired"])
+    for unit in paired["result"]["outcomes"]["units"]:
+        unit["count"] = float(unit["count"])
+        unit["planned_cases"] = float(unit["planned_cases"])
+        for cell in unit["outcomes"]:
+            cell["cases"] = float(cell["cases"])
+    write(results["paired"], paired)
+    if sizes is not None:
+        rare = _read(results["rare"])
+        rare["policy"]["violation_value"] = float(rare["policy"]["violation_value"])
+        write(results["rare"], rare)
+    declared = write(
+        tmp_path / "declaration.json",
+        declaration(document, groups=None if sizes is None else len(sizes)),
+    )
+    ledger_doc = result("ledger", *ledger_arguments(declared, results))
+    assert ledger_doc["schema"] == "statistics_ledger.v9"
+    # Also verify reading a saved ledger whose embedded outcome counts are integral floats.
+    saved = copy.deepcopy(ledger_doc)
+    entry = next(row for row in saved["entries"] if row["command"] == "statistics-paired")
+    for unit in entry["result"]["result"]["outcomes"]["units"]:
+        unit["count"] = float(unit["count"])
+        for cell in unit["outcomes"]:
+            cell["cases"] = float(cell["cases"])
+    entry["result_digest"] = content_digest(entry["result"])
+    ledger_path = write(tmp_path / "saved-float-ledger.json", saved)
+    policy = write(tmp_path / "policy.json", {
+        "schema": "statistics_synthesis_policy.v4", "one_means": "pass",
+        "compare_versions": {
+            "harm_margin": "0.1", "missing_outcomes": "count_against_candidate",
+        },
+        "violation_rate": None,
+    })
+    synthesis = result("ledger", "--ledger", ledger_path, "--policy", policy)
+    assert synthesis["schema"] == "statistics_synthesis.v7"

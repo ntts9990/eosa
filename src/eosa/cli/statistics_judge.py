@@ -57,7 +57,7 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
     try:
         for name, estimand in attributes:
             cases = slice_cases(groups, name)
-            expected = cast(int, policy[f"{name}_expected"])
+            expected = int(cast(int, policy[f"{name}_expected"]))
             arm_results: dict[str, object] = {}
             arm_counts = {}
             for arm in arms:

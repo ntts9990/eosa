@@ -252,6 +252,12 @@ def test_the_grouped_limit_and_the_judge_say_what_the_input_said(tmp_path: Path)
     labels = result("judge", "--input", source, "--groups", groups, "--policy", judge)
     assert labels["schema"] == "judge_validity_known_label.v2"
     assert limit["paired_input"] == labels["paired_input"]
+    judge_float = write(tmp_path / "judge-float.json", {
+        "schema": "judge_validity_policy.v1", "known_good_expected": 1.0, "known_bad_expected": 0.0,
+        "confidence": 0.95, "dependence": "clustered", "independent_clusters": True,
+    })
+    labels_float = result("judge", "--input", source, "--groups", groups, "--policy", judge_float)
+    assert labels_float["schema"] == "judge_validity_known_label.v2"
 
 
 def test_a_limit_on_the_good_outcome_is_refused(tmp_path: Path) -> None:

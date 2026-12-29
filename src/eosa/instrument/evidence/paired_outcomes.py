@@ -134,10 +134,19 @@ def outcome_rows(units: Iterable[Sequence[Case]], one_means: str) -> list[dict[s
     ]
 
 
+def _whole(value: object) -> int:
+    """Convert a validated integral JSON number (including `1.0`) to an `int`."""
+    if type(value) is int:
+        return value
+    if type(value) is float and value.is_integer():
+        return int(value)
+    raise OutcomesError("OUTCOMES_NOT_THE_PLANNED_CASES")
+
+
 def read_units(rows: object, one_means: str) -> Units:
     """Make the units of the recorded rows again. The names of the cases are new."""
     recorded = cast(Sequence[Mapping[str, object]], rows)
-    if sum(cast(int, row["count"]) * cast(int, row["planned_cases"]) for row in recorded) > (
+    if sum(_whole(row["count"]) * _whole(row["planned_cases"]) for row in recorded) > (
         MAX_CASES
     ):
         raise OutcomesError("OUTCOMES_NOT_THE_PLANNED_CASES")
@@ -146,15 +155,15 @@ def read_units(rows: object, one_means: str) -> Units:
     try:
         for row in recorded:
             cells_of = cast(Sequence[Mapping[str, object]], row["outcomes"])
-            if sum(cast(int, cell["cases"]) for cell in cells_of) != row["planned_cases"]:
+            if sum(_whole(cell["cases"]) for cell in cells_of) != _whole(row["planned_cases"]):
                 raise OutcomesError("OUTCOMES_NOT_THE_PLANNED_CASES")
             cells = [
                 (named_slot(cast(str, cell["baseline"]), one_means),
                  named_slot(cast(str, cell["candidate"]), one_means))
                 for cell in cells_of
-                for _ in range(cast(int, cell["cases"]))
+                for _ in range(_whole(cell["cases"]))
             ]
-            for _ in range(cast(int, row["count"])):
+            for _ in range(_whole(row["count"])):
                 units.append(tuple(Case(f"case-{next(number)}", *cell) for cell in cells))
     except ValueError as exc:
         raise OutcomesError("OUTCOME_NAME_NOT_KNOWN") from exc
@@ -206,7 +215,7 @@ def outcomes_agree(report: Mapping[str, object]) -> bool:
         return False
     result = cast(Mapping[str, object], report["result"])
     counts = cast(Mapping[str, object], result["counts"])
-    excluded = cast(int, counts["additional_repeat_slots_excluded"])
+    excluded = _whole(counts["additional_repeat_slots_excluded"])
     cases = tuple(case for unit in units for case in unit)
     data = CommonInput("", "", excluded, cases, read_facts(report))
     if report["schema"] == PAIRED_REPORT:

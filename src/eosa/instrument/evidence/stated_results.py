@@ -68,7 +68,7 @@ def _limit_agrees(units: Units, document: Mapping[str, object]) -> bool:
     policy = _object(document["policy"])
     if policy.get("stratum") is not None:
         return True
-    value = cast(int, policy["violation_value"])
+    value = int(cast(int, policy["violation_value"]))
     counts, counted = split_slice(CaseSlice(None, None, units), value)
     if counts != document["counts"]:
         return False
