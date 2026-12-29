@@ -10,6 +10,7 @@ from collections.abc import Mapping, Sequence
 from decimal import Decimal
 from typing import Final, cast
 
+from eosa.cli.evidence import plain_report
 from eosa.instrument.evidence.comparison_question import Notice
 from eosa.instrument.evidence.paired_outcomes import PAIRED_INPUT
 from eosa.instrument.evidence.statistics_synthesis import EXTERNAL_LIMITATION
@@ -138,6 +139,12 @@ def external_statement(document: Row) -> list[str]:
     # A synthesis has the input of the primary choice, but the limits of all choices.
     limits = cast(Sequence[str], document.get("limitations", ()))
     return [EXTERNAL_SENTENCE] if source == "external" or EXTERNAL_LIMITATION in limits else []
+
+
+def human_with_external(report: dict[str, object]) -> str:
+    """Say before the JSON that a test that ran elsewhere has no result of the comparison."""
+    head, body = plain_report(report).split("\n", 1)
+    return "\n".join([head, *external_statement(report), body])
 
 
 def comparison_statements(synthesis: Row, *, numbered: bool = False) -> list[str]:

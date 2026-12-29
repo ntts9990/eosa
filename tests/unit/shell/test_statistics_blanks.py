@@ -657,7 +657,47 @@ def test_the_removed_ledger_is_refused(run: Run) -> None:
     error = run.refusal(
         "statistics-ledger", "--ledger", run.bench.write("old.json", document)
     )
-    assert (error["code"], error["location"]) == ("INVALID_INPUT", "/ledger")
+    assert (error["schema"], error["reason"], error["location"]) == (
+        "evidence_error.v4", "VERSION_NOT_READ", "/ledger"
+    )
+    assert "statistics_ledger.v8" in error["message"]
+
+
+@pytest.mark.parametrize("schema", ("rare_violation_upper.v3", "rare_violation_upper.v4"))
+def test_removed_rare_result_versions_return_version_not_read(run: Run, schema: str) -> None:
+    rare_path = run.rare(run.source([0, "infra", 1]))
+    removed = run.bench.write(f"{schema}.json", run.bench.load(rare_path) | {"schema": schema})
+    declaration = run.bench.declaration([(1, 1)] * 3, "violation_rate")
+    error = run.refusal(
+        "statistics-ledger", "--declaration", declaration, "--result", removed
+    )
+    assert (error["schema"], error["reason"], error["location"]) == (
+        "evidence_error.v4", "VERSION_NOT_READ", "/result/0"
+    )
+    assert f"`{schema}` is not read any more." in error["message"]
+
+
+def test_removed_synthesis_v6_in_render_report_returns_version_not_read(run: Run) -> None:
+    ledger = run.ledger(3, run.rare(run.source([0, "infra", 1])))
+    policy = run.policy(1, RULES[0])
+    synthesis = run.bench.run(
+        "synth.json", "statistics-ledger", "--ledger", ledger, "--policy", policy, "--report-ready"
+    )
+    selection = run.bench.write("selection.json", run.bench.load(ledger)["selection"])
+    removed_synth = run.bench.write(
+        "synth-v6.json", run.bench.load(synthesis) | {"schema": "statistics_synthesis.v6"}
+    )
+    assert main([
+        "render-report", "--selection", selection, "--synthesis", removed_synth,
+        "--ledger", ledger, "--format", "md",
+    ]) == ERROR_EXIT
+    streams = run.bench.capsys.readouterr()
+    assert not streams.out
+    error = json.loads(streams.err.removeprefix("Evidence command could not complete: "))
+    assert (error["schema"], error["reason"], error["location"]) == (
+        "evidence_error.v4", "VERSION_NOT_READ", "/synthesis"
+    )
+    assert "`statistics_synthesis.v6` is not read any more." in error["message"]
 
 
 def test_the_error_text_without_json_also_gives_the_two_values(

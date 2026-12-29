@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import cast
 
 from eosa.cli.evidence import ReportOutput, run_cli, usage_error
+from eosa.cli.statistics_comparison_text import human_with_external
 from eosa.cli.statistics_groups import group_binding, read_resampling
 from eosa.cli.statistics_input import common_input_error, validated_file
 from eosa.cli.statistics_paired import configure_source, read_grouped_input
@@ -120,5 +121,9 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
 def main(argv: list[str]) -> int:
     return run_cli(
         "statistics-judge", argv, configure, produce,
-        ReportOutput((RESULT_SCHEMA, JUDGE_RESULT), max_bytes=4 * 1024 * 1024),
+        ReportOutput(
+            (RESULT_SCHEMA, JUDGE_RESULT),
+            max_bytes=4 * 1024 * 1024,
+            human=human_with_external,
+        ),
     )

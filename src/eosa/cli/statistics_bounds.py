@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 
 from eosa.cli.evidence import ReportOutput, run_cli
+from eosa.cli.statistics_comparison_text import human_with_external
 from eosa.cli.statistics_input import common_input_error
 from eosa.cli.statistics_paired import configure_source, read_common_input
 from eosa.cli.statistics_summary import configure_output, render_bounds
@@ -77,5 +78,9 @@ def main(argv: list[str]) -> int:
         argv,
         configure,
         produce,
-        ReportOutput((RESULT_SCHEMA, BOUNDS_RESULT), summary=render_bounds),
+        ReportOutput(
+            (RESULT_SCHEMA, BOUNDS_RESULT),
+            human=human_with_external,
+            summary=render_bounds,
+        ),
     )

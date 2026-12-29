@@ -19,9 +19,15 @@ from eosa.cli.evidence import (
     usage_error,
 )
 from eosa.cli.local_json import validate
-from eosa.cli.statistics_input import common_input_error, decoded_object, read_report_pair
+from eosa.cli.statistics_input import (
+    common_input_error,
+    decoded_object,
+    read_report_pair,
+    refusal_error,
+)
 from eosa.cli.statistics_ledger import MAX_LEDGERS, checked_ledger
 from eosa.cli.statistics_report_text import render
+from eosa.instrument.evidence.document_versions import VersionRefusal, check_removed_version
 from eosa.instrument.evidence.statistics_report_binding import Artifact, verify_report
 from eosa.instrument.evidence.statistics_selection import (
     COST_SELECTION_SCHEMA,
@@ -44,7 +50,8 @@ SYNTHESIS_SCHEMAS = (
     SYNTHESIS_SCHEMA, SYNTHESIS_SCHEMA_V2, COST_SYNTHESIS_SCHEMA,
     OUTCOME_SYNTHESIS_SCHEMA, OUTCOME_COST_SYNTHESIS_SCHEMA,
 )
-# `capabilities` lists the last one in its own profile.
+# `render-report` lists `STATED_SYNTHESIS_SCHEMA` in its own profile because one capability
+# profile holds at most 16 schemas; `statistics-ledger` profiles use `READ_SCHEMAS`.
 READ_SCHEMAS = (*SYNTHESIS_SCHEMAS, STATED_SYNTHESIS_SCHEMA)
 SELECTION_SCHEMAS = (RESULT_SCHEMA, RESULT_SCHEMA_V2, COST_SELECTION_SCHEMA)
 SYNTHESIS_MAX_BYTES = 1_048_576
@@ -78,6 +85,10 @@ def configure(parser: argparse.ArgumentParser) -> None:
 def _read_profile(path: Path, location: str, schemas: tuple[str, ...]) -> Artifact:
     document, identity = decoded_object(path, location=location, maximum=SYNTHESIS_MAX_BYTES)
     schema = document.get("schema")
+    try:
+        check_removed_version(schema)
+    except VersionRefusal as exc:
+        raise refusal_error(exc, location) from None
     if schema not in schemas:
         raise common_input_error("UNSUPPORTED_REPORT_INPUT_SCHEMA", location)
     if schema in READ_SCHEMAS and "evidence_state" not in document:

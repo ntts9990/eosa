@@ -357,3 +357,23 @@ def test_capabilities_name_each_new_document(capsys: pytest.CaptureFixture[str])
         "render-report": [STATED_LEDGER_SCHEMA, STATED_SYNTHESIS_SCHEMA],
     }
     assert {(command, name) for command, names in made.items() for name in names} <= listed
+    ledger_profiles = {
+        profile["name"]: profile
+        for row in rows if row["command"] == "statistics-ledger"
+        for profile in row["profiles"]
+    }
+    assert STATED_LEDGER_SCHEMA in ledger_profiles["assemble-with-run-statement"]["output_schemas"]
+    for name in ("synthesis-with-refusal-details", "report-ready-synthesis"):
+        assert STATED_LEDGER_SCHEMA in ledger_profiles[name]["input_schemas"], name
+        assert STATED_SYNTHESIS_SCHEMA in ledger_profiles[name]["output_schemas"], name
+
+
+def test_cost_ledger_with_policy_v4_does_not_claim_paired_input_v1(tmp_path: Path) -> None:
+    record("cost", tmp_path / "cost")
+    ledger = tmp_path / "cost/ledger.json"
+    error = _refused(tmp_path, _policy(), ledger)
+    assert (error["schema"], error["reason"], error["location"]) == (
+        "evidence_error.v4", "VERSIONS_NOT_FOR_EACH_OTHER", "/policy"
+    )
+    assert "paired_binary_common_input.v1" not in error["message"]
+    assert "does not record that paired input" in error["message"]

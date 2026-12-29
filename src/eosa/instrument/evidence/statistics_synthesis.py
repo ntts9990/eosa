@@ -2141,10 +2141,15 @@ def _outcome_member(ledger: Mapping[str, object]) -> dict[str, object]:
 
 
 def check_policy_ledger_version(schema: str, ledger: Mapping[str, object]) -> None:
-    """Old ledgers imply v1. Version 9 must explicitly identify the paired input."""
+    """Old paired ledgers imply v1; cost ledgers have no paired input; v9 names it."""
+    ledger_schema = ledger.get("schema")
+    if ledger_schema in (COST_LEDGER_SCHEMA, OUTCOME_COST_LEDGER_SCHEMA):
+        if schema == POLICY_SCHEMA_V4:
+            check_policy_input(schema, None)
+        return
     facts = ledger.get(PAIRED_INPUT)
     version: object = PAIRED_INPUT_V1
-    if ledger.get("schema") == STATED_LEDGER_SCHEMA:
+    if ledger_schema == STATED_LEDGER_SCHEMA:
         version = cast(dict[str, object], facts).get("schema") if isinstance(facts, dict) else None
     check_policy_input(schema, version)
 

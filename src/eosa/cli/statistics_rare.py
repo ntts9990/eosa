@@ -9,6 +9,7 @@ from typing import cast
 
 from eosa.cli.evidence import EvidenceError, ReportOutput, run_cli, usage_error
 from eosa.cli.local_json import validate
+from eosa.cli.statistics_comparison_text import human_with_external
 from eosa.cli.statistics_groups import group_binding, read_resampling
 from eosa.cli.statistics_input import common_input_error, decoded_object, refusal_error
 from eosa.cli.statistics_paired import configure_source, read_common_input, read_grouped_input
@@ -246,6 +247,7 @@ def main(argv: list[str]) -> int:
             (
                 RESULT_SCHEMA, RESULT_SCHEMA_V2, *STATED_SCHEMAS,
             ),
+            human=human_with_external,
             summary=render_rare,
         ),
     )

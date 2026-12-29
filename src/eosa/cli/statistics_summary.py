@@ -683,12 +683,13 @@ def render_paired(report: dict[str, object]) -> str:
 def render_bounds(report: dict[str, object]) -> str:
     counts = _object(report["counts"])
     bounds = _object(report["bounds"])
-    return (
+    return "\n".join([
         f"Complete pairs: {counts['complete_cases']}/{counts['planned_cases']}. "
-        f"Unavailable slots: {counts['unavailable_slots']}.\n"
-        f"Missingness identification bounds: {_range(bounds['lower'], bounds['upper'])}.\n"
-        f"These endpoints allow each missing outcome to be zero or one. {ADVISORY}"
-    )
+        f"Unavailable slots: {counts['unavailable_slots']}.",
+        *external_statement(report),
+        f"Missingness identification bounds: {_range(bounds['lower'], bounds['upper'])}.",
+        f"These endpoints allow each missing outcome to be zero or one. {ADVISORY}",
+    ])
 
 
 def _render_split_rare(report: dict[str, object]) -> str:
@@ -704,6 +705,7 @@ def _render_split_rare(report: dict[str, object]) -> str:
         + ("" if report["reason"] is None else f" ({named})")
         + f". {violation_definition(values)} "
         f"Planned cases: {counts['planned_opportunities']}.",
+        *external_statement(report),
         *(
             f"{arm.capitalize()}: {split_arm_text(_object(counts[arm]), value)}."
             for arm in ("candidate", "baseline")

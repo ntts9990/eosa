@@ -184,7 +184,7 @@ The ledger can include the paired result also if the decision table refuses it o
 
 ## Synthesis policy
 
-This section is about `statistics_synthesis_policy.v1`. It is only for the gate of an agent that improves itself: eosa calculates with it only with the option `--for-self-improvement-gate`, and it reads only ledgers from version 1 of the paired input. A version 3 policy has the same fields, and a limit also needs the field `blanks`. See [blanks and the limit](STATISTICS_BLANKS_V1.md).
+This section is about `statistics_synthesis_policy.v1`. It is only for the gate of an agent that improves itself: eosa calculates with it only with the option `--for-self-improvement-gate`, and it reads only ledgers from version 1 of the paired input. Version 3 of the policy was in no release and is not read; for a new test, use `statistics_synthesis_policy.v4` (which adds `one_means`, and `blanks` for a limit). See [blanks and the limit](STATISTICS_BLANKS_V1.md).
 
 | Field | Value | Criterion that fails |
 | --- | --- | --- |

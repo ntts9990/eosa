@@ -1055,7 +1055,7 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                  "statistics_selection_input.v3", "statistics_run_statement.v1"),
                 ("statistics_ledger.v1", "statistics_ledger.v2", "statistics_ledger.v3",
                  "statistics_ledger.v4", "statistics_ledger.v5",
-                 *OUTCOME_LEDGER_SCHEMAS), v2_only=True,
+                 *OUTCOME_LEDGER_SCHEMAS, STATED_LEDGER_SCHEMA), v2_only=True,
             ),
             profile(
                 "synthesize-checklist", ("ledger", "checklist"),
@@ -1072,8 +1072,8 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 ("ledger", "explain_refusals"),
                 ("statistics_ledger.v1", "statistics_ledger.v2", "statistics_ledger.v3",
                  "statistics_ledger.v4", "statistics_ledger.v5",
-                 *OUTCOME_LEDGER_SCHEMAS),
-                statistics_report.SYNTHESIS_SCHEMAS,
+                 *OUTCOME_LEDGER_SCHEMAS, STATED_LEDGER_SCHEMA),
+                statistics_report.READ_SCHEMAS,
                 v2_only=True,
             ),
             profile(
@@ -1081,8 +1081,8 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 ("ledger", "report_ready"),
                 ("statistics_ledger.v1", "statistics_ledger.v2", "statistics_ledger.v3",
                  "statistics_ledger.v4", "statistics_ledger.v5",
-                 *OUTCOME_LEDGER_SCHEMAS, "paired_binary_evidence.v1"),
-                statistics_report.SYNTHESIS_SCHEMAS,
+                 *OUTCOME_LEDGER_SCHEMAS, STATED_LEDGER_SCHEMA, "paired_binary_evidence.v1"),
+                statistics_report.READ_SCHEMAS,
                 v2_only=True,
             ),
             profile(

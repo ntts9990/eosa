@@ -53,6 +53,7 @@ from eosa.instrument.evidence.checklist_table import ChecklistError, checklist_b
 from eosa.instrument.evidence.comparison_lock import ComparisonRefusal
 from eosa.instrument.evidence.document_versions import (
     VersionRefusal,
+    check_removed_version,
     check_version,
     known_version,
 )
@@ -186,6 +187,10 @@ def _results(paths: list[Path]) -> list[SuppliedResult]:
         location = f"/result/{index}"
         document, identity = decoded_object(path, location=location, maximum=RESULT_MAX_BYTES)
         schema = document.get("schema")
+        try:
+            check_removed_version(schema)
+        except VersionRefusal as exc:
+            raise refusal_error(exc, location) from None
         accepted = (*RULE_BY_SCHEMA, *RULE_BY_STATED_SCHEMA)
         if schema not in accepted:
             raise common_input_error(

@@ -12,12 +12,11 @@ from eosa.cli.evidence import (
     EvidenceError,
     OutputSchemas,
     ReportOutput,
-    plain_report,
     run_cli,
     usage_error,
 )
 from eosa.cli.local_json import validate
-from eosa.cli.statistics_comparison_text import external_statement
+from eosa.cli.statistics_comparison_text import human_with_external
 from eosa.cli.statistics_groups import group_binding, read_groups
 from eosa.cli.statistics_input import (
     common_input_error,
@@ -429,12 +428,6 @@ def _output_schema(args: argparse.Namespace) -> OutputSchemas:
     return (*versions, MC_REPORT_SCHEMA) if args.include_mc_resolution else versions
 
 
-def _human(report: dict[str, object]) -> str:
-    """Say before the JSON that a test that ran elsewhere has no result of the comparison."""
-    head, body = plain_report(report).split("\n", 1)
-    return "\n".join([head, *external_statement(report), body])
-
-
 def main(argv: list[str]) -> int:
     return run_cli(
         "statistics-paired",
@@ -444,7 +437,7 @@ def main(argv: list[str]) -> int:
         ReportOutput(
             _output_schema,
             max_bytes=POLICY_MAX_BYTES,
-            human=_human,
+            human=human_with_external,
             summary=render_paired,
         ),
     )

@@ -9,6 +9,7 @@ from typing import get_args
 import pytest
 from _comparison_inputs import (
     Document,
+    groups_of,
     ledger_arguments,
     make_ledger,
     make_results,
@@ -106,15 +107,46 @@ def test_the_time_limits_are_shown_if_there_is_none(tmp_path: Path) -> None:
 def test_each_view_says_if_the_test_ran_elsewhere(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], source: str
 ) -> None:
-    ledger = make_ledger(tmp_path, paired_input([("pass", "pass")] * 4, source=source))
+    document = paired_input([("pass", "pass")] * 4, source=source)
+    ledger = make_ledger(tmp_path, document)
     _, texts = _views(capsys, tmp_path, ledger, policy=_policy(tmp_path))
+    source_path = tmp_path / "input.json"
     declared = ["--declaration", tmp_path / "declaration.json",
                 "--result", tmp_path / "paired.json"]
-    measured = ["--input", tmp_path / "input.json", "--policy", tmp_path / "policy.json"]
+    measured = ["--input", source_path, "--policy", tmp_path / "policy.json"]
+    rare_args = ["--input", source_path, "--policy", tmp_path / "rare-policy.json"]
+    names = [case["case_id"] for case in document["cases"]]
+    groups = write(tmp_path / "groups.json", groups_of(document, source_path, [2, 2], strata=[
+        {"stratum": "known_good", "label_source": "reference_label", "case_ids": names[:2]},
+        {"stratum": "known_bad", "label_source": "reference_label", "case_ids": names[2:]},
+    ]))
+    rare_v2_policy = write(tmp_path / "rare-v2-policy.json", {
+        "schema": "rare_violation_policy.v2", "arm": "candidate", "violation_value": 0,
+        "confidence": 0.95, "dependence": "clustered", "independent_clusters": True,
+        "stratum": None,
+    })
+    judge_policy = write(tmp_path / "judge-policy.json", {
+        "schema": "judge_validity_policy.v1", "known_good_expected": 1, "known_bad_expected": 0,
+        "confidence": 0.95, "dependence": "clustered", "independent_clusters": True,
+    })
     texts["ledger"] = run("ledger", *declared)[1]
     texts["ledger summary"] = run("ledger", *declared, "--view", "summary")[1]
     texts["paired"] = run("paired", *measured)[1]
     texts["paired summary"] = run("paired", *measured, "--view", "summary")[1]
+    texts["bounds"] = run("bounds", "--input", source_path)[1]
+    texts["bounds summary"] = run("bounds", "--input", source_path, "--view", "summary")[1]
+    texts["rare"] = run("rare", *rare_args)[1]
+    texts["rare summary"] = run("rare", *rare_args, "--view", "summary")[1]
+    texts["rare grouped"] = run(
+        "rare", "--input", source_path, "--groups", groups, "--policy", rare_v2_policy
+    )[1]
+    texts["rare grouped summary"] = run(
+        "rare", "--input", source_path, "--groups", groups, "--policy", rare_v2_policy,
+        "--view", "summary",
+    )[1]
+    texts["judge"] = run(
+        "judge", "--input", source_path, "--groups", groups, "--policy", judge_policy
+    )[1]
     assert all(texts.values())
     for name, text in texts.items():
         assert (EXTERNAL_SENTENCE in text) is (source == "external"), name

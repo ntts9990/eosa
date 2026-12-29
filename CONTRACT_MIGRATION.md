@@ -123,7 +123,12 @@ the fields of version 2 and a `message` that says what to write. No program chan
 document into a new one: write the input again with `one_means`, `mixed_order_kept`, `source`,
 and the `run` of each slot. A ledger has results from one version of the input, and each
 policy reads one version. `statistics_synthesis_policy.v1` now needs the option
-`--for-self-improvement-gate`. Its calculation and its JSON output do not change. See
+`--for-self-improvement-gate`. Its calculation and its JSON output do not change.
+Removal of grouped version 1 inputs and results (`goppi_eosa.paired_binary_common_input.v1`
+with `statistics_case_groups.v1`, `paired_binary_cluster_result.v1` and `.v2`,
+`paired_binary_cluster_report.v1` and `.v2`, and `rare_violation_upper.v2`) is currently
+deferred because `project-checklist` (`checklist_table.v1`) still projects to version 1 of
+the paired input and `statistics_case_groups.v1`. See
 [the versions](docs/contract/COMPARISON_QUESTION_V1.md#versions).
 
 Scope: development changes across the entire repository. eosa 0.0.3 to 0.0.6
