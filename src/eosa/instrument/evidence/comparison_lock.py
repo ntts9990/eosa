@@ -259,25 +259,42 @@ def _valid_decimal(name: str, question: object, text: str) -> bool:
     return number < 1
 
 
-def _decimal_guidance(name: str, question: object, value: object) -> str:
+def _decimal_condition(name: str, question: object, claims: object) -> str | None:
+    """Check where the field applies, even when its type fails before the lock is built."""
+    if name == "harm_margin" and question is not ABSENT:
+        return "For a comparison with a question, remove `harm_margin`."
+    if question is ABSENT and name in ("margin", "improvement_threshold"):
+        return f"For a harm margin policy, remove `{name}`."
     if name == "margin" and question == "improvement":
         return "For `improvement`, remove `margin`."
-    if name == "maximum_case_drop_rate" and question == "non_regression":
-        return "For `non_regression`, remove `maximum_case_drop_rate` and `data_completeness`."
+    complete = isinstance(claims, (tuple, list)) and DATA_COMPLETENESS in claims
+    if complete and question != "improvement":
+        return (
+            "Only `improvement` permits `data_completeness`. Otherwise remove "
+            "`maximum_case_drop_rate` and `data_completeness`."
+        )
+    if name == "maximum_case_drop_rate" and not complete:
+        return "Without `data_completeness`, remove `maximum_case_drop_rate`."
+    return None
+
+
+def _decimal_guidance(name: str, question: object, value: object, claims: object) -> str:
+    if condition := _decimal_condition(name, question, claims):
+        return condition
     text = _shortest(value, exact=True)
     if text is not None and _valid_decimal(name, question, text):
         return f'Write "{text}".'
     return 'Check the locked value and use quoted decimal text, for example "0.05".'
 
 
-def _refuse_decimal(name: str, question: object, value: object) -> NoReturn:
+def _refuse_decimal(name: str, question: object, value: object, claims: object) -> NoReturn:
     if type(value) is str:
         code: RefusalCode = "DECIMAL_TEXT"
         problem = f"`{name}` is not in the shortest form."
     else:
         code = "RECORD_FORM_INVALID"
         problem = f"`{name}` is not text."
-    guidance = f"{problem} {_decimal_guidance(name, question, value)}"
+    guidance = f"{problem} {_decimal_guidance(name, question, value, claims)}"
     message = guidance
     if name == "harm_margin":
         # statistics-ledger serializes this policy diagnostic in evidence_error.v4.
@@ -304,12 +321,13 @@ def refuse_comparison_form(comparison: object) -> NoReturn:
                 "RECORD_FORM_INVALID", "a record has no harm margin",
                 public_message="For a comparison record, remove `harm_margin`.",
             )
-        claims = values.get("screen_requires")
-        if "maximum_case_drop_rate" in values and isinstance(claims, list):
-            _check_rate_claim(cast(list[object], claims))
+        raw_claims = values.get("screen_requires")
+        claims = cast(list[object], raw_claims) if isinstance(raw_claims, list) else None
+        if "maximum_case_drop_rate" in values and claims is not None:
+            _check_rate_claim(claims)
         for name in _DECIMAL_NAMES:
             if name in values and type(values[name]) is not str:
-                _refuse_decimal(name, values.get("question"), values[name])
+                _refuse_decimal(name, values.get("question"), values[name], claims)
     refuse("RECORD_FORM_INVALID", "the block `comparison` has another form")
 
 
@@ -376,10 +394,13 @@ class LockedValues:
     def __post_init__(self) -> None:
         require_form(not self.unknown_fields, f"unknown fields: {', '.join(self.unknown_fields)}")
         self._check_types()
-        require_form(
-            not self.is_policy or (self.margin is ABSENT and self.improvement_threshold is ABSENT),
-            "a harm margin has no other margin and no threshold",
-        )
+        if self.is_policy and (
+            self.margin is not ABSENT or self.improvement_threshold is not ABSENT
+        ):
+            refuse(
+                "RECORD_FORM_INVALID", "a harm margin has no other margin and no threshold",
+                public_message="With `harm_margin`, remove `margin` and `improvement_threshold`.",
+            )
         for stage in self.stages:
             # Another stage has its own code in the table, so nobody looks at its cases.
             if stage.name is None or stage.name in STAGES:
@@ -419,7 +440,7 @@ class LockedValues:
         for name in _DECIMAL_NAMES:
             value = getattr(self, name)
             if not is_text_or_absent(value):
-                _refuse_decimal(name, self.question, value)
+                _refuse_decimal(name, self.question, value, self.screen_requires)
         for value in (self.minimum_pairs, self.violation_value):
             require_form(
                 value is ABSENT or is_number(value),
@@ -465,7 +486,7 @@ class LockedValues:
         for name in _DECIMAL_NAMES:
             value = getattr(self, name)
             if value is not ABSENT and _DECIMAL.fullmatch(value) is None:
-                _refuse_decimal(name, self.question, value)
+                _refuse_decimal(name, self.question, value, self.screen_requires)
         self._check_error_and_threshold()
         self._check_margins()
         if self.missing_outcomes not in ("count_against_candidate", "refuse"):
@@ -486,7 +507,10 @@ class LockedValues:
                 public_message=message + ". Supply a comparison where 1 means pass.",
             )
         if has_harm and has_question:
-            refuse("HARM_MARGIN_WITH_QUESTION", "use a question or a harm margin, not the two")
+            refuse(
+                "HARM_MARGIN_WITH_QUESTION", "use a question or a harm margin, not the two",
+                public_message=_decimal_condition("harm_margin", self.question, self.claims),
+            )
         if not has_harm and self.question not in ("improvement", "non_regression"):
             refuse("QUESTION_REQUIRED", "write `improvement` or `non_regression`")
         if self.control_arm and self.question == "non_regression":
@@ -514,7 +538,10 @@ class LockedValues:
         if self.question == "non_regression" and self.margin is ABSENT:
             refuse("MARGIN_REQUIRED", "`non_regression` needs a margin")
         if self.question == "improvement" and self.margin is not ABSENT:
-            refuse("MARGIN_NOT_ALLOWED", "`improvement` has no margin")
+            refuse(
+                "MARGIN_NOT_ALLOWED", "`improvement` has no margin",
+                public_message=_decimal_condition("margin", self.question, self.claims),
+            )
         for name, text in (("margin", self.margin), ("harm_margin", self.harm_margin)):
             if text is not ABSENT and not _valid_decimal(name, self.question, text):
                 refuse("MARGIN_TOO_LARGE", f"`{name}` is above {MAX_MARGIN}")

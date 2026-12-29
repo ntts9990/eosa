@@ -1736,6 +1736,54 @@ def test_each_decimal_value_has_one_form_and_the_message_shows_it(
     check_lock(lock(question, **cast(Any, {name: form})))
 
 
+@pytest.mark.parametrize("question", ["improvement", "non_regression", "harm"])
+@pytest.mark.parametrize("claims", [None, [], COMPLETE], ids=["one-stage", "no-claim", "complete"])
+@pytest.mark.parametrize("name", [
+    "error_per_direction", "improvement_threshold", "margin", "harm_margin",
+    "maximum_case_drop_rate",
+])
+@pytest.mark.parametrize("value", ["5%", "0.050", 0.05])
+def test_decimal_instructions_apply_to_the_lock(
+    question: str, claims: list[str] | None, name: str, value: object
+) -> None:
+    rate = "maximum_case_drop_rate"
+    fields: dict[str, Any] = {}
+    if claims is not None:
+        fields.update(held_in=[1] * 30, screen_requires=claims)
+    if claims:
+        fields[rate] = "0.05"
+    fields[name] = value
+
+    def check() -> None:
+        check_lock(lock(question, **fields))
+
+    with pytest.raises(ComparisonRefusal) as refusal:
+        check()
+    hint = refusal.value.public_message or ""
+    if not isinstance(value, str):
+        assert refusal.value.code == "RECORD_FORM_INVALID"
+    if claims and question != "improvement":
+        # These plans cannot require data completeness, regardless of the decimal.
+        assert "remove" in hint and 'Write "' not in hint
+        return
+    permitted = {
+        "improvement": {"error_per_direction", "improvement_threshold"},
+        "non_regression": {"error_per_direction", "improvement_threshold", "margin"},
+        "harm": {"error_per_direction", "harm_margin"},
+    }[question]
+    if claims:
+        permitted.add(rate)
+    if name in permitted:
+        match = re.search(r'Write "([^"]+)"\.', hint)
+        assert match and match[1] == "0.05"
+        fields[name] = match[1]
+    else:
+        assert 'Write "' not in hint
+        assert "remove" in hint and name in hint
+        del fields[name]
+    check()
+
+
 @pytest.mark.parametrize("question", ["improvement", "non_regression"])
 @pytest.mark.parametrize("stage", STAGES)
 def test_remove_an_unknown_required_claim(question: str, stage: Stage) -> None:
