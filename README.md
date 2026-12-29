@@ -37,7 +37,7 @@ goppi has two commands. `goppi` runs the comparison. `eosa` checks the result.
 
 `goppi` runs the version before a change and the version after it. It uses the same cases and the same verifier. Then it records the differences.
 
-`eosa` reads finished evaluation files. If the files contain counts, it checks that they agree. It also tells you what the files do not show. It cannot tell you if the run occurred as the files record it. It does not use a model, a network or credentials.
+`eosa` reads finished evaluation files and checks some reported counts against the rows. For example, it checks Promptfoo success, failure and error counts and the number of items fetched by the Langfuse CLI. For DeepEval, it checks reported pass and fail counts when every case records whether it passed. Per-metric totals are outside that check. It also tells you what the files do not show. It cannot tell you if the run occurred as the files record it. It does not use a model, a network or credentials.
 
 | Your situation | What to install |
 | --- | --- |
@@ -150,9 +150,9 @@ checkout, and platform notes, see the [user guide](https://github.com/ntts9990/e
 
 ## Highlights
 
-- **Accounting, not a new score.** Reconciles a producer's summary with the supplied
-  rows: DeepEval scores, evaluator errors and declared case counts; Langfuse score
-  kinds and associations.
+- **Accounting, not a new score.** Compares reported DeepEval pass and fail counts
+  with the supplied rows when each case records whether it passed. Accounts for
+  DeepEval scores and evaluator errors and reports Langfuse score kinds and associations.
 - **Unknown stays unknown.** Missing planned cases, unverified source claims and
   unstated producer versions are reported as such, never counted as zero or as a pass.
 - **Next checks, as codes.** DeepEval and Langfuse accounting results list
@@ -246,6 +246,14 @@ What to do:
 - **If a newer version refuses an older file,** do not edit the file or its schema name. Read it with
   the version that wrote it. For example, `uvx eosa@0.0.5` starts `0.0.5` and does not change your
   installed eosa. To continue with the newer version, make the result again from the original input.
+  To read a goppi export with an older eosa, goppi must also be the version that wrote it, because
+  eosa first checks the file with the `goppi` on `PATH`. For example, run this command in the folder
+  that contains `goppi-export`, an export of goppi `0.0.4`:
+
+  ```sh
+  npx -p @ntts9990/goppi@0.0.4 -- uvx eosa@0.0.4 audit-trajectory --exchange "$(pwd -P)/goppi-export" --json
+  ```
+
 - **Which goppi and eosa work together:** the first two numbers of the versions must be the same, for
   example `0.0`. The third number can differ. For example, goppi `0.0.5` with eosa `0.0.6` passed the
   check of installed pairs. In `0.0.x`, this rule alone is not sufficient: eosa `0.0.5` refuses some

@@ -164,7 +164,7 @@ def test_publish_jobs_upload_each_file_with_its_attestation() -> None:
         job_steps = cast(list[dict[str, Any]], jobs[job]["steps"])
         plan, publication, _ = job_steps[-3:]
         # Each job signs its own two files with its OIDC identity before any uv is set up:
-        # the action brings its own uv, and the pinned uv 0.12.5 uploads the result.
+        # the action brings its own uv, and the pinned uv 0.14.0 uploads the result.
         (attest,) = [
             step
             for step in job_steps
@@ -296,12 +296,23 @@ def test_release_jobs_select_only_their_own_package(tmp_path: Path) -> None:
 def test_workflows_pin_the_uv_release_that_matches_the_build_backend() -> None:
     for project in ("pyproject.toml", "packages/eosa-core/pyproject.toml"):
         requires = tomllib.loads((ROOT / project).read_text())["build-system"]["requires"]
-        assert requires == ["uv_build==0.12.5"]
+        assert requires == ["uv_build==0.14.0"]
     for name in ("ci.yml", "publish.yml"):
         for job in _workflow(name)["jobs"].values():
             for step in cast(list[dict[str, Any]], job["steps"]):
                 if step.get("uses", "").startswith("astral-sh/setup-uv@"):
-                    assert step["with"]["version"] == "0.12.5"
+                    assert step["with"]["version"] == "0.14.0"
+
+
+def test_publish_validation_checks_sdist_pax_format() -> None:
+    steps = cast(list[dict[str, Any]], _workflow("publish.yml")["jobs"]["build"]["steps"])
+    (validate,) = [
+        step for step in steps if step.get("name") == "Validate the exact distributions to publish"
+    ]
+    run = validate["run"]
+    assert "check_sdist_pax" in run
+    assert 'if path.name.endswith(".tar.gz"):' in run
+    assert "check_sdist_pax(path)" in run
 
 
 def test_app_requires_the_core_of_its_own_version() -> None:

@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 COMMAND_TIMEOUT = 120
 REGISTRY_INDEX = "https://pypi.org/simple/"
 REGISTRY_MAX_BYTES = 16 * 1024 * 1024
+interrupted = False  # set by the main thread; then no command starts
 
 
 class SmokeFailure(Exception):
@@ -49,7 +50,9 @@ def command(
     *,
     project_environment: Path | None = None,
     registry_only: bool = False,
+    stdin: str | None = None,
 ) -> subprocess.CompletedProcess[str]:
+    require(not interrupted, "interrupted before the next command")
     env = os.environ.copy()
     if registry_only:
         env = {key: value for key, value in env.items() if not key.startswith(("UV_", "PIP_"))}
@@ -62,6 +65,7 @@ def command(
             args,
             cwd=cwd,
             env=env,
+            input=stdin,
             capture_output=True,
             text=True,
             check=False,
