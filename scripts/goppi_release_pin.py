@@ -61,10 +61,19 @@ def eosa_version(path: Path = PROJECT) -> str:
 
 
 def load_pins(path: Path = PINS) -> dict[str, Any]:
-    pins = cast(dict[str, Any], json.loads(path.read_bytes()))
-    if pins.get("schema") != SCHEMA or not isinstance(pins.get("members"), dict):
+    try:
+        raw = exchange_contract.read_safe_regular_file(
+            path.parent, path.name, max_bytes=exchange_contract.MAX_CONTRACT_BYTES
+        )
+        pins = exchange_contract.load_contract_json(raw)
+    except (exchange_contract.ContractError, ValueError, RecursionError) as error:
+        raise PinError(f"cannot read release pins {path.name}: {error}") from error
+    if not isinstance(pins, dict):
         raise PinError(f"invalid fixture pins: {path}")
-    return pins
+    value = cast(dict[str, Any], pins)
+    if value.get("schema") != SCHEMA or not isinstance(value.get("members"), dict):
+        raise PinError(f"invalid fixture pins: {path}")
+    return value
 
 
 def release_pin(pins: dict[str, Any]) -> dict[str, Any]:
@@ -80,6 +89,8 @@ def release_pin(pins: dict[str, Any]) -> dict[str, Any]:
     valid_version(version)
     if not isinstance(digest, str) or not SHA256.fullmatch(digest):
         raise PinError("release tarball_sha256 is invalid")
+    if "source_commit" not in value:
+        raise PinError("release source_commit is missing")
     if commit is not None and (not isinstance(commit, str) or not COMMIT.fullmatch(commit)):
         raise PinError("release source_commit is invalid")
     contract_sha = value.get("exchange_contract_sha256")
@@ -134,9 +145,35 @@ def published_tarball(version: str, fetch: Fetch = fetch_url) -> bytes:
         raise
 
 
-def _candidate_record(pins: dict[str, Any]) -> tuple[str, str, str, str]:
+def _committed_evidence(evidence: object) -> dict[str, Any]:
+    if not isinstance(evidence, dict):
+        raise PinError("candidate verification record is invalid")
+    evidence = cast(dict[str, Any], evidence)
+    required = {
+        "schema",
+        "goppi_version",
+        "source_commit",
+        "tarball_sha256",
+        "package_json_sha256",
+        "status",
+    }
+    if missing := required - evidence.keys():
+        raise PinError(f"candidate verification evidence is missing {', '.join(sorted(missing))}")
+    if set(evidence) != required:
+        raise PinError("candidate verification evidence has unexpected fields")
+    if evidence["schema"] != CANDIDATE_EVIDENCE_SCHEMA or evidence["status"] != "match":
+        raise PinError("candidate verification evidence is invalid: schema or status")
+    package_digest = evidence["package_json_sha256"]
+    if not isinstance(package_digest, str) or not SHA256.fullmatch(package_digest):
+        raise PinError("candidate verification evidence is invalid: package_json_sha256")
+    return evidence
+
+
+def _candidate_record(
+    pins: dict[str, Any], *, allow_unconfirmed: bool = False
+) -> tuple[str, str | None, str, str]:
     evidence = pins.get("candidate_verification")
-    if evidence is None:
+    if "candidate_verification" not in pins:
         # Existing fixture pins predate the separate candidate record.
         producer = pins.get("producer")
         if not isinstance(producer, dict):
@@ -147,25 +184,7 @@ def _candidate_record(pins: dict[str, Any]) -> tuple[str, str, str, str]:
         actual = pins.get("goppi_tarball_sha256")
         source = "legacy_fixture_candidate_record"
     else:
-        if not isinstance(evidence, dict):
-            raise PinError("candidate verification record is invalid")
-        evidence = cast(dict[str, Any], evidence)
-        if (
-            set(evidence)
-            != {
-                "schema",
-                "goppi_version",
-                "source_commit",
-                "tarball_sha256",
-                "package_json_sha256",
-                "status",
-            }
-            or evidence.get("schema") != CANDIDATE_EVIDENCE_SCHEMA
-            or evidence.get("status") != "match"
-            or not isinstance(evidence.get("package_json_sha256"), str)
-            or not SHA256.fullmatch(evidence["package_json_sha256"])
-        ):
-            raise PinError("candidate verification evidence is invalid")
+        evidence = _committed_evidence(evidence)
         actual_version = evidence.get("goppi_version")
         actual_commit = evidence.get("source_commit")
         actual = evidence.get("tarball_sha256")
@@ -173,7 +192,9 @@ def _candidate_record(pins: dict[str, Any]) -> tuple[str, str, str, str]:
     if not isinstance(actual_version, str):
         raise PinError("candidate verification version is missing")
     valid_version(actual_version)
-    if not isinstance(actual_commit, str) or not COMMIT.fullmatch(actual_commit):
+    if not (allow_unconfirmed and actual_commit is None) and (
+        not isinstance(actual_commit, str) or not COMMIT.fullmatch(actual_commit)
+    ):
         raise PinError("candidate verification source commit is invalid")
     if not isinstance(actual, str) or not SHA256.fullmatch(actual):
         raise PinError("candidate verification tarball SHA-256 is invalid")
@@ -316,6 +337,8 @@ def refresh(  # noqa: PLR0913
         raise PinError("source commit must be a full lowercase Git SHA")
     contract_fields = _contract_release_fields(contract_bytes, contract_path)
     previous = release_pin(pins)
+    if "candidate_verification" in pins:
+        _candidate_record(pins, allow_unconfirmed=True)
     history = pins.get("release_history", {})
     if not isinstance(history, dict):
         raise PinError("release_history is invalid")

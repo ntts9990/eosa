@@ -236,12 +236,77 @@ def test_real_history_eosa_1_1_0_contains_goppi_1_0_0_and_1_2_0_contains_1_1_0(
     )
 
 
+@pytest.mark.parametrize(
+    ("left", "right"),
+    [(b"9007199254740992", b"9007199254740993"), (b"1e400", b"1e401")],
+)
+def test_containment_refuses_differing_json_numbers_that_collapse(
+    tmp_path: Path, left: bytes, right: bytes
+) -> None:
+    target, raw = _build_eosa_copy(tmp_path, CURRENT_CONTRACT)
+    opening = b'"facts": {'
+    copy_index = raw.replace(opening, opening + b'"number": ' + right + b",", 1)
+    (target / "exchange-contract/contract.json").write_bytes(copy_index)
+    path = target / "pins.json"
+    pins = cast(Json, json.loads(path.read_bytes()))
+    pins["contract_sha256"] = _sha256(copy_index)
+    path.write_text(json.dumps(pins))
+    assert importer.containment_problems(
+        raw.replace(opening, opening + b'"number": ' + left + b",", 1), target
+    )
+
+
 def test_facts_contained_keeps_bool_and_int_distinct() -> None:
     assert importer.facts_contained({"a": 1, "b": {"c": 0}}, {"a": 1, "b": {"c": 0, "x": True}})
     assert not importer.facts_contained({"a": 1}, {"a": True})
     assert not importer.facts_contained({"a": 0}, {"a": False})
     assert not importer.facts_contained({"a": 1, "b": 2}, {"a": 1})
     assert not importer.facts_contained({"a": [1, 2]}, {"a": [1, 2, 3]})
+
+
+def test_exchange_json_preserves_value_across_numeric_spellings_and_unicode_escapes() -> None:
+    read = importer.load_contract_json
+    for left, right in (
+        (b"1", b"1.0"),
+        (b"1", b"1e0"),
+        (b"0", b"0e400"),
+        (b"0.000005600000000000001", b"5600000000000001e-21"),
+        ('"😀"'.encode(), rb'"\ud83d\ude00"'),
+    ):
+        assert importer.facts_contained(read(left), read(right))
+    for left, right in (
+        (b"false", b"0"),
+        (b"true", b"1"),
+        ('"é"'.encode(), rb'"e\u0301"'),
+        (b"9007199254740991", b"9007199254740990"),
+    ):
+        assert not importer.facts_contained(read(left), read(right))
+    assert read(b"-9007199254740991") == -((1 << 53) - 1)
+    assert read(b"5e-324") == float.fromhex("0x0.0000000000001p-1022")
+    assert read(rb'[{"a":1},{"a":2},"{\"a\":3}"]') == [{"a": 1}, {"a": 2}, '{"a":3}']
+
+
+@pytest.mark.parametrize(
+    ("raw", "reason"),
+    [
+        (b"9007199254740992", "safe range"),
+        (b"-9007199254740992", "safe range"),
+        (b"1e400", "non-finite"),
+        (b"1e-400", "changes value"),
+        (b"0.10000000000000001", "changes value"),
+        (b"4e-324", "changes value"),
+        (b"-0", "negative zero"),
+        (b"-0.0e4", "negative zero"),
+        (rb'{"a":1,"\u0061":2}', "duplicate"),
+        (rb'{"\ud800":1}', "surrogate"),
+        (rb'"\udc00"', "surrogate"),
+        ("\ufeff{}".encode(), "BOM"),
+        (b"[" * 129 + b"0" + b"]" * 129, "nested too deeply"),
+    ],
+)
+def test_exchange_json_rejects_ambiguous_data_before_schema_checks(raw: bytes, reason: str) -> None:
+    with pytest.raises(ValueError, match=reason):
+        importer.load_contract_json(raw)
 
 
 def test_path_traversal_and_symlinks_are_refused(tmp_path: Path) -> None:
@@ -404,9 +469,22 @@ def test_pinned_contract_missing_broken_mismatch_or_symlink_stops(tmp_path: Path
         (b"[" * 20_000 + b"]" * 20_000, "is not JSON"),
         (b"1" * 5_000, "is not JSON"),
         (b'{"extra":"\xff"}', "is not JSON"),
+        (rb'{"x":0,"\u0078":1}', "duplicate JSON object key"),
+        (b'{"extra":9007199254740993}', "outside the safe range"),
         (b" " * 1_048_577, "exceeds 1048576 bytes"),
     ],
-    ids=["missing", "syntax", "array", "shape", "depth", "large-number", "utf8", "oversized"],
+    ids=[
+        "missing",
+        "syntax",
+        "array",
+        "shape",
+        "depth",
+        "large-number",
+        "utf8",
+        "duplicate",
+        "unsafe-integer",
+        "oversized",
+    ],
 )
 def test_exchange_contract_cli_rejects_invalid_json_inputs(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], target: str, raw: bytes | None, reason: str
@@ -520,9 +598,11 @@ def test_exchange_contract_cli_reads_each_input_once(
     else:
         assert result["goppi_contract_version"] is None
         assert result["reason"]
-    if invalid in {"escape", "nul", "surrogate", "pin shape"}:
+    if invalid in {"escape", "nul", "pin shape"}:
         assert "not a relative contract path" in result["reason"]
         assert "refresh --contract" not in result["reason"]
+    if invalid == "surrogate":
+        assert "unpaired surrogate" in result["reason"]
 
 
 def test_containment_refuses_contract_values_nested_too_deeply(tmp_path: Path) -> None:

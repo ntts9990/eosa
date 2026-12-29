@@ -36,6 +36,10 @@ The `candidate-record` check compares `release` with `candidate_verification`. T
 
 The fixture member hashes, fixture tarball hash, and fixture producer record remain separate evidence. The fixture conformance checks continue to verify the pinned member bytes. An older pin without `candidate_verification` uses the fixture record. A new release with different candidate bytes needs `candidate_verification`. The committed check reads no tarball and makes no network request.
 
+The release checks read contract indexes and pins as UTF-8 JSON without a byte order mark. Object keys must be unique after decoding escapes. Strings must contain Unicode scalar values. Escaped and literal forms of the same character compare equally, and different normalization forms remain distinct. An input can nest up to 128 objects or arrays.
+
+Numbers compare by value, so `1`, `1.0`, and `1e0` are equivalent. Integral values must be within ±(2⁵³ − 1). A fractional token must denote the same decimal value as the shortest decimal that round-trips its IEEE 754 binary64 value. The reader rejects overflow, underflow to zero, precision loss under this rule, and negative zero. Boolean values are distinct from numbers.
+
 An existing release pin with neither contract field can be extended by supplying the same version, source commit, and tarball. Pass the confirmed source commit explicitly when adding the fields. Repeating the refresh with those inputs and the same contract succeeds. If a contract is already pinned, restore its original index bytes at the pinned path before rerunning the check. If only one contract field is present, restore the reviewed pin before retrying. Changing an existing release's source commit, tarball, or pinned contract fails. Keep a confirmed source commit for a new version. Use `null` when an older commit cannot be confirmed.
 
 After npm publishes Goppi, run this check:

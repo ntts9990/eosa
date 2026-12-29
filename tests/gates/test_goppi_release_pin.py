@@ -222,6 +222,78 @@ def test_refresh_requires_matching_source_and_absent_contract_fields_for_backfil
     assert json.dumps(pins, sort_keys=True) == before
 
 
+@pytest.mark.parametrize(
+    ("record", "field"),
+    [
+        ("release", "source_commit"),
+        ("release", "goppi_version"),
+        ("release", "tarball_sha256"),
+        *[
+            ("candidate_verification", key)
+            for key in (
+                "source_commit",
+                "goppi_version",
+                "tarball_sha256",
+                "package_json_sha256",
+                "status",
+                "schema",
+            )
+        ],
+    ],
+)
+@pytest.mark.parametrize("invalid_type", [False, True], ids=["missing", "invalid-type"])
+def test_refresh_rejects_malformed_fields_without_writing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], record: str, field: str, invalid_type: bool
+) -> None:
+    body = _tarball()
+    pins = _pins(body)
+    pins["candidate_verification"] = {
+        "schema": pin.CANDIDATE_EVIDENCE_SCHEMA,
+        "goppi_version": "0.0.5",
+        "source_commit": COMMIT,
+        "tarball_sha256": hashlib.sha256(body).hexdigest(),
+        "package_json_sha256": pin.tarball_metadata(body)[1],
+        "status": "match",
+    }
+    if invalid_type:
+        pins[record][field] = []
+    else:
+        del pins[record][field]
+    path = tmp_path / "pins.json"
+    original = json.dumps(pins).encode()
+    path.write_bytes(original)
+    tarball = tmp_path / "candidate.tgz"
+    tarball.write_bytes(body)
+    project = tmp_path / "pyproject.toml"
+    project.write_text('[project]\nversion = "0.0.5"\n')
+    contract = pin.EXCHANGE_CONTRACT_COPY / "exchange-contract/contract.json"
+    assert (
+        pin.main(
+            [
+                "refresh",
+                "--mode",
+                "candidate",
+                "--pins",
+                str(path),
+                "--project",
+                str(project),
+                "--tarball",
+                str(tarball),
+                "--version",
+                "0.0.5",
+                "--source-commit",
+                COMMIT,
+                "--contract",
+                str(contract),
+            ]
+        )
+        == ERROR_EXIT
+    )
+    assert json.loads(capsys.readouterr().out)["reason"]
+    assert path.read_bytes() == original
+    assert not (tmp_path / "goppi-exchange-contract.json").exists()
+
+
 def test_command_json_and_failure_status(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

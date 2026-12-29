@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -21,6 +22,9 @@ PINS_SCHEMA = "eosa.goppi_exchange_contract_pins.v1"
 RELEASE_PINS_SCHEMA = "eosa.goppi_execution_v2_fixture_pins.v1"
 DEFAULT_RELEASE_CONTRACT_FILE = "goppi-exchange-contract.json"
 MAX_CONTRACT_BYTES = 1_048_576
+MAX_JSON_DEPTH = 128
+MAX_SAFE_INTEGER = (1 << 53) - 1
+SURROGATE = re.compile(r"[\ud800-\udfff]")
 OWN_FILES = frozenset({"pins.json", "SOURCE.md"})
 COMMIT = re.compile(r"[0-9a-f]{40}\Z")
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}\Z")
@@ -290,8 +294,74 @@ def _reject_json_constant(token: str) -> Any:
     raise json.JSONDecodeError(f"non-standard JSON constant {token}", token, 0)
 
 
-def _loads_strict_json(raw: bytes) -> Any:
-    return json.loads(raw.decode("utf-8"), parse_constant=_reject_json_constant)
+def _decimal_value(token: str) -> tuple[str, str, int]:
+    """Compare decimal values independently of notation and insignificant zeros."""
+    sign = "-" if token.startswith("-") else ""
+    significand, _, exponent = token.removeprefix("-").lower().partition("e")
+    whole, _, fraction = significand.partition(".")
+    digits = (whole + fraction).lstrip("0")
+    if not digits:
+        return "", "0", 0
+    coefficient = digits.rstrip("0")
+    # A nonzero finite binary64 number has an exponent bounded by the input size.
+    power = int(exponent.lstrip("+-0") or "0")
+    if exponent.startswith("-"):
+        power = -power
+    return sign, coefficient, power - len(fraction) + len(digits) - len(coefficient)
+
+
+def _parse_json_number(token: str) -> int | float:
+    value = float(token)
+    if not math.isfinite(value):
+        raise ValueError("non-finite JSON number")
+    if value.is_integer() and abs(value) > MAX_SAFE_INTEGER:
+        raise ValueError("JSON integer outside the safe range")
+    if _decimal_value(token) != _decimal_value(repr(value)):
+        raise ValueError("JSON number changes value when read as binary64")
+    if value == 0 and token.startswith("-"):
+        raise ValueError("negative zero JSON number")
+    return int(value) if value.is_integer() else value
+
+
+def _json_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    value: dict[str, object] = {}
+    for key, member in pairs:
+        if SURROGATE.search(key):
+            raise ValueError("unpaired surrogate in JSON string")
+        if key in value:
+            raise ValueError("duplicate JSON object key")
+        value[key] = member
+    return value
+
+
+def _check_json_strings(value: object, depth: int = 0) -> None:
+    if isinstance(value, str) and SURROGATE.search(value):
+        raise ValueError("unpaired surrogate in JSON string")
+    if isinstance(value, (dict, list)):
+        if depth >= MAX_JSON_DEPTH:
+            raise ValueError("JSON values are nested too deeply")
+        members = (
+            cast(dict[str, object], value).values()
+            if isinstance(value, dict)
+            else cast(list[object], value)
+        )
+        for member in members:
+            _check_json_strings(member, depth + 1)
+
+
+def load_contract_json(raw: bytes) -> Any:
+    """Read the JSON profile shared by both exchange-contract release checks."""
+    if len(raw) > MAX_CONTRACT_BYTES:
+        raise ValueError(f"JSON exceeds {MAX_CONTRACT_BYTES} bytes")
+    value = json.loads(
+        raw.decode("utf-8"),
+        parse_constant=_reject_json_constant,
+        parse_int=_parse_json_number,
+        parse_float=_parse_json_number,
+        object_pairs_hook=_json_object,
+    )
+    _check_json_strings(value)
+    return value
 
 
 def parse_contract_index(raw: bytes, label: str) -> tuple[dict[str, Any] | None, list[str]]:
@@ -299,7 +369,7 @@ def parse_contract_index(raw: bytes, label: str) -> tuple[dict[str, Any] | None,
     if len(raw) > MAX_CONTRACT_BYTES:
         return None, [f"{label}: exceeds {MAX_CONTRACT_BYTES} bytes"]
     try:
-        parsed = _loads_strict_json(raw)
+        parsed = load_contract_json(raw)
     except (ValueError, RecursionError) as error:
         return None, [f"{label} is not JSON: {error}"]
     if not isinstance(parsed, dict):
@@ -334,7 +404,7 @@ def parse_contract_index(raw: bytes, label: str) -> tuple[dict[str, Any] | None,
 def _load_verified_eosa_copy(eosa_copy: Path) -> tuple[dict[str, Any] | None, list[str]]:
     try:
         pins_raw = read_safe_regular_file(eosa_copy, "pins.json", max_bytes=MAX_CONTRACT_BYTES)
-        pins_obj = _loads_strict_json(pins_raw)
+        pins_obj = load_contract_json(pins_raw)
     except ContractError as error:
         return None, [f"eosa {error}"]
     except (ValueError, RecursionError) as error:
@@ -488,7 +558,7 @@ def _parse_release_contract_pin(pins_path: Path) -> tuple[str, str, str]:
         pins_raw = read_safe_regular_file(
             pins_path.parent, pins_path.name, max_bytes=MAX_CONTRACT_BYTES
         )
-        pins_obj = _loads_strict_json(pins_raw)
+        pins_obj = load_contract_json(pins_raw)
     except ContractError as error:
         raise ContractError(f"release pins {error}") from error
     except (ValueError, RecursionError) as error:
