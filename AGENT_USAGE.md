@@ -2755,6 +2755,8 @@ eosa check-result \
 - Give `--expected-manifest-sha256` if you know the SHA-256 of `manifest.json` from another
   source. Without it, eosa cannot see that someone replaced the full record with another
   consistent one.
+- Omit `--json` to read the conclusion, failed required conditions, stops and missing
+  outcomes by evaluated stage, the locked comparison settings, and any notices.
 - Do not add files to the directory. A file that the manifest does not name, such as
   `.DS_Store`, gives `record_file_unexpected`.
 - goppi recorded if the mixed order was kept and if the other required claims passed. eosa

@@ -58,6 +58,13 @@ def _run(capsys: pytest.CaptureFixture[str], root: Path, *more: str) -> tuple[in
     return code, error["reason"]
 
 
+def _human(capsys: pytest.CaptureFixture[str], root: Path, *more: str) -> list[str]:
+    assert main(["check-result", "--exchange", str(root), *more]) == 0
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    return captured.out.splitlines()
+
+
 def _changed(
     capsys: pytest.CaptureFixture[str], tmp_path: Path, change: Change, name: str = SAME
 ) -> tuple[int, Any]:
@@ -581,10 +588,10 @@ def test_an_oversized_text_value_in_rows_or_trajectory_is_too_large(
     capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
     """Refuse oversized case_id/span_id values before UTF-8 decoding expands memory."""
-    limit = reader.MAX_TEXT_BYTES
+    text_limit = 4096
     # Exact boundary with non-ASCII bytes and escaped quotes stays readable.
-    boundary_id = 'a"b\\' + "x" * (limit - 10) + "\U0001f600"
-    assert len(json.dumps(boundary_id, ensure_ascii=False).encode("utf-8")) - 2 == limit
+    boundary_id = 'a"b\\' + "x" * (text_limit - 10) + "\U0001f600"
+    assert len(json.dumps(boundary_id, ensure_ascii=False).encode("utf-8")) - 2 == text_limit
     documents = _documents()
     old_id = documents[ROWS][0]["case_id"]
     for row in documents[ROWS]:
@@ -603,20 +610,19 @@ def test_an_oversized_text_value_in_rows_or_trajectory_is_too_large(
     assert (code, answer["status"]) == (0, "passed")
 
     # One byte over the limit in rows.jsonl is refused as RECORD_TOO_LARGE.
+    oversized_id = "a" * (4097 - 4) + "\U0001f600"
     over_row = _documents()
-    over_row[ROWS][0]["case_id"] = "a" * (limit - 3) + "\U0001f600"
+    over_row[ROWS][0]["case_id"] = oversized_id
     assert _run(capsys, _write(over_row, tmp_path / "row-over")) == (2, "RECORD_TOO_LARGE")
 
     # One byte over the limit in trajectory.json is also refused as RECORD_TOO_LARGE.
     over_traj = _documents()
-    over_traj[TRAJECTORY]["units"][0]["cases"][0]["row_key"]["case_id"] = (
-        "a" * (limit - 3) + "\U0001f600"
-    )
+    over_traj[TRAJECTORY]["units"][0]["cases"][0]["row_key"]["case_id"] = oversized_id
     assert _run(capsys, _write(over_traj, tmp_path / "traj-over")) == (2, "RECORD_TOO_LARGE")
 
     # An unclosed quote in a long line is rejected as schema invalid without full decoding.
     members = exchanges.seal(_documents(), SCHEMA_BYTES)
-    members[ROWS] = b'{"case_id":"' + b"a" * (limit + 16) + b"\n"
+    members[ROWS] = b'{"case_id":"' + b"a" * (text_limit + 16) + b"\n"
     _seal_again(members)
     code, answer = _run(capsys, exchanges.write(members, tmp_path / "unclosed"))
     assert (code, answer["reasons"]) == (0, ["record_schema_invalid"])
@@ -657,7 +663,8 @@ def test_empty_trajectory_units_valid_zero_row_and_tampered(
     documents[TRAJECTORY]["closed_stages"] = ["same_batch"]
     counts = documents[TRAJECTORY]["availability_counts"]
     counts.update(dict.fromkeys(counts, 0))
-    code, answer = _run(capsys, _write(documents, tmp_path / "zero-units"))
+    root = _write(documents, tmp_path / "zero-units")
+    code, answer = _run(capsys, root)
     assert (code, answer["status"], answer["reasons"], answer["differences"]) == (
         0,
         "passed",
@@ -674,11 +681,16 @@ def test_empty_trajectory_units_valid_zero_row_and_tampered(
         "rejected",
         "result_not_accepted",
     )
+    lines = _human(capsys, root)
+    assert lines[1] == "No comparison stage was evaluated."
+    assert any("Evaluated units: 0." in line for line in lines)
+    assert not any("Time limits:" in line for line in lines)
 
     # (2) Tampered empty trajectory units when evaluated rows exist.
     tampered = _documents()
     tampered[TRAJECTORY]["units"] = []
-    code, answer = _run(capsys, _write(tampered, tmp_path / "tampered-empty-units"))
+    root = _write(tampered, tmp_path / "tampered-empty-units")
+    code, answer = _run(capsys, root)
     assert (code, answer["status"], answer["reasons"], answer["recomputed"]) == (
         0,
         "failed",
@@ -686,6 +698,9 @@ def test_empty_trajectory_units_valid_zero_row_and_tampered(
         None,
     )
     assert (answer["conclusion"], answer["conclusion_reason"]) == ("rejected", "check_failed")
+    lines = _human(capsys, root)
+    assert lines[1] == "Comparison details are unavailable."
+    assert "Calculated by eosa: not available" in lines
 
 
 def test_many_empty_subdirectories_are_too_large(
@@ -717,12 +732,124 @@ def test_a_mark_that_eosa_only_reads_can_hide_a_change(
     assert (answer["conclusion"], answer["reasons"]) == ("rejected", ["record_pin_mismatch"])
 
 
+@pytest.mark.parametrize("pinned", [False, True], ids=["not_given", "matched"])
+def test_the_text_for_a_tie_shows_the_locked_question_and_manifest_reference(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, pinned: bool
+) -> None:
+    root = _write(_documents(), tmp_path / "exchange")
+    sha256 = exchanges.sha256((root / MANIFEST).read_bytes())
+    flag = "--expected-manifest-sha256"
+    lines = _human(capsys, root, *((flag, sha256) if pinned else ()))
+    assert lines[0].startswith("A person must review the change.")
+    assert lines[1:3] == [
+        "held_out. Time limits: new version 0, old version 0.",
+        "held_in. Time limits: new version 0, old version 0.",
+    ]
+    assert lines[3] == (
+        "Question: did it not get worse? Margin: 20 percentage points. "
+        "Worse from: 5 percentage points. Stage: held_out. "
+        "Planned cases: 30. Rule: single cases (30 units). One means: pass."
+    )
+    assert lines[4] == "A missing outcome counts against the new version."
+    reference = "matched" if pinned else "not_given"
+    manifest = lines.index(f"Manifest: {sha256} ({reference})")
+    if pinned:
+        assert not any(flag in line for line in lines)
+    else:
+        assert "another consistent exchange can still pass" in lines[manifest + 1]
+        assert "separately kept SHA-256 of the outer manifest.json" in lines[manifest + 2]
+        assert flag in lines[manifest + 2]
+
+
+def test_the_text_names_the_stage_of_the_recorded_critical_failure(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    name = "stages-not-worse-critical-failure-in-held-out"
+    lines = _human(capsys, _write(_documents(name), tmp_path / "exchange"))
+    assert lines[0].startswith("Rejected.")
+    assert lines[1] == "held_out. Goppi recorded a critical failure."
+    assert lines[2] == "held_out. Time limits: new version 0, old version 0."
+    assert not any("held_in. Goppi recorded a critical failure." in line for line in lines)
+
+
+@pytest.mark.parametrize(
+    ("reason", "stops"),
+    [
+        ("agent_timeout", "Time limits: new version 0, old version 1."),
+        (
+            "agent_answer",
+            "Time limits: new version 0, old version 0. No usable answer: old version 1.",
+        ),
+    ],
+)
+def test_the_text_explains_stopped_baseline_dependence(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, reason: str, stops: str
+) -> None:
+    name = "stages-better-held-out-by-a-stop"
+    source = copy.deepcopy(SAMPLES[name]["input"])
+    source["stages"]["held_out"]["outcomes"][0]["baseline"] = reason
+    documents = exchanges.build(REFERENCE, source, tables=TABLES)
+    lines = _human(capsys, _write(documents, tmp_path / "exchange"))
+    assert lines[1:3] == [
+        "held_in. Time limits: new version 0, old version 0.",
+        f"held_out. {stops}",
+    ]
+    assert lines[3].startswith("Question: did it get better?")
+    assert lines[4] == (
+        "Required for held_in: 1 complete pair, an improvement, nothing about missing outcomes."
+    )
+    assert lines[6] == (
+        "The result depends on cases on which the old version stopped. Run the test again."
+    )
+
+
+@pytest.mark.parametrize("independence", [True, None], ids=["declared", "undeclared"])
+def test_the_text_shows_blanks_and_only_the_claims_that_could_be_evaluated(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, independence: bool | None
+) -> None:
+    name = "stages-better-completeness-held-out-not-run"
+    source = copy.deepcopy(SAMPLES[name]["input"])
+    source["minimum_pairs"] = 30
+    source["independence_declared"] = independence
+    if independence is None:
+        source["stages"]["held_in"]["screen"]["other_claims_passed"] = False
+    documents = exchanges.build(REFERENCE, source, tables=TABLES)
+    lines = _human(capsys, _write(documents, tmp_path / "exchange"))
+    failures = (
+        ["held_in. Goppi recorded a critical failure."] if independence is None else [
+            "held_in. Required screen claim did not pass: target_improvement.",
+            "held_in. Required screen claim did not pass: data_completeness.",
+        ]
+    )
+    first_setting = len(failures) + 3
+    assert lines[1:first_setting] == [
+        *failures,
+        "held_in. Time limits: new version 0, old version 0.",
+        "held_in. Missing outcomes: new version 1 (infra).",
+    ]
+    assert lines[first_setting].startswith("Question: did it get better?")
+    assert "at most 3 percent of cases with a missing outcome" in lines[first_setting + 1]
+    assert not any("held_out. Time limits:" in line for line in lines)
+
+
+@pytest.mark.parametrize(
+    ("name", "stages"),
+    [(BETTER, ("held_in", "held_out")), ("stages-better-held-out-closed", ("held_in",))],
+)
+def test_the_text_only_counts_evaluated_stages(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, name: str, stages: tuple[str, ...]
+) -> None:
+    lines = _human(capsys, _write(_documents(name), tmp_path / "exchange"))
+    assert [line for line in lines if "Time limits:" in line] == [
+        f"{stage}. Time limits: new version 0, old version 0." for stage in stages
+    ]
+
+
 def test_the_text_for_a_person_says_what_eosa_did_not_calculate(
     capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
     root = _write(_documents(), tmp_path / "exchange")
-    assert main(["check-result", "--exchange", str(root)]) == 0
-    text = capsys.readouterr().out
+    text = "\n".join(_human(capsys, root))
     assert text.startswith("A person must review the change.")
     assert "Goppi recorded if the mixed order was kept" in text
     assert "eosa did not calculate these values." in text

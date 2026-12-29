@@ -13,11 +13,14 @@ from typing import Any, Final, cast
 
 from eosa.cli.evidence import EvidenceError, ReportOutput, display, run_cli
 from eosa.cli.installed_code import installed_version
+from eosa.cli.statistics_comparison_text import sealed_comparison_statements
 from eosa.cli.statistics_input import common_input_error
 from eosa.instrument.evidence.comparison_lock import ComparisonRefusal
+from eosa.instrument.evidence.comparison_question import Answer
 from eosa.instrument.evidence.goppi_result_check import RESULT_SCHEMA, report
 from eosa.instrument.ingest.goppi_result_exchange import (
     FORMAT,
+    ExchangeCheck,
     ExchangeRefusal,
     check_result_exchange,
 )
@@ -59,12 +62,12 @@ def configure(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--json", action="store_true", help="Emit one JSON line.")
 
 
-def produce(args: argparse.Namespace) -> dict[str, object]:
+def _check(args: argparse.Namespace) -> ExchangeCheck:
     expected = cast(str | None, args.expected_manifest_sha256)
     if expected is not None and _SHA256.fullmatch(expected) is None:
         raise EvidenceError("USAGE_ERROR", "MANIFEST_SHA256_INVALID", "/expected_manifest_sha256")
     try:
-        checked = check_result_exchange(
+        return check_result_exchange(
             Path(cast(str, args.exchange)),
             expected_manifest_sha256=expected,
             exact_upper=exact_upper_limit,
@@ -76,14 +79,18 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
     except ComparisonRefusal as refusal:
         # The message can name a case, so only the code is shown.
         raise common_input_error(refusal.code, "/paired") from None
-    return report(checked.files, checked.outcome, installed_version())
 
 
-def _human(answer: dict[str, object]) -> str:
-    found = cast(Any, answer)
+def _human(result: dict[str, object], answer: Answer | None) -> str:
+    found = cast(Any, result)
     recorded, calculated = found["goppi"], found["recomputed"]
+    details = (
+        sealed_comparison_statements(answer) if answer is not None
+        else ["Comparison details are unavailable."]
+    )
     lines = [
         _CONCLUSIONS[found["conclusion_reason"]],
+        *details,
         f"Check: {found['status']}",
         f"Recorded by Goppi: {_result(recorded)}",
         f"Calculated by eosa: {_result(calculated)}",
@@ -95,11 +102,16 @@ def _human(answer: dict[str, object]) -> str:
         f"calculated {display(row['calculated'])}"
         for row in found["differences"]
     ]
-    if calculated is not None:
-        notices = calculated["notices"]
-        lines.append("Notices: " + (", ".join(notices) if notices else "none"))
+    manifest = found["manifest"]
+    lines.append(f"Manifest: {manifest['sha256']} ({manifest['reference']})")
+    if manifest["reference"] == "not_given":
+        lines.extend([
+            "Without a reference hash, another consistent exchange can still pass if it replaces "
+            "the entire record.",
+            "Pass the separately kept SHA-256 of the outer manifest.json with "
+            "--expected-manifest-sha256.",
+        ])
     lines += [
-        f"Manifest: {found['manifest']['sha256']} ({found['manifest']['reference']})",
         "Goppi recorded if the mixed order was kept and if the other required claims passed. "
         "eosa did not calculate these values.",
         "The check does not show that the run happened.",
@@ -114,10 +126,18 @@ def _result(value: Any) -> str:
 
 
 def main(argv: list[str]) -> int:
+    answer: Answer | None = None
+
+    def produce(args: argparse.Namespace) -> dict[str, object]:
+        nonlocal answer
+        checked = _check(args)
+        answer = checked.outcome.answer
+        return report(checked.files, checked.outcome, installed_version())
+
     return run_cli(
         "check-result",
         argv,
         configure,
         produce,
-        ReportOutput(RESULT_SCHEMA, OUTPUT_MAX_BYTES, human=_human),
+        ReportOutput(RESULT_SCHEMA, OUTPUT_MAX_BYTES, human=lambda result: _human(result, answer)),
     )
