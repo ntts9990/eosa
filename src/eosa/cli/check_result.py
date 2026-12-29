@@ -11,12 +11,12 @@ import re
 from pathlib import Path
 from typing import Any, Final, cast
 
-from eosa.cli.evidence import EvidenceError, ReportOutput, display, run_cli
+from eosa.cli.evidence import EvidenceError, ReportOutput, display, run_cli, with_message
 from eosa.cli.installed_code import installed_version
 from eosa.cli.statistics_comparison_text import sealed_comparison_statements
 from eosa.cli.statistics_input import common_input_error
 from eosa.instrument.evidence.comparison_lock import ComparisonRefusal
-from eosa.instrument.evidence.comparison_question import Answer
+from eosa.instrument.evidence.comparison_question import RULE, Answer
 from eosa.instrument.evidence.goppi_result_check import RESULT_SCHEMA, report
 from eosa.instrument.ingest.goppi_result_exchange import (
     FORMAT,
@@ -34,6 +34,20 @@ _CODES: Final = {
     "RECORD_HAS_NO_RESULT": "UNSUPPORTED_FORMAT",
     "RECORD_NOT_READABLE": "SOURCE_READ_FAILED",
     "RECORD_TOO_LARGE": "INPUT_LIMIT_EXCEEDED",
+}
+_VERSION_GUIDANCE: Final = {
+    "VERSION_NOT_READ": (
+        "Use a reader that supports this exchange version or supply a supported exchange."
+    ),
+    "RECORD_HAS_NO_RESULT": "Supply a paired exchange exported with a sealed comparison result.",
+}
+_HIDDEN_DECLINES: Final = {
+    "decline_with_blanks_counted": (
+        "A decline appears with missing outcomes counted against the new version."
+    ),
+    "decline_with_stopped_baseline_as_pass": (
+        "A decline appears with stopped old-version outcomes counted as passes."
+    ),
 }
 _CONCLUSIONS: Final = {
     None: "A person must review the change. The check approves nothing.",
@@ -73,12 +87,23 @@ def _check(args: argparse.Namespace) -> ExchangeCheck:
             exact_upper=exact_upper_limit,
         )
     except ExchangeRefusal as refusal:
-        raise common_input_error(
-            refusal.reason, refusal.location, code=_CODES[refusal.reason]
-        ) from None
+        error = common_input_error(refusal.reason, refusal.location, code=_CODES[refusal.reason])
+        if not args.json and (message := _VERSION_GUIDANCE.get(refusal.reason)) is not None:
+            error = with_message(error, message)
+        raise error from None
     except ComparisonRefusal as refusal:
-        # The message can name a case, so only the code is shown.
-        raise common_input_error(refusal.code, "/paired") from None
+        error = common_input_error(refusal.code, "/paired")
+        if not args.json:
+            # The full refusal can contain a case or claim name from the record.
+            message = refusal.public_message
+            if refusal.code == "RECORD_FORM_INVALID":
+                message = (
+                    "Check that the comparison fields follow the exchange format. "
+                    'Use quoted decimal text for decimal fields, for example "0.1".'
+                )
+            if message is not None:
+                error = with_message(error, message)
+        raise error from None
 
 
 def _human(result: dict[str, object], answer: Answer | None) -> str:
@@ -95,6 +120,12 @@ def _human(result: dict[str, object], answer: Answer | None) -> str:
         f"Recorded by Goppi: {_result(recorded)}",
         f"Calculated by eosa: {_result(calculated)}",
     ]
+    if answer is not None:
+        if answer.result == "inconclusive":
+            lines.append("The test does not answer the question.")
+        if (decline := _HIDDEN_DECLINES.get(answer.reason)) is not None:
+            lines.append(decline)
+        lines.append(f"Comparison rule: {RULE}.")
     if found["reasons"]:
         lines.append("Why the check failed: " + ", ".join(found["reasons"]))
     lines += [

@@ -1,7 +1,7 @@
 """Write the lines below the conclusion for a comparison that uses the recorded outcomes.
 
 `docs/contract/COMPARISON_QUESTION_V1.md`, section "Text below the conclusion", gives the order.
-Each number is in the synthesis. This module calculates no result.
+Each number is in the synthesis or the sealed comparison answer. This module calculates no result.
 """
 
 from __future__ import annotations
@@ -123,16 +123,20 @@ def _ledger_slots(arm: Row) -> ArmSlots:
     )
 
 
+def _other_repeats(count: int) -> str:
+    return f"Results of other repeats that are not used: {count}."
+
+
 def _question(block: Row) -> str:
     locked = _object(block["locked"])
     rule = "single cases" if block["calculation"] == "cases" else "groups"
-    repeats = block["other_repeats"]
+    repeats = cast(int, block["other_repeats"])
     return (
         "Question: is the new version worse by more than the margin? "
         f"Margin: {points(locked['harm_margin'])} percentage points. "
         f"Planned cases: {block['planned_cases']}. Rule: {rule} ({block['units']}). "
         f"{_MISSING[cast(str, locked['missing_outcomes'])]}"
-        + (f" Results of other repeats that are not used: {repeats}." if repeats else "")
+        + (f" {_other_repeats(repeats)}" if repeats else "")
     )
 
 
@@ -173,7 +177,10 @@ def _sealed_settings(answer: Answer) -> str:
         rule = "single cases" if shown.rule == "cases" else "groups"
         stage = f" in {shown.stage}" if counts is None else ""
         settings += f" Rule: {rule} ({shown.units} units{stage})."
-    return f"{settings} One means: {known(locked.one_means)}."
+    return (
+        f"{settings} One means: {known(locked.one_means)}. "
+        f"Error per direction: {known(locked.error_per_direction)}."
+    )
 
 
 def _improvement_requirements(answer: Answer) -> list[str]:
@@ -208,11 +215,16 @@ def sealed_comparison_statements(answer: Answer) -> list[str]:
     if not answer.evaluated:
         lines.append("No comparison stage was evaluated.")
     # Show the stage of the result first, if it was evaluated.
-    for counts in sorted(answer.evaluated, key=lambda stage: stage.stage != answer.stage):
+    evaluated = sorted(answer.evaluated, key=lambda stage: stage.stage != answer.stage)
+    for counts in evaluated:
         lines.extend(
             f"{counts.stage}. {line}"
             for line in _slot_statements(counts.candidate, counts.baseline)
         )
+    lines.extend(
+        f"{counts.stage}. {_other_repeats(counts.other_repeats)}"
+        for counts in evaluated if counts.other_repeats > 0
+    )
     lines.append(_sealed_settings(answer))
     if answer.locked.question == "improvement":
         lines.extend(_improvement_requirements(answer))

@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 from collections.abc import Callable
+from importlib.metadata import version
 from pathlib import Path
 from typing import Any, cast
 
@@ -32,6 +33,7 @@ IMPOSSIBLE = {
     "stages-better-held-in-not-run-held-out-closed",
 }
 SAME, BETTER = "stages-not-worse-equal", "stages-better-met"
+REFUSED_EXIT = 2
 
 type Documents = dict[str, Any]
 type Change = Callable[[Documents], object]
@@ -335,6 +337,30 @@ def test_a_refusal_of_the_contract_ends_the_check(
     assert _changed(capsys, tmp_path, change, name) == (2, code)
 
 
+@pytest.mark.parametrize(
+    ("change", "piece"),
+    [
+        (_locked("margin", 0.2), 'for example "0.1"'),
+        (_locked("margin", "0.20"), 'Write "0.2"'),
+        (_locked("one_means", "bad_event"), "violation_rate.max_violations"),
+        (_locked("screen_requires", ["target_improvement"]), "remove `target_improvement`"),
+        (_locked("screen_requires", ["private-claim"]), "remove the unrecognized claim"),
+    ],
+)
+def test_the_human_refusal_gives_safe_correction_guidance(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, change: Change, piece: str
+) -> None:
+    documents = _documents()
+    change(documents)
+    root = _write(documents, tmp_path / "refused")
+    assert main(["check-result", "--exchange", str(root)]) == REFUSED_EXIT
+    captured = capsys.readouterr()
+    assert not captured.out
+    refusal = json.loads(captured.err.partition(": ")[2])
+    assert piece in refusal["message"]
+    assert "private-claim" not in captured.err
+
+
 def test_the_same_case_in_the_first_two_stages_is_correct() -> None:
     rows = _documents()[ROWS]
     first, second = (
@@ -535,6 +561,10 @@ def test_an_external_exchange_has_no_result(
     assert _run(capsys, tmp_path) == (2, "RECORD_HAS_NO_RESULT")
     path.write_bytes(b'{"schema":"goppi.other.manifest.v1"}\n')
     assert _run(capsys, tmp_path) == (2, "VERSION_NOT_READ")
+    assert main(["check-result", "--exchange", str(tmp_path)]) == REFUSED_EXIT
+    captured = capsys.readouterr()
+    assert not captured.out
+    assert "Use a reader that supports this exchange version" in captured.err
 
 
 def test_a_record_that_cannot_be_read(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
@@ -748,9 +778,11 @@ def test_the_text_for_a_tie_shows_the_locked_question_and_manifest_reference(
     assert lines[3] == (
         "Question: did it not get worse? Margin: 20 percentage points. "
         "Worse from: 5 percentage points. Stage: held_out. "
-        "Planned cases: 30. Rule: single cases (30 units). One means: pass."
+        "Planned cases: 30. Rule: single cases (30 units). One means: pass. "
+        "Error per direction: 0.05."
     )
     assert lines[4] == "A missing outcome counts against the new version."
+    assert "Comparison rule: goppi_eosa.comparison_question.v1." in lines
     reference = "matched" if pinned else "not_given"
     manifest = lines.index(f"Manifest: {sha256} ({reference})")
     if pinned:
@@ -843,6 +875,93 @@ def test_the_text_only_counts_evaluated_stages(
     assert [line for line in lines if "Time limits:" in line] == [
         f"{stage}. Time limits: new version 0, old version 0." for stage in stages
     ]
+
+
+def test_the_text_names_each_sealed_stop_and_blank_reason_by_arm(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    source = copy.deepcopy(SAMPLES[BETTER]["input"])
+    source["stages"]["held_out"]["outcomes"] = [
+        {"candidate": candidate, "baseline": baseline, "cases": cases}
+        for candidate, baseline, cases in (
+            ("agent_timeout", "agent_timeout", 1),
+            ("agent_answer", "agent_build", 1),
+            ("agent_budget", "pass", 1),
+            ("infra", "verifier_infra", 1),
+            ("exhausted_retries", "not_started", 1),
+            ("abstained", "unplanned_image", 1),
+            ("pass", "pass", 24),
+        )
+    ]
+    documents = exchanges.build(REFERENCE, source, tables=TABLES)
+    lines = _human(capsys, _write(documents, tmp_path / "exchange"))
+    assert (
+        "held_out. Time limits: new version 1, old version 1. "
+        "No usable answer: new version 1. "
+        "Budget limits: new version 1. Failed builds: old version 1."
+    ) in lines
+    assert (
+        "held_out. Missing outcomes: new version 1 (abstained), 1 (exhausted_retries), 1 (infra); "
+        "old version 1 (not_started), 1 (unplanned_image), 1 (verifier_infra)."
+    ) in lines
+
+
+@pytest.mark.parametrize(
+    ("name", "repeats", "excluded"),
+    [
+        (SAME, 1, ()),
+        (SAME, 2, ("held_out", "held_in")),
+        ("stages-better-held-out-closed", 2, ("held_in",)),
+    ],
+)
+def test_repeat_counts_only_appear_in_the_human_view_for_evaluated_stages(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path,
+    name: str, repeats: int, excluded: tuple[str, ...],
+) -> None:
+    documents = _documents(name, repeats)
+    members = exchanges.seal(documents, SCHEMA_BYTES)
+    root = exchanges.write(members, tmp_path / "exchange")
+    lines = _human(capsys, root)
+    assert [line for line in lines if "Results of other repeats" in line] == [
+        f"{stage}. Results of other repeats that are not used: 60." for stage in excluded
+    ]
+    recorded = documents[RESULT]
+    result = {key: recorded[key] for key in ("result", "reason", "stage")}
+    expected = {
+        "schema": "eosa.result_check.v1",
+        "checker": {"name": "eosa", "version": version("eosa")},
+        "status": "passed", "reasons": [], "differences": [],
+        "goppi": {**result, "version": recorded["producer"]["version"]},
+        "recomputed": {**result, "notices": recorded["notices"]},
+        "conclusion": "human_review_required" if name == SAME else "rejected",
+        "conclusion_reason": None if name == SAME else "result_not_accepted",
+        "manifest": {"sha256": exchanges.sha256(members[MANIFEST]), "reference": "not_given"},
+        "files": [
+            {"path": path, "sha256": exchanges.sha256(members[path])} for path in exchanges.FILES
+        ],
+        "human_review": "required", "merge_authorized": False,
+    }
+    assert main(["check-result", "--exchange", str(root), "--json"]) == 0
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    assert captured.out == json.dumps(expected, sort_keys=True, separators=(",", ":")) + "\n"
+
+
+@pytest.mark.parametrize(
+    ("name", "cause", "inconclusive"),
+    [
+        ("stages-better-held-out-worse-with-a-blank", "with missing outcomes counted", False),
+        ("stages-not-worse-held-in-worse-with-a-blank", "with missing outcomes counted", True),
+        ("stages-not-worse-held-out-worse-with-a-stop", "with stopped old-version outcomes", True),
+    ],
+)
+def test_the_text_explains_a_decline_hidden_by_blanks_or_stops(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path,
+    name: str, cause: str, inconclusive: bool,
+) -> None:
+    lines = _human(capsys, _write(_documents(name), tmp_path / "exchange"))
+    assert any(line.startswith("A decline appears " + cause) for line in lines)
+    assert ("The test does not answer the question." in lines) == inconclusive
 
 
 def test_the_text_for_a_person_says_what_eosa_did_not_calculate(

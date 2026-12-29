@@ -150,8 +150,9 @@ The conclusion is not in this file. It depends on the check of eosa.
 The text from `eosa check-result` follows the comparison question's
 [order below the conclusion](COMPARISON_QUESTION_V1.md#text-below-the-conclusion).
 It shows what was required, the stops and blanks of each evaluated comparison stage,
-the locked settings, and any notices. If the reference hash was omitted, the text
-also says how to supply it from a separately kept copy of the outer manifest's SHA-256.
+the locked settings, and any notices. A stage with outcomes beyond repeat 0 also shows
+how many of those outcomes were excluded from the calculation. If the reference hash was
+omitted, the text says how to supply it from a separately kept SHA-256 of the outer manifest.
 
 ## Limits
 

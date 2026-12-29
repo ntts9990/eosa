@@ -116,13 +116,16 @@ _NO_CLAIMS: Final[RequiredClaims] = MappingProxyType({})
 class ComparisonRefusal(ValueError):
     """The contract refuses this input before the calculation. It is not a result."""
 
-    def __init__(self, code: RefusalCode, message: str) -> None:
+    def __init__(
+        self, code: RefusalCode, message: str, *, public_message: str | None = None
+    ) -> None:
         super().__init__(f"{code}: {message}")
         self.code: RefusalCode = code
+        self.public_message = public_message
 
 
-def refuse(code: RefusalCode, message: str) -> NoReturn:
-    raise ComparisonRefusal(code, message)
+def refuse(code: RefusalCode, message: str, *, public_message: str | None = None) -> NoReturn:
+    raise ComparisonRefusal(code, message, public_message=public_message)
 
 
 def require_form(condition: bool, message: str) -> None:
@@ -178,10 +181,16 @@ def _check_claims(
         if claim not in permitted:
             reason = _CLAIM_REASONS.get(claim, "no program knows this name")
             names = " and ".join(f"`{name}`" for name in permitted) or "no claim"
+            details = (
+                f"from the claims of `{stage}`: {reason}. "
+                f"This question permits {names} for this stage"
+            )
+            label = f"`{claim}`"
+            public_label = label if claim in _CLAIM_REASONS else "the unrecognized claim"
             refuse(
                 code,
-                f"remove `{claim}` from the claims of `{stage}`: {reason}. This question permits "
-                f"{names} for this stage",
+                f"remove {label} {details}",
+                public_message=f"remove {public_label} {details}",
             )
 
 
@@ -378,7 +387,8 @@ class LockedValues:
         for name in _DECIMAL_NAMES:
             value = getattr(self, name)
             if value is not ABSENT and _DECIMAL.fullmatch(value) is None:
-                refuse("DECIMAL_TEXT", f"`{name}` is not in the shortest form. {_write(value)}")
+                message = f"`{name}` is not in the shortest form. {_write(value)}"
+                refuse("DECIMAL_TEXT", message, public_message=message)
         self._check_error_and_threshold()
         self._check_margins()
         if self.missing_outcomes not in ("count_against_candidate", "refuse"):
@@ -389,10 +399,14 @@ class LockedValues:
         has_question = self.question is not ABSENT
         has_harm = self.harm_margin is not ABSENT
         if self.one_means == "bad_event" and (has_question or has_harm):
+            message = (
+                "1 is a bad event, so a larger value is worse. Use a limit on the number of bad "
+                "events: `violation_rate.max_violations`"
+            )
             refuse(
                 "COMPARISON_NEEDS_PASS_OUTCOMES",
-                "1 is a bad event, so a larger value is worse. Use a limit on the number of bad "
-                "events: `violation_rate.max_violations`",
+                message,
+                public_message=message,
             )
         if has_harm and has_question:
             refuse("HARM_MARGIN_WITH_QUESTION", "use a question or a harm margin, not the two")
