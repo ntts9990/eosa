@@ -20,7 +20,11 @@ from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from functools import cache, lru_cache
+from itertools import accumulate, repeat
+from operator import mul
 from typing import Final, Literal
+
+from eosa.instrument.evidence.outcome_classes import STOPPED_OUTCOMES, slot_class
 
 RULE: Final = "goppi_eosa.paired_case_decision.v1"
 METHOD: Final = "tango_score_case_table.v1"
@@ -33,11 +37,12 @@ TIE: Final = 1e-9
 OUTWARD: Final = 1e-9
 # The upper limit is at most this much above the largest value that the search found.
 GAP: Final = 5e-11
+# The quick check of one family tries at most this many truths before the full calculation.
+QUICK_TRUTHS: Final = 400
 LIMIT_STEP: Final = Decimal("0.001")
 # A slot with one of these reasons counts as a failure of its arm, also if its answer
 # is right. Each other outcome that is not `pass` or `fail` is a missing outcome.
-FAILED_SLOT_REASONS: Final = ("agent_timeout", "agent_budget", "agent_answer", "agent_build")
-_COUNTED: Final = frozenset({"pass", "fail", *FAILED_SLOT_REASONS})
+FAILED_SLOT_REASONS: Final = STOPPED_OUTCOMES
 _DECIMAL: Final = re.compile(r"-?(0|[1-9][0-9]*)(\.[0-9]{1,6})?")
 
 type State = Literal["above", "withheld"]
@@ -53,6 +58,9 @@ type _Member = tuple[int, int, float]
 # A piece of a range: largest number (negative), order, varying cases, direction, the two
 # ends, and the Bernstein numbers.
 type _Piece = tuple[float, int, int, int, float, float, list[float]]
+# One truth of the quick check: probability of the other cases, weight of each count of
+# improved varying cases, chance of the set for each such count, value, and information.
+type _Truth = tuple[float, list[float], list[float], float, float]
 
 
 class PairedCaseDecisionError(ValueError):
@@ -274,11 +282,9 @@ def _choose(total: int) -> tuple[float, ...]:
 
 def _binomial(total: int, rate: float) -> list[float]:
     """Give the probabilities of 0 to `total` events."""
-    rest = 1 - rate
-    return [
-        chosen * rate**count * rest ** (total - count)
-        for count, chosen in enumerate(_choose(total))
-    ]
+    events = accumulate(repeat(rate, total), mul, initial=1.0)
+    others = list(accumulate(repeat(1 - rate, total), mul, initial=1.0))
+    return list(map(mul, map(mul, _choose(total), events), reversed(others)))
 
 
 def _triangle(total: int, rate: float) -> list[list[float]]:
@@ -348,11 +354,7 @@ class _Family:
         return self.cases - self.varying
 
     def rate(self, chance: float) -> float:
-        """Give the rate of the varying cases that keeps the mean difference."""
-        if self.varying == 0:
-            return 0.5
-        rate = 0.5 + (self.cases * self.mean - self.others * chance) / (2 * self.varying)
-        return min(1.0, max(0.0, rate))
+        return _rate(self.cases, self.varying, self.mean, chance)
 
     def value(self, chance: float) -> float:
         """Give the probability of the set for one truth."""
@@ -385,8 +387,16 @@ class _Family:
         return [value / ways for value, ways in zip(total, _choose(self.cases), strict=True)]
 
 
-def _family(cases: int, varying: int, mean: float, view: Sequence[list[float]]) -> _Family | None:
-    """Give the truths with this count of varying cases, if the mean permits one."""
+def _rate(cases: int, varying: int, mean: float, chance: float) -> float:
+    """Give the rate of the varying cases that keeps the mean difference."""
+    if varying == 0:
+        return 0.5
+    rate = 0.5 + (cases * mean - (cases - varying) * chance) / (2 * varying)
+    return min(1.0, max(0.0, rate))
+
+
+def _range(cases: int, varying: int, mean: float) -> tuple[float, float] | None:
+    """Give the probabilities that the other cases can have, if the mean permits one."""
     others = cases - varying
     if varying == 0:
         low = high = mean
@@ -395,25 +405,88 @@ def _family(cases: int, varying: int, mean: float, view: Sequence[list[float]]) 
     else:
         low = max(0.0, (cases * mean - varying) / others)
         high = min(1.0, (cases * mean + varying) / others)
-    if not 0 <= low <= high <= 1:
+    return (low, high) if 0 <= low <= high <= 1 else None
+
+
+def _family(cases: int, varying: int, mean: float, view: Sequence[list[float]]) -> _Family | None:
+    """Give the truths with this count of varying cases, if the mean permits one."""
+    ends = _range(cases, varying, mean)
+    if ends is None:
         return None
+    others = cases - varying
     matrix = [
         view[varying - improved][improved : improved + others + 1]
         for improved in range(varying + 1)
     ]
-    return _Family(cases, varying, mean, low, high, matrix)
+    return _Family(cases, varying, mean, *ends, matrix)
 
 
-def _families(region: _Region, mean: float) -> Iterator[tuple[int, _Family]]:
-    """Give each part of the family of truths, with the direction of its other cases.
+@dataclass(frozen=True, slots=True)
+class _Quick:
+    """A quick check that the probability of a set stays below a level for one family.
 
-    In the second view the two arms are exchanged. There the other cases never improve.
+    The set is monotone: it keeps a result if a case improves more or gets worse less. On a
+    range of truths, two upper limits need only the truths at its ends:
+
+    - The best value of each of the two probabilities, also if they are not at one truth.
+    - The larger end, plus `width**2 / 8` times a limit of the second derivative. Each case
+      has a probability that is linear in the chance, so the second derivative is the
+      covariance of the set with a sum over pairs of cases. Its size is at most
+      `sqrt(2 * P * (1 - P))` times the information of all cases, and the information is
+      convex, so it is largest at an end.
     """
-    for sign, view in ((1, region.forward), (-1, region.mirror)):
-        for varying in range(region.cases + 1):
-            family = _family(region.cases, varying, sign * mean, view)
-            if family is not None:
-                yield sign, family
+
+    cases: int
+    varying: int
+    sign: int
+    mean: float
+    # For each count of improved varying cases, the place where the set starts or ends.
+    steps: list[int]
+
+    def truth(self, chance: float) -> _Truth:
+        varying, others = self.varying, self.cases - self.varying
+        rate = _rate(self.cases, varying, self.mean, chance)
+        weights = _binomial(varying, rate)
+        chances = _binomial(others, chance)
+        if self.sign > 0:
+            sums = list(accumulate(reversed(chances), initial=0.0))
+            sums.reverse()
+        else:
+            sums = list(accumulate(chances, initial=0.0))
+        inside = list(map(sums.__getitem__, self.steps))
+        spread, turn = chance * (1 - chance), rate * (1 - rate)
+        information = math.inf
+        if spread > 0 and turn > 0 and varying:
+            information = others / spread + others * others / (4 * varying * turn)
+        return chance, weights, inside, math.sumprod(weights, inside), information
+
+    def is_below(self, first: _Truth, last: _Truth, level: float) -> bool:
+        """Tell if one of the two limits is at most `level` on this range."""
+        ends = (first[1], last[2]) if self.sign > 0 else (last[1], first[2])
+        corner = math.sumprod(*ends)
+        if corner <= level:
+            return True
+        information = max(first[4], last[4])
+        if information == math.inf:
+            return False
+        most = min(corner, 0.5)
+        bend = math.sqrt(2 * most * (1 - most)) * information
+        return max(first[3], last[3]) + bend * (last[0] - first[0]) ** 2 / 8 <= level
+
+
+def _steps(view: Sequence[list[float]], sign: int) -> list[int] | None:
+    """Give the start (or the end, for the exchanged arms) of the set in each row.
+
+    The quick check is only for a set in which each row has one such step.
+    """
+    counts = [int(sum(row)) for row in view]
+    if sign > 0:
+        starts = [len(row) - count for row, count in zip(view, counts, strict=True)]
+        if all(all(row[start:]) for row, start in zip(view, starts, strict=True)):
+            return starts
+    elif all(all(row[:count]) for row, count in zip(view, counts, strict=True)):
+        return counts
+    return None
 
 
 def _halve(numbers: Sequence[float]) -> tuple[list[float], list[float]]:
@@ -431,11 +504,24 @@ def _halve(numbers: Sequence[float]) -> tuple[list[float], list[float]]:
 class _Search:
     """Bound the largest probability of one set of results over the family."""
 
-    def __init__(self, region: _Region, mean: float) -> None:
+    def __init__(self, region: _Region, mean: float, near: _Member | None = None) -> None:
         self.best = 0.0
         self.witness: _Member = (region.cases, 1, 0.0)
-        self._families = _families(region, mean)
+        self._region, self._mean = region, mean
         self._pieces: list[_Piece] = []
+        # In the second view the two arms are exchanged. There the other cases never improve.
+        self._members = [(sign, varying) for sign in (1, -1) for varying in range(region.cases + 1)]
+        if near is not None:
+            # A truth like the last one that refused a result can refuse the next one.
+            self._members.sort(key=lambda it: (it[0] != near[1], abs(it[1] - near[0])))
+
+    def _families(self) -> Iterator[tuple[int, _Family]]:
+        """Give each part of the family of truths, with the direction of its other cases."""
+        for sign, varying in self._members:
+            view = self._region.forward if sign > 0 else self._region.mirror
+            family = _family(self._region.cases, varying, sign * self._mean, view)
+            if family is not None:
+                yield sign, family
 
     def _found(self, value: float, varying: int, sign: int, chance: float) -> None:
         if value > self.best:
@@ -472,22 +558,74 @@ class _Search:
 
     def limit(self) -> float:
         """Give an upper limit that is at most `GAP` above the largest probability."""
-        for sign, family in self._families:
+        for sign, family in self._families():
             self._start(sign, family)
         while -self._pieces[0][0] > self.best + GAP:
             self._split()
         return -self._pieces[0][0]
 
+    def _quick(self, level: float) -> None:
+        """Keep only the families that the quick check does not decide.
+
+        It stops when one truth is above the level.
+        """
+        views = {1: self._region.forward, -1: self._region.mirror}
+        steps = {sign: _steps(view, sign) for sign, view in views.items()}
+        kept: list[tuple[int, int]] = []
+        for sign, varying in self._members:
+            known = steps[sign]
+            if known is None or not self._stays_below(sign, varying, known, level):
+                kept.append((sign, varying))
+            if self.best > level:
+                return
+        self._members = kept
+
+    def _stays_below(self, sign: int, varying: int, known: list[int], level: float) -> bool:
+        cases, mean = self._region.cases, sign * self._mean
+        ends = _range(cases, varying, mean)
+        if ends is None:
+            return True
+        last = cases - varying + 1
+        steps = [
+            min(last, max(0, known[varying - improved] - improved))
+            for improved in range(varying + 1)
+        ]
+        quick = _Quick(cases, varying, sign, mean, steps)
+
+        def truth(chance: float) -> _Truth:
+            found = quick.truth(chance)
+            self._found(found[3], varying, sign, chance)
+            return found
+
+        ranges = [(truth(ends[0]), truth(ends[1]))]
+        # The full calculation can be up to `GAP` above the largest probability.
+        level -= GAP
+        for _ in range(QUICK_TRUTHS):
+            if not ranges or self.best > level + GAP:
+                break
+            low, high = ranges.pop()
+            if not quick.is_below(low, high, level):
+                middle = truth((low[0] + high[0]) / 2)
+                ranges += [(low, middle), (middle, high)]
+        return not ranges
+
     def is_at_most(self, level: float) -> bool:
         """Tell if the upper limit is at most `level`.
 
         The answer is the same as `limit() <= level`. It needs less work, because it stops
-        when one truth is above the level, or when each piece is at or below it.
+        when one truth is above the level, and the quick check decides most families.
         """
-        for sign, family in self._families:
+        self._quick(level)
+        if self.best > level:
+            return False
+        # The full calculation of the other families stops at the same place as in `limit`.
+        self.best = 0.0
+        for sign, family in self._families():
             self._start(sign, family)
             if self.best > level:
                 return False
+        if not self._pieces:
+            return True
         while self.best <= level < -self._pieces[0][0] and -self._pieces[0][0] > self.best + GAP:
             self._split()
         return -self._pieces[0][0] <= level
@@ -501,9 +639,11 @@ def _member_value(region: _Region, mean: float, member: _Member) -> float:
     return 0.0 if family is None else family.value(chance)
 
 
-def _is_above(region: _Region, mean: float, error: float) -> tuple[bool, _Member]:
+def _is_above(
+    region: _Region, mean: float, error: float, near: _Member | None = None
+) -> tuple[bool, _Member]:
     """Tell if the outward-rounded upper limit is at most the error."""
-    search = _Search(region, mean)
+    search = _Search(region, mean, near)
     return search.is_at_most(error - OUTWARD), search.witness
 
 
@@ -511,28 +651,23 @@ def _is_above(region: _Region, mean: float, error: float) -> tuple[bool, _Member
 def _required_improved(cases: int, threshold: Decimal, error: Decimal) -> tuple[int, ...]:
     mean, level = float(threshold), float(error)
     rows = _ordered(cases, mean)
-    witnesses: list[_Member] = []
-
-    def refused(index: int) -> bool:
-        """Tell if a known truth gives the set of this result a too large probability."""
-        region = _region(cases, rows, rows[index][0])
-        return any(_member_value(region, mean, member) > level - OUTWARD for member in witnesses)
-
     last = len(rows) - 1
-    while last >= 0:
-        # Find the last result that no known truth refuses.
-        low, high = -1, last + 1
+    above, witness = _is_above(_region(cases, rows, rows[last][0]), mean, level)
+    while not above:
+        # Find the last result that this truth does not refuse. The results before it have a
+        # smaller set, so the earlier truths do not refuse them.
+        low, high = -1, last
         while high - low > 1:
             middle = (low + high) // 2
-            low, high = (low, middle) if refused(middle) else (middle, high)
+            region = _region(cases, rows, rows[middle][0])
+            if _member_value(region, mean, witness) > level - OUTWARD:
+                high = middle
+            else:
+                low = middle
         last = low
         if last < 0:
             break
-        above, witness = _is_above(_region(cases, rows, rows[last][0]), mean, level)
-        if above:
-            break
-        witnesses.append(witness)
-        last -= 1
+        above, witness = _is_above(_region(cases, rows, rows[last][0]), mean, level, witness)
     return _short_table(cases, rows[: last + 1])
 
 
@@ -566,7 +701,8 @@ def _passes(outcome: object, when_missing: bool) -> bool:
     """Tell how one slot counts. `when_missing` is the value of a missing outcome."""
     if not isinstance(outcome, str):
         raise PairedCaseDecisionError("an outcome is not text")
-    return outcome == "pass" if outcome in _COUNTED else when_missing
+    kind = slot_class(outcome, "improvement", "baseline")
+    return kind == "pass" if kind in ("pass", "fail", "stopped") else when_missing
 
 
 def count_paired_cases(

@@ -1,0 +1,207 @@
+{
+  "$id": "urn:eosa:contract:evidence_error.v4",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "schema_failure"
+        ]
+      },
+      "then": {
+        "properties": {
+          "code": {
+            "const": "INVALID_INPUT"
+          },
+          "reason": {
+            "const": "RECORD_FORM_INVALID"
+          }
+        }
+      }
+    }
+  ],
+  "description": "A statistics command refused an input before the calculation, and `message` says what to write. No successful report was emitted. This is not a measurement verdict.",
+  "properties": {
+    "code": {
+      "enum": [
+        "INVALID_INPUT",
+        "INPUT_BINDING_MISMATCH"
+      ]
+    },
+    "exit_code": {
+      "const": 2
+    },
+    "location": {
+      "maxLength": 512,
+      "type": "string"
+    },
+    "message": {
+      "description": "Fixed text of the contract. It has no name and no text of the input.",
+      "maxLength": 1024,
+      "minLength": 1,
+      "type": "string"
+    },
+    "next_action": {
+      "enum": [
+        "CORRECT_INPUT",
+        "CORRECT_INPUT_BINDING"
+      ]
+    },
+    "reason": {
+      "maxLength": 128,
+      "minLength": 1,
+      "pattern": "^[A-Z][A-Z0-9_]*(?![\\s\\S])",
+      "type": "string"
+    },
+    "retryable": {
+      "const": false
+    },
+    "schema": {
+      "const": "evidence_error.v4"
+    },
+    "schema_failure": {
+      "additionalProperties": false,
+      "description": "Optional contract-side facts about a schema refusal or a fixed manual input check. Location identifies the input document or field. Path identifies a declared nested field, or is empty when location identifies the field. Keyword names the failed constraint. Expected values come only from installed contracts or code-owned format rules. Input values, input-chosen names, and validator messages are never included.",
+      "properties": {
+        "expected": {
+          "anyOf": [
+            {
+              "maxLength": 256,
+              "type": [
+                "string",
+                "integer",
+                "boolean",
+                "null"
+              ]
+            },
+            {
+              "items": {
+                "anyOf": [
+                  {
+                    "maxLength": 256,
+                    "type": [
+                      "string",
+                      "integer",
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  {
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "maxLength": 256,
+                          "type": [
+                            "string",
+                            "integer",
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        {
+                          "items": {
+                            "maxLength": 256,
+                            "type": [
+                              "string",
+                              "integer",
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "maxItems": 64,
+                          "type": "array"
+                        }
+                      ]
+                    },
+                    "maxProperties": 20,
+                    "minProperties": 1,
+                    "propertyNames": {
+                      "enum": [
+                        "const",
+                        "enum",
+                        "exclusiveMaximum",
+                        "exclusiveMinimum",
+                        "format",
+                        "maxContains",
+                        "maxItems",
+                        "maxLength",
+                        "maxProperties",
+                        "maximum",
+                        "minContains",
+                        "minItems",
+                        "minLength",
+                        "minProperties",
+                        "minimum",
+                        "multipleOf",
+                        "pattern",
+                        "required",
+                        "type",
+                        "uniqueItems"
+                      ]
+                    },
+                    "type": "object"
+                  }
+                ]
+              },
+              "maxItems": 64,
+              "type": "array"
+            }
+          ]
+        },
+        "keyword": {
+          "enum": [
+            "additionalProperties",
+            "anyOf",
+            "const",
+            "contains",
+            "dependentRequired",
+            "enum",
+            "exclusiveMaximum",
+            "exclusiveMinimum",
+            "format",
+            "maxContains",
+            "maxItems",
+            "maxLength",
+            "maxProperties",
+            "maximum",
+            "minContains",
+            "minItems",
+            "minLength",
+            "minProperties",
+            "minimum",
+            "multipleOf",
+            "not",
+            "oneOf",
+            "pattern",
+            "required",
+            "type",
+            "uniqueItems"
+          ]
+        },
+        "path": {
+          "maxLength": 512,
+          "pattern": "^(?:/(?:[A-Za-z_][A-Za-z0-9_.-]*|0|[1-9][0-9]*))*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "keyword"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema",
+    "code",
+    "reason",
+    "location",
+    "next_action",
+    "retryable",
+    "exit_code",
+    "message"
+  ],
+  "title": "evidence_error.v4",
+  "type": "object"
+}

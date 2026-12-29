@@ -7,6 +7,12 @@ from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from typing import Final, cast
 
+from eosa.cli.statistics_comparison_text import (
+    comparison_statements,
+    external_statement,
+    gate_statement,
+    points,
+)
 from eosa.cli.statistics_run_statement_text import ledger_statement, synthesis_statements
 from eosa.instrument.evidence.case_repeat_reliability import (
     RESULT_SCHEMA as CASE_REPEAT_SCHEMA,
@@ -17,18 +23,14 @@ from eosa.instrument.evidence.common_paired import (
     POLICY_SCHEMA,
     monte_carlo_resolution,
 )
+from eosa.instrument.evidence.paired_outcomes import GROUPED_REPORT, PAIRED_INPUT
 from eosa.instrument.evidence.statistics_blanks import (
     ARMS,
     COUNT_AS_FAILURES,
     is_split,
-    reason_counts,
-    split_arm,
 )
 from eosa.instrument.evidence.statistics_cluster_paired import (
     POLICY_SCHEMA as CLUSTER_POLICY_SCHEMA,
-)
-from eosa.instrument.evidence.statistics_cluster_paired import (
-    REASONS_REPORT_SCHEMA as CLUSTER_REASONS_REPORT_SCHEMA,
 )
 from eosa.instrument.evidence.statistics_cost import RULE as COST_RULE
 from eosa.instrument.evidence.statistics_external_paired import (
@@ -38,7 +40,6 @@ from eosa.instrument.evidence.statistics_external_paired import (
     REPORT_SCHEMA as EXTERNAL_REPORT_SCHEMA,
 )
 from eosa.instrument.evidence.statistics_selection import (
-    CLUSTER_REPORT_SCHEMA,
     CLUSTER_RULE,
     JUDGE_VALIDITY_RULE,
     MAX_COUNT,
@@ -50,14 +51,16 @@ from eosa.instrument.evidence.statistics_synthesis import (
     COST_LEDGER_SCHEMA,
     DECISION_ARM,
     DESIGN_LEDGER_SCHEMA,
-    EXTENDED_LEDGER_SCHEMAS,
     FAILED_FINDINGS,
     LEDGER_SCHEMA,
     MC_LEDGER_SCHEMA,
     MET_FINDINGS,
     OUTCOME_COUNTS,
+    OUTCOME_LEDGER_SCHEMAS,
     PAIRED_RULE,
     RARE_RULE,
+    REJECTING_CODES,
+    STATED_LEDGER_SCHEMA,
     has_criterion_without_goal,
     result_reasons,
 )
@@ -65,6 +68,10 @@ from eosa.instrument.evidence.statistics_synthesis import (
 REASON_TEXT: Final = {
     "HARM_PAIRED_DIFFERENCE_BELOW_MARGIN": (
         "The paired decision interval falls below the allowed difference."
+    ),
+    "HARM_WITH_BLANKS_BELOW_MARGIN": "With the blanks counted, the margin is exceeded.",
+    "MISSING_OUTCOME_REFUSED": (
+        "The policy refuses a missing outcome, and at least one outcome is missing."
     ),
     "VIOLATIONS_ABOVE_LIMIT": (
         "The observed violations of the candidate are above the limit that was registered."
@@ -84,9 +91,6 @@ REASON_TEXT: Final = {
     "COST_ARM_NOT_CANDIDATE": (
         "The registered cost/time criterion names an arm other than the candidate."
     ),
-    "GROUP_OUTCOMES_NOT_RECORDED": (
-        "The grouped result does not record the change of each group that a decision needs."
-    ),
     "METHOD_NOT_MEASURED": "The criterion needs a result that was unavailable.",
     "INSUFFICIENT_INDEPENDENT_UNITS": (
         "With this many independent units, at least one of the two findings is out of reach. "
@@ -98,6 +102,14 @@ REASON_TEXT: Final = {
         "or 0.975 if the policy has two limits."
     ),
     "INTERVAL_CROSSES_MARGIN": "The decision interval does not resolve the harm threshold.",
+    "STOPPED_BASELINE_CAN_HIDE_HARM": (
+        "The margin is exceeded only if the cases on which the old version stopped count as "
+        "passed for it. So the stops can hide harm."
+    ),
+    "MARGIN_NOT_MET": (
+        "The outcomes do not show that the candidate is worse by more than the registered "
+        "margin, and they do not show that it is not."
+    ),
     "INTERVAL_CROSSES_LIMIT": (
         "The interval of a cost or time median contains the registered limit."
     ),
@@ -130,6 +142,7 @@ CHOICES_REASON_TEXT: Final = REASON_TEXT | {
 }
 FINDING_TEXT: Final = {
     "harm_established": "harm found under the registered criterion",
+    "harm_with_blanks": "the margin is exceeded with the blanks counted",
     "no_harm_found": "no harm found under the registered criterion",
     "limit_exceeded": "above the limit",
     "limit_not_exceeded": "not above the limit",
@@ -180,6 +193,20 @@ def configure_output(parser: argparse.ArgumentParser) -> None:
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--json", action="store_true", help="Emit the full JSON result.")
     output.add_argument("--human", action="store_true", help="Use the default human format.")
+
+
+# The interval of a comparison result decides nothing in a synthesis of version 7.
+_OUTCOME_REASON_TEXT: Final = {
+    "HARM_PAIRED_DIFFERENCE_BELOW_MARGIN": (
+        "The candidate is worse by more than the registered margin."
+    ),
+}
+
+
+def reason_wording(*, choices: bool, outcomes: bool) -> dict[str, str]:
+    """Give the words of each code. `outcomes` is true if the recorded outcomes decided."""
+    words = CHOICES_REASON_TEXT if choices else REASON_TEXT
+    return words | _OUTCOME_REASON_TEXT if outcomes else words
 
 
 def _object(value: object) -> dict[str, object]:
@@ -385,34 +412,6 @@ def _not_compared(view: Mapping[str, object]) -> str | None:
     return None
 
 
-def _not_shown(arm: str, subject: str = "The violation result") -> str:
-    """Say that a result without the separate counts does not tell the outcomes of one arm."""
-    return (
-        f"{subject} does not show if the {arm} had timeouts or other unavailable outcomes. "
-        "To see them, run statistics-rare again with --split-blanks."
-    )
-
-
-def _candidate_beside_baseline(row: Mapping[str, object], view: Mapping[str, object]) -> str:
-    """Give the candidate beside a result that counts only the baseline, if the ledger has it.
-
-    A version 3 policy accepts such a result only if the baseline has every outcome. So all
-    unavailable outcomes of the paired result are of the candidate.
-    """
-    paired = next((m for m in _rows(view["methods"]) if m["rule"] == PAIRED_RULE), None)
-    if paired is None or paired["values"] is None:
-        return f"The violation result is for the baseline. {_not_shown('candidate', 'It')}"
-    values, value = _object(paired["values"]), cast(int, row["violation_value"])
-    word = ("fail", "pass")[value]
-    recorded = sum(cast(int, values[f"{before}_{word}_cases"]) for before in ("fail", "pass"))
-    arm = split_arm(recorded, reason_counts(values["unavailable_by_reason"]), value).report()
-    note = _endpoint_note({"violation_value": value, "candidate": arm, "baseline": None})
-    return (
-        f"{_arm_numbers(arm)} of the candidate. The violation result is for the baseline, so "
-        f"eosa does not compare them with the limit.{note}"
-    )
-
-
 def _blank_statement(goal: Mapping[str, object], view: Mapping[str, object]) -> str | None:
     """Put the failures and the blanks of the candidate next to what the policy says."""
     if goal["criterion"] != "max_violations":
@@ -421,9 +420,8 @@ def _blank_statement(goal: Mapping[str, object], view: Mapping[str, object]) -> 
     if row.get("blanks_rule") is None:
         return _not_compared(view)
     if row["candidate"] is None:
-        return _not_compared(view) or _candidate_beside_baseline(row, view)
-    unknown = f" {_not_shown('baseline')}" if row["baseline"] is None else ""
-    return _compared(row) + _endpoint_note(row) + unknown
+        return _not_compared(view)
+    return _compared(row) + _endpoint_note(row)
 
 
 def _compared(row: Mapping[str, object]) -> str:
@@ -499,6 +497,8 @@ def _planned(report: Mapping[str, object], goal: Mapping[str, object]) -> str:
     unit = "case"
     if goal.get("limit_counts") is not None:
         count = _object(goal["limit_counts"])["planned_opportunities"]
+    elif goal.get("comparison") is not None:
+        count = _object(goal["comparison"])["planned_cases"]
     elif goal.get("decision_interval") is not None:
         # Each planned case is one independent unit of the paired decision.
         count = _object(goal["decision_interval"])["independent_units"]
@@ -516,11 +516,15 @@ def _planned(report: Mapping[str, object], goal: Mapping[str, object]) -> str:
     return f", {count} planned {unit}{'' if count == 1 else 's'}{choice}"
 
 
-def _with_blanks(goal: Mapping[str, object]) -> str:
-    """Tell if only the count with the blanks is above the limit."""
+def _failed(goal: Mapping[str, object]) -> str | None:
+    """Name the failed criterion of a goal, or give None if the goal does not reject."""
     codes = cast(Sequence[str], goal["codes"])
+    if goal["finding"] not in FAILED_FINDINGS:
+        refused = not set(REJECTING_CODES).isdisjoint(codes)
+        return f"{goal['goal']} (a missing outcome is refused)" if refused else None
     alone = "VIOLATIONS_AND_BLANKS_ABOVE_LIMIT" in codes and "VIOLATIONS_ABOVE_LIMIT" not in codes
-    return " with the blanks counted as failures" if alone else ""
+    blanks = " with the blanks counted as failures" if alone else ""
+    return f"{goal['goal']} ({FINDING_TEXT[cast(str, goal['finding'])]}{blanks})"
 
 
 def conclusion_statement(report: Mapping[str, object]) -> str:
@@ -531,11 +535,7 @@ def conclusion_statement(report: Mapping[str, object]) -> str:
     """
     state = cast(str, report["evidence_state"])
     goals = _rows(report["goals"])
-    failed = ", ".join(
-        f"{goal['goal']} ({FINDING_TEXT[cast(str, goal['finding'])]}{_with_blanks(goal)})"
-        for goal in goals
-        if goal["finding"] in FAILED_FINDINGS
-    )
+    failed = ", ".join(words for goal in goals if (words := _failed(goal)) is not None)
     named = f" Failed: {failed}." if failed else ""
     if state == "criteria_met":
         met = ", ".join(
@@ -604,13 +604,13 @@ VALUE_CELLS = ("fail_pass_cases", "pass_fail_cases", "fail_fail_cases", "pass_pa
 
 
 def render_paired(report: dict[str, object]) -> str:
-    if report["schema"] in (CLUSTER_REPORT_SCHEMA, CLUSTER_REASONS_REPORT_SCHEMA):
+    if report["schema"] == GROUPED_REPORT:
         result = _object(report["result"])
         counts = _object(result["counts"])
         interval = result["interval"]
         test = result["test"]
         lines = [
-            f"Grouped paired comparison: {result['state']}.",
+            f"Grouped paired comparison: {result['state']}.", *external_statement(report),
             f"Complete pairs: {counts['complete_cases']}/{counts['planned_cases']}. "
             f"Clusters: {counts['clusters']}. Effect: {_percent(result['effect'])}.",
         ]
@@ -640,6 +640,7 @@ def render_paired(report: dict[str, object]) -> str:
     external = report["schema"] == EXTERNAL_REPORT_SCHEMA
     lines = [
         f"Paired comparison: {result['state']}" + (f". {EXTERNAL_LIMIT}" if external else ""),
+        *external_statement(report),
         f"Complete pairs: {counts['complete_cases']}/{counts['planned_cases']}. "
         + pair_cells(transitions, RESULT_CELLS, measured=result["state"] == "measured"),
         *filter(None, [unavailable_reasons(result["unavailable_by_reason"])]),
@@ -673,12 +674,13 @@ def render_paired(report: dict[str, object]) -> str:
 def render_bounds(report: dict[str, object]) -> str:
     counts = _object(report["counts"])
     bounds = _object(report["bounds"])
-    return (
+    return "\n".join([
         f"Complete pairs: {counts['complete_cases']}/{counts['planned_cases']}. "
-        f"Unavailable slots: {counts['unavailable_slots']}.\n"
-        f"Missingness identification bounds: {_range(bounds['lower'], bounds['upper'])}.\n"
-        f"These endpoints allow each missing outcome to be zero or one. {ADVISORY}"
-    )
+        f"Unavailable slots: {counts['unavailable_slots']}.",
+        *external_statement(report),
+        f"Missingness identification bounds: {_range(bounds['lower'], bounds['upper'])}.",
+        f"These endpoints allow each missing outcome to be zero or one. {ADVISORY}",
+    ])
 
 
 def _render_split_rare(report: dict[str, object]) -> str:
@@ -694,6 +696,7 @@ def _render_split_rare(report: dict[str, object]) -> str:
         + ("" if report["reason"] is None else f" ({named})")
         + f". {violation_definition(values)} "
         f"Planned cases: {counts['planned_opportunities']}.",
+        *external_statement(report),
         *(
             f"{arm.capitalize()}: {split_arm_text(_object(counts[arm]), value)}."
             for arm in ("candidate", "baseline")
@@ -706,24 +709,6 @@ def _render_split_rare(report: dict[str, object]) -> str:
 def render_rare(report: dict[str, object]) -> str:
     if is_split(report):
         return _render_split_rare(report)
-    if report["schema"] == "rare_violation_upper.v2":
-        case_block = _object(report["case_rate"])
-        cluster_block = _object(report["cluster_prevalence"])
-        reasons = result_reasons(STRATUM_RATE_RULE, report)
-        named = f"Reasons: {', '.join(reasons)}.\n" if len(reasons) > 1 else ""
-        premise = (
-            ""
-            if cluster_block["exact_upper"] is None
-            else "It needs independent clusters and bounds the average probability of a violation "
-            "over the planned clusters. "
-        )
-        return (
-            f"Violation arm: {_object(report['policy'])['arm']}. "
-            f"Case violation rate: {_percent(case_block['estimate'])}. "
-            f"Clusters with a violation: {_percent(cluster_block['estimate'])}.\n{named}"
-            f"Cluster-prevalence upper endpoint: {_percent(cluster_block['exact_upper'])} "
-            f"across {cluster_block['planned_clusters']} planned clusters. {premise}{ADVISORY}"
-        )
     counts = _object(report["counts"])
     policy = _object(report["policy"])
     named = reason_words(report["reason"], result_reasons(RARE_RULE, report))
@@ -798,9 +783,8 @@ def margin_statement(goal: Mapping[str, object], margin: object) -> str | None:
     """Show the registered margin, because a large one permits a large loss without a harm."""
     if goal["criterion"] != "harm_margin":
         return None
-    shown = f"{cast(float, margin) * 100:.10g}"
     return (
-        f"Registered margin: {shown} percentage points. "
+        f"Registered margin: {points(margin)} percentage points. "
         "A loss up to this margin is not called harm."
     )
 
@@ -970,6 +954,8 @@ def _rare_values(values: dict[str, object]) -> str:
 def _render_synthesis(report: dict[str, object]) -> str:
     lines = [
         f"Synthesis: {conclusion_statement(report)}",
+        *(f"  {line}" for line in gate_statement(report)),
+        *(f"  {line}" for line in comparison_statements(report)),
         *(f"  {line}" for line in blank_statements(report)),
         *(f"  {line}" for line in outcome_statements(report)),
         *synthesis_statements(report),
@@ -1004,7 +990,9 @@ def _render_synthesis(report: dict[str, object]) -> str:
         elif method["values"] is not None:
             lines.append(f"  {_method_values(method)}")
     lines.append("Reasons for the conclusion:")
-    wording = REASON_TEXT if report["multiverse"] is None else CHOICES_REASON_TEXT
+    wording = reason_wording(
+        choices=report["multiverse"] is not None, outcomes=PAIRED_INPUT in report
+    )
     lines.extend(f"{code}: {wording[code]}" for code in cast(list[str], report["reasons"]))
     return "\n".join([*lines, ADVISORY])
 
@@ -1017,10 +1005,11 @@ def render_ledger(report: dict[str, object]) -> str:
         )
     if report["schema"] in (
         LEDGER_SCHEMA, MC_LEDGER_SCHEMA, DESIGN_LEDGER_SCHEMA, COST_LEDGER_SCHEMA,
-        CHECKLIST_LEDGER_SCHEMA, *EXTENDED_LEDGER_SCHEMAS,
+        CHECKLIST_LEDGER_SCHEMA, *OUTCOME_LEDGER_SCHEMAS, STATED_LEDGER_SCHEMA,
     ):
         lines = [
             "Statistics ledger (recorded results are source claims)",
+            *(f"  {line}" for line in external_statement(report)),
             *(f"  {line}" for line in outcome_statements(report)), *ledger_statement(report),
         ]
         for entry in _rows(report["entries"]):

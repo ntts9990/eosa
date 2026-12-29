@@ -19,9 +19,15 @@ from eosa.cli.evidence import (
     usage_error,
 )
 from eosa.cli.local_json import validate
-from eosa.cli.statistics_input import common_input_error, decoded_object, read_report_pair
+from eosa.cli.statistics_input import (
+    common_input_error,
+    decoded_object,
+    read_report_pair,
+    refusal_error,
+)
 from eosa.cli.statistics_ledger import MAX_LEDGERS, checked_ledger
 from eosa.cli.statistics_report_text import render
+from eosa.instrument.evidence.document_versions import VersionRefusal, check_removed_version
 from eosa.instrument.evidence.statistics_report_binding import Artifact, verify_report
 from eosa.instrument.evidence.statistics_selection import (
     COST_SELECTION_SCHEMA,
@@ -29,10 +35,10 @@ from eosa.instrument.evidence.statistics_selection import (
     RESULT_SCHEMA_V2,
 )
 from eosa.instrument.evidence.statistics_synthesis import (
-    BLANKS_SYNTHESIS_SCHEMA,
     COST_SYNTHESIS_SCHEMA,
     OUTCOME_COST_SYNTHESIS_SCHEMA,
     OUTCOME_SYNTHESIS_SCHEMA,
+    STATED_SYNTHESIS_SCHEMA,
     SYNTHESIS_SCHEMA,
     SYNTHESIS_SCHEMA_V2,
     StatisticsLedgerError,
@@ -42,8 +48,11 @@ from eosa.instrument.service.rare_violation import exact_upper_limit
 
 SYNTHESIS_SCHEMAS = (
     SYNTHESIS_SCHEMA, SYNTHESIS_SCHEMA_V2, COST_SYNTHESIS_SCHEMA,
-    OUTCOME_SYNTHESIS_SCHEMA, OUTCOME_COST_SYNTHESIS_SCHEMA, BLANKS_SYNTHESIS_SCHEMA,
+    OUTCOME_SYNTHESIS_SCHEMA, OUTCOME_COST_SYNTHESIS_SCHEMA,
 )
+# `render-report` lists `STATED_SYNTHESIS_SCHEMA` in its own profile because one capability
+# profile holds at most 16 schemas; `statistics-ledger` profiles use `READ_SCHEMAS`.
+READ_SCHEMAS = (*SYNTHESIS_SCHEMAS, STATED_SYNTHESIS_SCHEMA)
 SELECTION_SCHEMAS = (RESULT_SCHEMA, RESULT_SCHEMA_V2, COST_SELECTION_SCHEMA)
 SYNTHESIS_MAX_BYTES = 1_048_576
 _DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
@@ -76,9 +85,13 @@ def configure(parser: argparse.ArgumentParser) -> None:
 def _read_profile(path: Path, location: str, schemas: tuple[str, ...]) -> Artifact:
     document, identity = decoded_object(path, location=location, maximum=SYNTHESIS_MAX_BYTES)
     schema = document.get("schema")
+    try:
+        check_removed_version(schema)
+    except VersionRefusal as exc:
+        raise refusal_error(exc, location) from None
     if schema not in schemas:
         raise common_input_error("UNSUPPORTED_REPORT_INPUT_SCHEMA", location)
-    if schema in SYNTHESIS_SCHEMAS and "evidence_state" not in document:
+    if schema in READ_SCHEMAS and "evidence_state" not in document:
         # The file has the findings of earlier rules. A field that a reader adds would hide this.
         raise common_input_error("SYNTHESIS_MUST_BE_MADE_AGAIN_FROM_LEDGER", location)
     validate(
@@ -112,7 +125,7 @@ def _produce(args: argparse.Namespace) -> str:
         raise usage_error()
     if pin is not None and _DIGEST.fullmatch(pin) is None:
         raise usage_error()
-    synthesis = _read_profile(cast(Path, args.synthesis), "/synthesis", SYNTHESIS_SCHEMAS)
+    synthesis = _read_profile(cast(Path, args.synthesis), "/synthesis", READ_SCHEMAS)
     if pin is not None and pin != synthesis.identity:
         raise common_input_error(
             "REPORT_SYNTHESIS_FILE_MISMATCH", "/synthesis", code="INPUT_BINDING_MISMATCH"

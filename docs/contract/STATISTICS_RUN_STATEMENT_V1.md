@@ -91,6 +91,7 @@ The summary shows the statement directly after the first line. The default view 
 
 ```text
 Synthesis: needs_human_review. The evidence does not decide at least one registered criterion.
+  This is the old rule of the self-improvement gate. For another test, use statistics_synthesis_policy.v4.
 Stated by the operator. eosa did not check it.
   Changed code executions: 0 of 6. The changed code did not run. These results say nothing about the effect of the change.
   Plan followed: no. If the deviation changed which cases ran or when the run stopped, the stated coverage and error limits may not apply. Plan deviations: 1.

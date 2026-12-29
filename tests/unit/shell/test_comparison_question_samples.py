@@ -1,4 +1,4 @@
-"""Check the shared samples of the comparison question. No command uses them yet.
+"""Check the shared samples of the comparison question.
 
 The script that makes the file does not import eosa. This file runs it again, compares its
 calculation with the functions of eosa, and checks the claims of the contract about blanks.
@@ -450,13 +450,15 @@ def test_the_lock_knows_each_code_of_a_plan(reference: ModuleType) -> None:
     assert {"STAGES_REQUIRED", "RECORD_FORM_INVALID", None} < codes
 
 
-def test_the_new_policy_names_each_field_of_the_earlier_versions(reference: ModuleType) -> None:
+def test_the_new_policy_names_each_field_of_the_comparison_policies(reference: ModuleType) -> None:
     text = CONTRACT.read_text().split("### The new policy of eosa\n")[1].split("\n## ")[0]
     named = set(re.findall(r"^\| `(\w+)` \|", text, re.MULTILINE))
     assert named == set(reference.POLICY_FORM)
-    for version in ("v1", "v3"):
+    for version in ("v1", "v4"):
         path = ROOT / f"contracts/statistics_synthesis_policy.{version}.schema.json"
         schema = json.loads(path.read_text())
+        if version == "v4":
+            assert set(schema["properties"]) == named
         assert set(schema["properties"]) <= named
         assert set(schema["required"]) <= named - {"multiverse", "test_family"}
 

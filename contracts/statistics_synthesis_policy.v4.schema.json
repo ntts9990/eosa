@@ -1,0 +1,154 @@
+{
+  "$defs": {
+    "choice_id": {
+      "pattern": "^[a-z][a-z0-9_]{0,31}(?![\\s\\S])",
+      "type": "string"
+    }
+  },
+  "$id": "urn:eosa:contract:statistics_synthesis_policy.v4",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The criteria of a test: what the recorded value 1 is, a harm margin for the comparison, and a limit on violations. Write them before the results exist. A null block registers no criterion for that goal. Without a multiverse block, the one ledger is the choice primary. docs/contract/COMPARISON_QUESTION_V1.md has the rules.",
+  "if": {
+    "properties": {
+      "one_means": {
+        "const": "bad_event"
+      }
+    }
+  },
+  "properties": {
+    "compare_versions": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "harm_margin": {
+              "description": "The largest decline that is permitted, as decimal text from 0 to 0.2 in the shortest form. Example: \"0.1\" is 10 percentage points.",
+              "pattern": "^(?:0|0\\.[0-9]{0,5}[1-9])(?![\\s\\S])",
+              "type": "string"
+            },
+            "missing_outcomes": {
+              "description": "How the comparison counts a missing outcome. `count_against_candidate`: the comparison gives it the value that does not help the candidate. `refuse`: one missing outcome gives the conclusion reject.",
+              "enum": [
+                "count_against_candidate",
+                "refuse"
+              ]
+            }
+          },
+          "required": [
+            "harm_margin",
+            "missing_outcomes"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "multiverse": {
+      "additionalProperties": false,
+      "properties": {
+        "choices": {
+          "items": {
+            "$ref": "#/$defs/choice_id"
+          },
+          "maxItems": 8,
+          "minItems": 2,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "primary": {
+          "$ref": "#/$defs/choice_id"
+        }
+      },
+      "required": [
+        "primary",
+        "choices"
+      ],
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "one_means": {
+      "description": "What the recorded value 1 is. `pass`: the task was done. `bad_event`: a bad event occurred. A harm margin is only for `pass`.",
+      "enum": [
+        "pass",
+        "bad_event"
+      ]
+    },
+    "schema": {
+      "const": "statistics_synthesis_policy.v4"
+    },
+    "test_family": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "choice": {
+            "$ref": "#/$defs/choice_id"
+          },
+          "rule": {
+            "const": "compare_versions.paired_common.v1"
+          }
+        },
+        "required": [
+          "choice",
+          "rule"
+        ],
+        "type": "object"
+      },
+      "maxItems": 16,
+      "minItems": 1,
+      "type": [
+        "array",
+        "null"
+      ],
+      "uniqueItems": true
+    },
+    "violation_rate": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "blanks": {
+              "description": "How planned outcomes that are not available count. `count_as_failures`: Observed failures plus blanks above max_violations give the conclusion reject. `person_decides`: Only observed failures above max_violations give the conclusion reject. If the blanks would take the count above the limit, a person decides, and the output says so.",
+              "enum": [
+                "count_as_failures",
+                "person_decides"
+              ]
+            },
+            "max_violations": {
+              "maximum": 10000,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "max_violations",
+            "blanks"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "required": [
+    "schema",
+    "one_means",
+    "compare_versions",
+    "violation_rate"
+  ],
+  "then": {
+    "properties": {
+      "compare_versions": {
+        "type": "null"
+      }
+    }
+  },
+  "title": "statistics_synthesis_policy.v4",
+  "type": "object"
+}

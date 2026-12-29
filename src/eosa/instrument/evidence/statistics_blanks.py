@@ -5,6 +5,10 @@ failure, or no acceptable answer (`endpoint_failure`) has the outcome value 0. S
 observed failure if the violation policy counts the value 0. If the policy counts the
 value 1, it stays a blank: eosa must not read it as a good outcome or as the event 1.
 
+Version 2 of the paired input has two more reasons. `agent_build` is an endpoint failure.
+`unplanned_image` is the reason of a wrong answer, and the input does not give the value. In a
+test of right answers it is an observed failure too, and in a test of bad events it is a blank.
+
 The paired comparison and the missingness bounds keep their own rule: an endpoint failure
 has no outcome there. `value_counts` gives the counts of a violation result in that form.
 """
@@ -17,17 +21,18 @@ from dataclasses import dataclass, replace
 from typing import Final, cast
 
 from eosa.instrument.evidence.common_paired import (
-    ENDPOINT_REASONS,
-    MISSING_REASONS,
     ArmValue,
     Case,
 )
+from eosa.instrument.evidence.paired_input import ENDPOINT_REASONS_V2, MISSING_REASONS_V2
+from eosa.instrument.evidence.statistics_ledger_values import ledger_integer
 from eosa.instrument.evidence.statistics_stratum import CaseSlice
 
 ARMS: Final = ("baseline", "candidate")
-SPLIT_RESULT_SCHEMA: Final = "rare_violation_upper.v3"
-SPLIT_GROUPED_RESULT_SCHEMA: Final = "rare_violation_upper.v4"
-SPLIT_SCHEMAS: Final = (SPLIT_RESULT_SCHEMA, SPLIT_GROUPED_RESULT_SCHEMA)
+# Only the results of version 2 of the paired input have the separate counts.
+STATED_RESULT_SCHEMA: Final = "rare_violation_upper.v5"
+STATED_GROUPED_RESULT_SCHEMA: Final = "rare_violation_upper.v6"
+STATED_SCHEMAS: Final = (STATED_RESULT_SCHEMA, STATED_GROUPED_RESULT_SCHEMA)
 COUNT_AS_FAILURES: Final = "count_as_failures"
 PERSON_DECIDES: Final = "person_decides"
 # The user must choose one of these values. eosa has no default and recommends none.
@@ -54,9 +59,16 @@ ENDPOINT_VALUE: Final = 0
 # The reasons that the input format permits, in the order in which a result lists them.
 REASON_ROWS: Final = tuple(
     (status, reason)
-    for status, reasons in ((ENDPOINT, ENDPOINT_REASONS), ("missing", MISSING_REASONS))
+    for status, reasons in ((ENDPOINT, ENDPOINT_REASONS_V2), ("missing", MISSING_REASONS_V2))
     for reason in sorted(reasons)
 )
+# The answer of this slot was wrong. The input has the reason and not the value 0.
+_WRONG_ANSWER: Final = "unplanned_image"
+
+
+def _is_failure(status: str, reason: str | None, violation_value: int) -> bool:
+    """Tell if a slot without a value counts as an observed failure against the limit."""
+    return violation_value == ENDPOINT_VALUE and (status == ENDPOINT or reason == _WRONG_ANSWER)
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,13 +118,12 @@ def split_arm(
     if unknown := set(unavailable) - set(REASON_ROWS):
         # A blank that nobody counts could make a limit look met.
         raise ValueError(f"reasons outside the input format: {len(unknown)}")
-    counted = violation_value == ENDPOINT_VALUE
     present = [(*row, unavailable[row]) for row in REASON_ROWS if unavailable.get(row)]
     return ArmSplit(
         recorded_failures,
         tuple((reason, count) for status, reason, count in present
-              if counted and status == ENDPOINT),
-        tuple(row for row in present if not (counted and row[0] == ENDPOINT)),
+              if _is_failure(status, reason, violation_value)),
+        tuple(row for row in present if not _is_failure(row[0], row[1], violation_value)),
     )
 
 
@@ -129,8 +140,8 @@ def split_outcomes(outcomes: Sequence[ArmValue], violation_value: int) -> ArmSpl
 
 
 def counted_outcome(outcome: ArmValue, violation_value: int) -> ArmValue:
-    """Give an endpoint failure its value 0 if the violation policy counts this value."""
-    if outcome.status == ENDPOINT and violation_value == ENDPOINT_VALUE:
+    """Give a failure with a reason its value 0 if the violation policy counts this value."""
+    if _is_failure(outcome.status, outcome.reason, violation_value):
         return replace(outcome, value=ENDPOINT_VALUE)
     return outcome
 
@@ -172,20 +183,22 @@ def _rows(value: object) -> Sequence[Mapping[str, object]]:
 
 def is_split(result: Mapping[str, object]) -> bool:
     """Tell if a violation result has the two arms with their failures, blanks and reasons."""
-    return result.get("schema") in SPLIT_SCHEMAS
+    return result.get("schema") in STATED_SCHEMAS
 
 
 def read_split(result: Mapping[str, object], arm: str) -> ArmSplit:
     """Read one arm of a checked result that has the separate counts."""
     row = _object(_object(result["counts"])[arm])
     return ArmSplit(
-        cast(int, row["observed_failures"]) - cast(int, row["endpoint_failures_counted"]),
+        ledger_integer(row["observed_failures"], 0)
+        - ledger_integer(row["endpoint_failures_counted"], 0),
         tuple(
-            (cast(str, item["reason"]), cast(int, item["count"]))
+            (cast(str, item["reason"]), ledger_integer(item["count"], 1))
             for item in _rows(row["endpoint_failures_by_reason"])
         ),
         tuple(
-            (cast(str, item["source_status"]), cast(str, item["reason"]), cast(int, item["count"]))
+            (cast(str, item["source_status"]), cast(str, item["reason"]),
+             ledger_integer(item["count"], 1))
             for item in _rows(row["blanks_by_reason"])
         ),
     )
@@ -203,22 +216,35 @@ def value_counts(result: Mapping[str, object], *, other: bool = False) -> tuple[
         split = read_split(result, ARMS[ARMS.index(arm) ^ 1] if other else arm)
         return split.recorded_failures, split.without_outcome
     counts = _object(result["counts"])
-    return cast(int, counts["observed_violations"]), cast(int, counts["unavailable_opportunities"])
+    return (
+        ledger_integer(counts["observed_violations"], 0),
+        ledger_integer(counts["unavailable_opportunities"], 0),
+    )
 
 
 def unavailable_count(result: Mapping[str, object], *, other: bool = False) -> int:
     """Count the outcomes without a value, as `value_counts` does."""
     if is_split(result):
         return value_counts(result, other=other)[1]
-    return cast(int, _object(result["counts"])["unavailable_opportunities"])
+    return ledger_integer(_object(result["counts"])["unavailable_opportunities"], 0)
 
 
 def reason_counts(rows: object) -> Counter[tuple[str, str]]:
     """Read `unavailable_by_reason` of a paired result."""
     return Counter({
-        (cast(str, row["source_status"]), cast(str, row["reason"])): cast(int, row["count"])
+        (cast(str, row["source_status"]), cast(str, row["reason"])): ledger_integer(
+            row["count"], 1,
+        )
         for row in _rows(rows)
     })
+
+
+def _failure_reasons(split: ArmSplit) -> dict[tuple[str, str], int]:
+    """Give each counted failure with a reason the status that it has in the input."""
+    return {
+        ("missing" if reason == _WRONG_ANSWER else ENDPOINT, reason): count
+        for reason, count in split.endpoint_failures
+    }
 
 
 def result_reason_counts(result: Mapping[str, object]) -> Counter[tuple[str, str]]:
@@ -226,7 +252,7 @@ def result_reason_counts(result: Mapping[str, object]) -> Counter[tuple[str, str
     total: Counter[tuple[str, str]] = Counter()
     for arm in ARMS:
         split = read_split(result, arm)
-        total.update({(ENDPOINT, reason): count for reason, count in split.endpoint_failures})
+        total.update(_failure_reasons(split))
         total.update({(status, reason): count for status, reason, count in split.blanks})
     return total
 
@@ -242,16 +268,13 @@ def _has_limit_without_blanks(result: Mapping[str, object]) -> bool:
 def split_counts_hold(result: Mapping[str, object]) -> bool:
     """Check that the numbers of a result with separate counts agree with each other."""
     counts, policy = _object(result["counts"]), _object(result["policy"])
-    planned, complete = (
-        cast(int, counts[name]) for name in ("planned_opportunities", "complete_cases")
-    )
-    value = cast(int, policy["violation_value"])
+    planned = ledger_integer(counts["planned_opportunities"], 1)
+    complete = ledger_integer(counts["complete_cases"], 0, planned)
+    value = ledger_integer(policy["violation_value"], 0, 1)
     missing: list[int] = []
     for arm in ARMS:
         split = read_split(result, arm)
-        unavailable = Counter(
-            {(ENDPOINT, reason): count for reason, count in split.endpoint_failures}
-        )
+        unavailable = Counter(_failure_reasons(split))
         unavailable.update({(status, reason): count for status, reason, count in split.blanks})
         if (
             split.recorded_failures < 0

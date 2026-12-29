@@ -265,6 +265,7 @@ def test_a_larger_group_makes_the_limit_larger_as_the_text_says() -> None:
 
 
 def test_a_grouped_result_gets_no_finding_as_the_preview_says(bench: Bench) -> None:
+    """Grouped v1 paired input is retired and refused with VERSION_NOT_READ."""
     pairs = [(1, 1)] * 100
     declaration = _declare(bench, 100, dependence="clustered", clusters=50)
     preview, _, summary = _select(bench, declaration)
@@ -272,19 +273,14 @@ def test_a_grouped_result_gets_no_finding_as_the_preview_says(bench: Bench) -> N
     assert "eosa can say at most" not in summary and "The finding stays undetermined." in summary
     source = bench.pairs(pairs)
     groups = bench.groups(source, [range(i, i + 2) for i in range(0, 100, 2)])
-    grouped = ("statistics-paired", "--input", source, "--groups", groups)
-    policy = bench.run(
-        "cluster-policy.json", *grouped, "--make-policy", "--seed-hex", SEED, "--replicates", "64",
-        "--sign-iterations", "64", "--independent-clusters", "--cluster-sign-flip-invariance",
-        "--fixed-sample", "--pre-outcome-uniform-sampling",
+    assert main([
+        "statistics-paired", "--input", source, "--groups", groups,
+        "--make-policy", "--seed-hex", SEED, "--json",
+    ]) == 2  # noqa: PLR2004
+    err = json.loads(bench.capsys.readouterr().err)
+    assert (err["schema"], err["reason"], err["location"]) == (
+        "evidence_error.v4", "VERSION_NOT_READ", "/input"
     )
-    paired = bench.run("paired.json", *grouped, "--policy", policy)
-    bounds = bench.run("bounds.json", "statistics-bounds", "--input", source)
-    margin = 0.5
-    # The preview gives a limit below this margin, and the synthesis still gives no finding.
-    assert preview["largest_possible_regression"] < margin
-    report, _, _ = bench.synthesis(bench.ledger(declaration, paired, bounds), margin=margin)
-    assert report["goals"][0]["codes"] == ["GROUP_OUTCOMES_NOT_RECORDED"]
 
 
 def _set(document: dict[str, Any], section: str, **values: object) -> dict[str, Any]:
