@@ -98,6 +98,8 @@ There is one row for each planned case of an evaluated stage, for each repeat an
 `stages` has `same_batch`, `held_in` and `held_out`, in this order. `classification`, `cycle_status` and `decision_digest` of the earlier exchanges are not there: they come from another rule, and the result is only in `paired/result.json`.
 
 - After a stage that is `closed`, each later stage is `not_run`.
+- In a `closed` stage, `stop_reason` determines `reason_code`. The pairs are
+  `partial` → `partial_stage`, `budget` → `budget_stop`, and `hard_failure` → `hard_failure`.
 - After a stage that is `not_run`, each later stage is `not_run`.
 - If `held_in` is `evaluated` and its `screen_passed` is `true`, `held_out` is `evaluated` or `closed`. A `held_out` that went above its budget, or whose preparation failed, is `closed`, and `stop_reason` has the cause.
 
@@ -118,7 +120,8 @@ Goppi calculates `mixed_order_kept` from repeat 0 of the evaluated `held_in` and
 
 A slot without a start time is skipped if its outcome is a blank.
 
-- **Eosa cannot calculate this value.** The record has no start times. Eosa reads the value that goppi recorded, and its text for a person says so.
+- If neither `held_in` nor `held_out` was evaluated, eosa checks that the value is `null`, even if `same_batch` was evaluated.
+- **Eosa cannot calculate the order of sessions.** The record has no start times. Eosa reads the value that goppi recorded, and its text for a person says so.
 - A run that was continued keeps its first times. The value is `true` also if there are hours between the two sessions of a pair.
 
 ## `paired/result.json`

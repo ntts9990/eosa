@@ -17,7 +17,7 @@ from eosa.cli.statistics_comparison_text import sealed_comparison_statements
 from eosa.cli.statistics_input import common_input_error
 from eosa.instrument.evidence.comparison_lock import ComparisonRefusal
 from eosa.instrument.evidence.comparison_question import RULE, Answer
-from eosa.instrument.evidence.goppi_result_check import RESULT_SCHEMA, report
+from eosa.instrument.evidence.goppi_result_check import MAX_PLANNED_CASES, RESULT_SCHEMA, report
 from eosa.instrument.ingest.goppi_result_exchange import (
     FORMAT,
     ExchangeCheck,
@@ -89,6 +89,10 @@ def _check(args: argparse.Namespace) -> ExchangeCheck:
     except ExchangeRefusal as refusal:
         error = common_input_error(refusal.reason, refusal.location, code=_CODES[refusal.reason])
         error.human_guidance = _VERSION_GUIDANCE.get(refusal.reason)
+        if refusal.location == "/paired/execution.json/stages":
+            error.human_guidance = (
+                f"Each stage's planned_case_count must be at most {MAX_PLANNED_CASES}."
+            )
         raise error from None
     except ComparisonRefusal as refusal:
         error = common_input_error(refusal.code, "/paired")
@@ -97,6 +101,19 @@ def _check(args: argparse.Namespace) -> ExchangeCheck:
         if refusal.code == "RECORD_FORM_INVALID" and not error.human_guidance:
             error.human_guidance = "Check the comparison fields against the exchange format."
         raise error from None
+
+
+def _difference(row: dict[str, Any]) -> str:
+    field = row["field"]
+    recorded, expected = display(row["recorded"]), display(row["calculated"])
+    if field == "execution/comparison/mixed_order_kept":
+        return (
+            f"  {field} must be null because neither held_in nor held_out was evaluated. "
+            f"Recorded {recorded}."
+        )
+    if field.startswith("execution/stages/") and field.endswith("/reason_code"):
+        return f"  {field} must match stop_reason. Expected {expected}, recorded {recorded}."
+    return f"  {display(field)}: recorded {recorded}, calculated {expected}"
 
 
 def _human(result: dict[str, object], answer: Answer | None) -> str:
@@ -121,11 +138,7 @@ def _human(result: dict[str, object], answer: Answer | None) -> str:
         lines.append(f"Comparison rule: {RULE}.")
     if found["reasons"]:
         lines.append("Why the check failed: " + ", ".join(found["reasons"]))
-    lines += [
-        f"  {display(row['field'])}: recorded {display(row['recorded'])}, "
-        f"calculated {display(row['calculated'])}"
-        for row in found["differences"]
-    ]
+    lines.extend(_difference(row) for row in found["differences"])
     manifest = found["manifest"]
     lines.append(f"Manifest: {manifest['sha256']} ({manifest['reference']})")
     if manifest["reference"] == "not_given":

@@ -26,13 +26,17 @@ SAMPLES = exchanges.goppi_samples()
 TABLES = exchanges.tables()
 SCHEMA_BYTES = (exchanges.FIXTURE / "schema.json").read_bytes()
 CONCLUSIONS = {"needs_human_review": "human_review_required", "refused": "rejected"}
-# Goppi cannot make a record with these states. See "The stages" in the document of the exchange.
+# Some calculation samples violate the exchange's stage order or claim a mixed order
+# without an evaluated comparison stage. Keep the original samples for these negative tests.
 IMPOSSIBLE = {
     "stages-not-worse-held-out-not-run",
     "stages-not-worse-held-in-closed",
     "stages-not-worse-held-in-not-run-held-out-closed",
     "stages-better-held-out-not-run",
     "stages-better-held-in-not-run-held-out-closed",
+    "stages-not-worse-held-in-not-run",
+    "stages-better-held-in-not-run",
+    "stages-better-held-in-closed",
 }
 SAME, BETTER = "stages-not-worse-equal", "stages-better-met"
 REFUSED_EXIT = 2
@@ -785,12 +789,21 @@ def test_an_oversized_text_value_in_rows_or_trajectory_is_too_large(
     assert (code, answer["reasons"]) == (0, ["record_schema_invalid"])
 
 
-def test_empty_trajectory_units_valid_zero_row_and_tampered(
-    capsys: pytest.CaptureFixture[str], tmp_path: Path
-) -> None:
-    """Empty trajectory units work for a 0-row closed exchange and fail when tampered."""
-    # (1) Valid 0-row / 0-unit v4 exchange: same_batch closed by budget, held_in/held_out not_run.
-    documents = _documents("stages-not-worse-held-in-not-run")
+def _closed(name: str, stage: str, order: bool | None = None) -> Documents:
+    """Stop at the given stage and recalculate the result, including its notices."""
+    given = copy.deepcopy(SAMPLES[name]["input"])
+    given["mixed_order_kept"] = order
+    for later in exchanges.STAGES[exchanges.STAGES.index(stage) :]:
+        if later != "same_batch":
+            given["stages"][later] = {
+                "status": "closed" if later == stage else "not_run",
+                "planned_cases": given["stages"][later]["planned_cases"],
+            }
+    documents = exchanges.build(REFERENCE, given, tables=TABLES)
+    if stage != "same_batch":
+        return documents
+
+    # The comparison samples describe only held_in and held_out.
     execution = documents[EXECUTION]
     run_id = execution["source"]["cycle_run_id"]
     stage_build = execution["stages"][0]["stage_build"]
@@ -811,8 +824,8 @@ def test_empty_trajectory_units_valid_zero_row_and_tampered(
         "stage_run_id": run_id,
         "stage_input_digest": exchanges.digest("input", "same_batch"),
     }
-    for stage in execution["stages"][1:]:
-        stage["not_run_reason"] = "earlier_stage_budget_stop"
+    for skipped in execution["stages"][1:]:
+        skipped["not_run_reason"] = "earlier_stage_budget_stop"
     execution["claims"]["outcome_harness_binding"] = "not_applicable_no_evaluated_stages"
     exchanges.recount(execution, execution["stages"])
     documents[ROWS] = []
@@ -820,6 +833,137 @@ def test_empty_trajectory_units_valid_zero_row_and_tampered(
     documents[TRAJECTORY]["closed_stages"] = ["same_batch"]
     counts = documents[TRAJECTORY]["availability_counts"]
     counts.update(dict.fromkeys(counts, 0))
+    return documents
+
+
+@pytest.mark.parametrize("name", [SAME, BETTER])
+@pytest.mark.parametrize("stage", exchanges.STAGES)
+@pytest.mark.parametrize(
+    "ending",
+    [
+        ("partial", "partial_stage", "earlier_stage_partial_stop"),
+        ("budget", "budget_stop", "earlier_stage_budget_stop"),
+        ("hard_failure", "hard_failure", "earlier_stage_hard_failure"),
+    ],
+)
+def test_closed_stage_reason_code(
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    name: str,
+    stage: str,
+    ending: tuple[str, str, str],
+) -> None:
+    stop, code, skipped = ending
+    documents = _closed(name, stage)
+    stages = documents[EXECUTION]["stages"]
+    index = exchanges.STAGES.index(stage)
+    stages[index].update(stop_reason=stop, reason_code=code)
+    for later in stages[index + 1 :]:
+        later["not_run_reason"] = skipped
+    status, answer = _run(capsys, _write(documents, tmp_path / "valid"))
+    assert (status, answer["status"], answer["recomputed"]["notices"]) == (
+        0,
+        "passed",
+        ["order_not_kept"],
+    )
+    for wrong in sorted({"partial_stage", "budget_stop", "hard_failure"} - {code}):
+        stages[index]["reason_code"] = wrong
+        root = _write(documents, tmp_path / wrong)
+        _stage_mismatch(
+            capsys, root, f"execution/stages/{index}/reason_code", wrong, code, "stop_reason"
+        )
+
+
+def _stage_mismatch(
+    capsys: pytest.CaptureFixture[str],
+    root: Path,
+    field: str,
+    recorded: object,
+    expected: object,
+    explanation: str,
+) -> None:
+    code, answer = _run(capsys, root)
+    assert (code, answer["status"], answer["reasons"]) == (0, "failed", ["record_plan_mismatch"])
+    assert (answer["conclusion"], answer["conclusion_reason"]) == ("rejected", "check_failed")
+    assert answer["recomputed"] is None
+    assert _row_of(answer) == {"field": field, "recorded": recorded, "calculated": expected}
+    lines = _human(capsys, root)
+    assert any(field in line and explanation in line for line in lines)
+
+
+@pytest.mark.parametrize("name", [SAME, BETTER])
+@pytest.mark.parametrize("stage", ["same_batch", "held_in"])
+@pytest.mark.parametrize("order", [False, True])
+def test_mixed_order_without_evaluation(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, name: str, stage: str, order: bool
+) -> None:
+    documents = _closed(name, stage, order)
+    assert documents[RESULT]["notices"] == ([] if order else ["order_not_kept"])
+    _stage_mismatch(
+        capsys,
+        _write(documents, tmp_path / "exchange"),
+        "execution/comparison/mixed_order_kept",
+        order,
+        None,
+        "neither held_in nor held_out was evaluated",
+    )
+
+
+@pytest.mark.parametrize("name", [SAME, BETTER])
+@pytest.mark.parametrize("order", [None, False, True])
+@pytest.mark.parametrize("both", [False, True])
+def test_mixed_order_with_only_blank_outcomes(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, name: str, order: bool | None, both: bool
+) -> None:
+    given = copy.deepcopy(SAMPLES[name]["input"])
+    given["mixed_order_kept"] = order
+    for stage in given["stages"].values():
+        stage["outcomes"] = []
+    if not both:
+        given["stages"]["held_out"] = {"status": "not_run", "planned_cases": 30}
+    given = REFERENCE.marked(given, TABLES)
+    documents = exchanges.build(REFERENCE, given, repeats=2, tables=TABLES)
+    code, answer = _run(capsys, _write(documents, tmp_path / "exchange"))
+    assert (code, answer["status"]) == (0, "passed")
+
+
+@pytest.mark.parametrize(
+    "name", ["stages-better-held-in-not-run", "stages-not-worse-held-in-not-run"]
+)
+def test_null_order_when_only_same_batch_was_evaluated(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, name: str
+) -> None:
+    given = SAMPLES[name]["input"] | {"mixed_order_kept": None}
+    documents = exchanges.build(REFERENCE, given, tables=TABLES)
+    code, answer = _run(capsys, _write(documents, tmp_path / "exchange"))
+    assert (code, answer["status"]) == (0, "passed")
+    assert answer["recomputed"]["notices"] == ["order_not_kept"]
+
+
+@pytest.mark.parametrize("stage", exchanges.STAGES)
+def test_planned_case_limit_applies_to_each_closed_stage(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, stage: str
+) -> None:
+    documents = _closed(BETTER, stage)
+    execution = documents[EXECUTION]
+    limit = 10_000
+    for count in (limit, limit + 1):
+        execution["stages"][exchanges.STAGES.index(stage)]["planned_case_count"] = count
+        exchanges.recount(execution, execution["stages"])
+        code, answer = _run(capsys, _write(documents, tmp_path / str(count)))
+        if count == limit:
+            assert (code, answer["status"]) == (0, "passed")
+        else:
+            assert (code, answer) == (2, "RECORD_TOO_LARGE")
+            hint = _hint(capsys, tmp_path / str(count), answer)
+            assert "planned_case_count" in hint and "10000" in hint
+
+
+def test_empty_trajectory_units_valid_zero_row_and_tampered(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    """Empty trajectory units work for a 0-row closed exchange and fail when tampered."""
+    documents = _closed(SAME, "same_batch")
     root = _write(documents, tmp_path / "zero-units")
     code, answer = _run(capsys, root)
     assert (code, answer["status"], answer["reasons"], answer["differences"]) == (
@@ -832,7 +976,7 @@ def test_empty_trajectory_units_valid_zero_row_and_tampered(
         "result": "not_available",
         "reason": "stage_not_evaluated",
         "stage": "held_in",
-        "notices": [],
+        "notices": ["order_not_kept"],
     }
     assert (answer["conclusion"], answer["conclusion_reason"]) == (
         "rejected",

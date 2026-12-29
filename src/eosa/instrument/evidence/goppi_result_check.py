@@ -43,7 +43,7 @@ type Reference = Literal["matched", "different", "not_given"]
 
 RESULT_SCHEMA: Final = "eosa.result_check.v1"
 ARMS: Final[tuple[Arm, ...]] = ("baseline", "candidate")
-# A stage that did not run has only the number of its cases. More cases have no complete record.
+# The limit counts planned cases even when a stage exported no rows.
 MAX_PLANNED_CASES: Final = 10_000
 
 # The names in the answer for a record whose files are the same but contradict each other.
@@ -139,8 +139,6 @@ def _planned(stage: Json, slots: Sequence[SlotRecord]) -> PlannedStage:
     """The rows name the cases of an evaluated stage. Another stage has only their number."""
     if stage["execution_status"] == "evaluated":
         names = tuple(dict.fromkeys(slot.case for slot in slots))
-    elif stage["planned_case_count"] > MAX_PLANNED_CASES:
-        raise TooManyPlannedCases
     else:
         # A name with a line break cannot be the name of a case of another stage in a message.
         names = tuple(f"{stage['stage']}\n{i}" for i in range(stage["planned_case_count"]))
@@ -149,6 +147,8 @@ def _planned(stage: Json, slots: Sequence[SlotRecord]) -> PlannedStage:
 
 def calculate(execution: Json, rows: Sequence[Json], exact_upper: ExactUpper) -> Answer:
     """Answer the question again. Raise ComparisonRefusal if the contract refuses the record."""
+    if any(stage["planned_case_count"] > MAX_PLANNED_CASES for stage in execution["stages"]):
+        raise TooManyPlannedCases
     values: Json = execution["comparison"]
     slots = _slots(rows)
     stages = [stage for stage in execution["stages"] if stage["stage"] in STAGES]
@@ -206,7 +206,12 @@ def check_result(
                 raise
         check_v4(documents)
     except ExchangeInconsistency as found:
-        return CheckOutcome((INCONSISTENCY_REASONS[found.reason],), recorded=recorded)
+        differences = (
+            (Difference(found.location.removeprefix("/"), *found.values),)
+            if found.values is not None
+            else ()
+        )
+        return CheckOutcome((INCONSISTENCY_REASONS[found.reason],), differences, recorded)
     mark = documents.execution["comparison"]["stages"]["held_in"].get("screen_passed")
     calculated = answer.screen_passed if answer is not None else not mark
     if answer is None or recorded["screen_passed"] is not calculated:
