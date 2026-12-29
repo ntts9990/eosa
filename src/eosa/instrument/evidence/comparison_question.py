@@ -13,6 +13,7 @@ from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from decimal import Decimal
+from functools import cached_property
 from typing import Final, Literal, get_args
 
 from eosa.instrument.evidence.comparison_lock import (
@@ -178,6 +179,7 @@ class Answer:
     screen_passed: bool | None
     notices: tuple[Notice, ...]
     evaluated: tuple[StageCounts, ...]
+    failed_screen_claims: tuple[str, ...] = ()
 
     @property
     def counts(self) -> StageCounts | None:
@@ -430,7 +432,7 @@ def _evidence(locked: LockedValues, plan: PlannedStage, record: StageRecord) -> 
 type _Line = tuple[Result, Reason, Stage | None]
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class _Test:
     """The stages of one test. The tables read outcomes only from the evaluated stages."""
 
@@ -480,11 +482,22 @@ class _Test:
             refused = locked.missing_outcomes == "refuse" and held_in.has_blank()
             # A decline in one of the two other readings is always a decline in `strict` too.
             return not refused and not held_in.declines("strict")
-        required = known(locked.screen_requires)
-        improved = self.enough_pairs() and held_in.exceeds("blanks_against", locked.d)
-        return (TARGET_IMPROVEMENT not in required or improved) and (
-            DATA_COMPLETENESS not in required or held_in.is_complete()
-        )
+        return not self.failed_screen_claims
+
+    @cached_property
+    def failed_screen_claims(self) -> tuple[str, ...]:
+        """Name the calculated claims that failed in an evaluated held_in."""
+        held_in, locked = self.stages[0], self.locked
+        if held_in.record.status != "evaluated" or locked.independence_declared is not True:
+            return ()
+        failed: list[str] = []
+        if TARGET_IMPROVEMENT in locked.claims and (
+            not self.enough_pairs() or not held_in.exceeds("blanks_against", locked.d)
+        ):
+            failed.append(TARGET_IMPROVEMENT)
+        if DATA_COMPLETENESS in locked.claims and not held_in.is_complete():
+            failed.append(DATA_COMPLETENESS)
+        return tuple(failed)
 
     def checked_screen(self) -> bool | None:
         """Give the calculated screen. Refuse a record in which its mark is another one."""
@@ -654,7 +667,10 @@ def answer_question(
     screen = test.checked_screen()
     result, reason, stage = _line(test)
     shown = tuple(evidence.shown() for evidence in test.evaluated)
-    return Answer(locked, result, reason, stage, screen, _notices(test, result, source), shown)
+    return Answer(
+        locked, result, reason, stage, screen, _notices(test, result, source),
+        shown, test.failed_screen_claims,
+    )
 
 
 @dataclass(frozen=True, slots=True)

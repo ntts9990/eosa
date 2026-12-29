@@ -62,6 +62,9 @@ _DECIMAL_NAMES: Final = (
     "maximum_case_drop_rate",
 )
 _DECIMAL: Final = re.compile(r"(0|[1-9][0-9]*)(\.[0-9]{0,5}[1-9])?")
+_NUMBER_FOR_HINT: Final = re.compile(
+    r"[+-]?(?:[0-9]+(?:[.][0-9]*)?|[.][0-9]+)(?:[eE][+-]?[0-9]+|%)?"
+)
 
 
 class Absent(Enum):
@@ -116,13 +119,16 @@ _NO_CLAIMS: Final[RequiredClaims] = MappingProxyType({})
 class ComparisonRefusal(ValueError):
     """The contract refuses this input before the calculation. It is not a result."""
 
-    def __init__(self, code: RefusalCode, message: str) -> None:
+    def __init__(
+        self, code: RefusalCode, message: str, *, public_message: str | None = None
+    ) -> None:
         super().__init__(f"{code}: {message}")
         self.code: RefusalCode = code
+        self.public_message = public_message
 
 
-def refuse(code: RefusalCode, message: str) -> NoReturn:
-    raise ComparisonRefusal(code, message)
+def refuse(code: RefusalCode, message: str, *, public_message: str | None = None) -> NoReturn:
+    raise ComparisonRefusal(code, message, public_message=public_message)
 
 
 def require_form(condition: bool, message: str) -> None:
@@ -178,10 +184,19 @@ def _check_claims(
         if claim not in permitted:
             reason = _CLAIM_REASONS.get(claim, "no program knows this name")
             names = " and ".join(f"`{name}`" for name in permitted) or "no claim"
+            details = (
+                f"from the claims of `{stage}`: {reason}. "
+                f"This question permits {names} for this stage"
+            )
+            label = f"`{claim}`"
+            public_label = label if claim in _CLAIM_REASONS else "the unrecognized claim"
+            guidance = f"remove {public_label} {details}."
+            if claim == DATA_COMPLETENESS and stage == "held_in":
+                guidance += " Also remove `maximum_case_drop_rate` if present."
             refuse(
                 code,
-                f"remove `{claim}` from the claims of `{stage}`: {reason}. This question permits "
-                f"{names} for this stage",
+                f"remove {label} {details}",
+                public_message=guidance,
             )
 
 
@@ -209,20 +224,111 @@ def _are_names(values: _Row) -> bool:
     return all(type(value) is str for value in values) and len(set(values)) == len(values)
 
 
-def _write(value: object) -> str:
-    return f'Write "{_shortest(value)}".'
-
-
-def _shortest(value: object) -> str:
-    """Give the form to write for a value. If there is none, give an example."""
+def _shortest(value: object, *, exact: bool) -> str | None:
+    """Keep the policy JSON spelling. Public corrections must preserve the exact value."""
+    if exact and type(value) not in (str, float, int):
+        return None
+    raw = str(value)
+    if exact:
+        if not _NUMBER_FOR_HINT.fullmatch(raw):
+            return None
+        if raw.endswith("%"):
+            raw = raw[:-1] + "e-2"
     try:
-        number = Decimal(str(value))
+        number = Decimal(raw)
     except InvalidOperation:
-        return "0.1"
+        return None
     if not number.is_finite() or (number != 0 and not MIN_ERROR <= number <= 1):
-        return "0.1"
+        return None
     text = f"{abs(number).normalize():f}"
-    return text if _DECIMAL.fullmatch(text) else "0.1"
+    if exact and Decimal(text) != number:
+        return None
+    return text if _DECIMAL.fullmatch(text) else None
+
+
+def _valid_decimal(name: str, question: object, text: str) -> bool:
+    """Check a shortest decimal against the same limits for admission and guidance."""
+    number = Decimal(text)
+    if name == "error_per_direction":
+        smallest = MIN_ERROR if question == "improvement" else MAX_ERROR
+        return smallest <= number <= MAX_ERROR
+    if name == "improvement_threshold" and question == "non_regression":
+        return number <= MAX_WORSE_THRESHOLD
+    if name in ("margin", "harm_margin"):
+        return number <= MAX_MARGIN
+    return number < 1
+
+
+def _decimal_condition(name: str, question: object, claims: object) -> str | None:
+    """Check where the field applies, even when its type fails before the lock is built."""
+    if name == "harm_margin" and question is not ABSENT:
+        return "For a comparison with a question, remove `harm_margin`."
+    if question is ABSENT and name in ("margin", "improvement_threshold"):
+        return f"For a harm margin policy, remove `{name}`."
+    if name == "margin" and question == "improvement":
+        return "For `improvement`, remove `margin`."
+    complete = isinstance(claims, (tuple, list)) and DATA_COMPLETENESS in claims
+    if complete and question != "improvement":
+        return (
+            "Only `improvement` permits `data_completeness`. Otherwise remove "
+            "`maximum_case_drop_rate` and `data_completeness`."
+        )
+    if name == "maximum_case_drop_rate" and not complete:
+        return "Without `data_completeness`, remove `maximum_case_drop_rate`."
+    return None
+
+
+def _decimal_guidance(name: str, question: object, value: object, claims: object) -> str:
+    if condition := _decimal_condition(name, question, claims):
+        return condition
+    text = _shortest(value, exact=True)
+    if text is not None and _valid_decimal(name, question, text):
+        return f'Write "{text}".'
+    return 'Check the locked value and use quoted decimal text, for example "0.05".'
+
+
+def _refuse_decimal(name: str, question: object, value: object, claims: object) -> NoReturn:
+    if type(value) is str:
+        code: RefusalCode = "DECIMAL_TEXT"
+        problem = f"`{name}` is not in the shortest form."
+    else:
+        code = "RECORD_FORM_INVALID"
+        problem = f"`{name}` is not text."
+    guidance = f"{problem} {_decimal_guidance(name, question, value, claims)}"
+    message = guidance
+    if name == "harm_margin":
+        # statistics-ledger serializes this policy diagnostic in evidence_error.v4.
+        form = _shortest(value, exact=False) or "0.1"
+        message = f'{problem} Write "{form}".'
+    refuse(code, message, public_message=guidance)
+
+
+def _check_rate_claim(claims: Sequence[object]) -> None:
+    if DATA_COMPLETENESS not in claims:
+        message = f"`maximum_case_drop_rate` has an effect only with `{DATA_COMPLETENESS}`"
+        refuse(
+            "RECORD_FORM_INVALID", message,
+            public_message=message + ". Without that claim, remove `maximum_case_drop_rate`.",
+        )
+
+
+def refuse_comparison_form(comparison: object) -> NoReturn:
+    """Explain decimal fields rejected by the exchange schema before the lock is built."""
+    if isinstance(comparison, dict):
+        values = cast(dict[str, object], comparison)
+        if "harm_margin" in values:
+            refuse(
+                "RECORD_FORM_INVALID", "a record has no harm margin",
+                public_message="For a comparison record, remove `harm_margin`.",
+            )
+        raw_claims = values.get("screen_requires")
+        claims = cast(list[object], raw_claims) if isinstance(raw_claims, list) else None
+        if "maximum_case_drop_rate" in values and claims is not None:
+            _check_rate_claim(claims)
+        for name in _DECIMAL_NAMES:
+            if name in values and type(values[name]) is not str:
+                _refuse_decimal(name, values.get("question"), values[name], claims)
+    refuse("RECORD_FORM_INVALID", "the block `comparison` has another form")
 
 
 @dataclass(frozen=True, slots=True)
@@ -288,10 +394,13 @@ class LockedValues:
     def __post_init__(self) -> None:
         require_form(not self.unknown_fields, f"unknown fields: {', '.join(self.unknown_fields)}")
         self._check_types()
-        require_form(
-            not self.is_policy or (self.margin is ABSENT and self.improvement_threshold is ABSENT),
-            "a harm margin has no other margin and no threshold",
-        )
+        if self.is_policy and (
+            self.margin is not ABSENT or self.improvement_threshold is not ABSENT
+        ):
+            refuse(
+                "RECORD_FORM_INVALID", "a harm margin has no other margin and no threshold",
+                public_message="With `harm_margin`, remove `margin` and `improvement_threshold`.",
+            )
         for stage in self.stages:
             # Another stage has its own code in the table, so nobody looks at its cases.
             if stage.name is None or stage.name in STAGES:
@@ -319,10 +428,8 @@ class LockedValues:
 
     def check_rate_form(self) -> None:
         """Refuse a rate without its claim. At the lock, this needs the claims of the plan."""
-        require_form(
-            self.maximum_case_drop_rate is ABSENT or DATA_COMPLETENESS in self.claims,
-            f"`maximum_case_drop_rate` has an effect only with `{DATA_COMPLETENESS}`",
-        )
+        if self.maximum_case_drop_rate is not ABSENT:
+            _check_rate_claim(self.claims)
 
     def _check_types(self) -> None:
         texts = (self.one_means, self.question, self.missing_outcomes, *self.input_meanings)
@@ -332,7 +439,8 @@ class LockedValues:
         )
         for name in _DECIMAL_NAMES:
             value = getattr(self, name)
-            require_form(is_text_or_absent(value), f"`{name}` is not text. {_write(value)}")
+            if not is_text_or_absent(value):
+                _refuse_decimal(name, self.question, value, self.screen_requires)
         for value in (self.minimum_pairs, self.violation_value):
             require_form(
                 value is ABSENT or is_number(value),
@@ -378,7 +486,7 @@ class LockedValues:
         for name in _DECIMAL_NAMES:
             value = getattr(self, name)
             if value is not ABSENT and _DECIMAL.fullmatch(value) is None:
-                refuse("DECIMAL_TEXT", f"`{name}` is not in the shortest form. {_write(value)}")
+                _refuse_decimal(name, self.question, value, self.screen_requires)
         self._check_error_and_threshold()
         self._check_margins()
         if self.missing_outcomes not in ("count_against_candidate", "refuse"):
@@ -389,13 +497,20 @@ class LockedValues:
         has_question = self.question is not ABSENT
         has_harm = self.harm_margin is not ABSENT
         if self.one_means == "bad_event" and (has_question or has_harm):
+            message = (
+                "1 is a bad event, so a larger value is worse. Use a limit on the number of bad "
+                "events: `violation_rate.max_violations`"
+            )
             refuse(
                 "COMPARISON_NEEDS_PASS_OUTCOMES",
-                "1 is a bad event, so a larger value is worse. Use a limit on the number of bad "
-                "events: `violation_rate.max_violations`",
+                message,
+                public_message=message + ". Supply a comparison where 1 means pass.",
             )
         if has_harm and has_question:
-            refuse("HARM_MARGIN_WITH_QUESTION", "use a question or a harm margin, not the two")
+            refuse(
+                "HARM_MARGIN_WITH_QUESTION", "use a question or a harm margin, not the two",
+                public_message=_decimal_condition("harm_margin", self.question, self.claims),
+            )
         if not has_harm and self.question not in ("improvement", "non_regression"):
             refuse("QUESTION_REQUIRED", "write `improvement` or `non_regression`")
         if self.control_arm and self.question == "non_regression":
@@ -403,14 +518,17 @@ class LockedValues:
 
     def _check_error_and_threshold(self) -> None:
         error, threshold = self.error_per_direction, self.improvement_threshold
-        smallest = MIN_ERROR if self.question == "improvement" else MAX_ERROR
-        if error is ABSENT or not smallest <= Decimal(error) <= MAX_ERROR:
+        if error is ABSENT or not _valid_decimal("error_per_direction", self.question, error):
+            smallest = MIN_ERROR if self.question == "improvement" else MAX_ERROR
             refuse("ERROR_INVALID", f"write an error from {smallest} to {MAX_ERROR}")
-        if self.question == "improvement" and (threshold is ABSENT or Decimal(threshold) >= 1):
-            refuse("IMPROVEMENT_THRESHOLD_INVALID", "write a threshold from 0 to below 1")
-        if self.question == "non_regression" and (
-            threshold is ABSENT or Decimal(threshold) > MAX_WORSE_THRESHOLD
+        if self.question is ABSENT or (
+            threshold is not ABSENT
+            and _valid_decimal("improvement_threshold", self.question, threshold)
         ):
+            return
+        if self.question == "improvement":
+            refuse("IMPROVEMENT_THRESHOLD_INVALID", "write a threshold from 0 to below 1")
+        if self.question == "non_regression":
             refuse(
                 "IMPROVEMENT_THRESHOLD_INVALID",
                 f"write a threshold from 0 to {MAX_WORSE_THRESHOLD}",
@@ -420,9 +538,12 @@ class LockedValues:
         if self.question == "non_regression" and self.margin is ABSENT:
             refuse("MARGIN_REQUIRED", "`non_regression` needs a margin")
         if self.question == "improvement" and self.margin is not ABSENT:
-            refuse("MARGIN_NOT_ALLOWED", "`improvement` has no margin")
+            refuse(
+                "MARGIN_NOT_ALLOWED", "`improvement` has no margin",
+                public_message=_decimal_condition("margin", self.question, self.claims),
+            )
         for name, text in (("margin", self.margin), ("harm_margin", self.harm_margin)):
-            if text is not ABSENT and Decimal(text) > MAX_MARGIN:
+            if text is not ABSENT and not _valid_decimal(name, self.question, text):
                 refuse("MARGIN_TOO_LARGE", f"`{name}` is above {MAX_MARGIN}")
 
     def _check_minimum_pairs(self) -> None:
@@ -445,7 +566,9 @@ class LockedValues:
                     "REQUIRED_CLAIM_NOT_ALLOWED", self.question, stage, required_claims[stage]
                 )
         rate = self.maximum_case_drop_rate
-        if DATA_COMPLETENESS in self.claims and (rate is ABSENT or Decimal(rate) >= 1):
+        if DATA_COMPLETENESS in self.claims and (
+            rate is ABSENT or not _valid_decimal("maximum_case_drop_rate", self.question, rate)
+        ):
             refuse("CASE_DROP_RATE_INVALID", "write `maximum_case_drop_rate` from 0 to below 1")
 
     def check_cases(self) -> None:

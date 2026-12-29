@@ -1,7 +1,7 @@
 """Write the lines below the conclusion for a comparison that uses the recorded outcomes.
 
 `docs/contract/COMPARISON_QUESTION_V1.md`, section "Text below the conclusion", gives the order.
-Each number is in the synthesis. This module calculates no result.
+Each number is in the synthesis or the sealed comparison answer. This module calculates no result.
 """
 
 from __future__ import annotations
@@ -11,7 +11,13 @@ from decimal import Decimal
 from typing import Final, cast
 
 from eosa.cli.evidence import plain_report
-from eosa.instrument.evidence.comparison_question import Notice
+from eosa.instrument.evidence.comparison_lock import (
+    ABSENT,
+    DATA_COMPLETENESS,
+    TARGET_IMPROVEMENT,
+    known,
+)
+from eosa.instrument.evidence.comparison_question import Answer, ArmSlots, Notice
 from eosa.instrument.evidence.paired_outcomes import PAIRED_INPUT
 from eosa.instrument.evidence.statistics_synthesis import EXTERNAL_LIMITATION
 
@@ -25,7 +31,6 @@ GATE_SENTENCE: Final = (
     "This is the old rule of the self-improvement gate. "
     "For another test, use statistics_synthesis_policy.v4."
 )
-_VERSIONS: Final = (("candidate", "new version"), ("baseline", "old version"))
 # An outcome without a word here is shown with the name from the record.
 _STOPS: Final = {
     "agent_answer": "No usable answer",
@@ -80,50 +85,152 @@ def points(margin: object) -> str:
     return f"{cast(float, margin) * 100:.10g}"
 
 
-def _stops(slots: Row) -> str:
-    """Count the time limits always, and each other stop or failure if there is one."""
-    arms = [(_object(slots[arm]), name) for arm, name in _VERSIONS]
-    limits = ", ".join(f"{name} {arm['agent_timeout']}" for arm, name in arms)
+def _slot_statements(candidate: ArmSlots, baseline: ArmSlots) -> list[str]:
+    """Count time limits, other stops or failures, and blanks, in that order."""
+    arms = [(candidate, "new version"), (baseline, "old version")]
+    limits = ", ".join(
+        f"{name} {arm.stopped_or_failed.get('agent_timeout', 0)}" for arm, name in arms
+    )
     found: dict[str, list[str]] = {}
     for arm, name in arms:
-        for row in _rows(arm["stopped_or_failed"]):
-            found.setdefault(cast(str, row["reason"]), []).append(f"{name} {row['count']}")
+        for reason, count in arm.stopped_or_failed.items():
+            if reason != "agent_timeout":
+                found.setdefault(reason, []).append(f"{name} {count}")
     others = [
         f"{_STOPS.get(reason, reason)}: {', '.join(counts)}."
         for reason, counts in sorted(found.items())
     ]
-    return " ".join([f"Time limits: {limits}.", *others])
-
-
-def _blanks(slots: Row) -> str | None:
-    shown = [
-        f"{name} " + ", ".join(f"{row['count']} ({row['reason']})" for row in rows)
-        for arm, name in _VERSIONS if (rows := _rows(_object(slots[arm])["blanks"]))
+    blanks = [
+        f"{name} " + ", ".join(f"{count} ({reason})" for reason, count in arm.blanks.items())
+        for arm, name in arms if arm.blanks
     ]
-    return f"Missing outcomes: {'; '.join(shown)}." if shown else None
+    lines = [" ".join([f"Time limits: {limits}.", *others])]
+    if blanks:
+        lines.append(f"Missing outcomes: {'; '.join(blanks)}.")
+    return lines
+
+
+def _ledger_slots(arm: Row) -> ArmSlots:
+    return ArmSlots(
+        {
+            "agent_timeout": cast(int, arm["agent_timeout"]),
+            **{
+                cast(str, row["reason"]): cast(int, row["count"])
+                for row in _rows(arm["stopped_or_failed"])
+            },
+        },
+        {cast(str, row["reason"]): cast(int, row["count"]) for row in _rows(arm["blanks"])},
+    )
+
+
+def _other_repeats(count: int) -> str:
+    return f"Results of other repeats that are not used: {count}."
 
 
 def _question(block: Row) -> str:
     locked = _object(block["locked"])
     rule = "single cases" if block["calculation"] == "cases" else "groups"
-    repeats = block["other_repeats"]
+    repeats = cast(int, block["other_repeats"])
     return (
         "Question: is the new version worse by more than the margin? "
         f"Margin: {points(locked['harm_margin'])} percentage points. "
         f"Planned cases: {block['planned_cases']}. Rule: {rule} ({block['units']}). "
         f"{_MISSING[cast(str, locked['missing_outcomes'])]}"
-        + (f" Results of other repeats that are not used: {repeats}." if repeats else "")
+        + (f" {_other_repeats(repeats)}" if repeats else "")
     )
 
 
 def _lines(block: Row) -> list[str]:
     slots = _object(block["slots"])
     return [
-        _stops(slots),
-        *filter(None, [_blanks(slots)]),
+        *_slot_statements(
+            _ledger_slots(_object(slots["candidate"])), _ledger_slots(_object(slots["baseline"]))
+        ),
         _question(block),
         *(NOTICE_TEXT[notice] for notice in cast(Sequence[Notice], block["notices"])),
     ]
+
+
+def _sealed_settings(answer: Answer) -> str:
+    locked = answer.locked
+    improvement = locked.question == "improvement"
+    question = "did it get better?" if improvement else "did it not get worse?"
+    margin = (
+        f" Margin: {points(locked.margin)} percentage points."
+        if locked.margin is not ABSENT else ""
+    )
+    threshold = "Improvement threshold" if improvement else "Worse from"
+    settings = (
+        f"Question: {question}{margin} "
+        f"{threshold}: {points(known(locked.improvement_threshold))} percentage points."
+    )
+    counts = answer.counts
+    if counts is None:
+        planned = next(stage for stage in locked.stages if stage.name == answer.stage)
+        settings += f" Stage: {answer.stage} (not evaluated). Planned cases: {len(planned.cases)}."
+    else:
+        settings += f" Stage: {counts.stage}. Planned cases: {counts.planned_cases}."
+    shown = counts or next(iter(answer.evaluated), None)
+    if shown is None:
+        settings += " Rule unavailable. Evaluated units: 0."
+    else:
+        rule = "single cases" if shown.rule == "cases" else "groups"
+        stage = f" in {shown.stage}" if counts is None else ""
+        settings += f" Rule: {rule} ({shown.units} units{stage})."
+    return (
+        f"{settings} One means: {known(locked.one_means)}. "
+        f"Error per direction: {known(locked.error_per_direction)}."
+    )
+
+
+def _improvement_requirements(answer: Answer) -> list[str]:
+    locked = answer.locked
+    pairs = int(known(locked.minimum_pairs))
+    minimum = f"{pairs} complete {'pair' if pairs == 1 else 'pairs'}"
+    lines: list[str] = []
+    required: list[str] = []
+    if TARGET_IMPROVEMENT in locked.claims:
+        required.extend((minimum, "an improvement"))
+    else:
+        lines.append(f"Required for improvement: {minimum}.")
+    if DATA_COMPLETENESS in locked.claims:
+        rate = points(known(locked.maximum_case_drop_rate))
+        required.append(f"at most {rate} percent of cases with a missing outcome")
+    else:
+        required.append("nothing about missing outcomes")
+    return [*lines, f"Required for held_in: {', '.join(required)}."]
+
+
+def sealed_comparison_statements(answer: Answer) -> list[str]:
+    """Explain the already evaluated stages and locked settings of a sealed comparison."""
+    lines: list[str] = []
+    for counts in answer.evaluated:
+        if counts.other_claims_passed is False:
+            lines.append(f"{counts.stage}. Goppi recorded a critical failure.")
+        if counts.stage == "held_in":
+            lines.extend(
+                f"held_in. Required screen claim did not pass: {claim}."
+                for claim in answer.failed_screen_claims
+            )
+    if not answer.evaluated:
+        lines.append("No comparison stage was evaluated.")
+    # Show the stage of the result first, if it was evaluated.
+    evaluated = sorted(answer.evaluated, key=lambda stage: stage.stage != answer.stage)
+    for counts in evaluated:
+        lines.extend(
+            f"{counts.stage}. {line}"
+            for line in _slot_statements(counts.candidate, counts.baseline)
+        )
+    lines.extend(
+        f"{counts.stage}. {_other_repeats(counts.other_repeats)}"
+        for counts in evaluated if counts.other_repeats > 0
+    )
+    lines.append(_sealed_settings(answer))
+    if answer.locked.question == "improvement":
+        lines.extend(_improvement_requirements(answer))
+    lines.append(_MISSING[known(answer.locked.missing_outcomes)])
+    lines.extend(NOTICE_TEXT[notice] for notice in answer.notices)
+    return lines
 
 
 def gate_statement(synthesis: Row) -> list[str]:

@@ -140,6 +140,7 @@ class EvidenceError(ValueError):
             count_mismatch = None
         projection = evidence_projection(code, context)
         self.exit_code = projection.exit_code
+        self.human_guidance: str | None = None
         self.payload: dict[str, object] = {
             "schema": ERROR_SCHEMA,
             "code": code,
@@ -267,6 +268,8 @@ def emit_error(error: EvidenceError, *, as_json: bool) -> int:
     """Emit one fixed diagnostic without caller-controlled error details."""
     encoded = canonical_bytes(error.payload).decode("utf-8")
     output = encoded if as_json else "Evidence command could not complete: " + encoded
+    if not as_json and error.human_guidance:
+        output = error.human_guidance + "\n" + output
     _write_line(sys.stderr, output)
     return error.exit_code
 
