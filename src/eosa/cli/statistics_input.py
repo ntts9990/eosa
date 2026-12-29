@@ -14,17 +14,19 @@ from eosa.cli.evidence import EvidenceError, with_message
 from eosa.cli.local_json import Validator, read_source, validate
 from eosa.cli.schema_failure import describe
 from eosa.instrument.evidence.common_paired import (
-    INPUT_SCHEMA as PAIRED_INPUT_V1,
-)
-from eosa.instrument.evidence.common_paired import (
     CommonInput,
     CommonPairedError,
     parse_common_input,
 )
 from eosa.instrument.evidence.comparison_lock import ComparisonRefusal
-from eosa.instrument.evidence.document_versions import VersionRefusal, known_version
+from eosa.instrument.evidence.document_versions import (
+    PAIRED_INPUT_V1,
+    PAIRED_INPUT_V2,
+    VersionRefusal,
+    check_version,
+    known_version,
+)
 from eosa.instrument.evidence.paired_binary import OUTPUT_MAX_BYTES
-from eosa.instrument.evidence.paired_input import INPUT_SCHEMA_V2 as PAIRED_INPUT_V2
 from eosa.instrument.evidence.paired_input import parse_input_v2
 from eosa.instrument.evidence.statistics_report_binding import Artifact
 from eosa.instrument.evidence.statistics_selection import (
@@ -101,14 +103,21 @@ def with_form_detail(error: EvidenceError, schema: str, document: object) -> Evi
     return error
 
 
-def read_paired_input(path: Path, *, maximum: int) -> tuple[CommonInput, str]:
-    """Read the paired input. Version 2 has its own refusals, and they come before its schema."""
-    document, identity = decoded_object(path, location="/input", maximum=maximum)
+def check_paired_input_version(version: object, *, grouped: bool) -> str:
+    """Admit the version for this use before validating the input body."""
     try:
-        known_version(document.get("schema"), (PAIRED_INPUT_V1, PAIRED_INPUT_V2))
+        schema = known_version(version, (PAIRED_INPUT_V1, PAIRED_INPUT_V2))
+        check_version(schema, groups=grouped)
     except VersionRefusal as exc:
         raise refusal_error(exc, "/input") from None
-    if document.get("schema") == PAIRED_INPUT_V2:
+    return schema
+
+
+def read_paired_input(path: Path, *, maximum: int, grouped: bool) -> tuple[CommonInput, str]:
+    """Decode the file once and check its version before validating the body."""
+    document, identity = decoded_object(path, location="/input", maximum=maximum)
+    schema = check_paired_input_version(document.get("schema"), grouped=grouped)
+    if schema == PAIRED_INPUT_V2:
         try:
             data = parse_input_v2(document)
         except ComparisonRefusal as exc:

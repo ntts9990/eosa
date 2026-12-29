@@ -19,12 +19,12 @@ from eosa.cli.local_json import validate
 from eosa.cli.statistics_comparison_text import human_with_external
 from eosa.cli.statistics_groups import group_binding, read_groups
 from eosa.cli.statistics_input import (
+    check_paired_input_version,
     common_input_error,
     decoded_object,
     paired_input_v1,
     read_declaration,
     read_paired_input,
-    refusal_error,
 )
 from eosa.cli.statistics_summary import configure_output, render_paired
 from eosa.instrument.evidence.common_paired import (
@@ -43,11 +43,6 @@ from eosa.instrument.evidence.common_paired import (
     compute_common_paired,
     generate_common_policy,
     parse_common_policy,
-)
-from eosa.instrument.evidence.document_versions import (
-    PAIRED_INPUT_V1,
-    VersionRefusal,
-    check_version,
 )
 from eosa.instrument.evidence.paired_outcomes import (
     GROUPED_REPORT,
@@ -153,7 +148,9 @@ def configure_source(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--goppi-executable", type=Path, metavar="PATH")
 
 
-def read_common_input(args: argparse.Namespace) -> tuple[CommonInput, dict[str, object]]:
+def read_common_input(
+    args: argparse.Namespace, *, grouped: bool = False
+) -> tuple[CommonInput, dict[str, object]]:
     input_path = cast(Path | None, args.input)
     exchange = cast(Path | None, args.exchange)
     stage = cast(str | None, args.stage)
@@ -162,7 +159,7 @@ def read_common_input(args: argparse.Namespace) -> tuple[CommonInput, dict[str, 
     if input_path is not None:
         if stage is not None or split is not None or executable is not None:
             raise usage_error()
-        data, identity = read_paired_input(input_path, maximum=INPUT_MAX_BYTES)
+        data, identity = read_paired_input(input_path, maximum=INPUT_MAX_BYTES, grouped=grouped)
         return data, {
             "kind": "operator_supplied",
             "identity": identity,
@@ -179,6 +176,7 @@ def read_common_input(args: argparse.Namespace) -> tuple[CommonInput, dict[str, 
     except (CaptureError, TrajectoryInputError, VerifierError) as exc:
         raise trajectory_cli_error(exc) from None
     validate(packaged_validator(INPUT_SCHEMA), document, EvidenceError, "INTERNAL_ERROR")
+    check_paired_input_version(INPUT_SCHEMA, grouped=grouped)
     return paired_input_v1(document), {
         "kind": "verified_goppi_exchange",
         "identity": identity,
@@ -330,14 +328,6 @@ def _external(args: argparse.Namespace) -> dict[str, object]:
     }
 
 
-def _check_grouped_input(data: CommonInput, *, grouped: bool) -> None:
-    if grouped and data.facts is None:
-        try:
-            check_version(PAIRED_INPUT_V1, groups=True)
-        except VersionRefusal as exc:
-            raise refusal_error(exc, "/input") from None
-
-
 def produce(args: argparse.Namespace) -> dict[str, object]:
     options = (
         args.seed_hex,
@@ -360,8 +350,7 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
         raise usage_error()
     if args.external:
         return _external(args)
-    data, source = read_common_input(args)
-    _check_grouped_input(data, grouped=args.groups is not None)
+    data, source = read_common_input(args, grouped=args.groups is not None)
     stated = {} if data.facts is None else {PAIRED_INPUT: input_facts(data.facts)}
     planned_cases = len(data.cases)
     bound = None if args.groups is None else read_groups(

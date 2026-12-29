@@ -16,11 +16,6 @@ from eosa.cli.statistics_paired import configure_source, read_common_input
 from eosa.cli.statistics_summary import configure_output, render_rare
 from eosa.instrument.evidence.common_paired import CommonInput
 from eosa.instrument.evidence.comparison_lock import ComparisonRefusal, check_outcome_meaning
-from eosa.instrument.evidence.document_versions import (
-    PAIRED_INPUT_V1,
-    VersionRefusal,
-    check_version,
-)
 from eosa.instrument.evidence.paired_outcomes import stated
 from eosa.instrument.evidence.paired_sensitivity import (
     PairedSensitivityError,
@@ -153,12 +148,7 @@ def _produce_v2(
 
 
 def produce(args: argparse.Namespace) -> dict[str, object]:
-    data, source = read_common_input(args)
-    if args.groups is not None and data.facts is None:
-        try:
-            check_version(PAIRED_INPUT_V1, groups=True)
-        except VersionRefusal as exc:
-            raise refusal_error(exc, "/input") from None
+    data, source = read_common_input(args, grouped=args.groups is not None)
     policy_doc, policy_sha = decoded_object(
         cast(Path, args.policy), location="/policy", maximum=POLICY_MAX_BYTES
     )
