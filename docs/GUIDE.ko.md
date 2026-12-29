@@ -267,9 +267,8 @@ eosa는 이 질문에 답할 수 있습니다. 후보가 기준보다 허용한 
 이 선택은 한도에만 적용됩니다. 두 버전의 비교에서 빈칸을 어떻게 셀지는 `missing_outcomes`가 정합니다.
 
 기본값은 없습니다. 이 필드가 없으면 eosa는 멈추고 고를 수 있는 두 값을 보여 줍니다. 시험 전에 고르고,
-정책 파일의 SHA-256을 따로 적어 두세요. eosa는 정책을 언제 썼는지 확인할 수 없습니다. 짝 입력
-버전 2를 쓰면 `statistics-rare`는 실패와 빈칸을 늘 따로 셉니다. 값 1이 맞음이면 시간 초과, 비용 초과, 빌드 실패, 받을 수 있는
-답이 없는 경우를 빈칸이 아니라 관측한 실패로 셉니다.
+정책 파일의 SHA-256을 따로 적어 두세요. eosa는 정책을 언제 썼는지 확인할 수 없습니다. 짝 입력 버전 2를 쓰면 `statistics-rare`는 실패와 빈칸을 늘 따로 셉니다. 값 1이 맞음이면(`violation_value`가 0) 시간 초과, 비용 초과, 빌드 실패, 받을 수 있는
+답이 없는 경우를 빈칸이 아니라 관측한 실패로 셉니다. 값 1이 나쁜 일이면(`violation_value`가 1) 시간 초과, 비용 초과, 빌드 실패, 받을 수 있는 답이 없는 경우를 빈칸으로 셉니다.
 [빈칸과 한도](contract/STATISTICS_BLANKS_V1.md)에 자세한 규칙이 있습니다.
 
 ### 기록된 결과로 비교하기
@@ -285,7 +284,8 @@ eosa는 이 질문에 답할 수 있습니다. 후보가 기준보다 허용한 
 | 정책 버전 4 | `missing_outcomes` | `count_against_candidate`: 빠진 결과를 후보에게 불리하게 셉니다. `refuse`: 하나라도 빠지면 `reject`입니다. |
 
 짝 입력에서 시간 초과, 예산 초과, 빌드 실패, 쓸 수 있는 답이 없는 경우는 `endpoint_failure`입니다.
-빠진 결과가 아니라 그 버전의 실패로 셉니다. 다른 까닭은 모두 빠진 결과입니다. 기준 버전이 멈춘
+1이 맞음인 이 비교(`one_means`가 `pass`)에서는 빠진 결과가 아니라 그 버전의 실패로 셉니다. 1이 나쁜 일인
+위반 건수 집계(`violation_value`가 1)에서는 빈칸으로 셉니다. 다른 까닭은 모두 빠진 결과입니다. 기준 버전이 멈춘
 사례 때문에 후보가 더 좋아 보이는 일은 없습니다. `mixed_order_kept`와 각 칸의 `run`은 모르면
 `null`로 적으세요.
 
@@ -417,7 +417,7 @@ Before the run, compare_versions (information only):
   Smallest number of pairs that the rule of eosa needs for a margin in percentage points, if no pair changes: 86 for 5, 42 for 10, 20 for 20, 13 for 30.
   For a margin of 0, no number of unchanged pairs is enough.
   If pairs change from pass to fail, you need more pairs, for example 126 for 5 with one such pair.
-  The margin is the loss that you accept. Do not take it from this limit. Register it before the run as compare_versions.harm_margin in the policy for statistics-ledger.
+  The margin is the loss that you accept. Do not take it from this limit. Register it before the run as compare_versions.harm_margin in the policy for statistics-ledger. Use harm_margin only if outcome value 1 means correct (one_means "pass"); if 1 means a bad event (one_means "bad_event"), use violation_rate.max_violations instead.
 ```
 
 바뀐 짝도 없고 빠진 결과도 없으면, 짝 여섯 개로는 "52퍼센트포인트 넘게 나빠지지는 않았다"까지만
