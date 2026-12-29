@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 from typing import Any, Final, cast
 
-from eosa.cli.evidence import EvidenceError, ReportOutput, display, run_cli, with_message
+from eosa.cli.evidence import EvidenceError, ReportOutput, display, run_cli
 from eosa.cli.installed_code import installed_version
 from eosa.cli.statistics_comparison_text import sealed_comparison_statements
 from eosa.cli.statistics_input import common_input_error
@@ -88,21 +88,14 @@ def _check(args: argparse.Namespace) -> ExchangeCheck:
         )
     except ExchangeRefusal as refusal:
         error = common_input_error(refusal.reason, refusal.location, code=_CODES[refusal.reason])
-        if not args.json and (message := _VERSION_GUIDANCE.get(refusal.reason)) is not None:
-            error = with_message(error, message)
+        error.human_guidance = _VERSION_GUIDANCE.get(refusal.reason)
         raise error from None
     except ComparisonRefusal as refusal:
         error = common_input_error(refusal.code, "/paired")
-        if not args.json:
-            # The full refusal can contain a case or claim name from the record.
-            message = refusal.public_message
-            if refusal.code == "RECORD_FORM_INVALID":
-                message = (
-                    "Check that the comparison fields follow the exchange format. "
-                    'Use quoted decimal text for decimal fields, for example "0.1".'
-                )
-            if message is not None:
-                error = with_message(error, message)
+        # The full refusal can contain a case or claim name from the record.
+        error.human_guidance = refusal.public_message
+        if refusal.code == "RECORD_FORM_INVALID" and not error.human_guidance:
+            error.human_guidance = "Check the comparison fields against the exchange format."
         raise error from None
 
 

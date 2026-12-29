@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import json
 import os
+import re
 import subprocess
 import sys
 from collections.abc import Callable
@@ -15,6 +16,7 @@ from typing import Any, cast
 import _question_exchanges as exchanges
 import pytest
 from _question_exchanges import EXECUTION, MANIFEST, RESULT, ROWS, SCHEMA, TRAJECTORY
+from jsonschema import Draft202012Validator
 
 from eosa.cli.main import main
 from eosa.instrument.ingest import goppi_result_exchange as reader
@@ -47,17 +49,40 @@ def _write(documents: Documents, root: Path) -> Path:
     return exchanges.write(exchanges.seal(documents, SCHEMA_BYTES), root)
 
 
+def _error(line: str) -> Documents:
+    payload = json.loads(line)
+    schema = exchanges.ROOT / "contracts" / f"{payload['schema']}.schema.json"
+    validator: Any = Draft202012Validator(json.loads(schema.read_bytes()))
+    validator.validate(payload)
+    return payload
+
+
+def _refusal(capsys: pytest.CaptureFixture[str], args: list[str], encoded: str) -> str:
+    """Both modes carry the same error. Only a person gets a separate hint."""
+    error = _error(encoded)
+    assert error["schema"] == "evidence_error.v2"
+    assert main(args) == error["exit_code"] == REFUSED_EXIT
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    *hints, line = captured.err.splitlines()
+    prefix = "Evidence command could not complete: "
+    assert line.startswith(prefix)
+    assert _error(line.removeprefix(prefix)) == error
+    assert captured.err.endswith(prefix + encoded)
+    return "\n".join(hints)
+
+
 def _run(capsys: pytest.CaptureFixture[str], root: Path, *more: str) -> tuple[int, Any]:
-    code = main(["check-result", "--exchange", str(root), *more, "--json"])
+    args = ["check-result", "--exchange", str(root), *more]
+    code = main([*args, "--json"])
     captured = capsys.readouterr()
     if code == 0:
         assert captured.err == ""
         assert captured.out.count("\n") == 1
         return code, json.loads(captured.out)
     assert captured.out == ""
-    error = json.loads(captured.err.splitlines()[-1])
-    assert error["schema"] == "evidence_error.v2"
-    return code, error["reason"]
+    _refusal(capsys, args, captured.err)
+    return code, json.loads(captured.err)["reason"]
 
 
 def _human(capsys: pytest.CaptureFixture[str], root: Path, *more: str) -> list[str]:
@@ -299,6 +324,18 @@ def _not_run_with_rows(documents: Documents) -> None:
     documents[EXECUTION]["comparison"]["stages"]["held_out"] = {}
 
 
+def _missing_stage(documents: Documents) -> None:
+    stages = documents[EXECUTION]["stages"]
+    stages[2] = stages[0]
+
+
+def _one_case(documents: Documents) -> None:
+    case = _row(documents, "held_out", "baseline")["case_id"]
+    documents[ROWS] = [
+        row for row in documents[ROWS] if row["stage"] != "held_out" or row["case_id"] == case
+    ]
+
+
 REFUSED: list[tuple[str, str, Change]] = [
     ("RECORD_FORM_INVALID", SAME, _locked("mixed_order_kept", "yes")),
     ("RECORD_FORM_INVALID", SAME, _locked("margin", 0.2)),
@@ -325,6 +362,8 @@ REFUSED: list[tuple[str, str, Change]] = [
     ("SLOT_RECORDED_TWICE", SAME, _twice),
     ("ONE_RUN_FOR_TWO_ARMS", SAME, _one_run),
     ("OUTCOMES_WITHOUT_EVALUATION", SAME, _not_run_with_rows),
+    ("STAGES_REQUIRED", SAME, _missing_stage),
+    ("DECLINE_NOT_REACHABLE", SAME, _one_case),
 ]
 
 
@@ -337,28 +376,118 @@ def test_a_refusal_of_the_contract_ends_the_check(
     assert _changed(capsys, tmp_path, change, name) == (2, code)
 
 
-@pytest.mark.parametrize(
-    ("change", "piece"),
-    [
-        (_locked("margin", 0.2), 'for example "0.1"'),
-        (_locked("margin", "0.20"), 'Write "0.2"'),
-        (_locked("one_means", "bad_event"), "violation_rate.max_violations"),
-        (_locked("screen_requires", ["target_improvement"]), "remove `target_improvement`"),
-        (_locked("screen_requires", ["private-claim"]), "remove the unrecognized claim"),
-    ],
-)
-def test_the_human_refusal_gives_safe_correction_guidance(
-    capsys: pytest.CaptureFixture[str], tmp_path: Path, change: Change, piece: str
-) -> None:
-    documents = _documents()
-    change(documents)
-    root = _write(documents, tmp_path / "refused")
-    assert main(["check-result", "--exchange", str(root)]) == REFUSED_EXIT
+def _hint(capsys: pytest.CaptureFixture[str], root: Path, reason: str) -> str:
+    args = ["check-result", "--exchange", str(root)]
+    assert main([*args, "--json"]) == REFUSED_EXIT
     captured = capsys.readouterr()
     assert not captured.out
-    refusal = json.loads(captured.err.partition(": ")[2])
-    assert piece in refusal["message"]
-    assert "private-claim" not in captured.err
+    assert json.loads(captured.err)["reason"] == reason
+    return _refusal(capsys, args, captured.err)
+
+
+def test_missing_argument(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["check-result", "--json"]) == REFUSED_EXIT
+    captured = capsys.readouterr()
+    assert not captured.out
+    assert json.loads(captured.err)["reason"] == "INVALID_ARGUMENTS_SEE_HELP"
+    assert not _refusal(capsys, ["check-result"], captured.err)
+
+
+@pytest.mark.parametrize("name", [SAME, BETTER])
+@pytest.mark.parametrize("field", [
+    "error_per_direction", "improvement_threshold", "margin", "maximum_case_drop_rate",
+    "harm_margin",
+])
+@pytest.mark.parametrize("value", ["5%", 0.05, ".05", "0.050", "1e-2", "-0.1", "99%", "abc"])
+def test_decimal_guidance_can_be_applied(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, name: str, field: str, value: object
+) -> None:
+    documents = _documents(name)
+    locked = documents[EXECUTION]["comparison"]
+    rate = "maximum_case_drop_rate"
+    if field == rate:
+        locked["screen_requires"].append("data_completeness")
+    locked[field] = value
+    wrong_form = not isinstance(value, str) or field == "harm_margin"
+    reason = "RECORD_FORM_INVALID" if wrong_form else "DECIMAL_TEXT"
+    hint = _hint(capsys, _write(documents, tmp_path / "refused"), reason)
+    if field == "harm_margin" or (field == "margin" and name == BETTER) or (
+        field == rate and name == SAME
+    ):
+        assert 'Write "' not in hint
+        assert "remove" in hint and field in hint
+        del locked[field]
+        if field == rate:
+            assert "data_completeness" in hint
+            locked["screen_requires"].remove("data_completeness")
+    else:
+        match = re.search(r'Write "([^"]+)"\.', hint)
+        if value in ("5%", ".05", "0.050", 0.05):
+            assert match and match[1] == "0.05"
+        if value in ("abc", "-0.1"):
+            assert not match
+        if value == "1e-2" and (name == BETTER or field != "error_per_direction"):
+            assert match and match[1] == "0.01"
+        if value == "99%" and name == BETTER and field in ("improvement_threshold", rate):
+            assert match and match[1] == "0.99"
+        if match:
+            locked[field] = match[1]
+        else:
+            assert "locked" in hint
+            example = re.search(r'for example "([^"]+)"', hint)
+            assert example
+            locked[field] = example[1]
+    code, answer = _run(capsys, _write(documents, tmp_path / "corrected"))
+    assert code == 0, answer
+
+
+@pytest.mark.parametrize("name", [SAME, BETTER])
+@pytest.mark.parametrize("value", ["5%", 0.05])
+def test_remove_an_unused_drop_rate(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, name: str, value: object
+) -> None:
+    documents = _documents(name)
+    _locked("maximum_case_drop_rate", value)(documents)
+    hint = _hint(capsys, _write(documents, tmp_path / "refused"), "RECORD_FORM_INVALID")
+    assert "remove `maximum_case_drop_rate`" in hint
+    _without("maximum_case_drop_rate")(documents)
+    assert _run(capsys, _write(documents, tmp_path / "corrected"))[0] == 0
+
+
+@pytest.mark.parametrize("name", [SAME, BETTER])
+@pytest.mark.parametrize("claim", [
+    "target_improvement", "data_completeness", "confirmation_readiness", "non_regression",
+    "evaluation_reliability", "catastrophe_absence", "selection_validity", "private-claim",
+])
+def test_remove_a_refused_claim(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, name: str, claim: str
+) -> None:
+    documents = _documents(name)
+    locked = documents[EXECUTION]["comparison"]
+    if claim == "data_completeness":
+        locked["maximum_case_drop_rate"] = "0.05"
+    if claim not in locked["screen_requires"]:
+        locked["screen_requires"].append(claim)
+    if name == SAME or claim not in ("target_improvement", "data_completeness"):
+        hint = _hint(capsys, _write(documents, tmp_path / "refused"), "SCREEN_CLAIM_NOT_ALLOWED")
+        label = "the unrecognized claim" if claim == "private-claim" else f"`{claim}`"
+        assert f"remove {label}" in hint and "private-claim" not in hint
+        locked["screen_requires"].remove(claim)
+        if claim == "data_completeness":
+            assert "maximum_case_drop_rate" in hint
+            del locked["maximum_case_drop_rate"]
+    assert _run(capsys, _write(documents, tmp_path / "allowed"))[0] == 0
+
+
+@pytest.mark.parametrize("name", [SAME, BETTER])
+def test_comparison_requires_a_pass_exchange(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, name: str
+) -> None:
+    documents = _documents(name)
+    _locked("one_means", "bad_event")(documents)
+    hint = _hint(capsys, _write(documents, tmp_path / "bad"), "COMPARISON_NEEDS_PASS_OUTCOMES")
+    assert "violation_rate.max_violations" in hint and "pass" in hint
+    assert _run(capsys, _write(_documents(name), tmp_path / "pass"))[0] == 0
 
 
 def test_the_same_case_in_the_first_two_stages_is_correct() -> None:
@@ -558,13 +687,11 @@ def test_an_external_exchange_has_no_result(
     (tmp_path / "paired").mkdir()
     path = tmp_path / "paired/manifest.json"
     path.write_bytes(b'{"schema":"goppi.external_paired_exchange.manifest.v1"}\n')
-    assert _run(capsys, tmp_path) == (2, "RECORD_HAS_NO_RESULT")
+    assert "sealed comparison result" in _hint(capsys, tmp_path, "RECORD_HAS_NO_RESULT")
     path.write_bytes(b'{"schema":"goppi.other.manifest.v1"}\n')
-    assert _run(capsys, tmp_path) == (2, "VERSION_NOT_READ")
-    assert main(["check-result", "--exchange", str(tmp_path)]) == REFUSED_EXIT
-    captured = capsys.readouterr()
-    assert not captured.out
-    assert "Use a reader that supports this exchange version" in captured.err
+    assert "Use a reader that supports this exchange version" in _hint(
+        capsys, tmp_path, "VERSION_NOT_READ"
+    )
 
 
 def test_a_record_that_cannot_be_read(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:

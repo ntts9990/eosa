@@ -22,7 +22,7 @@ from typing import Any, Final, Literal, cast, overload
 
 from eosa_core.canonical import CanonicalizationError, digest_bytes
 
-from eosa.instrument.evidence.comparison_lock import require_form
+from eosa.instrument.evidence.comparison_lock import refuse_comparison_form
 from eosa.instrument.evidence.goppi_exchange_consistency import ExchangeDocuments
 from eosa.instrument.evidence.goppi_identity import goppi_canonical_bytes, length_prefixed_digest
 from eosa.instrument.evidence.goppi_result_check import (
@@ -333,10 +333,8 @@ def _documents(members: dict[str, bytes]) -> ExchangeDocuments:
     trajectory_manifest = _inner_manifest(members, TRAJECTORY_MANIFEST, companion["manifest"])
     execution = _document(members[EXECUTION])
     # The contract of the question has its own code for a wrong form of the locked values.
-    require_form(
-        _comparison_form(members[SCHEMA])(execution.get("comparison")),
-        "the block `comparison` has another form",
-    )
+    if not _comparison_form(members[SCHEMA])(execution.get("comparison")):
+        refuse_comparison_form(execution.get("comparison"))
     _form(execution, paired["execution"])
     # The bytes of the rows are not needed after this.
     rows = _rows(members.pop(ROWS), paired["row"])

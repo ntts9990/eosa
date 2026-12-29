@@ -1687,37 +1687,66 @@ def test_a_plan_has_one_stage_or_the_two_stages() -> None:
             )
 
 
-@pytest.mark.parametrize("name", ["margin", "improvement_threshold", "error_per_direction"])
+@pytest.mark.parametrize("name", ["margin", "improvement_threshold", "error_per_direction",
+                                  "harm_margin"])
 @pytest.mark.parametrize(
     ("text", "form"),
     [
         ("0.050", "0.05"),
         (".05", "0.05"),
         ("5e-2", "0.05"),
+        ("5%", "0.05"),
         (0.05, "0.05"),
         ("0.0", "0"),
         ("0.00000000", "0"),
         ("-0", "0"),
         (0, "0"),
         (0.000001, "0.000001"),
-        ("1.0", "1"),
-        # There is no such form for these values, so the message has an example.
-        ("-0.05", "0.1"),
-        ("0.0000001", "0.1"),
-        ("0.1234567", "0.1"),
-        ("1e999999999", "0.1"),
-        ("", "0.1"),
-        ("NaN", "0.1"),
-        ("Infinity", "0.1"),
+        ("1e-2", "0.01"),
+        ("1.0", None),
+        ("99%", None),
+        ("-0.1", None),
+        ("-0.05", None),
+        ("0.0000001", None),
+        ("0.1234567", None),
+        ("0.0500000000000000000000000000001", None),
+        ("1e999999999", None),
+        ("", None),
+        ("abc", None),
+        ("NaN", None),
+        ("Infinity", None),
     ],
 )
 def test_each_decimal_value_has_one_form_and_the_message_shows_it(
-    name: str, text: object, form: str
+    name: str, text: object, form: str | None
 ) -> None:
-    with pytest.raises(ComparisonRefusal, match=re.escape(f'Write "{form}".')) as refusal:
-        check_lock(lock(**cast(Any, {name: text})))
-    # The message is the same if the author forgets the quotation marks.
+    question = "harm" if name == "harm_margin" else "non_regression"
+    with pytest.raises(ComparisonRefusal) as refusal:
+        check_lock(lock(question, **cast(Any, {name: text})))
     assert refusal.value.code == ("DECIMAL_TEXT" if type(text) is str else "RECORD_FORM_INVALID")
+    hint = refusal.value.public_message
+    assert hint is not None
+    if form is None or (name == "error_per_direction" and form != "0.05"):
+        assert 'Write "' not in hint and "locked" in hint
+        match = re.search(r'for example "([^"]+)"', hint)
+        assert match
+        form = match[1]
+    else:
+        assert f'Write "{form}".' in hint
+    check_lock(lock(question, **cast(Any, {name: form})))
+
+
+@pytest.mark.parametrize("question", ["improvement", "non_regression"])
+@pytest.mark.parametrize("stage", STAGES)
+def test_remove_an_unknown_required_claim(question: str, stage: Stage) -> None:
+    plan_values = lock(question, held_in=[1] * 30)
+    with pytest.raises(ComparisonRefusal) as refusal:
+        check_lock(plan_values, **{stage: ("private-claim",)})
+    assert refusal.value.code == "REQUIRED_CLAIM_NOT_ALLOWED"
+    message = refusal.value.public_message
+    assert message and f"remove the unrecognized claim from the claims of `{stage}`" in message
+    assert "private-claim" not in message
+    assert check_lock(plan_values, **{stage: ()}) == ()
 
 
 def test_a_decline_that_the_groups_cannot_reach() -> None:
