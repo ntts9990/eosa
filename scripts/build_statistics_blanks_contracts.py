@@ -104,7 +104,7 @@ def _rename_rates(properties: dict[str, Any]) -> None:
 
 
 def build_split_result(*, grouped: bool = False) -> dict[str, Any]:
-    result = contract("rare_violation_upper.v2" if grouped else "rare_violation_upper.v1")
+    result = contract("rare_violation_upper.v6" if grouped else "rare_violation_upper.v1")
     result["description"] = (
         "A violation result that counts observed failures and blanks separately for the two "
         "arms. A timeout, a cost overrun, a build failure or no acceptable answer is an observed "
@@ -114,13 +114,11 @@ def build_split_result(*, grouped: bool = False) -> dict[str, Any]:
     properties = result["properties"]
     result["$defs"] = {"arm_counts": arm_counts()}
     properties["counts"] = _closed(_split_counts({"$ref": "#/$defs/arm_counts"}))
-    limits = properties["limitations"]["const"]
-    if grouped:
-        _rename_rates(properties)
-    else:
+    if not grouped:
+        limits = properties["limitations"]["const"]
         _rename_all(result)
         limits.remove("missing_as_violation_is_a_sensitivity_case")
-    limits.insert(-1, SOURCE_REASONS_LIMIT)
+        limits.insert(-1, SOURCE_REASONS_LIMIT)
     return result
 
 

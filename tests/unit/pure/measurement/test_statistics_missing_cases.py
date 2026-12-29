@@ -40,7 +40,7 @@ GROUPS = {
 POLICY = {"dependence": "clustered", "file_sha256": SHA, "resampling_file_sha256": None}
 
 
-def _known_labels(missing: Pattern) -> dict[str, Any]:
+def _known_labels(missing: Pattern, *, stated: bool = False) -> dict[str, Any]:
     """Give both arms per stratum and cluster, as `statistics-judge` records them."""
     strata: list[dict[str, Any]] = []
     for name in ("known_good", "known_bad"):
@@ -62,29 +62,65 @@ def _known_labels(missing: Pattern) -> dict[str, Any]:
             "stratum": name, "planned_cases": PLANNED[name], "cluster_counts": clusters,
             "arms": arms,
         })
-    schema = "judge_validity_known_label.v1"
+    if stated:
+        return SHARED | {
+            "schema": "judge_validity_known_label.v2",
+            "paired_input": _PAIRED_INPUT,
+            "policy": POLICY, "case_groups": GROUPS, "strata": strata,
+        }
     return SHARED | {
-        "schema": schema, "policy": POLICY, "case_groups": GROUPS, "strata": strata,
+        "schema": "judge_validity_known_label.v1",
+        "policy": POLICY, "case_groups": GROUPS, "strata": strata,
+    }
+
+
+_PAIRED_INPUT: dict[str, Any] = {
+    "schema": "goppi_eosa.paired_binary_common_input.v2",
+    "one_means": "pass",
+    "mixed_order_kept": True,
+    "source": "eosa",
+}
+
+
+def _arm_split(missing_count: int) -> dict[str, Any]:
+    return {
+        "observed_failures": 0,
+        "endpoint_failures_counted": 0,
+        "endpoint_failures_by_reason": [],
+        "blanks": missing_count,
+        "blanks_by_reason": (
+            [{"source_status": "missing", "reason": "infra", "count": missing_count}]
+            if missing_count
+            else []
+        ),
     }
 
 
 def _rate(missing: Pattern, stratum: str | None, arm: str) -> dict[str, Any]:
-    slots = [
-        missing[i][ARMS.index(arm)]
-        for i, (name, _) in enumerate(CASES)
-        if stratum in (None, name)
-    ]
-    counts = {"planned_opportunities": len(slots), "unavailable_opportunities": sum(slots)}
+    rows = [missing[i] for i, (name, _) in enumerate(CASES) if stratum in (None, name)]
+    complete = sum(not (b or c) for b, c in rows)
+    arm_missing = sum(row[ARMS.index(arm)] for row in rows)
+    counts = {
+        "planned_opportunities": len(rows),
+        "complete_cases": complete,
+        "baseline": _arm_split(sum(b for b, _ in rows)),
+        "candidate": _arm_split(sum(c for _, c in rows)),
+    }
     return SHARED | {
-        "schema": "rare_violation_upper.v2",
-        "policy": POLICY | {"stratum": stratum, "arm": arm},
+        "schema": "rare_violation_upper.v6",
+        "paired_input": _PAIRED_INPUT,
+        "policy": POLICY | {"stratum": stratum, "arm": arm, "violation_value": 0},
         "case_groups": GROUPS,
         "counts": counts,
+        "state": "not_measured" if arm_missing else "measured",
+        "case_rate": {"estimate": None if arm_missing else 0.0,
+                      "upper_without_blanks": None},
+        "cluster_prevalence": {"upper_without_blanks": None},
     }
 
 
 def _results(missing: Pattern, labels: bool, rate: Rate | None) -> list[dict[str, Any]]:
-    judged = [_known_labels(missing)] if labels else []
+    judged = [_known_labels(missing, stated=rate is not None)] if labels else []
     return judged + ([] if rate is None else [_rate(missing, *rate)])
 
 
@@ -190,7 +226,7 @@ def test_rare_result_accepts_exactly_the_declarations_that_can_occur(arm: str) -
         ),
         pytest.param(
             (BASELINE, BASELINE, NONE, NONE, NONE), (None, "baseline"),
-            [(3, 2), (2, 3), (1, 4)], [(4, 2), (3, 3), (2, 4)], id="rate-of-the-baseline",
+            [(3, 2)], [(4, 2), (3, 3), (2, 4), (2, 3), (1, 4)], id="rate-of-the-baseline",
         ),
         pytest.param(
             (BASELINE, CANDIDATE, NONE, NONE, NONE), None, [(3, 2), (4, 2), (5, 0)], [(4, 1)],

@@ -43,10 +43,12 @@ RULES = ("count_as_failures", "person_decides")
 SENTENCE = "With the blanks counted, the limit is exceeded."
 ERROR_EXIT = 2
 SHA = "sha256:" + "1" * 64
-# These versions were in no release.
+# These versions were in no release or retired under COMPARISON_QUESTION_V1.md.
 REMOVED = (
-    "rare_violation_upper.v3", "rare_violation_upper.v4", "statistics_ledger.v8",
-    "statistics_synthesis.v6", "statistics_synthesis_policy.v3",
+    "rare_violation_upper.v2", "rare_violation_upper.v3", "rare_violation_upper.v4",
+    "paired_binary_cluster_result.v1", "paired_binary_cluster_result.v2",
+    "paired_binary_cluster_report.v1", "paired_binary_cluster_report.v2",
+    "statistics_ledger.v8", "statistics_synthesis.v6", "statistics_synthesis_policy.v3",
 )
 type Cell = int | str
 type Document = dict[str, Any]
@@ -663,7 +665,15 @@ def test_the_removed_ledger_is_refused(run: Run) -> None:
     assert "statistics_ledger.v8" in error["message"]
 
 
-@pytest.mark.parametrize("schema", ("rare_violation_upper.v3", "rare_violation_upper.v4"))
+@pytest.mark.parametrize("schema", (
+    "rare_violation_upper.v2",
+    "rare_violation_upper.v3",
+    "rare_violation_upper.v4",
+    "paired_binary_cluster_result.v1",
+    "paired_binary_cluster_result.v2",
+    "paired_binary_cluster_report.v1",
+    "paired_binary_cluster_report.v2",
+))
 def test_removed_rare_result_versions_return_version_not_read(run: Run, schema: str) -> None:
     rare_path = run.rare(run.source([0, "infra", 1]))
     removed = run.bench.write(f"{schema}.json", run.bench.load(rare_path) | {"schema": schema})
@@ -675,6 +685,31 @@ def test_removed_rare_result_versions_return_version_not_read(run: Run, schema: 
         "evidence_error.v4", "VERSION_NOT_READ", "/result/0"
     )
     assert f"`{schema}` is not read any more." in error["message"]
+
+
+def test_grouped_v1_input_is_refused_by_paired_and_rare(run: Run) -> None:
+    v1_input = run.bench.pairs([(1, 1), (1, 0), (1, 1), (1, 1)])
+    groups = run.bench.groups(v1_input, [range(2), range(2, 4)])
+    paired_err = run.refusal(
+        "statistics-paired", "--input", v1_input, "--groups", groups,
+        "--make-policy", "--seed-hex", "07" * 32,
+    )
+    assert (paired_err["schema"], paired_err["reason"], paired_err["location"]) == (
+        "evidence_error.v4", "VERSION_NOT_READ", "/input"
+    )
+    assert "with groups is not read any more." in paired_err["message"]
+    rare_pol = run.bench.write("rare-v2.json", {
+        "schema": "rare_violation_policy.v2", "arm": "candidate", "violation_value": 0,
+        "confidence": 0.95, "dependence": "clustered", "independent_clusters": True,
+        "stratum": None,
+    })
+    rare_err = run.refusal(
+        "statistics-rare", "--input", v1_input, "--groups", groups, "--policy", rare_pol
+    )
+    assert (rare_err["schema"], rare_err["reason"], rare_err["location"]) == (
+        "evidence_error.v4", "VERSION_NOT_READ", "/input"
+    )
+    assert "with groups is not read any more." in rare_err["message"]
 
 
 def test_removed_synthesis_v6_in_render_report_returns_version_not_read(run: Run) -> None:

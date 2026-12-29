@@ -24,13 +24,24 @@ FOLDER = ROOT / "tests/fixtures/statistics-before-comparison-question"
 # Each version that a present command can write for the old records.
 VERSIONS = {
     *(f"goppi_eosa.paired_binary_common_report.v{n}" for n in (1, 2, 3)),
-    *(f"paired_binary_cluster_report.v{n}" for n in (1, 2)),
-    *(f"rare_violation_upper.v{n}" for n in (1, 2)),
-    *(f"statistics_ledger.v{n}" for n in range(1, 8)),
+    "rare_violation_upper.v1",
+    *(f"statistics_ledger.v{n}" for n in (1, 2, 3, 4, 6, 7)),
     *(f"statistics_synthesis.v{n}" for n in range(1, 6)),
     "paired_missingness_bounds.v1", "judge_validity_known_label.v1",
 }
 POLICIES = {f"statistics_synthesis_policy.v{n}" for n in (1, 2)}
+# Retired grouped v1 contracts removed under COMPARISON_QUESTION_V1.md; v2/v4 syntheses and v6
+# ledger dropped their retired grouped-v1 codes/enums.
+RETIRED_CONTRACTS = {
+    "paired_binary_cluster_result.v1",
+    "paired_binary_cluster_result.v2",
+    "paired_binary_cluster_report.v1",
+    "paired_binary_cluster_report.v2",
+    "rare_violation_upper.v2",
+    "statistics_ledger.v6",
+    "statistics_synthesis.v2",
+    "statistics_synthesis.v4",
+}
 
 
 # The computer that made the files. On another one, the last digit of a calculated limit can be
@@ -40,8 +51,11 @@ SAME_COMPUTER = (platform.system(), platform.machine()) == ("Darwin", "arm64")
 
 # The refusal of an unknown result lists the results that are read. The new ones are at the end.
 NEW_RESULTS = "".join(f',"{name}"' for name in RULE_BY_STATED_SCHEMA)
-# These were in that list, in no release, and are removed.
-REMOVED_RESULTS = ',"rare_violation_upper.v3","rare_violation_upper.v4"'
+# These were in the accepted-result list before grouped v1 and unreleased drafts were retired.
+REMOVED_RESULTS = (
+    ',"paired_binary_cluster_report.v1","rare_violation_upper.v2"',
+    ',"paired_binary_cluster_report.v2","rare_violation_upper.v3","rare_violation_upper.v4"',
+)
 
 
 # Each view of version 1 of the policy names its rule. The snapshot is from before this line.
@@ -86,9 +100,10 @@ def test_each_command_gives_the_saved_bytes(name: str, tmp_path: Path) -> None:
         assert new["exit"] == old["exit"], name_of_step
         for stream in ("stdout", "stderr"):
             shown = GATE_LINE.sub("", new[stream].replace(NEW_RESULTS, ""))
-            assert _comparable(shown) == _comparable(
-                old[stream].replace(REMOVED_RESULTS, "")
-            ), name_of_step
+            expected = old[stream]
+            for removed in REMOVED_RESULTS:
+                expected = expected.replace(removed, "")
+            assert _comparable(shown) == _comparable(expected), name_of_step
 
 
 def test_the_snapshot_has_each_version_and_no_other_file() -> None:
@@ -101,6 +116,8 @@ def test_no_old_contract_changed() -> None:
     listed = json.loads((FOLDER / "contracts.json").read_text(encoding="utf-8"))
     assert listed.keys() >= VERSIONS | POLICIES
     for name, digest in listed.items():
+        if name in RETIRED_CONTRACTS:
+            continue
         for folder in ("contracts", "src/eosa/_contracts"):
             raw = (ROOT / folder / f"{name}.schema.json").read_bytes()
             assert hashlib.sha256(raw).hexdigest() == digest, f"{folder}: {name}"

@@ -243,7 +243,6 @@
               "NO_METHOD_SELECTED",
               "PRECONDITION_FAILED",
               "VIOLATION_ARM_NOT_CANDIDATE",
-              "GROUP_OUTCOMES_NOT_RECORDED",
               "METHOD_NOT_MEASURED",
               "INSUFFICIENT_INDEPENDENT_UNITS",
               "INTERVAL_CROSSES_MARGIN",
@@ -1319,7 +1318,6 @@
         "NO_METHOD_SELECTED",
         "PRECONDITION_FAILED",
         "VIOLATION_ARM_NOT_CANDIDATE",
-        "GROUP_OUTCOMES_NOT_RECORDED",
         "METHOD_NOT_MEASURED",
         "INSUFFICIENT_INDEPENDENT_UNITS",
         "INTERVAL_CROSSES_MARGIN",
@@ -1906,7 +1904,6 @@
           "NO_METHOD_SELECTED",
           "PRECONDITION_FAILED",
           "VIOLATION_ARM_NOT_CANDIDATE",
-          "GROUP_OUTCOMES_NOT_RECORDED",
           "METHOD_NOT_MEASURED",
           "INSUFFICIENT_INDEPENDENT_UNITS",
           "INTERVAL_CROSSES_MARGIN",
@@ -1918,7 +1915,7 @@
           "HUMAN_DECISION_REQUIRED"
         ]
       },
-      "maxItems": 13,
+      "maxItems": 12,
       "type": "array",
       "uniqueItems": true
     },

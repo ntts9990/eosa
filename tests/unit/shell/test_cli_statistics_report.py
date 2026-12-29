@@ -499,7 +499,7 @@ def _stratum_rate(
     bench = Bench(tmp, capsys)
     first_pair: Pair = (1, None) if missing else (1, 1)
     pairs = [first_pair, *[(1, 1)] * 19, *[(1, 0)] * 10, *[(1, 1)] * 10]
-    source = bench.pairs(pairs)
+    source = bench.pairs_v2(pairs)
     clusters = [range(start, start + size) for start in range(0, 40, size)]
     first = "known_good" if stratum in (None, "known_bad") else stratum
     strata = {first: range(20), "known_bad": range(20, 40)}
@@ -525,16 +525,16 @@ def test_a_rate_for_one_stratum_does_not_look_like_the_rate_of_all_cases(
 ) -> None:
     summary = _stratum_rate(tmp_path, capsys, "known_good")
     result = _section(_reports(run, tmp_path), 4)
-    assert "Observed violations: 0/20 observed opportunities." in result
+    assert "Candidate: observed failures 0" in result
     for shown, upper in ((summary, "25.8866%"), (result, "25.886555%")):
         assert f"Counted stratum: known_good. {PARTIAL}" in shown
         assert (
             f"Upper limit of the any-violation cluster prevalence: {upper} "
-            f"(needs independent clusters). With missing as violations: {upper}."
+            f"(needs independent clusters and no blank). With blanks as violations: {upper}."
         ) in shown
     summary = _stratum_rate(tmp_path, capsys, None)
     result = _section(_reports(run, tmp_path), 4)
-    assert "Observed violations: 10/40 observed opportunities." in result
+    assert "Candidate: observed failures 10" in result
     for shown in (summary, result):
         assert "needs independent clusters" in shown
         assert "Counted stratum" not in shown and PARTIAL not in shown
@@ -550,8 +550,8 @@ def test_an_upper_limit_that_a_grouped_rate_cannot_give_is_not_hidden(
         (summary, "unavailable", "39.4163%"), (result, "not measured", "39.416330%")
     ):
         assert (
-            f"cluster prevalence: {absent} (needs independent clusters). "
-            f"With missing as violations: {upper if asserted else absent}."
+            f"cluster prevalence: {absent} (needs independent clusters and no blank). "
+            f"With blanks as violations: {upper if asserted else absent}."
         ) in shown
 
 
@@ -562,8 +562,9 @@ def test_a_rate_of_independent_cases_names_that_independence(
     result = _section(_reports(run, tmp_path), 4)
     for shown, upper in ((summary, "13.9108%"), (result, "13.910834%")):
         assert (
-            f"Upper limit of the case violation rate: {upper} (needs independent cases). "
-            f"With missing as violations: {upper}."
+            f"Upper limit of the case violation rate: {upper} "
+            f"(needs independent cases and no blank). "
+            f"With blanks as violations: {upper}."
         ) in shown
         assert "independent clusters" not in shown
 

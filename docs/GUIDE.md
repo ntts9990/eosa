@@ -380,8 +380,9 @@ needs 126 cases for a margin of 0.05 and 62 cases for 0.1. With a margin of 0,
 unchanged cases alone never give `no_harm_found`, however many you have.
 
 **One missing outcome is enough to prevent a finding.** The finding is then
-`undetermined`, also if the other cases became worse. Groups of dependent cases also
-get no finding for this comparison.
+`undetermined`, also if the other cases became worse. Version 1 of the paired
+input with groups is not read any more (`VERSION_NOT_READ`); use version 2 of
+the paired input and `statistics_synthesis_policy.v4` for groups.
 
 Start with `statistics-select`. It reads the shape of your data and names the commands
 to run. It reads no results. Run this example from the root of a

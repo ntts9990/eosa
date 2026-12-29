@@ -18,7 +18,6 @@ from eosa.instrument.evidence.common_paired import evaluate_common_paired
 from eosa.instrument.ingest.schema import packaged_validator
 from scripts.build_common_statistics_report_contract import (
     build,
-    build_grouped_report,
     build_mc_ledger,
     build_mc_result,
     build_outcome_contracts,
@@ -109,11 +108,6 @@ def test_v1_contract_bytes_are_pinned() -> None:
     ):
         path = ROOT / "contracts" / f"{stem}.schema.json"
         assert hashlib.sha256(path.read_bytes()).hexdigest() == digest
-
-
-def test_grouped_report_embeds_the_authored_result_contract() -> None:
-    path = ROOT / "contracts/paired_binary_cluster_report.v1.schema.json"
-    assert json.loads(path.read_text()) == build_grouped_report()
 
 
 def test_external_paired_contracts_embed_the_owned_report_and_statistic() -> None:

@@ -632,21 +632,12 @@ def test_the_versions_that_are_not_read_are_the_table_of_the_contract() -> None:
     # This policy has no comparison, so its ledger has no condition.
     check_version("statistics_synthesis_policy.v2", action="calculate")
     assert not document_versions.READ & set(document_versions.NOT_READ)
-    assert not set(document_versions.NOT_READ_ENFORCED) & set(document_versions.DEFERRED_NOT_READ)
-    assert (
-        {**document_versions.NOT_READ_ENFORCED, **document_versions.DEFERRED_NOT_READ}
-        == document_versions.NOT_READ
-    )
-    for deferred in document_versions.DEFERRED_NOT_READ:
-        with pytest.raises(VersionRefusal) as deferred_err:
-            document_versions.known_version(deferred, ("statistics_synthesis_policy.v4",))
-        assert "is not read any more" not in str(deferred_err.value)
-        document_versions.check_removed_version(deferred)
-    for removed, advice in document_versions.REMOVED_UNRELEASED.items():
+    retired_all = {**document_versions.NOT_READ, **document_versions.REMOVED_UNRELEASED}
+    for retired, advice in retired_all.items():
         with pytest.raises(VersionRefusal, match=re.escape(advice)):
-            document_versions.check_removed_version(removed)
+            document_versions.check_removed_version(retired)
         with pytest.raises(VersionRefusal, match=re.escape(advice)):
-            document_versions.known_version(removed, ("statistics_synthesis_policy.v4",))
+            document_versions.known_version(retired, ("statistics_synthesis_policy.v4",))
 
 
 def test_the_policies_of_the_gate_need_its_statement_except_to_show_a_result() -> None:

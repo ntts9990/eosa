@@ -79,6 +79,23 @@ class Bench:
             ],
         })
 
+    def pairs_v2(self, pairs: Sequence[Pair]) -> str:
+        def arm(value: int | None) -> dict[str, object]:
+            if value is None:
+                return {"status": "missing", "reason": "infra", "run": None}
+            return {"status": "observed", "value": value, "run": None}
+
+        return self.write("input.json", {
+            "schema": "goppi_eosa.paired_binary_common_input.v2",
+            "stage": "held_out", "split": "confirm",
+            "primary_repeat_index": 0, "additional_repeat_slots_excluded": 0,
+            "one_means": "pass", "mixed_order_kept": True, "source": "eosa",
+            "cases": [
+                {"case_id": f"case-{i:03d}", "baseline": arm(before), "candidate": arm(after)}
+                for i, (before, after) in enumerate(pairs)
+            ],
+        })
+
     def declaration(
         self, pairs: Sequence[Pair], goal: str, *, dependence: str | None = None,
         clusters: int | None = None, strata: dict[str, int] | None = None,
@@ -147,6 +164,21 @@ class Bench:
         extra: Sequence[str] = (),
     ) -> tuple[dict[str, Any], str, str]:
         """Return the synthesis, its human summary, and its rendered report."""
+        if self.load(ledger)["schema"] == "statistics_ledger.v9":
+            policy = self.write("synthesis-policy.json", {
+                "schema": "statistics_synthesis_policy.v4",
+                "one_means": "pass",
+                "compare_versions": None if margin is None else {
+                    "harm_margin": f"{margin:g}", "missing_outcomes": "count_against_candidate",
+                },
+                "violation_rate": None if limit is None else {
+                    "max_violations": limit, "blanks": "person_decides",
+                },
+            })
+            report, text = report_from_ledger(ledger, self.capsys, "--policy", policy, *extra)
+            options = ["--ledger", ledger, "--policy", policy, *extra, "--view", "summary"]
+            assert main(["statistics-ledger", *options]) == 0
+            return report, self.capsys.readouterr().out, text
         policy = self.write("synthesis-policy.json", {
             "schema": "statistics_synthesis_policy.v1",
             "compare_versions": None if margin is None else {"harm_margin": margin},
@@ -387,25 +419,21 @@ def test_undeclared_dependence_gives_no_finding(bench: Bench) -> None:
 
 @pytest.mark.parametrize("sizes", ([10, 10], [16, 2, 2]))
 def test_tied_groups_give_no_finding_from_their_pair_count(bench: Bench, sizes: list[int]) -> None:
+    """Grouped v1 paired input is retired and refused with VERSION_NOT_READ."""
     pairs: Sequence[Pair] = [(1, 0)] * 20
     source = bench.pairs(pairs)
     starts = [sum(sizes[:index]) for index in range(len(sizes))]
     groups = bench.groups(
         source, [range(start, start + size) for start, size in zip(starts, sizes, strict=True)]
     )
-    grouped = ("statistics-paired", "--input", source, "--groups", groups)
-    policy = bench.run(
-        "cluster-policy.json", *grouped, "--make-policy", "--seed-hex", SEED,
-        "--replicates", "64", "--independent-clusters", "--fixed-sample",
-        "--pre-outcome-uniform-sampling",
+    assert main([
+        "statistics-paired", "--input", source, "--groups", groups,
+        "--make-policy", "--seed-hex", SEED, "--json",
+    ]) == ERROR_EXIT
+    err = json.loads(bench.capsys.readouterr().err)
+    assert (err["schema"], err["reason"], err["location"]) == (
+        "evidence_error.v4", "VERSION_NOT_READ", "/input"
     )
-    paired = bench.run("paired.json", *grouped, "--policy", policy)
-    bounds = bench.run("bounds.json", "statistics-bounds", "--input", source)
-    declaration = bench.declaration(
-        pairs, "compare_versions", dependence="clustered", clusters=len(sizes)
-    )
-    report, _, _ = bench.synthesis(bench.ledger(declaration, paired, bounds), margin=0.1)
-    assert _outcome(report) == (REVIEW, "undetermined", ["GROUP_OUTCOMES_NOT_RECORDED"])
 
 
 @pytest.mark.parametrize("cases, needed", ((6, 7), (7, 7), (60, 7)))
@@ -560,7 +588,7 @@ def test_two_cost_limits_share_the_error_of_one_decision(
 
 WRONG_ARM = "VIOLATION_ARM_NOT_CANDIDATE"
 EXCEEDED = ("reject", "limit_exceeded", ["VIOLATIONS_ABOVE_LIMIT"])
-RATE_ROUTES = ("cases", "stratified", "grouped", "checklist")
+RATE_ROUTES = ("cases", "stratified", "grouped")
 GROUP_SIZE = 4
 type Views = tuple[dict[str, Any], str, str]
 
@@ -583,18 +611,13 @@ def _violations(  # noqa: PLR0913
         clusters = [range(start, start + size) for start in range(0, len(pairs), size)]
         half = len(pairs) // 2
         strata = {"known_bad": range(half, len(pairs)), "known_good": range(half)}
-        if route == "checklist":
-            table, source, groups = bench.checklist(pairs, size)
-            extra = ("--checklist", table)
-        else:
-            source = bench.pairs(pairs)
-            groups = bench.groups(source, clusters, strata)
+        source = bench.pairs_v2(pairs)
+        groups = bench.groups(source, clusters, strata)
         options = ("--groups", groups)
         declaration = bench.declaration(
             pairs, "violation_rate", dependence="clustered" if clustered else "independent",
             clusters=len(clusters) if clustered else None,
-            strata=None if route == "checklist"
-            else {name: len(cases) for name, cases in strata.items()},
+            strata={name: len(cases) for name, cases in strata.items()},
         )
         policy |= {
             "schema": "rare_violation_policy.v2", "stratum": stratum,
@@ -691,7 +714,14 @@ def test_a_removed_outcome_never_leads_to_a_met_limit(
             assert _outcome(whole)[1:] == ("undetermined", ["PRECONDITION_FAILED"])
             # The candidate fails one or two observed cases, and the blank can be one more.
             failed = 1 if index == 0 else 2
-            blank = ["MISSINGNESS_CAN_FLIP"] if failed <= limit < failed + 1 else []
+            blank = (
+                [
+                    "MISSINGNESS_CAN_FLIP",
+                    *(["BLANKS_WOULD_EXCEED_LIMIT"] if route == "grouped" else []),
+                ]
+                if failed <= limit < failed + 1
+                else []
+            )
             assert (finding, codes) == ("undetermined", ["PRECONDITION_FAILED", *blank])
 
 
@@ -742,7 +772,7 @@ def test_a_missing_outcome_does_not_hide_the_assumption(bench: Bench, dependence
     """The ledger refuses an unknown dependence, so this reads the result of the command."""
     reasons: list[object] = []
     for last in (1, None):
-        source = bench.pairs([(1, 1)] * 7 + [(1, last)])
+        source = bench.pairs_v2([(1, 1)] * 7 + [(1, last)])
         groups = bench.groups(source, [range(4), range(4, 8)])
         rare = bench.run(
             "rare.json", "statistics-rare", "--input", source, "--groups", groups,

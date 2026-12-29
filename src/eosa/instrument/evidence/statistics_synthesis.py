@@ -70,9 +70,6 @@ from eosa.instrument.evidence.statistics_blanks import (
     unavailable_count,
     value_counts,
 )
-from eosa.instrument.evidence.statistics_cluster_paired import (
-    REASONS_REPORT_SCHEMA as CLUSTER_REASONS_REPORT_SCHEMA,
-)
 from eosa.instrument.evidence.statistics_cost import (
     ARMS,
     ENDPOINTS,
@@ -126,10 +123,15 @@ RELIABILITY_RULE: Final = "judge_reliability.case_repeat_gtheory.v1"
 GROUP_BOUND_RULES: Final = frozenset({CLUSTER_RULE, STRATUM_RATE_RULE, JUDGE_VALIDITY_RULE})
 PAIRED_INPUT_RULES: Final = GROUP_BOUND_RULES | {PAIRED_RULE, BOUNDS_RULE, RARE_RULE}
 RULE_BY_ID: Final = {rule.rule: rule for rule in (*RULES_V2, *COST_RULES)}
-RULE_BY_SCHEMA: Final = {rule.result_schema: rule for rule in RULE_BY_ID.values()} | {
+_RETIRED_RESULT_SCHEMAS: Final = frozenset({
+    "paired_binary_cluster_report.v1", "rare_violation_upper.v2",
+})
+RULE_BY_SCHEMA: Final = {
+    rule.result_schema: rule for rule in RULE_BY_ID.values()
+    if rule.result_schema not in _RETIRED_RESULT_SCHEMAS
+} | {
     MC_REPORT_SCHEMA: RULE_BY_ID[PAIRED_RULE],
     REASONS_REPORT_SCHEMA: RULE_BY_ID[PAIRED_RULE],
-    CLUSTER_REASONS_REPORT_SCHEMA: RULE_BY_ID[CLUSTER_RULE],
 }
 # The results of version 2 of the paired input. The decision table names the first version of a
 # result, and its digest binds the present ledgers, so it does not have these names.
@@ -142,7 +144,7 @@ RULE_BY_STATED_SCHEMA: Final = {
     JUDGE_RESULT: RULE_BY_ID[JUDGE_VALIDITY_RULE],
 }
 STATED_COMPARISONS: Final = frozenset({PAIRED_REPORT, GROUPED_REPORT})
-REASONS_SCHEMAS: Final = frozenset({REASONS_REPORT_SCHEMA, CLUSTER_REASONS_REPORT_SCHEMA})
+REASONS_SCHEMAS: Final = frozenset({REASONS_REPORT_SCHEMA})
 # The fixed order in which each paired method lists its reasons.
 PAIRED_REASONS: Final = (
     "insufficient_cases", "primary_unavailable", *(f"{name}_unasserted" for name in ASSUMPTIONS),
@@ -210,7 +212,6 @@ REVIEW_REASONS: Final = (
     "PRECONDITION_FAILED",
     "VIOLATION_ARM_NOT_CANDIDATE",
     "COST_ARM_NOT_CANDIDATE",
-    "GROUP_OUTCOMES_NOT_RECORDED",
     "METHOD_NOT_MEASURED",
     "INSUFFICIENT_INDEPENDENT_UNITS",
     "INTERVAL_LEVEL_BELOW_DECISION_LEVEL",
@@ -852,54 +853,77 @@ def _check_cost_coverage(cost: Mapping[str, object]) -> None:
 class _KnownMissing:
     """The missing outcomes that the judge and the rate results count together."""
 
-    judged_cases: int
-    # Limits of the incomplete cases, and the missing slots, in the judged strata.
+    measured_cases: int
+    # Limits of the incomplete cases, and the missing slots, in the measured cases.
     fewest: int
     most: int
     slots: int
-    # Cases, and missing outcomes of one arm, that only the rate result counts.
-    rate_cases: int
-    rate_missing: int
-    # The same for the other arm. It is 0 if the rate result does not count that arm.
-    rate_other_missing: int
+    consistent: bool = True
 
 
 def _known_missing(by_rule: Mapping[str, SuppliedResult]) -> _KnownMissing:
     """Count the missing outcomes that the judge and rate results together show.
 
-    The judge gives both arms per stratum and cluster. The rate gives one arm, so it adds
-    only the cases that the judge did not measure. Overlap of two missing arms inside one
-    cluster is unknown, so incomplete cases have a lower and an upper limit.
+    The judge gives both arms per stratum and cluster. A split rate result gives both arms
+    and exact complete cases for its scope (one stratum or the whole cohort). Overlap of two
+    missing arms inside a judged cluster without a matching rate result stays bounded.
     """
     judge, rate = by_rule.get(JUDGE_VALIDITY_RULE), by_rule.get(STRATUM_RATE_RULE)
     judged = [] if judge is None else [_mapping(r) for r in _sequence(judge.document["strata"])]
-    fewest = most = slots = 0
-    for cluster in (_mapping(c) for row in judged for c in _sequence(row["cluster_counts"])):
-        pair = [_int(cluster[f"{arm}_unavailable"]) for arm in ARMS]
-        fewest += max(pair)
-        most += min(sum(pair), _int(cluster["planned_cases"]))
-        slots += sum(pair)
-    cases = missing = other_missing = 0
+    stratum: str | None = None
+    rate_planned = rate_inc = rate_b = rate_c = 0
     if rate is not None:
         policy, counts = _mapping(rate.document["policy"]), _mapping(rate.document["counts"])
-        shared = [r for r in judged if policy["stratum"] in (None, r["stratum"])]
-        cases = _int(counts["planned_opportunities"]) - sum(
-            _int(r["planned_cases"]) for r in shared
-        )
-
-        def outside(arm: str, unavailable: int) -> int:
-            return unavailable - sum(
-                _int(cluster[f"{arm}_unavailable"])
-                for cluster in (_mapping(c) for r in shared for c in _sequence(r["cluster_counts"]))
+        stratum = cast(str | None, policy["stratum"])
+        rate_planned = _int(counts["planned_opportunities"])
+        rate_inc = rate_planned - _int(counts["complete_cases"])
+        rate_b = read_split(rate.document, "baseline").without_outcome
+        rate_c = read_split(rate.document, "candidate").without_outcome
+    judged_cases = fewest = most = judged_b = judged_c = 0
+    consistent = True
+    matched_stratum = False
+    for row in judged:
+        judged_cases += _int(row["planned_cases"])
+        row_fewest = row_most = row_b = row_c = 0
+        for cluster in (_mapping(c) for c in _sequence(row["cluster_counts"])):
+            b, c = _int(cluster["baseline_unavailable"]), _int(cluster["candidate_unavailable"])
+            row_b += b
+            row_c += c
+            row_fewest += max(b, c)
+            row_most += min(b + c, _int(cluster["planned_cases"]))
+        judged_b += row_b
+        judged_c += row_c
+        if rate is not None and stratum == row["stratum"]:
+            matched_stratum = True
+            consistent = consistent and (
+                rate_b == row_b and rate_c == row_c and row_fewest <= rate_inc <= row_most
             )
-
-        arm = cast(str, policy["arm"])
-        missing = outside(arm, unavailable_count(rate.document))
-        if is_split(rate.document):
-            other = ARMS[ARMS.index(arm) ^ 1]
-            other_missing = outside(other, unavailable_count(rate.document, other=True))
-    judged_cases = sum(_int(row["planned_cases"]) for row in judged)
-    return _KnownMissing(judged_cases, fewest, most, slots, cases, missing, other_missing)
+            fewest += rate_inc
+            most += rate_inc
+        else:
+            fewest += row_fewest
+            most += row_most
+    slots = judged_b + judged_c
+    if rate is None:
+        return _KnownMissing(judged_cases, fewest, most, slots, consistent)
+    if stratum is None:
+        outside = rate_planned - judged_cases
+        out_b, out_c = rate_b - judged_b, rate_c - judged_c
+        consistent = consistent and (
+            0 <= out_b <= outside
+            and 0 <= out_c <= outside
+            and fewest + max(out_b, out_c) <= rate_inc <= most + min(outside, out_b + out_c)
+        )
+        return _KnownMissing(rate_planned, rate_inc, rate_inc, rate_b + rate_c, consistent)
+    if matched_stratum:
+        return _KnownMissing(judged_cases, fewest, most, slots, consistent)
+    return _KnownMissing(
+        judged_cases + rate_planned,
+        fewest + rate_inc,
+        most + rate_inc,
+        slots + rate_b + rate_c,
+        consistent,
+    )
 
 
 def _missing_cases_hold(
@@ -907,20 +931,15 @@ def _missing_cases_hold(
 ) -> bool:
     """Refuse missing counts that the judge and rate results together rule out."""
     known = _known_missing(by_rule)
-    outside = declaration.planned_cases - known.judged_cases
-    other_slots = declaration.unavailable_slots - known.slots
-    # The fewest incomplete cases outside the judged strata put both missing arms in one case.
-    unmatched = other_slots - known.rate_missing
-    paired = min(unmatched, known.rate_missing)
-    paired += min((unmatched - paired) // 2, outside - known.rate_cases)
+    rest_cases = declaration.planned_cases - known.measured_cases
+    rest_slots = declaration.unavailable_slots - known.slots
     incomplete = declaration.planned_cases - declaration.complete_cases
     return (
-        0 <= known.rate_missing <= known.rate_cases
-        and 0 <= known.rate_other_missing <= known.rate_cases
-        and known.rate_other_missing <= unmatched <= 2 * outside - known.rate_cases
-        and known.fewest + other_slots - paired
+        known.consistent
+        and 0 <= rest_slots <= 2 * rest_cases
+        and known.fewest + (rest_slots + 1) // 2
         <= incomplete
-        <= known.most + min(outside, other_slots)
+        <= known.most + min(rest_cases, rest_slots)
     )
 
 
@@ -964,10 +983,8 @@ def _counted(
         complete = declaration.planned_cases - unavailable
     else:
         missing = _known_missing(by_rule)
-        unavailable = missing.slots + missing.rate_missing + missing.rate_other_missing
-        complete = declaration.planned_cases - missing.fewest - max(
-            missing.rate_missing, missing.rate_other_missing
-        )
+        unavailable = missing.slots
+        complete = declaration.planned_cases - missing.fewest
     incomplete = declaration.planned_cases - complete
     if complete < 0 or not incomplete <= unavailable <= incomplete * declaration.arms:
         # No declaration can state these numbers, so the checks refuse the results.
@@ -1797,7 +1814,6 @@ def _goal_finding(
         criterion = "harm_margin"
     elif name == "violation_rate" and limit is not None:
         criterion = "max_violations"
-    grouped = methods.get(CLUSTER_RULE)
     if state == "no_method_selected":
         finding, codes = "no_method_selected", ["NO_METHOD_SELECTED"]
     elif name == "compare_versions" and stated:
@@ -1808,15 +1824,9 @@ def _goal_finding(
             harm, interval = _stated_comparison(rule, methods, exact_upper)
             finding, codes = harm.finding, [] if harm.code is None else [harm.code]
     elif name == "compare_versions":
-        if margin is not None and grouped is not None and grouped.ledger_state != "refused":
-            # A decision needs the net change of each group. The grouped result records only
-            # their total, and its percentile interval has no established coverage.
-            finding = "undetermined"
-            codes = [*_problems(grouped, measured=True), "GROUP_OUTCOMES_NOT_RECORDED"]
-        else:
-            finding, codes, interval = compare_versions_finding(
-                margin, methods.get(PAIRED_RULE), methods.get(BOUNDS_RULE), exact_upper
-            )
+        finding, codes, interval = compare_versions_finding(
+            margin, methods.get(PAIRED_RULE), methods.get(BOUNDS_RULE), exact_upper
+        )
     elif name == "violation_rate":
         blanks = None if policy is None else policy.blanks
         finding, codes, counts = _rate_finding(limit, blanks, methods)

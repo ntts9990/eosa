@@ -121,8 +121,7 @@
             "rare_violation_upper.v2",
             "judge_validity_known_label.v1",
             "goppi_eosa.paired_binary_common_report.v2",
-            "goppi_eosa.paired_binary_common_report.v3",
-            "paired_binary_cluster_report.v2"
+            "goppi_eosa.paired_binary_common_report.v3"
           ]
         },
         "rule": {
@@ -206,8 +205,7 @@
             "properties": {
               "result_schema": {
                 "enum": [
-                  "goppi_eosa.paired_binary_common_report.v3",
-                  "paired_binary_cluster_report.v2"
+                  "goppi_eosa.paired_binary_common_report.v3"
                 ]
               }
             },

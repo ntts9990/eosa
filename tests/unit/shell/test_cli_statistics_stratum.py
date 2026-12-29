@@ -33,9 +33,9 @@ def _write(path: Path, document: object) -> str:
 def _artifacts(root: Path, *, unavailable: bool = False) -> tuple[str, str]:
     document = paired_document()
     cases = cast(list[dict[str, Any]], document["cases"])
-    cases[2]["candidate"] = {"status": "observed", "value": 1}
+    cases[2]["candidate"] = {"status": "observed", "value": 1, "run": None}
     if unavailable:
-        cases[0]["candidate"] = {"status": "missing", "reason": "abstained"}
+        cases[0]["candidate"] = {"status": "missing", "reason": "abstained", "run": None}
     path = root / "input.json"
     input_file = _write(path, document)
     groups = _write(root / "groups.json", {
@@ -96,9 +96,9 @@ def test_rare_stratum_preserves_input_but_changes_denominator(
     planned_cases = 2
     assert result["counts"]["planned_opportunities"] == planned_cases
     assert result["case_rate"]["estimate"] == result["cluster_prevalence"]["estimate"] == 0
-    assert result["case_rate"]["exact_upper"] is None
+    assert result["case_rate"]["upper_without_blanks"] is None
     assert result["case_rate"]["independent_case_reference_upper"] == pytest.approx(1 - .05**.5)
-    assert result["cluster_prevalence"]["exact_upper"] == pytest.approx(1 - .05**.5)
+    assert result["cluster_prevalence"]["upper_without_blanks"] == pytest.approx(1 - .05**.5)
 
 
 
@@ -149,7 +149,7 @@ def test_two_stratum_results_share_one_v2_ledger(
     summary = capsys.readouterr().out
     assert "both wrong 1" in summary
     assert EXACT_PREMISE in judge["limitations"] and EXACT_PREMISE in rare["limitations"]
-    assert "Clusters with a violation" in summary
+    assert "Upper limit of the any-violation cluster prevalence:" in summary
 
     _, text = report_from_ledger(ledger_file, capsys)
     for expected in (
@@ -227,11 +227,8 @@ def test_case_rate_and_cluster_prevalence_are_separate_targets(
     argv = ["--input", input_file, "--groups", groups, "--policy", policy, "--view", "summary"]
     assert main(["statistics-rare", *argv]) == 0
     human = capsys.readouterr().out
-    assert "across 2 planned clusters" in human
-    assert (
-        "It needs independent clusters and bounds the average probability of a violation "
-        "over the planned clusters."
-    ) in human
+    assert "Upper limit of the any-violation cluster prevalence:" in human
+    assert "needs independent clusters" in human
     assert result["case_rate"]["estimate"] == pytest.approx(1 / 3)
     assert result["cluster_prevalence"]["estimate"] == pytest.approx(1 / 2)
 
@@ -348,7 +345,7 @@ def _four_case_results(
     cases = cast(list[dict[str, Any]], document["cases"])
     cases.append(cases[0] | {"case_id": "case-4"})
     for case_id, arm in missing:
-        cases[int(case_id[-1]) - 1][arm] = {"status": "missing", "reason": "infra"}
+        cases[int(case_id[-1]) - 1][arm] = {"status": "missing", "reason": "infra", "run": None}
     path = root / "input.json"
     input_file = _write(path, document)
     groups = _write(root / "groups.json", {
@@ -398,11 +395,11 @@ OUTSIDE_SLOT = ("case-4", "candidate")
 @pytest.mark.parametrize(
     "missing, stratum, accepted, refused",
     [
-        # The judge proves one slot and the rate proves another in a third stratum.
-        ({KNOWN_SLOT, OUTSIDE_SLOT}, "unlabelled", [(2, 2), (2, 3)], [(3, 1), (3, 2)]),
-        # A whole-cohort rate contains the judged slot. It must not count twice.
+        # Judge covers known strata and v6 rate covers both arms of unlabelled, fixing all 4 cases.
+        ({KNOWN_SLOT, OUTSIDE_SLOT}, "unlabelled", [(2, 2)], [(2, 3), (3, 1), (3, 2)]),
+        # A whole-cohort v6 rate records both arms and complete_cases, so unavailable=3 is refused.
         ({KNOWN_SLOT}, None, [(3, 1), (4, 0)], [(2, 3)]),
-        ({KNOWN_SLOT, OUTSIDE_SLOT}, None, [(2, 2), (2, 3)], [(3, 1), (3, 2)]),
+        ({KNOWN_SLOT, OUTSIDE_SLOT}, None, [(2, 2)], [(2, 3), (3, 1), (3, 2)]),
         # Both results measure the same slot of the same stratum.
         ({KNOWN_SLOT}, "known_good", [(3, 1), (2, 2), (4, 0)], [(2, 4)]),
         # One missing slot in each known stratum leaves at most two complete cases.

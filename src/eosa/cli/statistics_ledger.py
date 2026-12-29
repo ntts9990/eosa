@@ -267,12 +267,27 @@ def _ledger_schema(
     return schema
 
 
+def _reject_removed_entries(ledger: dict[str, object], location: str) -> None:
+    entries = ledger.get("entries")
+    if not isinstance(entries, list):
+        return
+    for raw in cast(list[object], entries):
+        if isinstance(raw, dict):
+            entry = cast(dict[str, object], raw)
+            if entry.get("state") == "recorded":
+                try:
+                    check_removed_version(entry.get("result_schema"))
+                except VersionRefusal as exc:
+                    raise refusal_error(exc, location) from None
+
+
 def checked_ledger(
     path: Path, location: str, checklist: dict[str, object] | None,
     *, require_checklist: bool = True, policy_schema: str | None = None,
 ) -> tuple[dict[str, object], str]:
     ledger, identity = decoded_object(path, location=location, maximum=LEDGER_MAX_BYTES)
     schema = _ledger_schema(ledger, location, policy_schema)
+    _reject_removed_entries(ledger, location)
     validate(packaged_validator(schema), ledger, EvidenceError, "INVALID_INPUT", location)
     profile = ledger_profile(ledger)
     if profile == CHECKLIST_LEDGER_SCHEMA and checklist is None and require_checklist:

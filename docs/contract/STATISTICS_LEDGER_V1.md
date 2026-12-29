@@ -226,7 +226,6 @@ For `compare_versions` with margin `m`, eosa computes one decision interval from
 | A needed method was refused, or its result names an unasserted assumption | `undetermined` | `PRECONDITION_FAILED` |
 | A needed method has no result, or its result is `not_measured` | `undetermined` | `METHOD_NOT_MEASURED` |
 | The paired result is not usable, and the missingness bounds are on the two sides of `-m` | `undetermined` | `MISSINGNESS_CAN_FLIP`, after the code of the paired result |
-| The design is clustered | `undetermined` | `GROUP_OUTCOMES_NOT_RECORDED` |
 
 Both `statistics-paired` and `statistics-bounds` are needed methods.
 If an outcome is missing, the paired result is `not_measured`, and there is no finding.
@@ -245,7 +244,7 @@ Read `finding` and `codes` in the JSON to separate the results:
 
 `no_harm_found` says only that the expected difference is at or above `-m`. No finding says that the candidate is better.
 `INSUFFICIENT_INDEPENDENT_UNITS` says only that the evidence does not decide if the candidate is worse by more than `m`. The interval can still show a change in one direction. For example, if 7 of 7 cases change from pass to fail and `m = 0.1`, the interval is -100% to -6.8%.
-The clustered result records only the total change of all groups. A decision needs the change of each group, so a clustered design gets no finding.
+Grouped version 1 paired inputs and results are not read any more (`VERSION_NOT_READ`); use version 2 of the paired input (`goppi_eosa.paired_binary_common_input.v2`) and `statistics_synthesis_policy.v4` for grouped comparisons.
 
 For `violation_rate` with limit `k`, the first row that applies decides the finding. An `undetermined` goal also has the codes `PRECONDITION_FAILED`, `LIMIT_CANNOT_BE_EXCEEDED`, and `MISSINGNESS_CAN_FLIP` of the later rows that apply. A result that counts one stratum is not compared with the limit, so it adds only `VIOLATION_ARM_NOT_CANDIDATE`. An `undetermined` goal never has the code of a failed criterion:
 

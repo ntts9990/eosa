@@ -23,9 +23,12 @@ from eosa.cli import (
 )
 from eosa.cli.main import main
 from eosa.instrument.evidence.common_paired import ASSUMPTIONS
+from eosa.instrument.evidence.harm_margin import ComparisonRule
+from eosa.instrument.evidence.statistics_blanks import is_split
 from eosa.instrument.evidence.statistics_selection import parse_declaration
 from eosa.instrument.evidence.statistics_synthesis import (
     RULE_BY_SCHEMA,
+    RULE_BY_STATED_SCHEMA,
     StatisticsLedgerError,
     SuppliedResult,
     build_ledger,
@@ -47,18 +50,29 @@ OUTCOMES: tuple[tuple[int, int], ...] = ((1, 0), (0, 1), (1, 0), (1, 1), (1, 1))
 PLANNED = {name: sum(stratum == name for stratum, _ in CASES) for name, _ in CASES}
 
 
-def _arm(value: int | None) -> Document:
+def _arm(value: int | None, *, v2: bool = False) -> Document:
+    run = {"run": None} if v2 else {}
     if value is None:
-        return {"status": "missing", "reason": "infra"}
-    return {"status": "observed", "value": value}
+        return {"status": "missing", "reason": "infra", **run}
+    return {"status": "observed", "value": value, **run}
 
 
-def _input(pairs: Sequence[Pair]) -> Document:
+def _input(pairs: Sequence[Pair], *, v2: bool = False) -> Document:
+    extra = {"one_means": "pass", "mixed_order_kept": True, "source": "eosa"} if v2 else {}
     return {
-        "schema": "goppi_eosa.paired_binary_common_input.v1", "stage": "held_out",
+        "schema": (
+            "goppi_eosa.paired_binary_common_input.v2"
+            if v2
+            else "goppi_eosa.paired_binary_common_input.v1"
+        ),
+        "stage": "held_out",
         "split": "confirm", "primary_repeat_index": 0, "additional_repeat_slots_excluded": 0,
+        **extra,
         "cases": [
-            {"case_id": f"case-{i}", "baseline": _arm(before), "candidate": _arm(after)}
+            {
+                "case_id": f"case-{i}",
+                "baseline": _arm(before, v2=v2), "candidate": _arm(after, v2=v2),
+            }
             for i, (before, after) in enumerate(pairs)
         ],
     }
@@ -128,9 +142,11 @@ class Methods:
         grouped = ("--independent-clusters", "--cluster-sign-flip-invariance", *rules[2:])
         for broken in (False, True):
             # The broken plan does not assert `fixed_sample`.
+            self.pairs(OUTCOMES, strata=False, v2=False)
             self.save(f"paired-{broken}", self.result(
                 statistics_paired, *plan, *(r for r in rules if not broken or "fixed" not in r)
             ))
+            self.pairs(OUTCOMES, strata=False, v2=True)
             self.save(f"cluster-{broken}", self.result(
                 statistics_paired, "--groups", self.path("groups"), *plan,
                 *(r for r in grouped if not broken or "fixed" not in r),
@@ -158,8 +174,8 @@ class Methods:
         Path(self.path(name)).write_text(json.dumps(document))
         return self.path(name)
 
-    def pairs(self, pairs: Sequence[Pair], *, strata: bool) -> None:
-        source = Path(self.save("input", _input(pairs)))
+    def pairs(self, pairs: Sequence[Pair], *, strata: bool, v2: bool = False) -> None:
+        source = Path(self.save("input", _input(pairs, v2=v2)))
         self.save("groups", _groups(source, strata=strata))
 
     def result(self, module: Any, *argv: str) -> Document:
@@ -226,6 +242,22 @@ POLICIES = [
 ]
 
 
+POLICIES_V4 = [
+    parse_policy(
+        {
+            "schema": "statistics_synthesis_policy.v4", "one_means": "pass",
+            "compare_versions": {
+                "harm_margin": "0.1", "missing_outcomes": "count_against_candidate",
+            },
+            "violation_rate": {"max_violations": limit, "blanks": "person_decides"},
+        },
+        SHA,
+        comparison=ComparisonRule("pass", "0.1", "count_against_candidate"),
+    )
+    for limit in (0, 2)
+]
+
+
 def _ledger(source: Document, results: Sequence[Document]) -> Document:
     supplied = [SuppliedResult(row["schema"], row, SHA) for row in results]
     ledger = build_ledger(source, parse_declaration(source), SHA, supplied)
@@ -251,10 +283,14 @@ def _check_locked_answer(
     locked = _ledger(_declaration(design, len(CASES), 0), results)
     source = _declaration(design, complete, unavailable)
     selected = {row["rule"] for row in _ledger(source, [])["entries"]}
-    permitted = [row for row in results if RULE_BY_SCHEMA[row["schema"]].rule in selected]
+    all_rules = RULE_BY_SCHEMA | RULE_BY_STATED_SCHEMA
+    permitted = [row for row in results if all_rules[row["schema"]].rule in selected]
     counted = _ledger(source, permitted)
     assert "outcome_counts" not in counted
-    for policy in POLICIES:
+    policies = POLICIES_V4 if locked["schema"] == "statistics_ledger.v9" else POLICIES
+    for policy in policies:
+        if counted["schema"] != locked["schema"]:
+            continue
         first, second = (
             cast(Document, synthesize(ledger, SHA, policy, exact_upper_limit))
             for ledger in (locked, counted)
@@ -286,7 +322,7 @@ def test_a_locked_declaration_never_gives_a_better_answer_than_the_counted_one(
             continue
         slots = [None if gone else v for gone, v in zip(missing, sum(OUTCOMES, ()), strict=True)]
         pairs: list[Pair] = list(zip(slots[::2], slots[1::2], strict=True))
-        methods.pairs(pairs, strata=design == "strata")
+        methods.pairs(pairs, strata=design == "strata", v2=design != "independent")
         complete, unavailable = _truth(pairs)
         for results in _combinations(methods.options(design, broken=index % 8 > 3)):  # noqa: PLR2004
             ledger, dropped = _check_locked_answer(design, pairs, results)
@@ -294,7 +330,9 @@ def test_a_locked_declaration_never_gives_a_better_answer_than_the_counted_one(
             shown = ledger.get("outcome_counts")
             counts_cohort = any(
                 "bounds" in row or "transitions" in row.get("result", row)
-                or "cluster_sizes" in row.get("result", {}) for row in results
+                or "cluster_sizes" in row.get("result", {})
+                or (is_split(row) and row["policy"].get("stratum") is None)
+                for row in results
             )
             if shown is None:
                 assert not counts_cohort or not unavailable
@@ -317,8 +355,8 @@ BLANK: list[Pair] = [(1, 0), (0, None), (1, 0), (None, 1), (1, 1)]
 
 
 def test_a_locked_declaration_must_still_match_the_plan(methods: Methods) -> None:
-    methods.pairs(BLANK, strata=True)
     for design in ("independent", "strata"):
+        methods.pairs(BLANK, strata=True, v2=design != "independent")
         options = methods.options(design, broken=False)
         for name, (result, *_) in options.items():
             wrong = _declaration(design, 6, 0, planned=6)
@@ -331,7 +369,7 @@ def test_a_locked_declaration_must_still_match_the_plan(methods: Methods) -> Non
                 rows[0]["planned_cases"], rows[1]["planned_cases"] = 2, 1
                 assert _refusal(other, [result]) == "DECLARATION_COUNTS_MISMATCH"
     grouped = _declaration("clustered", 5, 0)
-    methods.pairs(BLANK, strata=False)
+    methods.pairs(BLANK, strata=False, v2=True)
     result = methods.options("clustered", broken=False)["paired"]
     assert _ledger(grouped, result)["outcome_counts"]["counted"]["unavailable_slots"] == 2  # noqa: PLR2004
     grouped["counts"]["clusters"] = 3
@@ -486,10 +524,10 @@ def test_a_known_label_result_names_a_broken_rule_next_to_a_blank(methods: Metho
     named: list[Any] = []
     for pairs in (OUTCOMES, BLANK):
         for broken in (False, True):
-            methods.pairs(pairs, strata=True)
+            methods.pairs(pairs, strata=True, v2=True)
             judged = methods.options("strata", broken=broken)["judge"]
             report: Document = synthesize(
-                _ledger(source, judged), SHA, POLICIES[0], exact_upper_limit
+                _ledger(source, judged), SHA, POLICIES_V4[0], exact_upper_limit
             )
             row = next(row for row in report["methods"] if row["command"] == "statistics-judge")
             named.append(row.get("result_reasons", row["result_reason"]))
@@ -518,7 +556,7 @@ def test_a_paired_result_with_edited_reasons_is_refused(
     methods: Methods, design: str, edited: Document
 ) -> None:
     """The order is fixed, and the counts show some reasons, so an edit can contradict them."""
-    methods.pairs(BLANK, strata=False)
+    methods.pairs(BLANK, strata=False, v2=design == "clustered")
     result = methods.options(design, broken=True)["paired"][0]
     _ledger(_declaration(design, 5, 0), [result])
     result["result"] |= edited
@@ -531,7 +569,7 @@ def test_a_paired_result_with_edited_reasons_is_refused(
 def test_each_list_of_reasons_that_eosa_writes_is_accepted(
     methods: Methods, design: str, pairs: Sequence[Pair]
 ) -> None:
-    methods.pairs(pairs, strata=False)
+    methods.pairs(pairs, strata=False, v2=design == "clustered")
     name, groups = "paired-False", ()
     if design == "clustered":
         name, groups = "cluster-False", ("--groups", methods.path("groups"))
@@ -607,13 +645,23 @@ EARLIER_REASONS: dict[str, dict[str, list[str]]] = {
     "blank-and-broken-rule": {
         "statistics-rare": ["independent_units_unasserted", "unavailable_opportunities"],
     },
-    "grouped-blank-and-broken-rule": {
-        "statistics-rare": ["independence_unasserted", "unavailable_opportunities"],
-    },
     "cost-blank-and-broken-rule": {
         "statistics-cost": ["runs_not_measurement_grade", "inference_assumptions_unasserted"],
     },
 }
+
+
+def test_earlier_grouped_v1_ledger_is_refused_with_version_not_read(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    folder = EARLIER / "grouped-blank-and-broken-rule"
+    assert main([
+        "statistics-ledger", "--ledger", str(folder / "ledger.json"), "--json",
+    ]) == 2  # noqa: PLR2004
+    err = json.loads(capsys.readouterr().err)
+    assert (err["schema"], err["reason"], err["location"]) == (
+        "evidence_error.v4", "VERSION_NOT_READ", "/ledger"
+    )
 REASON_MEMBERS = {"schema", "reasons", "codes", "result_reasons", "report_binding"}
 
 

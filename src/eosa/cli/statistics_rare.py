@@ -10,12 +10,17 @@ from typing import cast
 from eosa.cli.evidence import EvidenceError, ReportOutput, run_cli, usage_error
 from eosa.cli.local_json import validate
 from eosa.cli.statistics_comparison_text import human_with_external
-from eosa.cli.statistics_groups import group_binding, read_resampling
+from eosa.cli.statistics_groups import group_binding, read_groups, read_resampling
 from eosa.cli.statistics_input import common_input_error, decoded_object, refusal_error
-from eosa.cli.statistics_paired import configure_source, read_common_input, read_grouped_input
+from eosa.cli.statistics_paired import configure_source, read_common_input
 from eosa.cli.statistics_summary import configure_output, render_rare
 from eosa.instrument.evidence.common_paired import CommonInput
 from eosa.instrument.evidence.comparison_lock import ComparisonRefusal, check_outcome_meaning
+from eosa.instrument.evidence.document_versions import (
+    PAIRED_INPUT_V1,
+    VersionRefusal,
+    check_version,
+)
 from eosa.instrument.evidence.paired_outcomes import stated
 from eosa.instrument.evidence.paired_sensitivity import (
     PairedSensitivityError,
@@ -29,14 +34,12 @@ from eosa.instrument.evidence.statistics_stratum import (
     Arm,
     CaseSlice,
     StratumError,
-    count_events,
     slice_cases,
 )
 from eosa.instrument.ingest.schema import packaged_validator
 from eosa.instrument.service.rare_violation import RareViolationLimitError, exact_upper_limit
 from eosa.instrument.service.statistics_rates import (
     RateDesign,
-    rare_report,
     split_rare_report,
 )
 
@@ -101,27 +104,28 @@ def _check_meaning(data: CommonInput, violation_value: int) -> bool:
 
 
 def _produce_v2(
-    args: argparse.Namespace, policy: dict[str, object], policy_hash: str,
+    args: argparse.Namespace,
+    data: CommonInput,
+    source: dict[str, object],
+    policy: dict[str, object],
+    policy_hash: str,
 ) -> dict[str, object]:
     if args.groups is None:
         raise usage_error()
-    groups, groups_hash, source = read_grouped_input(args)
+    groups, groups_hash = read_groups(
+        cast(Path, args.groups), data, cast(str, source["identity"])
+    )
     design = RateDesign(cast(str, policy["dependence"]), cast(bool, policy["independent_clusters"]))
     plan_path = cast(Path | None, args.cluster_policy)
     if plan_path is not None and not design.clustered:
         raise usage_error()
     plan, plan_hash = read_resampling(plan_path, len(groups.clusters))
-    data = groups.data
-    split = _check_meaning(data, cast(int, policy["violation_value"]))
+    _check_meaning(data, cast(int, policy["violation_value"]))
     try:
         population = slice_cases(groups, cast(str | None, policy["stratum"]))
         arm, value = cast(Arm, policy["arm"]), cast(int, policy["violation_value"])
         confidence = float(cast(float, policy["confidence"]))
-        report = (
-            split_rare_report(population, arm, value, design, confidence, plan)
-            if split
-            else rare_report(count_events(population, arm, value), design, confidence, plan)
-        )
+        report = split_rare_report(population, arm, value, design, confidence, plan)
     except StratumError as exc:
         raise common_input_error(str(exc), "/groups") from exc
     except (PairedSensitivityError, RareViolationLimitError) as exc:
@@ -139,7 +143,7 @@ def _produce_v2(
             "independence_and_registration_time_not_verified",
             "bootstrap_coverage_not_established_for_design",
             "exact_endpoints_require_independent_units_and_target_their_mean_event_probability",
-            *([SOURCE_REASONS_LIMIT] if split else []),
+            SOURCE_REASONS_LIMIT,
             "no_approval_authority",
         ],
         "human_review": "required",
@@ -149,19 +153,21 @@ def _produce_v2(
 
 
 def produce(args: argparse.Namespace) -> dict[str, object]:
-    legacy = (
-        read_common_input(args) if args.groups is None and args.cluster_policy is None else None
-    )
+    data, source = read_common_input(args)
+    if args.groups is not None and data.facts is None:
+        try:
+            check_version(PAIRED_INPUT_V1, groups=True)
+        except VersionRefusal as exc:
+            raise refusal_error(exc, "/input") from None
     policy_doc, policy_sha = decoded_object(
         cast(Path, args.policy), location="/policy", maximum=POLICY_MAX_BYTES
     )
     schema = POLICY_SCHEMA_V2 if policy_doc.get("schema") == POLICY_SCHEMA_V2 else POLICY_SCHEMA
     validate(packaged_validator(schema), policy_doc, EvidenceError, "INVALID_INPUT", "/policy")
     if schema == POLICY_SCHEMA_V2:
-        return _produce_v2(args, policy_doc, policy_sha)
-    if legacy is None:
+        return _produce_v2(args, data, source, policy_doc, policy_sha)
+    if args.groups is not None or args.cluster_policy is not None:
         raise usage_error()
-    data, source = legacy
     arm, polarity, confidence, independent = _policy(policy_doc)
     separate = _check_meaning(data, polarity)
     try:
@@ -245,7 +251,7 @@ def main(argv: list[str]) -> int:
         produce,
         ReportOutput(
             (
-                RESULT_SCHEMA, RESULT_SCHEMA_V2, *STATED_SCHEMAS,
+                RESULT_SCHEMA, *STATED_SCHEMAS,
             ),
             human=human_with_external,
             summary=render_rare,

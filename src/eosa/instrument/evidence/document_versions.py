@@ -18,8 +18,8 @@ _RUN: Final = "Read the run with goppi 0.0.6."
 _VIEW: Final = "Make the view again from the run."
 _INPUT: Final = "Write the new version of the paired input."
 _REMAKE_FROM_V2: Final = "Write the paired input with version 2, and run the command again."
-# Retired versions from `COMPARISON_QUESTION_V1.md` that are actively refused now.
-NOT_READ_ENFORCED: Final[dict[str, str]] = {
+# What to do with a document that no program reads any more (`COMPARISON_QUESTION_V1.md`).
+NOT_READ: Final[dict[str, str]] = {
     "goppi.measurement_policy.v1": _POLICY_V1,
     "goppi.local_docker_cycle_plan.v1": _POLICY_V1,
     "goppi.local_docker_cycle_plan.v2": _POLICY_V1,
@@ -28,11 +28,6 @@ NOT_READ_ENFORCED: Final[dict[str, str]] = {
     "goppi.local_run_result.v3": _RUN,
     **{f"goppi.local_run_view.v{number}": _VIEW for number in range(1, 6)},
     "statistics_synthesis_policy.v3": "Write version 4.",
-}
-# Grouped v1 versions listed as retired in `COMPARISON_QUESTION_V1.md`, but still emitted and
-# read by eosa CLI because `project-checklist` (`checklist_table.v1`) still projects to
-# `goppi_eosa.paired_binary_common_input.v1` with `statistics_case_groups.v1`.
-DEFERRED_NOT_READ: Final[dict[str, str]] = {
     "rare_violation_upper.v2": (
         "Make the input again with the new version, and run the command again."
     ),
@@ -41,8 +36,6 @@ DEFERRED_NOT_READ: Final[dict[str, str]] = {
     "paired_binary_cluster_report.v1": _INPUT,
     "paired_binary_cluster_report.v2": _INPUT,
 }
-# Full retired-version table of `COMPARISON_QUESTION_V1.md`.
-NOT_READ: Final[dict[str, str]] = {**NOT_READ_ENFORCED, **DEFERRED_NOT_READ}
 # Unreleased draft versions removed before any release; every CLI reader refuses them with
 # `VERSION_NOT_READ`.
 REMOVED_UNRELEASED: Final[dict[str, str]] = {
@@ -55,6 +48,7 @@ REMOVED_UNRELEASED: Final[dict[str, str]] = {
         "Make the synthesis again from a version 9 ledger with version 4 of the policy."
     ),
 }
+_ALL_NOT_READ: Final[dict[str, str]] = {**NOT_READ, **REMOVED_UNRELEASED}
 PAIRED_INPUT_V1: Final = "goppi_eosa.paired_binary_common_input.v1"
 PAIRED_INPUT_V2: Final = "goppi_eosa.paired_binary_common_input.v2"
 # The two policies that are only for the gate of an agent that improves itself, and what to
@@ -101,11 +95,19 @@ class VersionRefusal(ValueError):
         self.code: VersionCode = code
 
 
-def _require_version(
-    version: object, accepted: Collection[str], retired: dict[str, str]
-) -> str:
+def check_removed_version(version: object) -> None:
+    """Refuse a retired or unreleased version with `VERSION_NOT_READ` before format checks."""
+    if isinstance(version, str) and version in _ALL_NOT_READ:
+        raise VersionRefusal(
+            "VERSION_NOT_READ",
+            f"`{version}` is not read any more. {_ALL_NOT_READ[version]}",
+        )
+
+
+def known_version(version: object, accepted: Collection[str]) -> str:
+    """Require a version from the document family expected by the reader."""
     if not isinstance(version, str) or version not in accepted:
-        advice = retired.get(version) if isinstance(version, str) else None
+        advice = _ALL_NOT_READ.get(version) if isinstance(version, str) else None
         raise VersionRefusal(
             "VERSION_NOT_READ",
             f"`{version}` is not read any more. {advice}"
@@ -113,25 +115,6 @@ def _require_version(
             else "`schema` is not a known version. Use the program that wrote the document.",
         )
     return version
-
-
-def check_removed_version(version: object) -> None:
-    """Refuse an unreleased draft version with `VERSION_NOT_READ` before format checks."""
-    if isinstance(version, str) and version in REMOVED_UNRELEASED:
-        raise VersionRefusal(
-            "VERSION_NOT_READ",
-            f"`{version}` is not read any more. {REMOVED_UNRELEASED[version]}",
-        )
-
-
-def known_version(version: object, accepted: Collection[str]) -> str:
-    """Require a version from the document family expected by a CLI reader.
-
-    Only actively retired versions (`NOT_READ_ENFORCED` and `REMOVED_UNRELEASED`) are described
-    as no longer read; deferred grouped v1 versions stay active while `checklist_table.v1` uses
-    them.
-    """
-    return _require_version(version, accepted, {**NOT_READ_ENFORCED, **REMOVED_UNRELEASED})
 
 
 def check_version(
@@ -152,7 +135,7 @@ def check_version(
     shown without it. `input_of_the_ledger` is for a calculation with a policy of eosa. `groups`
     is for version 1 of the paired input, which is read only if it says that it has no groups.
     """
-    version = _require_version(version, READ, {**NOT_READ, **REMOVED_UNRELEASED})
+    version = known_version(version, READ)
     if version == PAIRED_INPUT_V1 and groups is not False:
         raise VersionRefusal(
             "VERSION_NOT_READ", f"`{version}` with groups is not read any more. {_INPUT}"

@@ -53,7 +53,13 @@ from eosa.instrument.evidence.statistics_synthesis import (
     STATED_SYNTHESIS_SCHEMA,
 )
 from scripts import build_statistics_blanks_contracts as with_blanks
-from scripts.build_common_statistics_report_contract import ROOT, contract, count, renamed
+from scripts.build_common_statistics_report_contract import (
+    ROOT,
+    build_grouped_report,
+    contract,
+    count,
+    renamed,
+)
 
 type Document = dict[str, Any]
 _REASONS = {
@@ -133,13 +139,15 @@ def _all_reasons(result: Document, names: dict[str, str]) -> None:
 
 def _with_outcomes(result: Document, *, grouped: bool) -> Document:
     result["properties"][OUTCOMES] = outcomes(grouped=grouped)
-    result["required"].append(OUTCOMES)
+    if OUTCOMES not in result["required"]:
+        result["required"].append(OUTCOMES)
     return result
 
 
 def _with_input(document: Document) -> Document:
     document["properties"][PAIRED_INPUT] = paired_input()
-    document["required"].append(PAIRED_INPUT)
+    if PAIRED_INPUT not in document["required"]:
+        document["required"].append(PAIRED_INPUT)
     return document
 
 
@@ -165,11 +173,9 @@ def build_paired_result() -> Document:
 
 
 def build_grouped_result() -> Document:
-    result = renamed(contract("paired_binary_cluster_result.v1"), GROUPED_RESULT, (
-        "The description of the difference between two versions with groups of cases, with the "
-        "outcomes of each group. It does not answer if the new version is better or not worse."
-    ))
+    result = contract(GROUPED_RESULT)
     _all_reasons(result, {"reasons": "reason", "test_reasons": "test_reason"})
+    result["required"] = list(dict.fromkeys(result["required"]))
     return _with_outcomes(result, grouped=True)
 
 
@@ -356,8 +362,7 @@ def _new_codes(codes: list[str]) -> None:
 def _review_codes(codes: list[str]) -> None:
     place = codes.index("INTERVAL_CROSSES_MARGIN")
     codes[place:place + 1] = ["STOPPED_BASELINE_CAN_HIDE_HARM", "MARGIN_NOT_MET"]
-    for old in ("GROUP_OUTCOMES_NOT_RECORDED", "INSUFFICIENT_INDEPENDENT_UNITS"):
-        codes.remove(old)
+    codes.remove("INSUFFICIENT_INDEPENDENT_UNITS")
 
 
 def _goal_rows(goal: Document) -> None:
@@ -437,7 +442,12 @@ def build_contracts() -> dict[str, Document]:
             PAIRED_REPORT, "goppi_eosa.paired_binary_common_report.v1", paired
         ),
         GROUPED_RESULT: grouped,
-        GROUPED_REPORT: build_report(GROUPED_REPORT, "paired_binary_cluster_report.v1", grouped),
+        GROUPED_REPORT: _with_input(renamed(
+            build_grouped_report(GROUPED_REPORT, grouped),
+            GROUPED_REPORT,
+            "A paired result with the identity of its input and its policy, and with what the "
+            "input said about the test.",
+        )),
         BOUNDS_RESULT: build_bounds(),
         JUDGE_RESULT: build_judge(),
         STATED_RESULT_SCHEMA: build_rare(grouped=False),

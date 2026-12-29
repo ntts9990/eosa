@@ -24,6 +24,7 @@ from eosa.cli.statistics_input import (
     paired_input_v1,
     read_declaration,
     read_paired_input,
+    refusal_error,
 )
 from eosa.cli.statistics_summary import configure_output, render_paired
 from eosa.instrument.evidence.common_paired import (
@@ -43,6 +44,11 @@ from eosa.instrument.evidence.common_paired import (
     generate_common_policy,
     parse_common_policy,
 )
+from eosa.instrument.evidence.document_versions import (
+    PAIRED_INPUT_V1,
+    VersionRefusal,
+    check_version,
+)
 from eosa.instrument.evidence.paired_outcomes import (
     GROUPED_REPORT,
     PAIRED_INPUT,
@@ -56,19 +62,12 @@ from eosa.instrument.evidence.statistics_cluster_paired import METHOD as CLUSTER
 from eosa.instrument.evidence.statistics_cluster_paired import (
     POLICY_SCHEMA as CLUSTER_POLICY_SCHEMA,
 )
-from eosa.instrument.evidence.statistics_cluster_paired import (
-    REASONS_REPORT_SCHEMA as CLUSTER_REASONS_REPORT_SCHEMA,
-)
-from eosa.instrument.evidence.statistics_cluster_paired import (
-    compute_cluster_paired,
-    parse_cluster_policy,
-)
+from eosa.instrument.evidence.statistics_cluster_paired import parse_cluster_policy
 from eosa.instrument.evidence.statistics_external_paired import LIMITATIONS as EXTERNAL_LIMITATIONS
 from eosa.instrument.evidence.statistics_external_paired import (
     REPORT_SCHEMA as EXTERNAL_REPORT_SCHEMA,
 )
 from eosa.instrument.evidence.statistics_selection import (
-    CLUSTER_REPORT_SCHEMA,
     SelectionInputError,
     parse_declaration,
 )
@@ -331,6 +330,14 @@ def _external(args: argparse.Namespace) -> dict[str, object]:
     }
 
 
+def _check_grouped_input(data: CommonInput, *, grouped: bool) -> None:
+    if grouped and data.facts is None:
+        try:
+            check_version(PAIRED_INPUT_V1, groups=True)
+        except VersionRefusal as exc:
+            raise refusal_error(exc, "/input") from None
+
+
 def produce(args: argparse.Namespace) -> dict[str, object]:
     options = (
         args.seed_hex,
@@ -354,6 +361,7 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
     if args.external:
         return _external(args)
     data, source = read_common_input(args)
+    _check_grouped_input(data, grouped=args.groups is not None)
     stated = {} if data.facts is None else {PAIRED_INPUT: input_facts(data.facts)}
     planned_cases = len(data.cases)
     bound = None if args.groups is None else read_groups(
@@ -372,15 +380,11 @@ def produce(args: argparse.Namespace) -> dict[str, object]:
         )
         try:
             grouped_policy = parse_cluster_policy(policy_doc, len(groups.clusters))
-            grouped = (grouped_result if stated else compute_cluster_paired)(
-                groups, grouped_policy
-            )
+            grouped = grouped_result(groups, grouped_policy)
         except CommonPairedError as exc:
             raise _policy_error(exc) from exc
         return {
-            "schema": GROUPED_REPORT if stated
-            else CLUSTER_REASONS_REPORT_SCHEMA if "reasons" in grouped
-            else CLUSTER_REPORT_SCHEMA,
+            "schema": GROUPED_REPORT,
             "source": source,
             **stated,
             "selection": grouped["selection"],
@@ -419,9 +423,7 @@ def _output_schema(args: argparse.Namespace) -> OutputSchemas:
     if args.external:
         return EXTERNAL_REPORT_SCHEMA
     if args.groups is not None:
-        return CLUSTER_POLICY_SCHEMA if args.make_policy else (
-            CLUSTER_REPORT_SCHEMA, CLUSTER_REASONS_REPORT_SCHEMA, GROUPED_REPORT
-        )
+        return CLUSTER_POLICY_SCHEMA if args.make_policy else GROUPED_REPORT
     if args.make_policy:
         return POLICY_SCHEMA
     versions = (REPORT_SCHEMA, REASONS_REPORT_SCHEMA, PAIRED_REPORT)

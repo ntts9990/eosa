@@ -2030,12 +2030,33 @@ routes. The v2 catalog lists all of them. The next examples continue in the
 ### Measure grouped cases
 
 Use a groups file when cases share a document, a run, or another source, so that
-their outcomes can depend on each other. The file puts each planned case in one
-cluster and, if you use strata, in one stratum. It binds the exact bytes of the
+their outcomes can depend on each other. Grouped comparison and grouped
+violation-rate commands require version 2 of the paired input
+(`goppi_eosa.paired_binary_common_input.v2`); version 1 with `--groups` is
+refused with `VERSION_NOT_READ`. The groups file puts each planned case in one
+cluster and, if you use strata, in one stratum, and binds the exact bytes of the
 paired input:
 
 ```sh
-input="$examples/report-paired-input.json"
+cat > "$work/grouped-input.json" <<'JSON'
+{"schema": "goppi_eosa.paired_binary_common_input.v2", "stage": "held_out",
+ "split": "confirm", "primary_repeat_index": 0, "additional_repeat_slots_excluded": 0,
+ "one_means": "pass", "mixed_order_kept": null, "source": "eosa",
+ "cases": [
+  {"case_id": "case-01", "baseline": {"status": "observed", "value": 1, "run": null},
+   "candidate": {"status": "observed", "value": 0, "run": null}},
+  {"case_id": "case-02", "baseline": {"status": "observed", "value": 1, "run": null},
+   "candidate": {"status": "observed", "value": 0, "run": null}},
+  {"case_id": "case-03", "baseline": {"status": "observed", "value": 1, "run": null},
+   "candidate": {"status": "observed", "value": 0, "run": null}},
+  {"case_id": "case-04", "baseline": {"status": "observed", "value": 1, "run": null},
+   "candidate": {"status": "observed", "value": 0, "run": null}},
+  {"case_id": "case-05", "baseline": {"status": "observed", "value": 1, "run": null},
+   "candidate": {"status": "observed", "value": 1, "run": null}},
+  {"case_id": "case-06", "baseline": {"status": "observed", "value": 1, "run": null},
+   "candidate": {"status": "observed", "value": 1, "run": null}}]}
+JSON
+input="$work/grouped-input.json"
 digest=$(shasum -a 256 "$input" | cut -d ' ' -f 1)
 cat > "$work/case-groups.json" <<JSON
 {"schema": "statistics_case_groups.v1", "input_identity": "sha256:$digest",
@@ -2067,8 +2088,7 @@ The selection also says what the declared number of cases or groups can show bef
 the run. Read `no_change_preview` in the goal `compare_versions` and
 `zero_count_preview` in the goal `violation_rate`. They are information only and give
 no result. If `state` is `unavailable`, tell the user the `reason` and give no limit.
-If `state` is `rule_only` (groups), the synthesis gives no finding, so do not tell the
-user that eosa can give this limit after the run. If `max_violations` in the synthesis
+If `max_violations` in the synthesis
 policy is equal to or above `limit_cannot_be_exceeded_from`, tell the user before the
 run that this limit tests nothing. The finding is then `undetermined` with
 `LIMIT_CANNOT_BE_EXCEEDED`.
@@ -2097,16 +2117,13 @@ eosa statistics-rare --input "$input" --groups "$work/case-groups.json" \
 
 These synthetic files assert every assumption. For real data, set each flag only
 if you have evidence for it. The grouped result is
-`paired_binary_cluster_report.v1`, or `v2` with two or more reasons. Its effect weights cases equally. Its limitations
-state that the coverage of the interval is not established for the design.
-`rare_violation_upper.v2` reports the case violation rate and the share of clusters
-with a violation. These are different populations, so read each one with its own
-count. Set `stratum` to measure one stratum.
-
-A grouped comparison never gives a finding for `compare_versions`. With a registered
-margin, the goal is `undetermined` with `GROUP_OUTCOMES_NOT_RECORDED`, because the
-result does not record the change of each group. A violation limit can give a finding. See
-[grouped paired measurement](docs/contract/STATISTICS_CASE_GROUPS_V1.md).
+`paired_binary_cluster_report.v3`. Its effect weights cases equally and it records
+the outcomes of each group for `statistics_synthesis_policy.v4`. Its limitations
+state that the coverage of the percentile interval is not established for the design.
+`rare_violation_upper.v6` reports observed failures and blanks separately alongside
+the case violation rate and the share of clusters with a failure. These are different
+populations, so read each one with its own count. Set `stratum` to measure one stratum.
+See [grouped paired measurement](docs/contract/STATISTICS_CASE_GROUPS_V1.md).
 
 ### Record and check a versioned ledger
 
@@ -2124,45 +2141,39 @@ adds `refusal_details`. For each refused method, it gives the code, the current
 value, the requirement, and the next action. It also gives the state of the other
 goals. `--report-ready` includes the same details.
 
-Register a limit on violations with `max_violations` before the test. Its two findings
-are `limit_exceeded`, which gives `reject`, and `limit_not_exceeded`. They compare the
-count of the candidate with the limit. They do not say "harm", and they say nothing
-about the violation rate. Register `harm_margin` only if the outcome value 1 means correct,
-because the conclusion is reversed if 1 means a bad event. This policy has a margin and a limit of 2:
+Register a limit on violations with `max_violations` and `blanks` before the test. Its
+two findings are `limit_exceeded`, which gives `reject`, and `limit_not_exceeded`. They
+compare the count of the candidate with the limit. They do not say "harm", and they say
+nothing about the violation rate. Register `harm_margin` only if `one_means` is `"pass"`.
+This version 4 policy registers a margin of 10 percentage points and a limit of 2:
 
 ```sh
+cat > "$work/grouped-policy.json" <<'JSON'
+{"schema": "statistics_synthesis_policy.v4", "one_means": "pass",
+ "compare_versions": {"harm_margin": "0.1", "missing_outcomes": "count_against_candidate"},
+ "violation_rate": {"max_violations": 2, "blanks": "person_decides"}}
+JSON
 eosa statistics-ledger --ledger "$work/grouped-ledger.json" \
-  --for-self-improvement-gate --policy "$examples/report-synthesis-policy.json" \
-  --json > "$work/limit-synthesis.json"
+  --policy "$work/grouped-policy.json" --json > "$work/limit-synthesis.json"
 eosa statistics-ledger --ledger "$work/grouped-ledger.json" \
-  --for-self-improvement-gate --policy "$examples/report-synthesis-policy.json" --view summary
+  --policy "$work/grouped-policy.json" --view summary
 ```
 
-The summary starts with these lines:
-
-```text
-Synthesis: reject. At least one registered criterion is not met. Failed: violation_rate (above the limit).
-compare_versions: evidence leaves the finding undetermined (harm_margin)
-  Registered margin: 10 percentage points. A loss up to this margin is not called harm.
-violation_rate: above the limit (max_violations)
-  Limit exceeded. Candidate: 4. Baseline: not in the ledger. Registered limit: 2. Planned cases: 6. Counted outcome value: 0. This is a limit on the count, not evidence about the rate. eosa does not test the difference of the two counts.
-```
-
-In the JSON, the goal row of `violation_rate` has these numbers in `limit_counts`.
-There, `baseline` is `null` if the ledger has no source for the count, as in this grouped
-example. `null` is not 0. With the paired result of independent cases, `baseline` has the
-count. Register a limit below the number of planned cases. No result can exceed an equal
-or larger limit, so the finding is then `undetermined` with `LIMIT_CANNOT_BE_EXCEEDED`. See
+In the JSON, the goal row of `violation_rate` has the counts of both arms in
+`limit_counts`. Register a limit below the number of planned cases. No result can
+exceed an equal or larger limit, so the finding is then `undetermined` with
+`LIMIT_CANNOT_BE_EXCEEDED`. See
 [counts of the two arms](docs/contract/STATISTICS_LEDGER_V1.md#counts-of-the-two-arms).
 
 The next two declarations state unavailable outcomes, so eosa treats them as
 written after the run. They must match the results exactly. A declaration that you lock before the
 run states none.
 
-To record results from a checklist table, give the table with `--checklist` when
-you make the ledger and again when you read it. eosa projects the table again and
-checks the paired and groups identities. A checklist table always has groups, so its
-ledger never gives a finding for `compare_versions`, as for a grouped comparison:
+To record results from a checklist table (`checklist_table.v1`), give the table with
+`--checklist` when you make the ledger and again when you read it. eosa projects the
+table again and checks the paired and groups identities for `statistics-bounds` and
+`statistics-judge` (grouped `statistics-paired` and `statistics-rare` require version 2
+of the paired input):
 
 ```sh
 cat > "$work/checklist-declaration.json" <<'JSON'

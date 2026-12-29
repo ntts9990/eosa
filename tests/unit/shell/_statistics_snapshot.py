@@ -453,12 +453,9 @@ SCENARIOS: dict[str, Callable[[Scenario], None]] = {
     "resolution": resolution,
     "second-declaration": second_declaration,
     "locked-with-blanks": locked_with_blanks,
-    "groups": groups,
-    "groups-with-blanks": groups_with_blanks,
     "strata": strata,
     "cost": cost,
     "cost-with-blanks": cost_with_blanks,
-    "checklist": checklist,
     "multiverse": multiverse,
     "refusals": refusals,
 }

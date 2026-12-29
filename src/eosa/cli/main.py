@@ -715,37 +715,6 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 v2_only=True,
             ),
             profile(
-                "common-input-clustered",
-                ("input", "groups", "policy"),
-                (
-                    "goppi_eosa.paired_binary_common_input.v1",
-                    "statistics_case_groups.v1",
-                    "paired_binary_cluster_policy.v1",
-                ),
-                ("paired_binary_cluster_report.v1",
-                 statistics_paired.CLUSTER_REASONS_REPORT_SCHEMA),
-                v2_only=True,
-            ),
-            profile(
-                "exchange-clustered",
-                ("exchange", "stage", "split", "groups", "policy"),
-                ("statistics_case_groups.v1", "paired_binary_cluster_policy.v1"),
-                ("paired_binary_cluster_report.v1",
-                 statistics_paired.CLUSTER_REASONS_REPORT_SCHEMA),
-                v2_only=True,
-            ),
-            profile(
-                "policy-generate-clustered",
-                ("make_policy", "input", "groups", "seed_hex|seed_from_declaration"),
-                (
-                    "goppi_eosa.paired_binary_common_input.v1",
-                    "statistics_case_groups.v1",
-                    "statistics_selection_input.v2",
-                ),
-                ("paired_binary_cluster_policy.v1",),
-                v2_only=True,
-            ),
-            profile(
                 "common-input-v2",
                 ("input", "policy"),
                 (
@@ -827,24 +796,6 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 ("exchange", "stage", "split", "policy", "goppi_executable"),
                 ("rare_violation_policy.v1",),
                 ("rare_violation_upper.v1",),
-            ),
-            profile(
-                "stratum-v2",
-                ("input", "groups", "policy"),
-                (
-                    "goppi_eosa.paired_binary_common_input.v1",
-                    "statistics_case_groups.v1",
-                    "rare_violation_policy.v2",
-                ),
-                ("rare_violation_upper.v2",),
-                v2_only=True,
-            ),
-            profile(
-                "exchange-stratum-v2",
-                ("exchange", "stage", "split", "groups", "policy"),
-                ("statistics_case_groups.v1", "rare_violation_policy.v2"),
-                ("rare_violation_upper.v2",),
-                v2_only=True,
             ),
             profile(
                 "common-input-v2",
@@ -1005,7 +956,6 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 (
                     "statistics_selection_input.v1", "statistics_selection_input.v2",
                     "statistics_selection_input.v3", statistics_paired.REASONS_REPORT_SCHEMA,
-                    statistics_paired.CLUSTER_REASONS_REPORT_SCHEMA,
                 ),
                 OUTCOME_LEDGER_SCHEMAS,
                 v2_only=True,
@@ -1024,9 +974,7 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 ("declaration",),
                 (
                     "statistics_selection_input.v2",
-                    "paired_binary_cluster_report.v1",
                     "paired_missingness_bounds.v1",
-                    "rare_violation_upper.v2",
                     "judge_validity_known_label.v1",
                 ),
                 ("statistics_ledger.v3",),

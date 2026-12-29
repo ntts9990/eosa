@@ -1,7 +1,9 @@
 # Grouped paired measurement
 
-Use a `statistics_case_groups.v1` document to declare the clusters within an existing
-`goppi_eosa.paired_binary_common_input.v1` selection. The sidecar binds to the
+Use a `statistics_case_groups.v1` document to declare the clusters within a
+`goppi_eosa.paired_binary_common_input.v2` selection (version 1 with groups is not
+read any more for grouped comparison or violation rate; see
+[the versions](COMPARISON_QUESTION_V1.md#versions)). The sidecar binds to the
 selected input identity. For a standalone file this is the SHA-256 of the file
 bytes, including whitespace. Every planned case appears in exactly one cluster
 and, if supplied, exactly one stratum. Strata can cross cluster boundaries.
@@ -41,10 +43,11 @@ reports the plus-one calculation's resolution floor. Depending on the observed
 cluster sums, the floor can be unreachable.
 The result's nominal interval level describes the percentile computation.
 Assumption declarations and document timing are unverified.
-This result never gives a finding for `compare_versions` in a synthesis. It records
-the total change of all clusters, and a decision needs the change of each cluster.
-With a registered margin, the goal is `undetermined` with
-`GROUP_OUTCOMES_NOT_RECORDED`.
+With version 2 of the paired input (`paired_binary_cluster_report.v3`), the
+result records the outcomes of each group so `statistics_synthesis_policy.v4`
+can decide `compare_versions` from the groups. Earlier grouped report versions
+(`paired_binary_cluster_report.v1` and `.v2`) are not read any more
+(`VERSION_NOT_READ`).
 
 ## Synthetic simulation of the resampling idea
 

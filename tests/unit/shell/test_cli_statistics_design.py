@@ -136,7 +136,7 @@ def test_grouped_cli_policy_result_and_ledger_share_identity(
     assert cli([*common, "--policy", str(policy_file)]) == 0
     result_text = capsys.readouterr().out
     result = json.loads(result_text)
-    assert result["schema"] == "paired_binary_cluster_report.v1"
+    assert result["schema"] == "paired_binary_cluster_report.v3"
     assert result["result"]["effect"] == pytest.approx(1 / 3)
     assert result["result"]["test"]["total"] == 2**expected_clusters
     result_file.write_text(result_text)
@@ -147,13 +147,13 @@ def test_grouped_cli_policy_result_and_ledger_share_identity(
     ]) == 0
     ledger_text = capsys.readouterr().out
     ledger = json.loads(ledger_text)
-    assert ledger["schema"] == "statistics_ledger.v3"
+    assert ledger["schema"] == "statistics_ledger.v9"
     assert ledger["input_identity"] == result["source"]["identity"]
     ledger_file.write_text(ledger_text)
 
     assert cli(["statistics-ledger", "--ledger", str(ledger_file), "--json"]) == 0
     synthesis = json.loads(capsys.readouterr().out)
-    assert synthesis["schema"] == "statistics_synthesis.v2"
+    assert synthesis["schema"] == "statistics_synthesis.v7"
     assert synthesis["conclusion"] == "needs_human_review"
     assert synthesis["methods"][1]["values"]["clusters"] == expected_clusters
     assert cli(["statistics-ledger", "--ledger", str(ledger_file), "--view", "summary"]) == 0
@@ -172,16 +172,19 @@ def test_grouped_cli_policy_result_and_ledger_share_identity(
 
 def paired_document() -> dict[str, object]:
     return {
-        "schema": "goppi_eosa.paired_binary_common_input.v1",
+        "schema": "goppi_eosa.paired_binary_common_input.v2",
         "stage": "held_out",
         "split": "confirm",
         "primary_repeat_index": 0,
         "additional_repeat_slots_excluded": 0,
+        "one_means": "pass",
+        "mixed_order_kept": True,
+        "source": "eosa",
         "cases": [
             {
                 "case_id": case_id,
-                "baseline": {"status": "observed", "value": baseline},
-                "candidate": {"status": "observed", "value": candidate},
+                "baseline": {"status": "observed", "value": baseline, "run": None},
+                "candidate": {"status": "observed", "value": candidate, "run": None},
             }
             for case_id, baseline, candidate in (
                 ("case-1", 0, 1), ("case-2", 0, 1), ("case-3", 1, 0),

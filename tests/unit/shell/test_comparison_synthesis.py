@@ -322,7 +322,7 @@ def test_a_refused_blank_in_each_choice_rejects(tmp_path: Path) -> None:
     assert "MISSING_OUTCOME_REFUSED" in synthesis["reasons"]
 
 
-@pytest.mark.parametrize("scenario", ["independent", "groups", "multiverse"])
+@pytest.mark.parametrize("scenario", ["independent", "multiverse"])
 def test_the_old_rule_does_not_use_the_new_function(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, scenario: str
 ) -> None:
@@ -366,6 +366,75 @@ def test_capabilities_name_each_new_document(capsys: pytest.CaptureFixture[str])
     for name in ("synthesis-with-refusal-details", "report-ready-synthesis"):
         assert STATED_LEDGER_SCHEMA in ledger_profiles[name]["input_schemas"], name
         assert STATED_SYNTHESIS_SCHEMA in ledger_profiles[name]["output_schemas"], name
+    retired = {
+        "paired_binary_cluster_result.v1",
+        "paired_binary_cluster_result.v2",
+        "paired_binary_cluster_report.v1",
+        "paired_binary_cluster_report.v2",
+        "rare_violation_upper.v2",
+    }
+    assert {name for _, name in listed} & retired == set()
+
+
+def test_retired_grouped_v1_schemas_refused_in_ledger_and_report(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    document = paired_input([("pass", "pass")] * 4)
+    valid_ledger = make_ledger(tmp_path, document)
+    valid_synthesis = write(
+        tmp_path / "valid-synthesis.json", _synthesis(tmp_path, _policy(), valid_ledger)
+    )
+    valid_selection = write(
+        tmp_path / "valid-selection.json",
+        json.loads(valid_ledger.read_text(encoding="utf-8"))["selection"],
+    )
+    declaration = write(tmp_path / "declaration.json", {
+        "schema": "statistics_selection_input.v2",
+        "goals": ["compare_versions", "violation_rate"],
+        "measurement": {"kind": "binary", "levels": None},
+        "structure": {
+            "arms": 2, "pairing": "paired_by_case", "unit_of_analysis": "case",
+            "dependence": "clustered", "cluster_unit": "document",
+            "strata_declared": False, "planned_inventory": True,
+        },
+        "counts": {
+            "planned_cases": 4, "complete_cases": 4, "unavailable_slots": 0,
+            "repeats": 1, "clusters": 2, "judges": 1, "dimensions": 1, "agent_configs": 2,
+        },
+    })
+    refusal_exit = 2
+    prefix = "Evidence command could not complete: "
+    for schema in (
+        "paired_binary_cluster_result.v1",
+        "paired_binary_cluster_result.v2",
+        "paired_binary_cluster_report.v1",
+        "paired_binary_cluster_report.v2",
+        "rare_violation_upper.v2",
+    ):
+        retired_file = write(tmp_path / f"{schema}.json", {"schema": schema})
+        error = refusal("ledger", "--declaration", declaration, "--result", retired_file)
+        assert (error["schema"], error["reason"]) == ("evidence_error.v4", "VERSION_NOT_READ")
+        assert main([
+            "render-report", "--selection", str(valid_selection),
+            "--synthesis", str(retired_file), "--ledger", str(valid_ledger), "--format", "md",
+        ]) == refusal_exit
+        report_err = json.loads(capsys.readouterr().err.removeprefix(prefix))
+        assert (report_err["schema"], report_err["reason"]) == (
+            "evidence_error.v4", "VERSION_NOT_READ"
+        )
+    for entry_schema in ("paired_binary_cluster_report.v1", "rare_violation_upper.v2"):
+        saved_ledger = write(tmp_path / f"old-{entry_schema}.json", {
+            "schema": "statistics_ledger.v3",
+            "entries": [{"state": "recorded", "result_schema": entry_schema}],
+        })
+        assert main([
+            "render-report", "--selection", str(valid_selection),
+            "--synthesis", str(valid_synthesis), "--ledger", str(saved_ledger), "--format", "md",
+        ]) == refusal_exit
+        ledger_err = json.loads(capsys.readouterr().err.removeprefix(prefix))
+        assert (ledger_err["schema"], ledger_err["reason"]) == (
+            "evidence_error.v4", "VERSION_NOT_READ"
+        )
 
 
 def test_cost_ledger_with_policy_v4_does_not_claim_paired_input_v1(tmp_path: Path) -> None:

@@ -44,21 +44,18 @@ whose group shape matches the supplied input and sidecar. Policy assumptions
 default to unasserted. State them explicitly where the design supports them.
 The seed and declaration binding do not establish registration timing.
 
-If two or more reasons block the sign-flip test, the report is
-`paired_binary_cluster_report.v2`. `reasons` lists each reason of the interval, and
-`test_reasons` lists each reason of the test. `reason` and `test_reason` stay the
-first ones. In all other cases the report is `paired_binary_cluster_report.v1`.
+Grouped comparison and grouped violation-rate commands require version 2 of the
+paired input (`goppi_eosa.paired_binary_common_input.v2`) and write
+`paired_binary_cluster_report.v3` and `rare_violation_upper.v6`. Earlier grouped
+version 1 inputs and results (`paired_binary_cluster_report.v1`/`.v2`,
+`rare_violation_upper.v2`) are not read any more (`VERSION_NOT_READ`).
 
-Select a declared v2 design, record its results through `statistics-ledger`,
-and pass the resulting `statistics_ledger.v3` back to the command for synthesis.
-The ledger is `statistics_ledger.v6` if it has
-[counted outcomes](STATISTICS_LEDGER_V1.md#counted-outcomes) that the locked
-declaration does not have, or a result with two or more reasons.
-It is `statistics_ledger.v9` if its results are from version 2 of the paired input.
-See [blanks and the limit](STATISTICS_BLANKS_V1.md).
-The grouped method is descriptive in that synthesis. Its percentile interval has
-no established coverage for the design, and its result does not record the
-change of each group. The finding is `undetermined` with
-`GROUP_OUTCOMES_NOT_RECORDED`. A v1 declaration keeps the v1 decision
-table and ledger route. The capability profiles for the v2 routes are listed by
-`eosa capabilities --schema-version v2 --json`.
+Select a declared v2 design, record its v2-input results through
+`statistics-ledger` to get `statistics_ledger.v9`, and pass that ledger with
+`statistics_synthesis_policy.v4` for synthesis (`statistics_synthesis.v7`).
+See [the comparison question](COMPARISON_QUESTION_V1.md#versions) and
+[blanks and the limit](STATISTICS_BLANKS_V1.md). A v2 declaration with only
+known-label judge or missingness-bounds results from version 1 input still uses
+`statistics_ledger.v3` (or `v5` with `--checklist`). A v1 declaration keeps the
+v1 decision table and ledger route. The capability profiles for the v2 routes
+are listed by `eosa capabilities --schema-version v2 --json`.

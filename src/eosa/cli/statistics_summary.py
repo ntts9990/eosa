@@ -32,9 +32,6 @@ from eosa.instrument.evidence.statistics_blanks import (
 from eosa.instrument.evidence.statistics_cluster_paired import (
     POLICY_SCHEMA as CLUSTER_POLICY_SCHEMA,
 )
-from eosa.instrument.evidence.statistics_cluster_paired import (
-    REASONS_REPORT_SCHEMA as CLUSTER_REASONS_REPORT_SCHEMA,
-)
 from eosa.instrument.evidence.statistics_cost import RULE as COST_RULE
 from eosa.instrument.evidence.statistics_external_paired import (
     LEDGER_SCHEMA as EXTERNAL_LEDGER_SCHEMA,
@@ -43,7 +40,6 @@ from eosa.instrument.evidence.statistics_external_paired import (
     REPORT_SCHEMA as EXTERNAL_REPORT_SCHEMA,
 )
 from eosa.instrument.evidence.statistics_selection import (
-    CLUSTER_REPORT_SCHEMA,
     CLUSTER_RULE,
     JUDGE_VALIDITY_RULE,
     MAX_COUNT,
@@ -94,9 +90,6 @@ REASON_TEXT: Final = {
     ),
     "COST_ARM_NOT_CANDIDATE": (
         "The registered cost/time criterion names an arm other than the candidate."
-    ),
-    "GROUP_OUTCOMES_NOT_RECORDED": (
-        "The grouped result does not record the change of each group that a decision needs."
     ),
     "METHOD_NOT_MEASURED": "The criterion needs a result that was unavailable.",
     "INSUFFICIENT_INDEPENDENT_UNITS": (
@@ -611,9 +604,7 @@ VALUE_CELLS = ("fail_pass_cases", "pass_fail_cases", "fail_fail_cases", "pass_pa
 
 
 def render_paired(report: dict[str, object]) -> str:
-    if report["schema"] in (
-        CLUSTER_REPORT_SCHEMA, CLUSTER_REASONS_REPORT_SCHEMA, GROUPED_REPORT
-    ):
+    if report["schema"] == GROUPED_REPORT:
         result = _object(report["result"])
         counts = _object(result["counts"])
         interval = result["interval"]
@@ -718,24 +709,6 @@ def _render_split_rare(report: dict[str, object]) -> str:
 def render_rare(report: dict[str, object]) -> str:
     if is_split(report):
         return _render_split_rare(report)
-    if report["schema"] == "rare_violation_upper.v2":
-        case_block = _object(report["case_rate"])
-        cluster_block = _object(report["cluster_prevalence"])
-        reasons = result_reasons(STRATUM_RATE_RULE, report)
-        named = f"Reasons: {', '.join(reasons)}.\n" if len(reasons) > 1 else ""
-        premise = (
-            ""
-            if cluster_block["exact_upper"] is None
-            else "It needs independent clusters and bounds the average probability of a violation "
-            "over the planned clusters. "
-        )
-        return (
-            f"Violation arm: {_object(report['policy'])['arm']}. "
-            f"Case violation rate: {_percent(case_block['estimate'])}. "
-            f"Clusters with a violation: {_percent(cluster_block['estimate'])}.\n{named}"
-            f"Cluster-prevalence upper endpoint: {_percent(cluster_block['exact_upper'])} "
-            f"across {cluster_block['planned_clusters']} planned clusters. {premise}{ADVISORY}"
-        )
     counts = _object(report["counts"])
     policy = _object(report["policy"])
     named = reason_words(report["reason"], result_reasons(RARE_RULE, report))
