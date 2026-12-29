@@ -6,10 +6,11 @@ import copy
 import hashlib
 import io
 import json
+import re
 import shutil
 import tarfile
 from pathlib import Path
-from typing import Any, cast
+from typing import IO, Any, cast
 
 import pytest
 from _repo_paths import repo_root
@@ -384,6 +385,149 @@ def test_pinned_contract_missing_broken_mismatch_or_symlink_stops(tmp_path: Path
     )
     problems = importer.pinned_containment_problems(pins_path, eosa_copy)
     assert any("symbolic link" in problem for problem in problems)
+
+
+@pytest.mark.parametrize("target", ["release pins", "pinned index", "copy pins", "copy index"])
+@pytest.mark.parametrize(
+    ("raw", "reason"),
+    [
+        (None, "missing"),
+        (b"{", "is not JSON"),
+        (b"[]", "JSON object|invalid"),
+        (b'{"release": [], "contract_version": [], "files": []}', "schema|invalid"),
+        (b"[" * 2_000 + b"]" * 2_000, "is not JSON|JSON object|invalid"),
+        (b"1" * 5_000, "is not JSON"),
+        (b'{"extra":"\xff"}', "is not JSON"),
+        (b" " * 1_048_577, "exceeds 1048576 bytes"),
+    ],
+    ids=["missing", "syntax", "array", "shape", "depth", "large-number", "utf8", "oversized"],
+)
+def test_exchange_contract_cli_rejects_invalid_json_inputs(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], target: str, raw: bytes | None, reason: str
+) -> None:
+    eosa_copy, _ = _build_eosa_copy(tmp_path, CURRENT_CONTRACT)
+    pins_path = tmp_path / "pins.json"
+    index = tmp_path / "goppi-exchange-contract.json"
+    index.write_bytes(CURRENT_CONTRACT_BYTES)
+    release_pins = cast(Json, json.loads(PINS.read_bytes()))
+    release_pins["release"]["exchange_contract_sha256"] = _sha256(CURRENT_CONTRACT_BYTES)
+    pins_path.write_text(json.dumps(release_pins))
+    copy_pins = eosa_copy / "pins.json"
+    file = {
+        "release pins": pins_path,
+        "pinned index": index,
+        "copy pins": copy_pins,
+        "copy index": eosa_copy / "exchange-contract/contract.json",
+    }[target]
+    if raw is None:
+        file.unlink()
+    else:
+        file.write_bytes(raw)
+        if target == "pinned index":
+            release_pins["release"]["exchange_contract_sha256"] = _sha256(raw)
+            pins_path.write_text(json.dumps(release_pins))
+        if target == "copy index":
+            copy_pin = cast(Json, json.loads(copy_pins.read_bytes()))
+            copy_pin["contract_sha256"] = _sha256(raw)
+            copy_pins.write_text(json.dumps(copy_pin))
+
+    assert (
+        pin.main(
+            [
+                "check",
+                "--mode",
+                "exchange-contract",
+                "--pins",
+                str(pins_path),
+                "--exchange-contract-copy",
+                str(eosa_copy),
+            ]
+        )
+        == 1
+    )
+    result = json.loads(capsys.readouterr().out)
+    assert result["status"] == "mismatch"
+    assert re.search(reason, result["reason"]), result
+    assert result["problems"]
+
+
+@pytest.mark.parametrize("invalid", [None, "symlink", "escape", "oversized", "pin shape"])
+def test_exchange_contract_cli_reads_each_input_once(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    invalid: str | None,
+) -> None:
+    eosa_copy, _ = _build_eosa_copy(tmp_path, CURRENT_CONTRACT)
+    pins_path = tmp_path / "pins.json"
+    index = tmp_path / "goppi-exchange-contract.json"
+    index.write_bytes(CURRENT_CONTRACT_BYTES)
+    pins = cast(Json, json.loads(PINS.read_bytes()))
+    pins["release"]["exchange_contract_sha256"] = _sha256(CURRENT_CONTRACT_BYTES)
+    if invalid == "symlink":
+        pins_path.symlink_to(PINS)
+    elif invalid == "escape":
+        pins["release"]["exchange_contract_path"] = "../goppi-exchange-contract.json"
+    elif invalid == "pin shape":
+        pins["release"]["exchange_contract_path"] = ["goppi-exchange-contract.json"]
+    if invalid == "oversized":
+        index.write_bytes(b" " * 1_048_577)
+    if invalid != "symlink":
+        pins_path.write_text(json.dumps(pins))
+
+    tracked = dict.fromkeys(
+        (pins_path, index, eosa_copy / "pins.json", eosa_copy / "exchange-contract/contract.json"),
+        0,
+    )
+    original = Path.open
+
+    def count_open(path: Path, mode: str = "r", *args: Any, **kwargs: Any) -> IO[Any]:
+        if path in tracked:
+            tracked[path] += 1
+        return original(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", count_open)
+    assert pin.main(
+        [
+            "check",
+            "--mode",
+            "exchange-contract",
+            "--pins",
+            str(pins_path),
+            "--exchange-contract-copy",
+            str(eosa_copy),
+        ]
+    ) == (0 if invalid is None else 1)
+    result = json.loads(capsys.readouterr().out)
+    assert tracked[pins_path] == (0 if invalid == "symlink" else 1), tracked
+    assert tracked[index] == (1 if invalid is None else 0), tracked
+    assert all(count <= 1 for count in tracked.values()), tracked
+    if invalid is None:
+        assert result["goppi_contract_version"] == CURRENT_CONTRACT["contract_version"]
+        assert result["eosa_contract_version"] == CURRENT_CONTRACT["contract_version"]
+    else:
+        assert result["goppi_contract_version"] is None
+        assert result["reason"]
+
+
+def test_offline_containment_accepts_both_contract_indexes_at_the_limit(tmp_path: Path) -> None:
+    target, raw = _build_eosa_copy(tmp_path, CURRENT_CONTRACT)
+    copy_index = target / "exchange-contract/contract.json"
+    copy_pins = target / "pins.json"
+    at_limit = raw.ljust(1_048_576, b" ")
+    oversized = at_limit + b" "
+    pins = cast(Json, json.loads(copy_pins.read_bytes()))
+    for payload, expected in (
+        (at_limit, []),
+        (oversized, ["eosa exchange-contract/contract.json: exceeds 1048576 bytes"]),
+    ):
+        copy_index.write_bytes(payload)
+        pins["contract_sha256"] = _sha256(payload)
+        copy_pins.write_text(json.dumps(pins))
+        assert importer.containment_problems(at_limit, target) == expected
+    assert importer.containment_problems(oversized, target) == [
+        "goppi contract.json: exceeds 1048576 bytes"
+    ]
 
 
 def test_release_pin_refresh_and_exchange_contract_cli(

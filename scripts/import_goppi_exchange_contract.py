@@ -5,14 +5,13 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import math
 import os
 import re
 import shutil
 import stat
 import sys
 from pathlib import Path, PurePosixPath
-from typing import Any, TypeGuard, cast
+from typing import Any, NamedTuple, TypeGuard, cast
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / "fixtures/conformance/goppi-exchange-contract"
@@ -30,6 +29,18 @@ SOURCE_LINE = re.compile(r"^Source commit: `[0-9a-f]{40}`$", re.MULTILINE)
 
 class ContractError(Exception):
     """The contract cannot be imported."""
+
+
+class PinnedContainment(NamedTuple):
+    """Containment result with evidence from the same reads that were checked."""
+
+    problems: list[str]
+    goppi_version: str | None = None
+    contract_path: str | None = None
+    expected_digest: str | None = None
+    actual_digest: str | None = None
+    goppi_contract_version: str | None = None
+    eosa_contract_version: str | None = None
 
 
 def sha256(data: bytes) -> str:
@@ -65,34 +76,43 @@ def _lstat_entry(path: Path, rel_path: str, *, missing_reason: str) -> os.stat_r
     return entry_stat
 
 
-def read_safe_regular_file(
-    root: Path, rel_path: str, *, max_bytes: int | None = None
-) -> bytes:
+def _read_contract_file(path: Path, rel_path: str, size: int, max_bytes: int | None) -> bytes:
+    if max_bytes is None:
+        return path.read_bytes()
+    with path.open("rb") as stream:
+        data = stream.read(size + 1)
+    if len(data) > max_bytes:
+        raise ContractError(f"{rel_path}: exceeds {max_bytes} bytes")
+    if len(data) > size:
+        raise ContractError(f"{rel_path}: file grew while being read")
+    return data
+
+
+def read_safe_regular_file(root: Path, rel_path: str, *, max_bytes: int | None = None) -> bytes:
     """Read a regular file inside ``root`` without following any symlink at or below ``root``."""
     if not is_safe_relative_path(rel_path):
         raise ContractError(f"{rel_path}: not a relative contract path")
     root_stat = _lstat_entry(root, rel_path, missing_reason="contract directory is missing")
     if not stat.S_ISDIR(root_stat.st_mode):
         raise ContractError(f"{rel_path}: contract directory is missing")
-    real_root = root.resolve()
     parts = rel_path.split("/")
     current = root
-    for index, part in enumerate(parts):
+    for part in parts[:-1]:
         current = current / part
-        entry_stat = _lstat_entry(current, rel_path, missing_reason="missing")
-        if index < len(parts) - 1:
-            if not stat.S_ISDIR(entry_stat.st_mode):
-                raise ContractError(f"{rel_path}: missing")
-        elif not stat.S_ISREG(entry_stat.st_mode):
-            raise ContractError(f"{rel_path}: not a regular file")
-        elif max_bytes is not None and entry_stat.st_size > max_bytes:
-            raise ContractError(f"{rel_path}: exceeds {max_bytes} bytes")
-    if not current.resolve().is_relative_to(real_root):
-        raise ContractError(f"{rel_path}: escapes the contract directory")
-    data = current.read_bytes()
-    if max_bytes is not None and len(data) > max_bytes:
+        if not stat.S_ISDIR(_lstat_entry(current, rel_path, missing_reason="missing").st_mode):
+            raise ContractError(f"{rel_path}: missing")
+    current = current / parts[-1]
+    entry_stat = _lstat_entry(current, rel_path, missing_reason="missing")
+    if not stat.S_ISREG(entry_stat.st_mode):
+        raise ContractError(f"{rel_path}: not a regular file")
+    if max_bytes is not None and entry_stat.st_size > max_bytes:
         raise ContractError(f"{rel_path}: exceeds {max_bytes} bytes")
-    return data
+    try:
+        if not current.resolve().is_relative_to(root.resolve()):
+            raise ContractError(f"{rel_path}: escapes the contract directory")
+        return _read_contract_file(current, rel_path, entry_stat.st_size, max_bytes)
+    except (OSError, ValueError, RuntimeError) as error:
+        raise ContractError(f"{rel_path}: cannot be read: {error}") from error
 
 
 def _json_equal(left: object, right: object) -> bool:
@@ -103,7 +123,7 @@ def _json_equal(left: object, right: object) -> bool:
     elif isinstance(left, bool) or isinstance(right, bool):
         result = type(left) is type(right) and left == right
     elif isinstance(left, int | float) and isinstance(right, int | float):
-        result = not (math.isnan(left) or math.isnan(right)) and left == right
+        result = left == right
     elif isinstance(left, str) and isinstance(right, str):
         result = left == right
     elif isinstance(left, list) and isinstance(right, list):
@@ -177,9 +197,7 @@ def _validate_format_members(
         return
     for member_name, rule in cast(dict[str, object], members).items():
         if not isinstance(rule, dict):
-            problems.append(
-                f"{label}: format {fmt_id}: member {member_name} must be a JSON object"
-            )
+            problems.append(f"{label}: format {fmt_id}: member {member_name} must be a JSON object")
         elif "optional" in rule and not isinstance(rule["optional"], bool):
             problems.append(
                 f"{label}: format {fmt_id}: member {member_name}.optional must be a boolean"
@@ -277,7 +295,7 @@ def parse_contract_index(raw: bytes, label: str) -> tuple[dict[str, Any] | None,
         return None, [f"{label}: exceeds {MAX_CONTRACT_BYTES} bytes"]
     try:
         parsed = _loads_strict_json(raw)
-    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+    except (ValueError, RecursionError) as error:
         return None, [f"{label} is not JSON: {error}"]
     if not isinstance(parsed, dict):
         return None, [f"{label} is not a JSON object"]
@@ -312,7 +330,7 @@ def _load_verified_eosa_copy(eosa_copy: Path) -> tuple[dict[str, Any] | None, li
         pins_obj = _loads_strict_json(pins_raw)
     except ContractError as error:
         return None, [f"eosa {error}"]
-    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+    except (ValueError, RecursionError) as error:
         return None, [f"eosa pins.json is not JSON: {error}"]
     if not isinstance(pins_obj, dict):
         return None, ["eosa pins.json is invalid or missing contract_version/contract_sha256"]
@@ -356,9 +374,7 @@ def _verify_copy_files_on_disk(
 ) -> None:
     for rel_path, claim in eosa_files.items():
         try:
-            data = read_safe_regular_file(
-                eosa_copy, rel_path, max_bytes=cast(int, claim["bytes"])
-            )
+            data = read_safe_regular_file(eosa_copy, rel_path, max_bytes=cast(int, claim["bytes"]))
         except ContractError as error:
             problems.append(f"eosa {error}")
             continue
@@ -407,10 +423,7 @@ def _check_format_containment(
     for member_name, e_rule in e_members.items():
         if member_name not in g_members and e_rule.get("optional") is not True:
             problems.append(f"format {fmt_id}: eosa requires extra member {member_name}")
-    e_examples = {
-        cast(str, ex["name"]): ex
-        for ex in cast(list[dict[str, Any]], e_fmt["examples"])
-    }
+    e_examples = {cast(str, ex["name"]): ex for ex in cast(list[dict[str, Any]], e_fmt["examples"])}
     for g_ex in cast(list[dict[str, Any]], g_fmt["examples"]):
         ex_name = cast(str, g_ex["name"])
         e_ex = e_examples.get(ex_name)
@@ -424,9 +437,7 @@ def _check_format_containment(
             )
 
 
-def containment_problems(
-    goppi_contract_bytes: bytes, eosa_copy: Path = TARGET
-) -> list[str]:
+def containment_problems(goppi_contract_bytes: bytes, eosa_copy: Path = TARGET) -> list[str]:
     """Verify ``eosa_copy`` matches its own ``pins.json`` and contains Goppi's exchange contract."""
     goppi_contract, goppi_problems = parse_contract_index(
         goppi_contract_bytes, "goppi contract.json"
@@ -436,26 +447,33 @@ def containment_problems(
     eosa_contract, copy_load_problems = _load_verified_eosa_copy(eosa_copy)
     if eosa_contract is None:
         return copy_load_problems
+    return _compare_contracts(goppi_contract, eosa_contract, eosa_copy)
 
+
+def _compare_contracts(
+    goppi_contract: dict[str, Any], eosa_contract: dict[str, Any], eosa_copy: Path
+) -> list[str]:
     problems: list[str] = []
     _verify_copy_files_on_disk(
         eosa_copy, cast(dict[str, dict[str, Any]], eosa_contract["files"]), problems
     )
     _check_files_and_schemas_containment(goppi_contract, eosa_contract, problems)
     eosa_formats = {
-        cast(str, fmt["id"]): fmt
-        for fmt in cast(list[dict[str, Any]], eosa_contract["formats"])
+        cast(str, fmt["id"]): fmt for fmt in cast(list[dict[str, Any]], eosa_contract["formats"])
     }
     for g_fmt in cast(list[dict[str, Any]], goppi_contract["formats"]):
         e_fmt = eosa_formats.get(cast(str, g_fmt["id"]))
         if e_fmt is None:
             problems.append(f"format {g_fmt['id']}: missing from eosa's exchange contract")
         else:
-            _check_format_containment(g_fmt, e_fmt, problems)
+            try:
+                _check_format_containment(g_fmt, e_fmt, problems)
+            except RecursionError:
+                problems.append(f"format {g_fmt['id']}: contract values are nested too deeply")
     return list(dict.fromkeys(problems))
 
 
-def _parse_release_contract_pin(pins_path: Path) -> tuple[str, str]:
+def _parse_release_contract_pin(pins_path: Path) -> tuple[str, str, str | None]:
     try:
         pins_raw = read_safe_regular_file(
             pins_path.parent, pins_path.name, max_bytes=MAX_CONTRACT_BYTES
@@ -463,7 +481,7 @@ def _parse_release_contract_pin(pins_path: Path) -> tuple[str, str]:
         pins_obj = _loads_strict_json(pins_raw)
     except ContractError as error:
         raise ContractError(f"release pins {error}") from error
-    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+    except (ValueError, RecursionError) as error:
         raise ContractError(f"release pins {pins_path.name} is not JSON: {error}") from error
     if not isinstance(pins_obj, dict):
         raise ContractError(f"release pins {pins_path.name} is not a JSON object")
@@ -486,37 +504,53 @@ def _parse_release_contract_pin(pins_path: Path) -> tuple[str, str]:
             "release.exchange_contract_sha256 is missing or invalid; "
             "refresh the pin with scripts/goppi_release_pin.py refresh --contract"
         )
-    return contract_rel, expected_sha
+    version = release_map.get("goppi_version")
+    if version is not None and (not isinstance(version, str) or not version):
+        raise ContractError("release.goppi_version is invalid")
+    return contract_rel, expected_sha, version
 
 
-def _load_pinned_contract_bytes(pins_path: Path) -> tuple[bytes | None, list[str]]:
+def check_pinned_containment(pins_path: Path, eosa_copy: Path = TARGET) -> PinnedContainment:
+    """Read and verify the release pins and both indexes before comparing their contents."""
     try:
-        contract_rel, expected_sha = _parse_release_contract_pin(pins_path)
+        contract_rel, expected_sha, goppi_version = _parse_release_contract_pin(pins_path)
     except ContractError as error:
-        return None, [str(error)]
+        return PinnedContainment([str(error)])
+    actual_sha = None
+    goppi_contract = eosa_contract = None
     try:
         goppi_raw = read_safe_regular_file(
             pins_path.parent, contract_rel, max_bytes=MAX_CONTRACT_BYTES
         )
     except ContractError as error:
-        return None, [f"pinned Goppi contract {error}"]
-    actual_sha = sha256(goppi_raw)
-    if actual_sha != expected_sha:
-        return None, [
-            f"pinned Goppi contract {contract_rel} has {actual_sha}, "
-            f"not release.exchange_contract_sha256 {expected_sha}"
-        ]
-    return goppi_raw, []
+        problems = [f"pinned Goppi contract {error}"]
+    else:
+        actual_sha = sha256(goppi_raw)
+        if actual_sha != expected_sha:
+            problems = [
+                f"pinned Goppi contract {contract_rel} has {actual_sha}, "
+                f"not release.exchange_contract_sha256 {expected_sha}"
+            ]
+        else:
+            goppi_contract, problems = parse_contract_index(goppi_raw, "goppi contract.json")
+    if goppi_contract is not None:
+        eosa_contract, problems = _load_verified_eosa_copy(eosa_copy)
+        if eosa_contract is not None:
+            problems = _compare_contracts(goppi_contract, eosa_contract, eosa_copy)
+    return PinnedContainment(
+        problems,
+        goppi_version,
+        contract_rel,
+        expected_sha,
+        actual_sha,
+        goppi_contract["contract_version"] if goppi_contract is not None else None,
+        eosa_contract["contract_version"] if eosa_contract is not None else None,
+    )
 
 
-def pinned_containment_problems(
-    pins_path: Path, eosa_copy: Path = TARGET
-) -> list[str]:
+def pinned_containment_problems(pins_path: Path, eosa_copy: Path = TARGET) -> list[str]:
     """Read the pinned Goppi contract index named in ``pins_path`` and check containment."""
-    goppi_raw, problems = _load_pinned_contract_bytes(pins_path)
-    if goppi_raw is None:
-        return problems
-    return containment_problems(goppi_raw, eosa_copy)
+    return check_pinned_containment(pins_path, eosa_copy).problems
 
 
 def contract_files(root: Path, contract_sha256: str) -> dict[str, bytes]:

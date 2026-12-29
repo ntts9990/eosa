@@ -203,10 +203,6 @@ def test_command_json_and_failure_status(
     contract_path = tmp_path / "contract.json"
     contract_path.write_bytes(contract_bytes)
     initial_pins = _pins(body)
-    initial_pins["release"]["exchange_contract_path"] = "goppi-exchange-contract.json"
-    initial_pins["release"]["exchange_contract_sha256"] = (
-        "sha256:" + hashlib.sha256(contract_bytes).hexdigest()
-    )
     pins_path.write_text(json.dumps(initial_pins))
     project = tmp_path / "pyproject.toml"
     project.write_text('[project]\nversion = "0.0.5"\n')
@@ -241,8 +237,26 @@ def test_command_json_and_failure_status(
     assert pins_path.read_bytes() == before
     assert "already exists with different content" in json.loads(capsys.readouterr().out)["reason"]
     tarball.write_bytes(body)
-    assert pin.main(["refresh", *args[1:], "--contract", str(contract_path)]) == 0
+    refresh_args = ["refresh", *args[1:], "--contract", str(contract_path)]
+    assert pin.main(refresh_args) == 0, capsys.readouterr().out
     assert json.loads(capsys.readouterr().out)["status"] == "match"
+    updated = json.loads(pins_path.read_bytes())
+    pinned_contract = tmp_path / updated["release"]["exchange_contract_path"]
+    assert pinned_contract.read_bytes() == contract_bytes
+    assert updated["release"] == {
+        **initial_pins["release"],
+        "exchange_contract_path": pinned_contract.name,
+        "exchange_contract_sha256": "sha256:" + hashlib.sha256(contract_bytes).hexdigest(),
+    }
+    assert updated["release_history"] == initial_pins["release_history"]
+    assert pin.main(refresh_args) == 0
+    assert json.loads(capsys.readouterr().out)["status"] == "match"
+    assert json.loads(pins_path.read_bytes()) == updated
+    contract_path.write_bytes(contract_bytes + b" ")
+    assert pin.main(refresh_args) == ERROR_EXIT
+    assert "already exists with different content" in json.loads(capsys.readouterr().out)["reason"]
+    assert json.loads(pins_path.read_bytes()) == updated
+    assert pinned_contract.read_bytes() == contract_bytes
 
 
 def test_candidate_record_cli_and_error_identity(

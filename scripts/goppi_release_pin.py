@@ -255,78 +255,35 @@ def inspect_exchange_contract(
     *, pins_path: Path = PINS, eosa_copy: Path = EXCHANGE_CONTRACT_COPY
 ) -> dict[str, Any]:
     """Check offline that ``eosa_copy`` matches its pin and contains the pinned Goppi contract."""
-    problems = exchange_contract.pinned_containment_problems(pins_path, eosa_copy)
-    goppi_version: str | None = None
-    contract_path: str | None = None
-    expected_contract_sha256: str | None = None
-    actual_contract_sha256: str | None = None
-    goppi_contract_version: str | None = None
-    eosa_contract_version: str | None = None
-    try:
-        pins = load_pins(pins_path)
-        pin_entry = release_pin(pins)
-        goppi_version = cast(str, pin_entry["goppi_version"])
-        raw_path = pin_entry.get("exchange_contract_path")
-        raw_sha = pin_entry.get("exchange_contract_sha256")
-        if isinstance(raw_path, str):
-            contract_path = raw_path
-        if isinstance(raw_sha, str):
-            expected_contract_sha256 = raw_sha
-        if contract_path is not None and exchange_contract.is_safe_relative_path(contract_path):
-            raw_contract = exchange_contract.read_safe_regular_file(
-                pins_path.parent,
-                contract_path,
-                max_bytes=exchange_contract.MAX_CONTRACT_BYTES,
-            )
-            actual_contract_sha256 = exchange_contract.sha256(raw_contract)
-            parsed_goppi, _ = exchange_contract.parse_contract_index(
-                raw_contract, "goppi contract.json"
-            )
-            if parsed_goppi is not None:
-                goppi_contract_version = cast(str, parsed_goppi["contract_version"])
-    except (PinError, exchange_contract.ContractError, OSError, json.JSONDecodeError):
-        pass
-    try:
-        eosa_raw = exchange_contract.read_safe_regular_file(
-            eosa_copy,
-            exchange_contract.CONTRACT,
-            max_bytes=exchange_contract.MAX_CONTRACT_BYTES,
-        )
-        parsed_eosa, _ = exchange_contract.parse_contract_index(
-            eosa_raw, f"eosa {exchange_contract.CONTRACT}"
-        )
-        if parsed_eosa is not None:
-            eosa_contract_version = cast(str, parsed_eosa["contract_version"])
-    except (exchange_contract.ContractError, OSError):
-        pass
+    checked = exchange_contract.check_pinned_containment(pins_path, eosa_copy)
+    problems = checked.problems
     reason = (
         None
         if not problems
         else (
-            "; ".join(problems)
-            + ". Update fixtures/conformance/goppi-exchange-contract with "
-            "scripts/import_goppi_exchange_contract.py or refresh the release pin with "
-            "scripts/goppi_release_pin.py refresh --contract."
+            "; ".join(problems) + ". Update fixtures/conformance/goppi-exchange-contract with "
+            "scripts/import_goppi_exchange_contract.py if the copy differs. For an existing "
+            "contract pin, restore the pinned index bytes. To add missing contract fields, "
+            "follow docs/release/GOPPI_PIN.md and use scripts/goppi_release_pin.py refresh "
+            "--contract with the original candidate inputs."
         )
     )
     return {
         "schema": "eosa.goppi_release_pin_check.v1",
         "mode": "exchange-contract",
-        "goppi_version": goppi_version,
-        "exchange_contract_path": contract_path,
-        "expected_contract_sha256": expected_contract_sha256,
-        "actual_contract_sha256": actual_contract_sha256,
-        "goppi_contract_version": goppi_contract_version,
-        "eosa_contract_version": eosa_contract_version,
+        "goppi_version": checked.goppi_version,
+        "exchange_contract_path": checked.contract_path,
+        "expected_contract_sha256": checked.expected_digest,
+        "actual_contract_sha256": checked.actual_digest,
+        "goppi_contract_version": checked.goppi_contract_version,
+        "eosa_contract_version": checked.eosa_contract_version,
         "status": "match" if not problems else "mismatch",
         "reason": reason,
         "problems": problems,
     }
 
 
-def _contract_release_fields(
-    contract_bytes: bytes | None, contract_path: str
-) -> dict[str, Any]:
+def _contract_release_fields(contract_bytes: bytes | None, contract_path: str) -> dict[str, Any]:
     if contract_bytes is None:
         return {}
     if not exchange_contract.is_safe_relative_path(contract_path):
@@ -381,7 +338,13 @@ def refresh(  # noqa: PLR0913
         if previous["source_commit"] is not None and source_commit is None:
             source_commit = cast(str, previous["source_commit"])
             new_release["source_commit"] = source_commit
-        if previous != new_release:
+        backfill = (
+            bool(contract_fields)
+            and not previous.keys() & contract_fields.keys()
+            and previous
+            == {key: value for key, value in new_release.items() if key not in contract_fields}
+        )
+        if previous != new_release and not backfill:
             raise PinError(f"release pin for {version} already exists with different content")
     pins["release_history"] = history
     pins["release"] = new_release

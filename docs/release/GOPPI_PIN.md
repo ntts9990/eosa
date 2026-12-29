@@ -1,6 +1,6 @@
 # Goppi release pin
 
-The Goppi release gate must supply its candidate tarball, confirmed version, and confirmed source commit before publication. Run this check against those exact inputs:
+The Goppi release gate must supply its candidate tarball, confirmed version, and confirmed source commit before publication. Run this check when a pin already exists for those exact inputs:
 
 ```sh
 python scripts/goppi_release_pin.py check --mode candidate \
@@ -9,7 +9,7 @@ python scripts/goppi_release_pin.py check --mode candidate \
   --source-commit FULL_40_CHARACTER_GIT_SHA
 ```
 
-Run this command to update the release pin after checking the candidate:
+To record a new release or add a contract to an existing release pin, run the refresh with those same confirmed candidate inputs:
 
 ```sh
 python scripts/goppi_release_pin.py refresh --mode candidate \
@@ -36,7 +36,7 @@ The `candidate-record` check compares `release` with `candidate_verification`. T
 
 The fixture member hashes, fixture tarball hash, and fixture producer record remain separate evidence. The fixture conformance checks continue to verify the pinned member bytes. An older pin without `candidate_verification` uses the fixture record. A new release with different candidate bytes needs `candidate_verification`. The committed check reads no tarball and makes no network request.
 
-Refreshing an existing version with the same commit and tarball is idempotent. Refreshing it with different content fails. Keep a confirmed source commit for a new version. Use `null` when an older commit cannot be confirmed.
+An existing release pin with neither contract field can be extended by supplying the same version, source commit, and tarball. Repeating the refresh with those inputs and the same contract succeeds. If a contract is already pinned, restore its original index bytes at the pinned path before rerunning the check. Changing an existing release's source commit, tarball, or pinned contract fails. Keep a confirmed source commit for a new version. Use `null` when an older commit cannot be confirmed.
 
 After npm publishes Goppi, run this check:
 
