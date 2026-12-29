@@ -15,22 +15,24 @@ Run this command to update the release pin after checking the candidate:
 python scripts/goppi_release_pin.py refresh --mode candidate \
   --tarball /path/to/goppi-candidate.tgz \
   --version 0.0.6 \
-  --source-commit FULL_40_CHARACTER_GIT_SHA
+  --source-commit FULL_40_CHARACTER_GIT_SHA \
+  --contract /path/to/goppi/fixtures/exchange-contract/contract.json
 ```
 
-The Eosa package version must equal the Goppi version. Update the Eosa version through the separate release process before you refresh a new pin. The command keeps older release pins in `release_history`. It records the checked candidate in `candidate_verification`. It does not change fixture member hashes, the fixture tarball hash, or the fixture producer record.
+The Eosa package version must equal the Goppi version. Update the Eosa version through the separate release process before you refresh a new pin. The command keeps older release pins in `release_history`. It records the checked candidate in `candidate_verification`, copies Goppi's `contract.json` bytes into `fixtures/conformance/goppi-execution-v2/goppi-exchange-contract.json`, and records `exchange_contract_path` and `exchange_contract_sha256` inside `release`. It does not change fixture member hashes, the fixture tarball hash, or the fixture producer record.
 
 A new version also needs its own candidate fixture in the same PR. The tests fail without it. [Producer compatibility](../../CONTRIBUTING.md#producer-compatibility) gives the steps.
 
 After the refresh, update `fixtures/conformance/goppi-execution-v2/README.md` and `SOURCE.md` in the same PR: `release` names the new version, and `release_history` also keeps the previous one.
 
-Before PyPI approval, the publish workflow checks the committed candidate record:
+Before PyPI approval, the publish workflow checks the committed candidate record and verifies offline that eosa's imported exchange contract copy still contains the pinned Goppi contract:
 
 ```sh
 python scripts/goppi_release_pin.py check --mode candidate-record
+python scripts/goppi_release_pin.py check --mode exchange-contract
 ```
 
-This check compares `release` with `candidate_verification`. The record includes the candidate version, confirmed source commit, tarball SHA-256, and package metadata SHA-256. `refresh --mode candidate` creates the record from the candidate tarball. The committed record alone does not prove the source commit or tarball origin. Goppi's release gate must check the same release pin against its candidate tarball before either package is published.
+The `candidate-record` check compares `release` with `candidate_verification`. The `exchange-contract` check verifies that `fixtures/conformance/goppi-exchange-contract/` matches its own `pins.json`, that the pinned `goppi-exchange-contract.json` matches `release.exchange_contract_sha256`, and that eosa's copy still contains every file, schema, format, and example of that Goppi contract (newer contract versions and extra `facts` keys in eosa are allowed). Both checks read only committed files and make no network request. The committed record alone does not prove the source commit, tarball origin, or contract origin. Goppi's release gate must check the same release pin and `exchange_contract_sha256` against its candidate tarball and `fixtures/exchange-contract/contract.json` before either package is published.
 
 The fixture member hashes, fixture tarball hash, and fixture producer record remain separate evidence. The fixture conformance checks continue to verify the pinned member bytes. An older pin without `candidate_verification` uses the fixture record. A new release with different candidate bytes needs `candidate_verification`. The committed check reads no tarball and makes no network request.
 

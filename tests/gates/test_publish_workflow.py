@@ -59,8 +59,17 @@ def test_release_publishes_core_then_app_after_full_checks() -> None:
         for step in steps
         if "goppi_release_pin.py check --mode candidate-record" in step.get("run", "")
     ]
-    assert steps.index(smoke) < steps.index(candidate) < steps.index(registry)
+    (contract,) = [
+        step
+        for step in steps
+        if "goppi_release_pin.py check --mode exchange-contract" in step.get("run", "")
+    ]
+    assert (
+        steps.index(smoke) < steps.index(candidate) < steps.index(contract) < steps.index(registry)
+    )
     assert "new_version=true" in candidate["run"]
+    assert "new_version=true" in contract["run"]
+    assert "steps.goppi-contract.outputs.new_version" in build["outputs"]["new_version"]
     assert all(
         "continue-on-error" not in step and "always()" not in step.get("if", "") for step in steps
     )

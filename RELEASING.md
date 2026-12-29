@@ -57,6 +57,11 @@ build ──▶ publish: eosa-core ──▶ publish-eosa: eosa ──▶ releas
 The Goppi candidate check runs before PyPI approval and does not contact npm.
 It compares the release version, source commit, and tarball SHA-256 with the
 reviewed candidate record in `fixtures/conformance/goppi-execution-v2/pins.json`.
+Right beside it, before PyPI approval and without network access, the build job
+also runs `scripts/goppi_release_pin.py check --mode exchange-contract` to
+verify that `fixtures/conformance/goppi-exchange-contract` matches its `pins.json`
+and still contains every file, schema, format, and example of the pinned Goppi
+exchange contract index.
 The candidate tarball check is a separate command in
 [Goppi release pin](docs/release/GOPPI_PIN.md).
 The release check runs after the Eosa PyPI uploads because Eosa publishes first.

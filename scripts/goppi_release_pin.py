@@ -17,13 +17,20 @@ from pathlib import Path
 from typing import Any, cast
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts import import_goppi_exchange_contract as exchange_contract  # noqa: E402
+
 PINS = ROOT / "fixtures/conformance/goppi-execution-v2/pins.json"
+EXCHANGE_CONTRACT_COPY = exchange_contract.TARGET
 PROJECT = ROOT / "pyproject.toml"
 SCHEMA = "eosa.goppi_execution_v2_fixture_pins.v1"
 CANDIDATE_EVIDENCE_SCHEMA = "eosa.goppi_candidate_verification.v1"
 VERSION = re.compile(r"0|[1-9][0-9]*")
 COMMIT = re.compile(r"[0-9a-f]{40}\Z")
 SHA256 = re.compile(r"[0-9a-f]{64}\Z")
+CONTRACT_SHA256 = re.compile(r"sha256:[0-9a-f]{64}\Z")
 PACKAGE = "@ntts9990/goppi"
 REGISTRY = "https://registry.npmjs.org"
 VERSION_PARTS = 3
@@ -75,6 +82,14 @@ def release_pin(pins: dict[str, Any]) -> dict[str, Any]:
         raise PinError("release tarball_sha256 is invalid")
     if commit is not None and (not isinstance(commit, str) or not COMMIT.fullmatch(commit)):
         raise PinError("release source_commit is invalid")
+    contract_sha = value.get("exchange_contract_sha256")
+    if contract_sha is not None and (
+        not isinstance(contract_sha, str) or not CONTRACT_SHA256.fullmatch(contract_sha)
+    ):
+        raise PinError("release exchange_contract_sha256 is invalid")
+    contract_path = value.get("exchange_contract_path")
+    if contract_path is not None and not exchange_contract.is_safe_relative_path(contract_path):
+        raise PinError("release exchange_contract_path is invalid")
     return value
 
 
@@ -236,13 +251,106 @@ def inspect(  # noqa: PLR0913
     return result
 
 
-def refresh(
+def inspect_exchange_contract(
+    *, pins_path: Path = PINS, eosa_copy: Path = EXCHANGE_CONTRACT_COPY
+) -> dict[str, Any]:
+    """Check offline that ``eosa_copy`` matches its pin and contains the pinned Goppi contract."""
+    problems = exchange_contract.pinned_containment_problems(pins_path, eosa_copy)
+    goppi_version: str | None = None
+    contract_path: str | None = None
+    expected_contract_sha256: str | None = None
+    actual_contract_sha256: str | None = None
+    goppi_contract_version: str | None = None
+    eosa_contract_version: str | None = None
+    try:
+        pins = load_pins(pins_path)
+        pin_entry = release_pin(pins)
+        goppi_version = cast(str, pin_entry["goppi_version"])
+        raw_path = pin_entry.get("exchange_contract_path")
+        raw_sha = pin_entry.get("exchange_contract_sha256")
+        if isinstance(raw_path, str):
+            contract_path = raw_path
+        if isinstance(raw_sha, str):
+            expected_contract_sha256 = raw_sha
+        if contract_path is not None and exchange_contract.is_safe_relative_path(contract_path):
+            raw_contract = exchange_contract.read_safe_regular_file(
+                pins_path.parent,
+                contract_path,
+                max_bytes=exchange_contract.MAX_CONTRACT_BYTES,
+            )
+            actual_contract_sha256 = exchange_contract.sha256(raw_contract)
+            parsed_goppi, _ = exchange_contract.parse_contract_index(
+                raw_contract, "goppi contract.json"
+            )
+            if parsed_goppi is not None:
+                goppi_contract_version = cast(str, parsed_goppi["contract_version"])
+    except (PinError, exchange_contract.ContractError, OSError, json.JSONDecodeError):
+        pass
+    try:
+        eosa_raw = exchange_contract.read_safe_regular_file(
+            eosa_copy,
+            exchange_contract.CONTRACT,
+            max_bytes=exchange_contract.MAX_CONTRACT_BYTES,
+        )
+        parsed_eosa, _ = exchange_contract.parse_contract_index(
+            eosa_raw, f"eosa {exchange_contract.CONTRACT}"
+        )
+        if parsed_eosa is not None:
+            eosa_contract_version = cast(str, parsed_eosa["contract_version"])
+    except (exchange_contract.ContractError, OSError):
+        pass
+    reason = (
+        None
+        if not problems
+        else (
+            "; ".join(problems)
+            + ". Update fixtures/conformance/goppi-exchange-contract with "
+            "scripts/import_goppi_exchange_contract.py or refresh the release pin with "
+            "scripts/goppi_release_pin.py refresh --contract."
+        )
+    )
+    return {
+        "schema": "eosa.goppi_release_pin_check.v1",
+        "mode": "exchange-contract",
+        "goppi_version": goppi_version,
+        "exchange_contract_path": contract_path,
+        "expected_contract_sha256": expected_contract_sha256,
+        "actual_contract_sha256": actual_contract_sha256,
+        "goppi_contract_version": goppi_contract_version,
+        "eosa_contract_version": eosa_contract_version,
+        "status": "match" if not problems else "mismatch",
+        "reason": reason,
+        "problems": problems,
+    }
+
+
+def _contract_release_fields(
+    contract_bytes: bytes | None, contract_path: str
+) -> dict[str, Any]:
+    if contract_bytes is None:
+        return {}
+    if not exchange_contract.is_safe_relative_path(contract_path):
+        raise PinError("exchange_contract_path must be a relative contract path")
+    parsed_contract, contract_problems = exchange_contract.parse_contract_index(
+        contract_bytes, "goppi contract.json"
+    )
+    if parsed_contract is None:
+        raise PinError(f"invalid Goppi exchange contract: {'; '.join(contract_problems)}")
+    return {
+        "exchange_contract_path": contract_path,
+        "exchange_contract_sha256": exchange_contract.sha256(contract_bytes),
+    }
+
+
+def refresh(  # noqa: PLR0913
     *,
     pins: dict[str, Any],
     version: str,
     body: bytes,
     source_commit: str | None,
     eosa: str,
+    contract_bytes: bytes | None = None,
+    contract_path: str = exchange_contract.DEFAULT_RELEASE_CONTRACT_FILE,
 ) -> dict[str, Any]:
     valid_version(version)
     if version != eosa:
@@ -251,30 +359,32 @@ def refresh(
         raise PinError("tarball and requested Goppi versions differ")
     if source_commit is not None and not COMMIT.fullmatch(source_commit):
         raise PinError("source commit must be a full lowercase Git SHA")
+    contract_fields = _contract_release_fields(contract_bytes, contract_path)
     previous = release_pin(pins)
     history = pins.get("release_history", {})
     if not isinstance(history, dict):
         raise PinError("release_history is invalid")
     old_version = cast(str, previous["goppi_version"])
-    if old_version != version:
-        if version in history:
-            raise PinError(f"historical release pin already exists: {version}")
-        history[old_version] = previous.copy()
-    else:
-        if previous["source_commit"] is not None and source_commit is None:
-            source_commit = cast(str, previous["source_commit"])
-        if previous != {
-            "goppi_version": version,
-            "source_commit": source_commit,
-            "tarball_sha256": hashlib.sha256(body).hexdigest(),
-        }:
-            raise PinError(f"release pin for {version} already exists with different content")
-    pins["release_history"] = history
-    pins["release"] = {
+    new_release: dict[str, Any] = {
         "goppi_version": version,
         "source_commit": source_commit,
         "tarball_sha256": hashlib.sha256(body).hexdigest(),
+        **contract_fields,
     }
+    if old_version != version:
+        if version in history:
+            raise PinError(f"historical release pin already exists: {version}")
+        history[old_version] = {
+            key: value for key, value in previous.items() if key != "exchange_contract_path"
+        }
+    else:
+        if previous["source_commit"] is not None and source_commit is None:
+            source_commit = cast(str, previous["source_commit"])
+            new_release["source_commit"] = source_commit
+        if previous != new_release:
+            raise PinError(f"release pin for {version} already exists with different content")
+    pins["release_history"] = history
+    pins["release"] = new_release
     pins["candidate_verification"] = {
         "schema": CANDIDATE_EVIDENCE_SCHEMA,
         "goppi_version": version,
@@ -286,18 +396,110 @@ def refresh(
     return pins
 
 
-def main(argv: list[str] | None = None) -> int:
+def _run_exchange_contract_cli(args: argparse.Namespace) -> int:
+    if args.action != "check" or any(
+        value is not None
+        for value in (args.tarball, args.version, args.source_commit, args.contract)
+    ):
+        print(
+            json.dumps(
+                {
+                    "schema": "eosa.goppi_release_pin_check.v1",
+                    "mode": args.mode,
+                    "status": "error",
+                    "reason": (
+                        "exchange-contract mode checks the committed pins and contract copy only"
+                    ),
+                },
+                sort_keys=True,
+            )
+        )
+        return 2
+    outcome = inspect_exchange_contract(pins_path=args.pins, eosa_copy=args.exchange_contract_copy)
+    print(json.dumps(outcome, sort_keys=True))
+    return 0 if outcome["status"] == "match" else 1
+
+
+def _read_cli_contract(args: argparse.Namespace) -> bytes | None:
+    if args.action != "refresh":
+        if args.contract is not None:
+            raise PinError("--contract is only accepted with refresh")
+        return None
+    if args.contract is None:
+        raise PinError(
+            "refresh requires --contract pointing to Goppi's "
+            "fixtures/exchange-contract/contract.json"
+        )
+    if args.contract.is_symlink() or not args.contract.is_file():
+        raise PinError(f"invalid --contract file: {args.contract}")
+    if args.contract.stat().st_size > exchange_contract.MAX_CONTRACT_BYTES:
+        raise PinError(
+            f"invalid --contract file: exceeds {exchange_contract.MAX_CONTRACT_BYTES} bytes"
+        )
+    return cast(Path, args.contract).read_bytes()
+
+
+def _load_cli_inputs(
+    args: argparse.Namespace, pins: dict[str, Any], error_context: dict[str, Any]
+) -> tuple[str, bytes | None, bytes | None]:
+    contract_bytes = _read_cli_contract(args)
+    if args.mode == "candidate":
+        if args.tarball is None or args.version is None or args.source_commit is None:
+            raise PinError("candidate mode requires --tarball, --version, and --source-commit")
+        body: bytes | None = cast(Path, args.tarball).read_bytes()
+        error_context["actual_sha256"] = hashlib.sha256(body).hexdigest()
+        version = valid_version(cast(str, args.version))
+    elif args.mode == "published":
+        if args.tarball is not None:
+            raise PinError("published mode reads the npm tarball, not --tarball")
+        version = valid_version(
+            cast(str, args.version)
+            if args.version
+            else cast(str, release_pin(pins)["goppi_version"])
+        )
+        body = published_tarball(version)
+        error_context["actual_sha256"] = hashlib.sha256(body).hexdigest()
+    else:
+        if args.action != "check" or any(
+            value is not None for value in (args.tarball, args.version, args.source_commit)
+        ):
+            raise PinError("candidate-record mode reads the committed pins only")
+        version = cast(str, release_pin(pins)["goppi_version"])
+        body = None
+    return version, body, contract_bytes
+
+
+def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("check", "refresh"))
     parser.add_argument(
-        "--mode", choices=("candidate", "candidate-record", "published"), required=True
+        "--mode",
+        choices=("candidate", "candidate-record", "published", "exchange-contract"),
+        required=True,
     )
     parser.add_argument("--pins", type=Path, default=PINS)
     parser.add_argument("--project", type=Path, default=PROJECT)
     parser.add_argument("--tarball", type=Path, help="tarball made by the candidate release gate")
     parser.add_argument("--version", help="confirmed candidate Goppi version")
     parser.add_argument("--source-commit", help="confirmed full candidate source commit")
-    args = parser.parse_args(argv)
+    parser.add_argument(
+        "--contract",
+        type=Path,
+        help="Goppi fixtures/exchange-contract/contract.json for refresh",
+    )
+    parser.add_argument(
+        "--exchange-contract-copy",
+        type=Path,
+        default=EXCHANGE_CONTRACT_COPY,
+        help="imported eosa exchange-contract copy directory",
+    )
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _build_parser().parse_args(argv)
+    if args.mode == "exchange-contract":
+        return _run_exchange_contract_cli(args)
     error_context: dict[str, Any] = {
         "goppi_version": None,
         "expected_sha256": None,
@@ -309,49 +511,25 @@ def main(argv: list[str] | None = None) -> int:
         error_context["goppi_version"] = pinned["goppi_version"]
         error_context["expected_sha256"] = pinned["tarball_sha256"]
         eosa = eosa_version(args.project)
-        if args.mode == "candidate":
-            if args.tarball is None or args.version is None or args.source_commit is None:
-                raise PinError("candidate mode requires --tarball, --version, and --source-commit")
-            body = cast(Path, args.tarball).read_bytes()
-            error_context["actual_sha256"] = hashlib.sha256(body).hexdigest()
-            version = valid_version(cast(str, args.version))
-        elif args.mode == "published":
-            if args.tarball is not None:
-                raise PinError("published mode reads the npm tarball, not --tarball")
-            version = valid_version(
-                cast(str, args.version)
-                if args.version
-                else cast(str, release_pin(pins)["goppi_version"])
-            )
-            body = published_tarball(version)
-            error_context["actual_sha256"] = hashlib.sha256(body).hexdigest()
-        else:
-            if args.action != "check" or any(
-                value is not None for value in (args.tarball, args.version, args.source_commit)
-            ):
-                raise PinError("candidate-record mode reads the committed pins only")
-            version = cast(str, release_pin(pins)["goppi_version"])
-            body = None
+        version, body, contract_bytes = _load_cli_inputs(args, pins, error_context)
         if args.action == "refresh":
+            contract_dest = args.pins.parent / exchange_contract.DEFAULT_RELEASE_CONTRACT_FILE
+            if contract_dest.is_symlink():
+                raise PinError(f"refusing to write symbolic link: {contract_dest}")
             updated = refresh(
                 pins=pins,
                 version=version,
                 body=cast(bytes, body),
                 source_commit=args.source_commit,
                 eosa=eosa,
+                contract_bytes=contract_bytes,
             )
+            if contract_bytes is not None:
+                contract_dest.write_bytes(contract_bytes)
             args.pins.write_text(
                 json.dumps(updated, indent=2, sort_keys=True) + "\n", encoding="utf-8"
             )
-            outcome = inspect(
-                mode=args.mode,
-                pins=updated,
-                eosa=eosa,
-                candidate=body if args.mode == "candidate" else None,
-                candidate_version=version if args.mode == "candidate" else None,
-                source_commit=args.source_commit,
-                fetch=lambda _: cast(bytes, body),
-            )
+            target_pins = updated
         else:
             if (
                 args.mode == "published"
@@ -359,15 +537,16 @@ def main(argv: list[str] | None = None) -> int:
                 and version != release_pin(pins)["goppi_version"]
             ):
                 raise PinError("published check must use the pinned Goppi version")
-            outcome = inspect(
-                mode=args.mode,
-                pins=pins,
-                eosa=eosa,
-                candidate=body if args.mode == "candidate" else None,
-                candidate_version=version if args.mode == "candidate" else None,
-                source_commit=args.source_commit,
-                fetch=lambda _: cast(bytes, body),
-            )
+            target_pins = pins
+        outcome = inspect(
+            mode=args.mode,
+            pins=target_pins,
+            eosa=eosa,
+            candidate=body if args.mode == "candidate" else None,
+            candidate_version=version if args.mode == "candidate" else None,
+            source_commit=args.source_commit,
+            fetch=lambda _: cast(bytes, body),
+        )
         print(json.dumps(outcome, sort_keys=True))
         return 0 if outcome["status"] == "match" else 1
     except (PinError, OSError, json.JSONDecodeError, urllib.error.URLError) as error:

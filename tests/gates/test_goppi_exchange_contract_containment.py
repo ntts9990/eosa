@@ -1,0 +1,526 @@
+"""Offline exchange contract containment checks for Goppi release pins."""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+import io
+import json
+import shutil
+import tarfile
+from pathlib import Path
+from typing import Any, cast
+
+import pytest
+from _repo_paths import repo_root
+from _script_loader import load_module_from_path
+
+from scripts import goppi_release_pin as pin
+
+ROOT = repo_root(Path(__file__).resolve())
+COPY = ROOT / "fixtures/conformance/goppi-exchange-contract"
+PINS = ROOT / "fixtures/conformance/goppi-execution-v2/pins.json"
+
+importer = load_module_from_path(
+    "import_goppi_exchange_contract", ROOT / "scripts/import_goppi_exchange_contract.py"
+)
+
+type Json = dict[str, Any]
+
+CURRENT_CONTRACT_BYTES = (COPY / "exchange-contract/contract.json").read_bytes()
+CURRENT_CONTRACT = cast(Json, json.loads(CURRENT_CONTRACT_BYTES))
+COMMIT = "a" * 40
+
+
+def _sha256(data: bytes) -> str:
+    return "sha256:" + hashlib.sha256(data).hexdigest()
+
+
+def _tarball(version: str = "0.0.6", *, payload: bytes = b"first") -> bytes:
+    target = io.BytesIO()
+    with tarfile.open(fileobj=target, mode="w:gz") as archive:
+        for name, data in (
+            (
+                "package/package.json",
+                json.dumps({"name": pin.PACKAGE, "version": version}).encode(),
+            ),
+            ("package/payload", payload),
+        ):
+            member = tarfile.TarInfo(name)
+            member.size = len(data)
+            archive.addfile(member, io.BytesIO(data))
+    return target.getvalue()
+
+
+def _build_eosa_copy(
+    tmp_path: Path,
+    contract: Json,
+    *,
+    name: str = "copy",
+    pins_override: Json | None = None,
+) -> tuple[Path, bytes]:
+    target = tmp_path / name
+    target.mkdir(parents=True, exist_ok=True)
+    for rel_path in contract["files"]:
+        dest = target / rel_path
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(COPY / rel_path, dest)
+    raw = (json.dumps(contract, indent=2) + "\n").encode("utf-8")
+    index_path = target / "exchange-contract/contract.json"
+    index_path.parent.mkdir(parents=True, exist_ok=True)
+    index_path.write_bytes(raw)
+    pins: Json = {
+        "schema": "eosa.goppi_exchange_contract_pins.v1",
+        "source_commit": COMMIT,
+        "contract_version": contract["contract_version"],
+        "contract_sha256": _sha256(raw),
+        **(pins_override or {}),
+    }
+    (target / "pins.json").write_text(json.dumps(pins, indent=2) + "\n", encoding="utf-8")
+    return target, raw
+
+
+def _strip_v3_additions(clone: Json) -> None:
+    clone["formats"] = [
+        fmt
+        for fmt in clone["formats"]
+        if fmt["id"] not in {"paired-binary-common.v3", "paired-binary-common-report.v3"}
+    ]
+    clone["schemas"].pop(
+        "exchange-contract/schemas/goppi_eosa.paired_binary_common_result.v3.schema.json", None
+    )
+    clone["schemas"].pop(
+        "exchange-contract/schemas/goppi_eosa.paired_binary_common_report.v3.schema.json", None
+    )
+    for key in list(clone["files"]):
+        if ".v3" in key or "-v3" in key:
+            del clone["files"][key]
+
+
+def _strip_v1_1_additions(clone: Json, *, with_optional: bool) -> None:
+    clone["schemas"].pop(
+        "exchange-contract/schemas/goppi.baseline_case_exchange.v2.extended.schema.json", None
+    )
+    clone["schemas"].pop(
+        "exchange-contract/schemas/goppi.paired_run_exchange.v2.extended.schema.json", None
+    )
+    for fmt in clone["formats"]:
+        if fmt["id"] == "baseline-case-exchange.v2":
+            fmt["examples"] = [ex for ex in fmt["examples"] if ex["name"] == "mixed"]
+            fmt["examples"][0]["facts"].pop("usage", None)
+            fmt["examples"][0]["facts"].pop("cost_total", None)
+        elif fmt["id"] == "paired-run-exchange.v2":
+            fmt["examples"] = [ex for ex in fmt["examples"] if ex["name"] != "not-sent"]
+            for ex in fmt["examples"]:
+                ex["facts"].pop("thinking_level", None)
+        elif fmt["id"] == "evalset-authoring-exchange.v1" and not with_optional:
+            fmt["members"]["generation.json"].pop("optional", None)
+            fmt["members"]["evalset-approval.json"].pop("optional", None)
+    for key in list(clone["files"]):
+        if any(
+            part in key
+            for part in (".extended.", "/cost-unknown/", "/declared-cost/", "/not-sent/")
+        ):
+            del clone["files"][key]
+
+
+def _derive_historical_contract(version: str, *, with_optional: bool = True) -> Json:
+    clone = copy.deepcopy(CURRENT_CONTRACT)
+    clone["contract_version"] = version
+    if version in {"1.1.0", "1.0.0"}:
+        _strip_v3_additions(clone)
+    if version == "1.0.0":
+        _strip_v1_1_additions(clone, with_optional=with_optional)
+    return clone
+
+
+def test_committed_release_pin_contract_is_contained_in_eosa_copy() -> None:
+    assert importer.pinned_containment_problems(PINS, COPY) == []
+
+
+def test_unchanged_copy_passes_containment(tmp_path: Path) -> None:
+    target, _ = _build_eosa_copy(tmp_path, CURRENT_CONTRACT)
+    assert importer.containment_problems(CURRENT_CONTRACT_BYTES, target) == []
+
+
+def test_deleted_folder_or_deleted_contract_json_stops(tmp_path: Path) -> None:
+    target, _ = _build_eosa_copy(tmp_path, CURRENT_CONTRACT)
+    (target / "exchange-contract/contract.json").unlink()
+    assert importer.containment_problems(CURRENT_CONTRACT_BYTES, target)
+    shutil.rmtree(target)
+    assert importer.containment_problems(CURRENT_CONTRACT_BYTES, target)
+
+
+def test_removed_format_example_or_one_byte_change_stops(tmp_path: Path) -> None:
+    dropped_format = copy.deepcopy(CURRENT_CONTRACT)
+    dropped_format["formats"] = dropped_format["formats"][1:]
+    target_no_fmt, _ = _build_eosa_copy(tmp_path, dropped_format, name="no-fmt")
+    problems = importer.containment_problems(CURRENT_CONTRACT_BYTES, target_no_fmt)
+    assert any("baseline-case-exchange.v2" in problem for problem in problems)
+
+    dropped_example = copy.deepcopy(CURRENT_CONTRACT)
+    dropped_example["formats"][0]["examples"] = dropped_example["formats"][0]["examples"][1:]
+    target_no_ex, _ = _build_eosa_copy(tmp_path, dropped_example, name="no-ex")
+    problems = importer.containment_problems(CURRENT_CONTRACT_BYTES, target_no_ex)
+    assert any("mixed" in problem for problem in problems)
+
+    target_disk, _ = _build_eosa_copy(tmp_path, CURRENT_CONTRACT, name="disk-byte")
+    schema_rel = "exchange-contract/schemas/goppi.paired_run_exchange.v2.schema.json"
+    schema_file = target_disk / schema_rel
+    schema_file.write_bytes(schema_file.read_bytes() + b" ")
+    problems = importer.containment_problems(CURRENT_CONTRACT_BYTES, target_disk)
+    assert any(schema_rel in problem for problem in problems)
+
+    repinned = copy.deepcopy(CURRENT_CONTRACT)
+    modified = (COPY / schema_rel).read_bytes() + b" "
+    repinned["files"][schema_rel] = {"sha256": _sha256(modified), "bytes": len(modified)}
+    target_repinned, _ = _build_eosa_copy(tmp_path, repinned, name="repinned")
+    (target_repinned / schema_rel).write_bytes(modified)
+    problems = importer.containment_problems(CURRENT_CONTRACT_BYTES, target_repinned)
+    assert any(schema_rel in problem for problem in problems)
+
+
+def test_new_format_only_in_goppi_stops(tmp_path: Path) -> None:
+    goppi_extra = copy.deepcopy(CURRENT_CONTRACT)
+    extra_fmt = copy.deepcopy(CURRENT_CONTRACT["formats"][0])
+    extra_fmt["id"] = "future-only-in-goppi.v1"
+    goppi_extra["formats"].append(extra_fmt)
+    target, _ = _build_eosa_copy(tmp_path, CURRENT_CONTRACT)
+    problems = importer.containment_problems(
+        (json.dumps(goppi_extra, indent=2) + "\n").encode("utf-8"), target
+    )
+    assert any("future-only-in-goppi.v1" in problem for problem in problems)
+
+
+def test_version_bumped_without_pins_hash_update_stops(tmp_path: Path) -> None:
+    target, _ = _build_eosa_copy(tmp_path, CURRENT_CONTRACT, name="bumped-only")
+    bumped = copy.deepcopy(CURRENT_CONTRACT)
+    bumped["contract_version"] = "2.0.0"
+    (target / "exchange-contract/contract.json").write_text(
+        json.dumps(bumped, indent=2) + "\n", encoding="utf-8"
+    )
+    problems = importer.containment_problems(CURRENT_CONTRACT_BYTES, target)
+    assert any("not pins.json's" in problem for problem in problems)
+
+    # Same contract_version, only trailing newline added -> only the pins.json hash check catches it
+    ws_target, raw = _build_eosa_copy(tmp_path, CURRENT_CONTRACT, name="whitespace-only")
+    (ws_target / "exchange-contract/contract.json").write_bytes(raw + b"\n")
+    ws_problems = importer.containment_problems(CURRENT_CONTRACT_BYTES, ws_target)
+    assert any("not pins.json's" in problem for problem in ws_problems)
+
+
+def test_version_bumped_with_matching_pins_and_contained_contract_passes(tmp_path: Path) -> None:
+    bumped = copy.deepcopy(CURRENT_CONTRACT)
+    bumped["contract_version"] = "2.0.0"
+    bumped["formats"][0]["examples"][0]["facts"]["extra_eosa_fact"] = {"checked": True}
+    target, _ = _build_eosa_copy(tmp_path, bumped)
+    assert importer.containment_problems(CURRENT_CONTRACT_BYTES, target) == []
+
+
+def test_real_history_eosa_1_1_0_contains_goppi_1_0_0_and_1_2_0_contains_1_1_0(
+    tmp_path: Path,
+) -> None:
+    g100_no_opt = _derive_historical_contract("1.0.0", with_optional=False)
+    g100_opt = _derive_historical_contract("1.0.0", with_optional=True)
+    c110 = _derive_historical_contract("1.1.0")
+    eosa110, _ = _build_eosa_copy(tmp_path, c110, name="eosa-1-1-0")
+    eosa120, _ = _build_eosa_copy(tmp_path, CURRENT_CONTRACT, name="eosa-1-2-0")
+
+    for goppi_contract in (g100_no_opt, g100_opt):
+        raw = (json.dumps(goppi_contract, indent=2) + "\n").encode("utf-8")
+        assert importer.containment_problems(raw, eosa110) == []
+    assert (
+        importer.containment_problems((json.dumps(c110, indent=2) + "\n").encode("utf-8"), eosa120)
+        == []
+    )
+
+
+def test_facts_contained_keeps_bool_and_int_distinct() -> None:
+    assert importer.facts_contained({"a": 1, "b": {"c": 0}}, {"a": 1, "b": {"c": 0, "x": True}})
+    assert not importer.facts_contained({"a": 1}, {"a": True})
+    assert not importer.facts_contained({"a": 0}, {"a": False})
+    assert not importer.facts_contained({"a": 1, "b": 2}, {"a": 1})
+    assert not importer.facts_contained({"a": [1, 2]}, {"a": [1, 2, 3]})
+
+
+def test_path_traversal_and_symlinks_are_refused(tmp_path: Path) -> None:
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    secret = outside / "secret.json"
+    secret.write_bytes(b'{"secret":true}\n')
+
+    escape = copy.deepcopy(CURRENT_CONTRACT)
+    escape["files"]["../outside/secret.json"] = {
+        "sha256": _sha256(secret.read_bytes()),
+        "bytes": len(secret.read_bytes()),
+    }
+    target, _ = _build_eosa_copy(tmp_path, CURRENT_CONTRACT, name="escape-base")
+    problems = importer.containment_problems(
+        (json.dumps(escape, indent=2) + "\n").encode("utf-8"), target
+    )
+    assert any("relative contract path" in problem for problem in problems)
+
+    schema_rel = "exchange-contract/schemas/goppi.paired_run_exchange.v2.schema.json"
+    sym_file, _ = _build_eosa_copy(tmp_path, CURRENT_CONTRACT, name="sym-file")
+    (sym_file / schema_rel).unlink()
+    (sym_file / schema_rel).symlink_to(COPY / schema_rel)
+    problems = importer.containment_problems(CURRENT_CONTRACT_BYTES, sym_file)
+    assert any("symbolic link" in problem for problem in problems)
+
+    sym_dir, _ = _build_eosa_copy(tmp_path, CURRENT_CONTRACT, name="sym-dir")
+    shutil.rmtree(sym_dir / "exchange-contract/schemas")
+    (sym_dir / "exchange-contract/schemas").symlink_to(COPY / "exchange-contract/schemas")
+    problems = importer.containment_problems(CURRENT_CONTRACT_BYTES, sym_dir)
+    assert any("symbolic link" in problem for problem in problems)
+
+    sym_index, _ = _build_eosa_copy(tmp_path, CURRENT_CONTRACT, name="sym-index")
+    (sym_index / "exchange-contract/contract.json").unlink()
+    (sym_index / "exchange-contract/contract.json").symlink_to(
+        COPY / "exchange-contract/contract.json"
+    )
+    problems = importer.containment_problems(CURRENT_CONTRACT_BYTES, sym_index)
+    assert any("symbolic link" in problem for problem in problems)
+
+    sym_pins, _ = _build_eosa_copy(tmp_path, CURRENT_CONTRACT, name="sym-pins")
+    real_pins = outside / "pins.json"
+    shutil.copyfile(sym_pins / "pins.json", real_pins)
+    (sym_pins / "pins.json").unlink()
+    (sym_pins / "pins.json").symlink_to(real_pins)
+    problems = importer.containment_problems(CURRENT_CONTRACT_BYTES, sym_pins)
+    assert any("symbolic link" in problem for problem in problems)
+
+
+def test_pinned_contract_missing_broken_mismatch_or_symlink_stops(tmp_path: Path) -> None:
+    pin_dir = tmp_path / "pins-dir"
+    pin_dir.mkdir()
+    eosa_copy, _ = _build_eosa_copy(tmp_path, CURRENT_CONTRACT, name="eosa-copy")
+    contract_file = pin_dir / "goppi-exchange-contract.json"
+    contract_file.write_bytes(CURRENT_CONTRACT_BYTES)
+    digest = _sha256(CURRENT_CONTRACT_BYTES)
+    pins_path = pin_dir / "pins.json"
+
+    def write_pins(release: Json) -> None:
+        pins_path.write_text(
+            json.dumps({"schema": pin.SCHEMA, "members": {}, "release": release}),
+            encoding="utf-8",
+        )
+
+    write_pins(
+        {
+            "goppi_version": "0.0.6",
+            "source_commit": COMMIT,
+            "tarball_sha256": "b" * 64,
+            "exchange_contract_path": "goppi-exchange-contract.json",
+            "exchange_contract_sha256": digest,
+        }
+    )
+    assert importer.pinned_containment_problems(pins_path, eosa_copy) == []
+
+    # Missing hash
+    write_pins({"exchange_contract_path": "goppi-exchange-contract.json"})
+    assert importer.pinned_containment_problems(pins_path, eosa_copy)
+
+    # Missing path
+    write_pins({"exchange_contract_sha256": digest})
+    assert importer.pinned_containment_problems(pins_path, eosa_copy)
+
+    # Hash mismatch
+    write_pins(
+        {
+            "exchange_contract_path": "goppi-exchange-contract.json",
+            "exchange_contract_sha256": "sha256:" + "0" * 64,
+        }
+    )
+    assert importer.pinned_containment_problems(pins_path, eosa_copy)
+
+    # Path escaping folder
+    write_pins(
+        {
+            "exchange_contract_path": "../eosa-copy/exchange-contract/contract.json",
+            "exchange_contract_sha256": digest,
+        }
+    )
+    assert importer.pinned_containment_problems(pins_path, eosa_copy)
+
+    # Broken JSON and non-standard NaN/Infinity constants in pinned index
+    for bad_payload in (b"{not json", b'{"schema": "goppi_eosa.exchange_contract.v1", "v": NaN}'):
+        contract_file.write_bytes(bad_payload)
+        write_pins(
+            {
+                "exchange_contract_path": "goppi-exchange-contract.json",
+                "exchange_contract_sha256": _sha256(bad_payload),
+            }
+        )
+        assert importer.pinned_containment_problems(pins_path, eosa_copy)
+
+    # Wrong schema in pins.json
+    contract_file.write_bytes(CURRENT_CONTRACT_BYTES)
+    pins_path.write_text(
+        json.dumps(
+            {
+                "schema": "wrong.schema.v1",
+                "members": {},
+                "release": {
+                    "exchange_contract_path": "goppi-exchange-contract.json",
+                    "exchange_contract_sha256": digest,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert any(
+        "unknown schema" in problem
+        for problem in importer.pinned_containment_problems(pins_path, eosa_copy)
+    )
+
+    # Symlink for pinned index file
+    contract_file.unlink()
+    contract_file.symlink_to(COPY / "exchange-contract/contract.json")
+    write_pins(
+        {
+            "exchange_contract_path": "goppi-exchange-contract.json",
+            "exchange_contract_sha256": digest,
+        }
+    )
+    problems = importer.pinned_containment_problems(pins_path, eosa_copy)
+    assert any("symbolic link" in problem for problem in problems)
+
+
+def test_release_pin_refresh_and_exchange_contract_cli(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    body = _tarball("0.0.6")
+    pin_dir = tmp_path / "pin"
+    pin_dir.mkdir()
+    pins_path = pin_dir / "pins.json"
+    pins_path.write_text(
+        json.dumps(
+            {
+                "schema": pin.SCHEMA,
+                "members": {"fixture": {"bytes": 1, "sha256": "sha256:" + "0" * 64}},
+                "goppi_tarball_sha256": "fixture-hash-unchanged",
+                "release": {
+                    "goppi_version": "0.0.5",
+                    "source_commit": COMMIT,
+                    "tarball_sha256": hashlib.sha256(_tarball("0.0.5")).hexdigest(),
+                },
+                "release_history": {},
+            }
+        ),
+        encoding="utf-8",
+    )
+    project = tmp_path / "pyproject.toml"
+    project.write_text('[project]\nversion = "0.0.6"\n', encoding="utf-8")
+    tarball = tmp_path / "candidate.tgz"
+    tarball.write_bytes(body)
+    goppi_contract = tmp_path / "goppi-contract.json"
+    goppi_contract.write_bytes(CURRENT_CONTRACT_BYTES)
+    eosa_copy, _ = _build_eosa_copy(tmp_path, CURRENT_CONTRACT, name="eosa-copy")
+
+    rc = pin.main(
+        [
+            "refresh",
+            "--mode",
+            "candidate",
+            "--pins",
+            str(pins_path),
+            "--project",
+            str(project),
+            "--tarball",
+            str(tarball),
+            "--version",
+            "0.0.6",
+            "--source-commit",
+            COMMIT,
+            "--contract",
+            str(goppi_contract),
+        ]
+    )
+    assert rc == 0
+    _ = capsys.readouterr()
+    updated = json.loads(pins_path.read_bytes())
+    assert updated["release"]["exchange_contract_path"] == "goppi-exchange-contract.json"
+    assert updated["release"]["exchange_contract_sha256"] == _sha256(CURRENT_CONTRACT_BYTES)
+    assert (pin_dir / "goppi-exchange-contract.json").read_bytes() == CURRENT_CONTRACT_BYTES
+
+    # Upgrading to a newer version keeps the old sha256 in release_history without a stale path.
+    next_project = tmp_path / "pyproject-next.toml"
+    next_project.write_text('[project]\nversion = "0.0.7"\n', encoding="utf-8")
+    next_tarball = tmp_path / "candidate-next.tgz"
+    next_tarball.write_bytes(_tarball("0.0.7"))
+    next_contract = copy.deepcopy(CURRENT_CONTRACT)
+    next_contract["contract_version"] = "1.3.0"
+    next_contract_bytes = (json.dumps(next_contract, indent=2) + "\n").encode("utf-8")
+    next_contract_path = tmp_path / "goppi-contract-next.json"
+    next_contract_path.write_bytes(next_contract_bytes)
+    rc_next = pin.main(
+        [
+            "refresh",
+            "--mode",
+            "candidate",
+            "--pins",
+            str(pins_path),
+            "--project",
+            str(next_project),
+            "--tarball",
+            str(next_tarball),
+            "--version",
+            "0.0.7",
+            "--source-commit",
+            COMMIT,
+            "--contract",
+            str(next_contract_path),
+        ]
+    )
+    assert rc_next == 0
+    _ = capsys.readouterr()
+    upgraded = json.loads(pins_path.read_bytes())
+    assert "exchange_contract_path" not in upgraded["release_history"]["0.0.6"]
+    assert upgraded["release_history"]["0.0.6"]["exchange_contract_sha256"] == _sha256(
+        CURRENT_CONTRACT_BYTES
+    )
+    assert upgraded["release"]["exchange_contract_sha256"] == _sha256(next_contract_bytes)
+    assert (pin_dir / "goppi-exchange-contract.json").read_bytes() == next_contract_bytes
+
+    # Restore 0.0.6 pins/contract for the exchange-contract check assertions below.
+    pins_path.write_text(json.dumps(updated, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    (pin_dir / "goppi-exchange-contract.json").write_bytes(CURRENT_CONTRACT_BYTES)
+
+    check_rc = pin.main(
+        [
+            "check",
+            "--mode",
+            "exchange-contract",
+            "--pins",
+            str(pins_path),
+            "--project",
+            str(project),
+            "--exchange-contract-copy",
+            str(eosa_copy),
+        ]
+    )
+    assert check_rc == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["status"] == "match"
+    assert out["problems"] == []
+
+    # Delete contract.json in eosa_copy -> check must stop with clear reason
+    (eosa_copy / "exchange-contract/contract.json").unlink()
+    fail_rc = pin.main(
+        [
+            "check",
+            "--mode",
+            "exchange-contract",
+            "--pins",
+            str(pins_path),
+            "--project",
+            str(project),
+            "--exchange-contract-copy",
+            str(eosa_copy),
+        ]
+    )
+    assert fail_rc == 1
+    out = json.loads(capsys.readouterr().out)
+    assert out["status"] == "mismatch"
+    assert out["problems"]
+    assert out["reason"]

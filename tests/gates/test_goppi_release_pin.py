@@ -197,7 +197,17 @@ def test_command_json_and_failure_status(
 ) -> None:
     body = _tarball()
     pins_path = tmp_path / "pins.json"
-    pins_path.write_text(json.dumps(_pins(body)))
+    contract_bytes = (
+        pin.ROOT / "fixtures/conformance/goppi-exchange-contract/exchange-contract/contract.json"
+    ).read_bytes()
+    contract_path = tmp_path / "contract.json"
+    contract_path.write_bytes(contract_bytes)
+    initial_pins = _pins(body)
+    initial_pins["release"]["exchange_contract_path"] = "goppi-exchange-contract.json"
+    initial_pins["release"]["exchange_contract_sha256"] = (
+        "sha256:" + hashlib.sha256(contract_bytes).hexdigest()
+    )
+    pins_path.write_text(json.dumps(initial_pins))
     project = tmp_path / "pyproject.toml"
     project.write_text('[project]\nversion = "0.0.5"\n')
     tarball = tmp_path / "candidate.tgz"
@@ -226,10 +236,12 @@ def test_command_json_and_failure_status(
     assert result["expected_sha256"] != result["actual_sha256"]
     before = pins_path.read_bytes()
     assert pin.main(["refresh", *args[1:]]) == ERROR_EXIT
+    assert "refresh requires --contract" in json.loads(capsys.readouterr().out)["reason"]
+    assert pin.main(["refresh", *args[1:], "--contract", str(contract_path)]) == ERROR_EXIT
     assert pins_path.read_bytes() == before
     assert "already exists with different content" in json.loads(capsys.readouterr().out)["reason"]
     tarball.write_bytes(body)
-    assert pin.main(["refresh", *args[1:]]) == 0
+    assert pin.main(["refresh", *args[1:], "--contract", str(contract_path)]) == 0
     assert json.loads(capsys.readouterr().out)["status"] == "match"
 
 
