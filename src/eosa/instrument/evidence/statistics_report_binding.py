@@ -10,6 +10,7 @@ from eosa_core.canonical import content_digest
 
 from eosa.instrument.evidence.paired_decision import ExactUpper
 from eosa.instrument.evidence.paired_outcomes import PAIRED_INPUT
+from eosa.instrument.evidence.statistics_ledger_values import StatisticsLedgerError, ledger_integer
 from eosa.instrument.evidence.statistics_numbers import checked_integer
 from eosa.instrument.evidence.statistics_preview import with_previews
 from eosa.instrument.evidence.statistics_refusals import refusal_details
@@ -20,7 +21,6 @@ from eosa.instrument.evidence.statistics_synthesis import (
     OUTCOME_LEDGER_SCHEMAS,
     PAIRED_RULE,
     STATED_LEDGER_SCHEMA,
-    StatisticsLedgerError,
     ledger_profile,
     outcomes_possible,
     synthesis_schema,
@@ -144,6 +144,7 @@ def _pair_reference(pair: Artifact | None, ledger: Artifact) -> dict[str, object
     structure = object_at(declared["structure"])
     accounting = object_at(pair.document["accounting"])
     transitions = accounting.get("primary_transitions")
+    mismatch = "REPORT_PAIR_POPULATION_MISMATCH"
     require(
         pair.document["schema"] == "paired_binary_evidence.v1"
         and object_at(declared["measurement"])["kind"] == "binary"
@@ -154,20 +155,24 @@ def _pair_reference(pair: Artifact | None, ledger: Artifact) -> dict[str, object
         and accounting["primary_case_count"] == counts.get("planned_cases")
         and object_at(accounting["primary_repeat_zero"])["planned"] is not None
         and transitions is not None,
-        "REPORT_PAIR_POPULATION_MISMATCH",
+        mismatch,
     )
     primary_slots = object_at(accounting["primary_repeat_zero"])
-    planned, observed_one, observed_zero = (
-        checked_integer(primary_slots[key], 0)
-        for key in ("planned", "observed_one", "observed_zero")
-    )
+    try:
+        planned, observed_one, observed_zero = (
+            checked_integer(primary_slots[key], 0)
+            for key in ("planned", "observed_one", "observed_zero")
+        )
+    except ValueError as exc:
+        raise StatisticsLedgerError(mismatch, binding=True) from exc
+    declaration = parse_declaration(declared)
     require(
-        planned == PAIR_ARM_COUNT * checked_integer(counts["planned_cases"], 0)
+        planned == PAIR_ARM_COUNT * declaration.planned_cases
         and outcomes_possible(
-            ledger.document, parse_declaration(declared),
+            ledger.document, declaration,
             object_at(transitions)["complete_pair_count"], planned - observed_one - observed_zero,
         ),
-        "REPORT_PAIR_POPULATION_MISMATCH",
+        mismatch,
     )
     _check_primary_transitions(ledger.document, object_at(transitions))
     return {
@@ -204,8 +209,8 @@ def explain_primary_refusals(ledger: Document) -> list[dict[str, object]]:
         "complete_cases": 0, "unavailable_slots": declaration.arms * declaration.planned_cases,
     })
     declaration = replace(
-        declaration, complete_cases=checked_integer(counted["complete_cases"], 0),
-        unavailable_slots=checked_integer(counted["unavailable_slots"], 0),
+        declaration, complete_cases=ledger_integer(counted["complete_cases"], 0),
+        unavailable_slots=ledger_integer(counted["unavailable_slots"], 0),
     )
     identity = cast(str, object_at(selection["input"])["identity"])
     details = refusal_details(declaration, select_methods(declaration, identity))

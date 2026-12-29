@@ -25,7 +25,7 @@ from eosa.instrument.evidence.common_paired import (
     Case,
 )
 from eosa.instrument.evidence.paired_input import ENDPOINT_REASONS_V2, MISSING_REASONS_V2
-from eosa.instrument.evidence.statistics_numbers import checked_integer
+from eosa.instrument.evidence.statistics_ledger_values import ledger_integer
 from eosa.instrument.evidence.statistics_stratum import CaseSlice
 
 ARMS: Final = ("baseline", "candidate")
@@ -190,15 +190,15 @@ def read_split(result: Mapping[str, object], arm: str) -> ArmSplit:
     """Read one arm of a checked result that has the separate counts."""
     row = _object(_object(result["counts"])[arm])
     return ArmSplit(
-        checked_integer(row["observed_failures"], 0)
-        - checked_integer(row["endpoint_failures_counted"], 0),
+        ledger_integer(row["observed_failures"], 0)
+        - ledger_integer(row["endpoint_failures_counted"], 0),
         tuple(
-            (cast(str, item["reason"]), checked_integer(item["count"], 1))
+            (cast(str, item["reason"]), ledger_integer(item["count"], 1))
             for item in _rows(row["endpoint_failures_by_reason"])
         ),
         tuple(
             (cast(str, item["source_status"]), cast(str, item["reason"]),
-             checked_integer(item["count"], 1))
+             ledger_integer(item["count"], 1))
             for item in _rows(row["blanks_by_reason"])
         ),
     )
@@ -217,8 +217,8 @@ def value_counts(result: Mapping[str, object], *, other: bool = False) -> tuple[
         return split.recorded_failures, split.without_outcome
     counts = _object(result["counts"])
     return (
-        checked_integer(counts["observed_violations"], 0),
-        checked_integer(counts["unavailable_opportunities"], 0),
+        ledger_integer(counts["observed_violations"], 0),
+        ledger_integer(counts["unavailable_opportunities"], 0),
     )
 
 
@@ -226,13 +226,13 @@ def unavailable_count(result: Mapping[str, object], *, other: bool = False) -> i
     """Count the outcomes without a value, as `value_counts` does."""
     if is_split(result):
         return value_counts(result, other=other)[1]
-    return checked_integer(_object(result["counts"])["unavailable_opportunities"], 0)
+    return ledger_integer(_object(result["counts"])["unavailable_opportunities"], 0)
 
 
 def reason_counts(rows: object) -> Counter[tuple[str, str]]:
     """Read `unavailable_by_reason` of a paired result."""
     return Counter({
-        (cast(str, row["source_status"]), cast(str, row["reason"])): checked_integer(
+        (cast(str, row["source_status"]), cast(str, row["reason"])): ledger_integer(
             row["count"], 1,
         )
         for row in _rows(rows)
@@ -268,9 +268,9 @@ def _has_limit_without_blanks(result: Mapping[str, object]) -> bool:
 def split_counts_hold(result: Mapping[str, object]) -> bool:
     """Check that the numbers of a result with separate counts agree with each other."""
     counts, policy = _object(result["counts"]), _object(result["policy"])
-    planned = checked_integer(counts["planned_opportunities"], 1)
-    complete = checked_integer(counts["complete_cases"], 0, planned)
-    value = checked_integer(policy["violation_value"], 0, 1)
+    planned = ledger_integer(counts["planned_opportunities"], 1)
+    complete = ledger_integer(counts["complete_cases"], 0, planned)
+    value = ledger_integer(policy["violation_value"], 0, 1)
     missing: list[int] = []
     for arm in ARMS:
         split = read_split(result, arm)

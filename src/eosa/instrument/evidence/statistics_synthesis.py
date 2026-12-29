@@ -78,7 +78,11 @@ from eosa.instrument.evidence.statistics_cost import (
     median_interval,
 )
 from eosa.instrument.evidence.statistics_cost import RULE as COST_RULE
-from eosa.instrument.evidence.statistics_numbers import MAX_SAFE_INTEGER, checked_integer
+from eosa.instrument.evidence.statistics_ledger_values import (
+    StatisticsLedgerError as StatisticsLedgerError,
+)
+from eosa.instrument.evidence.statistics_ledger_values import ledger_integer as _int
+from eosa.instrument.evidence.statistics_numbers import checked_integer
 from eosa.instrument.evidence.statistics_selection import (
     CLUSTER_RULE,
     COST_RULES,
@@ -250,15 +254,6 @@ SYNTHESIS_LIMITATIONS: Final = (
 )
 
 
-class StatisticsLedgerError(ValueError):
-    """Results or a ledger do not bind to one declaration, selection, and input."""
-
-    def __init__(self, code: str, *, binding: bool = False) -> None:
-        super().__init__(code)
-        self.code = code
-        self.binding = binding
-
-
 @dataclass(frozen=True, slots=True)
 class SuppliedResult:
     schema: str
@@ -423,13 +418,6 @@ def _sequence(value: object) -> Sequence[object]:
     if not isinstance(value, list):
         raise StatisticsLedgerError("INVALID_LEDGER")
     return cast(Sequence[object], value)
-
-
-def _int(value: object, minimum: int = -MAX_SAFE_INTEGER, maximum: int = MAX_SAFE_INTEGER) -> int:
-    try:
-        return checked_integer(value, minimum, maximum)
-    except ValueError as exc:
-        raise StatisticsLedgerError("INVALID_LEDGER") from exc
 
 
 def _number(value: object) -> float:

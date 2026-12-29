@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from _comparison_inputs import make_ledger, paired_input
 from _gate_option import GATE
 from _repo_paths import repo_root
 from eosa_core.canonical import content_digest
@@ -723,3 +724,44 @@ def test_a_pair_file_must_have_the_counts_of_the_results(run: Runner, tmp_path: 
         "statistics-ledger", "--ledger", ledger, "--report-ready", "--pair-binary", pair, "--json"
     )
     assert code == ERROR_EXIT and "REPORT_PAIR_POPULATION_MISMATCH" in err
+
+
+@pytest.mark.parametrize("sizes", [None, [2, 2]], ids=["cases", "groups"])
+def test_pair_population_integer_bounds(
+    run: Runner, tmp_path: Path, sizes: list[int] | None
+) -> None:
+    cases = [("pass", "pass")] * 4
+    if sizes is None:
+        cases[0] = ("pass", "fail")
+    ledger = make_ledger(tmp_path, paired_input(cases), sizes)
+    document = _load(ledger)
+    assert document["schema"] == "statistics_ledger.v9"
+    selection = _save(tmp_path / "selection.json", document["selection"])
+    pair = _standalone_pair(run, tmp_path, tmp_path / "input.json")
+    evidence = _load(pair)
+    slots = evidence["accounting"]["primary_repeat_zero"]
+    fields = ("planned", "observed_one", "observed_zero")
+    for field in fields:
+        slots[field] = float(slots[field])
+    _save(pair, evidence)
+    synthesis = _synth(run, tmp_path, ledger, "--pair-binary", pair)
+    render = (
+        "render-report", "--ledger", ledger, "--selection", selection,
+        "--synthesis", synthesis, "--format", "md", "--pair-binary", pair,
+    )
+    assert run(*render)[0] == 0
+    bind = (
+        "statistics-ledger", "--ledger", ledger, "--report-ready", "--pair-binary", pair, "--json",
+    )
+    for field in fields:
+        for value in (2**53, float(2**53), 1e16):
+            evidence["accounting"]["primary_repeat_zero"] = slots | {field: value}
+            _save(pair, evidence)
+            for command in (bind, render):
+                code, out, err = run(*command)
+                assert (code, out) == (ERROR_EXIT, "")
+                error = json.loads(err.removeprefix("Evidence command could not complete: "))
+                assert (error["code"], error["reason"], error["next_action"]) == (
+                    "INPUT_BINDING_MISMATCH", "REPORT_PAIR_POPULATION_MISMATCH",
+                    "CORRECT_INPUT_BINDING",
+                ), (command[0], field, value)

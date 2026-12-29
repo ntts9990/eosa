@@ -25,6 +25,7 @@ from eosa.cli.main import main
 from eosa.instrument.evidence.common_paired import ASSUMPTIONS
 from eosa.instrument.evidence.harm_margin import ComparisonRule
 from eosa.instrument.evidence.statistics_blanks import is_split
+from eosa.instrument.evidence.statistics_report_binding import explain_primary_refusals
 from eosa.instrument.evidence.statistics_selection import parse_declaration
 from eosa.instrument.evidence.statistics_synthesis import (
     RULE_BY_SCHEMA,
@@ -352,6 +353,53 @@ def _refusal(source: Document, results: Sequence[Document]) -> str:
 
 
 BLANK: list[Pair] = [(1, 0), (0, None), (1, 0), (None, 1), (1, 1)]
+OVERSIZED = (2**53, float(2**53), 1e16)
+
+
+@pytest.mark.parametrize("v2", [False, True])
+def test_ledger_rejects_oversized_counts_without_schema_validation(
+    methods: Methods, v2: bool
+) -> None:
+    data = _input(BLANK, v2=v2)
+    if v2:
+        data["cases"][3]["baseline"].update(status="endpoint_failure", reason="agent_build")
+    methods.save("input", data)
+    options = methods.options("independent", broken=False)
+    paired, rate = options["paired"][0], options["rate"][0]
+    source = _declaration("independent", 5, 0)
+    _ledger(source, [paired, rate])
+    counts = rate["counts"]
+    edits = [
+        (paired["result"]["unavailable_by_reason"][0], "count", "INVALID_LEDGER"),
+        (counts, "planned_opportunities", "RESULT_BLANKS_MISMATCH"),
+        (counts, "complete_cases", "RESULT_BLANKS_MISMATCH"),
+        (rate["policy"], "violation_value", "RESULT_BLANKS_MISMATCH"),
+        (counts["candidate"], "observed_failures", "RESULT_BLANKS_MISMATCH"),
+        (counts["baseline"], "endpoint_failures_counted", "RESULT_BLANKS_MISMATCH"),
+        (counts["baseline"]["endpoint_failures_by_reason"][0], "count", "RESULT_BLANKS_MISMATCH"),
+        (counts["candidate"]["blanks_by_reason"][0], "count", "RESULT_BLANKS_MISMATCH"),
+    ] if v2 else [
+        (counts, "observed_violations", "INVALID_LEDGER"),
+        (counts, "unavailable_opportunities", "INVALID_LEDGER"),
+    ]
+    for row, field, reason in edits:
+        original = row[field]
+        for value in OVERSIZED:
+            row[field] = value
+            assert _refusal(source, [paired, rate]) == reason
+        row[field] = original
+
+
+def test_refusal_details_reject_oversized_outcome_counts(methods: Methods) -> None:
+    methods.pairs([(1, 0), *[(None, None)] * 4], strata=False)
+    bounds = methods.options("independent", broken=False)["bounds"]
+    ledger = _ledger(_declaration("independent", 5, 0), bounds)
+    counted = ledger["outcome_counts"]["counted"]
+    for field in ("complete_cases", "unavailable_slots"):
+        for value in OVERSIZED:
+            ledger["outcome_counts"]["counted"] = counted | {field: value}
+            with pytest.raises(StatisticsLedgerError, match="INVALID_LEDGER"):
+                explain_primary_refusals(ledger)
 
 
 def test_a_locked_declaration_must_still_match_the_plan(methods: Methods) -> None:
