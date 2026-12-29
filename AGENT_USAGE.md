@@ -2144,7 +2144,12 @@ goals. `--report-ready` includes the same details.
 Register a limit on violations with `max_violations` and `blanks` before the test. Its
 two findings are `limit_exceeded`, which gives `reject`, and `limit_not_exceeded`. They
 compare the count of the candidate with the limit. They do not say "harm", and they say
-nothing about the violation rate. Register `harm_margin` only if `one_means` is `"pass"`.
+nothing about the violation rate. In both the version 2 paired input and the version 4
+policy, `one_means` says what the recorded value 1 means: `"pass"` if 1 means correct,
+and `"bad_event"` if 1 means a bad event. Register `harm_margin` only if `one_means` is
+`"pass"`; if `one_means` is `"bad_event"`, eosa refuses `harm_margin`, so use
+`violation_rate.max_violations` with `"violation_value": 1` in the `statistics-rare`
+policy instead.
 This version 4 policy registers a margin of 10 percentage points and a limit of 2:
 
 ```sh

@@ -209,7 +209,7 @@ A policy change can change the conclusion for the same ledger. For example, a hi
 Before you change a policy, keep the earlier policy file, the earlier synthesis file, and the SHA-256 of each file.
 Treat the changed policy as a new edition: write its synthesis to a new path and state what changed and why. The synthesis records the policy hash in `policy.file_sha256`, but it does not compare that hash with an earlier policy.
 
-The effect direction is candidate minus baseline. A negative effect means that the candidate passes fewer cases. This is true only if the outcome value 1 means correct, so do not register `harm_margin` if 1 means a bad event.
+The effect direction is candidate minus baseline. A negative effect means that the candidate passes fewer cases. This is true only if the outcome value 1 means correct, so do not register `harm_margin` if 1 means a bad event. For such a test, use `violation_rate.max_violations` with `"violation_value": 1` in the `statistics-rare` policy instead. The two criteria answer different questions: `max_violations` checks whether the candidate's bad-event count is above the limit, not whether the candidate became worse than the baseline.
 
 ## Conclusion rules
 
@@ -261,7 +261,7 @@ For `violation_rate` with limit `k`, the first row that applies decides the find
 
 A result that counts one stratum of another arm gives both codes.
 The method row shows `arm` and `violation_value`. Compare `violation_value` with the meaning of the outcome: eosa cannot check that this value is a violation.
-This table is for a version 1 policy. With a version 4 policy, blanks can give two more codes: `VIOLATIONS_AND_BLANKS_ABOVE_LIMIT` for a failed criterion, and `BLANKS_WOULD_EXCEED_LIMIT` beside `MISSINGNESS_CAN_FLIP`. A timeout, a cost overrun, a build failure, or no acceptable answer is then an observed failure and not a missing outcome. See [the conclusion with blanks](STATISTICS_BLANKS_V1.md#conclusion).
+This table is for a version 1 policy. With a version 4 policy, blanks can give two more codes: `VIOLATIONS_AND_BLANKS_ABOVE_LIMIT` for a failed criterion, and `BLANKS_WOULD_EXCEED_LIMIT` beside `MISSINGNESS_CAN_FLIP`. If the value 1 means correct (`violation_value` is 0), a timeout, a cost overrun, a build failure, or no acceptable answer is then an observed failure and not a blank; if 1 means a bad event (`violation_value` is 1), it is a blank. See [the conclusion with blanks](STATISTICS_BLANKS_V1.md#conclusion).
 Missing outcomes can only add violations. Thus an observed count above `k` stays above `k` for all missing values, and a count is within the limit only if the worst case is.
 
 `max_violations` is a limit on the number of observed violations of the candidate. It is not a limit on the violation rate, and eosa makes no test of the rate for this finding.

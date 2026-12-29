@@ -278,7 +278,10 @@ says what a blank does.
 eosa has no default. Without the field, it stops and shows the two values. Choose before the
 test, and keep the SHA-256 of the policy file. eosa cannot check when you wrote the policy.
 With version 2 of the paired input, `statistics-rare` always counts the failures and the blanks
-separately. If the value 1 means correct, a timeout, a cost overrun, a build failure, or no acceptable answer is an observed failure, not a blank.
+separately. If the value 1 means correct (`violation_value` is 0), a timeout, a cost overrun, a
+build failure, or no acceptable answer is an observed failure, not a blank. If 1 means a bad
+event (`violation_value` is 1), a timeout, a cost overrun, a build failure, or no acceptable
+answer is a blank.
 See [blanks and the limit](contract/STATISTICS_BLANKS_V1.md).
 
 ### Compare the recorded outcomes
@@ -294,8 +297,10 @@ You write these values before the run:
 | Policy, version 4 | `missing_outcomes` | `count_against_candidate`: a missing outcome gets the value that does not help the candidate. `refuse`: one missing outcome gives `reject`. |
 
 In the paired input, a slot with a time limit, a budget limit, a failed build, or no usable
-answer is `endpoint_failure`. It is a failure of the version, not a missing outcome. Each other
-reason is a missing outcome. For the baseline, a stop never makes the candidate look better.
+answer is `endpoint_failure`. In this comparison (`one_means` is `pass`), it is a failure of the
+version, not a missing outcome; in a `bad_event` violation count (`violation_value` is 1), it is
+a blank. Each other reason is a missing outcome. For the baseline, a stop never makes the
+candidate look better.
 Write `mixed_order_kept` and the `run` of each slot as `null` if you do not know them.
 
 **You need enough independent cases.** If no case changes, `no_harm_found` needs 63 cases for a
@@ -432,7 +437,7 @@ Before the run, compare_versions (information only):
   Smallest number of pairs that the rule of eosa needs for a margin in percentage points, if no pair changes: 86 for 5, 42 for 10, 20 for 20, 13 for 30.
   For a margin of 0, no number of unchanged pairs is enough.
   If pairs change from pass to fail, you need more pairs, for example 126 for 5 with one such pair.
-  The margin is the loss that you accept. Do not take it from this limit. Register it before the run as compare_versions.harm_margin in the policy for statistics-ledger.
+  The margin is the loss that you accept. Do not take it from this limit. Register it before the run as compare_versions.harm_margin in the policy for statistics-ledger. Use harm_margin only if outcome value 1 means correct (one_means "pass"); if 1 means a bad event (one_means "bad_event"), use violation_rate.max_violations instead.
 ```
 
 The margin is the largest loss that you accept. Do not take it from these numbers. The

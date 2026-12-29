@@ -482,3 +482,34 @@ def test_a_report_accepts_old_and_new_selections_and_refuses_a_changed_preview(
     selection["goals"][0]["no_change_preview"]["largest_possible_regression"] = 0.01
     code, out, err = render(bench.write("changed.json", selection))
     assert (code, out) == (ERROR_EXIT, "") and "REPORT_SELECTION_MISMATCH" in err
+
+
+@pytest.mark.parametrize(
+    "cases, complete, dependence",
+    ((6, None, None), (12, 11, None), (6, None, "independent")),
+)
+def test_preview_warns_harm_margin_is_only_for_pass_outcomes(
+    bench: Bench, cases: int, complete: int | None, dependence: str | None
+) -> None:
+    declaration = _declare(bench, cases, complete=complete, dependence=dependence)
+    _, _, summary = _select(bench, declaration)
+    expected = (
+        'Use harm_margin only if outcome value 1 means correct (one_means "pass"); '
+        'if 1 means a bad event (one_means "bad_event"), use '
+        "violation_rate.max_violations instead."
+    )
+    assert expected in summary
+    report = bench.load(str(bench.root / "selection.json"))
+    validate(packaged_validator(report["schema"]), report, EvidenceError, "INVALID_INPUT")
+
+
+def test_selection_declaration_has_no_one_means_field(bench: Bench) -> None:
+    document = bench.load(_declare(bench, 6)) | {"one_means": "bad_event"}
+    declaration = bench.write("with-one-means.json", document)
+    assert main(["statistics-select", "--input", declaration, "--json"]) == ERROR_EXIT
+    streams = bench.capsys.readouterr()
+    assert streams.out == ""
+    error = json.loads(streams.err)
+    assert (error["reason"], error["schema_failure"]["keyword"]) == (
+        "SCHEMA_VALIDATION_FAILED", "additionalProperties",
+    )
