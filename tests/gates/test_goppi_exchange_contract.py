@@ -23,6 +23,7 @@ from jsonschema import Draft202012Validator
 
 from eosa.cli.main import main
 from eosa.instrument.evidence import goppi_baseline, goppi_trajectory
+from eosa.instrument.evidence.common_paired import ASSUMPTIONS, generate_common_policy
 from eosa.instrument.evidence.goppi_identity import length_prefixed_digest
 
 ROOT = repo_root(Path(__file__).resolve())
@@ -232,6 +233,178 @@ def _common_report(read: Read, example: Json, verifier: Path) -> None:
     assert read(["statistics-paired", *argv]) == _load(COPY / example["path"])
 
 
+def _paired_result(read: Read, example: Json, verifier: Path) -> None:
+    root = COPY / example["path"]
+    recorded = _load(root / "paired/result.json")
+    execution = _load(root / "paired/execution.json")
+    manifest_sha256 = importer.sha256((root / "manifest.json").read_bytes()).removeprefix(
+        "sha256:"
+    )
+    result = read(
+        [
+            "check-result",
+            "--exchange",
+            str(root),
+            "--expected-manifest-sha256",
+            manifest_sha256,
+        ]
+    )
+    assert result["schema"] == "eosa.result_check.v1"
+    assert (result["status"], result["reasons"], result["differences"]) == ("passed", [], [])
+    assert result["manifest"] == {"sha256": manifest_sha256, "reference": "matched"}
+    assert result["goppi"] == {
+        "version": execution["export_build"]["package_version"],
+        "result": recorded["result"],
+        "reason": recorded["reason"],
+        "stage": recorded["stage"],
+    }
+    assert result["recomputed"] == {
+        "result": recorded["result"],
+        "reason": recorded["reason"],
+        "stage": recorded["stage"],
+        "notices": recorded["notices"],
+    }
+    accepted = recorded["result"] in ("better", "not_worse") and all(
+        mark is not False for mark in recorded["other_claims_passed"].values()
+    )
+    assert result["conclusion"] == ("human_review_required" if accepted else "rejected")
+    assert result["merge_authorized"] is False
+
+
+def _common_input_v2(read: Read, example: Json, verifier: Path) -> None:
+    path = COPY / example["path"] / "common-input.json"
+    document = _load(path)
+    policy = verifier.parent / f"policy-{example['name']}.json"
+    generated = read(
+        [
+            "statistics-paired",
+            "--input",
+            str(path),
+            "--make-policy",
+            "--seed-hex",
+            "00" * 32,
+            "--replicates",
+            "64",
+            "--independent-units",
+            "--sign-flip-invariance",
+        ]
+    )
+    policy.write_text(json.dumps(generated), encoding="utf-8")
+    report = read(["statistics-paired", "--input", str(path), "--policy", str(policy)])
+    assert report["schema"] == "goppi_eosa.paired_binary_common_report.v4"
+    assert report["result"]["schema"] == "goppi_eosa.paired_binary_common_result.v4"
+    assert report["paired_input"] == {
+        "schema": document["schema"],
+        "one_means": document["one_means"],
+        "source": document["source"],
+        "mixed_order_kept": document["mixed_order_kept"],
+    }
+    assert report["selection"] == {
+        "stage": document["stage"],
+        "split": document["split"],
+        "primary_repeat_index": document["primary_repeat_index"],
+    }
+    slots = [case[arm] for case in document["cases"] for arm in ARMS]
+    statuses = Counter(slot["status"] for slot in slots)
+    complete = sum(
+        all(case[arm]["status"] == "observed" for arm in ARMS) for case in document["cases"]
+    )
+    assert report["result"]["counts"] == {
+        "planned_cases": len(document["cases"]),
+        "planned_slots": len(slots),
+        "complete_cases": complete,
+        "missing_cases": len(document["cases"]) - complete,
+        "observed_one_slots": sum(
+            slot["status"] == "observed" and slot["value"] == 1 for slot in slots
+        ),
+        "observed_zero_slots": sum(
+            slot["status"] == "observed" and slot["value"] == 0 for slot in slots
+        ),
+        "endpoint_failure_slots": statuses["endpoint_failure"],
+        "missing_slots": statuses["missing"],
+        "additional_repeat_slots_excluded": document["additional_repeat_slots_excluded"],
+    }
+
+
+def _external_paired(read: Read, example: Json, verifier: Path) -> None:
+    root = COPY / example["path"]
+    execution = _load(root / "paired/execution.json")
+    verified = _load(COPY / example["verifier"]["result"])["data"]
+    policy = verifier.parent / f"external-policy-{example['name']}.json"
+    policy.write_text(
+        json.dumps(
+            generate_common_policy(
+                len(execution["case_ids"]),
+                bytes(32),
+                replicates=64,
+                asserted_assumptions=frozenset(ASSUMPTIONS),
+            )
+        ),
+        encoding="utf-8",
+    )
+    report = read(
+        [
+            "statistics-paired",
+            "--external",
+            "--exchange",
+            str(root),
+            "--stage",
+            execution["stage"],
+            "--split",
+            execution["split"],
+            "--policy",
+            str(policy),
+            "--goppi-executable",
+            str(verifier),
+        ]
+    )
+    assert report["schema"] == "eosa.statistics_paired_external_report.v1"
+    assert report["comparison_result"] == "not_given_description_only"
+    assert report["source"]["verified"] is True
+    assert report["source"]["paired_manifest_digest"] == verified["paired_manifest_digest"]
+    assert (
+        report["source"]["trajectory_manifest_digest"] == verified["trajectory_manifest_digest"]
+    )
+    assert report["source"]["row_count"] == verified["row_count"]
+    origin = verified["origin_counts"]
+    assert report["grading"] == {
+        "planned_slots": verified["row_count"],
+        "transcribed_slots": origin["transcribed"],
+        "recomputed_slots": origin["recomputed"],
+        "not_evaluated_slots": origin["not_evaluated"],
+        "transcription_scope": origin["transcription_coverage"],
+    }
+    rows = list(_documents("paired/rows.jsonl", root))
+    by_case: dict[str, dict[str, Json]] = {}
+    for row in rows:
+        by_case.setdefault(row["case_id"], {})[row["arm"]] = row["result"]
+    complete = sum(
+        all(by_case[case_id][arm]["status"] == "observed" for arm in ARMS)
+        for case_id in execution["case_ids"]
+    )
+    statuses = Counter(row["result"]["status"] for row in rows)
+    assert report["result"]["counts"] == {
+        "planned_cases": len(execution["case_ids"]),
+        "planned_slots": len(rows),
+        "complete_cases": complete,
+        "missing_cases": len(execution["case_ids"]) - complete,
+        "observed_one_slots": sum(
+            row["result"]["status"] == "observed" and row["result"]["scored_value"] is True
+            for row in rows
+        ),
+        "observed_zero_slots": sum(
+            row["result"]["status"] == "observed" and row["result"]["scored_value"] is False
+            for row in rows
+        ),
+        "endpoint_failure_slots": statuses["endpoint_failure"],
+        "missing_slots": statuses["missing"],
+        "additional_repeat_slots_excluded": 0,
+    }
+    assert report["result"]["state"] == (
+        "measured" if complete == len(execution["case_ids"]) else "not_measured"
+    )
+
+
 READERS: dict[str, Callable[[Read, Json, Path], None]] = {
     "baseline-case-exchange.v2": _baseline,
     "paired-run-exchange.v1": _paired,
@@ -242,6 +415,9 @@ READERS: dict[str, Callable[[Read, Json, Path], None]] = {
     "paired-binary-common-report.v1": _common_report,
     "paired-binary-common.v3": _common_statistics,
     "paired-binary-common-report.v3": _common_report,
+    "paired-run-exchange.v4": _paired_result,
+    "paired-binary-common-input.v2": _common_input_v2,
+    "external-paired-exchange.v1": _external_paired,
 }
 
 

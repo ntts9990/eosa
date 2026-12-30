@@ -1,6 +1,6 @@
 {
   "schema": "eosa.goppi_exchange_contract_pins.v1",
-  "source_commit": "4f07787bfc42356d5793bac95c6d6f0cbb21aa82",
-  "contract_version": "1.2.0",
-  "contract_sha256": "sha256:3a8ca383bdc6936ca74473532f56da02cac6bd984197354ddc4eff72fe810e1d"
+  "source_commit": "43424af6273616a7e7e0a4fe00e35500fa21a0cf",
+  "contract_version": "1.3.0",
+  "contract_sha256": "sha256:766f3e13a085c828461c303029eadfefad7a7be6d8dad61ebb2ba24f19a57eec"
 }

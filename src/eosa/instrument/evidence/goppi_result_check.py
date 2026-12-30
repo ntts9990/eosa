@@ -205,6 +205,11 @@ def check_result(
             if refusal.code != "SCREEN_DOES_NOT_AGREE":
                 raise
         check_v4(documents)
+        if (
+            recorded["producer"]["version"]
+            != documents.execution["export_build"]["package_version"]
+        ):
+            raise ExchangeInconsistency("EXCHANGE_SOURCE_LINK_MISMATCH", "/result/producer/version")
     except ExchangeInconsistency as found:
         differences = (
             (Difference(found.location.removeprefix("/"), *found.values),)

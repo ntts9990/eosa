@@ -98,6 +98,7 @@ There is one row for each planned case of an evaluated stage, for each repeat an
 `stages` has `same_batch`, `held_in` and `held_out`, in this order. `classification`, `cycle_status` and `decision_digest` of the earlier exchanges are not there: they come from another rule, and the result is only in `paired/result.json`.
 
 - After a stage that is `closed`, each later stage is `not_run`.
+- Each `evaluated` stage has `primary_inference_repeat_index` `0`.
 - In a `closed` stage, `stop_reason` determines `reason_code`. The pairs are
   `partial` → `partial_stage`, `budget` → `budget_stop`, and `hard_failure` → `hard_failure`.
 - After a stage that is `not_run`, each later stage is `not_run`.
@@ -131,7 +132,7 @@ It has the values that the function of goppi gives, with a schema name and the v
 | Field | Value |
 | --- | --- |
 | `schema` | `goppi.comparison_result.v1` |
-| `producer` | `{"name": "goppi", "version": "0.0.7"}` |
+| `producer` | `{"name": "goppi", "version": "<export version>"}`; `version` is the exporting goppi version and must equal `paired/execution.json` `export_build.package_version` |
 | `comparison_rule` | `goppi_eosa.comparison_question.v1` |
 | `question` | The question of `comparison` |
 | `result`, `reason`, `stage` | As in the result table of the question |

@@ -546,6 +546,67 @@ def test_a_record_that_contradicts_itself_fails(
     assert answer["conclusion"] == "rejected"
 
 
+@pytest.mark.parametrize("other_version", ["0.0.6", "0.1.0", "1.2.3-rc.1"])
+def test_producer_version_accepts_other_matching_export_version(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, other_version: str
+) -> None:
+    documents = _documents()
+    documents[EXECUTION]["export_build"]["package_version"] = other_version
+    documents[RESULT]["producer"]["version"] = other_version
+    code, answer = _run(capsys, _write(documents, tmp_path / "matching-version"))
+    assert (code, answer["status"], answer["reasons"], answer["differences"]) == (
+        0,
+        "passed",
+        [],
+        [],
+    )
+    assert answer["goppi"]["version"] == other_version
+    assert answer["conclusion"] == "human_review_required"
+
+
+@pytest.mark.parametrize(
+    ("export_version", "result_version"),
+    [("0.0.6", "0.0.7"), ("0.0.7", "0.0.6"), ("0.1.0", "0.0.7")],
+)
+def test_producer_version_mismatch_fails_as_binding_mismatch(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, export_version: str, result_version: str
+) -> None:
+    documents = _documents()
+    documents[EXECUTION]["export_build"]["package_version"] = export_version
+    documents[RESULT]["producer"]["version"] = result_version
+    code, answer = _run(capsys, _write(documents, tmp_path / "mismatch-version"))
+    assert (code, answer["status"], answer["reasons"], answer["recomputed"]) == (
+        0,
+        "failed",
+        ["record_binding_mismatch"],
+        None,
+    )
+    assert answer["goppi"]["version"] == result_version
+    assert (answer["conclusion"], answer["conclusion_reason"]) == ("rejected", "check_failed")
+
+
+@pytest.mark.parametrize("target", ["all", "same_batch", "held_in", "held_out"])
+def test_evaluated_stage_primary_inference_repeat_index_one_is_rejected(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, target: str
+) -> None:
+    documents = _documents(SAME, repeats=2)
+    targets = set(exchanges.STAGES) if target == "all" else {target}
+    for stage in documents[EXECUTION]["stages"]:
+        if stage["stage"] in targets:
+            stage["primary_inference_repeat_index"] = 1
+    for row in documents[ROWS]:
+        if row["stage"] in targets:
+            row["primary_inference"] = row["repeat_index"] == 1
+    code, answer = _run(capsys, _write(documents, tmp_path / f"primary-one-{target}"))
+    assert (code, answer["status"], answer["reasons"], answer["recomputed"]) == (
+        0,
+        "failed",
+        ["record_plan_mismatch"],
+        None,
+    )
+    assert (answer["conclusion"], answer["conclusion_reason"]) == ("rejected", "check_failed")
+
+
 @pytest.mark.parametrize("change", [_in_result("more")(1), _in_result("counts", "units")("30")])
 def test_a_result_of_another_form_cannot_be_read(
     capsys: pytest.CaptureFixture[str], tmp_path: Path, change: Change
@@ -677,7 +738,12 @@ def test_a_schema_with_other_bytes_is_another_version(
     assert _run(capsys, exchanges.write(members, tmp_path / "exchange")) == (2, "VERSION_NOT_READ")
 
 
-EARLIER = sorted(exchanges.EXAMPLE.parent.parent.glob("paired-run-exchange.*/*/"))
+EARLIER = sorted(
+    root
+    for version in ("v1", "v2")
+    for root in (exchanges.EXAMPLE.parent.parent / f"paired-run-exchange.{version}").glob("*/")
+    if root.is_dir()
+)
 
 
 @pytest.mark.parametrize("root", EARLIER, ids=lambda root: "/".join(root.parts[-2:]))
