@@ -179,6 +179,12 @@ def _check_stages_v4(execution: Json) -> None:
             "EXCHANGE_STAGE_INVALID",
             f"{where}/stage_run_id",
         )
+        if status == "evaluated":
+            _require(
+                stage["primary_inference_repeat_index"] == 0,
+                "EXCHANGE_REPEAT_POLICY_INVALID",
+                f"{where}/primary_inference_repeat_index",
+            )
         ended = status == "closed"
         marks = execution["comparison"]["stages"].get(stage["stage"], {})
         reason = "earlier_stage_not_passed"
