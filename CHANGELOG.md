@@ -2,7 +2,7 @@
 
 ## 0.0.7
 
-- eosa and eosa-core 0.0.7 ship together. eosa requires eosa-core>=0.0.7,<0.0.8.
+- Released on 2027-01-02. eosa and eosa-core 0.0.7 ship together. eosa requires eosa-core>=0.0.7,<0.0.8.
 
 ### What you can do now
 
@@ -73,6 +73,14 @@ eosa also refuses draft versions that only a development checkout wrote: `statis
 - eosa does not read the preview format v3 or a staged external exchange of Goppi.
 - No conclusion of eosa is an approval. A person makes the decision.
 - The report of `render-report` and the statistics report guide are in Korean.
+- If the recorded value 1 means a bad event, `statistics_synthesis_policy.v1` (the old policy of the self-improvement gate) can give the opposite conclusion without a warning: fewer bad events can give `reject`, and more bad events can give "no harm found". **If 1 is a bad event, use policy version 4** (`statistics_synthesis_policy.v4`) with version 2 of the paired input and `one_means: "bad_event"`. Version 4 refuses the comparison and names the criterion to use: `violation_rate.max_violations`.
+- Limits of Goppi 0.0.7, not of eosa:
+  - The self-improvement gate does not measure `catastrophe_absence` (no critical failure) and `selection_validity` (the candidate was chosen before the test), but it counts them as passed. Check both yourself before you accept a candidate.
+  - The self-improvement gate does not find a test that failed because Pi could not open a broken image file. It can send such a run to a person as an improvement. Check the image files of your cases before the run.
+  - The self-improvement gate also does not find a test that stopped at the output limit (`stdout_bytes`) because of a large image. Look at `limit_stops` in the output of `goppi gate --json` before you accept a candidate.
+  - On macOS, the commands that Codex runs in the example `examples/external-submission` can read and change other files in `/var/tmp`. Do not keep files there that the agent must not see, and do not set `TMPDIR` to a directory in it. The README of the example has this warning.
+  - The safety check of a proposal does not find a shell command in a list without quotes, for example `[bash, -c, ls]`. A proposal runs only after a person reviews it, so look for such commands in the review.
+  - In a Docker run with Pi, an instruction that starts with `@` is read as a file name, so the model may not get the instruction. Start the instruction with a different character, or run without Docker.
 
 ### For developers of eosa
 

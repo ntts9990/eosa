@@ -164,7 +164,7 @@ eosa 0.0.7은 v1 내보내기에는 `goppi_trajectory_review.v3`을, `execution.
 
 | Goppi | eosa | 참고 |
 | --- | --- | --- |
-| 0.0.7 | 0.0.7 | goppi 비교에 기록된 결과를 다시 계산하는 `check-result`와, 두 에이전트 설정을 비교한 주장의 약한 곳을 표시하는 `review-claim`을 추가합니다. `statistics-ledger`는 이제 빠진 결과가 있어도 새 버전이 허용할 손실보다 더 나빠졌는지 답합니다. 0.0.6의 일부 형식은 더 이상 읽지 않습니다. [변경 기록](../CHANGELOG.md#007)을 참고하세요. |
+| 0.0.7 | 0.0.7 | 2027-01-02 배포. goppi 비교에 기록된 결과를 다시 계산하는 `check-result`와, 두 에이전트 설정을 비교한 주장의 약한 곳을 표시하는 `review-claim`을 추가합니다. `statistics-ledger`는 이제 빠진 결과가 있어도 새 버전이 허용할 손실보다 더 나빠졌는지 답합니다. 0.0.6의 일부 형식은 더 이상 읽지 않습니다. [변경 기록](../CHANGELOG.md#007)을 참고하세요. |
 | 0.0.6 | 0.0.6 | 2026-12-24 배포. 결과가 나오기 전에 통계 방법을 고르는 `statistics-select`와, 결과를 기록하고 전체 결론 하나를 내는 `statistics-ledger`를 추가합니다. 결론은 `reject` 또는 `needs_human_review`이며 승인은 없습니다. [변경 기록](../CHANGELOG.md#006)을 참고하세요. |
 | 0.0.5 | 0.0.5 | 2026-12-18 배포. Goppi, `eosa`, `eosa-core`는 같은 버전을 씁니다. `statistics-paired`, `statistics-bounds`, `statistics-rare`를 추가합니다. `eosa`는 이제 `scipy==1.18.1`이 필요합니다. `claude_code_2_1_341_native` 실행 프로필을 받습니다. stderr 오류 출력은 `evidence_error.v2`를 씁니다. `ingest`와 `project` 오류는 `instrument_error.v2`를 씁니다. [변경 기록](../CHANGELOG.md#005)을 참고하세요. |
 | 0.0.4 | 0.0.4 | Goppi 공개 evalset authoring 교환을 검사하는 `audit-authoring`을 추가합니다. `eosa-core` 0.0.4가 `eosa` 0.0.4와 함께 배포됩니다. |
