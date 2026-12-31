@@ -137,34 +137,47 @@ profiles record the version rule and the installed versions under `package_versi
 Each Goppi release needs a new candidate fixture, because the exported files contain
 the Goppi version. Neither the checker nor the fixture tests need an edit. Start when
 the Goppi candidate commit is frozen and you have its tarball, and put these steps in
-one PR. The example is Goppi 0.0.6.
+one PR. The example is Goppi 0.0.7.
 
-First set the eosa and eosa-core versions to 0.0.6, add the `## 0.0.6` changelog
+First set the eosa and eosa-core versions to 0.0.7, add the `## 0.0.7` changelog
 section, and refresh the [Goppi release pin](docs/release/GOPPI_PIN.md). Then export a
-synthetic run from the candidate with Node 24.x, or 26.15.1 or later on 26.x. `goppi try` takes about two
-minutes and contacts no model. Name the directory by the three-digit patch number,
-because the Goppi release check looks for that name. If a fixture directory of this
-version exists, the steps delete it, with its `SOURCE.md`, so no old file stays. They
-also make a refused copy of `schema.json` with one wrong byte: `[` in place of the
-first `{`.
+synthetic run from the candidate with Node 24.x, or 26.15.1 or later on 26.x. The two
+synthetic runs take a few minutes together and contact no model.
+
+The fixture has format v2. Goppi exports the run of `goppi try` only in format v4, and
+refuses v2 for it with `PAIRED_EXPORT_UNSUPPORTED_SOURCE` and exit code 3. So the steps
+use the project that `goppi try` made, and run its second plan there. That plan has the
+policy of the self-improvement gate, which Goppi exports in v2.
+
+Name the directory by the three-digit patch number, because the Goppi release check
+looks for that name. If a fixture directory of this version exists, the steps delete it,
+with its `SOURCE.md`, so no old file stays. They also make a refused copy of
+`schema.json` with one wrong byte: `[` in place of the first `{`. The commands are
+joined with `&&`: if one fails, the later ones do not run. The last line must be
+`fixture ready`. Without it, correct the cause and run the whole block again.
 
 ```sh
-VERSION=0.0.6
+VERSION=0.0.7
 COMMIT=FULL_40_CHARACTER_GIT_SHA
-TARBALL=/absolute/path/to/goppi-0.0.6.tgz
-FIXTURE="$PWD/fixtures/conformance/goppi-execution-v2-candidate-006"
+TARBALL=/absolute/path/to/goppi-0.0.7.tgz
+FIXTURE="$PWD/fixtures/conformance/goppi-execution-v2-candidate-007"
 REFUSED="$FIXTURE/paired-exchange-v2-rejections/refused-v2-schema-corrupt/paired"
 WORK="$(mktemp -d)"
-npm install --prefix "$WORK/npm" --ignore-scripts --no-audit --no-fund "$TARBALL"
 GOPPI="$WORK/npm/node_modules/.bin/goppi"
-(cd "$WORK" && "$GOPPI" try --json)
-(cd "$WORK/goppi-try" && "$GOPPI" run export-paired --run try-1 --exchange-format v2 \
-  --output "$WORK/exchange" --assignment-salt-output "$WORK/salt" --json)
-rm -rf "$FIXTURE"
-mkdir -p "$REFUSED"
-cp -R "$WORK/exchange" "$FIXTURE/paired-exchange-v2"
-{ printf '['; tail -c +2 "$WORK/exchange/paired/schema.json"; } > "$REFUSED/schema.json"
-python3 - "$FIXTURE" "$VERSION" "$COMMIT" "$TARBALL" <<'EOF'
+npm install --prefix "$WORK/npm" --ignore-scripts --no-audit --no-fund "$TARBALL" &&
+(cd "$WORK" && "$GOPPI" try --json) &&
+(cd "$WORK/goppi-try" &&
+  "$GOPPI" config plan seal --for-self-improvement-gate --json \
+    --spec .goppi/examples/local/better/native-plan-authoring.json &&
+  "$GOPPI" cycle --plan synthetic-local-better-proposal-v1-native-plan --run exchange-1 \
+    --for-self-improvement-gate --json &&
+  "$GOPPI" run export-paired --run exchange-1 --exchange-format v2 \
+    --output "$WORK/exchange" --assignment-salt-output "$WORK/salt" --json) &&
+rm -rf "$FIXTURE" &&
+mkdir -p "$REFUSED" &&
+cp -R "$WORK/exchange" "$FIXTURE/paired-exchange-v2" &&
+{ printf '['; tail -c +2 "$WORK/exchange/paired/schema.json"; } > "$REFUSED/schema.json" &&
+python3 - "$FIXTURE" "$VERSION" "$COMMIT" "$TARBALL" <<'EOF' && echo "fixture ready"
 import hashlib
 import json
 import sys
@@ -186,7 +199,7 @@ pins = {
         "goppi_version": version,
         "origin_tarball_sha256": tarball,
         "source_commit": commit,
-        "source_status": "public_synthetic_deterministic_try",
+        "source_status": "public_synthetic_deterministic_gate_run",
     },
     "schema": "eosa.goppi_execution_v2_fixture_pins.v1",
     "source_commit": commit,
@@ -196,8 +209,10 @@ EOF
 ```
 
 Do not commit the salt. Write `SOURCE.md` beside `pins.json`, like the one in
-`goppi-execution-v2-candidate-005`. It needs the line ``Source commit: `COMMIT` `` with
-the full commit, and it must name no other commit. Then build the wheels, join the
+`goppi-execution-v2-candidate-006`. It needs the line ``Source commit: `COMMIT` `` with
+the full commit, and it must name no other commit. Write that the input was the
+self-improvement gate run of the synthetic example project of `goppi try`, not the run
+of `goppi try` itself. Then build the wheels, join the
 fixture and the release pin into the candidate record, and check the pair:
 
 ```sh
