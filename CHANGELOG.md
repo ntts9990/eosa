@@ -79,8 +79,8 @@ eosa also refuses draft versions that only a development checkout wrote: `statis
   - The self-improvement gate does not find a test that failed because Pi could not open a broken image file. It can send such a run to a person as an improvement. Check the image files of your cases before the run.
   - The self-improvement gate also does not find a test that stopped at the output limit (`stdout_bytes`) because of a large image. Look at `limit_stops` in the output of `goppi gate --json` before you accept a candidate.
   - On macOS, the commands that Codex runs in the example `examples/external-submission` can read and change other files in `/var/tmp`. Do not keep files there that the agent must not see, and do not set `TMPDIR` to a directory in it. The README of the example has this warning.
-  - The safety check of a proposal does not find a shell command in a list without quotes, for example `[bash, -c, ls]`. A proposal runs only after a person reviews it, so look for such commands in the review.
-  - In a Docker run with Pi, an instruction that starts with `@` is read as a file name, so the model may not get the instruction. Start the instruction with a different character, or run without Docker.
+  - The safety check of a proposal does not refuse a shell command in a list without quotation marks, for example `[bash, -c, ls]`. The check does not run the proposal. You must review each proposal yourself before a run uses it, so look for such lines.
+  - Goppi does not send an instruction that starts with `@` to Pi, because Pi can read it as a file name. With and without Docker, the run stops at this case with the cause `instruction_unrepresentable`, and starts no later case. The cases before it can have a cost. Before you start, find such instructions and start them with a different character.
 
 ### For developers of eosa
 
