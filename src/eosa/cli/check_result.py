@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import re
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Final, cast
 
@@ -116,7 +117,33 @@ def _difference(row: dict[str, Any]) -> str:
     return f"  {display(field)}: recorded {recorded}, calculated {expected}"
 
 
-def _human(result: dict[str, object], answer: Answer | None) -> str:
+def _thinking_level(runner: Mapping[str, Any]) -> str:
+    """A missing level does not say that the model did no reasoning. `none` is a level."""
+    source, level = runner["thinking_level_source"], runner["thinking_level"]
+    if source == "not_sent":
+        return "Goppi sent no level, and the model can still reason by default"
+    if level is None:
+        return "not recorded"
+    if source == "runner_default":
+        return f"{display(level)}, the default of Goppi because the plan has no level"
+    return f"{display(level)}, from the plan"
+
+
+def declared_runner(runner: Mapping[str, Any]) -> list[str]:
+    if runner["model"] is None:
+        return ["The runner that Goppi declared for both versions calls no model."]
+    return [
+        "Goppi declared one runner for both versions. "
+        f"Provider: {display(runner['provider'])}. Model: {display(runner['model'])}. "
+        f"Thinking level: {_thinking_level(runner)}.",
+        "The record does not show which model answered or which settings it used. So eosa cannot "
+        "tell if they were the same for both versions.",
+    ]
+
+
+def _human(
+    result: dict[str, object], answer: Answer | None, runner: Mapping[str, Any] | None
+) -> str:
     found = cast(Any, result)
     recorded, calculated = found["goppi"], found["recomputed"]
     details = (
@@ -151,6 +178,7 @@ def _human(result: dict[str, object], answer: Answer | None) -> str:
     lines += [
         "Goppi recorded if the mixed order was kept and if the other required claims passed. "
         "eosa did not calculate these values.",
+        *(declared_runner(runner) if runner and found["status"] == "passed" else ()),
         "The check does not show that the run happened.",
     ]
     return "\n".join(lines)
@@ -164,11 +192,12 @@ def _result(value: Any) -> str:
 
 def main(argv: list[str]) -> int:
     answer: Answer | None = None
+    runner: Mapping[str, Any] | None = None
 
     def produce(args: argparse.Namespace) -> dict[str, object]:
-        nonlocal answer
+        nonlocal answer, runner
         checked = _check(args)
-        answer = checked.outcome.answer
+        answer, runner = checked.outcome.answer, checked.runner
         return report(checked.files, checked.outcome, installed_version())
 
     return run_cli(
@@ -176,5 +205,7 @@ def main(argv: list[str]) -> int:
         argv,
         configure,
         produce,
-        ReportOutput(RESULT_SCHEMA, OUTPUT_MAX_BYTES, human=lambda result: _human(result, answer)),
+        ReportOutput(
+            RESULT_SCHEMA, OUTPUT_MAX_BYTES, human=lambda result: _human(result, answer, runner)
+        ),
     )
