@@ -157,6 +157,9 @@ It shows what was required, the stops and blanks of each evaluated comparison st
 the locked settings, and any notices. A stage with outcomes beyond repeat 0 also shows
 how many of those outcomes were excluded from the calculation. If the reference hash was
 omitted, the text says how to supply it from a separately kept SHA-256 of the outer manifest.
+If the check passed, the text also gives the one runner of `source.runner_declaration`, which goppi
+declared for both versions, and it says that the record does not show which model answered or which
+settings it used. If that runner calls no model, the text says only this.
 
 ## Limits
 

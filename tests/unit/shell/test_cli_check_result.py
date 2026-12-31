@@ -18,6 +18,7 @@ import pytest
 from _question_exchanges import EXECUTION, MANIFEST, RESULT, ROWS, SCHEMA, TRAJECTORY
 from jsonschema import Draft202012Validator
 
+from eosa.cli.check_result import declared_runner
 from eosa.cli.main import main
 from eosa.instrument.ingest import goppi_result_exchange as reader
 
@@ -1324,6 +1325,145 @@ def test_the_text_for_a_person_says_what_eosa_did_not_calculate(
     assert text.startswith("A person must review the change.")
     assert "Goppi recorded if the mixed order was kept" in text
     assert "eosa did not calculate these values." in text
+
+
+NOT_KNOWN = (
+    "The record does not show which model answered or which settings it used. So eosa cannot "
+    "tell if they were the same for both versions."
+)
+MODEL = {"provider": "example-provider", "model": "example/model-1", "profile": "pi_1_8_0"}
+
+
+def _with_runner(documents: Documents, **declared: str | None) -> Documents:
+    """Declare a runner with a model, and give each unit a capture that names this model."""
+    source, trajectory = documents[EXECUTION]["source"], documents[TRAJECTORY]
+    runner = source["runner_declaration"]
+    runner.update(declared)
+    source["runner"]["profile"] = runner["profile"]
+    if runner["profile"] != "pi_1_8_0":
+        return documents
+    trajectory["profile"] = "native_pi_1_8_lifecycle.v1"
+    names = (
+        "plan_digest", "execution_identity_digest", "evalset_digest", "split_policy_digest",
+        "assignment_digest", "baseline_snapshot_digest", "candidate_snapshot_digest",
+    )
+    others = (
+        "approved_draft_digest", "budget_policy_digest", "harness_identity_digest",
+        "primary_policy_digest", "verifier_runtime_digest",
+    )
+    for number, unit in enumerate(trajectory["units"]):
+        unit.update(
+            source_availability="retained",
+            unavailable_reason=None,
+            capture_completeness="complete",
+            capture_profile=trajectory["profile"],
+            context={
+                **{name: source[name] for name in names},
+                **{name: exchanges.digest(name) for name in others},
+                "config_digest": source["project_config_digest"],
+                "declared_repeats": 1,
+                "roster_count": unit["roster_count"],
+                "roster_digest": unit["roster_digest"],
+                "runner_base_identity_digest": source["runner"]["profile_identity_digest"],
+                "runner_model": runner["model"],
+                "runner_profile": runner["profile"],
+                "verifier_profile_identity_digest": source["verifier"]["profile_identity_digest"],
+            },
+        )
+        for place, case in enumerate(unit["cases"]):
+            name = f"{number}-{place}"
+            case["spans"] = [{"kind": "llm", "span_id": exchanges.sha256(name.encode())}]
+            case["verifier_observation"] = {
+                "attempt_id": exchanges.sha256(f"attempt-{name}".encode()),
+                "case_id": case["row_key"]["case_id"],
+                "expected_public_identity_digest": exchanges.digest("expected", name),
+                "receipt_identity_digest": exchanges.digest("receipt", name),
+                "status": "observed",
+            }
+    counts = trajectory["availability_counts"]
+    counts.update(unsupported=0, retained=counts["total"])
+    return documents
+
+
+@pytest.mark.parametrize(
+    ("declared", "shown"),
+    [
+        (
+            {**MODEL, "thinking_level": "high", "thinking_level_source": "plan"},
+            'Provider: "example-provider". Model: "example/model-1". '
+            'Thinking level: "high", from the plan.',
+        ),
+        (
+            {**MODEL, "thinking_level": "max", "thinking_level_source": "runner_default"},
+            'Provider: "example-provider". Model: "example/model-1". '
+            'Thinking level: "max", the default of Goppi because the plan has none.',
+        ),
+        (
+            {**MODEL, "thinking_level": None, "thinking_level_source": "not_sent"},
+            'Provider: "example-provider". Model: "example/model-1". '
+            "Thinking level: Goppi sent none, and the model can still reason by default.",
+        ),
+        (
+            {
+                "provider": "claude_code",
+                "model": "example-model-1",
+                "profile": "claude_code_2_1_341_native",
+            },
+            'Provider: "claude_code". Model: "example-model-1". Thinking level: not recorded.',
+        ),
+    ],
+    ids=["plan", "runner_default", "not_sent", "not_recorded"],
+)
+def test_the_text_gives_the_declared_runner_and_not_that_the_models_were_the_same(
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    declared: dict[str, str | None],
+    shown: str,
+) -> None:
+    root = _write(_with_runner(_documents(), **declared), tmp_path / "exchange")
+    lines = _human(capsys, root)
+    assert "Check: passed" in lines
+    assert lines[-3:-1] == [f"Goppi declared one runner for both versions. {shown}", NOT_KNOWN]
+    code, answer = _run(capsys, root)
+    assert (code, answer["conclusion"]) == (0, "human_review_required")
+    assert "example" not in json.dumps(answer)
+
+
+def test_the_text_says_that_a_runner_calls_no_model(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    lines = _human(capsys, _write(_documents(), tmp_path / "exchange"))
+    assert lines[-2] == "The runner that Goppi declared for both versions calls no model."
+    assert NOT_KNOWN not in lines
+
+
+@pytest.mark.parametrize("fault", ["result", "newline", "escape", "other_model", "pin"])
+def test_the_text_of_a_failed_check_does_not_give_the_declared_runner(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, fault: str
+) -> None:
+    text = {"newline": "m\nCheck: passed", "escape": "m\x1b[2J"}.get(fault, "example/model-1")
+    declared = {**MODEL, "model": text, "thinking_level": "high", "thinking_level_source": "plan"}
+    documents = _with_runner(_documents(), **declared)
+    if fault == "result":
+        documents[RESULT]["result"] = "better"
+    if fault == "other_model":
+        documents[TRAJECTORY]["units"][-1]["context"]["runner_model"] = "example/model-2"
+    root = _write(documents, tmp_path / "exchange")
+    pin = ("--expected-manifest-sha256", "0" * 64) if fault == "pin" else ()
+    lines = _human(capsys, root, *pin)
+    assert "Check: failed" in lines
+    assert "Check: passed" not in lines
+    assert not any("declared" in line or "\x1b" in line for line in lines)
+
+
+def test_the_declared_names_are_escaped_as_the_other_values_are() -> None:
+    """The check refuses such a name. The text must be safe also without the check."""
+    name = "m\nCheck: passed\x1b[2J\u202e"
+    line, _ = declared_runner(
+        {"provider": name, "model": name, "thinking_level": name, "thinking_level_source": "plan"}
+    )
+    assert line.isprintable()
+    assert line.count(json.dumps(name)) == len(("provider", "model", "thinking_level"))
 
 
 def test_the_capabilities_name_the_format_and_the_answer(
