@@ -112,7 +112,7 @@ service, no credentials.
 Install the CLI with [uv](https://docs.astral.sh/uv/) (Python 3.12+):
 
 ```sh
-uv tool install 'eosa==0.0.6'
+uv tool install 'eosa==0.0.7'
 ```
 
 Download a synthetic DeepEval test run and audit it:
@@ -143,7 +143,7 @@ DeepEval declared match the supplied case. The planned case list is unknown, so 
 asks for it before anyone claims nothing is missing. Exit code `0` means the report
 was produced, not that the run passed.
 
-Want to try it without installing? `uvx eosa@0.0.6 audit-deepeval test_run.json --json`
+Want to try it without installing? `uvx eosa@0.0.7 audit-deepeval test_run.json --json`
 runs the same command in a temporary environment. For the Python API, a source
 checkout, and platform notes, see the [user guide](https://github.com/ntts9990/eosa/blob/main/docs/GUIDE.md#install).
 
@@ -277,7 +277,7 @@ without executing tasks, calling a model, authenticating declared model/provider
 provenance, or authorizing merges. The two packages have
 separate version numbers: the first two numbers must be the same, and the third can differ.
 [Versions and compatibility](#versions-and-compatibility) tells which pairs work. eosa also reads other producers. For the Goppi
-handoff, install Goppi 0.0.6 from npm (`npm install -g @ntts9990/goppi@0.0.6`); it includes
+handoff, install Goppi 0.0.7 from npm (`npm install -g @ntts9990/goppi@0.0.7`); it includes
 the paired export and verifier commands. You must have Node.js 24.x or 26.x. On 26.x, use
 26.15.1 or later.
 

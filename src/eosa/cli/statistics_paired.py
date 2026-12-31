@@ -83,7 +83,7 @@ LIMITATIONS = [
 ]
 
 
-# The external profile needs Goppi, and the released versions of Goppi cannot check it.
+# The external profile needs Goppi, and Goppi 0.0.6 and earlier cannot check it.
 EXTERNAL_REASONS: Final = {
     "GOPPI_VERIFIER_UNAVAILABLE": "EXTERNAL_PAIRED_NEEDS_GOPPI_EXECUTABLE_SEE_HELP",
     "GOPPI_VERIFIER_REFUSED": "EXTERNAL_PAIRED_GOPPI_REFUSED_OR_TOO_OLD_SEE_HELP",

@@ -155,7 +155,7 @@ what was checked and what remains to verify; it does not approve a change.
 
 eosa reads local artifacts. An agent can run its CLI, keep the JSON outputs,
 and report what each output establishes. It does not need a network service or credentials.
-Install the versioned CLI with `uv tool install 'eosa==0.0.6'`, then run
+Install the versioned CLI with `uv tool install 'eosa==0.0.7'`, then run
 `eosa` directly. The app resolves the `eosa-core` of its own version.
 For an importable Python API, install the same app version into a Python 3.12
 environment; see [Python API](docs/GUIDE.md#python-api).
@@ -1736,8 +1736,8 @@ review the event polarity and case independence for a real source.
 
 Use the external profile with a complete external paired v1 and trajectory v1 exchange
 and a Goppi executable. eosa asks that executable to check the exchange
-(`goppi run verify-paired`), so eosa alone cannot read it. The released versions
-0.0.6 of eosa and Goppi do not support this exchange.
+(`goppi run verify-paired`), so eosa alone cannot read it. Versions 0.0.6
+and earlier of eosa and Goppi do not support this exchange.
 
 | Reason | What to do |
 | --- | --- |
@@ -2466,8 +2466,8 @@ Python entry point is
 
 eosa is the checker in goppi. goppi has two commands. `goppi` runs the
 comparison. `eosa` checks the result. This section tells you how to check an
-export from **Goppi 0.0.6**, published on npm as `@ntts9990/goppi`
-(`npm install -g @ntts9990/goppi@0.0.6`). For `goppi`, you must have Node.js
+export from **Goppi 0.0.7**, published on npm as `@ntts9990/goppi`
+(`npm install -g @ntts9990/goppi@0.0.7`). For `goppi`, you must have Node.js
 24.x or 26.x. On 26.x, use 26.15.1 or later.
 Goppi 0.0.2 and later include the exporter (`run export-paired`)
 and the portable verifier (`run verify-paired`); the earlier npm `0.0.1` does not.
@@ -2481,7 +2481,12 @@ directory; the command below consumes it. Baseline-only, Docker, active, paused,
 and unsupported restored/imported sources do not qualify. First-party
 maintenance does not independently authenticate the producer.
 
-With Goppi 0.0.6 installed from npm and an eligible run, the two CLI steps are:
+Goppi 0.0.7 writes this export (format v1 or v2) only for a run of the self-improvement
+gate, sealed with `--for-self-improvement-gate`. For each other run it refuses these formats with
+`PAIRED_EXPORT_UNSUPPORTED_SOURCE`. Export such a run with `--exchange-format v4`, and use
+[`check-result`](#check-the-recorded-result-of-a-goppi-test).
+
+With Goppi 0.0.7 installed from npm and an eligible run, the two CLI steps are:
 
 ```sh
 goppi run export-paired --run YOUR_RUN --output /absolute/path/to/export --json
@@ -2738,7 +2743,7 @@ as `caller_supplied_python_port`; it cannot confer native verification.
 `check-result` reads one paired exchange of goppi that contains a result
 (`goppi.paired_run_exchange.manifest.v2`). It calculates the result again from the recorded
 outcomes and compares each field with the recorded result. It does not need goppi, a
-model, or a network, and it writes no file. No released version of goppi writes this
+model, or a network, and it writes no file. goppi 0.0.6 and earlier do not write this
 exchange.
 
 ```sh

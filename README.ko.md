@@ -112,7 +112,7 @@ eosa check-result --exchange "$(cd .. && pwd -P)/goppi-export" --json
 [uv](https://docs.astral.sh/uv/)로 CLI를 설치합니다(Python 3.12 이상).
 
 ```sh
-uv tool install 'eosa==0.0.6'
+uv tool install 'eosa==0.0.7'
 ```
 
 합성 DeepEval 실행 결과를 내려받아 검사합니다.
@@ -143,7 +143,7 @@ eosa audit-deepeval test_run.json --json
 없다고 말하기 전에 그 목록을 달라고 요청합니다. 종료 코드 `0`은 보고서가 만들어졌다는
 뜻이지 실행이 통과했다는 뜻이 아닙니다.
 
-설치 없이 해 보려면 `uvx eosa@0.0.6 audit-deepeval test_run.json --json`으로 같은
+설치 없이 해 보려면 `uvx eosa@0.0.7 audit-deepeval test_run.json --json`으로 같은
 명령을 임시 환경에서 실행할 수 있습니다. Python API, 소스 체크아웃, 플랫폼 안내는
 [사용 안내서](https://github.com/ntts9990/eosa/blob/main/docs/GUIDE.ko.md#설치)를 참고하세요.
 
@@ -271,8 +271,8 @@ eosa는 완료된 로컬 내보내기를 읽어 그것이 무엇을 뒷받침하
 작업 실행, 모델 호출, 선언된 모델·공급자 출처 인증, 병합 승인을 수행하지 않습니다. 두
 패키지는 버전 번호를 따로 씁니다. 앞 두 자리는 같아야 하고 셋째 자리는 달라도 됩니다. 함께 쓸 수 있는
 짝은 [버전과 호환성](#버전과-호환성)에 있습니다. eosa는 다른 생성
-도구도 읽습니다. Goppi 인계에는 npm의 Goppi 0.0.6을 설치하세요
-(`npm install -g @ntts9990/goppi@0.0.6`). paired 내보내기와 검증 명령이 들어 있습니다.
+도구도 읽습니다. Goppi 인계에는 npm의 Goppi 0.0.7을 설치하세요
+(`npm install -g @ntts9990/goppi@0.0.7`). paired 내보내기와 검증 명령이 들어 있습니다.
 Node.js 24.x 또는 26.x가 필요합니다. 26.x에서는 26.15.1 이상을 쓰세요.
 
 **eosa가 평가를 다시 실행하거나 생성 도구의 판정을 검증하나요?** 아니요. 완료된

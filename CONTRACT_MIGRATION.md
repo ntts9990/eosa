@@ -133,7 +133,7 @@ projections (`evidence`, `inventory`, `statistics-bounds`, `statistics-judge`, a
 `statistics-ledger --checklist` with bounds or judge results). See
 [the versions](docs/contract/COMPARISON_QUESTION_V1.md#versions).
 
-Scope: development changes across the entire repository. eosa 0.0.3 to 0.0.6
+Scope: development changes across the entire repository. eosa 0.0.3 to 0.0.7
 release them. Published 0.2.0 remains unchanged. [Milestone #2](https://github.com/ntts9990/eosa/milestone/2)
 tracks checkpoint delivery and final verification. Package versions and publication
 are outside this milestone. The decisions and migration boundaries below describe

@@ -4,7 +4,7 @@
 
 This guide holds the details behind the [README](../README.md): install options,
 the full quickstart result, supported profiles, local records and what each result
-means. It targets `eosa==0.0.6`. Run `eosa capabilities --json` on the executable you
+means. It targets `eosa==0.0.7`. Run `eosa capabilities --json` on the executable you
 use to confirm its routes; the package version alone does not identify them.
 When its help lists `--schema-version`, use `eosa capabilities --schema-version v2 --json`
 for the full installed catalog. The default and explicit `v1` selection return the
@@ -20,7 +20,7 @@ including for ordinary artifact reads.
 ### CLI
 
 ```sh
-uv tool install 'eosa==0.0.6'
+uv tool install 'eosa==0.0.7'
 eosa --help
 eosa capabilities --json
 ```
@@ -28,7 +28,7 @@ eosa capabilities --json
 The app-only install resolves a compatible `eosa-core` automatically. The same
 `uv tool install` command updates an older uv-managed `eosa` tool without `--force`.
 If your shell cannot find `eosa`, run `uv tool update-shell` and open a new shell.
-To run a single command without installing, use `uvx eosa@0.0.6 <command>`.
+To run a single command without installing, use `uvx eosa@0.0.7 <command>`.
 
 ### Python API
 
@@ -36,7 +36,7 @@ Install the same app version into a Python 3.12 environment:
 
 ```sh
 uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python 'eosa==0.0.6'
+uv pip install --python .venv/bin/python 'eosa==0.0.7'
 .venv/bin/python - <<'PY'
 from pathlib import Path
 from eosa.instrument.ingest.deepeval_accounting import audit_deepeval_file
@@ -146,15 +146,17 @@ regenerate derived observations, hashes, seals, receipts, and case IDs. See
   local acceptance of external patches; this optional route requires installed
   Goppi with `run verify-paired` for an offline verifier report, and eosa does not
   authenticate the configured executable, its closure work, or declared
-  model/provider provenance. Goppi 0.0.6 on npm supplies it:
-  `npm install -g @ntts9990/goppi@0.0.6` (Node.js 24.x, or 26.15.1 or
-  later on 26.x). eosa does not run tasks or providers, establish causality, or
+  model/provider provenance. Goppi 0.0.7 on npm supplies it:
+  `npm install -g @ntts9990/goppi@0.0.7` (Node.js 24.x, or 26.15.1 or
+  later on 26.x). Goppi 0.0.7 writes this export only for a run of the self-improvement
+  gate; for other runs, see [Check a recorded goppi result](#check-a-recorded-goppi-result).
+  eosa does not run tasks or providers, establish causality, or
   measure retry effects.
   [`records audit-trajectory`](../STORAGE.md#retain-a-goppi-paired-trajectory) retains
   the same inputs and result; `records read-trajectory` reopens them without Goppi or
   the original export.
 
-eosa 0.0.6 returns `goppi_trajectory_review.v3` for v1 exports and
+eosa 0.0.7 returns `goppi_trajectory_review.v3` for v1 exports and
 `goppi_trajectory_review.v4` for `execution.v2` exports, reporting the export's cycle
 status, stage verdict states, and declared runner/provider/model fields strictly as
 unverified producer claims (with no fixed provider or model requirement), and offers
@@ -167,6 +169,7 @@ same; see [Versions and compatibility](../README.md#versions-and-compatibility).
 
 | Goppi | eosa | Notes |
 | --- | --- | --- |
+| 0.0.7 | 0.0.7 | Adds `check-result`, which calculates the recorded result of a goppi comparison again, and `review-claim`, which flags weak points in a claim that compares two agent settings. `statistics-ledger` now answers if the new version is worse by more than a margin, also with missing outcomes. Some formats of 0.0.6 are not read any more. See the [changelog](../CHANGELOG.md#007). |
 | 0.0.6 | 0.0.6 | Released 2026-12-24. Adds `statistics-select`, which selects statistics methods before a result exists, and `statistics-ledger`, which records the results and gives one overall conclusion. The conclusion is `reject` or `needs_human_review`; it is never an approval. See the [changelog](../CHANGELOG.md#006). |
 | 0.0.5 | 0.0.5 | Released 2026-12-18. Goppi, `eosa`, and `eosa-core` use the same version. Adds `statistics-paired`, `statistics-bounds`, and `statistics-rare`; `eosa` now requires `scipy==1.18.1`. Accepts the `claude_code_2_1_341_native` runner profile. Error output on stderr uses `evidence_error.v2`, and `ingest` and `project` errors use `instrument_error.v2`. See the [changelog](../CHANGELOG.md#005). |
 | 0.0.4 | 0.0.4 | Adds `audit-authoring` for Goppi public evalset authoring exchanges. `eosa-core` 0.0.4 ships with `eosa` 0.0.4. |
@@ -552,8 +555,8 @@ eosa check-result --exchange DIR --expected-manifest-sha256 SHA256
 ```
 
 The first line gives the conclusion: rejected, or a person must review the change. The
-check does not show that the run happened, and it approves no change. No released version
-of goppi writes this export. See
+check does not show that the run happened, and it approves no change. goppi 0.0.6 and
+earlier do not write this export. See
 [check the recorded result](../AGENT_USAGE.md#check-the-recorded-result-of-a-goppi-test).
 
 ## Keep results you can return to
@@ -653,8 +656,8 @@ Different code can have the same version. `eosa --version` prints the version an
 number for the installed code, for example:
 
 ```text
-eosa 0.0.6 (code 3f9a1c2b7d04)
-eosa 0.0.6 (code unknown)
+eosa 0.0.7 (code 3f9a1c2b7d04)
+eosa 0.0.7 (code unknown)
 ```
 
 The 0.0.6 release on PyPI and earlier releases print only the version.
