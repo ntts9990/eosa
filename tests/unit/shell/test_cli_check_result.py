@@ -1394,14 +1394,19 @@ def _with_runner(documents: Documents, **declared: str | None) -> Documents:
             'Thinking level: "high", from the plan.',
         ),
         (
+            {**MODEL, "thinking_level": "none", "thinking_level_source": "plan"},
+            'Provider: "example-provider". Model: "example/model-1". '
+            'Thinking level: "none", from the plan.',
+        ),
+        (
             {**MODEL, "thinking_level": "max", "thinking_level_source": "runner_default"},
             'Provider: "example-provider". Model: "example/model-1". '
-            'Thinking level: "max", the default of Goppi because the plan has none.',
+            'Thinking level: "max", the default of Goppi because the plan has no level.',
         ),
         (
             {**MODEL, "thinking_level": None, "thinking_level_source": "not_sent"},
             'Provider: "example-provider". Model: "example/model-1". '
-            "Thinking level: Goppi sent none, and the model can still reason by default.",
+            "Thinking level: Goppi sent no level, and the model can still reason by default.",
         ),
         (
             {
@@ -1412,7 +1417,7 @@ def _with_runner(documents: Documents, **declared: str | None) -> Documents:
             'Provider: "claude_code". Model: "example-model-1". Thinking level: not recorded.',
         ),
     ],
-    ids=["plan", "runner_default", "not_sent", "not_recorded"],
+    ids=["plan", "plan_none", "runner_default", "not_sent", "not_recorded"],
 )
 def test_the_text_gives_the_declared_runner_and_not_that_the_models_were_the_same(
     capsys: pytest.CaptureFixture[str],
