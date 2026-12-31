@@ -81,6 +81,27 @@ def _build_eosa_copy(
     return target, raw
 
 
+def _strip_1_3_additions(clone: Json) -> None:
+    added = {
+        "paired-run-exchange.v4",
+        "paired-binary-common-input.v2",
+        "external-paired-exchange.v1",
+    }
+    clone["formats"] = [fmt for fmt in clone["formats"] if fmt["id"] not in added]
+    for schema in (
+        "goppi.paired_run_exchange.v4",
+        "goppi.paired_run_exchange.manifest.v2",
+        "goppi_eosa.paired_binary_common_input.v2",
+        "goppi.external_paired_exchange.v1",
+        "goppi.external_trajectory_exchange.v1",
+    ):
+        del clone["schemas"][f"exchange-contract/schemas/{schema}.schema.json"]
+        del clone["files"][f"exchange-contract/schemas/{schema}.schema.json"]
+    for key in list(clone["files"]):
+        if any(key.startswith(f"exchange-contract/examples/{name}") for name in added):
+            del clone["files"][key]
+
+
 def _strip_v3_additions(clone: Json) -> None:
     clone["formats"] = [
         fmt
@@ -93,8 +114,11 @@ def _strip_v3_additions(clone: Json) -> None:
     clone["schemas"].pop(
         "exchange-contract/schemas/goppi_eosa.paired_binary_common_report.v3.schema.json", None
     )
+    for fmt in clone["formats"]:
+        if fmt["id"] == "paired-binary-common.v1":
+            fmt["examples"] = [ex for ex in fmt["examples"] if ex["name"] != "common-one-rule"]
     for key in list(clone["files"]):
-        if ".v3" in key or "-v3" in key:
+        if ".v3" in key or "-v3" in key or key.endswith("/common-one-rule-v1.json"):
             del clone["files"][key]
 
 
@@ -119,8 +143,7 @@ def _strip_v1_1_additions(clone: Json, *, with_optional: bool) -> None:
             fmt["members"]["evalset-approval.json"].pop("optional", None)
     for key in list(clone["files"]):
         if any(
-            part in key
-            for part in (".extended.", "/cost-unknown/", "/declared-cost/", "/not-sent/")
+            part in key for part in (".extended.", "/cost-unknown/", "/declared-cost/", "/not-sent")
         ):
             del clone["files"][key]
 
@@ -128,6 +151,7 @@ def _strip_v1_1_additions(clone: Json, *, with_optional: bool) -> None:
 def _derive_historical_contract(version: str, *, with_optional: bool = True) -> Json:
     clone = copy.deepcopy(CURRENT_CONTRACT)
     clone["contract_version"] = version
+    _strip_1_3_additions(clone)
     if version in {"1.1.0", "1.0.0"}:
         _strip_v3_additions(clone)
     if version == "1.0.0":
@@ -218,22 +242,51 @@ def test_version_bumped_with_matching_pins_and_contained_contract_passes(tmp_pat
     assert importer.containment_problems(CURRENT_CONTRACT_BYTES, target) == []
 
 
-def test_real_history_eosa_1_1_0_contains_goppi_1_0_0_and_1_2_0_contains_1_1_0(
-    tmp_path: Path,
-) -> None:
-    g100_no_opt = _derive_historical_contract("1.0.0", with_optional=False)
-    g100_opt = _derive_historical_contract("1.0.0", with_optional=True)
-    c110 = _derive_historical_contract("1.1.0")
-    eosa110, _ = _build_eosa_copy(tmp_path, c110, name="eosa-1-1-0")
-    eosa120, _ = _build_eosa_copy(tmp_path, CURRENT_CONTRACT, name="eosa-1-2-0")
+# SHA-256 of the sorted JSON of each index that Goppi published: 1.0.0 without and with the
+# optional members, 1.1.0, and 1.2.0. A new contract must extend the helpers above.
+HISTORICAL_CONTRACTS = {
+    ("1.0.0", False): "8035e8e19c349a5999fe0bcdf62d913edbc75d5775fc78a69f062320a87d7961",
+    ("1.0.0", True): "db860bebf418cbe415f394acb98908428f82e9f669921d0d979bc45e307ec0c7",
+    ("1.1.0", True): "0514c1ad9c6c3352feb2bf00b840da10bc8deae97922d6f81b7f670339bf32a3",
+    ("1.2.0", True): "2d3d8184f8cdbf06f77c8b66f214f289591d5c5fb8871a866e7cc65ee9dff9ea",
+}
 
-    for goppi_contract in (g100_no_opt, g100_opt):
-        raw = (json.dumps(goppi_contract, indent=2) + "\n").encode("utf-8")
-        assert importer.containment_problems(raw, eosa110) == []
-    assert (
-        importer.containment_problems((json.dumps(c110, indent=2) + "\n").encode("utf-8"), eosa120)
-        == []
-    )
+
+def test_newer_copies_contain_each_real_historical_contract(tmp_path: Path) -> None:
+    indexes: list[bytes] = []
+    copies: list[Path] = []
+    for (version, with_optional), digest in HISTORICAL_CONTRACTS.items():
+        contract = _derive_historical_contract(version, with_optional=with_optional)
+        assert _sha256(json.dumps(contract, sort_keys=True).encode()) == f"sha256:{digest}"
+        copy_path, raw = _build_eosa_copy(tmp_path, contract, name=f"{version}-{with_optional}")
+        indexes.append(raw)
+        copies.append(copy_path)
+    current, _ = _build_eosa_copy(tmp_path, CURRENT_CONTRACT, name="current")
+    copies.append(current)
+
+    for index, raw in enumerate(indexes):
+        for newer in copies[index:]:
+            assert importer.containment_problems(raw, newer) == [], (index, newer.name)
+        # The other direction misses what the newer contract added.
+        assert importer.containment_problems(CURRENT_CONTRACT_BYTES, copies[index])
+
+
+def test_copy_without_a_1_3_format_or_example_stops_with_matching_pins(tmp_path: Path) -> None:
+    for name in ("paired-run-exchange.v4", "paired-binary-common-input.v2"):
+        no_format = copy.deepcopy(CURRENT_CONTRACT)
+        no_format["formats"] = [fmt for fmt in no_format["formats"] if fmt["id"] != name]
+        target, _ = _build_eosa_copy(tmp_path, no_format, name=f"no-{name}")
+        problems = importer.containment_problems(CURRENT_CONTRACT_BYTES, target)
+        assert problems == [f"format {name}: missing from eosa's exchange contract"]
+
+        no_example = copy.deepcopy(CURRENT_CONTRACT)
+        fmt = next(fmt for fmt in no_example["formats"] if fmt["id"] == name)
+        example = fmt["examples"].pop()["name"]
+        target, _ = _build_eosa_copy(tmp_path, no_example, name=f"no-example-{name}")
+        problems = importer.containment_problems(CURRENT_CONTRACT_BYTES, target)
+        assert problems == [
+            f"format {name}: example {example} is missing from eosa's exchange contract"
+        ]
 
 
 @pytest.mark.parametrize(
@@ -731,7 +784,7 @@ def test_release_pin_refresh_and_exchange_contract_cli(
     next_tarball = tmp_path / "candidate-next.tgz"
     next_tarball.write_bytes(_tarball("0.0.7"))
     next_contract = copy.deepcopy(CURRENT_CONTRACT)
-    next_contract["contract_version"] = "1.3.0"
+    next_contract["contract_version"] = "9.0.0"
     next_contract_bytes = (json.dumps(next_contract, indent=2) + "\n").encode("utf-8")
     next_contract_path = tmp_path / "goppi-contract-next.json"
     next_contract_path.write_bytes(next_contract_bytes)
