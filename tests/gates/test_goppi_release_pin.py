@@ -192,12 +192,163 @@ def test_refresh_same_version_is_idempotent_or_refused() -> None:
     assert json.dumps(pins, sort_keys=True) == original
 
 
+@pytest.mark.parametrize(
+    ("original_commit", "source_commit", "partial_contract"),
+    [
+        (COMMIT, OTHER_COMMIT, {}),
+        (None, COMMIT, {}),
+        (COMMIT, None, {}),
+        (COMMIT, COMMIT, {"exchange_contract_path": "goppi-exchange-contract.json"}),
+        (COMMIT, COMMIT, {"exchange_contract_sha256": "sha256:" + "0" * 64}),
+    ],
+)
+def test_refresh_requires_matching_source_and_absent_contract_fields_for_backfill(
+    original_commit: str | None, source_commit: str | None, partial_contract: dict[str, str]
+) -> None:
+    body = _tarball()
+    pins = _pins(body)
+    pins["release"].update({"source_commit": original_commit, **partial_contract})
+    before = json.dumps(pins, sort_keys=True)
+    contract = pin.EXCHANGE_CONTRACT_COPY / "exchange-contract/contract.json"
+    with pytest.raises(pin.PinError, match="already exists with different content"):
+        pin.refresh(
+            pins=pins,
+            version="0.0.5",
+            body=body,
+            source_commit=source_commit,
+            eosa="0.0.5",
+            contract_bytes=contract.read_bytes(),
+        )
+    assert json.dumps(pins, sort_keys=True) == before
+
+
+@pytest.mark.parametrize(
+    ("record", "field"),
+    [
+        ("release", "source_commit"),
+        ("release", "goppi_version"),
+        ("release", "tarball_sha256"),
+        *[
+            ("candidate_verification", key)
+            for key in (
+                "source_commit",
+                "goppi_version",
+                "tarball_sha256",
+                "package_json_sha256",
+                "status",
+                "schema",
+            )
+        ],
+    ],
+)
+@pytest.mark.parametrize("invalid_type", [False, True], ids=["missing", "invalid-type"])
+def test_refresh_rejects_malformed_fields_without_writing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], record: str, field: str, invalid_type: bool
+) -> None:
+    body = _tarball()
+    pins = _pins(body)
+    pins["candidate_verification"] = {
+        "schema": pin.CANDIDATE_EVIDENCE_SCHEMA,
+        "goppi_version": "0.0.5",
+        "source_commit": COMMIT,
+        "tarball_sha256": hashlib.sha256(body).hexdigest(),
+        "package_json_sha256": pin.tarball_metadata(body)[1],
+        "status": "match",
+    }
+    if invalid_type:
+        pins[record][field] = []
+    else:
+        del pins[record][field]
+    path = tmp_path / "pins.json"
+    original = json.dumps(pins).encode()
+    path.write_bytes(original)
+    tarball = tmp_path / "candidate.tgz"
+    tarball.write_bytes(body)
+    project = tmp_path / "pyproject.toml"
+    project.write_text('[project]\nversion = "0.0.5"\n')
+    contract = pin.EXCHANGE_CONTRACT_COPY / "exchange-contract/contract.json"
+    assert (
+        pin.main(
+            [
+                "refresh",
+                "--mode",
+                "candidate",
+                "--pins",
+                str(path),
+                "--project",
+                str(project),
+                "--tarball",
+                str(tarball),
+                "--version",
+                "0.0.5",
+                "--source-commit",
+                COMMIT,
+                "--contract",
+                str(contract),
+            ]
+        )
+        == ERROR_EXIT
+    )
+    assert json.loads(capsys.readouterr().out)["reason"]
+    assert path.read_bytes() == original
+    assert not (tmp_path / "goppi-exchange-contract.json").exists()
+
+
+@pytest.mark.parametrize(
+    ("record", "field", "reason"),
+    [
+        ("release", "exchange_contract_path", "exchange_contract_path is invalid"),
+        ("release", "exchange_contract_sha256", "exchange_contract_sha256 is invalid"),
+        (
+            "candidate_verification",
+            "source_commit",
+            "candidate verification source commit is invalid",
+        ),
+    ],
+)
+def test_refresh_refuses_null_fields_on_a_confirmed_pin(
+    record: str, field: str, reason: str
+) -> None:
+    body = _tarball()
+    pins = pin.refresh(
+        pins=_pins(body), version="0.0.5", body=body, source_commit=COMMIT, eosa="0.0.5"
+    )
+    pins[record][field] = None
+    original = json.dumps(pins, sort_keys=True)
+    with pytest.raises(pin.PinError, match=reason):
+        pin.refresh(
+            pins=pins,
+            version="0.0.6",
+            body=_tarball("0.0.6"),
+            source_commit=OTHER_COMMIT,
+            eosa="0.0.6",
+        )
+    assert json.dumps(pins, sort_keys=True) == original
+
+
+def test_refresh_preserves_an_explicitly_unconfirmed_older_pin() -> None:
+    body = _tarball()
+    pins = _pins(body)
+    pins["release"]["source_commit"] = None
+    pin.refresh(pins=pins, version="0.0.5", body=body, source_commit=None, eosa="0.0.5")
+    assert pins["candidate_verification"]["source_commit"] is None
+    before = json.dumps(pins, sort_keys=True)
+    pin.refresh(pins=pins, version="0.0.5", body=body, source_commit=None, eosa="0.0.5")
+    assert json.dumps(pins, sort_keys=True) == before
+
+
 def test_command_json_and_failure_status(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     body = _tarball()
     pins_path = tmp_path / "pins.json"
-    pins_path.write_text(json.dumps(_pins(body)))
+    contract_bytes = (
+        pin.ROOT / "fixtures/conformance/goppi-exchange-contract/exchange-contract/contract.json"
+    ).read_bytes()
+    contract_path = tmp_path / "contract.json"
+    contract_path.write_bytes(contract_bytes)
+    initial_pins = _pins(body)
+    pins_path.write_text(json.dumps(initial_pins))
     project = tmp_path / "pyproject.toml"
     project.write_text('[project]\nversion = "0.0.5"\n')
     tarball = tmp_path / "candidate.tgz"
@@ -226,11 +377,31 @@ def test_command_json_and_failure_status(
     assert result["expected_sha256"] != result["actual_sha256"]
     before = pins_path.read_bytes()
     assert pin.main(["refresh", *args[1:]]) == ERROR_EXIT
+    assert "refresh requires --contract" in json.loads(capsys.readouterr().out)["reason"]
+    assert pin.main(["refresh", *args[1:], "--contract", str(contract_path)]) == ERROR_EXIT
     assert pins_path.read_bytes() == before
     assert "already exists with different content" in json.loads(capsys.readouterr().out)["reason"]
     tarball.write_bytes(body)
-    assert pin.main(["refresh", *args[1:]]) == 0
+    refresh_args = ["refresh", *args[1:], "--contract", str(contract_path)]
+    assert pin.main(refresh_args) == 0, capsys.readouterr().out
     assert json.loads(capsys.readouterr().out)["status"] == "match"
+    updated = json.loads(pins_path.read_bytes())
+    pinned_contract = tmp_path / updated["release"]["exchange_contract_path"]
+    assert pinned_contract.read_bytes() == contract_bytes
+    assert updated["release"] == {
+        **initial_pins["release"],
+        "exchange_contract_path": pinned_contract.name,
+        "exchange_contract_sha256": "sha256:" + hashlib.sha256(contract_bytes).hexdigest(),
+    }
+    assert updated["release_history"] == initial_pins["release_history"]
+    assert pin.main(refresh_args) == 0
+    assert json.loads(capsys.readouterr().out)["status"] == "match"
+    assert json.loads(pins_path.read_bytes()) == updated
+    contract_path.write_bytes(contract_bytes + b" ")
+    assert pin.main(refresh_args) == ERROR_EXIT
+    assert "already exists with different content" in json.loads(capsys.readouterr().out)["reason"]
+    assert json.loads(pins_path.read_bytes()) == updated
+    assert pinned_contract.read_bytes() == contract_bytes
 
 
 def test_candidate_record_cli_and_error_identity(

@@ -45,6 +45,9 @@ build ──▶ publish: eosa-core ──▶ publish-eosa: eosa ──▶ releas
 
 Goppi 후보 핀 검사는 PyPI 승인 전에 실행됩니다. 이 검사는 npm을 조회하지 않습니다.
 검사는 `pins.json`의 출시 버전, 소스 커밋, tarball SHA-256을 후보 기록과 비교합니다.
+바로 옆 단계에서 빌드 작업은 네트워크 없이 `scripts/goppi_release_pin.py check --mode exchange-contract`도
+실행해 `fixtures/conformance/goppi-exchange-contract` 사본이 자기 `pins.json`과 맞고 고정된 Goppi 교환
+계약의 파일·스키마·형식·예제를 모두 담고 있는지 확인합니다.
 후보 tarball 검사는 [Goppi 출시 핀](docs/release/GOPPI_PIN.md)의 별도 명령을 사용합니다.
 Eosa가 먼저 PyPI에 게시되므로 공개 npm 검사는 Eosa 업로드 뒤에 실행됩니다.
 

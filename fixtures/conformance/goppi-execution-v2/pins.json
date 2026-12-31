@@ -175,6 +175,8 @@
     "source_status": "local_candidate"
   },
   "release": {
+    "exchange_contract_path": "goppi-exchange-contract.json",
+    "exchange_contract_sha256": "sha256:6741720bedcd0352a23a4d1a5f5b38ab383c863f67aadccb5b5bd870e10f6efa",
     "goppi_version": "0.0.6",
     "source_commit": "034895ee1aefb531eb7e990cd2a4dcdf108c9cc5",
     "tarball_sha256": "5bed17fe73e32bd85f4e488491903d067128a54c9a767f44d539f0136e133a2a"
