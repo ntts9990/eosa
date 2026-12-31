@@ -93,13 +93,13 @@ updated synthesis reads both ledger versions and still emits the synthesis v1
 contract. Default CLI paths keep their existing versions and output bytes.
 
 Statistics reasons and counted outcomes update. These versions are new:
-`goppi_eosa.paired_binary_common_result.v3` and `_report.v3`,
-`paired_binary_cluster_result.v2` and `_report.v2`, `statistics_ledger.v6` and `v7`,
+`goppi_eosa.paired_binary_common_result.v3` and `_report.v3`, `statistics_ledger.v6` and `v7`,
 and `statistics_synthesis.v4` and `v5`. eosa writes a new result or report version only
 if two or more reasons block the result. It writes a new ledger or synthesis version
 only for such a result, or if a declaration without unavailable outcomes meets results
-that have some. The released versions keep their schemas, and eosa still reads them. A
-consumer that checks the `schema` of `statistics-paired` must accept the new versions.
+that have some. The released versions keep their schemas and eosa still reads them, except the
+grouped versions that "The comparison question" below removes. A consumer that checks the
+`schema` of `statistics-paired` must accept the new versions.
 Goppi and eosa share [version 3 of the paired result](docs/contract/STATISTICS_COMMON_REASONS_V3.md).
 The new fields are `reasons`, `test_reasons`, `result_reasons`, and `outcome_counts`.
 

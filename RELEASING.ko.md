@@ -29,8 +29,8 @@ build ──▶ publish: eosa-core ──▶ publish-eosa: eosa ──▶ releas
   업로드 전에 각 작업은 [astral-sh/attest-action](https://github.com/astral-sh/attest-action)으로
   자기 파일 두 개의 [PEP 740](https://peps.python.org/pep-0740/) 증명을 만듭니다. 서명에는
   작업의 OIDC 신원을 씁니다. `uv publish`는 파일마다 그 증명을 함께 올립니다. 증명이 하나라도
-  없으면 그 step은 업로드 전에 멈춥니다. uv 0.12.5는 이 액션의 lock 파일을 읽지 못하므로
-  액션은 `setup-uv`보다 먼저 돌고, 이 step에만 쓰는 고정된 uv를 스스로 설치합니다.
+  없으면 그 step은 업로드 전에 멈춥니다. 액션은 `setup-uv`보다 먼저 돕니다.
+  그래서 `setup-uv`가 다음 step을 위해 설치하는 uv 0.14.0이 아니라, 스스로 설치한 uv를 씁니다.
 - `release`는 PyPI의 파일 네 개를 다시 확인합니다. 그다음 파일마다 이 저장소, `publish.yml`,
   프로젝트의 환경이 빌드 SHA-256에 대해 만든 PEP 740 증명이 PyPI에 있는지 확인합니다.
   [Integrity API](https://docs.pypi.org/api/integrity/)를 10초 간격으로 최대 여섯 번 읽습니다.

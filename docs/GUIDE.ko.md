@@ -113,7 +113,7 @@ README 빠른 시작은 합성 DeepEval TestRun을 검사합니다. 이 파일�
 
 | 입력 | 지원 프로필 | 시작 경로 |
 | --- | --- | --- |
-| **Goppi** | 완료된 baseline exchange manifest v2; 채택된 paired trajectory | [`audit-baseline`](../AGENT_USAGE.md#audit-a-completed-goppi-baseline-as-common-evidence) · [`project-baseline`](../AGENT_USAGE.md#project-a-completed-goppi-baseline-into-event-observations) · [`audit-trajectory`](../AGENT_USAGE.md#compare-a-goppi-paired-trajectory) |
+| **Goppi** | paired 결과 exchange v4; 완료된 baseline exchange manifest v2; 채택된 paired trajectory(v1 또는 v2 형식) | [`check-result`](../AGENT_USAGE.md#check-the-recorded-result-of-a-goppi-test) · [`audit-baseline`](../AGENT_USAGE.md#audit-a-completed-goppi-baseline-as-common-evidence) · [`project-baseline`](../AGENT_USAGE.md#project-a-completed-goppi-baseline-into-event-observations) · [`audit-trajectory`](../AGENT_USAGE.md#compare-a-goppi-paired-trajectory) |
 | **Langfuse** | 호환 blob 배열 또는 공식 CLI 목록 캡처; 파일 쌍 자동 선택 | [`audit-langfuse`](../AGENT_USAGE.md#account-for-langfuse-score-kinds-and-associations) |
 | **DeepEval** | 호환 TestRun 자동 집계; 선택형 trace 보기와 의미 바인딩 | [`audit-deepeval`](../AGENT_USAGE.md#account-for-deepeval-scores-and-evaluator-errors) |
 | **외부 공통 결과** | `evidence_result.v1` 또는 `evidence_result.v2` | [`inspect-result`](../AGENT_USAGE.md#inspect-an-external-common-result) |

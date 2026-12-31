@@ -196,7 +196,7 @@ identity, equal task meaning, causal improvement or approval.
 ### Goppi trajectory retention
 
 When capabilities advertises `records audit-trajectory`, use it for a requested
-private record of the complete paired+trajectory export:
+private record of the complete paired+trajectory export of format v1 or v2:
 
 ```sh
 eosa records audit-trajectory --exchange DIR --root ROOT --id ID --json

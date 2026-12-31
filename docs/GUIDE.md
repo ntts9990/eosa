@@ -114,7 +114,7 @@ Support covers selected local payloads, not every producer API, export or versio
 
 | Your input | Supported profile | Start here |
 | --- | --- | --- |
-| **Goppi** | Completed baseline exchange manifest v2; adopted paired trajectory | [`audit-baseline`](../AGENT_USAGE.md#audit-a-completed-goppi-baseline-as-common-evidence) · [`project-baseline`](../AGENT_USAGE.md#project-a-completed-goppi-baseline-into-event-observations) · [`audit-trajectory`](../AGENT_USAGE.md#compare-a-goppi-paired-trajectory) |
+| **Goppi** | Paired result exchange v4; completed baseline exchange manifest v2; adopted paired trajectory (format v1 or v2) | [`check-result`](../AGENT_USAGE.md#check-the-recorded-result-of-a-goppi-test) · [`audit-baseline`](../AGENT_USAGE.md#audit-a-completed-goppi-baseline-as-common-evidence) · [`project-baseline`](../AGENT_USAGE.md#project-a-completed-goppi-baseline-into-event-observations) · [`audit-trajectory`](../AGENT_USAGE.md#compare-a-goppi-paired-trajectory) |
 | **Langfuse** | Compatible blob arrays or official-CLI list captures; automatic pair selection | [`audit-langfuse`](../AGENT_USAGE.md#account-for-langfuse-score-kinds-and-associations) |
 | **DeepEval** | Compatible TestRun; automatic accounting, optional trace view and meaning bindings | [`audit-deepeval`](../AGENT_USAGE.md#account-for-deepeval-scores-and-evaluator-errors) |
 | **External common result** | `evidence_result.v1` or `evidence_result.v2` | [`inspect-result`](../AGENT_USAGE.md#inspect-an-external-common-result) |

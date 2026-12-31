@@ -258,7 +258,11 @@ What to do:
   check of installed pairs. In `0.0.x`, this rule alone is not sufficient: eosa `0.0.5` refuses some
   exports of goppi `0.0.6`.
 - **To find a pair,** use a row of the [version table](https://github.com/ntts9990/eosa/blob/main/docs/GUIDE.md#supported-profiles). If eosa refuses an export of a pair that is not in
-  the table, finish your review, install the newest release of both, and export the stored run again.
+  the table, read it with the eosa in the row of the goppi that wrote the export, as in the command above.
+  For an export with `manifest.json` next to `paired/` (format v4), use `check-result` in place of
+  `audit-trajectory`. If you must export the stored run again, use the goppi that made the run,
+  because a newer goppi can refuse it. For example, goppi `0.0.7` refuses a run of goppi `0.0.6`.
+  To use the newest release of both, finish your review, install them, and run the comparison again.
 - **Read the [changelog](https://github.com/ntts9990/eosa/blob/main/CHANGELOG.md)** before you update.
 
 This section is only about `0.0.x`. There is no decision yet about `0.1.0` and later versions.

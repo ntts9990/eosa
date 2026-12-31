@@ -9,7 +9,7 @@ command, and then read the one section that the table gives. You do not have to 
 install it. You must have [uv](https://docs.astral.sh/uv/). If uv is not installed, tell the user, and then
 install it with `curl -LsSf https://astral.sh/uv/install.sh | sh`. Then run
 `export PATH="$HOME/.local/bin:$PATH"`. Do not use npm in place of uv. If the user
-also wants to run a comparison, or has a goppi paired export, install `goppi`. It is the package
+also wants to run a comparison, or has a goppi paired export of format v1 or v2, install `goppi`. It is the package
 `@ntts9990/goppi` on npm: `npm install -g @ntts9990/goppi@latest`. Without `@latest`, npm can install an
 older goppi without a message. Do not guess other package names.
 
@@ -44,8 +44,9 @@ the commands with the paths of the user. Put quotes around a path that has a spa
 | A Promptfoo result file | JSON with `results.stats` and `results.results` | `eosa audit-promptfoo results.json --view actions --json` | [Audit Promptfoo counts](#audit-promptfoo-counts) |
 | A DeepEval test run | JSON with `testCases` | `eosa audit-deepeval test_run.json --view summary --json` | [DeepEval scores and errors](#account-for-deepeval-scores-and-evaluator-errors) |
 | Two Langfuse files | One file with observations and one with scores | `eosa audit-langfuse --observations observations.json --scores scores.json --view summary --json` | [Langfuse scores](#account-for-langfuse-score-kinds-and-associations) |
-| A goppi paired export | A directory with `paired/` and `trajectory/` | `eosa audit-trajectory --exchange goppi-export --json > eosa-result.json` | [Goppi paired trajectory](#compare-a-goppi-paired-trajectory) |
-| A goppi external export | The same two directories, but `paired/manifest.json` has `"format_scope": "external_declared_paired_run"` | `eosa statistics-paired --external` with a policy. eosa 0.0.6 does not have it. | [External declared paired runs](#external-declared-paired-runs) |
+| A goppi paired export with a result (format v4) | A directory with `manifest.json`, `paired/` and `trajectory/`. `manifest.json` has `"schema": "goppi.paired_run_exchange.manifest.v2"` | `eosa check-result --exchange goppi-export --json` | [Recorded result](#check-the-recorded-result-of-a-goppi-test) |
+| A goppi paired export of format v1 or v2 | A directory with only `paired/` and `trajectory/`. In `paired/execution.json`, `schema` ends in `.v1` or `.v2`. For `.v3`, see [format v3](#optional-common-paired-statistics) | `eosa audit-trajectory --exchange goppi-export --json > eosa-result.json` | [Goppi paired trajectory](#compare-a-goppi-paired-trajectory) |
+| A goppi external export | Only the same two directories, but `paired/manifest.json` has `"format_scope": "external_declared_paired_run"` | `eosa statistics-paired --external` with a policy. eosa 0.0.6 does not have it. | [External declared paired runs](#external-declared-paired-runs) |
 | A goppi baseline export | A directory with `manifest.json`, `scope.json` and `rows.jsonl` | `eosa audit-baseline --exchange agent-exchange --json` | [Goppi baseline](#audit-a-completed-goppi-baseline-as-common-evidence) |
 | A common result | JSON with `"schema": "evidence_result.v1"` or `v2` | `eosa inspect-result evidence-result.json --view actions --json` | [External common result](#inspect-an-external-common-result) |
 | A different file | | `eosa capabilities --json` | [Get the right producer artifact](#get-the-right-producer-artifact) |
@@ -57,8 +58,10 @@ the commands with the paths of the user. Put quotes around a path that has a spa
   again. If `eosa` still refuses the export, it can be damaged. Get a new export, and do not repair the old one.
 - Run `audit-trajectory` from a directory outside the export. `eosa` refuses an export that has an added file
   (`TRAJECTORY_COMPLETE_HANDOFF_REQUIRED`), and `> eosa-result.json` writes a file to the current directory. After
-  an error, this file is empty. Look at the exit code before you read it.
-- The output of `audit-trajectory` is one line. It is about 94 kB for the goppi example. Do not print all of
+  an error, this file is empty. Look at the exit code before you read it. `eosa` gives the same
+  reason for a v4 export, because `manifest.json` is an extra file for this command. Do not remove `manifest.json`.
+  Use `check-result`.
+- The output of `audit-trajectory` is one line. It can be more than 100 kB. Do not print all of
   it. Read `populations`, `cycle`, `stages` and `interpretation_limits`. The outcomes of each pair are in
   `comparisons`. `authority` has the same values in each output. It tells you that a person must decide, and
   nothing about this change.
@@ -101,8 +104,9 @@ the commands with the paths of the user. Put quotes around a path that has a spa
 - Read the `state` in `comparability` of each pair. `not_comparable` means that at least one field is different, for
   example the model. This can cause a different outcome. Give the user the names of the fields that have
   `different_context` in `reasons`. `unknown` means that the export does not have some fields, so `eosa` cannot tell
-  if the conditions were the same for the two versions. All pairs of the goppi example are `unknown`: the runner of the
-  example calls no model, and goppi does not export the run conditions for it. This is not an error, and a new export
+  if the conditions were the same for the two versions. All pairs of the runner
+  `deterministic_node_conformance`, the example runner of goppi, are `unknown`: this runner calls no model, and goppi
+  does not export the run conditions for it. This is not an error, and a new export
   does not change it. For a different export, `unavailable_reason` in `baseline` and `candidate` can give the cause.
   `profile_not_supported` means that goppi does not export the conditions for this runner. Tell the user the cause,
   but not the full list of fields. Do not say that the conditions were the same, or that they were different. A pair
@@ -388,7 +392,7 @@ is ready; obtain the completed producer artifact and its version context first.
 
 | Producer | Input boundary |
 | --- | --- |
-| goppi | `audit-baseline` and `project-baseline` accept the exact baseline exchange manifest v2 described below; the separate Goppi operator-answer exchange and older grounded-pilot exchanges have different contracts. For `audit-trajectory`, supply the complete outer export with `paired/` and `trajectory/` and an already installed compatible offline Goppi verifier; see [trajectory review](#compare-a-goppi-paired-trajectory). No generic ingest profile. A CLI summary is insufficient; do not manufacture rows from counts. |
+| goppi | `audit-baseline` and `project-baseline` accept the exact baseline exchange manifest v2 described below; the separate Goppi operator-answer exchange and older grounded-pilot exchanges have different contracts. For `audit-trajectory`, supply the complete outer export of format v1 or v2, with `paired/` and `trajectory/`, and an already installed compatible offline Goppi verifier; see [trajectory review](#compare-a-goppi-paired-trajectory). For `check-result`, supply the complete export of format v4; see [recorded result](#check-the-recorded-result-of-a-goppi-test). No generic ingest profile. A CLI summary is insufficient; do not manufacture rows from counts. |
 | Langfuse | Supply the `4.35.0` **server blob-export profile** (complete-field, uncompressed JSON arrays for `observations_v2` and `scores`) or local official-CLI Observations v2 / Scores v3 `--json` envelopes or `--output` bodies without `--profile`. Check capabilities; file shape selects an eosa reader, not a verified server/CLI release. Neither path accepts arbitrary REST/UI JSON, Parquet, or an SDK flush result. See [the pinned CLI example](fixtures/examples/langfuse-cli/SOURCE.md). |
 | DeepEval | eosa reads compatible old/current TestRuns without a version flag and keeps the actual producer release unknown. `--view trace-index` selects step structure. A version-neutral owner-authored v2 binding pack can attach declared metric meaning without a version flag when advertised; the explicit 4.2.8/v1 pack remains historical. |
 | Promptfoo | Supply a SummaryV3 eval output JSON. eosa reads it without a version flag, recording any valid declared producer version separately from its reader policy. An assertion-failure exit can accompany a valid export. A supplied `audit-counts` manifest retains its explicit source version and expected-hash check. |
@@ -1683,14 +1687,24 @@ and missing expected rows are refused. The output does not authenticate the
 original run. `human_review` remains `required`; `merge_authorized` stays false.
 The bounds and rare-violation results also set `execution_authorized` to false.
 
-`goppi run export-paired` makes a v1 exchange by default. `statistics-paired`,
-`statistics-bounds`, `statistics-rare`, and `statistics-judge` refuse a v1 exchange with
-the code `INVALID_INPUT` and the reason `COMMON_EXECUTION_V2_REQUIRED`. To make a v2
-exchange, add
+With `--exchange` and without `--external`, `statistics-paired`, `statistics-bounds`,
+`statistics-rare`, and `statistics-judge` read only a v2 exchange. `goppi run export-paired`
+makes a v1 exchange by default. These commands refuse it with the code `INVALID_INPUT` and
+the reason `COMMON_EXECUTION_V2_REQUIRED`. They refuse a v4 exchange with the reason
+`TRAJECTORY_COMPLETE_HANDOFF_REQUIRED`.
+
+Goppi 0.0.7 makes a v2 exchange only from a run of the self-improvement gate, sealed with
+`--for-self-improvement-gate`. For each other run of Goppi 0.0.7 it refuses format v1 and v2
+with `PAIRED_EXPORT_UNSUPPORTED_SOURCE`, and these statistics commands cannot read the run
+with `--exchange`. Export such a run with format v4 and use
+[`check-result`](#check-the-recorded-result-of-a-goppi-test). Goppi 0.0.7 does not export a run
+of Goppi 0.0.6 in any format (`VERSION_NOT_READ`): export it with Goppi 0.0.6.
+
+To make a v2 exchange, add
 `--exchange-format v2 --assignment-salt-output /absolute/path/to/new-salt-directory`
-to the export command. The salt directory must be new, and its parent directory must
-exist. It must be outside the project and outside the output directory. Its path must not
-contain `..` or a symbolic link, and must not end with `/`. If you do not obey one of these
+to the export command. For a v4 exchange, write `v4` in place of `v2`. The salt directory
+must be new, and its parent directory must exist. It must be outside the project and
+outside the output directory. Its path must not contain `..` or a symbolic link, and must not end with `/`. If you do not obey one of these
 rules, goppi stops with `PAIRED_EXPORT_SALT_OUTPUT_INVALID`, and its JSON does not give the
 cause. Keep the salt directory private, and never send it with the exchange.
 
@@ -1700,13 +1714,14 @@ uses the number of cases in that file, not their outcomes. If the two numbers di
 `statistics-paired` refuses the policy. With `--groups`, the number of clusters must be
 the same, not the number of cases.
 
-goppi writes an `execution.v3` exchange only with `--exchange-format v3`. This version of
+goppi writes an `execution.v3` exchange only with `--exchange-format v3`. Goppi 0.0.7 does
+this only for a run of the self-improvement gate that has an analysis plan. This version of
 eosa does not read it. `statistics-paired`, `statistics-bounds`, `statistics-rare`,
 `statistics-judge`, `audit-trajectory`, and `records audit-trajectory` refuse it with the
 code `UNSUPPORTED_FORMAT` and the reason `TRAJECTORY_UNSUPPORTED_VALUE` at
-`/paired/execution.json/schema`. Export the same run again with `--exchange-format v2`,
-a new output directory, and a new salt directory. A v2 exchange does not contain the
-analysis plan.
+`/paired/execution.json/schema`. Export the same run again with the goppi version that made
+the run, `--exchange-format v2`, a new output directory, and a new salt directory. A v2
+exchange does not contain the analysis plan.
 
 eosa 0.0.5 also adds two separate commands that use the same input boundary. `statistics-bounds`
 keeps each observed arm fixed and varies only unavailable binary arms.
@@ -2482,9 +2497,12 @@ and unsupported restored/imported sources do not qualify. First-party
 maintenance does not independently authenticate the producer.
 
 Goppi 0.0.7 writes this export (format v1 or v2) only for a run of the self-improvement
-gate, sealed with `--for-self-improvement-gate`. For each other run it refuses these formats with
-`PAIRED_EXPORT_UNSUPPORTED_SOURCE`. Export such a run with `--exchange-format v4`, and use
+gate, sealed with `--for-self-improvement-gate`. For each other run of Goppi 0.0.7 it refuses
+these formats with `PAIRED_EXPORT_UNSUPPORTED_SOURCE`. Export such a run with
+`--exchange-format v4 --assignment-salt-output /absolute/path/to/new-salt-directory`, and use
 [`check-result`](#check-the-recorded-result-of-a-goppi-test).
+Goppi 0.0.7 does not export a run of Goppi 0.0.6 in any format (`VERSION_NOT_READ`): export it
+with Goppi 0.0.6.
 
 With Goppi 0.0.7 installed from npm and an eligible run, the two CLI steps are:
 
@@ -2623,7 +2641,7 @@ its recorded stages, can still need them. Report them with the comparisons, and
 do not describe a stopped cycle as a completed improvement.
 
 If the `comparability` of a pair is `unknown`, `audit-trajectory` also prints a note on
-stderr after the report. For the goppi example, the note is:
+stderr after the report. For example, for an export of goppi's example runner with 24 pairs:
 
 ```text
 Note: eosa cannot tell if the two versions had the same conditions in 24 of 24 pairs (`comparability` is `unknown`). This is not an error.
