@@ -136,6 +136,8 @@ class ExchangeCheck:
 
     files: CheckedFiles
     outcome: CheckOutcome
+    # The one runner that Goppi declared for both versions, or null if it was not read.
+    runner: Mapping[str, Any] | None = None
 
 
 def check_result_exchange(
@@ -182,7 +184,7 @@ def _read(reader: RootReader, expected: str | None, exact_upper: ExactUpper) -> 
         raise ExchangeRefusal("RECORD_NOT_READABLE")
     if found is not None:
         return ExchangeCheck(checked, found)
-    return ExchangeCheck(checked, _check_members(members, exact_upper))
+    return _check_members(checked, members, exact_upper)
 
 
 def _capture(reader: RootReader, name: str, limit: int) -> bytes:
@@ -307,7 +309,9 @@ def _readable_result(members: Mapping[str, bytes]) -> Json | None:
         return None
 
 
-def _check_members(members: dict[str, bytes], exact_upper: ExactUpper) -> CheckOutcome:
+def _check_members(
+    checked: CheckedFiles, members: dict[str, bytes], exact_upper: ExactUpper
+) -> ExchangeCheck:
     for name, digest in (
         (SCHEMA, PAIRED_SCHEMA_SHA256),
         (TRAJECTORY_SCHEMA, TRAJECTORY_SCHEMA_SHA256),
@@ -320,8 +324,12 @@ def _check_members(members: dict[str, bytes], exact_upper: ExactUpper) -> CheckO
             raise _Fault(SCHEMA_INVALID)
         documents = _documents(members)
     except _Fault as fault:
-        return CheckOutcome((fault.reason,), recorded=recorded)
-    return check_result(documents, recorded, exact_upper)
+        return ExchangeCheck(checked, CheckOutcome((fault.reason,), recorded=recorded))
+    return ExchangeCheck(
+        checked,
+        check_result(documents, recorded, exact_upper),
+        documents.execution["source"]["runner_declaration"],
+    )
 
 
 def _documents(members: dict[str, bytes]) -> ExchangeDocuments:

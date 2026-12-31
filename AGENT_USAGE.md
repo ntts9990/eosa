@@ -2767,6 +2767,12 @@ eosa check-result \
 - goppi recorded if the mixed order was kept and if the other required claims passed. eosa
   repeats the effect of these values and does not calculate them. The check does not show that the run
   happened.
+- If the check passed, the text without `--json` also gives the provider, model and thinking
+  level that goppi declared once for both versions, or says that the runner calls no model. The
+  record does not show which model answered or which settings it used, so eosa cannot tell if
+  they were the same for both versions. A thinking level that goppi did not send does not mean
+  that the model did no reasoning. The JSON does not have these values: read
+  `source.runner_declaration` in `paired/execution.json`.
 
 See [goppi paired result exchange v1](docs/contract/GOPPI_PAIRED_RESULT_EXCHANGE_V1.md).
 
