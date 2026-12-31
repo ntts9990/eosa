@@ -118,14 +118,14 @@ def _difference(row: dict[str, Any]) -> str:
 
 
 def _thinking_level(runner: Mapping[str, Any]) -> str:
-    """A missing level does not say that the model did no reasoning."""
+    """A missing level does not say that the model did no reasoning. `none` is a level."""
     source, level = runner["thinking_level_source"], runner["thinking_level"]
     if source == "not_sent":
-        return "Goppi sent none, and the model can still reason by default"
+        return "Goppi sent no level, and the model can still reason by default"
     if level is None:
         return "not recorded"
     if source == "runner_default":
-        return f"{display(level)}, the default of Goppi because the plan has none"
+        return f"{display(level)}, the default of Goppi because the plan has no level"
     return f"{display(level)}, from the plan"
 
 
