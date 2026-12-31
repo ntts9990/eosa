@@ -81,13 +81,15 @@ def _build_eosa_copy(
     return target, raw
 
 
+ADDED_1_3 = (
+    "paired-run-exchange.v4",
+    "paired-binary-common-input.v2",
+    "external-paired-exchange.v1",
+)
+
+
 def _strip_1_3_additions(clone: Json) -> None:
-    added = {
-        "paired-run-exchange.v4",
-        "paired-binary-common-input.v2",
-        "external-paired-exchange.v1",
-    }
-    clone["formats"] = [fmt for fmt in clone["formats"] if fmt["id"] not in added]
+    clone["formats"] = [fmt for fmt in clone["formats"] if fmt["id"] not in ADDED_1_3]
     for schema in (
         "goppi.paired_run_exchange.v4",
         "goppi.paired_run_exchange.manifest.v2",
@@ -98,7 +100,7 @@ def _strip_1_3_additions(clone: Json) -> None:
         del clone["schemas"][f"exchange-contract/schemas/{schema}.schema.json"]
         del clone["files"][f"exchange-contract/schemas/{schema}.schema.json"]
     for key in list(clone["files"]):
-        if any(key.startswith(f"exchange-contract/examples/{name}") for name in added):
+        if any(key.startswith(f"exchange-contract/examples/{name}") for name in ADDED_1_3):
             del clone["files"][key]
 
 
@@ -272,7 +274,7 @@ def test_newer_copies_contain_each_real_historical_contract(tmp_path: Path) -> N
 
 
 def test_copy_without_a_1_3_format_or_example_stops_with_matching_pins(tmp_path: Path) -> None:
-    for name in ("paired-run-exchange.v4", "paired-binary-common-input.v2"):
+    for name in ADDED_1_3:
         no_format = copy.deepcopy(CURRENT_CONTRACT)
         no_format["formats"] = [fmt for fmt in no_format["formats"] if fmt["id"] != name]
         target, _ = _build_eosa_copy(tmp_path, no_format, name=f"no-{name}")
