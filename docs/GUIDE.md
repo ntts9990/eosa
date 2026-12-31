@@ -220,9 +220,9 @@ eosa can answer this question: did the candidate become worse than the baseline 
 more than you accept? You set the largest loss that you accept. This is the
 `harm_margin`. Set it before you see the results.
 
-**Use `harm_margin` only if the outcome value 1 means correct.** If 1 means a bad event, such
-as a leaked secret, the conclusion is reversed: fewer bad events can give `reject`, and more
-can give `no_harm_found`. For such a test, use `max_violations` with `"violation_value": 1` in
+**Use `harm_margin` only if the outcome value 1 means correct.** The input and the policy both
+say this with `one_means`: `pass` or `bad_event`. eosa refuses a margin with `bad_event`, such
+as a leaked secret. For such a test, use `max_violations` with `"violation_value": 1` in
 the `statistics-rare` policy. It answers a different question: is the number of bad events in
 the candidate above your limit? It does not decide if the candidate became worse than the baseline.
 
@@ -231,6 +231,7 @@ The answer has a finding and a conclusion. For this comparison, the findings are
 | Finding | Meaning | Conclusion |
 | --- | --- | --- |
 | `harm_established` | The evidence shows that the candidate is worse by more than the margin. | `reject` |
+| `harm_with_blanks` | The candidate is worse by more than the margin only if the missing outcomes count against it. | `reject` |
 | `no_harm_found` | The evidence shows that the loss is not more than the margin. This does not mean that the candidate is better. | `needs_human_review` |
 | `undetermined` | The evidence does not decide if the candidate is worse by more than the margin. | `needs_human_review` |
 
@@ -260,30 +261,120 @@ limit. It does not say that the violation rate is low. Register a limit below th
 of planned cases. No result can exceed an equal or larger limit, so eosa then gives `undetermined`
 with the code `LIMIT_CANNOT_BE_EXCEEDED`.
 
-**You choose how blanks count against this limit.** Use policy version 3 for a new policy
-that registers a limit. A blank is a planned outcome that is not available. The policy
-version `statistics_synthesis_policy.v3` (after eosa 0.0.6) has the field `blanks` next to
-`max_violations`:
+**You choose how blanks count against this limit.** A blank is a planned outcome that is not
+available. The policy version `statistics_synthesis_policy.v4` (after eosa 0.0.6) has the field
+`blanks` next to `max_violations`:
 
 - `count_as_failures`: observed failures plus blanks above the limit give `reject`.
 - `person_decides`: only observed failures above the limit give `reject`. If the blanks
   would take the count above the limit, the output says so below the conclusion.
 
-If the violation result was made with `--split-blanks` and the agent had a timeout, the same
-line gives the number, for example `agent_timeout 3`. Without the option, eosa can read the
-timeouts only from an independent paired result in the same ledger. If it is not there, the
-line says that the timeouts are not known and tells you to use the option. If the result is
-for one stratum, the option gives only the timeouts of that stratum, and without the option
-there is no line. There is also no line if the ledger has no violation result.
+If the agent had a timeout, the same line gives the number, for example `agent_timeout 3`.
+There is no line if the ledger has no violation result.
 
-The choice is only for the limit. A blank still prevents a finding for the comparison of the
-two versions, with either value.
+The choice is only for the limit. For the comparison of the two versions, `missing_outcomes`
+says what a blank does.
 
 eosa has no default. Without the field, it stops and shows the two values. Choose before the
 test, and keep the SHA-256 of the policy file. eosa cannot check when you wrote the policy.
-Make the violation result with `statistics-rare --split-blanks`. With this policy, a timeout,
-a cost overrun, a build failure, or no acceptable answer is an observed failure, not a blank.
+With version 2 of the paired input, `statistics-rare` always counts the failures and the blanks
+separately. If the value 1 means correct (`violation_value` is 0), a timeout, a cost overrun, a
+build failure, or no acceptable answer is an observed failure, not a blank. If 1 means a bad
+event (`violation_value` is 1), a timeout, a cost overrun, a build failure, or no acceptable
+answer is a blank.
 See [blanks and the limit](contract/STATISTICS_BLANKS_V1.md).
+
+### Compare the recorded outcomes
+
+This is the path for each new test. The rule is in
+[the comparison question](contract/COMPARISON_QUESTION_V1.md#harm-margin-in-eosa-alone).
+You write these values before the run:
+
+| Where | Field | Value |
+| --- | --- | --- |
+| Paired input, version 2, and policy, version 4 | `one_means` | `pass`: the recorded value 1 means correct. `bad_event`: it means a bad event. |
+| Policy, version 4 | `harm_margin` | The loss that you accept, as text from `"0"` to `"0.2"`. `"0.1"` is 10 percentage points. |
+| Policy, version 4 | `missing_outcomes` | `count_against_candidate`: a missing outcome gets the value that does not help the candidate. `refuse`: one missing outcome gives `reject`. |
+
+In the paired input, a slot with a time limit, a budget limit, a failed build, or no usable
+answer is `endpoint_failure`. In this comparison (`one_means` is `pass`), it is a failure of the
+version, not a missing outcome; in a `bad_event` violation count (`violation_value` is 1), it is
+a blank. Each other reason is a missing outcome. For the baseline, a stop never makes the
+candidate look better.
+Write `mixed_order_kept` and the `run` of each slot as `null` if you do not know them.
+
+**You need enough independent cases.** If no case changes, `no_harm_found` needs 63 cases for a
+margin of 0.05, 31 cases for 0.1, and 15 cases for 0.2. If one case changes from pass to fail and
+no case changes from fail to pass, it needs 97, 47, and 23 cases. With 30 cases and a margin of
+0.1, 8 cases that become worse give `reject`, and 7 do not. Repeated runs of one case are not
+more cases. Groups of dependent cases also get a finding. Then the groups must be independent of
+each other, and eosa counts groups, not cases.
+
+Run this example from the root of a [development checkout](#development-checkout). There, put
+`uv run --frozen --no-sync` before each `eosa` command. The files are synthetic. The new version
+had two time limits and one missing outcome in 30 cases:
+
+```sh
+work=$(mktemp -d)
+examples=fixtures/examples/statistics
+cat > "$work/plan.json" <<'JSON'
+{"schema": "statistics_selection_input.v1", "goals": ["compare_versions"],
+ "measurement": {"kind": "binary", "levels": null},
+ "structure": {"arms": 2, "pairing": "paired_by_case", "unit_of_analysis": "case",
+  "independent_units": true, "planned_inventory": true},
+ "counts": {"planned_cases": 30, "complete_cases": 30, "unavailable_slots": 0,
+  "runs": 1, "judges": 1, "dimensions": 1, "agent_configs": 2}}
+JSON
+cat > "$work/criteria.json" <<'JSON'
+{"schema": "statistics_synthesis_policy.v4", "one_means": "pass",
+ "compare_versions": {"harm_margin": "0.1", "missing_outcomes": "count_against_candidate"},
+ "violation_rate": null}
+JSON
+eosa statistics-paired --make-policy --input "$examples/comparison-input.json" \
+  --seed-from-declaration "$work/plan.json" --independent-units \
+  --sign-flip-invariance --pre-outcome-uniform-sampling \
+  --json > "$work/new-paired-policy.json"
+eosa statistics-paired --input "$examples/comparison-input.json" \
+  --policy "$work/new-paired-policy.json" --json > "$work/new-paired.json"
+eosa statistics-bounds --input "$examples/comparison-input.json" \
+  --json > "$work/new-bounds.json"
+eosa statistics-ledger --declaration "$work/plan.json" \
+  --result "$work/new-paired.json" --result "$work/new-bounds.json" \
+  --json > "$work/new-ledger.json"
+eosa statistics-ledger --ledger "$work/new-ledger.json" \
+  --policy "$work/criteria.json" --view summary
+```
+
+The output starts with the stops and the missing outcomes of each version, because they can
+change the answer:
+
+```text
+Synthesis: needs_human_review. The evidence does not decide at least one registered criterion.
+  Time limits: new version 2, old version 0. No usable answer: old version 1.
+  Missing outcomes: new version 1 (infra).
+  Question: is the new version worse by more than the margin? Margin: 10 percentage points. Planned cases: 30. Rule: single cases (30). A missing outcome counts against the new version.
+  A failure without a reason can be a time limit. The programs cannot see this.
+```
+
+The margin is not exceeded, and the outcomes also do not show that it is met. So the finding is
+`undetermined` with the code `MARGIN_NOT_MET`, and a person decides.
+
+If the test ran outside goppi, write `"source": "external"` in the paired input. The calculation
+does not change. Each view then says that the test has no sealed result and that this is not a
+result of the comparison.
+
+The error limit of this rule is 5% for each of the two wrong findings, if the units are
+independent and their number was fixed before the run. Set `--independent-units` only if you have
+evidence for it. Without it, the finding is `undetermined` with `PRECONDITION_FAILED`. The other
+options describe the interval in the result of `statistics-paired`. They do not change this
+finding.
+
+### The old rule, only for the gate of an agent that improves itself
+
+Version 1 of the policy reads only version 1 of the paired input. eosa calculates with it only if
+you add `--for-self-improvement-gate`. eosa cannot see if this is true. Without the option, it
+refuses the policy and says what to write. The rest of this section is about this rule, and about
+the commands that both rules use.
 
 **You need enough independent cases.** Repeated runs of one case are not more cases.
 If no case changes between the two versions, `no_harm_found` needs 86 cases for a
@@ -294,8 +385,9 @@ needs 126 cases for a margin of 0.05 and 62 cases for 0.1. With a margin of 0,
 unchanged cases alone never give `no_harm_found`, however many you have.
 
 **One missing outcome is enough to prevent a finding.** The finding is then
-`undetermined`, also if the other cases became worse. Groups of dependent cases also
-get no finding for this comparison.
+`undetermined`, also if the other cases became worse. Version 1 of the paired
+input with groups is not read any more (`VERSION_NOT_READ`); use version 2 of
+the paired input and `statistics_synthesis_policy.v4` for groups.
 
 Start with `statistics-select`. It reads the shape of your data and names the commands
 to run. It reads no results. Run this example from the root of a
@@ -331,7 +423,7 @@ eosa statistics-ledger --declaration "$work/declaration.json" \
   --result "$work/paired.json" --result "$work/bounds.json" \
   --json > "$work/ledger.json"
 eosa statistics-ledger --ledger "$work/ledger.json" \
-  --policy "$work/harm-policy.json" --view summary
+  --for-self-improvement-gate --policy "$work/harm-policy.json" --view summary
 ```
 
 `statistics-select` also says, before the run, what this number of cases can show. The
@@ -345,11 +437,12 @@ Before the run, compare_versions (information only):
   Smallest number of pairs that the rule of eosa needs for a margin in percentage points, if no pair changes: 86 for 5, 42 for 10, 20 for 20, 13 for 30.
   For a margin of 0, no number of unchanged pairs is enough.
   If pairs change from pass to fail, you need more pairs, for example 126 for 5 with one such pair.
-  The margin is the loss that you accept. Do not take it from this limit. Register it before the run as compare_versions.harm_margin in the policy for statistics-ledger.
+  The margin is the loss that you accept. Do not take it from this limit. Register it before the run as compare_versions.harm_margin in the policy for statistics-ledger. Use harm_margin only if outcome value 1 means correct (one_means "pass"); if 1 means a bad event (one_means "bad_event"), use violation_rate.max_violations instead.
 ```
 
 The margin is the largest loss that you accept. Do not take it from these numbers. The
-numbers come from the rule that decides the comparison after the run. They are
+numbers come from the old rule, which decides with an error of 2.5% for each wrong finding. For
+version 4 of the policy, fewer pairs are enough: use the numbers above. They are
 information only. Goppi uses its own rule, so it needs other numbers of pairs. The
 command does not refuse a small test. The JSON output has the same
 numbers in `no_change_preview`.
@@ -360,6 +453,7 @@ the code `INSUFFICIENT_INDEPENDENT_UNITS`. The output of the last command starts
 
 ```text
 Synthesis: needs_human_review. The evidence does not decide at least one registered criterion.
+  This is the old rule of the self-improvement gate. For another test, use statistics_synthesis_policy.v4.
 compare_versions: evidence leaves the finding undetermined (harm_margin)
   Registered margin: 10 percentage points. A loss up to this margin is not called harm.
 ```
@@ -371,6 +465,7 @@ after its first line:
 
 ```text
 Synthesis: needs_human_review. The evidence does not decide at least one registered criterion.
+  This is the old rule of the self-improvement gate. For another test, use statistics_synthesis_policy.v4.
 Stated by the operator. eosa did not check it.
   Changed code executions: 0 of 6. The changed code did not run. These results say nothing about the effect of the change.
   Plan followed: no. If the deviation changed which cases ran or when the run stopped, the stated coverage and error limits may not apply. Plan deviations: 1.
@@ -407,13 +502,14 @@ eosa statistics-ledger --declaration "$work/locked-declaration.json" \
   --result "$work/blank-paired.json" --result "$work/blank-bounds.json" \
   --json > "$work/blank-ledger.json"
 eosa statistics-ledger --ledger "$work/blank-ledger.json" \
-  --policy "$work/harm-policy.json" --view summary
+  --for-self-improvement-gate --policy "$work/harm-policy.json" --view summary
 ```
 
 The output starts with:
 
 ```text
 Synthesis: needs_human_review. The evidence does not decide at least one registered criterion.
+  This is the old rule of the self-improvement gate. For another test, use statistics_synthesis_policy.v4.
   Complete cases: 12 declared, 11 counted. Unavailable outcomes: 0 declared, 2 counted. All findings use the counted numbers.
 ```
 
@@ -445,6 +541,20 @@ probability of 2.5% or less.
 For the full rules, see [Statistics ledger](contract/STATISTICS_LEDGER_V1.md) and
 [Method selection](contract/STATISTICS_SELECTION_V1.md). For all options and more
 examples, see [Agent usage](../AGENT_USAGE.md#optional-common-paired-statistics).
+
+## Check a recorded goppi result
+
+If goppi exported a finished comparison together with its result, `check-result` calculates
+the result again from the recorded outcomes and compares the two. It does not need goppi:
+
+```sh
+eosa check-result --exchange DIR --expected-manifest-sha256 SHA256
+```
+
+The first line gives the conclusion: rejected, or a person must review the change. The
+check does not show that the run happened, and it approves no change. No released version
+of goppi writes this export. See
+[check the recorded result](../AGENT_USAGE.md#check-the-recorded-result-of-a-goppi-test).
 
 ## Keep results you can return to
 

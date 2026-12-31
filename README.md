@@ -45,7 +45,7 @@ goppi has two commands. `goppi` runs the comparison. `eosa` checks the result.
 | You want only the comparison | `goppi` only |
 | You have only DeepEval, Langfuse or Promptfoo result files | `eosa` only |
 
-The check does not start automatically. After `goppi`, run `eosa` with the commands in the [eosa usage guide](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#compare-a-goppi-paired-trajectory).
+`goppi try` and `goppi gate` export the paired result and run the installed `eosa` automatically when `eosa` is present. They print one conclusion line, the reason, the next action, and the path to the saved `eosa` JSON file instead of dumping raw JSON to stdout. If `eosa` is not installed, `goppi try` reports `eosa not checked`; if the first two numbers of the `goppi` and `eosa` versions differ, `goppi` skips the check and prints why along with the selected `eosa` path. In `goppi gate`, both cases are rejected with exit code 3. To run the check directly on an exported directory, see [check a recorded goppi result](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#check-the-recorded-result-of-a-goppi-test).
 
 goppi does not approve a merge. A person makes that decision.
 
@@ -78,26 +78,25 @@ If uv says that its directory is not on PATH, run `uv tool update-shell` and ope
 
 The commands for each file format are in the [list of supported formats](https://github.com/ntts9990/eosa/blob/main/README.md#supported-formats).
 
-If you installed `goppi`, run the example that becomes worse. You do not need an API key. The example can take one to three minutes. If the computer is busy, it takes longer.
+If you installed `goppi` (and optionally `eosa`), run the example that becomes worse. You do not need an API key. The example can take one to three minutes. If the computer is busy, it takes longer.
 
 ```sh
 goppi try --scenario worse --human
-cd goppi-try
-goppi gate --run try-1 --human
 ```
 
-`gate` prints `rejected` and returns exit code 3.
+In one command, `goppi try` runs the synthetic comparison, exports the paired v4 record, runs the installed `eosa check-result`, saves the raw `eosa` JSON under `goppi-try/.goppi/eosa-checks/try-1.json`, and prints one conclusion line, the reason, the saved JSON path, and the next action. With `eosa` installed, it prints `Result: worse; gate rejected; eosa checked` (`goppi gate --run try-1 --human` inside `goppi-try` exits with code 3). Without `eosa`, it reports `eosa not checked` with installation instructions. Exit code 0 from `goppi try` is not an approval.
 
-If you also installed `eosa`, check this result. The first command makes a new directory, `goppi-export`, next to `goppi-try`.
+To run `eosa check-result` directly on a standalone v4 export, export the run from inside `goppi-try` and check the exported directory. The export command creates `goppi-export` and `goppi-salt` next to `goppi-try`:
 
 ```sh
-goppi run export-paired --run try-1 --output "$(cd .. && pwd -P)/goppi-export" --json
-eosa audit-trajectory --exchange "$(cd .. && pwd -P)/goppi-export" --json
+cd goppi-try
+goppi run export-paired --run try-1 --exchange-format v4 \
+  --output "$(cd .. && pwd -P)/goppi-export" \
+  --assignment-salt-output "$(cd .. && pwd -P)/goppi-salt" --json
+eosa check-result --exchange "$(cd .. && pwd -P)/goppi-export" --json
 ```
 
-The two commands print JSON and return exit code 0. The output of `eosa` is one long line. It shows 24 pairs, the same number that `gate` prints. In each pair, the verifier result changes from `true` to `false`. The output does not show `rejected`, the verdict of `goppi`. Exit code 0 is not an approval.
-
-The `comparability` of all 24 pairs is `unknown`. This is normal for this example and is not an error. The example calls no model, and `goppi` does not export its run conditions, for example the model and the budget. Thus `eosa` cannot tell if the two versions had the same conditions.
+Both commands print JSON and return exit code 0. `eosa check-result` does not need `goppi`, a model, or a network, and writes no file. Its JSON (`eosa.result_check.v1`) reports `status: "passed"`, `conclusion: "rejected"` (`conclusion_reason: "result_not_accepted"`), `differences: []`, `worse` (`decline_confirmed`, `held_in`) in both `goppi` and `recomputed`, and `merge_authorized: false`. Exit code 0 means the check finished, not that the change passed or was approved. Omit `--json` for readable text, or pass `--expected-manifest-sha256` with a separately kept SHA-256 of the outer `manifest.json`.
 
 ## Why eosa?
 
@@ -171,7 +170,7 @@ checkout, and platform notes, see the [user guide](https://github.com/ntts9990/e
 | --- | --- | --- |
 | **DeepEval** | Completed TestRun; optional trace view and metric bindings | [`audit-deepeval`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#account-for-deepeval-scores-and-evaluator-errors) |
 | **Langfuse** | Blob arrays or official CLI list captures | [`audit-langfuse`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#account-for-langfuse-score-kinds-and-associations) |
-| **Goppi** | Completed baseline exchange v2; paired trajectory export | [`audit-baseline`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#audit-a-completed-goppi-baseline-as-common-evidence) · [`audit-trajectory`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#compare-a-goppi-paired-trajectory) |
+| **Goppi** | Paired result exchange v4; completed baseline exchange v2; paired trajectory export | [`check-result`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#check-the-recorded-result-of-a-goppi-test) · [`audit-baseline`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#audit-a-completed-goppi-baseline-as-common-evidence) · [`audit-trajectory`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#compare-a-goppi-paired-trajectory) |
 | **Common results** | `evidence_result.v1` and `evidence_result.v2` | [`inspect-result`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#inspect-an-external-common-result) |
 | **Inspect AI** | `inspect.eval-log` `0.3.263` | `ingest` |
 | **OpenInference** | `openinference.traces` `0.1.38` | `ingest` |

@@ -17,12 +17,19 @@ from eosa.cli.evidence import (
 )
 from eosa.cli.local_json import validate
 from eosa.cli.project_checklist import read_checklist
+from eosa.cli.statistics_comparison_text import (
+    comparison_statements,
+    external_statement,
+    gate_statement,
+)
 from eosa.cli.statistics_input import (
     common_input_error,
     decoded_object,
     read_declaration,
     read_report_pair,
+    refusal_error,
     validated_file,
+    with_form_detail,
 )
 from eosa.cli.statistics_run_statement_text import ledger_statement, synthesis_statements
 from eosa.cli.statistics_summary import (
@@ -43,6 +50,14 @@ from eosa.instrument.evidence.case_repeat_reliability import (
     evaluate_case_repeat,
 )
 from eosa.instrument.evidence.checklist_table import ChecklistError, checklist_binding
+from eosa.instrument.evidence.comparison_lock import ComparisonRefusal
+from eosa.instrument.evidence.document_versions import (
+    VersionRefusal,
+    check_removed_version,
+    check_version,
+    known_version,
+)
+from eosa.instrument.evidence.harm_margin import POLICY_SCHEMA_V4, parse_comparison
 from eosa.instrument.evidence.statistics_blanks import BLANK_RULES
 from eosa.instrument.evidence.statistics_external_paired import (
     LEDGER_SCHEMA as EXTERNAL_LEDGER_SCHEMA,
@@ -80,27 +95,31 @@ from eosa.instrument.evidence.statistics_selection import (
 )
 from eosa.instrument.evidence.statistics_selection import RESULT_SCHEMA_V2 as SELECTION_SCHEMA_V2
 from eosa.instrument.evidence.statistics_synthesis import (
-    BLANKS_POLICY_SCHEMA,
-    BLANKS_SYNTHESIS_SCHEMA,
     CHECKLIST_LEDGER_SCHEMA,
     COST_LEDGER_SCHEMA,
     COST_POLICY_SCHEMA,
     COST_SYNTHESIS_SCHEMA,
     DESIGN_LEDGER_SCHEMA,
-    EXTENDED_LEDGER_SCHEMAS,
     LEDGER_SCHEMA,
     MC_LEDGER_SCHEMA,
     OUTCOME_COST_SYNTHESIS_SCHEMA,
+    OUTCOME_LEDGER_SCHEMAS,
     OUTCOME_SYNTHESIS_SCHEMA,
     POLICY_SCHEMA,
     RULE_BY_SCHEMA,
+    RULE_BY_STATED_SCHEMA,
+    STATED_LEDGER_SCHEMA,
+    STATED_SYNTHESIS_SCHEMA,
     SYNTHESIS_SCHEMA,
     SYNTHESIS_SCHEMA_V2,
     StatisticsLedgerError,
     SuppliedResult,
+    SynthesisPolicy,
     blanks_choice_missing,
     build_ledger,
     check_ledger,
+    check_policy_ledger_version,
+    input_meanings,
     ledger_profile,
     parse_policy,
     synthesize_choices,
@@ -138,6 +157,9 @@ def configure(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument("--result", type=Path, action="append", default=[], metavar="FILE")
     parser.add_argument("--policy", type=Path, metavar="FILE")
+    parser.add_argument("--for-self-improvement-gate", action="store_true", help=(
+        "Say that the test is for the gate of an agent that improves itself. Version 1 of the "
+        "policy needs it. For each other test, use version 4."))
     parser.add_argument("--checklist", type=Path, metavar="FILE", help=(
         "Bind or recheck a paired checklist table with a versioned statistics ledger."
     ))
@@ -165,10 +187,14 @@ def _results(paths: list[Path]) -> list[SuppliedResult]:
         location = f"/result/{index}"
         document, identity = decoded_object(path, location=location, maximum=RESULT_MAX_BYTES)
         schema = document.get("schema")
-        rule = RULE_BY_SCHEMA.get(schema) if type(schema) is str else None
-        if rule is None:
+        try:
+            check_removed_version(schema)
+        except VersionRefusal as exc:
+            raise refusal_error(exc, location) from None
+        accepted = (*RULE_BY_SCHEMA, *RULE_BY_STATED_SCHEMA)
+        if schema not in accepted:
             raise common_input_error(
-                "UNSUPPORTED_RESULT_SCHEMA", location, accepted_formats=tuple(RULE_BY_SCHEMA)
+                "UNSUPPORTED_RESULT_SCHEMA", location, accepted_formats=accepted
             )
         validate(
             packaged_validator(cast(str, schema)),
@@ -217,21 +243,51 @@ def _assemble(args: argparse.Namespace) -> dict[str, object]:
         raise _ledger_error(exc, location) from exc
 
 
-def checked_ledger(
-    path: Path, location: str, checklist: dict[str, object] | None,
-    *, require_checklist: bool = True,
-) -> tuple[dict[str, object], str]:
-    ledger, identity = decoded_object(path, location=location, maximum=LEDGER_MAX_BYTES)
+def _ledger_schema(
+    ledger: dict[str, object], location: str, policy_schema: str | None
+) -> str:
     delivered_schema = ledger.get("schema")
     if delivered_schema == EXTERNAL_LEDGER_SCHEMA:
         raise common_input_error(
             "EXTERNAL_PAIRED_LEDGER_UNSUPPORTED_HERE", location, code="UNSUPPORTED_FORMAT",
         )
     known_schemas = (
-        DESIGN_LEDGER_SCHEMA, MC_LEDGER_SCHEMA, COST_LEDGER_SCHEMA, CHECKLIST_LEDGER_SCHEMA,
-        *EXTENDED_LEDGER_SCHEMAS,
+        LEDGER_SCHEMA, DESIGN_LEDGER_SCHEMA, MC_LEDGER_SCHEMA, COST_LEDGER_SCHEMA,
+        CHECKLIST_LEDGER_SCHEMA, *OUTCOME_LEDGER_SCHEMAS, STATED_LEDGER_SCHEMA,
     )
-    schema = cast(str, delivered_schema) if delivered_schema in known_schemas else LEDGER_SCHEMA
+    try:
+        schema = known_version(delivered_schema, known_schemas)
+    except VersionRefusal as exc:
+        raise refusal_error(exc, location) from None
+    if policy_schema is not None:
+        try:
+            check_policy_ledger_version(policy_schema, ledger)
+        except VersionRefusal as exc:
+            raise refusal_error(exc, "/policy") from None
+    return schema
+
+
+def _reject_removed_entries(ledger: dict[str, object], location: str) -> None:
+    entries = ledger.get("entries")
+    if not isinstance(entries, list):
+        return
+    for raw in cast(list[object], entries):
+        if isinstance(raw, dict):
+            entry = cast(dict[str, object], raw)
+            if entry.get("state") == "recorded":
+                try:
+                    check_removed_version(entry.get("result_schema"))
+                except VersionRefusal as exc:
+                    raise refusal_error(exc, location) from None
+
+
+def checked_ledger(
+    path: Path, location: str, checklist: dict[str, object] | None,
+    *, require_checklist: bool = True, policy_schema: str | None = None,
+) -> tuple[dict[str, object], str]:
+    ledger, identity = decoded_object(path, location=location, maximum=LEDGER_MAX_BYTES)
+    schema = _ledger_schema(ledger, location, policy_schema)
+    _reject_removed_entries(ledger, location)
     validate(packaged_validator(schema), ledger, EvidenceError, "INVALID_INPUT", location)
     profile = ledger_profile(ledger)
     if profile == CHECKLIST_LEDGER_SCHEMA and checklist is None and require_checklist:
@@ -296,30 +352,14 @@ def _synthesis(args: argparse.Namespace) -> dict[str, object]:
     if cast(list[Path], args.result) or len(paths) > MAX_LEDGERS:
         raise usage_error()
     checklist = _checklist(cast(Path | None, args.checklist))
+    source = _policy_source(args)
+    schema = None if source is None else cast(str, source[0]["schema"])
     ledgers = [
-        checked_ledger(path, "/ledger" if len(paths) == 1 else f"/ledger/{index}", checklist)
+        checked_ledger(path, "/ledger" if len(paths) == 1 else f"/ledger/{index}", checklist,
+                       policy_schema=schema)
         for index, path in enumerate(paths)
     ]
-    policy = None
-    if args.policy is not None:
-        document, policy_sha = decoded_object(
-            cast(Path, args.policy), location="/policy", maximum=POLICY_MAX_BYTES
-        )
-        delivered = document.get("schema")
-        schema = (
-            cast(str, delivered) if delivered in (COST_POLICY_SCHEMA, BLANKS_POLICY_SCHEMA)
-            else POLICY_SCHEMA
-        )
-        if blanks_choice_missing(document):
-            raise with_choice(
-                EvidenceError("INVALID_INPUT", "BLANKS_RULE_REQUIRED", "/policy"),
-                "/violation_rate/blanks", BLANK_RULES,
-            )
-        validate(packaged_validator(schema), document, EvidenceError, "INVALID_INPUT", "/policy")
-        try:
-            policy = parse_policy(document, policy_sha)
-        except StatisticsLedgerError as exc:
-            raise _ledger_error(exc, "/policy") from exc
+    policy = None if source is None else _policy(*source, ledgers)
     try:
         result = synthesize_choices(ledgers, policy, exact_upper_limit)
         result = with_run_statements(result, [document for document, _ in ledgers])
@@ -331,8 +371,51 @@ def _synthesis(args: argparse.Namespace) -> dict[str, object]:
             return result
         pair = read_report_pair(cast(Path | None, args.pair_binary))
         return bind_report(result, artifacts, pair)
+    except (ComparisonRefusal, VersionRefusal) as exc:
+        raise refusal_error(exc, "/policy") from None
     except StatisticsLedgerError as exc:
         raise _ledger_error(exc, "/ledger") from exc
+
+
+def _policy_source(args: argparse.Namespace) -> tuple[dict[str, object], str] | None:
+    """Check the version and gate purpose before matching each ledger to the policy."""
+    if args.policy is None:
+        return None
+    document, identity = decoded_object(
+        cast(Path, args.policy), location="/policy", maximum=POLICY_MAX_BYTES
+    )
+    try:
+        schema = known_version(document.get("schema"), (
+            POLICY_SCHEMA, COST_POLICY_SCHEMA, POLICY_SCHEMA_V4,
+        ))
+        check_version(schema, stated_for_the_gate=cast(bool, args.for_self_improvement_gate))
+    except VersionRefusal as exc:
+        raise refusal_error(exc, "/policy") from None
+    return document, identity
+
+
+def _policy(
+    document: dict[str, object], policy_sha: str, ledgers: list[tuple[dict[str, object], str]]
+) -> SynthesisPolicy:
+    schema = cast(str, document["schema"])
+    comparison = None
+    if schema == POLICY_SCHEMA_V4:
+        try:
+            comparison = parse_comparison(
+                document, exact_upper_limit, input_meanings=input_meanings(ledgers)
+            )
+        except ComparisonRefusal as exc:
+            raise with_form_detail(refusal_error(exc, "/policy"), schema, document) from None
+    if blanks_choice_missing(document):
+        raise with_choice(
+            EvidenceError("INVALID_INPUT", "BLANKS_RULE_REQUIRED", "/policy"),
+            "/violation_rate/blanks", BLANK_RULES,
+        )
+    validate(packaged_validator(schema), document, EvidenceError, "INVALID_INPUT", "/policy")
+    try:
+        return parse_policy(document, policy_sha, comparison=comparison)
+    except StatisticsLedgerError as exc:
+        raise _ledger_error(exc, "/policy") from exc
 
 
 def _case_repeat(args: argparse.Namespace) -> dict[str, object]:
@@ -397,7 +480,7 @@ def _output_schema(args: argparse.Namespace) -> OutputSchemas:
     if args.declaration is not None:
         return (
             LEDGER_SCHEMA, MC_LEDGER_SCHEMA, DESIGN_LEDGER_SCHEMA, COST_LEDGER_SCHEMA,
-            CHECKLIST_LEDGER_SCHEMA, *EXTENDED_LEDGER_SCHEMAS,
+            CHECKLIST_LEDGER_SCHEMA, *OUTCOME_LEDGER_SCHEMAS, STATED_LEDGER_SCHEMA,
         )
     if args.case_repeat is not None:
         return CASE_REPEAT_RESULT_SCHEMA
@@ -405,7 +488,7 @@ def _output_schema(args: argparse.Namespace) -> OutputSchemas:
         return EXTERNAL_LEDGER_SCHEMA
     return (
         SYNTHESIS_SCHEMA, SYNTHESIS_SCHEMA_V2, COST_SYNTHESIS_SCHEMA,
-        OUTCOME_SYNTHESIS_SCHEMA, OUTCOME_COST_SYNTHESIS_SCHEMA, BLANKS_SYNTHESIS_SCHEMA,
+        OUTCOME_SYNTHESIS_SCHEMA, OUTCOME_COST_SYNTHESIS_SCHEMA, STATED_SYNTHESIS_SCHEMA,
     )
 
 
@@ -413,11 +496,14 @@ def _human(report: dict[str, object]) -> str:
     """Put the conclusion, the counted outcomes, and the operator statement before the JSON."""
     if "conclusion" in report:
         stated = [
-            f"Synthesis: {conclusion_statement(report)}", *blank_statements(report),
+            f"Synthesis: {conclusion_statement(report)}", *gate_statement(report),
+            *comparison_statements(report), *blank_statements(report),
             *outcome_statements(report), *synthesis_statements(report),
         ]
     elif "entries" in report:
-        stated = [*outcome_statements(report), *ledger_statement(report)]
+        stated = [
+            *external_statement(report), *outcome_statements(report), *ledger_statement(report),
+        ]
     else:
         stated = []
     head, body = plain_report(report).split("\n", 1)

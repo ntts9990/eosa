@@ -12,9 +12,11 @@ import math
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import cast
+from typing import Literal, cast
 
 from eosa.instrument.evidence._resampling import sign_flip_extremes
+from eosa.instrument.evidence.statistics_numbers import MAX_SAFE_INTEGER as MAX_SAFE_INTEGER
+from eosa.instrument.evidence.statistics_numbers import checked_integer
 
 INPUT_SCHEMA = "goppi_eosa.paired_binary_common_input.v1"
 POLICY_SCHEMA = "goppi_eosa.paired_binary_common_policy.v1"
@@ -46,7 +48,6 @@ MAX_REPLICATES = 10_000
 MAX_WORK = 1_000_000
 # Above 12 cases, each case needs the smallest number of bootstrap rows and of sign rows.
 MAX_MEASURED_CASES = min(MAX_CASES, MAX_WORK // (2 * MIN_REPLICATES))
-MAX_SAFE_INTEGER = 2**53 - 1
 EXACT_MAX_CASES = 12
 MIN_MEASURED_CASES = 2
 MAX_ALPHA = 0.5
@@ -100,11 +101,22 @@ class Case:
 
 
 @dataclass(frozen=True, slots=True)
+class InputFacts:
+    """What version 2 of the input says about the test. Version 1 has none of these facts."""
+
+    one_means: Literal["pass", "bad_event"]
+    # Null if this is not known.
+    mixed_order_kept: bool | None
+    source: Literal["external", "eosa"]
+
+
+@dataclass(frozen=True, slots=True)
 class CommonInput:
     stage: str
     split: str
     additional_repeat_slots_excluded: int
     cases: tuple[Case, ...]
+    facts: InputFacts | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -126,9 +138,10 @@ def _object(value: object, keys: set[str]) -> dict[str, object]:
 
 
 def _integer(value: object, minimum: int, maximum: int) -> int:
-    if type(value) is not int or not minimum <= value <= maximum:
-        raise CommonPairedError("INVALID_INTEGER")
-    return value
+    try:
+        return checked_integer(value, minimum, maximum)
+    except ValueError as exc:
+        raise CommonPairedError("INVALID_INTEGER") from exc
 
 
 def _array(value: object, minimum: int, maximum: int) -> list[object]:
@@ -182,8 +195,10 @@ def parse_common_input(document: object) -> CommonInput:
     split = data["split"]
     if type(stage) is not str or type(split) is not str or STAGE_SPLIT.get(stage) != split:
         raise CommonPairedError("INVALID_STAGE_SPLIT")
-    if data["primary_repeat_index"] != 0 or type(data["primary_repeat_index"]) is not int:
-        raise CommonPairedError("INVALID_PRIMARY_REPEAT")
+    try:
+        checked_integer(data["primary_repeat_index"], 0, 0)
+    except ValueError as exc:
+        raise CommonPairedError("INVALID_PRIMARY_REPEAT") from exc
     excluded = _integer(data["additional_repeat_slots_excluded"], 0, MAX_SAFE_INTEGER)
     cases: list[Case] = []
     seen: set[str] = set()
@@ -220,9 +235,10 @@ def _policy_members(document: object, *, exact: bool) -> dict[str, object]:
 
 
 def _policy_integer(value: object, minimum: int, maximum: int, member: str) -> int:
-    if type(value) is not int or not minimum <= value <= maximum:
-        raise CommonPairedError("INVALID_INTEGER", f"/{member}")
-    return value
+    try:
+        return checked_integer(value, minimum, maximum)
+    except ValueError as exc:
+        raise CommonPairedError("INVALID_INTEGER", f"/{member}") from exc
 
 
 def _policy_alpha(raw_alpha: object) -> float:
@@ -272,21 +288,21 @@ def _policy_matrix(
         if bootstrap
         else "SIGN_ROW_LENGTH_NOT_PLANNED_CASES"
     )
+    cell_reason = "INVALID_BOOTSTRAP_INDEX" if bootstrap else "INVALID_SIGN_VECTOR"
+    minimum, maximum = (0, planned_cases - 1) if bootstrap else (-1, 1)
     parsed: list[tuple[int, ...]] = []
     for row_index, row in enumerate(cast(list[object], value)):
         if type(row) is not list or len(cast(list[object], row)) != planned_cases:
             raise CommonPairedError(length_reason, f"{path}/{row_index}")
         cells: list[int] = []
         for column, cell in enumerate(cast(list[object], row)):
-            valid = type(cell) is int and (
-                0 <= cell < planned_cases if bootstrap else cell in (-1, 1)
-            )
-            if not valid:
-                raise CommonPairedError(
-                    "INVALID_BOOTSTRAP_INDEX" if bootstrap else "INVALID_SIGN_VECTOR",
-                    f"{path}/{row_index}/{column}",
-                )
-            cells.append(cast(int, cell))
+            try:
+                index = checked_integer(cell, minimum, maximum)
+            except ValueError as exc:
+                raise CommonPairedError(cell_reason, f"{path}/{row_index}/{column}") from exc
+            if not bootstrap and index == 0:
+                raise CommonPairedError(cell_reason, f"{path}/{row_index}/{column}")
+            cells.append(index)
         parsed.append(tuple(cells))
     return tuple(parsed)
 
@@ -448,7 +464,7 @@ def _count_reasons(planned: int, complete: int) -> list[str]:
     ]
 
 
-def _direction(net: int) -> str:
+def direction(net: int) -> str:
     return "positive" if net > 0 else "negative" if net < 0 else "zero"
 
 
@@ -493,10 +509,26 @@ def _all_reasons(data: CommonInput, policy: CommonPolicy, complete: int) -> list
     ]
 
 
-def compute_common_paired(
-    data: CommonInput, policy: CommonPolicy, *, include_mc_resolution: bool = False
-) -> dict[str, object]:
-    """Compute from validated, owned input and policy records."""
+@dataclass(frozen=True, slots=True)
+class PairedCounts:
+    """What the cases alone give, without an assumption or a resampling policy."""
+
+    planned: int
+    differences: tuple[int, ...]
+    counts: dict[str, object]
+    transitions: dict[str, int]
+    unavailable_by_reason: list[dict[str, object]]
+
+    def report(self) -> dict[str, object]:
+        return {
+            "counts": self.counts,
+            "transitions": self.transitions,
+            "unavailable_by_reason": self.unavailable_by_reason,
+        }
+
+
+def paired_counts(data: CommonInput) -> PairedCounts:
+    """Count the slots, the complete pairs and the reasons of the planned cases."""
     transitions = {name: 0 for name in ("fail_fail", "fail_pass", "pass_fail", "pass_pass")}
     observed_zero = observed_one = missing_slots = endpoint_slots = 0
     unavailable: Counter[tuple[str, str]] = Counter()
@@ -522,28 +554,10 @@ def compute_common_paired(
             differences.append(candidate - baseline)
     complete = len(differences)
     n = len(data.cases)
-    reasons = _all_reasons(data, policy, complete)
-    reason = reasons[0] if reasons else None
-    effect: float | None = None
-    direction: str | None = None
-    interval: dict[str, object] | None = None
-    test: dict[str, object] | None = None
-    if reason is None:
-        effect, interval, test = _inference(tuple(differences), policy)
-        if include_mc_resolution and policy.sign_vectors is not None:
-            test["smallest_reachable_p"] = monte_carlo_resolution(len(policy.sign_vectors))
-        direction = _direction(transitions["fail_pass"] - transitions["pass_fail"])
-    result: dict[str, object] = {
-        "schema": MC_RESULT_SCHEMA
-        if test is not None and "smallest_reachable_p" in test
-        else RESULT_SCHEMA,
-        "method": METHOD,
-        "state": "measured" if reason is None else "not_measured",
-        "reason": reason,
-        "stage": data.stage,
-        "split": data.split,
-        "primary_repeat_index": 0,
-        "counts": {
+    return PairedCounts(
+        planned=n,
+        differences=tuple(differences),
+        counts={
             "planned_cases": n,
             "complete_cases": complete,
             "missing_cases": n - complete,
@@ -554,15 +568,45 @@ def compute_common_paired(
             "missing_slots": missing_slots,
             "additional_repeat_slots_excluded": data.additional_repeat_slots_excluded,
         },
-        "transitions": transitions,
-        "unavailable_by_reason": [
+        transitions=transitions,
+        unavailable_by_reason=[
             {"source_status": status, "reason": reason, "count": count}
             for (status, reason), count in sorted(
                 unavailable.items(), key=lambda item: (item[0][0].encode(), item[0][1].encode())
             )
         ],
+    )
+
+
+def compute_common_paired(
+    data: CommonInput, policy: CommonPolicy, *, include_mc_resolution: bool = False
+) -> dict[str, object]:
+    """Compute from validated, owned input and policy records."""
+    counted = paired_counts(data)
+    reasons = _all_reasons(data, policy, len(counted.differences))
+    reason = reasons[0] if reasons else None
+    effect: float | None = None
+    way: str | None = None
+    interval: dict[str, object] | None = None
+    test: dict[str, object] | None = None
+    if reason is None:
+        effect, interval, test = _inference(counted.differences, policy)
+        if include_mc_resolution and policy.sign_vectors is not None:
+            test["smallest_reachable_p"] = monte_carlo_resolution(len(policy.sign_vectors))
+        way = direction(sum(counted.differences))
+    result: dict[str, object] = {
+        "schema": MC_RESULT_SCHEMA
+        if test is not None and "smallest_reachable_p" in test
+        else RESULT_SCHEMA,
+        "method": METHOD,
+        "state": "measured" if reason is None else "not_measured",
+        "reason": reason,
+        "stage": data.stage,
+        "split": data.split,
+        "primary_repeat_index": 0,
+        **counted.report(),
         "effect": effect,
-        "direction": direction,
+        "direction": way,
         "interval": interval,
         "test": test,
         "human_review": "required",
@@ -657,7 +701,7 @@ def common_result_consistent(result: Mapping[str, object]) -> bool:
     return (
         reason is None
         and result["effect"] == (gained - lost) / planned
-        and result["direction"] == _direction(gained - lost)
+        and result["direction"] == direction(gained - lost)
         and _test_consistent(cast(Mapping[str, object], result["test"]), level, differences)
     )
 

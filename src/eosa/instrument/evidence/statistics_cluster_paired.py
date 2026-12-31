@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Final, cast
 
@@ -12,6 +13,7 @@ from eosa.instrument.evidence.common_paired import (
     CASE_ORDER,
     MAX_CASES,
     MAX_REPLICATES,
+    Case,
     CommonPairedError,
     CommonPolicy,
     parse_common_policy,
@@ -137,6 +139,47 @@ def _interval_reasons(
     return [reason for reason, applies in blocked if applies]
 
 
+def cluster_totals(units: Sequence[Sequence[Case]]) -> tuple[tuple[int, int], ...]:
+    """Sum the differences of the complete pairs of each cluster, beside its planned cases."""
+    return tuple(
+        (
+            sum(
+                case.candidate.value - case.baseline.value
+                for case in unit
+                if case.baseline.value is not None and case.candidate.value is not None
+            ),
+            len(unit),
+        )
+        for unit in units
+    )
+
+
+def cluster_counts(units: Sequence[Sequence[Case]], excluded: int) -> dict[str, object]:
+    """Give the numbers of a grouped result that need no assumption and no resampling."""
+    complete = unavailable = 0
+    for unit in units:
+        for case in unit:
+            absent = (case.baseline.value is None) + (case.candidate.value is None)
+            unavailable += absent
+            complete += not absent
+    totals = cluster_totals(units)
+    sizes = [size for _, size in totals]
+    planned = sum(sizes)
+    return {
+        "counts": {
+            "planned_cases": planned,
+            "complete_cases": complete,
+            "unavailable_slots": unavailable,
+            "clusters": len(totals),
+            "additional_repeat_slots_excluded": excluded,
+        },
+        "cluster_sizes": {"min": min(sizes), "max": max(sizes)},
+        "effect": (
+            sum(numerator for numerator, _ in totals) / planned if complete == planned else None
+        ),
+    }
+
+
 def compute_cluster_paired(
     groups: CaseGroups, policy: ClusterPolicy
 ) -> dict[str, object]:
@@ -145,18 +188,13 @@ def compute_cluster_paired(
         raise CommonPairedError("POLICY_CLUSTER_COUNT_MISMATCH")
     data = groups.data
     by_id = {case.case_id: case for case in data.cases}
-    totals: list[tuple[int, int]] = []
-    complete = unavailable = 0
-    for cluster in groups.clusters:
-        numerator = 0
-        for case_id in cluster.case_ids:
-            case = by_id[case_id]
-            baseline, candidate = case.baseline.value, case.candidate.value
-            unavailable += (baseline is None) + (candidate is None)
-            if baseline is not None and candidate is not None:
-                numerator += candidate - baseline
-                complete += 1
-        totals.append((numerator, len(cluster.case_ids)))
+    units = tuple(
+        tuple(by_id[case_id] for case_id in cluster.case_ids) for cluster in groups.clusters
+    )
+    totals = cluster_totals(units)
+    counted = cluster_counts(units, data.additional_repeat_slots_excluded)
+    counts = cast(dict[str, int], counted["counts"])
+    complete = counts["complete_cases"]
     planned = len(data.cases)
     matrix = policy.resampling
     assumptions = dict(matrix.assumptions)
@@ -166,7 +204,7 @@ def compute_cluster_paired(
         test_reasons.append("cluster_sign_flip_invariance_unasserted")
     interval = test = None
     if not reasons:
-        low, high = cluster_ratio_percentiles(tuple(totals), matrix.bootstrap_indices, matrix.alpha)
+        low, high = cluster_ratio_percentiles(totals, matrix.bootstrap_indices, matrix.alpha)
         interval = {
             "nominal_level": 1 - matrix.alpha,
             "low": low,
@@ -175,8 +213,6 @@ def compute_cluster_paired(
         }
         if not test_reasons:
             test = _sign_flip(tuple(numerator for numerator, _ in totals), matrix)
-    sizes = [size for _, size in totals]
-    effect = sum(numerator for numerator, _ in totals) / planned if complete == planned else None
     result: dict[str, object] = {
         "schema": RESULT_SCHEMA,
         "method": METHOD,
@@ -186,16 +222,10 @@ def compute_cluster_paired(
         "case_groups": {"content_digest": groups.content_digest},
         "policy": {"content_digest": policy.content_digest},
         "selection": {"stage": data.stage, "split": data.split, "primary_repeat_index": 0},
-        "counts": {
-            "planned_cases": planned,
-            "complete_cases": complete,
-            "unavailable_slots": unavailable,
-            "clusters": len(totals),
-            "additional_repeat_slots_excluded": data.additional_repeat_slots_excluded,
-        },
+        "counts": counted["counts"],
         "cluster_unit": groups.cluster_unit,
-        "cluster_sizes": {"min": min(sizes), "max": max(sizes)},
-        "effect": effect,
+        "cluster_sizes": counted["cluster_sizes"],
+        "effect": counted["effect"],
         "interval": interval,
         "test": test,
         "test_reason": test_reasons[0] if test_reasons else None,

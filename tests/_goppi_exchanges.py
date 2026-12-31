@@ -21,10 +21,11 @@ from eosa.instrument.evidence.goppi_identity import goppi_canonical_bytes, lengt
 
 CONFORMANCE = repo_root(Path(__file__).resolve()) / "fixtures/conformance"
 CONTRACT = CONFORMANCE / "goppi-exchange-contract/exchange-contract"
-# Every paired example of the contract. A new one is read without a change here.
+# Every v1/v2 paired example of the contract checked by goppi_exchange_integrity.
 EXAMPLES = {
-    f"{root.parent.name.removeprefix('paired-run-exchange.')}/{root.name}": root
-    for root in sorted(CONTRACT.glob("examples/paired-run-exchange.*/*"))
+    f"{version}/{root.name}": root
+    for version in ("v1", "v2")
+    for root in sorted((CONTRACT / f"examples/paired-run-exchange.{version}").glob("*"))
     if root.is_dir()
 }
 # Exports with the older v1 schema bytes. The Goppi 0.0.5 and 0.0.6 verifiers accepted them.

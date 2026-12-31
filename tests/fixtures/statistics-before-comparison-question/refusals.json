@@ -1,0 +1,475 @@
+[
+ {
+  "argv": [
+   "statistics-paired",
+   "--input",
+   "input.json",
+   "--policy",
+   "paired-policy.json",
+   "--json"
+  ],
+  "exit": 0,
+  "stdout": "{\"limitations\":[\"source_authentication_not_independently_verified\",\"independence_not_verified\",\"resampling_declaration_not_verified\",\"statistical_result_advisory\"],\"policy\":{\"file_sha256\":\"sha256:a817c00f00e2cd3a7e5c0ba6086be4d72d45a38b40bea890ee3d3de9de1b2be0\"},\"result\":{\"counts\":{\"additional_repeat_slots_excluded\":0,\"complete_cases\":12,\"endpoint_failure_slots\":0,\"missing_cases\":0,\"missing_slots\":0,\"observed_one_slots\":22,\"observed_zero_slots\":2,\"planned_cases\":12,\"planned_slots\":24},\"direction\":\"negative\",\"effect\":-0.16666666666666666,\"execution_authorized\":false,\"human_review\":\"required\",\"interval\":{\"high\":0,\"level\":0.95,\"low\":-0.4166666666666667,\"method\":\"percentile_linear_v1\",\"replicates\":64},\"merge_authorized\":false,\"method\":\"paired_case_mean_percentile_sign_flip.v1\",\"primary_repeat_index\":0,\"reason\":null,\"schema\":\"goppi_eosa.paired_binary_common_result.v1\",\"split\":\"confirm\",\"stage\":\"held_out\",\"state\":\"measured\",\"test\":{\"alternative\":\"two_sided\",\"extreme\":2048,\"method\":\"sign_flip_abs_sum_v1\",\"mode\":\"exact\",\"p_value\":0.5,\"test_decision\":\"retain_null\",\"total\":4096},\"transitions\":{\"fail_fail\":0,\"fail_pass\":0,\"pass_fail\":2,\"pass_pass\":10},\"unavailable_by_reason\":[]},\"schema\":\"goppi_eosa.paired_binary_common_report.v1\",\"selection\":{\"primary_repeat_index\":0,\"split\":\"confirm\",\"stage\":\"held_out\"},\"source\":{\"authentication\":\"not_independently_verified\",\"identity\":\"sha256:51ebb093e5f1cbe8afac7a6abeb429459ba29410b3fd073f2460a2fb2fafc9f6\",\"identity_scope\":\"input_file_bytes\",\"kind\":\"operator_supplied\",\"portable_content_verified\":false}}\n",
+  "stderr": ""
+ },
+ {
+  "argv": [
+   "statistics-paired",
+   "--input",
+   "input.json",
+   "--policy",
+   "paired-policy.json",
+   "--human"
+  ],
+  "exit": 0,
+  "stdout": "Completed evidence computation; no approval or independent provenance.\n{\n  \"limitations\": [\n    \"source_authentication_not_independently_verified\",\n    \"independence_not_verified\",\n    \"resampling_declaration_not_verified\",\n    \"statistical_result_advisory\"\n  ],\n  \"policy\": {\n    \"file_sha256\": \"sha256:a817c00f00e2cd3a7e5c0ba6086be4d72d45a38b40bea890ee3d3de9de1b2be0\"\n  },\n  \"result\": {\n    \"counts\": {\n      \"additional_repeat_slots_excluded\": 0,\n      \"complete_cases\": 12,\n      \"endpoint_failure_slots\": 0,\n      \"missing_cases\": 0,\n      \"missing_slots\": 0,\n      \"observed_one_slots\": 22,\n      \"observed_zero_slots\": 2,\n      \"planned_cases\": 12,\n      \"planned_slots\": 24\n    },\n    \"direction\": \"negative\",\n    \"effect\": -0.16666666666666666,\n    \"execution_authorized\": false,\n    \"human_review\": \"required\",\n    \"interval\": {\n      \"high\": 0.0,\n      \"level\": 0.95,\n      \"low\": -0.4166666666666667,\n      \"method\": \"percentile_linear_v1\",\n      \"replicates\": 64\n    },\n    \"merge_authorized\": false,\n    \"method\": \"paired_case_mean_percentile_sign_flip.v1\",\n    \"primary_repeat_index\": 0,\n    \"reason\": null,\n    \"schema\": \"goppi_eosa.paired_binary_common_result.v1\",\n    \"split\": \"confirm\",\n    \"stage\": \"held_out\",\n    \"state\": \"measured\",\n    \"test\": {\n      \"alternative\": \"two_sided\",\n      \"extreme\": 2048,\n      \"method\": \"sign_flip_abs_sum_v1\",\n      \"mode\": \"exact\",\n      \"p_value\": 0.5,\n      \"test_decision\": \"retain_null\",\n      \"total\": 4096\n    },\n    \"transitions\": {\n      \"fail_fail\": 0,\n      \"fail_pass\": 0,\n      \"pass_fail\": 2,\n      \"pass_pass\": 10\n    },\n    \"unavailable_by_reason\": []\n  },\n  \"schema\": \"goppi_eosa.paired_binary_common_report.v1\",\n  \"selection\": {\n    \"primary_repeat_index\": 0,\n    \"split\": \"confirm\",\n    \"stage\": \"held_out\"\n  },\n  \"source\": {\n    \"authentication\": \"not_independently_verified\",\n    \"identity\": \"sha256:51ebb093e5f1cbe8afac7a6abeb429459ba29410b3fd073f2460a2fb2fafc9f6\",\n    \"identity_scope\": \"input_file_bytes\",\n    \"kind\": \"operator_supplied\",\n    \"portable_content_verified\": false\n  }\n}\n",
+  "stderr": ""
+ },
+ {
+  "argv": [
+   "statistics-paired",
+   "--input",
+   "input.json",
+   "--policy",
+   "paired-policy.json",
+   "--view=summary"
+  ],
+  "exit": 0,
+  "stdout": "Paired comparison: measured\nComplete pairs: 12/12. Fail to pass: 0. Pass to fail: 2. Both failed: 0. Both passed: 10.\nCandidate minus baseline: -16.6667%. 95.0000% bootstrap interval [-41.6667%, 0.0000%]. Coverage at this level is not established for small samples. Sign-flip p = 0.5 (exact, 4096 vectors).\nHuman review required. This report grants no approval.\n",
+  "stderr": ""
+ },
+ {
+  "argv": [
+   "statistics-paired",
+   "--input",
+   "input.json",
+   "--policy",
+   "paired-policy.json",
+   "--json"
+  ],
+  "exit": 0,
+  "stdout": "{\"limitations\":[\"source_authentication_not_independently_verified\",\"independence_not_verified\",\"resampling_declaration_not_verified\",\"statistical_result_advisory\"],\"policy\":{\"file_sha256\":\"sha256:a817c00f00e2cd3a7e5c0ba6086be4d72d45a38b40bea890ee3d3de9de1b2be0\"},\"result\":{\"counts\":{\"additional_repeat_slots_excluded\":0,\"complete_cases\":12,\"endpoint_failure_slots\":0,\"missing_cases\":0,\"missing_slots\":0,\"observed_one_slots\":22,\"observed_zero_slots\":2,\"planned_cases\":12,\"planned_slots\":24},\"direction\":\"negative\",\"effect\":-0.16666666666666666,\"execution_authorized\":false,\"human_review\":\"required\",\"interval\":{\"high\":0,\"level\":0.95,\"low\":-0.4166666666666667,\"method\":\"percentile_linear_v1\",\"replicates\":64},\"merge_authorized\":false,\"method\":\"paired_case_mean_percentile_sign_flip.v1\",\"primary_repeat_index\":0,\"reason\":null,\"schema\":\"goppi_eosa.paired_binary_common_result.v1\",\"split\":\"confirm\",\"stage\":\"held_out\",\"state\":\"measured\",\"test\":{\"alternative\":\"two_sided\",\"extreme\":2048,\"method\":\"sign_flip_abs_sum_v1\",\"mode\":\"exact\",\"p_value\":0.5,\"test_decision\":\"retain_null\",\"total\":4096},\"transitions\":{\"fail_fail\":0,\"fail_pass\":0,\"pass_fail\":2,\"pass_pass\":10},\"unavailable_by_reason\":[]},\"schema\":\"goppi_eosa.paired_binary_common_report.v1\",\"selection\":{\"primary_repeat_index\":0,\"split\":\"confirm\",\"stage\":\"held_out\"},\"source\":{\"authentication\":\"not_independently_verified\",\"identity\":\"sha256:51ebb093e5f1cbe8afac7a6abeb429459ba29410b3fd073f2460a2fb2fafc9f6\",\"identity_scope\":\"input_file_bytes\",\"kind\":\"operator_supplied\",\"portable_content_verified\":false}}\n",
+  "stderr": ""
+ },
+ {
+  "argv": [
+   "statistics-bounds",
+   "--input",
+   "input.json",
+   "--json"
+  ],
+  "exit": 0,
+  "stdout": "{\"bounds\":{\"denominator\":12,\"lower\":-0.16666666666666666,\"lower_numerator\":-2,\"upper\":-0.16666666666666666,\"upper_numerator\":-2},\"counts\":{\"additional_repeat_slots_excluded\":0,\"complete_cases\":12,\"incomplete_cases\":0,\"planned_cases\":12,\"unavailable_slots\":0},\"execution_authorized\":false,\"human_review\":\"required\",\"interpretation\":\"identification_bounds_not_confidence_interval\",\"limitations\":[\"source_authentication_not_independently_verified\",\"missing_values_can_be_zero_or_one\",\"no_approval_authority\"],\"merge_authorized\":false,\"method\":\"planned_paired_binary_identification_bounds.v1\",\"schema\":\"paired_missingness_bounds.v1\",\"selection\":{\"primary_repeat_index\":0,\"split\":\"confirm\",\"stage\":\"held_out\"},\"source\":{\"authentication\":\"not_independently_verified\",\"identity\":\"sha256:51ebb093e5f1cbe8afac7a6abeb429459ba29410b3fd073f2460a2fb2fafc9f6\",\"identity_scope\":\"input_file_bytes\",\"kind\":\"operator_supplied\",\"portable_content_verified\":false},\"state\":\"bounded\"}\n",
+  "stderr": ""
+ },
+ {
+  "argv": [
+   "statistics-bounds",
+   "--input",
+   "input.json",
+   "--human"
+  ],
+  "exit": 0,
+  "stdout": "Completed evidence computation; no approval or independent provenance.\n{\n  \"bounds\": {\n    \"denominator\": 12,\n    \"lower\": -0.16666666666666666,\n    \"lower_numerator\": -2,\n    \"upper\": -0.16666666666666666,\n    \"upper_numerator\": -2\n  },\n  \"counts\": {\n    \"additional_repeat_slots_excluded\": 0,\n    \"complete_cases\": 12,\n    \"incomplete_cases\": 0,\n    \"planned_cases\": 12,\n    \"unavailable_slots\": 0\n  },\n  \"execution_authorized\": false,\n  \"human_review\": \"required\",\n  \"interpretation\": \"identification_bounds_not_confidence_interval\",\n  \"limitations\": [\n    \"source_authentication_not_independently_verified\",\n    \"missing_values_can_be_zero_or_one\",\n    \"no_approval_authority\"\n  ],\n  \"merge_authorized\": false,\n  \"method\": \"planned_paired_binary_identification_bounds.v1\",\n  \"schema\": \"paired_missingness_bounds.v1\",\n  \"selection\": {\n    \"primary_repeat_index\": 0,\n    \"split\": \"confirm\",\n    \"stage\": \"held_out\"\n  },\n  \"source\": {\n    \"authentication\": \"not_independently_verified\",\n    \"identity\": \"sha256:51ebb093e5f1cbe8afac7a6abeb429459ba29410b3fd073f2460a2fb2fafc9f6\",\n    \"identity_scope\": \"input_file_bytes\",\n    \"kind\": \"operator_supplied\",\n    \"portable_content_verified\": false\n  },\n  \"state\": \"bounded\"\n}\n",
+  "stderr": ""
+ },
+ {
+  "argv": [
+   "statistics-bounds",
+   "--input",
+   "input.json",
+   "--view=summary"
+  ],
+  "exit": 0,
+  "stdout": "Complete pairs: 12/12. Unavailable slots: 0.\nMissingness identification bounds: [-16.6667%, -16.6667%].\nThese endpoints allow each missing outcome to be zero or one. Human review required. This report grants no approval.\n",
+  "stderr": ""
+ },
+ {
+  "argv": [
+   "statistics-bounds",
+   "--input",
+   "input.json",
+   "--json"
+  ],
+  "exit": 0,
+  "stdout": "{\"bounds\":{\"denominator\":12,\"lower\":-0.16666666666666666,\"lower_numerator\":-2,\"upper\":-0.16666666666666666,\"upper_numerator\":-2},\"counts\":{\"additional_repeat_slots_excluded\":0,\"complete_cases\":12,\"incomplete_cases\":0,\"planned_cases\":12,\"unavailable_slots\":0},\"execution_authorized\":false,\"human_review\":\"required\",\"interpretation\":\"identification_bounds_not_confidence_interval\",\"limitations\":[\"source_authentication_not_independently_verified\",\"missing_values_can_be_zero_or_one\",\"no_approval_authority\"],\"merge_authorized\":false,\"method\":\"planned_paired_binary_identification_bounds.v1\",\"schema\":\"paired_missingness_bounds.v1\",\"selection\":{\"primary_repeat_index\":0,\"split\":\"confirm\",\"stage\":\"held_out\"},\"source\":{\"authentication\":\"not_independently_verified\",\"identity\":\"sha256:51ebb093e5f1cbe8afac7a6abeb429459ba29410b3fd073f2460a2fb2fafc9f6\",\"identity_scope\":\"input_file_bytes\",\"kind\":\"operator_supplied\",\"portable_content_verified\":false},\"state\":\"bounded\"}\n",
+  "stderr": ""
+ },
+ {
+  "argv": [
+   "statistics-rare",
+   "--input",
+   "input.json",
+   "--policy",
+   "rare-policy.json",
+   "--json"
+  ],
+  "exit": 0,
+  "stdout": "{\"counts\":{\"observed_opportunities\":12,\"observed_violations\":2,\"planned_opportunities\":12,\"unavailable_opportunities\":0,\"worst_case_violations\":2},\"exact_upper_complete\":0.43810543511531125,\"execution_authorized\":false,\"human_review\":\"required\",\"limitations\":[\"source_authentication_not_independently_verified\",\"independence_declaration_not_verified\",\"missing_as_violation_is_a_sensitivity_case\",\"no_approval_authority\"],\"merge_authorized\":false,\"method\":\"clopper_pearson_one_sided_upper.v1\",\"policy\":{\"arm\":\"candidate\",\"confidence\":0.95,\"file_sha256\":\"sha256:1dc9e5e765cb428c90f266977b3c8b980ede6861ce01eb75b629ff00baa43d52\",\"independent_units\":true,\"violation_value\":0},\"reason\":null,\"schema\":\"rare_violation_upper.v1\",\"selection\":{\"primary_repeat_index\":0,\"split\":\"confirm\",\"stage\":\"held_out\"},\"source\":{\"authentication\":\"not_independently_verified\",\"identity\":\"sha256:51ebb093e5f1cbe8afac7a6abeb429459ba29410b3fd073f2460a2fb2fafc9f6\",\"identity_scope\":\"input_file_bytes\",\"kind\":\"operator_supplied\",\"portable_content_verified\":false},\"state\":\"measured\",\"upper_missing_as_violation\":0.43810543511531125}\n",
+  "stderr": ""
+ },
+ {
+  "argv": [
+   "statistics-rare",
+   "--input",
+   "input.json",
+   "--policy",
+   "rare-policy.json",
+   "--human"
+  ],
+  "exit": 0,
+  "stdout": "Completed evidence computation; no approval or independent provenance.\n{\n  \"counts\": {\n    \"observed_opportunities\": 12,\n    \"observed_violations\": 2,\n    \"planned_opportunities\": 12,\n    \"unavailable_opportunities\": 0,\n    \"worst_case_violations\": 2\n  },\n  \"exact_upper_complete\": 0.43810543511531125,\n  \"execution_authorized\": false,\n  \"human_review\": \"required\",\n  \"limitations\": [\n    \"source_authentication_not_independently_verified\",\n    \"independence_declaration_not_verified\",\n    \"missing_as_violation_is_a_sensitivity_case\",\n    \"no_approval_authority\"\n  ],\n  \"merge_authorized\": false,\n  \"method\": \"clopper_pearson_one_sided_upper.v1\",\n  \"policy\": {\n    \"arm\": \"candidate\",\n    \"confidence\": 0.95,\n    \"file_sha256\": \"sha256:1dc9e5e765cb428c90f266977b3c8b980ede6861ce01eb75b629ff00baa43d52\",\n    \"independent_units\": true,\n    \"violation_value\": 0\n  },\n  \"reason\": null,\n  \"schema\": \"rare_violation_upper.v1\",\n  \"selection\": {\n    \"primary_repeat_index\": 0,\n    \"split\": \"confirm\",\n    \"stage\": \"held_out\"\n  },\n  \"source\": {\n    \"authentication\": \"not_independently_verified\",\n    \"identity\": \"sha256:51ebb093e5f1cbe8afac7a6abeb429459ba29410b3fd073f2460a2fb2fafc9f6\",\n    \"identity_scope\": \"input_file_bytes\",\n    \"kind\": \"operator_supplied\",\n    \"portable_content_verified\": false\n  },\n  \"state\": \"measured\",\n  \"upper_missing_as_violation\": 0.43810543511531125\n}\n",
+  "stderr": ""
+ },
+ {
+  "argv": [
+   "statistics-rare",
+   "--input",
+   "input.json",
+   "--policy",
+   "rare-policy.json",
+   "--view=summary"
+  ],
+  "exit": 0,
+  "stdout": "Violation rate: measured. Arm: candidate.\nObserved violations: 2/12. Unavailable opportunities: 0/12.\n95.0000% one-sided upper limit: 43.8105%. Upper limit counting missing as violations: 43.8105%.\nHuman review required. This report grants no approval.\n",
+  "stderr": ""
+ },
+ {
+  "argv": [
+   "statistics-rare",
+   "--input",
+   "input.json",
+   "--policy",
+   "rare-policy.json",
+   "--json"
+  ],
+  "exit": 0,
+  "stdout": "{\"counts\":{\"observed_opportunities\":12,\"observed_violations\":2,\"planned_opportunities\":12,\"unavailable_opportunities\":0,\"worst_case_violations\":2},\"exact_upper_complete\":0.43810543511531125,\"execution_authorized\":false,\"human_review\":\"required\",\"limitations\":[\"source_authentication_not_independently_verified\",\"independence_declaration_not_verified\",\"missing_as_violation_is_a_sensitivity_case\",\"no_approval_authority\"],\"merge_authorized\":false,\"method\":\"clopper_pearson_one_sided_upper.v1\",\"policy\":{\"arm\":\"candidate\",\"confidence\":0.95,\"file_sha256\":\"sha256:1dc9e5e765cb428c90f266977b3c8b980ede6861ce01eb75b629ff00baa43d52\",\"independent_units\":true,\"violation_value\":0},\"reason\":null,\"schema\":\"rare_violation_upper.v1\",\"selection\":{\"primary_repeat_index\":0,\"split\":\"confirm\",\"stage\":\"held_out\"},\"source\":{\"authentication\":\"not_independently_verified\",\"identity\":\"sha256:51ebb093e5f1cbe8afac7a6abeb429459ba29410b3fd073f2460a2fb2fafc9f6\",\"identity_scope\":\"input_file_bytes\",\"kind\":\"operator_supplied\",\"portable_content_verified\":false},\"state\":\"measured\",\"upper_missing_as_violation\":0.43810543511531125}\n",
+  "stderr": ""
+ },
+ {
+  "argv": [
+   "statistics-ledger",
+   "--declaration",
+   "declaration.json",
+   "--result",
+   "paired.json",
+   "--result",
+   "bounds.json",
+   "--result",
+   "rare.json",
+   "--json"
+  ],
+  "exit": 0,
+  "stdout": "{\"declaration\":{\"document\":{\"counts\":{\"agent_configs\":2,\"complete_cases\":12,\"dimensions\":1,\"judges\":1,\"planned_cases\":12,\"runs\":1,\"unavailable_slots\":0},\"goals\":[\"compare_versions\",\"violation_rate\"],\"measurement\":{\"kind\":\"binary\",\"levels\":null},\"schema\":\"statistics_selection_input.v1\",\"structure\":{\"arms\":2,\"independent_units\":true,\"pairing\":\"paired_by_case\",\"planned_inventory\":true,\"unit_of_analysis\":\"case\"}},\"identity\":\"sha256:e09ddc4dc0c0aca21d89613451969ff4ee9ca2159463103fa1a70a009d968171\"},\"entries\":[{\"command\":\"statistics-paired\",\"goal\":\"compare_versions\",\"input_identity\":\"sha256:51ebb093e5f1cbe8afac7a6abeb429459ba29410b3fd073f2460a2fb2fafc9f6\",\"method\":\"paired_case_mean_percentile_sign_flip.v1\",\"policy_sha256\":\"sha256:a817c00f00e2cd3a7e5c0ba6086be4d72d45a38b40bea890ee3d3de9de1b2be0\",\"randomness\":{\"kind\":\"caller_supplied_resampling_indices\",\"seed\":null},\"reason\":null,\"result\":{\"limitations\":[\"source_authentication_not_independently_verified\",\"independence_not_verified\",\"resampling_declaration_not_verified\",\"statistical_result_advisory\"],\"policy\":{\"file_sha256\":\"sha256:a817c00f00e2cd3a7e5c0ba6086be4d72d45a38b40bea890ee3d3de9de1b2be0\"},\"result\":{\"counts\":{\"additional_repeat_slots_excluded\":0,\"complete_cases\":12,\"endpoint_failure_slots\":0,\"missing_cases\":0,\"missing_slots\":0,\"observed_one_slots\":22,\"observed_zero_slots\":2,\"planned_cases\":12,\"planned_slots\":24},\"direction\":\"negative\",\"effect\":-0.16666666666666666,\"execution_authorized\":false,\"human_review\":\"required\",\"interval\":{\"high\":0,\"level\":0.95,\"low\":-0.4166666666666667,\"method\":\"percentile_linear_v1\",\"replicates\":64},\"merge_authorized\":false,\"method\":\"paired_case_mean_percentile_sign_flip.v1\",\"primary_repeat_index\":0,\"reason\":null,\"schema\":\"goppi_eosa.paired_binary_common_result.v1\",\"split\":\"confirm\",\"stage\":\"held_out\",\"state\":\"measured\",\"test\":{\"alternative\":\"two_sided\",\"extreme\":2048,\"method\":\"sign_flip_abs_sum_v1\",\"mode\":\"exact\",\"p_value\":0.5,\"test_decision\":\"retain_null\",\"total\":4096},\"transitions\":{\"fail_fail\":0,\"fail_pass\":0,\"pass_fail\":2,\"pass_pass\":10},\"unavailable_by_reason\":[]},\"schema\":\"goppi_eosa.paired_binary_common_report.v1\",\"selection\":{\"primary_repeat_index\":0,\"split\":\"confirm\",\"stage\":\"held_out\"},\"source\":{\"authentication\":\"not_independently_verified\",\"identity\":\"sha256:51ebb093e5f1cbe8afac7a6abeb429459ba29410b3fd073f2460a2fb2fafc9f6\",\"identity_scope\":\"input_file_bytes\",\"kind\":\"operator_supplied\",\"portable_content_verified\":false}},\"result_digest\":\"sha256:bc228990b111fb33d5648802008758a7fb2fe0e0ce0ac1efa27a7f49e14e3ca5\",\"result_file_sha256\":\"sha256:9a0c3869062b2ec150b98480c0c0b1df7863a1e5333f5dfb2558ffaa43752cfb\",\"result_schema\":\"goppi_eosa.paired_binary_common_report.v1\",\"rule\":\"compare_versions.paired_common.v1\",\"state\":\"recorded\"},{\"command\":\"statistics-bounds\",\"goal\":\"compare_versions\",\"input_identity\":\"sha256:51ebb093e5f1cbe8afac7a6abeb429459ba29410b3fd073f2460a2fb2fafc9f6\",\"method\":\"planned_paired_binary_identification_bounds.v1\",\"policy_sha256\":null,\"randomness\":{\"kind\":\"none\",\"seed\":null},\"reason\":null,\"result\":{\"bounds\":{\"denominator\":12,\"lower\":-0.16666666666666666,\"lower_numerator\":-2,\"upper\":-0.16666666666666666,\"upper_numerator\":-2},\"counts\":{\"additional_repeat_slots_excluded\":0,\"complete_cases\":12,\"incomplete_cases\":0,\"planned_cases\":12,\"unavailable_slots\":0},\"execution_authorized\":false,\"human_review\":\"required\",\"interpretation\":\"identification_bounds_not_confidence_interval\",\"limitations\":[\"source_authentication_not_independently_verified\",\"missing_values_can_be_zero_or_one\",\"no_approval_authority\"],\"merge_authorized\":false,\"method\":\"planned_paired_binary_identification_bounds.v1\",\"schema\":\"paired_missingness_bounds.v1\",\"selection\":{\"primary_repeat_index\":0,\"split\":\"confirm\",\"stage\":\"held_out\"},\"source\":{\"authentication\":\"not_independently_verified\",\"identity\":\"sha256:51ebb093e5f1cbe8afac7a6abeb429459ba29410b3fd073f2460a2fb2fafc9f6\",\"identity_scope\":\"input_file_bytes\",\"kind\":\"operator_supplied\",\"portable_content_verified\":false},\"state\":\"bounded\"},\"result_digest\":\"sha256:3020876a2802d9385bcf3f97edccfab79b69176eee165dc885f1c1d9fc79931c\",\"result_file_sha256\":\"sha256:7d754a078a19dc8ff8af5db65c0efc9980281a847e3d0375a38b837005504696\",\"result_schema\":\"paired_missingness_bounds.v1\",\"rule\":\"compare_versions.missingness_bounds.v1\",\"state\":\"recorded\"},{\"command\":\"statistics-rare\",\"goal\":\"violation_rate\",\"input_identity\":\"sha256:51ebb093e5f1cbe8afac7a6abeb429459ba29410b3fd073f2460a2fb2fafc9f6\",\"method\":\"clopper_pearson_one_sided_upper.v1\",\"policy_sha256\":\"sha256:1dc9e5e765cb428c90f266977b3c8b980ede6861ce01eb75b629ff00baa43d52\",\"randomness\":{\"kind\":\"none\",\"seed\":null},\"reason\":null,\"result\":{\"counts\":{\"observed_opportunities\":12,\"observed_violations\":2,\"planned_opportunities\":12,\"unavailable_opportunities\":0,\"worst_case_violations\":2},\"exact_upper_complete\":0.43810543511531125,\"execution_authorized\":false,\"human_review\":\"required\",\"limitations\":[\"source_authentication_not_independently_verified\",\"independence_declaration_not_verified\",\"missing_as_violation_is_a_sensitivity_case\",\"no_approval_authority\"],\"merge_authorized\":false,\"method\":\"clopper_pearson_one_sided_upper.v1\",\"policy\":{\"arm\":\"candidate\",\"confidence\":0.95,\"file_sha256\":\"sha256:1dc9e5e765cb428c90f266977b3c8b980ede6861ce01eb75b629ff00baa43d52\",\"independent_units\":true,\"violation_value\":0},\"reason\":null,\"schema\":\"rare_violation_upper.v1\",\"selection\":{\"primary_repeat_index\":0,\"split\":\"confirm\",\"stage\":\"held_out\"},\"source\":{\"authentication\":\"not_independently_verified\",\"identity\":\"sha256:51ebb093e5f1cbe8afac7a6abeb429459ba29410b3fd073f2460a2fb2fafc9f6\",\"identity_scope\":\"input_file_bytes\",\"kind\":\"operator_supplied\",\"portable_content_verified\":false},\"state\":\"measured\",\"upper_missing_as_violation\":0.43810543511531125},\"result_digest\":\"sha256:772e17576dceae718716c0bd41efd0d7bd091b8ddcb985100a1a3069a47cc65c\",\"result_file_sha256\":\"sha256:9b9063c7176dd38457ba3fd61d20a55b199520fd3dc7197def7a84343d49678b\",\"result_schema\":\"rare_violation_upper.v1\",\"rule\":\"violation_rate.rare_upper.v1\",\"state\":\"recorded\"}],\"execution_authorized\":false,\"human_review\":\"required\",\"input_identity\":\"sha256:51ebb093e5f1cbe8afac7a6abeb429459ba29410b3fd073f2460a2fb2fafc9f6\",\"limitations\":[\"results_are_source_claims\",\"independent_execution_not_verified\",\"ledger_not_authenticated\",\"no_approval_authority\"],\"merge_authorized\":false,\"schema\":\"statistics_ledger.v1\",\"selection\":{\"decision_table\":{\"digest\":\"sha256:c3ec0bf6d2e995b06359451b0ca22b5cd3e64bb5a113db2a35cb17c8aa30ac86\",\"id\":\"eosa.statistics_decision_table.v1\"},\"execution_authorized\":false,\"goals\":[{\"goal\":\"compare_versions\",\"goal_refusal\":null,\"refused\":[],\"selected\":[{\"command\":\"statistics-paired\",\"method\":\"paired_case_mean_percentile_sign_flip.v1\",\"result_schema\":\"goppi_eosa.paired_binary_common_report.v1\",\"rule\":\"compare_versions.paired_common.v1\"},{\"command\":\"statistics-bounds\",\"method\":\"planned_paired_binary_identification_bounds.v1\",\"result_schema\":\"paired_missingness_bounds.v1\",\"rule\":\"compare_versions.missingness_bounds.v1\"}],\"state\":\"methods_selected\"},{\"goal\":\"violation_rate\",\"goal_refusal\":null,\"refused\":[],\"selected\":[{\"command\":\"statistics-rare\",\"method\":\"clopper_pearson_one_sided_upper.v1\",\"result_schema\":\"rare_violation_upper.v1\",\"rule\":\"violation_rate.rare_upper.v1\"}],\"state\":\"methods_selected\"}],\"human_review\":\"required\",\"input\":{\"identity\":\"sha256:e09ddc4dc0c0aca21d89613451969ff4ee9ca2159463103fa1a70a009d968171\",\"identity_scope\":\"input_file_bytes\"},\"limitations\":[\"declaration_not_verified_against_data\",\"selection_reads_no_result_values\",\"registered_methods_only\",\"no_approval_authority\"],\"merge_authorized\":false,\"next_actions\":[\"RUN_SELECTED_METHODS\"],\"result_values_read\":false,\"schema\":\"statistics_selection.v1\",\"state\":\"methods_selected\"}}\n",
+  "stderr": ""
+ },
+ {
+  "argv": [
+   "statistics-ledger",
+   "--declaration",
+   "declaration.json",
+   "--result",
+   "paired.json",
+   "--result",
+   "bounds.json",
+   "--result",
+   "rare.json",
+   "--human"
+  ],
+  "exit": 0,
+  "stdout": "Completed evidence computation; no approval or independent provenance.\n{\n  \"declaration\": {\n    \"document\": {\n      \"counts\": {\n        \"agent_configs\": 2,\n        \"complete_cases\": 12,\n        \"dimensions\": 1,\n        \"judges\": 1,\n        \"planned_cases\": 12,\n        \"runs\": 1,\n        \"unavailable_slots\": 0\n      },\n      \"goals\": [\n        \"compare_versions\",\n        \"violation_rate\"\n      ],\n      \"measurement\": {\n        \"kind\": \"binary\",\n        \"levels\": null\n      },\n      \"schema\": \"statistics_selection_input.v1\",\n      \"structure\": {\n        \"arms\": 2,\n        \"independent_units\": true,\n        \"pairing\": \"paired_by_case\",\n        \"planned_inventory\": true,\n        \"unit_of_analysis\": \"case\"\n      }\n    },\n    \"identity\": \"sha256:e09ddc4dc0c0aca21d89613451969ff4ee9ca2159463103fa1a70a009d968171\"\n  },\n  \"entries\": [\n    {\n      \"command\": \"statistics-paired\",\n      \"goal\": \"compare_versions\",\n      \"input_identity\": \"sha256:51ebb093e5f1cbe8afac7a6abeb429459ba29410b3fd073f2460a2fb2fafc9f6\",\n      \"method\": \"paired_case_mean_percentile_sign_flip.v1\",\n      \"policy_sha256\": \"sha256:a817c00f00e2cd3a7e5c0ba6086be4d72d45a38b40bea890ee3d3de9de1b2be0\",\n      \"randomness\": {\n        \"kind\": \"caller_supplied_resampling_indices\",\n        \"seed\": null\n      },\n      \"reason\": null,\n      \"result\": {\n        \"limitations\": [\n          \"source_authentication_not_independently_verified\",\n          \"independence_not_verified\",\n          \"resampling_declaration_not_verified\",\n          \"statistical_result_advisory\"\n        ],\n        \"policy\": {\n          \"file_sha256\": \"sha256:a817c00f00e2cd3a7e5c0ba6086be4d72d45a38b40bea890ee3d3de9de1b2be0\"\n        },\n        \"result\": {\n          \"counts\": {\n            \"additional_repeat_slots_excluded\": 0,\n            \"complete_cases\": 12,\n            \"endpoint_failure_slots\": 0,\n            \"missing_cases\": 0,\n            \"missing_slots\": 0,\n            \"observed_one_slots\": 22,\n            \"observed_zero_slots\": 2,\n            \"planned_cases\": 12,\n            \"planned_slots\": 24\n          },\n          \"direction\": \"negative\",\n          \"effect\": -0.16666666666666666,\n          \"execution_authorized\": false,\n          \"human_review\": \"required\",\n          \"interval\": {\n            \"high\": 0,\n            \"level\": 0.95,\n            \"low\": -0.4166666666666667,\n            \"method\": \"percentile_linear_v1\",\n            \"replicates\": 64\n          },\n          \"merge_authorized\": false,\n          \"method\": \"paired_case_mean_percentile_sign_flip.v1\",\n          \"primary_repeat_index\": 0,\n          \"reason\": null,\n          \"schema\": \"goppi_eosa.paired_binary_common_result.v1\",\n          \"split\": \"confirm\",\n          \"stage\": \"held_out\",\n          \"state\": \"measured\",\n          \"test\": {\n            \"alternative\": \"two_sided\",\n            \"extreme\": 2048,\n            \"method\": \"sign_flip_abs_sum_v1\",\n            \"mode\": \"exact\",\n            \"p_value\": 0.5,\n            \"test_decision\": \"retain_null\",\n            \"total\": 4096\n          },\n          \"transitions\": {\n            \"fail_fail\": 0,\n            \"fail_pass\": 0,\n            \"pass_fail\": 2,\n            \"pass_pass\": 10\n          },\n          \"unavailable_by_reason\": []\n        },\n        \"schema\": \"goppi_eosa.paired_binary_common_report.v1\",\n        \"selection\": {\n          \"primary_repeat_index\": 0,\n          \"split\": \"confirm\",\n          \"stage\": \"held_out\"\n        },\n        \"source\": {\n          \"authentication\": \"not_independently_verified\",\n          \"identity\": \"sha256:51ebb093e5f1cbe8afac7a6abeb429459ba29410b3fd073f2460a2fb2fafc9f6\",\n          \"identity_scope\": \"input_file_bytes\",\n          \"kind\": \"operator_supplied\",\n          \"portable_content_verified\": false\n        }\n      },\n      \"result_digest\": \"sha256:bc228990b111fb33d5648802008758a7fb2fe0e0ce0ac1efa27a7f49e14e3ca5\",\n      \"result_file_sha256\": \"sha256:9a0c3869062b2ec150b98480c0c0b1df7863a1e5333f5dfb2558ffaa43752cfb\",\n      \"result_schema\": \"goppi_eosa.paired_binary_common_report.v1\",\n      \"rule\": \"compare_versions.paired_common.v1\",\n      \"state\": \"recorded\"\n    },\n    {\n      \"command\": \"statistics-bounds\",\n      \"goal\": \"compare_versions\",\n      \"input_identity\": \"sha256:51ebb093e5f1cbe8afac7a6abeb429459ba29410b3fd073f2460a2fb2fafc9f6\",\n      \"method\": \"planned_paired_binary_identification_bounds.v1\",\n      \"policy_sha256\": null,\n      \"randomness\": {\n        \"kind\": \"none\",\n        \"seed\": null\n      },\n      \"reason\": null,\n      \"result\": {\n        \"bounds\": {\n          \"denominator\": 12,\n          \"lower\": -0.16666666666666666,\n          \"lower_numerator\": -2,\n          \"upper\": -0.16666666666666666,\n          \"upper_numerator\": -2\n        },\n        \"counts\": {\n          \"additional_repeat_slots_excluded\": 0,\n          \"complete_cases\": 12,\n          \"incomplete_cases\": 0,\n          \"planned_cases\": 12,\n          \"unavailable_slots\": 0\n        },\n        \"execution_authorized\": false,\n        \"human_review\": \"required\",\n        \"interpretation\": \"identification_bounds_not_confidence_interval\",\n        \"limitations\": [\n          \"source_authentication_not_independently_verified\",\n          \"missing_values_can_be_zero_or_one\",\n          \"no_approval_authority\"\n        ],\n        \"merge_authorized\": false,\n        \"method\": \"planned_paired_binary_identification_bounds.v1\",\n        \"schema\": \"paired_missingness_bounds.v1\",\n        \"selection\": {\n          \"primary_repeat_index\": 0,\n          \"split\": \"confirm\",\n          \"stage\": \"held_out\"\n        },\n        \"source\": {\n          \"authentication\": \"not_independently_verified\",\n          \"identity\": \"sha256:51ebb093e5f1cbe8afac7a6abeb429459ba29410b3fd073f2460a2fb2fafc9f6\",\n          \"identity_scope\": \"input_file_bytes\",\n          \"kind\": \"operator_supplied\",\n          \"portable_content_verified\": false\n        },\n        \"state\": \"bounded\"\n      },\n      \"result_digest\": \"sha256:3020876a2802d9385bcf3f97edccfab79b69176eee165dc885f1c1d9fc79931c\",\n      \"result_file_sha256\": \"sha256:7d754a078a19dc8ff8af5db65c0efc9980281a847e3d0375a38b837005504696\",\n      \"result_schema\": \"paired_missingness_bounds.v1\",\n      \"rule\": \"compare_versions.missingness_bounds.v1\",\n      \"state\": \"recorded\"\n    },\n    {\n      \"command\": \"statistics-rare\",\n      \"goal\": \"violation_rate\",\n      \"input_identity\": \"sha256:51ebb093e5f1cbe8afac7a6abeb429459ba29410b3fd073f2460a2fb2fafc9f6\",\n      \"method\": \"clopper_pearson_one_sided_upper.v1\",\n      \"policy_sha256\": \"sha256:1dc9e5e765cb428c90f266977b3c8b980ede6861ce01eb75b629ff00baa43d52\",\n      \"randomness\": {\n        \"kind\": \"none\",\n        \"seed\": null\n      },\n      \"reason\": null,\n      \"result\": {\n        \"counts\": {\n          \"observed_opportunities\": 12,\n          \"observed_violations\": 2,\n          \"planned_opportunities\": 12,\n          \"unavailable_opportunities\": 0,\n          \"worst_case_violations\": 2\n        },\n        \"exact_upper_complete\": 0.43810543511531125,\n        \"execution_authorized\": false,\n        \"human_review\": \"required\",\n        \"limitations\": [\n          \"source_authentication_not_independently_verified\",\n          \"independence_declaration_not_verified\",\n          \"missing_as_violation_is_a_sensitivity_case\",\n          \"no_approval_authority\"\n        ],\n        \"merge_authorized\": false,\n        \"method\": \"clopper_pearson_one_sided_upper.v1\",\n        \"policy\": {\n          \"arm\": \"candidate\",\n          \"confidence\": 0.95,\n          \"file_sha256\": \"sha256:1dc9e5e765cb428c90f266977b3c8b980ede6861ce01eb75b629ff00baa43d52\",\n          \"independent_units\": true,\n          \"violation_value\": 0\n        },\n        \"reason\": null,\n        \"schema\": \"rare_violation_upper.v1\",\n        \"selection\": {\n          \"primary_repeat_index\": 0,\n          \"split\": \"confirm\",\n          \"stage\": \"held_out\"\n        },\n        \"source\": {\n          \"authentication\": \"not_independently_verified\",\n          \"identity\": \"sha256:51ebb093e5f1cbe8afac7a6abeb429459ba29410b3fd073f2460a2fb2fafc9f6\",\n          \"identity_scope\": \"input_file_bytes\",\n          \"kind\": \"operator_supplied\",\n          \"portable_content_verified\": false\n        },\n        \"state\": \"measured\",\n        \"upper_missing_as_violation\": 0.43810543511531125\n      },\n      \"result_digest\": \"sha256:772e17576dceae718716c0bd41efd0d7bd091b8ddcb985100a1a3069a47cc65c\",\n      \"result_file_sha256\": \"sha256:9b9063c7176dd38457ba3fd61d20a55b199520fd3dc7197def7a84343d49678b\",\n      \"result_schema\": \"rare_violation_upper.v1\",\n      \"rule\": \"violation_rate.rare_upper.v1\",\n      \"state\": \"recorded\"\n    }\n  ],\n  \"execution_authorized\": false,\n  \"human_review\": \"required\",\n  \"input_identity\": \"sha256:51ebb093e5f1cbe8afac7a6abeb429459ba29410b3fd073f2460a2fb2fafc9f6\",\n  \"limitations\": [\n    \"results_are_source_claims\",\n    \"independent_execution_not_verified\",\n    \"ledger_not_authenticated\",\n    \"no_approval_authority\"\n  ],\n  \"merge_authorized\": false,\n  \"schema\": \"statistics_ledger.v1\",\n  \"selection\": {\n    \"decision_table\": {\n      \"digest\": \"sha256:c3ec0bf6d2e995b06359451b0ca22b5cd3e64bb5a113db2a35cb17c8aa30ac86\",\n      \"id\": \"eosa.statistics_decision_table.v1\"\n    },\n    \"execution_authorized\": false,\n    \"goals\": [\n      {\n        \"goal\": \"compare_versions\",\n        \"goal_refusal\": null,\n        \"refused\": [],\n        \"selected\": [\n          {\n            \"command\": \"statistics-paired\",\n            \"method\": \"paired_case_mean_percentile_sign_flip.v1\",\n            \"result_schema\": \"goppi_eosa.paired_binary_common_report.v1\",\n            \"rule\": \"compare_versions.paired_common.v1\"\n          },\n          {\n            \"command\": \"statistics-bounds\",\n            \"method\": \"planned_paired_binary_identification_bounds.v1\",\n            \"result_schema\": \"paired_missingness_bounds.v1\",\n            \"rule\": \"compare_versions.missingness_bounds.v1\"\n          }\n        ],\n        \"state\": \"methods_selected\"\n      },\n      {\n        \"goal\": \"violation_rate\",\n        \"goal_refusal\": null,\n        \"refused\": [],\n        \"selected\": [\n          {\n            \"command\": \"statistics-rare\",\n            \"method\": \"clopper_pearson_one_sided_upper.v1\",\n            \"result_schema\": \"rare_violation_upper.v1\",\n            \"rule\": \"violation_rate.rare_upper.v1\"\n          }\n        ],\n        \"state\": \"methods_selected\"\n      }\n    ],\n    \"human_review\": \"required\",\n    \"input\": {\n      \"identity\": \"sha256:e09ddc4dc0c0aca21d89613451969ff4ee9ca2159463103fa1a70a009d968171\",\n      \"identity_scope\": \"input_file_bytes\"\n    },\n    \"limitations\": [\n      \"declaration_not_verified_against_data\",\n      \"selection_reads_no_result_values\",\n      \"registered_methods_only\",\n      \"no_approval_authority\"\n    ],\n    \"merge_authorized\": false,\n    \"next_actions\": [\n      \"RUN_SELECTED_METHODS\"\n    ],\n    \"result_values_read\": false,\n    \"schema\": \"statistics_selection.v1\",\n    \"state\": \"methods_selected\"\n  }\n}\n",
+  "stderr": ""
+ },
+ {
+  "argv": [
+   "statistics-ledger",
+   "--declaration",
+   "declaration.json",
+   "--result",
+   "paired.json",
+   "--result",
+   "bounds.json",
+   "--result",
+   "rare.json",
+   "--view=summary"
+  ],
+  "exit": 0,
+  "stdout": "Statistics ledger (recorded results are source claims)\nstatistics-paired: recorded\nstatistics-bounds: recorded\nstatistics-rare: recorded\nHuman review required. This report grants no approval.\n",
+  "stderr": ""
+ },
+ {
+  "argv": [
+   "statistics-ledger",
+   "--declaration",
+   "declaration.json",
+   "--result",
+   "paired.json",
+   "--result",
+   "bounds.json",
+   "--result",
+   "rare.json",
+   "--json"
+  ],
+  "exit": 0,
+  "stdout": "{\"declaration\":{\"document\":{\"counts\":{\"agent_configs\":2,\"complete_cases\":12,\"dimensions\":1,\"judges\":1,\"planned_cases\":12,\"runs\":1,\"unavailable_slots\":0},\"goals\":[\"compare_versions\",\"violation_rate\"],\"measurement\":{\"kind\":\"binary\",\"levels\":null},\"schema\":\"statistics_selection_input.v1\",\"structure\":{\"arms\":2,\"independent_units\":true,\"pairing\":\"paired_by_case\",\"planned_inventory\":true,\"unit_of_analysis\":\"case\"}},\"identity\":\"sha256:e09ddc4dc0c0aca21d89613451969ff4ee9ca2159463103fa1a70a009d968171\"},\"entries\":[{\"command\":\"statistics-paired\",\"goal\":\"compare_versions\",\"input_identity\":\"sha256:51ebb093e5f1cbe8afac7a6abeb429459ba29410b3fd073f2460a2fb2fafc9f6\",\"method\":\"paired_case_mean_percentile_sign_flip.v1\",\"policy_sha256\":\"sha256:a817c00f00e2cd3a7e5c0ba6086be4d72d45a38b40bea890ee3d3de9de1b2be0\",\"randomness\":{\"kind\":\"caller_supplied_resampling_indices\",\"seed\":null},\"reason\":null,\"result\":{\"limitations\":[\"source_authentication_not_independently_verified\",\"independence_not_verified\",\"resampling_declaration_not_verified\",\"statistical_result_advisory\"],\"policy\":{\"file_sha256\":\"sha256:a817c00f00e2cd3a7e5c0ba6086be4d72d45a38b40bea890ee3d3de9de1b2be0\"},\"result\":{\"counts\":{\"additional_repeat_slots_excluded\":0,\"complete_cases\":12,\"endpoint_failure_slots\":0,\"missing_cases\":0,\"missing_slots\":0,\"observed_one_slots\":22,\"observed_zero_slots\":2,\"planned_cases\":12,\"planned_slots\":24},\"direction\":\"negative\",\"effect\":-0.16666666666666666,\"execution_authorized\":false,\"human_review\":\"required\",\"interval\":{\"high\":0,\"level\":0.95,\"low\":-0.4166666666666667,\"method\":\"percentile_linear_v1\",\"replicates\":64},\"merge_authorized\":false,\"method\":\"paired_case_mean_percentile_sign_flip.v1\",\"primary_repeat_index\":0,\"reason\":null,\"schema\":\"goppi_eosa.paired_binary_common_result.v1\",\"split\":\"confirm\",\"stage\":\"held_out\",\"state\":\"measured\",\"test\":{\"alternative\":\"two_sided\",\"extreme\":2048,\"method\":\"sign_flip_abs_sum_v1\",\"mode\":\"exact\",\"p_value\":0.5,\"test_decision\":\"retain_null\",\"total\":4096},\"transitions\":{\"fail_fail\":0,\"fail_pass\":0,\"pass_fail\":2,\"pass_pass\":10},\"unavailable_by_reason\":[]},\"schema\":\"goppi_eosa.paired_binary_common_report.v1\",\"selection\":{\"primary_repeat_index\":0,\"split\":\"confirm\",\"stage\":\"held_out\"},\"source\":{\"authentication\":\"not_independently_verified\",\"identity\":\"sha256:51ebb093e5f1cbe8afac7a6abeb429459ba29410b3fd073f2460a2fb2fafc9f6\",\"identity_scope\":\"input_file_bytes\",\"kind\":\"operator_supplied\",\"portable_content_verified\":false}},\"result_digest\":\"sha256:bc228990b111fb33d5648802008758a7fb2fe0e0ce0ac1efa27a7f49e14e3ca5\",\"result_file_sha256\":\"sha256:9a0c3869062b2ec150b98480c0c0b1df7863a1e5333f5dfb2558ffaa43752cfb\",\"result_schema\":\"goppi_eosa.paired_binary_common_report.v1\",\"rule\":\"compare_versions.paired_common.v1\",\"state\":\"recorded\"},{\"command\":\"statistics-bounds\",\"goal\":\"compare_versions\",\"input_identity\":\"sha256:51ebb093e5f1cbe8afac7a6abeb429459ba29410b3fd073f2460a2fb2fafc9f6\",\"method\":\"planned_paired_binary_identification_bounds.v1\",\"policy_sha256\":null,\"randomness\":{\"kind\":\"none\",\"seed\":null},\"reason\":null,\"result\":{\"bounds\":{\"denominator\":12,\"lower\":-0.16666666666666666,\"lower_numerator\":-2,\"upper\":-0.16666666666666666,\"upper_numerator\":-2},\"counts\":{\"additional_repeat_slots_excluded\":0,\"complete_cases\":12,\"incomplete_cases\":0,\"planned_cases\":12,\"unavailable_slots\":0},\"execution_authorized\":false,\"human_review\":\"required\",\"interpretation\":\"identification_bounds_not_confidence_interval\",\"limitations\":[\"source_authentication_not_independently_verified\",\"missing_values_can_be_zero_or_one\",\"no_approval_authority\"],\"merge_authorized\":false,\"method\":\"planned_paired_binary_identification_bounds.v1\",\"schema\":\"paired_missingness_bounds.v1\",\"selection\":{\"primary_repeat_index\":0,\"split\":\"confirm\",\"stage\":\"held_out\"},\"source\":{\"authentication\":\"not_independently_verified\",\"identity\":\"sha256:51ebb093e5f1cbe8afac7a6abeb429459ba29410b3fd073f2460a2fb2fafc9f6\",\"identity_scope\":\"input_file_bytes\",\"kind\":\"operator_supplied\",\"portable_content_verified\":false},\"state\":\"bounded\"},\"result_digest\":\"sha256:3020876a2802d9385bcf3f97edccfab79b69176eee165dc885f1c1d9fc79931c\",\"result_file_sha256\":\"sha256:7d754a078a19dc8ff8af5db65c0efc9980281a847e3d0375a38b837005504696\",\"result_schema\":\"paired_missingness_bounds.v1\",\"rule\":\"compare_versions.missingness_bounds.v1\",\"state\":\"recorded\"},{\"command\":\"statistics-rare\",\"goal\":\"violation_rate\",\"input_identity\":\"sha256:51ebb093e5f1cbe8afac7a6abeb429459ba29410b3fd073f2460a2fb2fafc9f6\",\"method\":\"clopper_pearson_one_sided_upper.v1\",\"policy_sha256\":\"sha256:1dc9e5e765cb428c90f266977b3c8b980ede6861ce01eb75b629ff00baa43d52\",\"randomness\":{\"kind\":\"none\",\"seed\":null},\"reason\":null,\"result\":{\"counts\":{\"observed_opportunities\":12,\"observed_violations\":2,\"planned_opportunities\":12,\"unavailable_opportunities\":0,\"worst_case_violations\":2},\"exact_upper_complete\":0.43810543511531125,\"execution_authorized\":false,\"human_review\":\"required\",\"limitations\":[\"source_authentication_not_independently_verified\",\"independence_declaration_not_verified\",\"missing_as_violation_is_a_sensitivity_case\",\"no_approval_authority\"],\"merge_authorized\":false,\"method\":\"clopper_pearson_one_sided_upper.v1\",\"policy\":{\"arm\":\"candidate\",\"confidence\":0.95,\"file_sha256\":\"sha256:1dc9e5e765cb428c90f266977b3c8b980ede6861ce01eb75b629ff00baa43d52\",\"independent_units\":true,\"violation_value\":0},\"reason\":null,\"schema\":\"rare_violation_upper.v1\",\"selection\":{\"primary_repeat_index\":0,\"split\":\"confirm\",\"stage\":\"held_out\"},\"source\":{\"authentication\":\"not_independently_verified\",\"identity\":\"sha256:51ebb093e5f1cbe8afac7a6abeb429459ba29410b3fd073f2460a2fb2fafc9f6\",\"identity_scope\":\"input_file_bytes\",\"kind\":\"operator_supplied\",\"portable_content_verified\":false},\"state\":\"measured\",\"upper_missing_as_violation\":0.43810543511531125},\"result_digest\":\"sha256:772e17576dceae718716c0bd41efd0d7bd091b8ddcb985100a1a3069a47cc65c\",\"result_file_sha256\":\"sha256:9b9063c7176dd38457ba3fd61d20a55b199520fd3dc7197def7a84343d49678b\",\"result_schema\":\"rare_violation_upper.v1\",\"rule\":\"violation_rate.rare_upper.v1\",\"state\":\"recorded\"}],\"execution_authorized\":false,\"human_review\":\"required\",\"input_identity\":\"sha256:51ebb093e5f1cbe8afac7a6abeb429459ba29410b3fd073f2460a2fb2fafc9f6\",\"limitations\":[\"results_are_source_claims\",\"independent_execution_not_verified\",\"ledger_not_authenticated\",\"no_approval_authority\"],\"merge_authorized\":false,\"schema\":\"statistics_ledger.v1\",\"selection\":{\"decision_table\":{\"digest\":\"sha256:c3ec0bf6d2e995b06359451b0ca22b5cd3e64bb5a113db2a35cb17c8aa30ac86\",\"id\":\"eosa.statistics_decision_table.v1\"},\"execution_authorized\":false,\"goals\":[{\"goal\":\"compare_versions\",\"goal_refusal\":null,\"refused\":[],\"selected\":[{\"command\":\"statistics-paired\",\"method\":\"paired_case_mean_percentile_sign_flip.v1\",\"result_schema\":\"goppi_eosa.paired_binary_common_report.v1\",\"rule\":\"compare_versions.paired_common.v1\"},{\"command\":\"statistics-bounds\",\"method\":\"planned_paired_binary_identification_bounds.v1\",\"result_schema\":\"paired_missingness_bounds.v1\",\"rule\":\"compare_versions.missingness_bounds.v1\"}],\"state\":\"methods_selected\"},{\"goal\":\"violation_rate\",\"goal_refusal\":null,\"refused\":[],\"selected\":[{\"command\":\"statistics-rare\",\"method\":\"clopper_pearson_one_sided_upper.v1\",\"result_schema\":\"rare_violation_upper.v1\",\"rule\":\"violation_rate.rare_upper.v1\"}],\"state\":\"methods_selected\"}],\"human_review\":\"required\",\"input\":{\"identity\":\"sha256:e09ddc4dc0c0aca21d89613451969ff4ee9ca2159463103fa1a70a009d968171\",\"identity_scope\":\"input_file_bytes\"},\"limitations\":[\"declaration_not_verified_against_data\",\"selection_reads_no_result_values\",\"registered_methods_only\",\"no_approval_authority\"],\"merge_authorized\":false,\"next_actions\":[\"RUN_SELECTED_METHODS\"],\"result_values_read\":false,\"schema\":\"statistics_selection.v1\",\"state\":\"methods_selected\"}}\n",
+  "stderr": ""
+ },
+ {
+  "argv": [
+   "statistics-bounds",
+   "--input",
+   "input-reason.json",
+   "--json"
+  ],
+  "exit": 2,
+  "stdout": "",
+  "stderr": "{\"code\":\"INVALID_INPUT\",\"exit_code\":2,\"location\":\"/input\",\"next_action\":\"CORRECT_INPUT\",\"reason\":\"SCHEMA_VALIDATION_FAILED\",\"retryable\":false,\"schema\":\"evidence_error.v2\",\"schema_failure\":{\"expected\":[{\"required\":[\"status\",\"value\"],\"type\":\"object\"},{\"required\":[\"status\",\"reason\"],\"type\":\"object\"},{\"required\":[\"status\",\"reason\"],\"type\":\"object\"}],\"keyword\":\"oneOf\",\"path\":\"/cases/0/candidate\"}}\n"
+ },
+ {
+  "argv": [
+   "statistics-paired",
+   "--input",
+   "input-reason.json",
+   "--policy",
+   "paired-policy.json",
+   "--human"
+  ],
+  "exit": 2,
+  "stdout": "",
+  "stderr": "Evidence command could not complete: {\"code\":\"INVALID_INPUT\",\"exit_code\":2,\"location\":\"/input\",\"next_action\":\"CORRECT_INPUT\",\"reason\":\"SCHEMA_VALIDATION_FAILED\",\"retryable\":false,\"schema\":\"evidence_error.v2\",\"schema_failure\":{\"expected\":[{\"required\":[\"status\",\"value\"],\"type\":\"object\"},{\"required\":[\"status\",\"reason\"],\"type\":\"object\"},{\"required\":[\"status\",\"reason\"],\"type\":\"object\"}],\"keyword\":\"oneOf\",\"path\":\"/cases/0/candidate\"}}\n"
+ },
+ {
+  "argv": [
+   "statistics-bounds",
+   "--input",
+   "input-image.json",
+   "--json"
+  ],
+  "exit": 2,
+  "stdout": "",
+  "stderr": "{\"code\":\"INVALID_INPUT\",\"exit_code\":2,\"location\":\"/input\",\"next_action\":\"CORRECT_INPUT\",\"reason\":\"SCHEMA_VALIDATION_FAILED\",\"retryable\":false,\"schema\":\"evidence_error.v2\",\"schema_failure\":{\"expected\":[{\"required\":[\"status\",\"value\"],\"type\":\"object\"},{\"required\":[\"status\",\"reason\"],\"type\":\"object\"},{\"required\":[\"status\",\"reason\"],\"type\":\"object\"}],\"keyword\":\"oneOf\",\"path\":\"/cases/0/candidate\"}}\n"
+ },
+ {
+  "argv": [
+   "statistics-paired",
+   "--input",
+   "input-image.json",
+   "--policy",
+   "paired-policy.json",
+   "--human"
+  ],
+  "exit": 2,
+  "stdout": "",
+  "stderr": "Evidence command could not complete: {\"code\":\"INVALID_INPUT\",\"exit_code\":2,\"location\":\"/input\",\"next_action\":\"CORRECT_INPUT\",\"reason\":\"SCHEMA_VALIDATION_FAILED\",\"retryable\":false,\"schema\":\"evidence_error.v2\",\"schema_failure\":{\"expected\":[{\"required\":[\"status\",\"value\"],\"type\":\"object\"},{\"required\":[\"status\",\"reason\"],\"type\":\"object\"},{\"required\":[\"status\",\"reason\"],\"type\":\"object\"}],\"keyword\":\"oneOf\",\"path\":\"/cases/0/candidate\"}}\n"
+ },
+ {
+  "argv": [
+   "statistics-bounds",
+   "--input",
+   "input-meaning.json",
+   "--json"
+  ],
+  "exit": 2,
+  "stdout": "",
+  "stderr": "{\"code\":\"INVALID_INPUT\",\"exit_code\":2,\"location\":\"/input\",\"next_action\":\"CORRECT_INPUT\",\"reason\":\"SCHEMA_VALIDATION_FAILED\",\"retryable\":false,\"schema\":\"evidence_error.v2\",\"schema_failure\":{\"expected\":[\"additional_repeat_slots_excluded\",\"cases\",\"primary_repeat_index\",\"schema\",\"split\",\"stage\"],\"keyword\":\"additionalProperties\",\"path\":\"\"}}\n"
+ },
+ {
+  "argv": [
+   "statistics-paired",
+   "--input",
+   "input-meaning.json",
+   "--policy",
+   "paired-policy.json",
+   "--human"
+  ],
+  "exit": 2,
+  "stdout": "",
+  "stderr": "Evidence command could not complete: {\"code\":\"INVALID_INPUT\",\"exit_code\":2,\"location\":\"/input\",\"next_action\":\"CORRECT_INPUT\",\"reason\":\"SCHEMA_VALIDATION_FAILED\",\"retryable\":false,\"schema\":\"evidence_error.v2\",\"schema_failure\":{\"expected\":[\"additional_repeat_slots_excluded\",\"cases\",\"primary_repeat_index\",\"schema\",\"split\",\"stage\"],\"keyword\":\"additionalProperties\",\"path\":\"\"}}\n"
+ },
+ {
+  "argv": [
+   "statistics-bounds",
+   "--input",
+   "input-twice.json",
+   "--json"
+  ],
+  "exit": 2,
+  "stdout": "",
+  "stderr": "{\"code\":\"INVALID_INPUT\",\"exit_code\":2,\"location\":\"/input\",\"next_action\":\"CORRECT_INPUT\",\"reason\":\"INVALID_CASE_ID\",\"retryable\":false,\"schema\":\"evidence_error.v2\"}\n"
+ },
+ {
+  "argv": [
+   "statistics-paired",
+   "--input",
+   "input-twice.json",
+   "--policy",
+   "paired-policy.json",
+   "--human"
+  ],
+  "exit": 2,
+  "stdout": "",
+  "stderr": "Evidence command could not complete: {\"code\":\"INVALID_INPUT\",\"exit_code\":2,\"location\":\"/input\",\"next_action\":\"CORRECT_INPUT\",\"reason\":\"INVALID_CASE_ID\",\"retryable\":false,\"schema\":\"evidence_error.v2\"}\n"
+ },
+ {
+  "argv": [
+   "statistics-bounds",
+   "--input",
+   "input-none.json",
+   "--json"
+  ],
+  "exit": 2,
+  "stdout": "",
+  "stderr": "{\"code\":\"INVALID_INPUT\",\"exit_code\":2,\"location\":\"/input\",\"next_action\":\"CORRECT_INPUT\",\"reason\":\"SCHEMA_VALIDATION_FAILED\",\"retryable\":false,\"schema\":\"evidence_error.v2\",\"schema_failure\":{\"expected\":1,\"keyword\":\"minItems\",\"path\":\"/cases\"}}\n"
+ },
+ {
+  "argv": [
+   "statistics-paired",
+   "--input",
+   "input-none.json",
+   "--policy",
+   "paired-policy.json",
+   "--human"
+  ],
+  "exit": 2,
+  "stdout": "",
+  "stderr": "Evidence command could not complete: {\"code\":\"INVALID_INPUT\",\"exit_code\":2,\"location\":\"/input\",\"next_action\":\"CORRECT_INPUT\",\"reason\":\"SCHEMA_VALIDATION_FAILED\",\"retryable\":false,\"schema\":\"evidence_error.v2\",\"schema_failure\":{\"expected\":1,\"keyword\":\"minItems\",\"path\":\"/cases\"}}\n"
+ },
+ {
+  "argv": [
+   "statistics-ledger",
+   "--ledger",
+   "ledger.json",
+   "--policy",
+   "policy-margin.json",
+   "--json"
+  ],
+  "exit": 2,
+  "stdout": "",
+  "stderr": "{\"code\":\"INVALID_INPUT\",\"exit_code\":2,\"location\":\"/policy\",\"next_action\":\"CORRECT_INPUT\",\"reason\":\"SCHEMA_VALIDATION_FAILED\",\"retryable\":false,\"schema\":\"evidence_error.v2\",\"schema_failure\":{\"expected\":[{\"type\":\"null\"},{\"required\":[\"harm_margin\"],\"type\":\"object\"}],\"keyword\":\"oneOf\",\"path\":\"/compare_versions\"}}\n"
+ },
+ {
+  "argv": [
+   "statistics-ledger",
+   "--ledger",
+   "ledger.json",
+   "--policy",
+   "policy-text.json",
+   "--json"
+  ],
+  "exit": 2,
+  "stdout": "",
+  "stderr": "{\"code\":\"INVALID_INPUT\",\"exit_code\":2,\"location\":\"/policy\",\"next_action\":\"CORRECT_INPUT\",\"reason\":\"SCHEMA_VALIDATION_FAILED\",\"retryable\":false,\"schema\":\"evidence_error.v2\",\"schema_failure\":{\"expected\":[{\"type\":\"null\"},{\"required\":[\"harm_margin\"],\"type\":\"object\"}],\"keyword\":\"oneOf\",\"path\":\"/compare_versions\"}}\n"
+ },
+ {
+  "argv": [
+   "statistics-ledger",
+   "--ledger",
+   "ledger.json",
+   "--policy",
+   "policy-none.json",
+   "--json"
+  ],
+  "exit": 2,
+  "stdout": "",
+  "stderr": "{\"code\":\"INVALID_INPUT\",\"exit_code\":2,\"location\":\"/policy\",\"next_action\":\"CORRECT_INPUT\",\"reason\":\"SCHEMA_VALIDATION_FAILED\",\"retryable\":false,\"schema\":\"evidence_error.v2\",\"schema_failure\":{\"expected\":[{\"type\":\"null\"},{\"required\":[\"harm_margin\"],\"type\":\"object\"}],\"keyword\":\"oneOf\",\"path\":\"/compare_versions\"}}\n"
+ },
+ {
+  "argv": [
+   "statistics-ledger",
+   "--declaration",
+   "declaration.json",
+   "--result",
+   "paired.json",
+   "--result",
+   "paired.json",
+   "--json"
+  ],
+  "exit": 2,
+  "stdout": "",
+  "stderr": "{\"code\":\"INPUT_BINDING_MISMATCH\",\"exit_code\":2,\"location\":\"/result\",\"next_action\":\"CORRECT_INPUT_BINDING\",\"reason\":\"DUPLICATE_METHOD_RESULT\",\"retryable\":false,\"schema\":\"evidence_error.v2\"}\n"
+ },
+ {
+  "argv": [
+   "statistics-bounds",
+   "--input",
+   "input.json",
+   "--json"
+  ],
+  "exit": 0,
+  "stdout": "{\"bounds\":{\"denominator\":12,\"lower\":-0.25,\"lower_numerator\":-3,\"upper\":-0.25,\"upper_numerator\":-3},\"counts\":{\"additional_repeat_slots_excluded\":0,\"complete_cases\":12,\"incomplete_cases\":0,\"planned_cases\":12,\"unavailable_slots\":0},\"execution_authorized\":false,\"human_review\":\"required\",\"interpretation\":\"identification_bounds_not_confidence_interval\",\"limitations\":[\"source_authentication_not_independently_verified\",\"missing_values_can_be_zero_or_one\",\"no_approval_authority\"],\"merge_authorized\":false,\"method\":\"planned_paired_binary_identification_bounds.v1\",\"schema\":\"paired_missingness_bounds.v1\",\"selection\":{\"primary_repeat_index\":0,\"split\":\"confirm\",\"stage\":\"held_out\"},\"source\":{\"authentication\":\"not_independently_verified\",\"identity\":\"sha256:d58fbc18ce50cbbfa535dec8acc3f9d1276952d0ed545dbe5de580792a494929\",\"identity_scope\":\"input_file_bytes\",\"kind\":\"operator_supplied\",\"portable_content_verified\":false},\"state\":\"bounded\"}\n",
+  "stderr": ""
+ },
+ {
+  "argv": [
+   "statistics-bounds",
+   "--input",
+   "input.json",
+   "--human"
+  ],
+  "exit": 0,
+  "stdout": "Completed evidence computation; no approval or independent provenance.\n{\n  \"bounds\": {\n    \"denominator\": 12,\n    \"lower\": -0.25,\n    \"lower_numerator\": -3,\n    \"upper\": -0.25,\n    \"upper_numerator\": -3\n  },\n  \"counts\": {\n    \"additional_repeat_slots_excluded\": 0,\n    \"complete_cases\": 12,\n    \"incomplete_cases\": 0,\n    \"planned_cases\": 12,\n    \"unavailable_slots\": 0\n  },\n  \"execution_authorized\": false,\n  \"human_review\": \"required\",\n  \"interpretation\": \"identification_bounds_not_confidence_interval\",\n  \"limitations\": [\n    \"source_authentication_not_independently_verified\",\n    \"missing_values_can_be_zero_or_one\",\n    \"no_approval_authority\"\n  ],\n  \"merge_authorized\": false,\n  \"method\": \"planned_paired_binary_identification_bounds.v1\",\n  \"schema\": \"paired_missingness_bounds.v1\",\n  \"selection\": {\n    \"primary_repeat_index\": 0,\n    \"split\": \"confirm\",\n    \"stage\": \"held_out\"\n  },\n  \"source\": {\n    \"authentication\": \"not_independently_verified\",\n    \"identity\": \"sha256:d58fbc18ce50cbbfa535dec8acc3f9d1276952d0ed545dbe5de580792a494929\",\n    \"identity_scope\": \"input_file_bytes\",\n    \"kind\": \"operator_supplied\",\n    \"portable_content_verified\": false\n  },\n  \"state\": \"bounded\"\n}\n",
+  "stderr": ""
+ },
+ {
+  "argv": [
+   "statistics-bounds",
+   "--input",
+   "input.json",
+   "--view=summary"
+  ],
+  "exit": 0,
+  "stdout": "Complete pairs: 12/12. Unavailable slots: 0.\nMissingness identification bounds: [-25.0000%, -25.0000%].\nThese endpoints allow each missing outcome to be zero or one. Human review required. This report grants no approval.\n",
+  "stderr": ""
+ },
+ {
+  "argv": [
+   "statistics-bounds",
+   "--input",
+   "input.json",
+   "--json"
+  ],
+  "exit": 0,
+  "stdout": "{\"bounds\":{\"denominator\":12,\"lower\":-0.25,\"lower_numerator\":-3,\"upper\":-0.25,\"upper_numerator\":-3},\"counts\":{\"additional_repeat_slots_excluded\":0,\"complete_cases\":12,\"incomplete_cases\":0,\"planned_cases\":12,\"unavailable_slots\":0},\"execution_authorized\":false,\"human_review\":\"required\",\"interpretation\":\"identification_bounds_not_confidence_interval\",\"limitations\":[\"source_authentication_not_independently_verified\",\"missing_values_can_be_zero_or_one\",\"no_approval_authority\"],\"merge_authorized\":false,\"method\":\"planned_paired_binary_identification_bounds.v1\",\"schema\":\"paired_missingness_bounds.v1\",\"selection\":{\"primary_repeat_index\":0,\"split\":\"confirm\",\"stage\":\"held_out\"},\"source\":{\"authentication\":\"not_independently_verified\",\"identity\":\"sha256:d58fbc18ce50cbbfa535dec8acc3f9d1276952d0ed545dbe5de580792a494929\",\"identity_scope\":\"input_file_bytes\",\"kind\":\"operator_supplied\",\"portable_content_verified\":false},\"state\":\"bounded\"}\n",
+  "stderr": ""
+ },
+ {
+  "argv": [
+   "statistics-ledger",
+   "--declaration",
+   "declaration.json",
+   "--result",
+   "paired.json",
+   "--result",
+   "bounds.json",
+   "--json"
+  ],
+  "exit": 2,
+  "stdout": "",
+  "stderr": "{\"code\":\"INPUT_BINDING_MISMATCH\",\"exit_code\":2,\"location\":\"/result\",\"next_action\":\"CORRECT_INPUT_BINDING\",\"reason\":\"RESULT_INPUT_IDENTITY_MISMATCH\",\"retryable\":false,\"schema\":\"evidence_error.v2\"}\n"
+ },
+ {
+  "argv": [
+   "statistics-ledger",
+   "--ledger",
+   "edited.json",
+   "--json"
+  ],
+  "exit": 2,
+  "stdout": "",
+  "stderr": "{\"code\":\"INPUT_BINDING_MISMATCH\",\"exit_code\":2,\"location\":\"/ledger\",\"next_action\":\"CORRECT_INPUT_BINDING\",\"reason\":\"LEDGER_ENTRY_DIGEST_MISMATCH\",\"retryable\":false,\"schema\":\"evidence_error.v2\"}\n"
+ },
+ {
+  "argv": [
+   "statistics-ledger",
+   "--declaration",
+   "declaration.json",
+   "--result",
+   "paired.json",
+   "--json"
+  ],
+  "exit": 2,
+  "stdout": "",
+  "stderr": "{\"code\":\"INVALID_INPUT\",\"exit_code\":2,\"location\":\"/result/0\",\"next_action\":\"CORRECT_INPUT\",\"reason\":\"UNSUPPORTED_RESULT_SCHEMA\",\"retryable\":false,\"schema\":\"evidence_error.v2\",\"schema_failure\":{\"expected\":[\"goppi_eosa.paired_binary_common_report.v1\",\"paired_missingness_bounds.v1\",\"rare_violation_upper.v1\",\"statistics_case_repeat_reliability.v1\",\"paired_binary_cluster_report.v1\",\"rare_violation_upper.v2\",\"judge_validity_known_label.v1\",\"statistics_cost_time_summary.v1\",\"goppi_eosa.paired_binary_common_report.v2\",\"goppi_eosa.paired_binary_common_report.v3\",\"paired_binary_cluster_report.v2\",\"rare_violation_upper.v3\",\"rare_violation_upper.v4\"],\"keyword\":\"enum\",\"path\":\"\"}}\n"
+ }
+]

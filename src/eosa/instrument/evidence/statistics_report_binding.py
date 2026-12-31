@@ -9,16 +9,18 @@ from typing import cast
 from eosa_core.canonical import content_digest
 
 from eosa.instrument.evidence.paired_decision import ExactUpper
+from eosa.instrument.evidence.paired_outcomes import PAIRED_INPUT
+from eosa.instrument.evidence.statistics_ledger_values import StatisticsLedgerError, ledger_integer
+from eosa.instrument.evidence.statistics_numbers import checked_integer
 from eosa.instrument.evidence.statistics_preview import with_previews
 from eosa.instrument.evidence.statistics_refusals import refusal_details
 from eosa.instrument.evidence.statistics_run_statement import ROWS, statement_rows
 from eosa.instrument.evidence.statistics_selection import parse_declaration, select_methods
 from eosa.instrument.evidence.statistics_synthesis import (
-    BLANKS_LEDGER_SCHEMA,
     OUTCOME_COUNTS,
     OUTCOME_LEDGER_SCHEMAS,
     PAIRED_RULE,
-    StatisticsLedgerError,
+    STATED_LEDGER_SCHEMA,
     ledger_profile,
     outcomes_possible,
     synthesis_schema,
@@ -102,11 +104,9 @@ def primary_index(synthesis: Document, ledgers: Sequence[Artifact]) -> int:
     extended = any(item.document["schema"] in OUTCOME_LEDGER_SCHEMAS for item in ledgers) or any(
         "result_reasons" in method for view in views for method in rows_at(view["methods"])
     )
-    blanks = "blanks" in object_at(synthesis["policy"] or {}) or any(
-        item.document["schema"] == BLANKS_LEDGER_SCHEMA for item in ledgers
-    )
     expected_schema = synthesis_schema(
-        ledger_profile(selected.document), extended=extended, blanks=blanks
+        ledger_profile(selected.document), extended=extended,
+        stated=selected.document["schema"] == STATED_LEDGER_SCHEMA,
     )
     require(
         primary["identity"] == selected.identity
@@ -121,6 +121,10 @@ def primary_index(synthesis: Document, ledgers: Sequence[Artifact]) -> int:
             for view, item in zip(views, ledgers, strict=True)
         ),
         "REPORT_OUTCOME_COUNTS_MISMATCH",
+    )
+    require(
+        synthesis.get(PAIRED_INPUT) == selected.document.get(PAIRED_INPUT),
+        "REPORT_PRIMARY_LEDGER_MISMATCH",
     )
     require(
         all(
@@ -140,6 +144,7 @@ def _pair_reference(pair: Artifact | None, ledger: Artifact) -> dict[str, object
     structure = object_at(declared["structure"])
     accounting = object_at(pair.document["accounting"])
     transitions = accounting.get("primary_transitions")
+    mismatch = "REPORT_PAIR_POPULATION_MISMATCH"
     require(
         pair.document["schema"] == "paired_binary_evidence.v1"
         and object_at(declared["measurement"])["kind"] == "binary"
@@ -150,19 +155,24 @@ def _pair_reference(pair: Artifact | None, ledger: Artifact) -> dict[str, object
         and accounting["primary_case_count"] == counts.get("planned_cases")
         and object_at(accounting["primary_repeat_zero"])["planned"] is not None
         and transitions is not None,
-        "REPORT_PAIR_POPULATION_MISMATCH",
+        mismatch,
     )
     primary_slots = object_at(accounting["primary_repeat_zero"])
-    planned, observed_one, observed_zero = (
-        cast(int, primary_slots[key]) for key in ("planned", "observed_one", "observed_zero")
-    )
+    try:
+        planned, observed_one, observed_zero = (
+            checked_integer(primary_slots[key], 0)
+            for key in ("planned", "observed_one", "observed_zero")
+        )
+    except ValueError as exc:
+        raise StatisticsLedgerError(mismatch, binding=True) from exc
+    declaration = parse_declaration(declared)
     require(
-        planned == PAIR_ARM_COUNT * cast(int, counts["planned_cases"])
+        planned == PAIR_ARM_COUNT * declaration.planned_cases
         and outcomes_possible(
-            ledger.document, parse_declaration(declared),
+            ledger.document, declaration,
             object_at(transitions)["complete_pair_count"], planned - observed_one - observed_zero,
         ),
-        "REPORT_PAIR_POPULATION_MISMATCH",
+        mismatch,
     )
     _check_primary_transitions(ledger.document, object_at(transitions))
     return {
@@ -199,8 +209,8 @@ def explain_primary_refusals(ledger: Document) -> list[dict[str, object]]:
         "complete_cases": 0, "unavailable_slots": declaration.arms * declaration.planned_cases,
     })
     declaration = replace(
-        declaration, complete_cases=cast(int, counted["complete_cases"]),
-        unavailable_slots=cast(int, counted["unavailable_slots"]),
+        declaration, complete_cases=ledger_integer(counted["complete_cases"], 0),
+        unavailable_slots=ledger_integer(counted["unavailable_slots"], 0),
     )
     identity = cast(str, object_at(selection["input"])["identity"])
     details = refusal_details(declaration, select_methods(declaration, identity))

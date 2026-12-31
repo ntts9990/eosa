@@ -40,6 +40,11 @@ _NOT_RUN_REASONS = {
     "rejected": "earlier_stage_rejected",
     "indeterminate": "earlier_stage_indeterminate",
 }
+_CLOSED_REASON_CODES = {
+    "partial": "partial_stage",
+    "budget": "budget_stop",
+    "hard_failure": "hard_failure",
+}
 _SALT_LIMITATIONS = {
     "csprng_generated": [],
     "synthetic_fixture_fixed": ["split_salt_guessable"],
@@ -75,10 +80,13 @@ _HARNESS_BINDINGS = {
 
 
 class ExchangeInconsistency(ValueError):
-    """One finite reason and a location; no text from the exchange is repeated."""
+    """One reason and location. Only closed enums and flags may expose differing values."""
 
-    def __init__(self, reason: str, location: str) -> None:
+    def __init__(
+        self, reason: str, location: str, *, values: tuple[str | bool, str | None] | None = None
+    ) -> None:
         self.reason, self.location = reason, location
+        self.values = values
         super().__init__(reason)
 
 
@@ -124,7 +132,84 @@ def check_v2(documents: ExchangeDocuments) -> None:
     _check_verdicts(execution)
     _check_builds(execution)
     _check_source_declarations(execution["source"])
-    declared = execution["source"]["runner_declaration"]["model"]
+    _check_runner_model(documents)
+
+
+def check_v4(documents: ExchangeDocuments) -> None:
+    """Raise ExchangeInconsistency at the first rule that a v4 execution breaks.
+
+    Version 4 states no verdict. The marks of its block `comparison` say how each stage ended.
+    """
+    execution = documents.execution
+    _check_stages_v4(execution)
+    _check_counts(documents)
+    _check_paired_links(documents)
+    _check_rows(execution, documents.rows)
+    _check_trajectory(documents)
+    _check_builds(execution)
+    _check_source_declarations(execution["source"])
+    _check_runner_model(documents)
+
+
+def _check_stages_v4(execution: Json) -> None:
+    """Bind stop codes, later stages and the mixed order to the recorded stage states."""
+    stages: list[Json] = execution["stages"]
+    _require(
+        tuple(stage["stage"] for stage in stages) == STAGES,
+        "EXCHANGE_STAGE_ORDER_INVALID",
+        "/execution/stages",
+    )
+    reason: str | None = None
+    ended = False
+    for index, stage in enumerate(stages):
+        where = f"/execution/stages/{index}"
+        status = stage["execution_status"]
+        _require(stage["split"] == SPLITS[stage["stage"]], "EXCHANGE_STAGE_INVALID", where)
+        if status == "not_run":
+            _require(
+                stage["not_run_reason"] == reason,
+                "EXCHANGE_STAGE_INVALID",
+                f"{where}/not_run_reason",
+            )
+            ended = True
+            continue
+        _require(not ended, "EXCHANGE_STAGE_ORDER_INVALID", where)
+        _require(
+            stage["stage_run_id"] == execution["source"]["cycle_run_id"],
+            "EXCHANGE_STAGE_INVALID",
+            f"{where}/stage_run_id",
+        )
+        if status == "evaluated":
+            _require(
+                stage["primary_inference_repeat_index"] == 0,
+                "EXCHANGE_REPEAT_POLICY_INVALID",
+                f"{where}/primary_inference_repeat_index",
+            )
+        ended = status == "closed"
+        marks = execution["comparison"]["stages"].get(stage["stage"], {})
+        reason = "earlier_stage_not_passed"
+        if ended:
+            expected = _CLOSED_REASON_CODES[stage["stop_reason"]]
+            if stage["reason_code"] != expected:
+                raise ExchangeInconsistency(
+                    "EXCHANGE_STAGE_INVALID",
+                    f"{where}/reason_code",
+                    values=(stage["reason_code"], expected),
+                )
+            reason = _NOT_RUN_REASONS[stage["stop_reason"]]
+        elif marks.get("screen_passed") is True:
+            reason = None
+
+    # Only held_in and held_out contribute sessions. The record has no start times.
+    order = execution["comparison"]["mixed_order_kept"]
+    if order is not None and not any(s["execution_status"] == "evaluated" for s in stages[1:]):
+        raise ExchangeInconsistency(
+            "EXCHANGE_STAGE_INVALID", "/execution/comparison/mixed_order_kept", values=(order, None)
+        )
+
+
+def _check_runner_model(documents: ExchangeDocuments) -> None:
+    declared = documents.execution["source"]["runner_declaration"]["model"]
     for index, unit in enumerate(documents.trajectory["units"]):
         _require(
             unit["context"] is None or unit["context"]["runner_model"] == declared,

@@ -10,6 +10,8 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from _comparison_inputs import make_ledger, paired_input
+from _gate_option import GATE
 from _repo_paths import repo_root
 from eosa_core.canonical import content_digest
 from test_cli_statistics_cost import cost_declaration, cost_inventory
@@ -151,7 +153,7 @@ def _synth(run: Runner, tmp: Path, ledger: Path, *extra: str | Path, ready: bool
 
 def test_report_determinism_privacy_and_authority(run: Runner, tmp_path: Path) -> None:
     selection, ledger, _ = _ledger(run, tmp_path / "private-path")
-    synthesis = _synth(run, tmp_path, ledger, "--policy", _policy(tmp_path))
+    synthesis = _synth(run, tmp_path, ledger, *GATE, _policy(tmp_path))
     prefix = (
         "render-report",
         "--selection",
@@ -197,7 +199,7 @@ def test_report_detects_edited_synthesis_ledger_and_choice_order(
     selection, primary, _ = _ledger(run, tmp_path / "original")
     alternate_selection, alternate, _ = _ledger(run, tmp_path / "alt", runs=1, missing=True)
     synthesis = _synth(
-        run, tmp_path, primary, "--ledger", alternate, "--policy", _policy(tmp_path, multi=True)
+        run, tmp_path, primary, "--ledger", alternate, *GATE, _policy(tmp_path, multi=True)
     )
     base = ("render-report", "--synthesis", synthesis, "--format", "md")
     args = (*base, "--selection", selection, "--ledger", primary, "--ledger", alternate)
@@ -498,7 +500,7 @@ def _stratum_rate(
     bench = Bench(tmp, capsys)
     first_pair: Pair = (1, None) if missing else (1, 1)
     pairs = [first_pair, *[(1, 1)] * 19, *[(1, 0)] * 10, *[(1, 1)] * 10]
-    source = bench.pairs(pairs)
+    source = bench.pairs_v2(pairs)
     clusters = [range(start, start + size) for start in range(0, 40, size)]
     first = "known_good" if stratum in (None, "known_bad") else stratum
     strata = {first: range(20), "known_bad": range(20, 40)}
@@ -524,16 +526,16 @@ def test_a_rate_for_one_stratum_does_not_look_like_the_rate_of_all_cases(
 ) -> None:
     summary = _stratum_rate(tmp_path, capsys, "known_good")
     result = _section(_reports(run, tmp_path), 4)
-    assert "Observed violations: 0/20 observed opportunities." in result
+    assert "Candidate: observed failures 0" in result
     for shown, upper in ((summary, "25.8866%"), (result, "25.886555%")):
         assert f"Counted stratum: known_good. {PARTIAL}" in shown
         assert (
             f"Upper limit of the any-violation cluster prevalence: {upper} "
-            f"(needs independent clusters). With missing as violations: {upper}."
+            f"(needs independent clusters and no blank). With blanks as violations: {upper}."
         ) in shown
     summary = _stratum_rate(tmp_path, capsys, None)
     result = _section(_reports(run, tmp_path), 4)
-    assert "Observed violations: 10/40 observed opportunities." in result
+    assert "Candidate: observed failures 10" in result
     for shown in (summary, result):
         assert "needs independent clusters" in shown
         assert "Counted stratum" not in shown and PARTIAL not in shown
@@ -549,8 +551,8 @@ def test_an_upper_limit_that_a_grouped_rate_cannot_give_is_not_hidden(
         (summary, "unavailable", "39.4163%"), (result, "not measured", "39.416330%")
     ):
         assert (
-            f"cluster prevalence: {absent} (needs independent clusters). "
-            f"With missing as violations: {upper if asserted else absent}."
+            f"cluster prevalence: {absent} (needs independent clusters and no blank). "
+            f"With blanks as violations: {upper if asserted else absent}."
         ) in shown
 
 
@@ -561,8 +563,9 @@ def test_a_rate_of_independent_cases_names_that_independence(
     result = _section(_reports(run, tmp_path), 4)
     for shown, upper in ((summary, "13.9108%"), (result, "13.910834%")):
         assert (
-            f"Upper limit of the case violation rate: {upper} (needs independent cases). "
-            f"With missing as violations: {upper}."
+            f"Upper limit of the case violation rate: {upper} "
+            f"(needs independent cases and no blank). "
+            f"With blanks as violations: {upper}."
         ) in shown
         assert "independent clusters" not in shown
 
@@ -670,7 +673,7 @@ def test_each_analysis_choice_keeps_its_number(
     })
     _command_file(
         run, tmp_path / "report-synthesis.json", "statistics-ledger",
-        "--ledger", ledgers[0], "--ledger", ledgers[1], "--policy", policy, "--report-ready",
+        "--ledger", ledgers[0], "--ledger", ledgers[1], *GATE, policy, "--report-ready",
     )
     _save(tmp_path / "report-selection.json", _load(ledgers[primary - 1])["selection"])
     report = _reports(run, tmp_path, *ledgers)
@@ -721,3 +724,44 @@ def test_a_pair_file_must_have_the_counts_of_the_results(run: Runner, tmp_path: 
         "statistics-ledger", "--ledger", ledger, "--report-ready", "--pair-binary", pair, "--json"
     )
     assert code == ERROR_EXIT and "REPORT_PAIR_POPULATION_MISMATCH" in err
+
+
+@pytest.mark.parametrize("sizes", [None, [2, 2]], ids=["cases", "groups"])
+def test_pair_population_integer_bounds(
+    run: Runner, tmp_path: Path, sizes: list[int] | None
+) -> None:
+    cases = [("pass", "pass")] * 4
+    if sizes is None:
+        cases[0] = ("pass", "fail")
+    ledger = make_ledger(tmp_path, paired_input(cases), sizes)
+    document = _load(ledger)
+    assert document["schema"] == "statistics_ledger.v9"
+    selection = _save(tmp_path / "selection.json", document["selection"])
+    pair = _standalone_pair(run, tmp_path, tmp_path / "input.json")
+    evidence = _load(pair)
+    slots = evidence["accounting"]["primary_repeat_zero"]
+    fields = ("planned", "observed_one", "observed_zero")
+    for field in fields:
+        slots[field] = float(slots[field])
+    _save(pair, evidence)
+    synthesis = _synth(run, tmp_path, ledger, "--pair-binary", pair)
+    render = (
+        "render-report", "--ledger", ledger, "--selection", selection,
+        "--synthesis", synthesis, "--format", "md", "--pair-binary", pair,
+    )
+    assert run(*render)[0] == 0
+    bind = (
+        "statistics-ledger", "--ledger", ledger, "--report-ready", "--pair-binary", pair, "--json",
+    )
+    for field in fields:
+        for value in (2**53, float(2**53), 1e16):
+            evidence["accounting"]["primary_repeat_zero"] = slots | {field: value}
+            _save(pair, evidence)
+            for command in (bind, render):
+                code, out, err = run(*command)
+                assert (code, out) == (ERROR_EXIT, "")
+                error = json.loads(err.removeprefix("Evidence command could not complete: "))
+                assert (error["code"], error["reason"], error["next_action"]) == (
+                    "INPUT_BINDING_MISMATCH", "REPORT_PAIR_POPULATION_MISMATCH",
+                    "CORRECT_INPUT_BINDING",
+                ), (command[0], field, value)

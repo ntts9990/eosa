@@ -33,6 +33,7 @@ from _goppi_exchanges import (
 
 from eosa.instrument.evidence.goppi_identity import goppi_canonical_bytes
 from eosa.instrument.ingest import goppi_exchange_integrity as app
+from eosa.instrument.ingest import goppi_result_exchange as result_reader
 from eosa.instrument.ingest import local_capture
 from eosa.instrument.ingest.goppi_trajectory import MAX_FAMILY_BYTES, trajectory_member_limits
 
@@ -145,13 +146,26 @@ def test_an_exchange_rewritten_as_a_whole_is_consistent() -> None:
 def test_every_paired_schema_of_the_contract_is_accepted() -> None:
     """The next schema that Goppi adds to the contract fails here until eosa reads it."""
     read_versions: set[str] = set()
+    result_schemas = {
+        "goppi.paired_run_exchange.v4.schema.json": f"sha256:{result_reader.PAIRED_SCHEMA_SHA256}",
+        "goppi.paired_run_exchange.manifest.v2.schema.json": sha256(
+            (CONTRACT.parents[1] / "goppi-paired-result-exchange-v1/manifest.schema.json")
+            .read_bytes()
+        ),
+    }
+    seen_result_schemas: set[str] = set()
     for family, field in (("run", "paired_schemas"), ("trajectory", "trajectory_schemas")):
         for path in (CONTRACT / "schemas").glob(f"goppi.paired_{family}_exchange.*.schema.json"):
+            if path.name in result_schemas:
+                assert sha256(path.read_bytes()) == result_schemas[path.name], path.name
+                seen_result_schemas.add(path.name)
+                continue
             version = path.name.split(".")[2]
             contract = app.FORMATS[f"goppi.paired_run_exchange.execution.{version}"]
             assert sha256(path.read_bytes()) in getattr(contract, field), path.name
             read_versions.add(version)
     assert read_versions == {contract.name for contract in app.FORMATS.values()}
+    assert seen_result_schemas == set(result_schemas)
 
 
 def test_retired_schemas_are_the_published_ones() -> None:

@@ -1,0 +1,646 @@
+{
+  "$defs": {
+    "arm_counts": {
+      "additionalProperties": false,
+      "properties": {
+        "blanks": {
+          "description": "Planned outcomes that are not available and are not in observed_failures.",
+          "maximum": 10000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "blanks_by_reason": {
+          "items": {
+            "additionalProperties": false,
+            "oneOf": [
+              {
+                "properties": {
+                  "reason": {
+                    "enum": [
+                      "agent_answer",
+                      "agent_budget",
+                      "agent_build",
+                      "agent_timeout"
+                    ]
+                  },
+                  "source_status": {
+                    "const": "endpoint_failure"
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "reason": {
+                    "enum": [
+                      "abstained",
+                      "exhausted_retries",
+                      "infra",
+                      "not_started",
+                      "unknown",
+                      "unplanned_image",
+                      "verifier",
+                      "verifier_infra"
+                    ]
+                  },
+                  "source_status": {
+                    "const": "missing"
+                  }
+                }
+              }
+            ],
+            "properties": {
+              "count": {
+                "maximum": 10000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "reason": {
+                "enum": [
+                  "agent_answer",
+                  "agent_budget",
+                  "agent_build",
+                  "agent_timeout",
+                  "abstained",
+                  "exhausted_retries",
+                  "infra",
+                  "not_started",
+                  "unknown",
+                  "unplanned_image",
+                  "verifier",
+                  "verifier_infra"
+                ]
+              },
+              "source_status": {
+                "enum": [
+                  "endpoint_failure",
+                  "missing"
+                ]
+              }
+            },
+            "required": [
+              "source_status",
+              "reason",
+              "count"
+            ],
+            "type": "object"
+          },
+          "maxItems": 12,
+          "type": "array"
+        },
+        "endpoint_failures_by_reason": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "count": {
+                "maximum": 10000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "reason": {
+                "enum": [
+                  "agent_answer",
+                  "agent_budget",
+                  "agent_build",
+                  "agent_timeout",
+                  "unplanned_image"
+                ]
+              }
+            },
+            "required": [
+              "reason",
+              "count"
+            ],
+            "type": "object"
+          },
+          "maxItems": 5,
+          "type": "array"
+        },
+        "endpoint_failures_counted": {
+          "description": "The part of observed_failures for which the input has a reason and no value: the endpoint failures and `unplanned_image`, which is the reason of a wrong answer. It is 0 if the violation value is 1: these slots are then blanks.",
+          "maximum": 10000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "observed_failures": {
+          "description": "Recorded outcomes with the violation value, plus the counted endpoint failures. Results of earlier versions do not count endpoint failures.",
+          "maximum": 10000,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "observed_failures",
+        "endpoint_failures_counted",
+        "endpoint_failures_by_reason",
+        "blanks",
+        "blanks_by_reason"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "urn:eosa:contract:rare_violation_upper.v6",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A violation result that counts observed failures and blanks separately for the two arms. A timeout, a cost overrun, a build failure or no acceptable answer is an observed failure if the violation value is 0. Every rate and limit is for the arm of the policy and uses this count. A wrong answer with the reason `unplanned_image` counts in the same way. The result also has what the input said about the test.",
+  "properties": {
+    "case_groups": {
+      "additionalProperties": false,
+      "properties": {
+        "file_sha256": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "strata": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "planned_cases": {
+                "maximum": 10000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "stratum": {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "stratum",
+              "planned_cases"
+            ],
+            "type": "object"
+          },
+          "maxItems": 10000,
+          "type": "array"
+        }
+      },
+      "required": [
+        "file_sha256",
+        "strata"
+      ],
+      "type": "object"
+    },
+    "case_rate": {
+      "additionalProperties": false,
+      "description": "The numbers of the arm of the policy. A counted endpoint failure is a failure in each of them, also in the estimate and in the bootstrap limit.",
+      "properties": {
+        "cluster_bootstrap_upper": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            }
+          ]
+        },
+        "estimate": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            }
+          ]
+        },
+        "independent_case_reference_upper": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            }
+          ]
+        },
+        "upper_blanks_as_violations": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            }
+          ]
+        },
+        "upper_without_blanks": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "required": [
+        "estimate",
+        "upper_without_blanks",
+        "independent_case_reference_upper",
+        "cluster_bootstrap_upper",
+        "upper_blanks_as_violations"
+      ],
+      "type": "object"
+    },
+    "cluster_prevalence": {
+      "additionalProperties": false,
+      "description": "The numbers of the arm of the policy. A counted endpoint failure is a failure in each of them, also in the estimate and in the bootstrap limit.",
+      "properties": {
+        "clusters_with_blanks": {
+          "maximum": 10000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "clusters_with_failures": {
+          "maximum": 10000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "clusters_with_failures_or_blanks": {
+          "maximum": 10000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "estimate": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            }
+          ]
+        },
+        "planned_clusters": {
+          "maximum": 10000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "upper_blanks_as_violations": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            }
+          ]
+        },
+        "upper_without_blanks": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "required": [
+        "planned_clusters",
+        "clusters_with_failures",
+        "clusters_with_blanks",
+        "clusters_with_failures_or_blanks",
+        "estimate",
+        "upper_without_blanks",
+        "upper_blanks_as_violations"
+      ],
+      "type": "object"
+    },
+    "counts": {
+      "additionalProperties": false,
+      "properties": {
+        "baseline": {
+          "$ref": "#/$defs/arm_counts"
+        },
+        "candidate": {
+          "$ref": "#/$defs/arm_counts"
+        },
+        "complete_cases": {
+          "description": "Cases in which both arms have a recorded outcome, as the paired comparison counts them.",
+          "maximum": 10000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "planned_opportunities": {
+          "maximum": 10000,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "planned_opportunities",
+        "complete_cases",
+        "baseline",
+        "candidate"
+      ],
+      "type": "object"
+    },
+    "execution_authorized": {
+      "const": false
+    },
+    "human_review": {
+      "const": "required"
+    },
+    "limitations": {
+      "const": [
+        "case_rate_and_cluster_prevalence_have_distinct_targets",
+        "independence_and_registration_time_not_verified",
+        "bootstrap_coverage_not_established_for_design",
+        "exact_endpoints_require_independent_units_and_target_their_mean_event_probability",
+        "endpoint_failures_and_reasons_are_source_claims",
+        "no_approval_authority"
+      ]
+    },
+    "merge_authorized": {
+      "const": false
+    },
+    "method": {
+      "const": "rare_violation_case_and_cluster_rates.v1"
+    },
+    "paired_input": {
+      "additionalProperties": false,
+      "description": "What the paired input said about the test. eosa does not check it.",
+      "properties": {
+        "mixed_order_kept": {
+          "description": "If the test kept the registered mixed order of the two versions. Null if this is not known.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "one_means": {
+          "description": "What the recorded value 1 is: the task was done, or a bad event occurred.",
+          "enum": [
+            "pass",
+            "bad_event"
+          ]
+        },
+        "schema": {
+          "const": "goppi_eosa.paired_binary_common_input.v2"
+        },
+        "source": {
+          "description": "Who ran the test. `external`: a test that ran outside goppi. Then this document describes the difference, and it is not a result of the comparison.",
+          "enum": [
+            "external",
+            "eosa"
+          ]
+        }
+      },
+      "required": [
+        "schema",
+        "one_means",
+        "mixed_order_kept",
+        "source"
+      ],
+      "type": "object"
+    },
+    "policy": {
+      "additionalProperties": false,
+      "else": {
+        "properties": {
+          "independent_clusters": {
+            "const": false
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "dependence": {
+            "const": "clustered"
+          }
+        }
+      },
+      "properties": {
+        "arm": {
+          "enum": [
+            "baseline",
+            "candidate"
+          ]
+        },
+        "confidence": {
+          "exclusiveMaximum": 1,
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "dependence": {
+          "enum": [
+            "independent",
+            "clustered",
+            "unknown"
+          ]
+        },
+        "file_sha256": {
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])",
+          "type": "string"
+        },
+        "independent_clusters": {
+          "type": "boolean"
+        },
+        "resampling_file_sha256": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])",
+              "type": "string"
+            }
+          ]
+        },
+        "schema": {
+          "const": "rare_violation_policy.v2"
+        },
+        "stratum": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          ]
+        },
+        "violation_value": {
+          "enum": [
+            0,
+            1
+          ],
+          "type": "integer"
+        }
+      },
+      "required": [
+        "schema",
+        "arm",
+        "violation_value",
+        "stratum",
+        "confidence",
+        "dependence",
+        "independent_clusters",
+        "file_sha256",
+        "resampling_file_sha256"
+      ],
+      "type": "object"
+    },
+    "reason": {
+      "enum": [
+        null,
+        "unavailable_opportunities",
+        "independence_unasserted"
+      ]
+    },
+    "schema": {
+      "const": "rare_violation_upper.v6"
+    },
+    "selection": {
+      "additionalProperties": false,
+      "properties": {
+        "primary_repeat_index": {
+          "const": 0
+        },
+        "split": {
+          "enum": [
+            "explore",
+            "confirm"
+          ]
+        },
+        "stage": {
+          "enum": [
+            "same_batch",
+            "held_in",
+            "held_out"
+          ]
+        }
+      },
+      "required": [
+        "stage",
+        "split",
+        "primary_repeat_index"
+      ],
+      "type": "object"
+    },
+    "source": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "operator_supplied"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "identity_scope": {
+                "const": "input_file_bytes"
+              },
+              "portable_content_verified": {
+                "const": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "verified_goppi_exchange"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "identity_scope": {
+                "const": "paired_manifest_content"
+              },
+              "portable_content_verified": {
+                "const": true
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "authentication": {
+          "const": "not_independently_verified"
+        },
+        "identity": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "identity_scope": {
+          "enum": [
+            "input_file_bytes",
+            "paired_manifest_content"
+          ]
+        },
+        "kind": {
+          "enum": [
+            "operator_supplied",
+            "verified_goppi_exchange"
+          ]
+        },
+        "portable_content_verified": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "identity",
+        "identity_scope",
+        "portable_content_verified",
+        "authentication"
+      ],
+      "type": "object"
+    },
+    "state": {
+      "enum": [
+        "measured",
+        "not_measured"
+      ]
+    }
+  },
+  "required": [
+    "schema",
+    "method",
+    "state",
+    "reason",
+    "policy",
+    "counts",
+    "case_rate",
+    "cluster_prevalence",
+    "limitations",
+    "source",
+    "case_groups",
+    "selection",
+    "human_review",
+    "merge_authorized",
+    "execution_authorized",
+    "paired_input"
+  ],
+  "title": "rare_violation_upper.v6",
+  "type": "object"
+}

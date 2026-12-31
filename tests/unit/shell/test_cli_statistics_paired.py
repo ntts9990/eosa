@@ -763,7 +763,7 @@ def test_structurally_invalid_common_input_or_policy_returns_only_error(
     (
         ("duplicate_json_key", "INVALID_INPUT", "INVALID_JSON_INPUT"),
         ("too_deep", "INPUT_LIMIT_EXCEEDED", "DEPTH_LIMIT_EXCEEDED"),
-        ("wrong_schema", "INVALID_INPUT", "SCHEMA_VALIDATION_FAILED"),
+        ("wrong_schema", "INVALID_INPUT", "VERSION_NOT_READ"),
         ("too_large", "INPUT_LIMIT_EXCEEDED", "BYTE_LIMIT_EXCEEDED"),
     ),
 )

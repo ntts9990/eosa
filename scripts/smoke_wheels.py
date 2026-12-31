@@ -2139,6 +2139,7 @@ def _statistics_report_pilot(cli: Path, work: Path) -> None:
     synthesis = work / "report-synthesis.json"
     report = _cli_json(
         cli, ["statistics-ledger", "--ledger", str(ledger), "--report-ready",
+              "--for-self-improvement-gate",
               "--policy", str(fixture / "report-synthesis-policy.json")], synthesis, work,
     )
     wheel.require("report_binding" in report, "installed synthesis did not bind report inputs")

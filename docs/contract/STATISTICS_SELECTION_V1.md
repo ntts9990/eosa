@@ -111,7 +111,7 @@ The preview runs the [paired decision rule](PAIRED_DECISION_V1.md) of the synthe
 | `unit`, `independent_units` | `case` or `group`, and the number of independent units. |
 | `smallest_unit_cases`, `largest_unit_cases` | The number of cases in the smallest and in the largest unit of the calculation. |
 | `error_per_direction` | The error of the decision rule. The value is always `0.025`. |
-| `largest_possible_regression` | The largest regression that stays possible if no pair changes. It is a share: `0.52` is 52 percentage points. If you register this value as `harm_margin` and no pair changes, the rule gives `at_or_above`. |
+| `largest_possible_regression` | The largest regression that stays possible if no pair changes (only when outcome value 1 means correct, `one_means` is `"pass"`). It is a share: `0.52` is 52 percentage points. If you register this value as `harm_margin` and no pair changes, the rule gives `at_or_above`. |
 | `minimum_unchanged_units` | The smallest number of units for the margins 0, 0.05, 0.1, 0.2, and 0.3 if no pair changes. For a margin of 0 the number is `null`, because no number of unchanged pairs is enough. |
 | `limitations` | Limits for a declaration with groups. See [design declarations v2](STATISTICS_DESIGN_V2.md#preview-for-groups). |
 
@@ -133,8 +133,7 @@ The limit is not a recommended margin. The margin is the loss that you accept, a
 
 For the last three reasons, `minimum_unchanged_units` keeps its numbers. For the first three reasons, the preview has no number.
 
-This command does not read a margin. Register the margin before the run as `compare_versions.harm_margin` in
-`statistics_synthesis_policy.v1`. `statistics-ledger --policy` reads that file.
+This command does not read a margin or `one_means`. For a new test where outcome value 1 means correct (`one_means` is `"pass"`), register the margin before the run as `compare_versions.harm_margin` (decimal text) in `statistics_synthesis_policy.v4` with version 2 of the paired input. If 1 means a bad event (`one_means` is `"bad_event"`), eosa refuses `harm_margin`; use `violation_rate.max_violations` with `"violation_value": 1` in `statistics-rare` instead. `statistics_synthesis_policy.v1` is refused unless `--for-self-improvement-gate` is passed for the self-improvement gate. `statistics-ledger --policy` reads that policy file.
 
 ### `zero_count_preview` in the goal `violation_rate`
 

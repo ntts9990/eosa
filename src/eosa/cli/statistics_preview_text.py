@@ -116,7 +116,10 @@ def _no_change(preview: Mapping[str, object]) -> list[str]:
         warning = "Do not take it from this limit. " if preview["reason"] is None else ""
         lines.append(
             f"The margin is the loss that you accept. {warning}Register it before the run as "
-            "compare_versions.harm_margin in the policy for statistics-ledger."
+            "compare_versions.harm_margin in the policy for statistics-ledger. "
+            'Use harm_margin only if outcome value 1 means correct (one_means "pass"); '
+            'if 1 means a bad event (one_means "bad_event"), use '
+            "violation_rate.max_violations instead."
         )
         if (
             preview["reason"] is None

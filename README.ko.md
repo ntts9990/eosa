@@ -45,7 +45,7 @@ goppi에는 명령이 두 개 있습니다. `goppi`는 비교를 실행합니다
 | 비교만 하고 싶다 | `goppi`만 |
 | DeepEval, Langfuse, Promptfoo 결과 파일만 있다 | `eosa`만 |
 
-검사는 자동으로 시작되지 않습니다. `goppi`를 쓴 다음 [eosa 사용 안내](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#compare-a-goppi-paired-trajectory)의 명령으로 `eosa`를 실행합니다.
+`goppi try`와 `goppi gate`는 `eosa`가 설치되어 있으면 v4 내보내기와 `eosa` 검사를 자동으로 실행합니다. 결론 한 줄, 까닭, 다음 행동, 저장된 `eosa` JSON 파일 위치만 보여 주며 원문 JSON을 화면에 쏟지 않습니다. `eosa`가 없으면 `goppi try`는 `eosa not checked`를 보여 주고, `goppi`와 `eosa`의 앞 두 자리 버전이 다르면 검사하지 않고 까닭과 실제로 찾은 `eosa` 경로를 알립니다. `goppi gate`에서는 둘 다 거부(종료 코드 3)합니다. 내보낸 디렉터리를 직접 검사하는 방법은 [goppi 결과 확인 안내](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#check-the-recorded-result-of-a-goppi-test)에 있습니다.
 
 goppi는 병합을 승인하지 않습니다. 사람이 결정합니다.
 
@@ -78,26 +78,25 @@ PATH에 uv 디렉터리가 없다는 경고가 나오면 `uv tool update-shell`�
 
 파일 형식별 검사 명령은 [지원 형식](https://github.com/ntts9990/eosa/blob/main/README.ko.md#지원-형식)에 있습니다.
 
-`goppi`를 설치했으면 나빠진 예제를 실행합니다. API 키는 필요하지 않습니다. 실행하는 데 1~3분이 걸릴 수 있습니다. 컴퓨터가 바쁘면 더 걸립니다.
+`goppi`(선택적으로 `eosa` 포함)를 설치했으면 나빠진 예제를 실행합니다. API 키는 필요하지 않습니다. 실행하는 데 1~3분이 걸릴 수 있습니다. 컴퓨터가 바쁘면 더 걸립니다.
 
 ```sh
 goppi try --scenario worse --human
-cd goppi-try
-goppi gate --run try-1 --human
 ```
 
-`gate`는 `rejected`를 출력하고 종료 코드 3을 냅니다.
+명령 하나로 합성 비교 실행, v4 내보내기, 설치된 `eosa check-result` 검사까지 끝내고, 원문 `eosa` JSON은 `goppi-try/.goppi/eosa-checks/try-1.json`에 저장한 뒤 결론 한 줄, 까닭, JSON 경로, 다음 행동을 보여 줍니다. `eosa`가 설치되어 있으면 `Result: worse; gate rejected; eosa checked`가 나오고, `goppi-try` 안에서 `goppi gate --run try-1 --human`을 실행하면 종료 코드 3으로 거부합니다. `eosa`가 없으면 `eosa not checked`와 설치 방법을 알립니다. `goppi try`의 종료 코드 0은 승인이 아닙니다.
 
-`eosa`도 설치했으면 이 결과를 검사합니다. 첫 번째 명령은 `goppi-try` 옆에 새 디렉터리 `goppi-export`를 만듭니다.
+별도 v4 내보내기 디렉터리를 `eosa check-result`로 직접 다시 검사하려면 `goppi-try` 안에서 내보낸 뒤 검사합니다. 내보내기 명령은 `goppi-try` 옆에 `goppi-export`와 `goppi-salt`를 만듭니다.
 
 ```sh
-goppi run export-paired --run try-1 --output "$(cd .. && pwd -P)/goppi-export" --json
-eosa audit-trajectory --exchange "$(cd .. && pwd -P)/goppi-export" --json
+cd goppi-try
+goppi run export-paired --run try-1 --exchange-format v4 \
+  --output "$(cd .. && pwd -P)/goppi-export" \
+  --assignment-salt-output "$(cd .. && pwd -P)/goppi-salt" --json
+eosa check-result --exchange "$(cd .. && pwd -P)/goppi-export" --json
 ```
 
-두 명령은 JSON을 출력하고 종료 코드 0을 냅니다. `eosa`의 출력은 긴 한 줄입니다. `gate`가 출력한 수와 같은 24쌍이 나옵니다. 각 쌍의 검증기 결과는 `true`에서 `false`로 바뀝니다. `goppi`의 판정인 `rejected`는 나오지 않습니다. 종료 코드 0은 승인이 아닙니다.
-
-24쌍의 `comparability`는 모두 `unknown`입니다. 이 예제에서는 정상이며 오류가 아닙니다. 이 예제는 모델을 부르지 않고, `goppi`는 이 예제의 모델이나 예산 같은 실행 조건을 내보내지 않습니다. 그래서 `eosa`는 두 버전의 조건이 같았는지 알 수 없습니다.
+두 명령은 JSON을 출력하고 종료 코드 0을 냅니다. `eosa check-result`는 `goppi`, 모델, 네트워크가 필요하지 않으며 파일을 쓰지 않습니다. JSON(`eosa.result_check.v1`)에는 `status: "passed"`, `conclusion: "rejected"`(`conclusion_reason: "result_not_accepted"`), `differences: []`, `goppi`와 `recomputed` 양쪽의 `worse`(`decline_confirmed`, `held_in`), `merge_authorized: false`가 담깁니다. 종료 코드 0은 검사가 끝났다는 뜻이지 통과나 승인이 아닙니다. 사람이 읽기 쉬운 텍스트로 보려면 `--json`을 빼고, 따로 보관한 바깥 `manifest.json`의 SHA-256과 대조하려면 `--expected-manifest-sha256`을 함께 줍니다.
 
 ## 왜 eosa인가요?
 
@@ -171,7 +170,7 @@ eosa audit-deepeval test_run.json --json
 | --- | --- | --- |
 | **DeepEval** | 완료된 TestRun; 선택형 trace 보기와 지표 바인딩 | [`audit-deepeval`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#account-for-deepeval-scores-and-evaluator-errors) |
 | **Langfuse** | blob 배열 또는 공식 CLI 목록 캡처 | [`audit-langfuse`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#account-for-langfuse-score-kinds-and-associations) |
-| **Goppi** | 완료된 baseline exchange v2; paired trajectory 내보내기 | [`audit-baseline`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#audit-a-completed-goppi-baseline-as-common-evidence) · [`audit-trajectory`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#compare-a-goppi-paired-trajectory) |
+| **Goppi** | paired 결과 exchange v4; 완료된 baseline exchange v2; paired trajectory 내보내기 | [`check-result`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#check-the-recorded-result-of-a-goppi-test) · [`audit-baseline`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#audit-a-completed-goppi-baseline-as-common-evidence) · [`audit-trajectory`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#compare-a-goppi-paired-trajectory) |
 | **공통 결과** | `evidence_result.v1`과 `evidence_result.v2` | [`inspect-result`](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md#inspect-an-external-common-result) |
 | **Inspect AI** | `inspect.eval-log` `0.3.263` | `ingest` |
 | **OpenInference** | `openinference.traces` `0.1.38` | `ingest` |

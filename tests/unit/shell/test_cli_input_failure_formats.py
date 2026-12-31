@@ -17,7 +17,7 @@ from jsonschema import Draft202012Validator
 from eosa.cli.evidence import EvidenceError
 from eosa.cli.inspect_result import INPUT_SCHEMAS
 from eosa.cli.main import main
-from eosa.instrument.evidence.statistics_synthesis import RULE_BY_SCHEMA
+from eosa.instrument.evidence.statistics_synthesis import RULE_BY_SCHEMA, RULE_BY_STATED_SCHEMA
 
 ROOT = Path(__file__).resolve().parents[3]
 SECRET = "PRIVATE_INPUT_VALUE"
@@ -234,7 +234,7 @@ def test_common_result_field_and_expected_schema(
                 "--result",
             ),
             "/result/0",
-            list(RULE_BY_SCHEMA),
+            [*RULE_BY_SCHEMA, *RULE_BY_STATED_SCHEMA],
         ),
     ],
     ids=["inspect-result", "statistics-ledger"],

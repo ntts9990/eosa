@@ -13,12 +13,8 @@ LEDGER = ROOT / "contracts/statistics_ledger.v1.schema.json"
 MC_RESULT = "goppi_eosa.paired_binary_common_result.v2"
 MC_REPORT = "goppi_eosa.paired_binary_common_report.v2"
 MC_LEDGER = "statistics_ledger.v2"
-GROUPED_RESULT = "paired_binary_cluster_result.v1"
-GROUPED_REPORT = "paired_binary_cluster_report.v1"
 REASONS_RESULT = "goppi_eosa.paired_binary_common_result.v3"
 REASONS_REPORT = "goppi_eosa.paired_binary_common_report.v3"
-GROUPED_REASONS_RESULT = "paired_binary_cluster_result.v2"
-GROUPED_REASONS_REPORT = "paired_binary_cluster_report.v2"
 OUTCOME_LEDGER = "statistics_ledger.v6"
 OUTCOME_COST_LEDGER = "statistics_ledger.v7"
 OUTCOME_SYNTHESIS = "statistics_synthesis.v4"
@@ -107,14 +103,6 @@ def build_reasons_result() -> dict[str, Any]:
     return _with_reasons(result, {"reasons": ("reason", 2)})
 
 
-def build_grouped_reasons_result() -> dict[str, Any]:
-    result = renamed(contract(GROUPED_RESULT), GROUPED_REASONS_RESULT, (
-        "A grouped paired result whose sign-flip test two or more reasons block. `reason` and "
-        "`test_reason` are the first ones. Each reason of the interval also blocks the test."
-    ))
-    return _with_reasons(result, {"reasons": ("reason", 1), "test_reasons": ("test_reason", 2)})
-
-
 def count(minimum: int, maximum: int) -> dict[str, Any]:
     return {"type": "integer", "minimum": minimum, "maximum": maximum}
 
@@ -185,7 +173,7 @@ def build_outcome_ledger(*, cost: bool = False) -> dict[str, Any]:
     properties["limitations"] = {"enum": [
         _read(LEDGER)["properties"]["limitations"]["const"], properties["limitations"]["const"]
     ]}
-    schemas = [REASONS_REPORT, GROUPED_REASONS_REPORT]
+    schemas = [REASONS_REPORT]
     entry["result_schema"]["enum"] += schemas
     properties["checklist_binding"] = contract("statistics_ledger.v5")["properties"][
         "checklist_binding"
@@ -308,9 +296,8 @@ def build(*, mc: bool = False, reasons: bool = False) -> dict[str, Any]:
     }
 
 
-def build_grouped_report(*, reasons: bool = False) -> dict[str, Any]:
+def build_grouped_report(name: str, result: dict[str, Any]) -> dict[str, Any]:
     report = build()
-    name = GROUPED_REASONS_REPORT if reasons else GROUPED_REPORT
     report.update({
         "$id": f"urn:eosa:contract:{name}",
         "title": name,
@@ -341,7 +328,6 @@ def build_grouped_report(*, reasons: bool = False) -> dict[str, Any]:
             },
         },
     }
-    result = build_grouped_reasons_result() if reasons else contract(GROUPED_RESULT)
     properties["result"] = {"$ref": "#/$defs/result"}
     embedded = {
         key: value for key, value in result.items() if key not in {"$schema", "$id", "title"}
@@ -355,8 +341,6 @@ def build_outcome_contracts() -> dict[str, dict[str, Any]]:
     return {
         REASONS_RESULT: build_reasons_result(),
         REASONS_REPORT: build(reasons=True),
-        GROUPED_REASONS_RESULT: build_grouped_reasons_result(),
-        GROUPED_REASONS_REPORT: build_grouped_report(reasons=True),
         OUTCOME_LEDGER: build_outcome_ledger(),
         OUTCOME_COST_LEDGER: build_outcome_ledger(cost=True),
         OUTCOME_SYNTHESIS: build_outcome_synthesis(),
@@ -370,7 +354,6 @@ def main() -> None:
         (RESULT.with_name(f"{MC_RESULT}.schema.json"), build_mc_result()),
         (REPORT.with_name(f"{MC_REPORT}.schema.json"), build(mc=True)),
         (LEDGER.with_name(f"{MC_LEDGER}.schema.json"), build_mc_ledger()),
-        (REPORT.with_name(f"{GROUPED_REPORT}.schema.json"), build_grouped_report()),
         *((ROOT / f"contracts/{name}.schema.json", document)
           for name, document in build_outcome_contracts().items()),
     ):

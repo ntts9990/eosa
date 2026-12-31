@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from _gate_option import GATE
 from _repo_paths import repo_root
 from eosa_core.canonical import content_digest
 from jsonschema import Draft202012Validator
@@ -120,8 +121,8 @@ def _ledger(  # noqa: PLR0913 - one synthetic cohort with its independent choice
     return bench.ledger(declaration, *results)
 
 
-def _policy(bench: Bench, margin: float | None, limit: int | None) -> tuple[str, str]:
-    return "--policy", bench.write("synthesis-policy.json", {
+def _policy(bench: Bench, margin: float | None, limit: int | None) -> tuple[str, str, str]:
+    return "--for-self-improvement-gate", "--policy", bench.write("synthesis-policy.json", {
         "schema": "statistics_synthesis_policy.v1",
         "compare_versions": None if margin is None else {"harm_margin": margin},
         "violation_rate": None if limit is None else {"max_violations": limit},
@@ -442,13 +443,13 @@ def test_a_goal_without_a_criterion_can_differ_between_analysis_choices(bench: B
         "multiverse": {"primary": "first", "choices": ["first", "second"]},
     })
     options = [part for ledger in ledgers for part in ("--ledger", ledger)]
-    assert main(["statistics-ledger", *options, "--policy", policy, "--json"]) == 0
+    assert main(["statistics-ledger", *options, *GATE, policy, "--json"]) == 0
     report = json.loads(bench.capsys.readouterr().out)
     goal = report["goals"][0]
     assert (goal["criterion"], goal["finding"]) == (None, "undetermined")
     assert goal["codes"][-1] == "MULTIVERSE_UNSTABLE"
     assert report["evidence_state"] == "no_criterion_registered"
-    assert main(["statistics-ledger", *options, "--policy", policy, "--view", "summary"]) == 0
+    assert main(["statistics-ledger", *options, *GATE, policy, "--view", "summary"]) == 0
     assert bench.capsys.readouterr().out.startswith(
         "Synthesis: needs_human_review. No goal has a registered criterion"
     )
@@ -524,7 +525,7 @@ def _cost_views(bench: Bench, times: Sequence[int]) -> Views:
             "max_median_elapsed_ms": 1000, "max_human_touches": None,
         },
     })
-    return _views(bench, ledger, "--policy", policy)
+    return _views(bench, ledger, *GATE, policy)
 
 
 @pytest.mark.parametrize(
@@ -567,7 +568,7 @@ def test_analysis_choices_with_different_limit_findings_give_no_finding(bench: B
         "multiverse": {"primary": "first", "choices": ["first", "second"]},
     })
     options = [part for ledger in ledgers for part in ("--ledger", ledger)]
-    assert main(["statistics-ledger", *options, "--policy", policy, "--json"]) == 0
+    assert main(["statistics-ledger", *options, *GATE, policy, "--json"]) == 0
     report = json.loads(bench.capsys.readouterr().out)
     goal = report["goals"][0]
     assert (report["conclusion"], goal["finding"], goal["codes"]) == (
@@ -576,12 +577,12 @@ def test_analysis_choices_with_different_limit_findings_give_no_finding(bench: B
     assert report["evidence_state"] == "evidence_insufficient"
     findings = [row["goals"][0]["finding"] for row in report["multiverse"]["choices"]]
     assert findings == ["limit_exceeded", "limit_not_exceeded"]
-    assert main(["statistics-ledger", *options, "--policy", policy, "--view", "summary"]) == 0
+    assert main(["statistics-ledger", *options, *GATE, policy, "--view", "summary"]) == 0
     summary = bench.capsys.readouterr().out
     assert "No finding on the limit. Candidate: 3. " in summary
     assert "These counts are of the primary choice." in summary
     # The report says it too, in the row of the goal that shows the counts of one choice.
-    ready = [*options, "--policy", policy, "--report-ready", "--json"]
+    ready = [*options, *GATE, policy, "--report-ready", "--json"]
     assert main(["statistics-ledger", *ready]) == 0
     synthesis = bench.write("synthesis.json", json.loads(bench.capsys.readouterr().out))
     selection = bench.write("selection.json", bench.load(ledgers[0])["selection"])
@@ -612,7 +613,7 @@ def test_the_text_of_each_choice_fits_its_own_counts(bench: Bench) -> None:
         "violation_rate": {"max_violations": 6},
         "multiverse": {"primary": "second", "choices": ["first", "second"]},
     })
-    options += ["--policy", policy]
+    options += [*GATE, policy]
     note = "These counts are of the primary choice."
     general = "The registered limit is equal to or above the number of planned cases"
     partial = f"In at least one analysis choice, {general[0].lower()}{general[1:]}"
@@ -653,7 +654,7 @@ def test_met_choices_show_the_cases_of_the_primary_choice(bench: Bench) -> None:
         "violation_rate": {"max_violations": 1},
         "multiverse": {"primary": "second", "choices": ["first", "second"]},
     })
-    assert main(["statistics-ledger", *options, "--policy", policy, "--view", "summary"]) == 0
+    assert main(["statistics-ledger", *options, *GATE, policy, "--view", "summary"]) == 0
     assert bench.capsys.readouterr().out.startswith(
         f"Synthesis: needs_human_review. {PERSON} Met: violation_rate "
         "(not above the limit, 9 planned cases in the primary choice).\n"
@@ -712,7 +713,7 @@ def _design_ledger(  # noqa: PLR0913 - one synthetic cohort with its independent
     size = 2 if clustered else 1
     clusters = [range(start, start + size) for start in range(0, len(pairs), size)]
     strata = {"known_bad": range(half, len(pairs)), "known_good": range(half)}
-    source = bench.pairs(pairs)
+    source = bench.pairs_v2(pairs)
     declaration = bench.declaration(
         pairs, goals[0], dependence="clustered" if clustered else "independent",
         clusters=len(clusters) if clustered else None,
@@ -738,6 +739,19 @@ def _design_ledger(  # noqa: PLR0913 - one synthetic cohort with its independent
     return bench.ledger(declaration, *results)
 
 
+def _v4_policy(bench: Bench, margin: str | None, limit: int | None) -> tuple[str, ...]:
+    path = bench.write("synthesis-policy-v4.json", {
+        "schema": "statistics_synthesis_policy.v4", "one_means": "pass",
+        "compare_versions": None if margin is None else {
+            "harm_margin": margin, "missing_outcomes": "count_against_candidate",
+        },
+        "violation_rate": None if limit is None else {
+            "max_violations": limit, "blanks": "person_decides",
+        },
+    })
+    return ("--policy", path)
+
+
 @pytest.mark.parametrize("route", ROUTES)
 def test_a_grouped_or_stratified_rate_has_the_same_rule_for_the_limit(
     bench: Bench, route: str
@@ -745,7 +759,7 @@ def test_a_grouped_or_stratified_rate_has_the_same_rule_for_the_limit(
     pairs: Sequence[Pair] = [(1, 0)] + [(1, 1)] * 5
     ledger = _design_ledger(bench, route, pairs, goals=("violation_rate",))
     for limit, expected in ((0, EXCEEDED), (5, WITHIN), (6, NO_TEST)):
-        views = _views(bench, ledger, *_policy(bench, None, limit))
+        views = _views(bench, ledger, *_v4_policy(bench, None, limit))
         assert views.outcome("violation_rate") == expected
 
 
@@ -783,16 +797,28 @@ def test_a_false_count_next_to_missing_outcomes_is_refused(bench: Bench) -> None
 
 def test_the_count_of_a_stratified_rate_is_compared_with_the_pairs(bench: Bench) -> None:
     ledger = _design_ledger(bench, "stratified", [(1, 0)] * 2 + [(1, 1)] * 2 + [(1, 0), (1, 1)])
-    assert _refused(bench, ledger) is None
-    false = {"observed_violations": 1, "worst_case_violations": 1}
-    assert _refused(bench, ledger, **false) == "PAIRED_COUNTS_MISMATCH"
+    document = bench.load(ledger)
+    policy = _v4_policy(bench, None, 1)
+    assert main(["statistics-ledger", "--ledger", ledger, *policy, "--json"]) == 0
+    bench.capsys.readouterr()
+    (entry,) = (row for row in document["entries"] if row["command"] == "statistics-rare")
+    entry["result"]["counts"]["candidate"]["observed_failures"] = 1
+    entry["result"]["case_rate"]["estimate"] = 1 / 6
+    entry["result_digest"] = content_digest(entry["result"])
+    edited = bench.write("edited.json", document)
+    status = main(["statistics-ledger", "--ledger", edited, *policy, "--json"])
+    streams = bench.capsys.readouterr()
+    assert (status, streams.out) == (ERROR_EXIT, "")
+    assert json.loads(streams.err)["reason"] in {
+        "RESULT_OUTCOMES_MISMATCH", "PAIRED_COUNTS_MISMATCH",
+    }
 
 
 def test_the_count_of_one_stratum_is_not_compared_or_shown_as_the_cohort(bench: Bench) -> None:
     """Three violations are in the cohort, and two are in the stratum that the result counts."""
     pairs: Sequence[Pair] = [(1, 0)] * 2 + [(1, 1)] * 2 + [(1, 0), (1, 1)]
     ledger = _design_ledger(bench, "stratified", pairs, stratum="known_good")
-    views = _views(bench, ledger, *_policy(bench, None, 2))
+    views = _views(bench, ledger, *_v4_policy(bench, None, 2))
     assert views.outcome("violation_rate") == (REVIEW, "undetermined", ["PRECONDITION_FAILED"])
     assert views.goal("violation_rate")["limit_counts"] is None
     assert views.report["evidence_state"] == "evidence_insufficient"
@@ -810,7 +836,8 @@ def test_the_rate_limit_of_the_baseline_is_not_shown_for_the_candidate(
             _ledger(bench, pairs, arm=arm) if route == "cases"
             else _design_ledger(bench, route, pairs, arm=arm)
         )
-        views = _views(bench, ledger, *_policy(bench, None, 2))
+        policy = _policy(bench, None, 2) if route == "cases" else _v4_policy(bench, None, 2)
+        views = _views(bench, ledger, *policy)
         shown[arm] = views.goal("violation_rate")["limit_counts"]["rate_upper_limit"]
         sentence = "one-sided upper limit of the candidate violation rate"
         assert views.shows(sentence) if arm == "candidate" else views.hides(sentence)
@@ -917,7 +944,7 @@ COST_CODES = {
 }
 BINARY_CODES = {
     "HARM_PAIRED_DIFFERENCE_BELOW_MARGIN", "VIOLATIONS_ABOVE_LIMIT", "VIOLATION_ARM_NOT_CANDIDATE",
-    "GROUP_OUTCOMES_NOT_RECORDED", "INSUFFICIENT_INDEPENDENT_UNITS", "INTERVAL_CROSSES_MARGIN",
+    "INSUFFICIENT_INDEPENDENT_UNITS", "INTERVAL_CROSSES_MARGIN",
     "LIMIT_CANNOT_BE_EXCEEDED", "CRITERION_WITHOUT_GOAL",
 }
 
@@ -926,8 +953,19 @@ def test_each_schema_and_each_table_has_the_same_codes() -> None:
     codes = {*REJECT_REASONS, *REVIEW_REASONS}
     assert set(REASON_TEXT) == codes
     blanks = {"VIOLATIONS_AND_BLANKS_ABOVE_LIMIT", "BLANKS_WOULD_EXCEED_LIMIT"}
-    absent = {"v1": COST_CODES | {"GROUP_OUTCOMES_NOT_RECORDED"} | blanks,
-              "v2": COST_CODES | blanks, "v3": BINARY_CODES | blanks, "v6": COST_CODES}
+    # Only a comparison that uses the outcomes of the planned cases has these codes.
+    outcomes = {
+        "HARM_WITH_BLANKS_BELOW_MARGIN", "MISSING_OUTCOME_REFUSED",
+        "STOPPED_BASELINE_CAN_HIDE_HARM", "MARGIN_NOT_MET",
+    }
+    absent = {
+        "v1": COST_CODES | blanks | outcomes,
+        "v2": COST_CODES | blanks | outcomes, "v3": BINARY_CODES | blanks | outcomes,
+        "v7": COST_CODES | {
+            "INSUFFICIENT_INDEPENDENT_UNITS",
+            "INTERVAL_CROSSES_MARGIN",
+        },
+    }
     for version, without in absent.items():
         contract = json.loads(
             (ROOT / f"contracts/statistics_synthesis.{version}.schema.json").read_text()
@@ -955,6 +993,7 @@ def _one_goal(finding: str, criterion: str | None) -> dict[str, Any]:
     """Give the synthesis one goal row with this finding, without a real ledger."""
     code = {
         "harm_established": "HARM_PAIRED_DIFFERENCE_BELOW_MARGIN",
+        "harm_with_blanks": "HARM_WITH_BLANKS_BELOW_MARGIN",
         "limit_exceeded": "VIOLATIONS_ABOVE_LIMIT",
         "undetermined": "METHOD_NOT_MEASURED",
         "no_criterion": "NO_CRITERION_REGISTERED",
@@ -968,6 +1007,7 @@ def _one_goal(finding: str, criterion: str | None) -> dict[str, Any]:
 
 FINDING_CASES = (
     ("harm_established", "harm_margin", "reject", "criteria_not_met"),
+    ("harm_with_blanks", "harm_margin", "reject", "criteria_not_met"),
     ("limit_exceeded", "max_violations", "reject", "criteria_not_met"),
     ("no_harm_found", "harm_margin", REVIEW, "criteria_met"),
     ("limit_not_exceeded", "max_violations", REVIEW, "criteria_met"),
@@ -992,18 +1032,20 @@ def test_each_finding_has_one_conclusion_and_one_evidence_state(
 
 def test_one_table_holds_the_findings_that_reject() -> None:
     """The cases above name each finding, so a changed table fails one named case."""
-    assert set(FAILED_FINDINGS) == {"harm_established", "limit_exceeded"}
+    assert set(FAILED_FINDINGS) == {"harm_established", "harm_with_blanks", "limit_exceeded"}
     assert {case[0] for case in FINDING_CASES} == (
         set(FAILED_FINDINGS) | MET_FINDINGS | {"undetermined", "no_method_selected", "no_criterion"}
     )
-    for schema in ("v1", "v2", "v3"):
+    for schema in ("v1", "v2", "v3", "v7"):
         contract = json.loads(
             (ROOT / f"contracts/statistics_synthesis.{schema}.schema.json").read_text()
         )
         findings = set(contract["$defs"]["goal_report"]["properties"]["finding"]["enum"])
         # The cost and time schema has one goal, and its criterion is a limit.
         harm: set[str] = {"harm_established", "no_harm_found"} if schema == "v3" else set()
-        assert findings == {case[0] for case in FINDING_CASES} - harm
+        # Only the versions for the outcomes of the planned cases tell the blanks apart.
+        blanks: set[str] = set() if schema == "v7" else {"harm_with_blanks"}
+        assert findings == {case[0] for case in FINDING_CASES} - harm - blanks
 
 
 def test_a_ledger_made_before_this_change_gets_the_new_words(bench: Bench) -> None:
@@ -1013,7 +1055,7 @@ def test_a_ledger_made_before_this_change_gets_the_new_words(bench: Bench) -> No
     assert "evidence_state" not in earlier
     views = _views(
         bench, bench.write("ledger.json", json.loads((EARLIER / "ledger.json").read_text())),
-        "--policy", str(EARLIER / "synthesis-policy.json"),
+        *GATE, str(EARLIER / "synthesis-policy.json"),
     )
     assert views.report["conclusion"] == earlier["conclusion"] == "reject"
     assert views.outcome("violation_rate") == EXCEEDED
