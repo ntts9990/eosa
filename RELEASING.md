@@ -34,8 +34,8 @@ build ──▶ publish: eosa-core ──▶ publish-eosa: eosa ──▶ releas
   [astral-sh/attest-action](https://github.com/astral-sh/attest-action). The action
   signs with the job's OIDC identity. `uv publish` uploads each file with its
   attestation, and the step stops before any upload if an attestation is missing.
-  The action runs before `setup-uv`, because uv 0.12.5 cannot read the action's
-  lock file. The action installs its own pinned uv for this step.
+  The action runs before `setup-uv`, so it installs and uses its own uv, and not
+  uv 0.14.0, which `setup-uv` installs for the next steps.
 - `release` checks all four files on PyPI again. Then it requires a PEP 740
   attestation on PyPI for each file, from this repository, `publish.yml`, and the
   environment of the project, for the built SHA-256. It reads the

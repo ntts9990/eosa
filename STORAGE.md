@@ -226,10 +226,11 @@ eosa records audit-trajectory --exchange /absolute/path/to/export \
 eosa records read-trajectory --root PRIVATE_STORE --id trajectory.review-001 --json
 ```
 
-The complete outer export must contain `paired/` and `trajectory/`, at a physical
-path without symlink components. An optional `--goppi-executable PATH` selects an
-operator-configured executable for recording. eosa requests only the offline
-verifier command; it does not sandbox or authenticate the selected executable.
+The complete outer export must have format v1 or v2 and contain only `paired/` and
+`trajectory/`, at a physical path without symlink components. An optional
+`--goppi-executable PATH` selects an operator-configured executable for recording.
+eosa requests only the offline verifier command; it does not sandbox or authenticate
+the selected executable.
 
 The `goppi.trajectory-review` record contains the seven exact analyzed inputs
 under `source/`, `analysis/trajectory.json` or `analysis/error.json`,

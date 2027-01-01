@@ -1,11 +1,11 @@
 {
   "candidate_verification": {
-    "goppi_version": "0.0.6",
-    "package_json_sha256": "4a0ab54cf6b8de0595d3cb924bd68baac0fd7f067a2c46b33d8ac754bba62359",
+    "goppi_version": "0.0.7",
+    "package_json_sha256": "c560383095eb28387468c57c391503bb27f661bbeb8698f8dac1c749ee4ec5b1",
     "schema": "eosa.goppi_candidate_verification.v1",
-    "source_commit": "034895ee1aefb531eb7e990cd2a4dcdf108c9cc5",
+    "source_commit": "8f6f1182272c19b3042483e03ed192119b5db192",
     "status": "match",
-    "tarball_sha256": "5bed17fe73e32bd85f4e488491903d067128a54c9a767f44d539f0136e133a2a"
+    "tarball_sha256": "4dea898741df7cb975a9b0d495fb153379fc28903dcb49338d8db2687da6c981"
   },
   "goppi_tarball_sha256": "b997b717893b83832f2a8f35ad05d28c7dd521e9759747edc1625f321dd2ddad",
   "members": {
@@ -176,10 +176,10 @@
   },
   "release": {
     "exchange_contract_path": "goppi-exchange-contract.json",
-    "exchange_contract_sha256": "sha256:6741720bedcd0352a23a4d1a5f5b38ab383c863f67aadccb5b5bd870e10f6efa",
-    "goppi_version": "0.0.6",
-    "source_commit": "034895ee1aefb531eb7e990cd2a4dcdf108c9cc5",
-    "tarball_sha256": "5bed17fe73e32bd85f4e488491903d067128a54c9a767f44d539f0136e133a2a"
+    "exchange_contract_sha256": "sha256:766f3e13a085c828461c303029eadfefad7a7be6d8dad61ebb2ba24f19a57eec",
+    "goppi_version": "0.0.7",
+    "source_commit": "8f6f1182272c19b3042483e03ed192119b5db192",
+    "tarball_sha256": "4dea898741df7cb975a9b0d495fb153379fc28903dcb49338d8db2687da6c981"
   },
   "release_history": {
     "0.0.3": {
@@ -196,6 +196,12 @@
       "goppi_version": "0.0.5",
       "source_commit": "5ce238831f7bce36babcd842f6a0ce876c3b71c4",
       "tarball_sha256": "4d578d138445ebc0e6cd358e0fc3eaba1f9a27d8b5f23ce4ade1818098111513"
+    },
+    "0.0.6": {
+      "exchange_contract_sha256": "sha256:6741720bedcd0352a23a4d1a5f5b38ab383c863f67aadccb5b5bd870e10f6efa",
+      "goppi_version": "0.0.6",
+      "source_commit": "034895ee1aefb531eb7e990cd2a4dcdf108c9cc5",
+      "tarball_sha256": "5bed17fe73e32bd85f4e488491903d067128a54c9a767f44d539f0136e133a2a"
     }
   },
   "schema": "eosa.goppi_execution_v2_fixture_pins.v1"

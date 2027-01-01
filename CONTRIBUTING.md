@@ -114,7 +114,7 @@ Pass the tarball digest pinned in `goppi_tarball_sha256` of
 0.0.4 candidate tarball digest), matching the accepted tarball you supply;
 any other tarball is refused before installation. The default profile accepts
 installed Goppi, eosa, and eosa-core versions with the same major.minor, for example
-Goppi 0.0.4 with eosa 0.0.6.
+Goppi 0.0.4 with eosa 0.0.7.
 
 To check a Goppi release candidate, add `--fixture-profile candidate` and
 `--candidate-pins /absolute/path/to/candidate-pins.json`. The candidate record's

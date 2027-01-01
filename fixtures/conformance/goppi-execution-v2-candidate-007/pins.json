@@ -1,0 +1,45 @@
+{
+  "goppi_tarball_sha256": "4dea898741df7cb975a9b0d495fb153379fc28903dcb49338d8db2687da6c981",
+  "members": {
+    "paired-exchange-v2-rejections/refused-v2-schema-corrupt/paired/schema.json": {
+      "bytes": 19832,
+      "sha256": "sha256:35f43818a6cf00e169a7c94d101a2ecf8dd330ebcd0efe27ea22433aed04cc14"
+    },
+    "paired-exchange-v2/paired/execution.json": {
+      "bytes": 6214,
+      "sha256": "sha256:0657d054aff4be968e1823ed40073bdb680a717a5be0b0c51c05cdeae3f8defa"
+    },
+    "paired-exchange-v2/paired/manifest.json": {
+      "bytes": 796,
+      "sha256": "sha256:376d849f36df5e25217a9dbfa20a66cc057b1ce3191217ddc829f9e3ec0ac216"
+    },
+    "paired-exchange-v2/paired/rows.jsonl": {
+      "bytes": 93444,
+      "sha256": "sha256:5c7de14d7738bb91a9c75021c8e61eb2ad4070c4b6fc6d4c9f179dec5df4bccb"
+    },
+    "paired-exchange-v2/paired/schema.json": {
+      "bytes": 19832,
+      "sha256": "sha256:4deb9e768f2e31e198955597a78a10dada2da9acbbe712a5c498af198ebc553e"
+    },
+    "paired-exchange-v2/trajectory/manifest.json": {
+      "bytes": 621,
+      "sha256": "sha256:fc1218befc060fd54a65c5ba29cc8a92e95be3624d39853e89d9061a5bb903b7"
+    },
+    "paired-exchange-v2/trajectory/schema.json": {
+      "bytes": 11601,
+      "sha256": "sha256:e322cf973985ce4ebc9b9d645f2ac3e73f0969d6b3f0be056a9294e0fb3e533d"
+    },
+    "paired-exchange-v2/trajectory/trajectory.json": {
+      "bytes": 61160,
+      "sha256": "sha256:b07ca5cc5d2760eaf463b3a58d2ca884a8517fc696185c1badf4ec1abf6736ed"
+    }
+  },
+  "producer": {
+    "goppi_version": "0.0.7",
+    "origin_tarball_sha256": "4dea898741df7cb975a9b0d495fb153379fc28903dcb49338d8db2687da6c981",
+    "source_commit": "8f6f1182272c19b3042483e03ed192119b5db192",
+    "source_status": "public_synthetic_deterministic_gate_run"
+  },
+  "schema": "eosa.goppi_execution_v2_fixture_pins.v1",
+  "source_commit": "8f6f1182272c19b3042483e03ed192119b5db192"
+}

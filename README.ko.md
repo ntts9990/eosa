@@ -112,7 +112,7 @@ eosa check-result --exchange "$(cd .. && pwd -P)/goppi-export" --json
 [uv](https://docs.astral.sh/uv/)로 CLI를 설치합니다(Python 3.12 이상).
 
 ```sh
-uv tool install 'eosa==0.0.6'
+uv tool install 'eosa==0.0.7'
 ```
 
 합성 DeepEval 실행 결과를 내려받아 검사합니다.
@@ -143,7 +143,7 @@ eosa audit-deepeval test_run.json --json
 없다고 말하기 전에 그 목록을 달라고 요청합니다. 종료 코드 `0`은 보고서가 만들어졌다는
 뜻이지 실행이 통과했다는 뜻이 아닙니다.
 
-설치 없이 해 보려면 `uvx eosa@0.0.6 audit-deepeval test_run.json --json`으로 같은
+설치 없이 해 보려면 `uvx eosa@0.0.7 audit-deepeval test_run.json --json`으로 같은
 명령을 임시 환경에서 실행할 수 있습니다. Python API, 소스 체크아웃, 플랫폼 안내는
 [사용 안내서](https://github.com/ntts9990/eosa/blob/main/docs/GUIDE.ko.md#설치)를 참고하세요.
 
@@ -254,7 +254,11 @@ Promptfoo 결과도 읽을 수 있습니다. [사용 안내](https://github.com/
   됩니다. 예를 들어 goppi `0.0.5`와 eosa `0.0.6`은 설치한 짝의 검사를 통과했습니다. 다만 `0.0.x`에서는
   앞 두 자리가 같아도 안 될 때가 있습니다. eosa `0.0.5`는 goppi `0.0.6`이 내보낸 파일 일부를 거부합니다.
 - **짝을 찾으려면** [버전 표](https://github.com/ntts9990/eosa/blob/main/docs/GUIDE.ko.md#지원-프로필)의 한 줄을 그대로 쓰세요. 표에 없는 짝에서 eosa가 파일을 거부하면,
-  진행 중인 검토를 끝내고 둘 다 최신 버전으로 설치한 뒤 저장된 실행을 다시 내보내세요.
+  그 파일을 쓴 goppi가 있는 줄의 eosa로 위 명령처럼 읽으세요. `paired/` 옆에 `manifest.json`이 있는
+  내보내기(v4 형식)에는 `audit-trajectory` 대신 `check-result`를 쓰세요. 저장된 실행을 다시 내보내야 하면
+  그 실행을 만든 goppi를 쓰세요. 더 새로운 goppi는 그 실행을 거부할 수 있습니다. 예를 들어 goppi `0.0.7`은
+  goppi `0.0.6`의 실행을 거부합니다. 둘 다 최신 버전으로 쓰려면 진행 중인 검토를 끝내고 설치한 뒤 비교를
+  다시 실행하세요.
 - **업데이트하기 전에 [변경 기록](https://github.com/ntts9990/eosa/blob/main/CHANGELOG.md)을 읽으세요.**
 
 이 내용은 `0.0.x`에만 해당합니다. `0.1.0`부터 어떻게 할지는 아직 정하지 않았습니다.
@@ -271,8 +275,8 @@ eosa는 완료된 로컬 내보내기를 읽어 그것이 무엇을 뒷받침하
 작업 실행, 모델 호출, 선언된 모델·공급자 출처 인증, 병합 승인을 수행하지 않습니다. 두
 패키지는 버전 번호를 따로 씁니다. 앞 두 자리는 같아야 하고 셋째 자리는 달라도 됩니다. 함께 쓸 수 있는
 짝은 [버전과 호환성](#버전과-호환성)에 있습니다. eosa는 다른 생성
-도구도 읽습니다. Goppi 인계에는 npm의 Goppi 0.0.6을 설치하세요
-(`npm install -g @ntts9990/goppi@0.0.6`). paired 내보내기와 검증 명령이 들어 있습니다.
+도구도 읽습니다. Goppi 인계에는 npm의 Goppi 0.0.7을 설치하세요
+(`npm install -g @ntts9990/goppi@0.0.7`). paired 내보내기와 검증 명령이 들어 있습니다.
 Node.js 24.x 또는 26.x가 필요합니다. 26.x에서는 26.15.1 이상을 쓰세요.
 
 **eosa가 평가를 다시 실행하거나 생성 도구의 판정을 검증하나요?** 아니요. 완료된

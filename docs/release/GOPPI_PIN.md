@@ -5,7 +5,7 @@ The Goppi release gate must supply its candidate tarball, confirmed version, and
 ```sh
 python scripts/goppi_release_pin.py check --mode candidate \
   --tarball /path/to/goppi-candidate.tgz \
-  --version 0.0.6 \
+  --version 0.0.7 \
   --source-commit FULL_40_CHARACTER_GIT_SHA
 ```
 
@@ -14,7 +14,7 @@ To record a new release or add a contract to an existing release pin, run the re
 ```sh
 python scripts/goppi_release_pin.py refresh --mode candidate \
   --tarball /path/to/goppi-candidate.tgz \
-  --version 0.0.6 \
+  --version 0.0.7 \
   --source-commit FULL_40_CHARACTER_GIT_SHA \
   --contract /path/to/goppi/fixtures/exchange-contract/contract.json
 ```
