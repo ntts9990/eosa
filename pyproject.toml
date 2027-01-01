@@ -181,6 +181,9 @@ source-include = [
     "contracts/boundary_allowlist.v1.schema.json",
     "contracts/eosa.result_check.v1.schema.json",
     "contracts/goppi.paired_run_exchange.manifest.v2.schema.json",
+    "contracts/skill_operation.v1.schema.json",
+    "skills/eosa-review/SKILL.md",
+    "skills/eosa-review/references/*.md",
 ]
 
 [tool.uv.workspace]

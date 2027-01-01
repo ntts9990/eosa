@@ -23,6 +23,9 @@ ROOT = repo_root(Path(__file__).resolve())
 PACKAGED = Path("src/eosa/_contracts")
 OWNERS = Path("contracts")
 WHEEL_DIR = "eosa/_contracts/"
+PACKAGED_SKILLS = Path("src/eosa/_skills/eosa-review")
+SKILL_OWNERS = Path("skills/eosa-review")
+WHEEL_SKILL_DIR = "eosa/_skills/eosa-review/"
 TAR_PAX_IDENTITY = b"ustar\x0000"
 TAR_BASE256_MASK = 0x80
 TAR_EOF_ZERO_BLOCKS = 2
@@ -36,6 +39,15 @@ def population(root: Path) -> list[str]:
     return sorted(path.name for path in (root / PACKAGED).iterdir())
 
 
+def skill_population(root: Path) -> list[str]:
+    base = root / PACKAGED_SKILLS
+    return sorted(
+        path.relative_to(base).as_posix()
+        for path in base.rglob("*")
+        if path.is_file() or path.is_symlink()
+    )
+
+
 def check_source(root: Path, name: str) -> bytes:
     resource, owner = root / PACKAGED / name, root / OWNERS / name
     assert resource.is_symlink(), "RESOURCE_NOT_FILE_SYMLINK"
@@ -44,6 +56,19 @@ def check_source(root: Path, name: str) -> bytes:
     assert owner.is_file() and resource.is_file(), "RESOURCE_LINK_NOT_CANONICAL_FILE"
     assert resource.resolve() == owner.resolve(), "RESOURCE_LINK_NOT_CANONICAL_FILE"
     assert resource.read_bytes() == owner.read_bytes(), "RESOURCE_BYTES_DIFFER"
+    return owner.read_bytes()
+
+
+def check_skill_source(root: Path, relative: str) -> bytes:
+    resource, owner = root / PACKAGED_SKILLS / relative, root / SKILL_OWNERS / relative
+    depth = len(PACKAGED_SKILLS.parts) + len(Path(relative).parts) - 1
+    expected_link = Path(*([".."] * depth)) / SKILL_OWNERS / relative
+    assert resource.is_symlink(), "SKILL_RESOURCE_NOT_FILE_SYMLINK"
+    assert resource.readlink() == expected_link, "WRONG_SKILL_RESOURCE_LINK_TARGET"
+    assert not owner.is_symlink(), "CANONICAL_SKILL_NOT_AUTHORED_FILE"
+    assert owner.is_file() and resource.is_file(), "SKILL_LINK_NOT_CANONICAL_FILE"
+    assert resource.resolve() == owner.resolve(), "SKILL_LINK_NOT_CANONICAL_FILE"
+    assert resource.read_bytes() == owner.read_bytes(), "SKILL_BYTES_DIFFER"
     return owner.read_bytes()
 
 
@@ -63,12 +88,39 @@ def check_build_config(root: Path) -> None:
     assert owners == [f"{OWNERS}/{name}" for name in population(root)], "UNLINKED_OR_UNINCLUDED"
 
 
+def check_skill_build_config(root: Path) -> None:
+    config = tomllib.loads((root / "pyproject.toml").read_text())
+    assert config["build-system"]["build-backend"] == "uv_build"
+    includes = config["tool"]["uv"]["build-backend"]["source-include"]
+    listed = [item for item in includes if item.startswith(f"{SKILL_OWNERS.as_posix()}/")]
+    owners = sorted(
+        name for item in listed
+        for name in (
+            (path.relative_to(root).as_posix() for path in root.glob(item)) if "*" in item
+            else [item]
+        )
+    )
+    assert owners == [
+        f"{SKILL_OWNERS.as_posix()}/{name}" for name in skill_population(root)
+    ], "SKILL_UNLINKED_OR_UNINCLUDED"
+
+
 def check_wheel(path: Path, name: str, expected: bytes) -> None:
     with zipfile.ZipFile(path) as archive:
         matches = [item for item in archive.infolist() if item.filename == WHEEL_DIR + name]
         assert len(matches) == 1, "RESOURCE_MEMBER_POPULATION"
         assert stat.S_ISREG(matches[0].external_attr >> 16), "RESOURCE_NOT_REGULAR_FILE"
         assert archive.read(matches[0]) == expected, "RESOURCE_BYTES_DIFFER"
+
+
+def check_skill_wheel(path: Path, relative: str, expected: bytes) -> None:
+    with zipfile.ZipFile(path) as archive:
+        matches = [
+            item for item in archive.infolist() if item.filename == WHEEL_SKILL_DIR + relative
+        ]
+        assert len(matches) == 1, "SKILL_MEMBER_POPULATION"
+        assert stat.S_ISREG(matches[0].external_attr >> 16), "SKILL_NOT_REGULAR_FILE"
+        assert archive.read(matches[0]) == expected, "SKILL_BYTES_DIFFER"
 
 
 def check_sdist(path: Path, name: str, expected: bytes) -> None:
@@ -80,6 +132,20 @@ def check_sdist(path: Path, name: str, expected: bytes) -> None:
             stream = archive.extractfile(matches[0])
             assert stream is not None
             assert stream.read() == expected, "RESOURCE_BYTES_DIFFER"
+
+
+def check_skill_sdist(path: Path, relative: str, expected: bytes) -> None:
+    with tarfile.open(path) as archive:
+        for suffix in (
+            f"{SKILL_OWNERS.as_posix()}/{relative}",
+            f"{PACKAGED_SKILLS.as_posix()}/{relative}",
+        ):
+            matches = [item for item in archive.getmembers() if item.name.endswith("/" + suffix)]
+            assert len(matches) == 1, "SKILL_MEMBER_POPULATION"
+            assert matches[0].isfile(), "SKILL_NOT_REGULAR_FILE"
+            stream = archive.extractfile(matches[0])
+            assert stream is not None
+            assert stream.read() == expected, "SKILL_BYTES_DIFFER"
 
 
 def _check_pax_key(path: Path, label: str, key: str) -> None:
@@ -461,7 +527,9 @@ def test_distributions_ship_only_runtime_build_and_legal_files(
     if (source / typed).is_file():
         runtime.add(typed)
     schemas = population(ROOT) if module == "eosa" else []
+    skills = skill_population(ROOT) if module == "eosa" else []
     runtime.update(f"{module}/_contracts/{name}" for name in schemas)
+    runtime.update(f"{module}/_skills/eosa-review/{name}" for name in skills)
     archive_name = f"{project['name'].replace('-', '_')}-{project['version']}"
     metadata = f"{archive_name}.dist-info"
     legal = set(project["license-files"])
@@ -481,6 +549,7 @@ def test_distributions_ship_only_runtime_build_and_legal_files(
         | legal
         | {"PKG-INFO", "pyproject.toml", "pyproject.toml.orig", project["readme"]}
         | {f"contracts/{name}" for name in schemas}
+        | {f"skills/eosa-review/{name}" for name in skills}
     )
     with tarfile.open(distributions / f"{archive_name}.tar.gz") as archive:
         check_shipping_members(
@@ -522,6 +591,30 @@ def test_wheel_ships_no_contract_outside_the_population(built: tuple[Path, Path]
             if item.filename.startswith(WHEEL_DIR) and not item.is_dir()
         )
     assert shipped == population(ROOT)
+
+
+def test_skill_population_is_the_build_includes() -> None:
+    assert "SKILL.md" in skill_population(ROOT)
+    check_skill_build_config(ROOT)
+
+
+@pytest.mark.parametrize("relative", skill_population(ROOT))
+def test_packaged_skill_links_its_owner_and_ships_its_bytes(
+    built: tuple[Path, Path], relative: str
+) -> None:
+    expected = check_skill_source(ROOT, relative)
+    check_skill_wheel(built[0], relative, expected)
+    check_skill_sdist(built[1], relative, expected)
+
+
+def test_wheel_ships_no_skill_outside_the_population(built: tuple[Path, Path]) -> None:
+    with zipfile.ZipFile(built[0]) as archive:
+        shipped = sorted(
+            item.filename.removeprefix(WHEEL_SKILL_DIR)
+            for item in archive.infolist()
+            if item.filename.startswith(WHEEL_SKILL_DIR) and not item.is_dir()
+        )
+    assert shipped == skill_population(ROOT)
 
 
 def test_app_wheel_and_sdist_keep_authored_core_requirement(built: tuple[Path, Path]) -> None:

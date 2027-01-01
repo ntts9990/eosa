@@ -63,7 +63,7 @@ def _copy_source(target: Path) -> Path:
     for name in ("pyproject.toml", "uv.lock", "README.md", "LICENSE", "NOTICE"):
         shutil.copy(ROOT / name, target / name)
     ignored = shutil.ignore_patterns("__pycache__")
-    for name in ("src", "contracts", "packages"):
+    for name in ("src", "contracts", "skills", "packages"):
         shutil.copytree(ROOT / name, target / name, symlinks=True, ignore=ignored)
     return target
 

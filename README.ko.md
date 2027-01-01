@@ -188,7 +188,16 @@ Promptfoo 결과도 읽을 수 있습니다. [사용 안내](https://github.com/
 `eosa-mcp`는 패키지에 함께 들어 있는 읽기 전용 로컬 stdio MCP 서버입니다. MCP
 클라이언트가 필요할 때 시작하며, 상주 프로세스·네트워크 리스너·클라이언트 자동 등록은
 없습니다. 22개 도구는 각각 대응하는 CLI 명령의 JSON 계약을 돌려주며, 대개 그 명령의
-요약·제한 보기입니다. 일반적인 클라이언트 설정은 다음과 같습니다.
+요약·제한 보기입니다.
+
+| 코딩 에이전트 | 프로젝트 스킬 경로 | `eosa-mcp` 설정 형식 |
+| --- | --- | --- |
+| **Claude Code** | `.claude/skills/eosa-review` | `.mcp.json` (`mcpServers`) |
+| **Codex** | `.agents/skills/eosa-review` | `.codex/config.toml` 또는 `~/.codex/config.toml` (`[mcp_servers.eosa]`) |
+| **Antigravity** | `.agents/skills/eosa-review` | `mcp_config.json` (`mcpServers`) |
+| **OpenCode** | `.agents/skills/eosa-review` | `opencode.json` (`mcp.eosa`, `"type": "local"`) |
+
+Claude Code / Antigravity (JSON):
 
 ```json
 {
@@ -198,18 +207,63 @@ Promptfoo 결과도 읽을 수 있습니다. [사용 안내](https://github.com/
 }
 ```
 
-터미널이나 MCP 클라이언트를 쓸 수 있는 에이전트(Claude Code, Codex, agy, Pi 등)는
-특정 LLM 의존성이나 공급자 인증 정보 없이 `eosa`와 `eosa-mcp`를 바로 사용할 수 있습니다.
-다음과 같이 맡겨 보세요.
+Codex (TOML):
 
-> eosa로 `/absolute/path/to/test_run.json`을 검토하세요. `eosa capabilities --json`과
-> 명령의 `--help`를 확인한 뒤 지원되는 집계 경로를 사용하세요. 평가기 오류, 점수 없는
-> 지표, 빠진 근거, 해석 한계와 다음 확인 작업을 보고하세요. 생성 도구를 다시 실행하거나
-> 종료 코드 `0`을 승인으로 해석하지 마세요.
+```toml
+[mcp_servers.eosa]
+command = "eosa-mcp"
+```
+
+OpenCode (`opencode.json`):
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "eosa": {
+      "type": "local",
+      "command": ["eosa-mcp"],
+      "enabled": true
+    }
+  }
+}
+```
 
 선택형 [eosa-review 스킬](https://github.com/ntts9990/eosa/blob/main/skills/eosa-review/SKILL.md)은
-이 작업 흐름을 스킬 지원 에이전트(예: Codex, Claude Code)용으로 묶어 둔 것입니다. 모든 MCP
-도구와 CLI 경로, 각각의 한계는 [에이전트 사용 안내](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md)에 있습니다.
+PyPI 패키지에 함께 들어 있으므로 저장소를 클론하지 않고도 설치된 CLI로 프로젝트에
+바로 배치할 수 있습니다.
+
+```sh
+# Codex, Antigravity, OpenCode 공용 (.agents/skills/eosa-review)
+eosa skill install --target agents --project /path/to/your-project
+
+# Claude Code (.claude/skills/eosa-review)
+eosa skill install --target claude --project /path/to/your-project
+
+# 두 위치에 함께 배치하거나 기존 지정 폴더로 내보내기
+eosa skill install --target all --project /path/to/your-project
+eosa skill install --dest /path/to/custom-skills
+```
+
+`eosa skill`은 심볼릭 링크, 경로 탈출(`..`), `--force` 없는 기존 파일 덮어쓰기를
+차단하며 `AGENTS.md`, `CLAUDE.md`나 클라이언트 MCP 설정을 수정하지 않습니다.
+포함된 파일과 해시 확인은 `eosa skill list --json`, 안전한 제거는 `eosa skill remove`를
+사용하세요. `eosa-mcp` stdio 서버와 `eosa skill` CLI 동작은 이 저장소의 자동 테스트로
+검증하며, 각 클라이언트 앱에서의 실제 자동 로드 동작은 각 클라이언트가 소유하므로
+eosa 테스트 범위 밖입니다.
+
+터미널이나 MCP 클라이언트를 쓸 수 있는 에이전트(Claude Code, Codex, Antigravity,
+OpenCode 등)는 특정 LLM 의존성이나 공급자 인증 정보 없이 `eosa`와 `eosa-mcp`를 바로
+사용할 수 있습니다. 다음과 같이 맡겨 보세요.
+
+> eosa로 `/absolute/path/to/test_run.json`을 검토하세요.
+> `eosa capabilities --schema-version v2 --json`과 명령의 `--help`를 확인한 뒤
+> 지원되는 집계 경로를 사용하세요. 평가기 오류, 점수 없는 지표, 빠진 근거, 해석 한계,
+> 실제로 기록된 종료 코드(알 수 없으면 `"기록하지 못함"`)와 다음 확인 작업을 보고하세요.
+> 생성 도구를 다시 실행하거나 종료 코드 `0`을 승인으로 해석하지 마세요.
+
+모든 MCP 도구와 CLI 경로, 각각의 한계는
+[에이전트 사용 안내](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md)에 있습니다.
 
 ## 문서
 
