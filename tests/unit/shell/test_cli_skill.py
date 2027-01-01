@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any, Protocol, cast
 
@@ -11,6 +12,7 @@ from _repo_paths import repo_root
 from jsonschema import Draft202012Validator
 
 from eosa.cli import main
+from eosa.service import skills as skill_service
 
 ROOT = repo_root(Path(__file__).resolve())
 SKILL_SOURCE = ROOT / "skills/eosa-review"
@@ -309,13 +311,237 @@ def test_skill_command_is_v2_only_and_preserves_v1_catalog(
 def test_skill_install_defaults_project_to_cwd(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.chdir(tmp_path)
+    real_tmp = tmp_path.resolve()
+    monkeypatch.chdir(real_tmp)
     code, report = _run_json(["skill", "install", "--target", "agents"], capsys)
     assert code == 0
     assert report["destinations"][0]["target"] == "agents"
-    assert (tmp_path / ".agents/skills/eosa-review/SKILL.md").is_file()
+    assert (real_tmp / ".agents/skills/eosa-review/SKILL.md").is_file()
     code, removed = _run_json(["skill", "remove", "--target", "agents"], capsys)
     assert code == 0
     assert removed["action"] == "remove"
-    assert not (tmp_path / ".agents/skills/eosa-review").exists()
+    assert not (real_tmp / ".agents/skills/eosa-review").exists()
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "user-file",
+        "space-file",
+        "nested-custom-dir",
+        "empty-subdir-with-skill",
+        "empty-subdir-only",
+        "skill-md-is-dir",
+        "empty-skill-dir",
+        "hardlink-skill-md",
+    ],
+)
+def test_skill_rejects_unmanaged_entries_empty_dirs_and_hardlinks(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], case: str
+) -> None:
+    project = tmp_path.resolve() / "project"
+    skill_dir = project / ".agents/skills/eosa-review"
+    skill_dir.mkdir(parents=True)
+    preserved: Path | None = None
+
+    if case == "user-file":
+        (skill_dir / "SKILL.md").write_text("managed\n", encoding="utf-8")
+        preserved = skill_dir / "USER_SECRET.txt"
+        preserved.write_text("keep me\n", encoding="utf-8")
+    elif case == "space-file":
+        (skill_dir / "SKILL.md").write_text("managed\n", encoding="utf-8")
+        preserved = skill_dir / "my notes.txt"
+        preserved.write_text("keep spaces\n", encoding="utf-8")
+    elif case == "nested-custom-dir":
+        (skill_dir / "SKILL.md").write_text("managed\n", encoding="utf-8")
+        (skill_dir / "custom_dir").mkdir()
+        preserved = skill_dir / "custom_dir/notes.md"
+        preserved.write_text("keep nested\n", encoding="utf-8")
+    elif case == "empty-subdir-with-skill":
+        (skill_dir / "SKILL.md").write_text("managed\n", encoding="utf-8")
+        preserved = skill_dir / "empty_user_folder/deep"
+        preserved.mkdir(parents=True)
+    elif case == "empty-subdir-only":
+        preserved = skill_dir / "empty_user_folder/deep"
+        preserved.mkdir(parents=True)
+    elif case == "skill-md-is-dir":
+        preserved = skill_dir / "SKILL.md"
+        preserved.mkdir()
+    elif case == "hardlink-skill-md":
+        external = tmp_path.resolve() / "external-secret.txt"
+        external.write_text("linked secret\n", encoding="utf-8")
+        preserved = skill_dir / "SKILL.md"
+        os.link(external, preserved)
+
+    for argv in (
+        ["skill", "remove", "--target", "agents", "--project", str(project)],
+        ["skill", "install", "--target", "agents", "--project", str(project), "--force"],
+    ):
+        code, err = _run_json(argv, capsys)
+        assert code == ERROR_EXIT
+        assert err["reason"] == "SKILL_DIR_INVALID"
+        assert skill_dir.is_dir()
+        if preserved is not None:
+            assert preserved.exists()
+
+
+def test_skill_install_force_preserves_existing_on_mid_write_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    project = tmp_path.resolve() / "project"
+    project.mkdir()
+    code, _ = _run_json(
+        ["skill", "install", "--target", "agents", "--project", str(project)], capsys
+    )
+    assert code == 0
+    skill_dir = project / ".agents/skills/eosa-review"
+    (skill_dir / "SKILL.md").write_text("previous version\n", encoding="utf-8")
+
+    real_write = skill_service._write_asset  # pyright: ignore[reportPrivateUsage]
+    calls = 0
+
+    fail_on_write = 3
+
+    def fail_third(skill_fd: int, asset: skill_service.SkillAsset, location: str) -> None:
+        nonlocal calls
+        calls += 1
+        if calls == fail_on_write:
+            raise skill_service.SkillError("SKILL_WRITE_FAILED", location)
+        real_write(skill_fd, asset, location)
+
+    monkeypatch.setattr(skill_service, "_write_asset", fail_third)
+    code, err = _run_json(
+        ["skill", "install", "--target", "agents", "--project", str(project), "--force"], capsys
+    )
+    assert code == ERROR_EXIT
+    assert err["reason"] == "SKILL_WRITE_FAILED"
+    assert (skill_dir / "SKILL.md").read_text(encoding="utf-8") == "previous version\n"
+    leftovers = [p.name for p in (project / ".agents/skills").iterdir()]
+    assert leftovers == ["eosa-review"]
+
+
+def test_skill_install_force_rolls_back_on_rename_failure_and_target_all(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    project = tmp_path.resolve() / "project"
+    project.mkdir()
+    code, _ = _run_json(
+        ["skill", "install", "--target", "all", "--project", str(project)], capsys
+    )
+    assert code == 0
+    agents_skill = project / ".agents/skills/eosa-review/SKILL.md"
+    claude_skill = project / ".claude/skills/eosa-review/SKILL.md"
+    agents_skill.write_text("old agents\n", encoding="utf-8")
+    claude_skill.write_text("old claude\n", encoding="utf-8")
+
+    real_rename = os.rename
+    rename_calls = 0
+
+    fail_on_rename = 4
+
+    def fail_fourth_rename(src: Any, dst: Any, **kwargs: Any) -> None:
+        nonlocal rename_calls
+        rename_calls += 1
+        # 1: agents->backup, 2: stage->agents, 3: claude->backup, 4: stage->claude (fail!)
+        if rename_calls == fail_on_rename:
+            raise OSError("simulated rename failure")
+        real_rename(src, dst, **kwargs)
+
+    monkeypatch.setattr(os, "rename", fail_fourth_rename)
+    code, err = _run_json(
+        ["skill", "install", "--target", "all", "--project", str(project), "--force"], capsys
+    )
+    assert code == ERROR_EXIT
+    assert err["reason"] == "SKILL_WRITE_FAILED"
+    assert agents_skill.read_text(encoding="utf-8") == "old agents\n"
+    assert claude_skill.read_text(encoding="utf-8") == "old claude\n"
+    assert [p.name for p in (project / ".agents/skills").iterdir()] == ["eosa-review"]
+    assert [p.name for p in (project / ".claude/skills").iterdir()] == ["eosa-review"]
+
+
+def test_skill_rejects_ancestor_symlinks_on_project_and_dest(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    real_parent = tmp_path.resolve() / "real-parent"
+    sub = real_parent / "child"
+    sub.mkdir(parents=True)
+    link_parent = tmp_path.resolve() / "link-parent"
+    link_parent.symlink_to(real_parent)
+    aliased_sub = link_parent / "child"
+
+    for argv in (
+        ["skill", "install", "--target", "agents", "--project", str(aliased_sub)],
+        ["skill", "install", "--dest", str(aliased_sub)],
+        ["skill", "remove", "--target", "agents", "--project", str(aliased_sub)],
+        ["skill", "remove", "--dest", str(aliased_sub)],
+    ):
+        code, err = _run_json(argv, capsys)
+        assert code == ERROR_EXIT
+        assert err["reason"] == "SKILL_SYMLINK_REJECTED"
+    assert list(sub.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    ("argv", "expected_location"),
+    [
+        (["skill", "install", "--dest", ""], "/dest"),
+        (["skill", "install", "--dest", "   "], "/dest"),
+        (["skill", "install", "--target", "agents", "--project", ""], "/project"),
+        (["skill", "install", "--target", "agents", "--project", "   "], "/project"),
+        (["skill", "install", "--dest", "/"], "/dest"),
+        (["skill", "install", "--target", "agents", "--project", "/"], "/project"),
+        (["skill", "remove", "--dest", ""], "/dest"),
+        (["skill", "remove", "--dest", "/"], "/dest"),
+    ],
+)
+def test_skill_rejects_empty_whitespace_and_filesystem_root_paths(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    argv: list[str],
+    expected_location: str,
+) -> None:
+    real_tmp = tmp_path.resolve()
+    monkeypatch.chdir(real_tmp)
+    code, err = _run_json(argv, capsys)
+    assert code == ERROR_EXIT
+    assert err["reason"] == "SKILL_PATH_INVALID"
+    assert err["location"] == expected_location
+    assert list(real_tmp.iterdir()) == []
+
+
+def test_skill_readonly_directory_returns_typed_error_not_internal_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    if os.geteuid() == 0:
+        pytest.skip("root bypasses 0555 directory permissions")
+    readonly_dest = tmp_path.resolve() / "ro-dest"
+    readonly_dest.mkdir()
+    readonly_dest.chmod(0o555)
+    try:
+        code, err = _run_json(["skill", "install", "--dest", str(readonly_dest)], capsys)
+        assert code == ERROR_EXIT
+        assert err["code"] != "INTERNAL_ERROR"
+        assert err["reason"] == "SKILL_WRITE_FAILED"
+    finally:
+        readonly_dest.chmod(0o755)
+
+    project = tmp_path.resolve() / "ro-remove"
+    project.mkdir()
+    code, _ = _run_json(
+        ["skill", "install", "--target", "agents", "--project", str(project)], capsys
+    )
+    assert code == 0
+    skills_parent = project / ".agents/skills"
+    skills_parent.chmod(0o555)
+    try:
+        code, err = _run_json(
+            ["skill", "remove", "--target", "agents", "--project", str(project)], capsys
+        )
+        assert code == ERROR_EXIT
+        assert err["code"] != "INTERNAL_ERROR"
+        assert err["reason"] == "SKILL_REMOVE_FAILED"
+    finally:
+        skills_parent.chmod(0o755)
+
 

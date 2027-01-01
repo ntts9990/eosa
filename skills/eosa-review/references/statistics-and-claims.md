@@ -82,8 +82,10 @@ Use `eosa review-claim --input CLAIM.json --json` (`comparison_claim.v1` ->
      `harm_with_blanks`, `no_harm_found`, `undetermined`, `limit_exceeded`,
      `limit_not_exceeded`), stops, and missing outcomes.
 9. **Rendered statistics report (`render-report`):**
-   `eosa render-report --selection SEL.json --synthesis SYN.json --ledger LEDGER.json --format markdown|html`
-   renders a verified projection only when the user requests a formatted report.
+   Generate a report-ready synthesis with `statistics-ledger --ledger LEDGER.json --report-ready --json`
+   (or include `--policy CRITERIA.json`), then run
+   `eosa render-report --selection SEL.json --synthesis SYN.json --ledger LEDGER.json --format md|html`
+   only when the user requests a formatted report.
 
 ## Explicit paired binary evidence (`pair-binary`, `review-pair`)
 

@@ -20,7 +20,7 @@ rules:
    creates it with mode `0700`. If `--root` already exists with group/other
    permissions (for example `0755`), analysis still runs but storage is refused
    with `INSECURE_STORE` / `INSECURE_STORE_PERMISSIONS`, `storage.state: "error"`,
-   `published_record: null`, and top-level `exit_code: 3`.
+   `storage.published_record: null`, and top-level `exit_code: 3`.
 2. **Component contract code, not OS process exit status:** `exit_code` on the
    JSON envelope and `analysis_exit_code` in `invocation.json` record the eosa
    component contract status (`"analysis_exit_code_scope": "component_contract_not_os_process"`),
@@ -45,7 +45,7 @@ rules:
 | --- | --- | --- |
 | Analysis succeeded and stored | `stdout` (empty `stderr`) | Record schema (e.g. `deepeval_record.v3`), `exit_code: 0`, `analysis.state: "result"`, `storage.state: "saved"`; `invocation.json` has `analysis_exit_code: 0` and `analysis_exit_code_scope: "component_contract_not_os_process"`. |
 | Input/analysis refused and diagnostic saved | `stdout` (empty `stderr`) | Record schema, `exit_code: 2`, `analysis.state: "error"` (`analysis.error.schema: "evidence_error.v1"`, `exit_code: 2`), `storage.state: "saved"`; `source/...` (when captured) and `analysis/error.json` are saved and **the `--id` is consumed**. |
-| Storage refused (e.g. existing `0755` `--root` or duplicate ID) | `stdout` (empty `stderr`) | Record schema, `exit_code: 3`, `analysis` preserved, `storage.state: "error"` (`storage.error.schema: "record_error.v1"`, e.g. `code: "INSECURE_STORE"`, `reason: "INSECURE_STORE_PERMISSIONS"`, `next_action: "SECURE_STORE"`), `published_record` is `null` or partial identity. Inspect before retrying. |
+| Storage refused (e.g. existing `0755` `--root` or duplicate ID) | `stdout` (empty `stderr`) | Record schema, `exit_code: 3`, `analysis` preserved, `storage.state: "error"` (`storage.error.schema: "record_error.v1"`, e.g. `code: "INSECURE_STORE"`, `reason: "INSECURE_STORE_PERMISSIONS"`, `next_action: "SECURE_STORE"`), `storage.published_record` is `null` or partial identity. Inspect before retrying. |
 | Pre-storage usage/argument refusal (e.g. invalid `--id`) | `stderr` (empty `stdout`) | `evidence_error.v2` (`code: "USAGE_ERROR"`, `reason: "INVALID_ARGUMENTS_SEE_HELP"`, `exit_code: 2`). No record is written and `--id` is not consumed. |
 
 Never infer whether a diagnostic was saved or an ID was consumed from an exit

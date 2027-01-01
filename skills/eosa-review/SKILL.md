@@ -71,9 +71,12 @@ the next concrete check without turning producer claims into independent proof.
      source error states separate. Never turn missing evidence or evaluator
      errors into zeros or passes.
    - Treat source verdicts as source claims and SHA-256 hashes as byte identity,
-     not independent provenance. Only `acceptance_decision.v3` and
-     `eosa.result_check.v1` carry `merge_authorized` (always `false` in
-     `check-result`; human review required); no eosa output authorizes a merge.
+     not independent provenance. Every result contract that includes
+     `merge_authorized` (including `acceptance_decision.v3`,
+     `eosa.result_check.v1`, `statistics_synthesis.*`,
+     `comparison_claim_review.v1`, and other decision or review contracts)
+     keeps `merge_authorized: false` and requires human review; no eosa output
+     authorizes a merge or deployment.
 
 ## Choose between `eosa-mcp` and the `eosa` CLI
 

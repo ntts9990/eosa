@@ -46,16 +46,20 @@ def _add_destination_options(parser: argparse.ArgumentParser) -> None:
     )
     group.add_argument(
         "--dest",
-        type=Path,
+        type=str,
+        default=None,
         metavar="DIR",
-        help="Existing non-symlink directory to hold the eosa-review skill folder.",
+        help="Existing non-symlink directory (real path) to hold the eosa-review skill folder.",
     )
     parser.add_argument(
         "--project",
-        type=Path,
+        type=str,
         default=None,
         metavar="DIR",
-        help="Existing project directory for --target (defaults to current working directory).",
+        help=(
+            "Existing non-symlink project directory (real path) for --target "
+            "(defaults to current working directory)."
+        ),
     )
     parser.add_argument(
         "--name",
@@ -119,6 +123,14 @@ def _build_report(
     }
 
 
+def _parse_optional_path(raw: str | None, location: str) -> Path | None:
+    if raw is None:
+        return None
+    if not raw or not raw.strip():
+        raise SkillError("SKILL_PATH_INVALID", location)
+    return Path(raw)
+
+
 def _produce(args: argparse.Namespace) -> dict[str, object]:
     action = cast(str, args.skill_command)
     skill = cast(str, args.name)
@@ -126,10 +138,12 @@ def _produce(args: argparse.Namespace) -> dict[str, object]:
         if action == "list":
             assets = load_packaged_skill(skill)
             return _build_report(action, skill, assets, ())
-        dest = cast(Path | None, args.dest)
-        project = cast(Path | None, args.project)
-        if dest is not None and project is not None:
+        raw_dest = cast(str | None, args.dest)
+        raw_project = cast(str | None, args.project)
+        if raw_dest is not None and raw_project is not None:
             raise usage_error()
+        dest = _parse_optional_path(raw_dest, "/dest")
+        project = _parse_optional_path(raw_project, "/project")
         target = cast(str | None, args.target)
         if action == "install":
             assets, destinations = install_skill(

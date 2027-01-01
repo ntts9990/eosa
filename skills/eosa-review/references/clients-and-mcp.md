@@ -32,10 +32,13 @@ eosa skill remove --target agents --project /path/to/your-project --json
 ```
 
 Target aliases `--target codex`, `--target antigravity`, and `--target opencode`
-all resolve to `<project>/.agents/skills/eosa-review`. By default, `install`
-refuses to overwrite existing files (`SKILL_TARGET_EXISTS`) and always rejects
-symlinks and path traversal. Pass `--force` only when intentionally replacing an
-existing non-symlink `eosa-review` directory.
+all resolve to `<project>/.agents/skills/eosa-review`. Pass real, symlink-free
+paths for `--project` and `--dest` (on macOS `/tmp` is a symlink; resolve with
+`pwd -P`). By default, `install` refuses to overwrite existing files
+(`SKILL_TARGET_EXISTS`), rejects symlinks (including ancestor symlinks) and
+path traversal, and refuses to replace or delete any directory containing
+unmanaged files, subdirectories, or hardlinked files. Pass `--force` only when
+intentionally replacing an existing managed `eosa-review` directory.
 
 ## Per-agent skill paths and `eosa-mcp` configuration
 

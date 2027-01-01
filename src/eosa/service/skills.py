@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import errno
 import os
+import secrets
 import stat
 from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
@@ -84,6 +85,20 @@ class SkillDestinationResult:
         return {"target": self.target, "path": self.path, "files": list(self.files)}
 
 
+@dataclass
+class _PreparedInstall:
+    """One staged install destination ready to swap atomically into place."""
+
+    label: str
+    parent_parts: tuple[str, ...]
+    parent_fd: int
+    opened_fds: list[int]
+    staging_name: str
+    had_existing: bool
+    backup_name: str | None = None
+    swapped: bool = False
+
+
 class SkillError(ValueError):
     """Finite failure for packaged skill installation or removal."""
 
@@ -113,6 +128,16 @@ def _validate_skill_name(skill_name: str) -> str:
     if skill_name not in PACKAGED_SKILLS:
         raise SkillError("SKILL_NOT_FOUND", "/name")
     return skill_name
+
+
+def _managed_paths(assets: Sequence[SkillAsset]) -> tuple[frozenset[str], frozenset[str]]:
+    managed_files = frozenset(asset.relative_path for asset in assets)
+    managed_dirs: set[str] = set()
+    for rel in managed_files:
+        parts = rel.split("/")
+        for index in range(1, len(parts)):
+            managed_dirs.add("/".join(parts[:index]))
+    return managed_files, frozenset(managed_dirs)
 
 
 def _collect_traversable(node: Traversable, prefix: tuple[str, ...]) -> list[SkillAsset]:
@@ -148,43 +173,96 @@ def load_packaged_skill(skill_name: str = DEFAULT_SKILL) -> tuple[SkillAsset, ..
 
 def _check_base_path(path: Path, location: str) -> Path:
     raw = str(path)
-    if not raw or "\x00" in raw or ".." in path.parts:
+    if not raw or not raw.strip() or "\x00" in raw or ".." in path.parts:
         raise SkillError("SKILL_PATH_INVALID", location)
-    return path
-
-
-@contextmanager
-def _open_base_dir(path: Path, location: str) -> Generator[int]:
-    checked = _check_base_path(path, location)
-    flags = _dir_flags()
     try:
-        info = checked.lstat()
+        os.fsencode(path)
+    except UnicodeError:
+        raise SkillError("SKILL_PATH_INVALID", location) from None
+    try:
+        absolute = path if path.is_absolute() else Path.cwd() / path
+    except OSError:
+        raise SkillError("SKILL_BASE_NOT_FOUND", location) from None
+    if not absolute.anchor or len(absolute.parts) <= 1:
+        raise SkillError("SKILL_PATH_INVALID", location)
+    return absolute
+
+
+def _close_quietly(fd: int) -> None:
+    try:
+        os.close(fd)
+    except OSError:
+        pass
+
+
+def _step_base_component(
+    descriptor: int, part: str, flags: int, location: str, *, io_reason: str
+) -> int:
+    try:
+        info = os.stat(part, dir_fd=descriptor, follow_symlinks=False)
     except FileNotFoundError:
         raise SkillError("SKILL_BASE_NOT_FOUND", location) from None
     except OSError:
-        raise SkillError("SKILL_WRITE_FAILED", location) from None
+        raise SkillError(io_reason, location) from None
     if stat.S_ISLNK(info.st_mode):
         raise SkillError("SKILL_SYMLINK_REJECTED", location)
     if not stat.S_ISDIR(info.st_mode):
         raise SkillError("SKILL_BASE_NOT_DIRECTORY", location)
     try:
-        fd = os.open(checked, flags)
+        return os.open(part, flags, dir_fd=descriptor)
     except FileNotFoundError:
         raise SkillError("SKILL_BASE_NOT_FOUND", location) from None
     except OSError as exc:
         if exc.errno in {errno.ELOOP, errno.ENOTDIR}:
             raise SkillError("SKILL_SYMLINK_REJECTED", location) from None
-        raise SkillError("SKILL_WRITE_FAILED", location) from None
-    try:
-        yield fd
-    finally:
-        os.close(fd)
+        raise SkillError(io_reason, location) from None
 
 
 @contextmanager
-def _open_existing_subdir(parent_fd: int, name: str, location: str) -> Generator[int]:
+def _open_base_dir(path: Path, location: str, *, io_reason: str) -> Generator[tuple[int, Path]]:
+    """Anchor every component of the base directory without following any symlink."""
+    absolute = _check_base_path(path, location)
     flags = _dir_flags()
-    info = _lstat_entry(parent_fd, name, location)
+    descriptor: int | None = None
+    try:
+        try:
+            descriptor = os.open(absolute.anchor, flags)
+        except OSError:
+            raise SkillError(io_reason, location) from None
+        for part in absolute.parts[1:]:
+            child = _step_base_component(
+                descriptor, part, flags, location, io_reason=io_reason
+            )
+            parent, descriptor = descriptor, child
+            _close_quietly(parent)
+        try:
+            if not stat.S_ISDIR(os.fstat(descriptor).st_mode):
+                raise SkillError("SKILL_BASE_NOT_DIRECTORY", location)
+        except OSError:
+            raise SkillError(io_reason, location) from None
+        yield descriptor, absolute
+    finally:
+        if descriptor is not None:
+            _close_quietly(descriptor)
+
+
+def _lstat_entry(
+    parent_fd: int, name: str, location: str, *, io_reason: str
+) -> os.stat_result | None:
+    try:
+        return os.lstat(name, dir_fd=parent_fd)
+    except FileNotFoundError:
+        return None
+    except OSError:
+        raise SkillError(io_reason, location) from None
+
+
+@contextmanager
+def _open_existing_subdir(
+    parent_fd: int, name: str, location: str, *, io_reason: str
+) -> Generator[int]:
+    flags = _dir_flags()
+    info = _lstat_entry(parent_fd, name, location, io_reason=io_reason)
     if info is None:
         raise SkillError("SKILL_NOT_INSTALLED", location)
     if stat.S_ISLNK(info.st_mode):
@@ -198,16 +276,16 @@ def _open_existing_subdir(parent_fd: int, name: str, location: str) -> Generator
     except OSError as exc:
         if exc.errno in {errno.ELOOP, errno.ENOTDIR}:
             raise SkillError("SKILL_SYMLINK_REJECTED", location) from None
-        raise SkillError("SKILL_REMOVE_FAILED", location) from None
+        raise SkillError(io_reason, location) from None
     try:
         yield fd
     finally:
-        os.close(fd)
+        _close_quietly(fd)
 
 
 def _ensure_subdir(parent_fd: int, name: str, location: str) -> int:
     flags = _dir_flags()
-    info = _lstat_entry(parent_fd, name, location)
+    info = _lstat_entry(parent_fd, name, location, io_reason="SKILL_WRITE_FAILED")
     if info is not None:
         if stat.S_ISLNK(info.st_mode):
             raise SkillError("SKILL_SYMLINK_REJECTED", location)
@@ -228,52 +306,103 @@ def _ensure_subdir(parent_fd: int, name: str, location: str) -> int:
         raise SkillError("SKILL_WRITE_FAILED", location) from None
 
 
-def _lstat_entry(parent_fd: int, name: str, location: str) -> os.stat_result | None:
+def _listdir_safe(dir_fd: int, location: str, *, io_reason: str) -> list[str]:
     try:
-        return os.lstat(name, dir_fd=parent_fd)
-    except FileNotFoundError:
-        return None
+        return sorted(os.listdir(dir_fd))
     except OSError:
-        raise SkillError("SKILL_WRITE_FAILED", location) from None
+        raise SkillError(io_reason, location) from None
 
 
 def _scan_existing_skill_dir(
-    dir_fd: int, prefix: tuple[str, ...], location: str
-) -> list[str]:
-    """List regular files in an existing skill directory, refusing any symlink or special file."""
-    found: list[str] = []
-    for name in sorted(os.listdir(dir_fd)):
-        info = _lstat_entry(dir_fd, name, location)
+    dir_fd: int, prefix: tuple[str, ...], location: str, *, io_reason: str
+) -> tuple[list[str], list[str]]:
+    """Return regular files and subdirectories, refusing symlinks, hardlinks, and special files."""
+    files_found: list[str] = []
+    dirs_found: list[str] = []
+    for name in _listdir_safe(dir_fd, location, io_reason=io_reason):
+        info = _lstat_entry(dir_fd, name, location, io_reason=io_reason)
         if info is None:
             continue
+        rel = "/".join((*prefix, name))
         if stat.S_ISLNK(info.st_mode):
             raise SkillError("SKILL_SYMLINK_REJECTED", location)
         if stat.S_ISDIR(info.st_mode):
-            with _open_existing_subdir(dir_fd, name, location) as child_fd:
-                found.extend(_scan_existing_skill_dir(child_fd, (*prefix, name), location))
+            dirs_found.append(rel)
+            with _open_existing_subdir(dir_fd, name, location, io_reason=io_reason) as child_fd:
+                child_files, child_dirs = _scan_existing_skill_dir(
+                    child_fd, (*prefix, name), location, io_reason=io_reason
+                )
+            files_found.extend(child_files)
+            dirs_found.extend(child_dirs)
             continue
-        if not stat.S_ISREG(info.st_mode):
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink > 1:
             raise SkillError("SKILL_DIR_INVALID", location)
-        found.append("/".join((*prefix, name)))
-    return found
+        files_found.append(rel)
+    return files_found, dirs_found
 
 
-def _clear_verified_dir(dir_fd: int, location: str) -> None:
-    """Remove all verified regular files and subdirectories beneath an open directory fd."""
-    for name in sorted(os.listdir(dir_fd)):
-        info = _lstat_entry(dir_fd, name, location)
+def _validate_managed_contents(
+    existing_files: Sequence[str],
+    existing_dirs: Sequence[str],
+    assets: Sequence[SkillAsset],
+    location: str,
+) -> list[str]:
+    """Require SKILL.md as a regular file and reject any file or directory outside packaged set."""
+    managed_files, managed_dirs = _managed_paths(assets)
+    if "SKILL.md" not in existing_files:
+        raise SkillError("SKILL_DIR_INVALID", location)
+    if not set(existing_files) <= managed_files or not set(existing_dirs) <= managed_dirs:
+        raise SkillError("SKILL_DIR_INVALID", location)
+    return sorted(existing_files)
+
+
+def _clear_verified_dir(dir_fd: int, location: str, *, io_reason: str) -> None:
+    """Remove verified regular files and subdirectories beneath an open directory fd."""
+    for name in _listdir_safe(dir_fd, location, io_reason=io_reason):
+        info = _lstat_entry(dir_fd, name, location, io_reason=io_reason)
         if info is None:
             continue
         if stat.S_ISLNK(info.st_mode):
             raise SkillError("SKILL_SYMLINK_REJECTED", location)
         if stat.S_ISDIR(info.st_mode):
-            with _open_existing_subdir(dir_fd, name, location) as child_fd:
-                _clear_verified_dir(child_fd, location)
-            os.rmdir(name, dir_fd=dir_fd)
+            with _open_existing_subdir(dir_fd, name, location, io_reason=io_reason) as child_fd:
+                _clear_verified_dir(child_fd, location, io_reason=io_reason)
+            try:
+                os.rmdir(name, dir_fd=dir_fd)
+            except OSError:
+                raise SkillError(io_reason, location) from None
         elif stat.S_ISREG(info.st_mode):
-            os.unlink(name, dir_fd=dir_fd)
+            if info.st_nlink > 1:
+                raise SkillError("SKILL_DIR_INVALID", location)
+            try:
+                os.unlink(name, dir_fd=dir_fd)
+            except OSError:
+                raise SkillError(io_reason, location) from None
         else:
             raise SkillError("SKILL_DIR_INVALID", location)
+
+
+def _remove_dir_best_effort(parent_fd: int, name: str, location: str, *, io_reason: str) -> None:
+    info = _lstat_entry(parent_fd, name, location, io_reason=io_reason)
+    if info is None or stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+        return
+    with _open_existing_subdir(parent_fd, name, location, io_reason=io_reason) as child_fd:
+        _clear_verified_dir(child_fd, location, io_reason=io_reason)
+    try:
+        os.rmdir(name, dir_fd=parent_fd)
+    except OSError:
+        raise SkillError(io_reason, location) from None
+
+
+def _open_parent_step(
+    parent_fd: int, part: str, *, location: str, io_reason: str
+) -> int:
+    try:
+        return os.open(part, _dir_flags(), dir_fd=parent_fd)
+    except OSError as exc:
+        if exc.errno in {errno.ELOOP, errno.ENOTDIR}:
+            raise SkillError("SKILL_SYMLINK_REJECTED", location) from None
+        raise SkillError(io_reason, location) from None
 
 
 def _walk_existing_parents(
@@ -282,71 +411,89 @@ def _walk_existing_parents(
     *,
     location: str,
     missing_reason: str | None,
+    io_reason: str,
 ) -> tuple[int, list[int]] | None:
     """Open existing parent directories without following symlinks."""
     opened: list[int] = []
     current_fd = base_fd
     try:
         for part in parent_parts:
-            info = _lstat_entry(current_fd, part, location)
+            info = _lstat_entry(current_fd, part, location, io_reason=io_reason)
             if info is None:
                 if missing_reason is not None:
                     raise SkillError(missing_reason, location)
                 for fd in reversed(opened):
-                    os.close(fd)
+                    _close_quietly(fd)
                 return None
             if stat.S_ISLNK(info.st_mode):
                 raise SkillError("SKILL_SYMLINK_REJECTED", location)
             if not stat.S_ISDIR(info.st_mode):
                 raise SkillError("SKILL_TARGET_NOT_DIRECTORY", location)
-            child_fd = os.open(part, _dir_flags(), dir_fd=current_fd)
+            child_fd = _open_parent_step(current_fd, part, location=location, io_reason=io_reason)
             opened.append(child_fd)
             current_fd = child_fd
     except BaseException:
         for fd in reversed(opened):
-            os.close(fd)
+            _close_quietly(fd)
         raise
     return current_fd, opened
 
 
 def _check_existing_install_target(
-    parent_fd: int, skill_name: str, *, force: bool, location: str
-) -> None:
-    target_info = _lstat_entry(parent_fd, skill_name, location)
+    parent_fd: int,
+    skill_name: str,
+    assets: Sequence[SkillAsset],
+    *,
+    force: bool,
+    location: str,
+) -> bool:
+    """Return True if a valid replaceable skill directory exists, False if absent."""
+    target_info = _lstat_entry(parent_fd, skill_name, location, io_reason="SKILL_WRITE_FAILED")
     if target_info is None:
-        return
+        return False
     if stat.S_ISLNK(target_info.st_mode):
         raise SkillError("SKILL_SYMLINK_REJECTED", location)
     if not force:
         raise SkillError("SKILL_TARGET_EXISTS", location)
     if not stat.S_ISDIR(target_info.st_mode):
         raise SkillError("SKILL_TARGET_NOT_DIRECTORY", location)
-    with _open_existing_subdir(parent_fd, skill_name, location) as skill_fd:
-        existing = _scan_existing_skill_dir(skill_fd, (), location)
-        if existing and "SKILL.md" not in existing:
-            raise SkillError("SKILL_DIR_INVALID", location)
+    with _open_existing_subdir(
+        parent_fd, skill_name, location, io_reason="SKILL_WRITE_FAILED"
+    ) as skill_fd:
+        existing_files, existing_dirs = _scan_existing_skill_dir(
+            skill_fd, (), location, io_reason="SKILL_WRITE_FAILED"
+        )
+        _validate_managed_contents(existing_files, existing_dirs, assets, location)
+    return True
 
 
 def _preflight_install_route(
     base_fd: int,
     parent_parts: Sequence[str],
     skill_name: str,
+    assets: Sequence[SkillAsset],
     *,
     force: bool,
     location: str,
 ) -> None:
     """Check one install destination before modifying anything on disk."""
     walked = _walk_existing_parents(
-        base_fd, parent_parts, location=location, missing_reason=None
+        base_fd,
+        parent_parts,
+        location=location,
+        missing_reason=None,
+        io_reason="SKILL_WRITE_FAILED",
     )
     if walked is None:
         return
     current_fd, opened = walked
     try:
-        _check_existing_install_target(current_fd, skill_name, force=force, location=location)
+        _check_existing_install_target(
+            current_fd, skill_name, assets, force=force, location=location
+        )
     finally:
         for fd in reversed(opened):
-            os.close(fd)
+            _close_quietly(fd)
 
 
 def _write_asset(skill_fd: int, asset: SkillAsset, location: str) -> None:
@@ -365,102 +512,203 @@ def _write_asset(skill_fd: int, asset: SkillAsset, location: str) -> None:
             while written < len(view):
                 written += os.write(file_fd, view[written:])
         finally:
-            os.close(file_fd)
+            _close_quietly(file_fd)
     except SkillError:
         raise
     except OSError:
         raise SkillError("SKILL_WRITE_FAILED", location) from None
     finally:
         for fd in reversed(opened):
-            os.close(fd)
+            _close_quietly(fd)
 
 
-def _write_fresh_skill_dir(
-    parent_fd: int, skill_name: str, assets: Sequence[SkillAsset], location: str
-) -> None:
-    try:
-        os.mkdir(skill_name, _DIR_MODE, dir_fd=parent_fd)
-    except FileExistsError:
-        raise SkillError("SKILL_TARGET_EXISTS", location) from None
-    try:
-        with _open_existing_subdir(parent_fd, skill_name, location) as skill_fd:
-            for asset in assets:
-                _write_asset(skill_fd, asset, location)
-    except BaseException:
-        with _open_existing_subdir(parent_fd, skill_name, location) as skill_fd:
-            _clear_verified_dir(skill_fd, location)
-        os.rmdir(skill_name, dir_fd=parent_fd)
-        raise
-
-
-def _install_one(
+def _stage_one(
     base_fd: int,
-    parent_parts: Sequence[str],
+    route: tuple[str, tuple[str, ...]],
     skill_name: str,
     assets: Sequence[SkillAsset],
     *,
     force: bool,
     location: str,
-) -> tuple[str, ...]:
+) -> _PreparedInstall:
+    """Ensure parent directories and write all packaged assets into a sibling staging dir."""
+    label, parent_parts = route
     opened: list[int] = []
     current_fd = base_fd
+    staging_name: str | None = None
     try:
         for part in parent_parts:
             child_fd = _ensure_subdir(current_fd, part, location)
             opened.append(child_fd)
             current_fd = child_fd
-        existing = _lstat_entry(current_fd, skill_name, location)
-        if existing is not None:
-            if stat.S_ISLNK(existing.st_mode):
-                raise SkillError("SKILL_SYMLINK_REJECTED", location)
-            if not force:
-                raise SkillError("SKILL_TARGET_EXISTS", location)
-            if not stat.S_ISDIR(existing.st_mode):
-                raise SkillError("SKILL_TARGET_NOT_DIRECTORY", location)
-            with _open_existing_subdir(current_fd, skill_name, location) as skill_fd:
-                _clear_verified_dir(skill_fd, location)
-                for asset in assets:
-                    _write_asset(skill_fd, asset, location)
-        else:
-            _write_fresh_skill_dir(current_fd, skill_name, assets, location)
-        return tuple(asset.relative_path for asset in assets)
-    finally:
+        had_existing = _check_existing_install_target(
+            current_fd, skill_name, assets, force=force, location=location
+        )
+        staging_name = f".eosa-skill-stage-{secrets.token_hex(8)}"
+        try:
+            os.mkdir(staging_name, _DIR_MODE, dir_fd=current_fd)
+        except OSError:
+            staging_name = None
+            raise SkillError("SKILL_WRITE_FAILED", location) from None
+        with _open_existing_subdir(
+            current_fd, staging_name, location, io_reason="SKILL_WRITE_FAILED"
+        ) as stage_fd:
+            for asset in assets:
+                _write_asset(stage_fd, asset, location)
+        return _PreparedInstall(label, parent_parts, current_fd, opened, staging_name, had_existing)
+    except BaseException:
+        if staging_name is not None:
+            try:
+                _remove_dir_best_effort(
+                    current_fd, staging_name, location, io_reason="SKILL_WRITE_FAILED"
+                )
+            except SkillError:
+                pass
         for fd in reversed(opened):
-            os.close(fd)
+            _close_quietly(fd)
+        raise
 
 
-def _remove_one(
-    base_fd: int, parent_parts: Sequence[str], skill_name: str, location: str
-) -> tuple[str, ...]:
-    walked = _walk_existing_parents(
-        base_fd, parent_parts, location=location, missing_reason="SKILL_NOT_INSTALLED"
+def _commit_prepared(
+    prepared: _PreparedInstall,
+    skill_name: str,
+    assets: Sequence[SkillAsset],
+    *,
+    force: bool,
+    location: str,
+) -> None:
+    """Swap one staged directory into skill_name, preserving an existing install in backup_name."""
+    had_existing = _check_existing_install_target(
+        prepared.parent_fd, skill_name, assets, force=force, location=location
     )
-    assert walked is not None
-    current_fd, opened = walked
+    if had_existing:
+        backup_name = f".eosa-skill-backup-{secrets.token_hex(8)}"
+        try:
+            os.rename(
+                skill_name,
+                backup_name,
+                src_dir_fd=prepared.parent_fd,
+                dst_dir_fd=prepared.parent_fd,
+            )
+        except OSError:
+            raise SkillError("SKILL_WRITE_FAILED", location) from None
+        prepared.backup_name = backup_name
     try:
-        existing = _verify_removable_target(current_fd, skill_name, location)
-        with _open_existing_subdir(current_fd, skill_name, location) as skill_fd:
-            _clear_verified_dir(skill_fd, location)
-        os.rmdir(skill_name, dir_fd=current_fd)
-        return tuple(sorted(existing))
-    finally:
-        for fd in reversed(opened):
-            os.close(fd)
+        os.rename(
+            prepared.staging_name,
+            skill_name,
+            src_dir_fd=prepared.parent_fd,
+            dst_dir_fd=prepared.parent_fd,
+        )
+    except OSError:
+        raise SkillError("SKILL_WRITE_FAILED", location) from None
+    prepared.swapped = True
 
 
-def _verify_removable_target(parent_fd: int, skill_name: str, location: str) -> list[str]:
-    info = _lstat_entry(parent_fd, skill_name, location)
+def _rollback_prepared(
+    items: Sequence[_PreparedInstall], skill_name: str, location: str
+) -> None:
+    """Restore any backed-up directories and clean up all staging directories after a failure."""
+    for item in reversed(items):
+        if item.swapped:
+            try:
+                _remove_dir_best_effort(
+                    item.parent_fd, skill_name, location, io_reason="SKILL_WRITE_FAILED"
+                )
+            except SkillError:
+                pass
+            item.swapped = False
+        if item.backup_name is not None:
+            try:
+                os.rename(
+                    item.backup_name,
+                    skill_name,
+                    src_dir_fd=item.parent_fd,
+                    dst_dir_fd=item.parent_fd,
+                )
+                item.backup_name = None
+            except OSError:
+                pass
+        try:
+            _remove_dir_best_effort(
+                item.parent_fd, item.staging_name, location, io_reason="SKILL_WRITE_FAILED"
+            )
+        except SkillError:
+            pass
+
+
+def _verify_removable_target(
+    parent_fd: int, skill_name: str, assets: Sequence[SkillAsset], location: str
+) -> list[str]:
+    info = _lstat_entry(parent_fd, skill_name, location, io_reason="SKILL_REMOVE_FAILED")
     if info is None:
         raise SkillError("SKILL_NOT_INSTALLED", location)
     if stat.S_ISLNK(info.st_mode):
         raise SkillError("SKILL_SYMLINK_REJECTED", location)
     if not stat.S_ISDIR(info.st_mode):
         raise SkillError("SKILL_TARGET_NOT_DIRECTORY", location)
-    with _open_existing_subdir(parent_fd, skill_name, location) as skill_fd:
-        existing = _scan_existing_skill_dir(skill_fd, (), location)
-        if "SKILL.md" not in existing:
-            raise SkillError("SKILL_DIR_INVALID", location)
-        return existing
+    with _open_existing_subdir(
+        parent_fd, skill_name, location, io_reason="SKILL_REMOVE_FAILED"
+    ) as skill_fd:
+        existing_files, existing_dirs = _scan_existing_skill_dir(
+            skill_fd, (), location, io_reason="SKILL_REMOVE_FAILED"
+        )
+        return _validate_managed_contents(existing_files, existing_dirs, assets, location)
+
+
+def _remove_one(
+    base_fd: int,
+    parent_parts: Sequence[str],
+    skill_name: str,
+    assets: Sequence[SkillAsset],
+    location: str,
+) -> tuple[str, ...]:
+    walked = _walk_existing_parents(
+        base_fd,
+        parent_parts,
+        location=location,
+        missing_reason="SKILL_NOT_INSTALLED",
+        io_reason="SKILL_REMOVE_FAILED",
+    )
+    assert walked is not None
+    current_fd, opened = walked
+    try:
+        existing = _verify_removable_target(current_fd, skill_name, assets, location)
+        with _open_existing_subdir(
+            current_fd, skill_name, location, io_reason="SKILL_REMOVE_FAILED"
+        ) as skill_fd:
+            _clear_verified_dir(skill_fd, location, io_reason="SKILL_REMOVE_FAILED")
+        try:
+            os.rmdir(skill_name, dir_fd=current_fd)
+        except OSError:
+            raise SkillError("SKILL_REMOVE_FAILED", location) from None
+        return tuple(existing)
+    finally:
+        for fd in reversed(opened):
+            _close_quietly(fd)
+
+
+def _check_removable(
+    base_fd: int,
+    parent_parts: Sequence[str],
+    skill_name: str,
+    assets: Sequence[SkillAsset],
+    location: str,
+) -> None:
+    walked = _walk_existing_parents(
+        base_fd,
+        parent_parts,
+        location=location,
+        missing_reason="SKILL_NOT_INSTALLED",
+        io_reason="SKILL_REMOVE_FAILED",
+    )
+    assert walked is not None
+    current_fd, opened = walked
+    try:
+        _verify_removable_target(current_fd, skill_name, assets, location)
+    finally:
+        for fd in reversed(opened):
+            _close_quietly(fd)
 
 
 def _resolve_routes(
@@ -483,24 +731,55 @@ def install_skill(
     dest: Path | None = None,
     force: bool = False,
 ) -> tuple[tuple[SkillAsset, ...], tuple[SkillDestinationResult, ...]]:
-    """Install one packaged skill into validated destination directories."""
+    """Install one packaged skill atomically into validated destination directories."""
     validated = _validate_skill_name(skill_name)
     assets = load_packaged_skill(validated)
     base, location, routes = _resolve_routes(target, project, dest)
-    with _open_base_dir(base, location) as base_fd:
+    with _open_base_dir(base, location, io_reason="SKILL_WRITE_FAILED") as (base_fd, base_display):
         for _, parent_parts in routes:
             _preflight_install_route(
-                base_fd, parent_parts, validated, force=force, location=location
-            )
-        results: list[SkillDestinationResult] = []
-        base_display = base.resolve()
-        for label, parent_parts in routes:
-            written = _install_one(
                 base_fd, parent_parts, validated, assets, force=force, location=location
             )
-            full_path = base_display.joinpath(*parent_parts, validated)
-            results.append(SkillDestinationResult(label, str(full_path), written))
-    return assets, tuple(results)
+        prepared: list[_PreparedInstall] = []
+        try:
+            for route in routes:
+                prepared.append(
+                    _stage_one(
+                        base_fd,
+                        route,
+                        validated,
+                        assets,
+                        force=force,
+                        location=location,
+                    )
+                )
+            for item in prepared:
+                _commit_prepared(item, validated, assets, force=force, location=location)
+        except BaseException:
+            _rollback_prepared(prepared, validated, location)
+            raise
+        finally:
+            for item in prepared:
+                if item.backup_name is not None:
+                    try:
+                        _remove_dir_best_effort(
+                            item.parent_fd,
+                            item.backup_name,
+                            location,
+                            io_reason="SKILL_WRITE_FAILED",
+                        )
+                    except SkillError:
+                        pass
+                for fd in reversed(item.opened_fds):
+                    _close_quietly(fd)
+        written = tuple(asset.relative_path for asset in assets)
+        results = tuple(
+            SkillDestinationResult(
+                item.label, str(base_display.joinpath(*item.parent_parts, validated)), written
+            )
+            for item in prepared
+        )
+    return assets, results
 
 
 def remove_skill(
@@ -510,33 +789,16 @@ def remove_skill(
     project: Path | None = None,
     dest: Path | None = None,
 ) -> tuple[tuple[SkillAsset, ...], tuple[SkillDestinationResult, ...]]:
-    """Safely remove an installed skill directory without touching parent dirs or configs."""
+    """Safely remove an installed skill directory without touching unmanaged files or configs."""
     validated = _validate_skill_name(skill_name)
     assets = load_packaged_skill(validated)
     base, location, routes = _resolve_routes(target, project, dest)
-    with _open_base_dir(base, location) as base_fd:
-        # Pre-check every destination before deleting any directory.
+    with _open_base_dir(base, location, io_reason="SKILL_REMOVE_FAILED") as (base_fd, base_display):
         for _, parent_parts in routes:
-            _check_removable(base_fd, parent_parts, validated, location)
+            _check_removable(base_fd, parent_parts, validated, assets, location)
         results: list[SkillDestinationResult] = []
-        base_display = base.resolve()
         for label, parent_parts in routes:
-            removed = _remove_one(base_fd, parent_parts, validated, location)
+            removed = _remove_one(base_fd, parent_parts, validated, assets, location)
             full_path = base_display.joinpath(*parent_parts, validated)
             results.append(SkillDestinationResult(label, str(full_path), removed))
     return assets, tuple(results)
-
-
-def _check_removable(
-    base_fd: int, parent_parts: Sequence[str], skill_name: str, location: str
-) -> None:
-    walked = _walk_existing_parents(
-        base_fd, parent_parts, location=location, missing_reason="SKILL_NOT_INSTALLED"
-    )
-    assert walked is not None
-    current_fd, opened = walked
-    try:
-        _verify_removable_target(current_fd, skill_name, location)
-    finally:
-        for fd in reversed(opened):
-            os.close(fd)

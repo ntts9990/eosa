@@ -5256,6 +5256,19 @@ def _skill_cli_pilot(cli: Path, work: Path) -> None:
         "installed skill install accepted a symlinked project directory",
     )
 
+    ancestor_sub = linked / "sub"
+    (project / "sub").mkdir()
+    ancestor_refusal = wheel.command(
+        [str(cli), "skill", "install", "--dest", str(ancestor_sub), "--json"],
+        work,
+    )
+    wheel.require(
+        ancestor_refusal.returncode == EVIDENCE_ERROR_EXIT
+        and ancestor_refusal.stdout == ""
+        and json.loads(ancestor_refusal.stderr)["reason"] == "SKILL_SYMLINK_REJECTED",
+        "installed skill install accepted an ancestor symlink",
+    )
+
     escape_refusal = wheel.command(
         [
             str(cli),
