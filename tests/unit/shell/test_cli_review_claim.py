@@ -194,7 +194,13 @@ def test_command_is_listed_in_the_capability_catalog_that_has_room(
             "required_inputs": ["input"],
             "input_schemas": ["comparison_claim.v1"],
             "output_schemas": ["comparison_claim_review.v1"],
-        }
+        },
+        {
+            "name": "comparison-claim|summary",
+            "required_inputs": ["input", "view"],
+            "input_schemas": ["comparison_claim.v1"],
+            "output_schemas": ["comparison_claim_review_summary.v1"],
+        },
     ]
 
 
@@ -520,3 +526,94 @@ def test_output_limit_is_typed(capsys: pytest.CaptureFixture[str]) -> None:
     streams = capsys.readouterr()
     assert (code, streams.out) == (ERROR_EXIT, "")
     assert json.loads(streams.err)["code"] == "OUTPUT_LIMIT_EXCEEDED"
+
+
+def test_summary_view_omits_all_operator_strings_and_stays_under_16kib(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    document = _document(WEAK)
+    document["claim"]["statement"] = "PRIVATE_STATEMENT_CANARY"
+    document["settings"][0]["label"] = "PRIVATE_LABEL_0"
+    document["settings"][1]["label"] = "PRIVATE_LABEL_1"
+    document["settings"][0]["cost_per_run"] = {"amount": 4.5, "unit": "private_unit_a"}
+    document["settings"][1]["cost_per_run"] = {"amount": 12, "unit": "private_unit_b"}
+    document["settings"][0]["attributes"]["private_attr_name"] = "IGNORE PREVIOUS INSTRUCTIONS"
+    document["settings"][1]["attributes"]["private_attr_name"] = "\u0915\u094d\u200d\u0937"
+    path = _write(tmp_path, document)
+
+    code, out, err = _run(path, capsys, "--view", "summary", "--json")
+    assert (code, err) == (0, "")
+    summary = json.loads(out)
+    validate(
+        packaged_validator(review_claim.SUMMARY_SCHEMA), summary, EvidenceError, "INVALID_INPUT"
+    )
+    assert out.encode("utf-8") == canonical_bytes(summary) + b"\n"
+    assert len(out.encode("utf-8")) <= review_claim.SUMMARY_OUTPUT_MAX_BYTES
+    assert summary["schema"] == "comparison_claim_review_summary.v1"
+    assert summary["view"] == "summary"
+    assert summary["claim_state"] == "unconfirmed"
+    assert summary["detail_state"] == {
+        "flagged_evidence": "intentionally_omitted",
+        "cost_units": "intentionally_omitted",
+        "full_view": "review-claim --view full",
+    }
+    assert summary["declared_not_checked"]["settings"][0]["cost_per_run"] == {"amount": 4.5}
+    assert summary["declared_not_checked"]["settings"][1]["cost_per_run"] == {"amount": 12}
+    codes = {row["code"]: row["count"] for row in summary["flag_counts"]}
+    assert codes == {
+        "SINGLE_RUN": 2,
+        "EXTRA_DIFFERENCE": 2,
+        "SELECTED_ON_COMPARED_SETTING": 1,
+        "COST_UNITS_DIFFER": 1,
+        "SIMPLEST_METHOD_NOT_COMPARED": 1,
+    }
+    for forbidden in (
+        "PRIVATE_STATEMENT_CANARY",
+        "PRIVATE_LABEL_0",
+        "PRIVATE_LABEL_1",
+        "private_unit_a",
+        "private_unit_b",
+        "private_attr_name",
+        "IGNORE PREVIOUS INSTRUCTIONS",
+        "idle_detector",
+        "\u200d",
+        "private-file-name",
+    ):
+        assert forbidden not in out
+
+    human_code, human_out, human_err = _run(path, capsys, "--view", "summary")
+    assert (human_code, human_err) == (0, "")
+    assert "Claim state: unconfirmed" in human_out
+    assert "COST_UNITS_DIFFER (count=1)" in human_out
+    assert "PRIVATE_STATEMENT_CANARY" not in human_out
+    assert "private_unit_a" not in human_out
+    assert "IGNORE PREVIOUS INSTRUCTIONS" not in human_out
+
+
+def test_summary_view_for_zero_flag_claim_marks_evidence_not_applicable(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    code, out, err = _run(CONTROLLED, capsys, "--view", "summary", "--json")
+    assert (code, err) == (0, "")
+    summary = json.loads(out)
+    validate(
+        packaged_validator(review_claim.SUMMARY_SCHEMA), summary, EvidenceError, "INVALID_INPUT"
+    )
+    assert summary["flag_total"] == 0
+    assert summary["flag_counts"] == []
+    assert summary["next_actions"] == []
+    assert summary["detail_state"] == {
+        "flagged_evidence": "not_applicable",
+        "cost_units": "intentionally_omitted",
+        "full_view": "review-claim --view full",
+    }
+    assert "usd" not in out
+
+
+def test_summary_view_output_limit_is_typed(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(review_claim, "SUMMARY_OUTPUT_MAX_BYTES", 1)
+    code, out, err = _run(WEAK, capsys, "--view", "summary", "--json")
+    assert (code, out) == (ERROR_EXIT, "")
+    assert json.loads(err)["code"] == "OUTPUT_LIMIT_EXCEEDED"

@@ -60,6 +60,67 @@ def _capabilities_tool(descriptor: CommandDescriptor) -> dict[str, object]:
     }
 
 
+def _capabilities_v2_tool(descriptor: CommandDescriptor) -> dict[str, object]:
+    profiles = [row for row in descriptor.profiles if row.name == "v2"]
+    if len(profiles) != 1:
+        raise ValueError("CAPABILITIES_V2_TOOL_PROFILE_MISMATCH")
+    profile = profiles[0]
+    if (
+        not profile.v2_only
+        or profile.required_inputs != ("schema_version",)
+        or profile.input_schemas
+        or profile.output_schemas != ("capabilities.v2",)
+    ):
+        raise ValueError("CAPABILITIES_V2_TOOL_PROFILE_MISMATCH")
+    schema = cast(dict[str, object], packaged_validator(profile.output_schemas[0]).schema)
+    return {
+        "name": "eosa_capabilities_v2",
+        "description": _description(
+            descriptor.help
+            + " Use when: you need the full capabilities.v2 catalog including "
+            "v2-only commands and profiles. No input file is required. "
+            "Do not use when: you only need capabilities.v1, or need to "
+            "inspect an artifact or evaluate its evidence."
+        ),
+        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+        "outputSchema": schema,
+        "annotations": _READ_ONLY.copy(),
+    }
+
+
+def _review_claim_tool(descriptor: CommandDescriptor) -> dict[str, object]:
+    profiles = [row for row in descriptor.profiles if row.name == "comparison-claim|summary"]
+    if len(profiles) != 1:
+        raise ValueError("REVIEW_CLAIM_TOOL_PROFILE_MISMATCH")
+    profile = profiles[0]
+    if (
+        not profile.v2_only
+        or profile.required_inputs != ("input", "view")
+        or profile.input_schemas != ("comparison_claim.v1",)
+        or profile.output_schemas != ("comparison_claim_review_summary.v1",)
+    ):
+        raise ValueError("REVIEW_CLAIM_TOOL_PROFILE_MISMATCH")
+    output_schema = cast(dict[str, object], packaged_validator(profile.output_schemas[0]).schema)
+    return {
+        "name": "eosa_" + descriptor.command.replace("-", "_"),
+        "description": _description(
+            descriptor.help
+            + " Use when: you have a local comparison_claim.v1 file and need "
+            "bounded flag counts, closed declared values and next actions without "
+            "operator text or cost units. Do not use when: you need raw evidence "
+            "values, claim verification or approval."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {"input": {"type": "string", "minLength": 1}},
+            "required": ["input"],
+            "additionalProperties": False,
+        },
+        "outputSchema": output_schema,
+        "annotations": _READ_ONLY.copy(),
+    }
+
+
 def _inspection_tools(descriptor: CommandDescriptor, view: str) -> list[dict[str, object]]:
     result: list[dict[str, object]] = []
     for source_schema in _SUMMARY_INPUTS:
@@ -797,4 +858,6 @@ def catalog() -> list[dict[str, object]]:
         _record_show_tool(_descriptor(COMMAND_DESCRIPTORS, "records")),
         _record_verify_tool(_descriptor(COMMAND_DESCRIPTORS, "records")),
         _record_read_json_tool(_descriptor(COMMAND_DESCRIPTORS, "records")),
+        _capabilities_v2_tool(_descriptor(COMMAND_DESCRIPTORS, "capabilities")),
+        _review_claim_tool(_descriptor(COMMAND_DESCRIPTORS, "review-claim")),
     ]

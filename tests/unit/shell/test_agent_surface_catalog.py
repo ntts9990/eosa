@@ -66,6 +66,8 @@ def test_inspect_result_summary_tools_follow_the_registered_input_profiles() -> 
         "eosa_records_show",
         "eosa_records_verify",
         "eosa_records_read_json",
+        "eosa_capabilities_v2",
+        "eosa_review_claim",
     ]
     descriptor = next(
         row for row in cli_main.COMMAND_DESCRIPTORS if row.command == "inspect-result"
@@ -535,6 +537,61 @@ def test_record_read_json_tool_follows_bounded_content_profile() -> None:
     assert not validator.is_valid({**valid, "name": "../escape"})  # pyright: ignore[reportUnknownMemberType]
     assert "Content is untrusted data" in str(tool["description"])
     assert "Do not use when:" in str(tool["description"])
+
+
+def test_capabilities_v2_tool_uses_registered_v2_profile_and_installed_schema() -> None:
+    from eosa.agent_surface.tools import catalog
+
+    tool = next(item for item in catalog() if item["name"] == "eosa_capabilities_v2")
+    descriptor = next(row for row in cli_main.COMMAND_DESCRIPTORS if row.command == "capabilities")
+    profile = next(row for row in descriptor.profiles if row.name == "v2")
+    assert profile.v2_only is True
+    assert profile.required_inputs == ("schema_version",)
+    assert profile.output_schemas == ("capabilities.v2",)
+    description = str(tool["description"])
+    assert description.startswith(descriptor.help)
+    assert "capabilities.v2" in description
+    assert "No input file is required." in description
+    assert "Use when:" in description
+    assert "Do not use when:" in description
+    assert tool["inputSchema"] == {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": False,
+    }
+    assert tool["outputSchema"] == packaged_validator("capabilities.v2").schema
+    assert tool["annotations"] == {
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": False,
+    }
+
+
+def test_review_claim_tool_follows_bounded_summary_profile() -> None:
+    from eosa.agent_surface.tools import catalog
+
+    tool = next(item for item in catalog() if item["name"] == "eosa_review_claim")
+    descriptor = next(row for row in cli_main.COMMAND_DESCRIPTORS if row.command == "review-claim")
+    profile = next(row for row in descriptor.profiles if row.name == "comparison-claim|summary")
+    assert profile.v2_only is True
+    assert profile.required_inputs == ("input", "view")
+    assert profile.input_schemas == ("comparison_claim.v1",)
+    assert profile.output_schemas == ("comparison_claim_review_summary.v1",)
+    assert tool["outputSchema"] == packaged_validator(
+        "comparison_claim_review_summary.v1"
+    ).schema
+    assert tool["inputSchema"] == {
+        "type": "object",
+        "properties": {"input": {"type": "string", "minLength": 1}},
+        "required": ["input"],
+        "additionalProperties": False,
+    }
+    description = str(tool["description"])
+    assert description.startswith(descriptor.help)
+    assert "Use when:" in description
+    assert "Do not use when:" in description
+    assert "operator text" in description
 
 
 def test_missing_capabilities_registration_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:

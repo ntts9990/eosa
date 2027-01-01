@@ -264,3 +264,51 @@ conformance gap in `langfuse_accounting_summary.v1.schema.json` (its root lacked
 separately); hoisting `"type": "object"` to the root in
 `scripts/build_langfuse_accounting_summary.py` preserves identical JSON Schema
 validation semantics while shrinking the tool catalog by 16 bytes.
+
+## Unfreezing the 22-tool cap: multi-`error_schema`, `capabilities.v2`, and `review-claim` summary (2027-01-01)
+
+With the dual-era stdio surface and official SDK interoperability gate in place,
+the 22-tool freeze is lifted to project 0.0.7 read-only CLI capabilities over
+MCP without altering any existing tool or CLI contract:
+
+- **Multi-`error_schema` projection in `_cli_result()`:** The stdio adapter now
+  accepts `error_schema: str | tuple[str, ...]` and defaults to
+  `("evidence_error.v2", "evidence_error.v3", "evidence_error.v4")`. Typed
+  choice (`v3`) and comparison-refusal (`v4`) errors emitted on CLI stderr are
+  projected as MCP tool errors (`isError: true`, `structuredContent` omitted)
+  instead of failing stream validation and becoming `-32603 Internal error`.
+  Commands with dedicated error owners (`inspect`, `records`) continue to pass
+  their single exact error schema.
+- **`eosa_capabilities_v2` (23rd tool):** Rather than changing `eosa_capabilities`
+  to accept an optional argument and synthesizing a non-installed union output
+  schema, `eosa_capabilities_v2` is added as a separate zero-argument read-only
+  tool over `eosa capabilities --schema-version v2 --json` and the installed
+  `capabilities.v2` schema. Existing `eosa_capabilities` (`capabilities.v1`, no
+  arguments) remains byte-unchanged.
+- **`eosa_review_claim` (24th tool) and untrusted operator-string boundary:**
+  The full `comparison_claim_review.v1` contract repeats flagged operator
+  attribute values (free text up to 256 characters per attribute, including
+  permitted `U+200C`/`U+200D` Unicode `Cf` joiners that `canonical_bytes` emits
+  literally), operator-chosen attribute names in JSON pointers, and
+  operator-chosen cost units, and can exceed 16 KiB on large attribute sets.
+  Exposing it verbatim over MCP would admit untrusted free text into
+  `structuredContent`, risk > 16 KiB overflow, and trip the stdio raw-`Cf`
+  refusal on valid joiner inputs. Following the same owner-first pattern as
+  `review-pair` and `review-artifacts`, `review-claim` gains an additive
+  `--view summary` profile and installed `comparison_claim_review_summary.v1`
+  contract (generated from `comparison_claim_review.v1`, capped at 16 KiB). It
+  preserves `input_digest`, `claim_state`, closed `declared_not_checked` values
+  and cost amounts, `better_basis_statement`, `rules_applied`, grouped
+  `flag_counts` (`rule`, `code`, `count`, fixed owner `statement`, `next_action`),
+  deduplicated `next_actions`, `detail_state` (pointing to
+  `review-claim --view full`), `limitations`, `human_review`, and
+  `merge_authorized`, while omitting all operator-supplied strings (claim
+  statement, setting labels, attribute names and values, and cost units). The
+  default CLI `review-claim --view full` output, contract, and exit codes remain
+  unchanged.
+- **Budget ratchet:** Adding `eosa_capabilities_v2` (2,548 canonical bytes;
+  271-byte description) and `eosa_review_claim` (8,173 canonical bytes;
+  310-byte description) moves the 24-tool `tools/list` canonical JSON from
+  152,579 bytes to 163,302 bytes (+10,723 bytes). The budget gate tightens both
+  the total catalog ceiling and all 24 per-tool description ceilings to exact
+  measured values with zero margin.

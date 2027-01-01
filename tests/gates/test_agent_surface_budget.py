@@ -44,9 +44,14 @@ from scripts import agent_surface_metrics
 # count, retrieval and missingness contracts while omitting observation/score rows.
 # The twenty-second score-source tool adds 7,533 bytes for its existing closed
 # known/unknown source count contract, without another CLI schema or view.
-MAX_TOOLS_LIST_CANONICAL_JSON_BYTES = 153102
+# Unfreezing the 22-tool cap adds eosa_capabilities_v2 (2,548 bytes for the
+# installed capabilities.v2 schema) and eosa_review_claim (8,173 bytes for the
+# bounded comparison_claim_review_summary.v1 contract without operator strings),
+# while tightening all ceilings to exact measured bytes (zero margin).
+MAX_TOOLS_LIST_CANONICAL_JSON_BYTES = 163302
 MAX_TOOL_DESCRIPTION_UTF8_BYTES = {
     "eosa_capabilities": 221,
+    "eosa_capabilities_v2": 271,
     "eosa_inspect_result_v1": 243,
     "eosa_inspect_result_v2": 243,
     "eosa_audit_baseline": 271,
@@ -62,8 +67,9 @@ MAX_TOOL_DESCRIPTION_UTF8_BYTES = {
     "eosa_inspect_result_v2_actions": 247,
     "eosa_records_read_trajectory": 290,
     "eosa_review_pair": 242,
-    "eosa_review_artifacts": 356,
-    "eosa_review_artifacts_readiness": 380,
+    "eosa_review_artifacts": 333,
+    "eosa_review_artifacts_readiness": 357,
+    "eosa_review_claim": 310,
     "eosa_records_list": 353,
     "eosa_records_show": 432,
     "eosa_records_verify": 300,
@@ -96,6 +102,7 @@ def test_measurement_is_versioned_and_matches_registered_surface(
     )
     assert set(measured["tool_description_utf8_bytes"]) == {
         "eosa_capabilities",
+        "eosa_capabilities_v2",
         "eosa_inspect_result_v1",
         "eosa_inspect_result_v2",
         "eosa_audit_baseline",
@@ -113,6 +120,7 @@ def test_measurement_is_versioned_and_matches_registered_surface(
         "eosa_review_pair",
         "eosa_review_artifacts",
         "eosa_review_artifacts_readiness",
+        "eosa_review_claim",
         "eosa_records_list",
         "eosa_records_show",
         "eosa_records_verify",
