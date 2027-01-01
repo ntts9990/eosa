@@ -534,6 +534,9 @@ def test_app_wheel_and_sdist_keep_authored_core_requirement(built: tuple[Path, P
         assert metadata["Version"] == app["version"]
         dependencies = metadata.get_all("Requires-Dist") or []
         assert requirement in dependencies
+        assert not any(
+            item.startswith(("mcp", "mcp-types")) for item in dependencies
+        ), "MCP_SDK_RUNTIME_DEPENDENCY"
 
 
 @pytest.mark.parametrize("project_root", [Path("."), Path("packages/eosa-core")])

@@ -218,3 +218,49 @@ decision. When the first tools ship, the README tagline ("No server") and the
 `AGENT_USAGE.md` skill recipe note are updated in the same change. The ordered
 program, current measurements, and success criteria are in
 [the agent surface program](../plan/AGENT_SURFACE_PROGRAM.ko.md).
+
+## Dual-era `2026-07-28` support and SDK interoperability gate (2027-01-01)
+
+The standard-library JSON-RPC stdio adapter now supports both MCP `2026-07-28`
+(stateless per-request `_meta` envelope with `server/discover`, `tools/list`,
+`tools/call`, and `ping`) and the existing `2025-11-25` handshake
+(`initialize` → `notifications/initialized` → `tools/*`, `ping`) without adding
+any runtime dependency. Adopting the official Python MCP SDK (`mcp==2.4.1`) at
+runtime would bring 22 additional packages into the application wheel; keeping
+the stdio adapter on the standard library preserves the runtime install
+footprint and pure-layer isolation.
+
+Protocol era locking follows the dual-era stdio model:
+
+- `server/discover` advertises `supportedVersions: ["2026-07-28", "2025-11-25"]`,
+  `capabilities: {"tools": {"listChanged": false}}`, `cacheScope: "private"`,
+  `ttlMs: 0`, `resultType: "complete"`, and the `_meta`
+  `io.modelcontextprotocol/serverInfo` stamp.
+- A first valid `2026-07-28` request (whether `server/discover`, `tools/list`,
+  `tools/call`, or `ping`) locks the stream to `2026-07-28` and returns
+  `resultType: "complete"` (plus `cacheScope: "private"` and `ttlMs: 0` on
+  cacheable `server/discover` and `tools/list` results). Subsequent `initialize`
+  requests on a `2026-07-28` stream receive `-32022`
+  (`Unsupported protocol version`) naming `["2026-07-28"]`.
+- Unsupported modern protocol versions on a fresh stream return `-32022` naming
+  `["2026-07-28", "2025-11-25"]` without locking the stream, allowing
+  auto-negotiating clients to retry or fall back to `2025-11-25`.
+- Existing `2025-11-25` handshake responses remain byte-unchanged; once a stream
+  starts `initialize`, requests carrying a `2026-07-28` `_meta` envelope are
+  refused with `-32600` (`Invalid Request`).
+- All existing stdio hardening invariants (64 KiB request limit, duplicate JSON
+  key rejection, non-finite float rejection, safe integer IDs, raw control
+  character refusal, and fixed internal error messages without input or
+  exception reflection) apply to both eras.
+
+To verify real client interoperability instead of relying solely on custom wire
+transcripts, `mcp==2.4.1` is pinned strictly in `[dependency-groups].dev`.
+Automated tests launch the real `eosa-mcp` process and exercise the official
+client in `mode="auto"`, `mode="legacy"`, and `mode="2026-07-28"`, while
+packaging gates assert that neither `mcp` nor `mcp-types` enters built wheel or
+sdist metadata. Running that gate against `mode="legacy"` uncovered a `2025-11-25`
+conformance gap in `langfuse_accounting_summary.v1.schema.json` (its root lacked
+`"type": "object"` because each `if`/`then`/`else` branch declared it
+separately); hoisting `"type": "object"` to the root in
+`scripts/build_langfuse_accounting_summary.py` preserves identical JSON Schema
+validation semantics while shrinking the tool catalog by 16 bytes.

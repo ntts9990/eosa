@@ -308,9 +308,19 @@ A1은 MCP 없이도 CLI 사용자에게 이득이다. 결과 해석이 쉬워지
   결과의 API/ANNOTATION/EVAL과 missing/null/unrecognized source 선언
   개수를 16KiB 이하로 투영한다. actor 신원·evaluator 실행은 검증하지
   않으며 score는 task verdict가 아니다.
-- 프로토콜 지원 범위는 client가 시작하는 local stdio MCP `2025-11-25`의
-  initialize/initialized, tools/list, tools/call뿐이다. 네트워크 listener,
-  상주 프로세스, 모델 호출, 쓰기 도구를 추가하지 않는다.
+- 프로토콜 지원 범위는 client가 시작하는 local stdio MCP의 듀얼 에라
+  (`2026-07-28`의 `server/discover` 및 무상태 `tools/list`·`tools/call`·`ping`,
+  그리고 기존 `2025-11-25`의 `initialize`/`notifications/initialized`,
+  `tools/list`, `tools/call`, `ping`)다. 런타임 어댑터는 표준 라이브러리만
+  유지하고, 공식 Python SDK `mcp==2.4.1`은 개발 의존성(`[dependency-groups].dev`)에만
+  고정해 실제 `eosa-mcp` 프로세스를 상대로 `mode="auto"`, `mode="legacy"`,
+  `mode="2026-07-28"` 세 모드의 `tools/list`·`tools/call` 상호운용을 검증한다.
+  이 상호운용 관문이 `eosa_audit_langfuse`의 `langfuse_accounting_summary.v1`
+  최상위 `"type": "object"` 누락(`2025-11-25` `Tool.outputSchema` 위반)을
+  찾아내어 생성기 owner(`scripts/build_langfuse_accounting_summary.py`)에서
+  양 분기의 중복 `"type": "object"`를 최상위로 끌어올려 수정했다(스키마 의미
+  동일, 목록 크기 16바이트 감소). 네트워크 listener, 상주 프로세스, 모델 호출,
+  쓰기 도구는 추가하지 않는다.
 
 ### A3 오프라인 평가 준비
 

@@ -2114,3 +2114,311 @@ def test_goppi_baseline_output_limit_is_a_stdio_tool_error_without_partial_resul
     result = responses[1]["result"]
     assert result["isError"] is True and "structuredContent" not in result
     assert json.loads(result["content"][0]["text"])["code"] == "OUTPUT_LIMIT_EXCEEDED"
+
+
+def _modern_meta(
+    version: str = "2026-07-28",
+    *,
+    capabilities: object | None = None,
+    client_info: object | None = None,
+    include_client_info: bool = True,
+    extra: dict[str, object] | None = None,
+) -> dict[str, object]:
+    meta: dict[str, object] = {
+        "io.modelcontextprotocol/protocolVersion": version,
+        "io.modelcontextprotocol/clientCapabilities": (
+            {} if capabilities is None else capabilities
+        ),
+    }
+    if include_client_info:
+        meta["io.modelcontextprotocol/clientInfo"] = (
+            {"name": "eosa-test", "version": "1"} if client_info is None else client_info
+        )
+    if extra:
+        meta.update(extra)
+    return meta
+
+
+def test_modern_discover_and_stateless_tools_flow() -> None:
+    responses, stderr = _transcript(
+        {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "server/discover",
+            "params": {"_meta": _modern_meta()},
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "tools/list",
+            "params": {"_meta": _modern_meta(include_client_info=False)},
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "tools/call",
+            "params": {
+                "name": "eosa_capabilities",
+                "arguments": {},
+                "_meta": _modern_meta(
+                    capabilities={"extensions": {"io.example/ext": {}}},
+                    extra={"io.modelcontextprotocol/logLevel": "info"},
+                ),
+            },
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "ping",
+            "params": {"_meta": _modern_meta()},
+        },
+    )
+    assert stderr == b""
+    assert [response["id"] for response in responses] == [1, 2, 3, 4]
+
+    discover = responses[0]["result"]
+    assert discover["supportedVersions"] == ["2026-07-28", "2025-11-25"]
+    assert discover["capabilities"] == {"tools": {"listChanged": False}}
+    assert discover["cacheScope"] == "private"
+    assert discover["ttlMs"] == 0
+    assert discover["resultType"] == "complete"
+    assert discover["_meta"]["io.modelcontextprotocol/serverInfo"]["name"] == "eosa"
+
+    listed = responses[1]["result"]
+    assert listed["tools"][0]["name"] == "eosa_capabilities"
+    assert listed["cacheScope"] == "private"
+    assert listed["ttlMs"] == 0
+    assert listed["resultType"] == "complete"
+    assert listed["_meta"]["io.modelcontextprotocol/serverInfo"]["name"] == "eosa"
+
+    called = responses[2]["result"]
+    assert called["isError"] is False
+    assert called["resultType"] == "complete"
+    assert called["structuredContent"]["schema"] == "capabilities.v1"
+    assert called["_meta"]["io.modelcontextprotocol/serverInfo"]["name"] == "eosa"
+
+    pinged = responses[3]["result"]
+    assert pinged["resultType"] == "complete"
+    assert pinged["_meta"]["io.modelcontextprotocol/serverInfo"]["name"] == "eosa"
+
+
+def test_modern_stateless_first_request_works_without_discover_or_initialize() -> None:
+    source = ROOT / "fixtures/examples/evidence/common-result-operator-answer.json"
+    responses, stderr = _transcript(
+        {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {
+                "name": "eosa_inspect_result_v1",
+                "arguments": {"file": str(source)},
+                "_meta": _modern_meta(include_client_info=False),
+            },
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "tools/call",
+            "params": {
+                "name": "eosa_capabilities",
+                "arguments": {"extra": "PRIVATE_CANARY"},
+                "_meta": _modern_meta(),
+            },
+        },
+        {"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": 1}},
+        {
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "ping",
+            "params": {"_meta": _modern_meta()},
+        },
+    )
+    assert stderr == b""
+    assert [response["id"] for response in responses] == [1, 2, 3]
+    ok = responses[0]["result"]
+    assert ok["isError"] is False
+    assert ok["resultType"] == "complete"
+    assert ok["structuredContent"]["schema"] == "common_result_inspection.v3"
+    assert ok["content"][0]["text"]
+    assert not any(
+        unicodedata.category(char) in {"Cc", "Cf", "Zl", "Zp"}
+        for char in ok["content"][0]["text"]
+    )
+    err = responses[1]["result"]
+    assert err["isError"] is True
+    assert err["resultType"] == "complete"
+    assert "structuredContent" not in err
+    assert json.loads(err["content"][0]["text"])["code"] == "USAGE_ERROR"
+    assert "PRIVATE_CANARY" not in json.dumps(err)
+    assert responses[2]["result"]["resultType"] == "complete"
+
+
+def test_modern_unsupported_version_allows_legacy_fallback_or_retry() -> None:
+    responses, stderr = _transcript(
+        {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "server/discover",
+            "params": {"_meta": _modern_meta("2099-01-01")},
+        },
+        INITIALIZE,
+        INITIALIZED,
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+    )
+    assert stderr == b""
+    assert [response["id"] for response in responses] == [1, 1, 2]
+    assert responses[0]["error"] == {
+        "code": -32022,
+        "message": "Unsupported protocol version",
+        "data": {"supported": ["2026-07-28", "2025-11-25"], "requested": "2099-01-01"},
+    }
+    assert responses[1]["result"]["protocolVersion"] == "2025-11-25"
+    legacy_list = responses[2]["result"]
+    assert "resultType" not in legacy_list
+    assert "cacheScope" not in legacy_list
+    assert "ttlMs" not in legacy_list
+    assert "_meta" not in legacy_list
+
+
+def test_modern_and_legacy_eras_stay_strictly_isolated() -> None:
+    modern_then_legacy, stderr_a = _transcript(
+        {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "server/discover",
+            "params": {"_meta": _modern_meta()},
+        },
+        INITIALIZE,
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+        {
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "tools/list",
+            "params": {"_meta": _modern_meta("2025-11-25")},
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "tools/list",
+            "params": {"cursor": "none", "_meta": _modern_meta()},
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 5,
+            "method": "tools/call",
+            "params": {
+                "name": "eosa_capabilities",
+                "arguments": {},
+                "inputResponses": {},
+                "_meta": _modern_meta(),
+            },
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 6,
+            "method": "no/such/method",
+            "params": {"_meta": _modern_meta()},
+        },
+    )
+    assert stderr_a == b""
+    assert [response["id"] for response in modern_then_legacy] == [1, 1, 2, 3, 4, 5, 6]
+    assert modern_then_legacy[1]["error"] == {
+        "code": -32022,
+        "message": "Unsupported protocol version",
+        "data": {"supported": ["2026-07-28"], "requested": "2025-11-25"},
+    }
+    assert [modern_then_legacy[index]["error"]["code"] for index in (2, 4, 5, 6)] == [
+        -32602,
+        -32602,
+        -32602,
+        -32601,
+    ]
+    assert modern_then_legacy[3]["error"] == {
+        "code": -32022,
+        "message": "Unsupported protocol version",
+        "data": {"supported": ["2026-07-28"], "requested": "2025-11-25"},
+    }
+
+    legacy_then_modern, stderr_b = _transcript(
+        INITIALIZE,
+        INITIALIZED,
+        {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "tools/list",
+            "params": {"_meta": _modern_meta()},
+        },
+        {"jsonrpc": "2.0", "id": 3, "method": "server/discover"},
+    )
+    assert stderr_b == b""
+    assert [response["id"] for response in legacy_then_modern] == [1, 2, 3]
+    assert [legacy_then_modern[index]["error"]["code"] for index in (1, 2)] == [-32600, -32601]
+
+
+def test_modern_envelope_rejects_malformed_control_and_non_nfc_inputs() -> None:
+    responses, stderr = _transcript(
+        {"jsonrpc": "2.0", "id": 1, "method": "server/discover"},
+        {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "server/discover",
+            "params": {"_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28"}},
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "server/discover",
+            "params": {"_meta": _modern_meta("2026\u202e07")},
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "server/discover",
+            "params": {"_meta": _modern_meta("e\u0301")},
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 5,
+            "method": "server/discover",
+            "params": {"_meta": _modern_meta(capabilities={"extensions": {"ext": "bad"}})},
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 6,
+            "method": "server/discover",
+            "params": {"_meta": _modern_meta(extra={"io.modelcontextprotocol/logLevel": []})},
+        },
+        b'{"jsonrpc":"2.0","id":7,"id":8,"method":"server/discover"}',
+        b'{"jsonrpc":"2.0","id":9,"method":"server/discover","params":{"_meta":{"progressToken":NaN}}}',
+        b" " * (MAX_REQUEST_BYTES + 1),
+        {
+            "jsonrpc": "2.0",
+            "id": (1 << 53),
+            "method": "server/discover",
+            "params": {"_meta": _modern_meta()},
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 10,
+            "method": "server/discover",
+            "params": {"_meta": _modern_meta()},
+        },
+    )
+    assert stderr == b""
+    assert [response.get("id") for response in responses] == [
+        1, 2, 3, 4, 5, 6, None, None, None, None, 10
+    ]
+    assert [response["error"]["code"] for response in responses[:10]] == [
+        -32602,
+        -32602,
+        -32602,
+        -32602,
+        -32602,
+        -32602,
+        -32700,
+        -32700,
+        -32600,
+        -32600,
+    ]
+    assert "\u202e" not in json.dumps(responses[2])
+    assert responses[10]["result"]["supportedVersions"] == ["2026-07-28", "2025-11-25"]

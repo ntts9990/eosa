@@ -1404,6 +1404,102 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
         and "PRIVATE_MISSING_SOURCE_SCORES" not in str(score_source_refused),
         "installed MCP score source refusal drift",
     )
+    _mcp_modern_surface_pilot(mcp, cli, work, first)
+
+
+def _mcp_modern_surface_pilot(mcp: Path, cli: Path, work: Path, first: Path) -> None:
+    """Installed eosa-mcp must speak 2026-07-28 discover and stateless tool calls."""
+    meta = {
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": {},
+        "io.modelcontextprotocol/clientInfo": {"name": "wheel-smoke", "version": "1"},
+    }
+    messages: tuple[dict[str, object], ...] = (
+        {"jsonrpc": "2.0", "id": 1, "method": "server/discover", "params": {"_meta": meta}},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {"_meta": meta}},
+        {
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "tools/call",
+            "params": {"name": "eosa_capabilities", "arguments": {}, "_meta": meta},
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "tools/call",
+            "params": {
+                "name": "eosa_inspect_result_v1",
+                "arguments": {"file": str(first)},
+                "_meta": meta,
+            },
+        },
+        {"jsonrpc": "2.0", "id": 5, "method": "ping", "params": {"_meta": meta}},
+    )
+    request = "".join(json.dumps(message, separators=(",", ":")) + "\n" for message in messages)
+    observed = wheel.command([str(mcp)], work, stdin=request)
+    wheel.require(observed.returncode == 0 and observed.stderr == "", "installed modern MCP failed")
+    responses = [json.loads(line) for line in observed.stdout.splitlines()]
+    wheel.require([item["id"] for item in responses] == [1, 2, 3, 4, 5], "modern MCP ids drift")
+    discover = responses[0]["result"]
+    wheel.require(
+        discover["supportedVersions"] == ["2026-07-28", "2025-11-25"]
+        and discover["capabilities"] == {"tools": {"listChanged": False}}
+        and discover["cacheScope"] == "private"
+        and discover["ttlMs"] == 0
+        and discover["resultType"] == "complete"
+        and discover["_meta"]["io.modelcontextprotocol/serverInfo"]["name"] == "eosa",
+        "installed modern MCP server/discover drift",
+    )
+    listed = responses[1]["result"]
+    wheel.require(
+        listed["cacheScope"] == "private"
+        and listed["ttlMs"] == 0
+        and listed["resultType"] == "complete"
+        and len(listed["tools"]) > 0,
+        "installed modern MCP tools/list drift",
+    )
+    cli_caps = wheel.success([str(cli), "capabilities", "--json"], work)
+    caps_result = responses[2]["result"]
+    wheel.require(
+        caps_result["isError"] is False
+        and caps_result["resultType"] == "complete"
+        and caps_result["content"] == [{"type": "text", "text": cli_caps.stdout[:-1]}]
+        and caps_result["structuredContent"] == json.loads(cli_caps.stdout),
+        "installed modern MCP capabilities drift",
+    )
+    cli_insp = wheel.success([str(cli), "inspect-result", str(first), "--json"], work)
+    insp_result = responses[3]["result"]
+    wheel.require(
+        insp_result["isError"] is False
+        and insp_result["resultType"] == "complete"
+        and insp_result["structuredContent"] == json.loads(cli_insp.stdout),
+        "installed modern MCP inspect-result drift",
+    )
+    wheel.require(
+        responses[4]["result"]["resultType"] == "complete",
+        "installed modern MCP ping drift",
+    )
+    stateless_req = json.dumps(
+        {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {"name": "eosa_capabilities", "arguments": {}, "_meta": meta},
+        },
+        separators=(",", ":"),
+    ) + "\n"
+    stateless = wheel.command([str(mcp)], work, stdin=stateless_req)
+    wheel.require(
+        stateless.returncode == 0 and stateless.stderr == "",
+        "installed stateless modern MCP failed",
+    )
+    stateless_res = json.loads(stateless.stdout.splitlines()[0])["result"]
+    wheel.require(
+        stateless_res["isError"] is False
+        and stateless_res["resultType"] == "complete"
+        and stateless_res["structuredContent"] == json.loads(cli_caps.stdout),
+        "installed stateless modern MCP result drift",
+    )
 
 
 def _registry_core_smoke(dist: Path) -> None:
