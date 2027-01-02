@@ -112,6 +112,7 @@ source-include = [
     "contracts/declared_comparison.v1.schema.json",
     "contracts/comparison_claim.v1.schema.json",
     "contracts/comparison_claim_review.v1.schema.json",
+    "contracts/comparison_claim_review_summary.v1.schema.json",
     "contracts/paired_binary_input.v1.schema.json",
     "contracts/paired_binary_policy.v1.schema.json",
     "contracts/paired_binary_evidence.v1.schema.json",

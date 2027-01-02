@@ -28,9 +28,18 @@ from eosa.cli import (
     record_trajectory,
     records,
     review_artifacts,
+    review_claim,
     review_pair,
 )
-from eosa.cli.evidence import EvidenceError, usage_error
+from eosa.cli.evidence import (
+    CHOICE_ERROR_SCHEMA,
+    ERROR_SCHEMA,
+    REFUSAL_ERROR_SCHEMA,
+    EvidenceError,
+    usage_error,
+)
+
+EVIDENCE_ERROR_SCHEMAS = (ERROR_SCHEMA, CHOICE_ERROR_SCHEMA, REFUSAL_ERROR_SCHEMA)
 
 PROTOCOL_VERSION = "2025-11-25"
 MODERN_PROTOCOL_VERSION = "2026-07-28"
@@ -331,11 +340,21 @@ def _json_text(output: str) -> str:
     return text
 
 
+def _matches_schema(
+    document: object, expected: str | tuple[str, ...]
+) -> TypeGuard[dict[str, object]]:
+    if not isinstance(document, dict):
+        return False
+    schema_name = cast(dict[str, object], document).get("schema")
+    allowed = (expected,) if type(expected) is str else expected
+    return type(schema_name) is str and schema_name in allowed
+
+
 def _cli_result(
     handler: Callable[[list[str]], int],
     argv: list[str],
     output_schema: str | tuple[str, ...],
-    error_schema: str = "evidence_error.v2",
+    error_schema: str | tuple[str, ...] = EVIDENCE_ERROR_SCHEMAS,
     result_exit_codes: tuple[int, ...] = (0,),
 ) -> dict[str, object]:
     stdout, stderr = io.StringIO(), io.StringIO()
@@ -345,24 +364,17 @@ def _cli_result(
     if exit_code in result_exit_codes and not failure:
         text = _json_text(output)
         document: object = json.loads(output)
-        if not isinstance(document, dict):
-            raise ValueError("INVALID_CLI_RESULT")
-        result = cast(dict[str, object], document)
-        output_schemas = (output_schema,) if type(output_schema) is str else output_schema
-        schema_name = result.get("schema")
-        if type(schema_name) is not str or schema_name not in output_schemas:
+        if not _matches_schema(document, output_schema):
             raise ValueError("INVALID_CLI_RESULT")
         return {
             "content": [{"type": "text", "text": text}],
-            "structuredContent": result,
+            "structuredContent": document,
             "isError": False,
         }
     if exit_code != 0 and not output:
         text = _json_text(failure)
         document = json.loads(failure)
-        if isinstance(document, dict) and (
-            cast(dict[str, object], document).get("schema") == error_schema
-        ):
+        if _matches_schema(document, error_schema):
             return {"content": [{"type": "text", "text": text}], "isError": True}
     raise ValueError("INVALID_CLI_STREAMS")
 
@@ -564,8 +576,8 @@ class Session:
     def _invoke_tool(
         self, request_id: str | int, name: str, selected: dict[str, object]
     ) -> dict[str, object]:
-        if name == "eosa_capabilities":
-            return self._call_capabilities(request_id, selected)
+        if name in {"eosa_capabilities", "eosa_capabilities_v2"}:
+            return self._call_capabilities(request_id, name, selected)
         if name == "eosa_audit_baseline":
             result = self._call_baseline(request_id, selected)
         elif name in {
@@ -581,12 +593,13 @@ class Session:
             result = self._call_source_tools(request_id, name, selected)
         elif name == "eosa_records_read_trajectory":
             result = self._call_record_read(request_id, selected)
-        elif name == "eosa_review_pair":
-            result = self._call_review_pair(request_id, selected)
-        elif name == "eosa_review_artifacts":
-            result = self._call_review_artifacts(request_id, selected)
-        elif name == "eosa_review_artifacts_readiness":
-            result = self._call_review_artifacts_readiness(request_id, selected)
+        elif name in {
+            "eosa_review_pair",
+            "eosa_review_artifacts",
+            "eosa_review_artifacts_readiness",
+            "eosa_review_claim",
+        }:
+            result = self._call_review_tools(request_id, name, selected)
         elif name in {
             "eosa_records_list",
             "eosa_records_show",
@@ -604,6 +617,19 @@ class Session:
         else:
             raise ValueError("UNHANDLED_TOOL")
         return result
+
+    def _call_review_tools(
+        self, request_id: str | int, name: str, selected: dict[str, object]
+    ) -> dict[str, object]:
+        if name == "eosa_review_pair":
+            return self._call_review_pair(request_id, selected)
+        if name == "eosa_review_artifacts":
+            return self._call_review_artifacts(request_id, selected)
+        if name == "eosa_review_artifacts_readiness":
+            return self._call_review_artifacts_readiness(request_id, selected)
+        if name == "eosa_review_claim":
+            return self._call_review_claim(request_id, selected)
+        raise ValueError("UNHANDLED_REVIEW_TOOL")
 
     def _call_source_tools(
         self, request_id: str | int, name: str, selected: dict[str, object]
@@ -643,10 +669,19 @@ class Session:
 
     @staticmethod
     def _call_capabilities(
-        request_id: str | int, arguments: dict[str, object]
+        request_id: str | int, name: str, arguments: dict[str, object]
     ) -> dict[str, object]:
         if arguments:
             return _response(request_id, _tool_error())
+        if name == "eosa_capabilities_v2":
+            return _response(
+                request_id,
+                _cli_result(
+                    capabilities.main,
+                    ["--schema-version", "v2", "--json"],
+                    "capabilities.v2",
+                ),
+            )
         return _response(request_id, _cli_result(capabilities.main, ["--json"], "capabilities.v1"))
 
     @staticmethod
@@ -935,6 +970,22 @@ class Session:
         return _response(
             request_id,
             _cli_result(review_artifacts.main, argv, review_artifacts.READINESS_SUMMARY_SCHEMA),
+        )
+
+    @staticmethod
+    def _call_review_claim(
+        request_id: str | int, arguments: dict[str, object]
+    ) -> dict[str, object]:
+        path = arguments.get("input")
+        if set(arguments) != {"input"} or type(path) is not str or not path:
+            return _response(request_id, _tool_error())
+        return _response(
+            request_id,
+            _cli_result(
+                review_claim.main,
+                ["--input", path, "--view", "summary", "--json"],
+                review_claim.SUMMARY_SCHEMA,
+            ),
         )
 
     @staticmethod

@@ -1146,6 +1146,13 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 ("comparison_claim.v1",),
                 ("comparison_claim_review.v1",),
             ),
+            profile(
+                "comparison-claim|summary",
+                ("input", "view"),
+                ("comparison_claim.v1",),
+                (review_claim.SUMMARY_SCHEMA,),
+                v2_only=True,
+            ),
         ),
         _standalone(review_claim.main),
         v2_only=True,

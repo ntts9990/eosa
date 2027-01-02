@@ -751,6 +751,35 @@ def _check_mcp_langfuse(
     wheel.require("synthetic review" not in str(projected), "MCP Langfuse leaked score text")
 
 
+def _check_mcp_review_claim(
+    cli: Path, work: Path, projected: dict[str, Any], claim_path: Path
+) -> None:
+    selected = wheel.success(
+        [
+            str(cli),
+            "review-claim",
+            "--input",
+            str(claim_path),
+            "--view",
+            "summary",
+            "--json",
+        ],
+        work,
+    )
+    wheel.require(projected["isError"] is False, "installed MCP review-claim returned an error")
+    wheel.require(
+        projected["content"] == [{"type": "text", "text": selected.stdout[:-1]}],
+        "installed MCP review-claim text drift",
+    )
+    wheel.require(
+        projected["structuredContent"] == json.loads(selected.stdout)
+        and projected["structuredContent"]["schema"] == "comparison_claim_review_summary.v1",
+        "installed MCP review-claim result drift",
+    )
+    wheel.require(len(selected.stdout.encode()) <= 16 * 1024, "MCP review-claim exceeded budget")
+    wheel.require("PRIVATE_CLAIM_CANARY" not in str(projected), "MCP review-claim leaked text")
+
+
 def _check_mcp_langfuse_score_source(
     cli: Path, work: Path, projected: dict[str, Any], observations: Path, scores: Path
 ) -> None:
@@ -873,6 +902,13 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
     mismatch_case.write_text(json.dumps(mismatch), encoding="utf-8")
     artifact = mismatch["artifact"]["path"]
     shutil.copyfile(inspect_case.parent / artifact, work / artifact)
+    claim_doc = json.loads(
+        (wheel.ROOT / "fixtures/examples/claims/weak-claim.json").read_bytes()
+    )
+    claim_doc["claim"]["statement"] = "PRIVATE_CLAIM_CANARY"
+    claim_doc["settings"][0]["attributes"]["model"] = "PRIVATE_CLAIM_CANARY_MODEL"
+    claim_path = work / "private-claim.json"
+    claim_path.write_text(json.dumps(claim_doc), encoding="utf-8")
     messages: tuple[dict[str, object], ...] = (
         {
             "jsonrpc": "2.0",
@@ -1203,6 +1239,27 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
                 },
             },
         },
+        {
+            "jsonrpc": "2.0",
+            "id": 36,
+            "method": "tools/call",
+            "params": {"name": "eosa_capabilities_v2", "arguments": {}},
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 37,
+            "method": "tools/call",
+            "params": {"name": "eosa_review_claim", "arguments": {"input": str(claim_path)}},
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 38,
+            "method": "tools/call",
+            "params": {
+                "name": "eosa_review_claim",
+                "arguments": {"input": str(work / "PRIVATE_MISSING_CLAIM")},
+            },
+        },
     )
     request = "".join(json.dumps(message, separators=(",", ":")) + "\n" for message in messages)
     observed = wheel.command([str(mcp)], work, stdin=request)
@@ -1213,7 +1270,7 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
         "installed MCP wrote extra or missing stdout lines",
     )
     wheel.require(
-        [item["id"] for item in responses] == list(range(1, 36)),
+        [item["id"] for item in responses] == list(range(1, 39)),
         "MCP request ids changed",
     )
     tools = responses[1]["result"]["tools"]
@@ -1242,6 +1299,8 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
             "eosa_records_show",
             "eosa_records_verify",
             "eosa_records_read_json",
+            "eosa_capabilities_v2",
+            "eosa_review_claim",
         ],
         "MCP tool drift",
     )
@@ -1404,10 +1463,31 @@ def _mcp_surface_pilot(cli: Path, work: Path) -> None:  # noqa: PLR0915 - one wi
         and "PRIVATE_MISSING_SOURCE_SCORES" not in str(score_source_refused),
         "installed MCP score source refusal drift",
     )
-    _mcp_modern_surface_pilot(mcp, cli, work, first)
+    cli_caps_v2 = wheel.success(
+        [str(cli), "capabilities", "--schema-version", "v2", "--json"], work
+    )
+    caps_v2_result = responses[35]["result"]
+    wheel.require(
+        caps_v2_result["isError"] is False
+        and caps_v2_result["content"] == [{"type": "text", "text": cli_caps_v2.stdout[:-1]}]
+        and caps_v2_result["structuredContent"] == json.loads(cli_caps_v2.stdout)
+        and caps_v2_result["structuredContent"]["schema"] == "capabilities.v2",
+        "installed MCP capabilities v2 drift",
+    )
+    _check_mcp_review_claim(cli, work, responses[36]["result"], claim_path)
+    claim_refused = responses[37]["result"]
+    wheel.require(
+        claim_refused["isError"] is True
+        and json.loads(claim_refused["content"][0]["text"])["schema"] == "evidence_error.v2"
+        and "PRIVATE_MISSING_CLAIM" not in str(claim_refused),
+        "installed MCP review-claim refusal drift",
+    )
+    _mcp_modern_surface_pilot(mcp, cli, work, first, claim_path, len(tools))
 
 
-def _mcp_modern_surface_pilot(mcp: Path, cli: Path, work: Path, first: Path) -> None:
+def _mcp_modern_surface_pilot(
+    mcp: Path, cli: Path, work: Path, first: Path, claim_path: Path, expected_tools: int
+) -> None:
     """Installed eosa-mcp must speak 2026-07-28 discover and stateless tool calls."""
     meta = {
         "io.modelcontextprotocol/protocolVersion": "2026-07-28",
@@ -1433,13 +1513,31 @@ def _mcp_modern_surface_pilot(mcp: Path, cli: Path, work: Path, first: Path) -> 
                 "_meta": meta,
             },
         },
-        {"jsonrpc": "2.0", "id": 5, "method": "ping", "params": {"_meta": meta}},
+        {
+            "jsonrpc": "2.0",
+            "id": 5,
+            "method": "tools/call",
+            "params": {"name": "eosa_capabilities_v2", "arguments": {}, "_meta": meta},
+        },
+        {
+            "jsonrpc": "2.0",
+            "id": 6,
+            "method": "tools/call",
+            "params": {
+                "name": "eosa_review_claim",
+                "arguments": {"input": str(claim_path)},
+                "_meta": meta,
+            },
+        },
+        {"jsonrpc": "2.0", "id": 7, "method": "ping", "params": {"_meta": meta}},
     )
     request = "".join(json.dumps(message, separators=(",", ":")) + "\n" for message in messages)
     observed = wheel.command([str(mcp)], work, stdin=request)
     wheel.require(observed.returncode == 0 and observed.stderr == "", "installed modern MCP failed")
     responses = [json.loads(line) for line in observed.stdout.splitlines()]
-    wheel.require([item["id"] for item in responses] == [1, 2, 3, 4, 5], "modern MCP ids drift")
+    wheel.require(
+        [item["id"] for item in responses] == [1, 2, 3, 4, 5, 6, 7], "modern MCP ids drift"
+    )
     discover = responses[0]["result"]
     wheel.require(
         discover["supportedVersions"] == ["2026-07-28", "2025-11-25"]
@@ -1455,7 +1553,7 @@ def _mcp_modern_surface_pilot(mcp: Path, cli: Path, work: Path, first: Path) -> 
         listed["cacheScope"] == "private"
         and listed["ttlMs"] == 0
         and listed["resultType"] == "complete"
-        and len(listed["tools"]) > 0,
+        and len(listed["tools"]) == expected_tools,
         "installed modern MCP tools/list drift",
     )
     cli_caps = wheel.success([str(cli), "capabilities", "--json"], work)
@@ -1475,8 +1573,23 @@ def _mcp_modern_surface_pilot(mcp: Path, cli: Path, work: Path, first: Path) -> 
         and insp_result["structuredContent"] == json.loads(cli_insp.stdout),
         "installed modern MCP inspect-result drift",
     )
+    cli_caps_v2 = wheel.success(
+        [str(cli), "capabilities", "--schema-version", "v2", "--json"], work
+    )
+    caps_v2_result = responses[4]["result"]
     wheel.require(
-        responses[4]["result"]["resultType"] == "complete",
+        caps_v2_result["isError"] is False
+        and caps_v2_result["resultType"] == "complete"
+        and caps_v2_result["structuredContent"] == json.loads(cli_caps_v2.stdout),
+        "installed modern MCP capabilities v2 drift",
+    )
+    _check_mcp_review_claim(cli, work, responses[5]["result"], claim_path)
+    wheel.require(
+        responses[5]["result"]["resultType"] == "complete",
+        "installed modern MCP review-claim resultType drift",
+    )
+    wheel.require(
+        responses[6]["result"]["resultType"] == "complete",
         "installed modern MCP ping drift",
     )
     stateless_req = json.dumps(

@@ -1,6 +1,6 @@
 # 에이전트 표면 프로그램 (첫 판)
 
-작성: 2026-11-16. 최초 표면 측정 코드 기준: `1d344a8`. 상태: **A1 검증 완료, A2 읽기 전용 도구 22개 검증 후 추가 확장 잠정 동결, A3 일곱 도구 첫 관측 평가 완료.**
+작성: 2026-11-16. 최초 표면 측정 코드 기준: `1d344a8`. 상태: **A1 검증 완료, A2 읽기 전용 도구 24개 검증(22개 동결 해제 1차: `eosa_capabilities_v2`, `eosa_review_claim` 추가), A3 일곱 도구 첫 관측 평가 완료.**
 결정 근거: [ADR-024](../adr/ADR-024-read-only-agent-surface.md).
 
 ## 0. 이 문서의 위치와 범위
@@ -186,6 +186,35 @@ A1은 MCP 없이도 CLI 사용자에게 이득이다. 결과 해석이 쉬워지
   또는 출력 스키마 생략을 단순한 크기 최적화로 취급하지 않는다. 현재
   예산 관문은 정확한 153,102바이트를 상한으로 유지한다.
   이후 증가는 용도와 비용을 기록하고 상한을 명시적으로 검토한다.
+- **22개 도구 동결 해제 1차 (2027-01-01, 24개 도구):** 소유자 결정에 따라
+  듀얼 에라(`2026-07-28`/`2025-11-25`)와 공식 SDK 상호운용 관문 위에 0.0.7
+  핵심 읽기 도구를 단계적으로 편입한다.
+  - `_cli_result()`의 `error_schema`를 `str | tuple[str, ...]`로 확장하고
+    기본값을 `("evidence_error.v2", "evidence_error.v3", "evidence_error.v4")`로
+    두어, 선택(`v3`)·거부(`v4`) CLI 오류가 `-32603 Internal error`로
+    오변환되지 않고 `isError: true` 도구 오류로 투영되게 한다.
+  - 스물세 번째 도구 `eosa_capabilities_v2`는 기존 `eosa_capabilities`
+    (`capabilities.v1`, 인자 없음)의 호환성과 계약을 그대로 유지한 채,
+    `capabilities --schema-version v2 --json`과 설치된 `capabilities.v2`
+    스키마를 별도 무인자 도구로 투영한다(도구 2,548바이트, 출력 스키마
+    2,032바이트, 설명 271바이트).
+  - 스물네 번째 도구 `eosa_review_claim`은 전체 `comparison_claim_review.v1`
+    계약이 플래그된 운영자 자유 문자열(최대 256자, `U+200C`/`U+200D` 포함)과
+    속성 이름·비용 단위를 반복하고 16KiB를 넘길 수 있으므로, CLI에 추가형
+    `--view summary` 프로필과 16KiB 상한의 `comparison_claim_review_summary.v1`
+    계약을 먼저 도입해 투영한다(도구 8,173바이트, 출력 스키마 7,561바이트,
+    설명 310바이트). 요약은 `input_digest`, `claim_state`, 닫힌 선언값과 비용
+    수치, 고정 문장, 규칙별·코드별 개수(`flag_counts`), 중복 제거된
+    `next_actions`, `detail_state`(`review-claim --view full` 안내), 한계,
+    권한 불부여를 보존하고 모든 운영자 문자열(주장 문장·라벨·속성 이름/값·비용
+    단위)을 제외한다. 기본 CLI `review-claim --view full` 출력·계약·종료 코드는
+    변하지 않는다.
+  - 22개 기준선(152,579바이트)에서 두 도구가 추가되어 24개 목록의
+    `tools/list` canonical JSON은 163,302바이트(+10,723바이트)다. 출력
+    스키마 합계는 146,808바이트(고유 132,297바이트, 중복 14,511바이트)다.
+    예산 관문(`tests/gates/test_agent_surface_budget.py`)은 전체 목록 상한
+    (163,302바이트)과 24개 도구 설명 상한을 모두 여유 0의 실측값으로
+    고정한다.
 - `eosa_capabilities`는 CLI의 `capabilities.v1`을 사용한다.
   `eosa_inspect_result_v1`과 `_v2`는 각각 `evidence_result.v1`과 `.v2`
   파일을 CLI의 `inspect-result --json`으로 읽어 `common_result_inspection.v3`
