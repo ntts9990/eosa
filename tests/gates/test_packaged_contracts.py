@@ -48,6 +48,15 @@ def skill_population(root: Path) -> list[str]:
     )
 
 
+def skill_owners_population(root: Path) -> list[str]:
+    base = root / SKILL_OWNERS
+    return sorted(
+        path.relative_to(base).as_posix()
+        for path in base.rglob("*")
+        if path.is_file() or path.is_symlink()
+    )
+
+
 def check_source(root: Path, name: str) -> bytes:
     resource, owner = root / PACKAGED / name, root / OWNERS / name
     assert resource.is_symlink(), "RESOURCE_NOT_FILE_SYMLINK"
@@ -100,9 +109,10 @@ def check_skill_build_config(root: Path) -> None:
             else [item]
         )
     )
-    assert owners == [
-        f"{SKILL_OWNERS.as_posix()}/{name}" for name in skill_population(root)
-    ], "SKILL_UNLINKED_OR_UNINCLUDED"
+    authored = [f"{SKILL_OWNERS.as_posix()}/{name}" for name in skill_owners_population(root)]
+    packaged = [f"{SKILL_OWNERS.as_posix()}/{name}" for name in skill_population(root)]
+    assert authored == packaged, "SKILL_UNLINKED_OR_UNINCLUDED"
+    assert owners == packaged, "SKILL_UNLINKED_OR_UNINCLUDED"
 
 
 def check_wheel(path: Path, name: str, expected: bytes) -> None:
