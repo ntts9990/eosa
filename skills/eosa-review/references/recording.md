@@ -1,292 +1,154 @@
-# Record an actual analysis invocation
+# Recording analyses and single-command exit-code capture
 
-Use this procedure only for an explicitly selected local review and store.
-It composes existing commands; it adds no background process or producer run.
+Use this procedure when the caller explicitly requests durable local retention
+in a private store, or when a single-command structured `exit_code` record is
+needed on a supported `records` route without running a second shell command
+(`$?`). It composes existing `eosa records` commands and adds no background
+process or producer execution.
 
-For native measurement with an observation and reviewed policy, prefer the
-capabilities-listed `records measure --observation FILE --policy FILE --root ROOT
---id NEW_ID --json` when the caller requests retention. It computes and retains
-the same selected input buffers, read or diagnostic, and invocation. Inspect
-analysis and storage separately: exits 0/2/3 mean read saved, diagnostic saved,
-or storage failed. A `not_measured` read is still a produced result. Complete
-malformed inputs are retained whole; failed acquisition retains no partial input.
-The 0/2/3 meanings apply to `measurement_record.v1` stdout. `evidence_error.v2`
-stderr with exit 2 is a pre-storage argument/configuration/admission failure;
-never infer a saved diagnostic or consumed ID from the exit code alone.
-Recover `analysis/read.json` or `analysis/error.json` through `records read-json`.
-The explicit inputs may contain private content; source pointers are not followed,
-so a generated observation is not a backup of the original producer exchange.
-Storage verification is not measurement replay or source authentication.
-When recalculation is requested for a native measurement record, use
-capabilities-listed `records replay-measure --root ROOT --id ID --json`.
-It ignores invocation commands and original paths. A `measurement_replay.v2`
-match/mismatch compares current complete outcomes, including reproducible
-refusals. `match` means that `directional.e_upper`, `directional.e_lower`, and
-`diagnostics.brier.value` agree to a relative difference of 1e-9 and that all else is
-equal; `comparison.canonical_bytes_equal` says if the bytes were equal. If an e-value is almost equal to
-the threshold, a correct record from another computer can still give `mismatch`. It does not approve a change or authenticate historical execution.
-Missing captured inputs are not replayed from remembered errors. Exit 2 uses
-typed stderr (`record_error.v1` or `evidence_error.v2`) and no comparison stdout.
-The record's original reproduction claim is never rewritten.
+## Single-command `records` exit-code boundary (important constraints)
 
-For a supported completed goppi baseline exchange v2, when the caller requests
-private retention, use capabilities-listed `records audit-baseline --exchange DIR
---root ROOT --id NEW_ID --json`. It captures all five exact source files once,
-then saves the descriptive result as `analysis/evidence_result.json`; recover it
-with `records read-json` and check the whole record with `records verify`. The
-source files can contain private answers and usage data, so choose an explicit
-private store. Current checkout returns `baseline_record.v2` with evidence-result v2.
-Existing stored bytes remain unchanged.
-For stdout, exit 0 means result saved, 2
-means a captured input diagnostic saved, and 3 means storage failed; inspect
-its separate analysis/storage states. A pre-capture `evidence_error.v2` on
-stderr can also exit 2 without a saved record.
-If acquisition fails before all five files are captured, no partial record is
-saved and the ID remains available. Complete captured malformed input may save
-`analysis/error.json` and consume the ID. A null published-record field after
-storage failure does not prove absence; inspect the requested ID before retrying.
-Stored-byte integrity does not authenticate the producer or authorize a change.
+Every one-call `eosa records ... --json` command (`records audit-deepeval`,
+`records audit-langfuse`, `records audit-promptfoo`, `records audit-baseline`,
+`records audit-trajectory`, `records review-artifacts`, `records measure`)
+returns a structured JSON envelope on stdout with top-level `exit_code`, and
+stores `invocation.json` inside the record. Before relying on it, apply all four
+rules:
 
-For a selected DeepEval step review, when capabilities advertises automatic
-trace recording, use `records audit-deepeval FILE --view trace-index --root ROOT
---id NEW_ID --json` without a version flag. This route returns
-`deepeval_trace_record.v2` and retains the exact source buffer used for the
-minimized index; the actual producer release stays unknown. Current development
-has no DeepEval `--version` selector. Visible expectation data does not block step indexing but its metric
-meaning and source case-success flag remain unexamined. It cannot
-be combined with `--bindings`; use a fresh ID in an explicit private store.
-Inspect analysis and storage separately: 0 result saved, 2 diagnostic saved,
-3 storage failed. Complete malformed input may save a diagnostic and consume the
-ID; unavailable input produces no partial source. A null returned publication
-identity after storage failure does not prove absence. Inspect before retrying.
+1. **Private `0700` store root required:** `--root` must be an owner-only
+   directory (`0700`, `mode & 0o077 == 0`). If `--root` does not exist yet, eosa
+   creates it with mode `0700`. If `--root` already exists with group/other
+   permissions (for example `0755`), analysis still runs but storage is refused
+   with `INSECURE_STORE` / `INSECURE_STORE_PERMISSIONS`, `storage.state: "error"`,
+   `storage.published_record: null`, and top-level `exit_code: 3`.
+2. **Component contract code, not OS process exit status:** `exit_code` on the
+   JSON envelope and `analysis_exit_code` in `invocation.json` record the eosa
+   component contract status (`"analysis_exit_code_scope": "component_contract_not_os_process"`),
+   **not** the OS process wait status.
+3. **Full unredacted source copy is retained:** one-call capture retains the
+   complete raw input file(s) (`source/...`) plus `invocation.json` (which
+   records display paths such as `source_path_display` and `root_display`). Do
+   not use `records` if keeping a full private copy in `--root` violates
+   retention or privacy rules.
+4. **Commands without a `records` route:** commands that do not have a one-call
+   `records` capture path (such as `check-result`, `review-claim`,
+   `compare-results`, `compare-declarations`, `inspect-result`, `audit-counts`,
+   `audit-run`, `audit-authoring`, `audit-baseline --view usage`, `statistics-*`,
+   `project-checklist`, `render-report`, `pair-binary`, `review-pair`, `ingest`,
+   `accept`) cannot record an exit code through `records`. If your runner does
+   not capture the exit status for those commands, report `"not recorded"`
+   (Korean: `"기록하지 못함"`) and never infer `0`.
 
-**The whole source and private path-bearing invocation are retained.** The minimized
-index does not redact them. After the original path is moved, run `records verify`
-and retrieve `analysis/trace-index.json` (or `analysis/error.json`) with `records read-json`.
-For raw `source/deepeval.bin`, `eosa.service.records.read_record_file` needs an
-explicit 4 MiB budget when the 1 MiB default is insufficient. Keep raw contents out
-of the caller-facing review. Verification establishes stored bytes, not producer
-execution, complete instrumentation, causal relations or approval.
+### Verified stdout/stderr shapes for `eosa records ... --json`
 
-For a hash-only recovery with the installed Python interpreter:
+| Outcome | Stream | JSON contract and key fields |
+| --- | --- | --- |
+| Analysis succeeded and stored | `stdout` (empty `stderr`) | Record schema (e.g. `deepeval_record.v3`), `exit_code: 0`, `analysis.state: "result"`, `storage.state: "saved"`; `invocation.json` has `analysis_exit_code: 0` and `analysis_exit_code_scope: "component_contract_not_os_process"`. |
+| Input/analysis refused and diagnostic saved | `stdout` (empty `stderr`) | Record schema, `exit_code: 2`, `analysis.state: "error"` (`analysis.error.schema: "evidence_error.v1"`, `exit_code: 2`), `storage.state: "saved"`; `source/...` (when captured) and `analysis/error.json` are saved and **the `--id` is consumed**. |
+| Storage refused (e.g. existing `0755` `--root` or duplicate ID) | `stdout` (empty `stderr`) | Record schema, `exit_code: 3`, `analysis` preserved, `storage.state: "error"` (`storage.error.schema: "record_error.v1"`, e.g. `code: "INSECURE_STORE"`, `reason: "INSECURE_STORE_PERMISSIONS"`, `next_action: "SECURE_STORE"`), `storage.published_record` is `null` or partial identity. Inspect before retrying. |
+| Pre-storage usage/argument refusal (e.g. invalid `--id`) | `stderr` (empty `stdout`) | `evidence_error.v2` (`code: "USAGE_ERROR"`, `reason: "INVALID_ARGUMENTS_SEE_HELP"`, `exit_code: 2`). No record is written and `--id` is not consumed. |
 
-```python
-from pathlib import Path
-from eosa.service.records import read_record_file
+Never infer whether a diagnostic was saved or an ID was consumed from an exit
+code alone; inspect both `analysis` and `storage` (or `stderr` when `stdout` is
+empty). A saved failure remains a failed analysis; a failed save does not erase
+a completed analysis result.
 
-saved = read_record_file(
-    Path("/private/review-store"),
-    "review-001",
-    "source/deepeval.bin",
-    max_bytes=4 * 1024 * 1024,
-)
-print(saved.sha256)
-print(saved.manifest_digest)
-```
+## One-call capture routes
 
-`saved.data` contains the verified original bytes; do not print them into the
-review. Compare `saved.sha256` with the saved index's `raw_hash` and keep the
-manifest identity with the result. This selected read does not replace the
-whole-record `records verify` check.
+Check `eosa capabilities --schema-version v2 --json` before invoking any route.
+Always use an explicit private `--root` (`0700`) and a fresh `--id`.
 
-For a supported DeepEval TestRun, prefer the capabilities-listed
-`records audit-deepeval FILE --root ROOT --id NEW_ID --json` when the caller requests
-whole-file retention in an explicit private store. Automatic intake
-returns `deepeval_record.v3` with actual v3 accounting or a finite diagnostic,
-without claiming a producer release. Current development has no DeepEval
-`--version` or Python `version=` selector. Follow actual capabilities.
-Keep absent metric verdicts and producer flaky declarations distinct. Inspect analysis
-and storage separately on exits 0/2/3. Complete malformed input is retained; acquisition failure
-stores only the actual diagnostic and invocation, and consumes the ID. Recover
-`analysis/accounting.json` or `analysis/error.json` with `records read-json`.
-The TestRun is not redacted, and a stored evaluator error remains an error without
-a score. Visible non-null case or metric `expectationsData` gets an ordinary
-analysis diagnostic, not a count of zero expectations. Use the manual path for
-selective omission.
+- **DeepEval TestRun (`deepeval_record.v3`):**
+  `eosa records audit-deepeval FILE --root ROOT --id NEW_ID --json`
+  - Automatic intake without `--version`. Retains full unredacted
+    `source/deepeval.bin`, `analysis/accounting.json` (or `analysis/error.json`),
+    and `invocation.json`.
+  - Visible non-null `expectationsData` produces an ordinary analysis diagnostic
+    (`exit_code: 2`, ID consumed).
+- **DeepEval trace index (`deepeval_trace_record.v2`):**
+  `eosa records audit-deepeval FILE --view trace-index --root ROOT --id NEW_ID --json`
+  - Retains full `source/deepeval.bin`, minimized `analysis/trace-index.json`
+    (or `analysis/error.json`), and path-bearing `invocation.json`. Cannot be
+    combined with `--bindings`.
+  - To check the raw source hash in Python when `source/deepeval.bin` exceeds
+    the 1 MiB default read budget, pass `max_bytes=4 * 1024 * 1024` to
+    `eosa.service.records.read_record_file(Path(ROOT), ID, "source/deepeval.bin", ...)`
+    and compare `saved.sha256` with the index `raw_hash` without printing raw
+    `saved.data`.
+- **DeepEval owner-bound metrics (`deepeval_bound_record.v2`):**
+  `eosa records audit-deepeval FILE --bindings PACK --root ROOT --id NEW_ID --json`
+  - Accepts `deepeval_metric_bindings.v2` only (v1 packs are refused). Retains
+    both full files and `analysis/evidence_result.json` (or `analysis/error.json`).
+- **Langfuse pair (`langfuse_record.v2`, `langfuse_row_record.v2`, `langfuse_score_source_record.v1`):**
+  `eosa records audit-langfuse --observations FILE --scores FILE [--view row-index|score-source] --root ROOT --id NEW_ID --json`
+  - Automatic blob/CLI selection without `--profile`. Retains both complete
+    private inputs; `--view row-index` minimizes only `analysis/row-index.json`,
+    never the stored raw inputs.
+- **Promptfoo SummaryV3 (`promptfoo_record.v2`):**
+  `eosa records audit-promptfoo FILE --root ROOT --id NEW_ID --json`
+  - Automatic intake without `--version`; captures full `source/promptfoo.bin`
+    and `analysis/accounting.json` (or `analysis/error.json`). Does not capture
+    `actions` or `row-index` views.
+- **Goppi baseline exchange v2 (`baseline_record.v2`):**
+  `eosa records audit-baseline --exchange DIR --root ROOT --id NEW_ID --json`
+  - Captures all five exact exchange files once plus
+    `analysis/evidence_result.json` (or `analysis/error.json`). Incomplete
+    five-file acquisition saves no partial record and leaves the ID unused.
+- **Goppi paired trajectory v1/v2 (`trajectory_record.v3` / `.v4`):**
+  `eosa records audit-trajectory --exchange DIR --root ROOT --id NEW_ID --json`
+  - Sends a private copy to an already installed offline Goppi verifier
+    (`--goppi-executable PATH` optional); verifier failure creates no record.
+  - Reopen later without Goppi or the original export via
+    `eosa records read-trajectory --root ROOT --id ID --json` (full 8 MiB bound;
+    MCP offers bounded summary via `eosa_records_read_trajectory`). Always reports
+    `native_verification_performed_now: false`.
+- **Owner-mapped Goppi operator-answer + Promptfoo (`cross_artifact_record.v1`):**
+  `eosa records review-artifacts --goppi-assessment A --goppi-result R --promptfoo P --correspondence MAP --root ROOT --id NEW_ID --json`
+  - Requires `--correspondence`; no-map/readiness views are analysis-only.
+- **Native measurement (`measurement_record.v1`) and replay (`measurement_replay.v2`):**
+  - Capture: `eosa records measure --observation OBS --policy POL --root ROOT --id NEW_ID --json`
+    (a `not_measured` read is still a saved result with `exit_code: 0`).
+  - Recalculate: `eosa records replay-measure --root ROOT --id ID --json`
+    recomputes from verified stored inputs without re-running producers. `match`
+    checks `directional.e_upper`, `directional.e_lower`, and
+    `diagnostics.brier.value` within relative tolerance `1e-9` and exact equality
+    elsewhere; `comparison.canonical_bytes_equal` reports byte equality.
 
-When neutral binding is advertised and the owner supplies a
-`deepeval_metric_bindings.v2` pack, prefer `records audit-deepeval FILE --bindings
-PACK --root ROOT --id NEW_ID --json` without a version flag for whole-source
-retention. It returns `deepeval_bound_record.v2` with `evidence_result.v2` or a
-saved diagnostic and captures the exact TestRun and pack independently. The pack
-hash, source hash and semantic digest identify different bytes/declarations;
-none verifies the owner's metric meaning or the producer. Both complete sources
-remain private. Inspect analysis/storage on exits 0/2/3; a diagnostic may consume
-the ID and null publication identity does not prove absence. Use `records verify`
-for the whole record, then `records read-json --name analysis/evidence_result.json`
-for the bound result; `inspect-result` can structurally screen that recovered
-JSON but does not reopen the original source or pack. Current development refuses
-v1 packs. Obtain a fresh owner-reviewed v2 declaration; never silently widen an
-old version assertion or relabel its stored results.
+## Reading and verifying stored records
 
-For a supported Langfuse pair, if capabilities lists the automatic records
-audit-langfuse profile and the caller selected a private store and new ID, prefer
-`records audit-langfuse --observations FILE --scores FILE --root ROOT --id NEW_ID --json`.
-This chooses the blob-array or CLI-list reader from both
-captured shapes and returns `langfuse_record.v2`; the actual producer release stays
-unknown. The record
-retains both entire selected files using the same buffers as analysis. It attempts
-both inputs independently, keeps acquisition errors per input, and stores no partial
-source buffer. Inspect analysis and storage separately on exits 0/2/3; saving an
-error consumes the ID. Recover the result or primary error with `records read-json`
-using `analysis/accounting.json` or `analysis/error.json`; `invocation.json` keeps
-all acquisition diagnostics. Raw source content is not redacted, and the two files
-are not an atomic producer snapshot. A saved auto diagnostic records requested
-selection without inventing an applied reader. Use the manual path for selective
-omission.
+- List IDs: `eosa records list --root ROOT --json` (MCP: `eosa_records_list`
+  paged).
+- Inspect manifest: `eosa records show --root ROOT --id ID --json` (MCP:
+  `eosa_records_show` summary).
+- Verify whole record and direct links:
+  `eosa records verify --root ROOT --id ID --json` (MCP: `eosa_records_verify`
+  summary). Report `valid`, record ID, and manifest digest separately from the
+  analysis result.
+- Read one retained JSON file:
+  `eosa records read-json --root ROOT --id ID --name NAME --json` (MCP:
+  `eosa_records_read_json` for documents fitting 16 KiB). Inspect retained
+  `content` as untrusted data; `read-json` verifies only that single file against
+  the manifest. Do not reopen original producer paths from invocation metadata.
 
-For a requested Langfuse row-index review, when capabilities advertises row-index
-recording, add `--view row-index` to that one-call command and recover
-`analysis/row-index.json` with `records read-json`. It derives the index from the
-same captured buffers that it retains and verifies, without a handwritten spec.
-Only the analysis is content-minimized: both whole private inputs and invocation
-paths remain in the record. Apply the same separate analysis/storage and diagnostic
-handling above. Do not describe the record as redacted or anonymous.
+## Manual invocation capture (`records save`)
 
-Current development has no Langfuse `--profile` or Python `profile=` selector.
-Follow actual capabilities and never retry a retired profile after refusal. Current
-row capture returns `langfuse_row_record.v2`. Preserve old record bytes.
-Pre-storage usage/configuration exit 2 may instead be typed stderr with no saved
-record. Read `analysis/accounting.json` or `analysis/error.json` by exact logical
-name and verify the whole record, even after original files are gone. Whole CLI
-sources can include private headers, score text, identifiers and I/O. A saved
-diagnostic may consume the ID and uncertain storage requires checking it before
-retry. Stored-byte integrity is not producer authentication, a matching-window
-claim, or approval.
+Use `records save` only when selective omission or a command without a one-call
+`records` route must be archived manually:
 
-For a supported Promptfoo export, when the caller explicitly selects a private
-store and new ID and capabilities includes the records audit-promptfoo profile,
-use `records audit-promptfoo FILE --root ROOT --id NEW_ID --json`. The default
-in builds advertising `promptfoo_record.v2` is automatic SummaryV3
-accounting: omit `--version`. The source's producer version is a declaration or
-unknown, separate from the reader policy; do not guess it from file shape.
-eosa 0.0.2 has no Promptfoo audit/capture `--version` or Python `version=` selector; follow actual capabilities. Read old records as immutable data instead of relabeling or re-emitting v1.
-Saved diagnostics identify the requested selection in
-record metadata and the new-profile invocation, not in `analysis/error.json`
-alone. Recover those only when storage succeeded. This stores the
-entire captured source, result or diagnostic, and actual in-process invocation
-metadata. A malformed captured source is retained; unreadable input produces a
-diagnostic-only record. Inspect both analysis and storage on exits 0/2/3. A null
-published_record does not establish that no ID was reserved. Use the manual path
-when the caller needs selective file omission instead.
-
-### Owner-mapped cross-artifact retention
-
-When the evaluation owner supplies a source-bound Goppi operator-answer/Promptfoo correspondence
-and the caller explicitly requests private retention, prefer the advertised
-`records review-artifacts` route over hand-authoring five file paths:
-
-```sh
-eosa records review-artifacts \
-  --goppi-assessment ASSESSMENT --goppi-result RESULT \
-  --promptfoo EXPORT --correspondence OWNER_MAP \
-  --root PRIVATE_STORE --id NEW_ID --json
-```
-
-It retains the four exact buffers used for strict analysis, the result or
-diagnostic, and a path-free invocation. Exit 0 means saved review, 2 saved
-analysis diagnostic, 3 storage failure with analysis retained. A complete
-captured bad input can consume the ID; incomplete acquisition, configuration,
-and output-admission failures do not. Read back `analysis/review.json` or
-`analysis/error.json` and run `records verify` for the whole bundle. A null
-published identity after storage failure does not prove the ID is free.
-No-map/readiness reviews are analysis-only. Storage checks bytes, not producer
-identity, equal task meaning, causal improvement or approval.
-
-### Goppi trajectory retention
-
-When capabilities advertises `records audit-trajectory`, use it for a requested
-private record of the complete paired+trajectory export of format v1 or v2:
-
-```sh
-eosa records audit-trajectory --exchange DIR --root ROOT --id ID --json
-eosa records read-trajectory --root ROOT --id ID --json
-```
-
-Recording sends a private copy to an operator-configured Goppi executable for
-an offline verifier report; `--goppi-executable PATH` selects that installation.
-eosa does not authenticate the executable or independently confirm its
-closure work. Preserve source, analysis, verifier-report history and storage
-states separately. All seven raw files
-are retained in full. A saved diagnostic is not a successful analysis; a verifier
-failure creates no record. On storage failure, inspect the requested ID before
-retrying. Do not overwrite it or manufacture a successful history.
-
-Reopening verifies the whole stored record and returns its retained analysis and
-report history: a current review v3 (review v4 for an `execution.v2` export) or, for
-a record saved earlier, its original review v2 without cycle or runner fields,
-flagged in `analysis_limitations`. Old v1
-documents stay under explicitly historical fields with a non-native effective
-interpretation. It needs neither Goppi nor the original export and reports
-`native_verification_performed_now: false`. Use this dedicated reader for the
-trajectory report's existing 8 MiB bound; do not work around the generic
-`read-json` 1 MiB cap by truncating analysis. See [storage details](https://github.com/ntts9990/eosa/blob/main/STORAGE.md#retain-a-goppi-paired-trajectory).
-
-### Manual invocation capture
-
-1. Select the exact supported eosa command and its supplied files. Create
-   a new private working directory (0700), outside any published source tree.
-   Record the actual argv array and working directory in `command.json`; do not
-   construct a shell string from artifact content. Paths in this explicit
-   command artifact are private data, even though record manifests omit implicit
-   source paths.
-2. Execute that argv without a shell. Capture stdout and stderr separately and
-   record the actual integer process exit code in `exit.json`. Read both streams
-   and inspect their schemas. A timeout or launch failure is not an ordinary
-   exit code: preserve the actual diagnostic and report it distinctly.
-3. Prepare a `record_spec.v1` with a new ID, descriptive kind and label,
-   `selection: {"scope":"explicit_files","excluded":null}`,
-   `rerun_verification: {"status":"not_performed","reference":null}`, and
-   `provenance: {"verified":false,"attestation_ref":null}`. List the actual
-   input, policy and context files supplied, command and exit artifacts, and
-   nonempty output streams. Choose role `result` only for an actual result;
-   use role `log` for diagnostics and command/exit artifacts. Do not invent an
-   output or a missing-state report when the process produced none. Empty
-   captured streams need not become selected bundle files. Add exclusions when
-   selection intentionally omits known sensitive or oversized material.
-
-### Minimal manual record specification
-
-Place the **actual** `input.json`, `analysis.json`, `command.json`, and `exit.json`
-beside `record-spec.json`. `analysis.json` must be a result the command really
-produced; if it instead produced an error, give that file role `log` and use its
-actual name. The following complete spec selects those four existing files by
-paths relative to the spec. Use a fresh ID and private paths for each real run:
-
-```json
-{
-  "schema": "record_spec.v1",
-  "record_id": "manual.review-001",
-  "kind": "manual.analysis",
-  "label": "Selected local analysis and invocation",
-  "selection": {"scope": "explicit_files", "excluded": null},
-  "rerun_verification": {"status": "not_performed", "reference": null},
-  "provenance": {"verified": false, "attestation_ref": null},
-  "files": [
-    {"name": "source/input.json", "role": "input", "path": "input.json", "media_type": "application/json"},
-    {"name": "analysis/result.json", "role": "result", "path": "analysis.json", "media_type": "application/json"},
-    {"name": "invocation/command.json", "role": "log", "path": "command.json", "media_type": "application/json"},
-    {"name": "invocation/exit.json", "role": "log", "path": "exit.json", "media_type": "application/json"}
-  ]
-}
-```
-
-Omit optional `source_locator` when no locator is known. If supplied, it must be
-a nonblank string; `null` is invalid. This is a local byte capture, not proof
-that the saved command ran or that the analysis and source are semantically
-bound. Save, verify and retrieve it with the commands in steps 4–5.
-
-4. Save with `records save --root ROOT --spec SPEC --json`, capturing its output
-   separately from the analysis. A record error is a storage result, not an
-   analysis status. Preserve the original command artifacts if capture fails.
-   Do not retry with the same reserved ID or delete an unpublished directory.
-5. Verify with `records verify --root ROOT --id ID --json`. Report `valid` and
-   findings. When reusing a prior complete record, compare its selected-file
-   identities and specification, then verify it; never assume an ID match means
-   identical contents. Use direct digest-bound links for related existing
-   records. Verification covers stored bytes and direct links, not execution.
-
-A failed analysis can therefore be retained with its real error envelope and
-exit code. The caller sees both facts: the analysis failed, and its selected
-diagnostics were or were not captured successfully. The analysis command itself
-has no storage side effects unless this explicit procedure is requested.
+1. Create a new private working directory (`0700`) outside published trees.
+   Record exact argv and working directory in `command.json` without building a
+   shell string from artifact content.
+2. Run that argv without a shell, capturing stdout and stderr separately. Record
+   the actual integer exit code in `exit.json` only if obtained; if the runner
+   did not expose an exit status, record `"not recorded"` (never guess `0`).
+   Preserve launch failures or timeouts distinctly.
+3. Author a `record_spec.v1` beside the real files with a fresh `record_id`,
+   `selection: {"scope":"explicit_files","excluded":null}` (or explicit
+   exclusions), `rerun_verification: {"status":"not_performed","reference":null}`,
+   and `provenance: {"verified":false,"attestation_ref":null}`. Use role `result`
+   only for an actual result file and role `log` for diagnostics and command/exit
+   artifacts. Omit `source_locator` when unknown (`null` is invalid).
+4. Save with `eosa records save --root ROOT --spec SPEC --json` and verify with
+   `eosa records verify --root ROOT --id ID --json`. Byte verification checks
+   stored integrity and direct links only, never execution provenance or
+   approval.

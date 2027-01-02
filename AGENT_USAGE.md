@@ -164,9 +164,11 @@ Install the versioned CLI with `uv tool install 'eosa==0.0.7'`, then run
 For an importable Python API, install the same app version into a Python 3.12
 environment; see [Python API](docs/GUIDE.md#python-api).
 
-Commands below that name `fixtures/`, `skills/`, or other repository files need
+Commands below that name `fixtures/` or other repository-only files need
 a [GitHub checkout](https://github.com/ntts9990/eosa); those files are not
-in the runtime wheel. From a checkout, run `uv sync --frozen --all-groups` once
+in the runtime wheel. The optional `eosa-review` skill is included in the PyPI
+package and can be installed directly from the installed CLI with
+`eosa skill install`. From a checkout, run `uv sync --frozen --all-groups` once
 and replace `eosa` with `uv run --frozen --no-sync eosa` when using
 its development environment. For your own completed exports, the installed CLI
 needs no checkout.
@@ -327,58 +329,68 @@ show that command's typed refusal.
 
 ## Optional artifact-review skill
 
-[eosa-review](skills/eosa-review/SKILL.md) is a repository skill,
-outside the PyPI wheel, for reviewing user-provided local artifacts with the CLI.
-It selects the route supported by the supplied inputs and reports the result and its
-limits. It is separate from the developer-only `eosa-preflight` skill.
+[eosa-review](skills/eosa-review/SKILL.md) is packaged inside the `eosa` PyPI
+distribution (alongside `skills/eosa-review/references/*.md`) for reviewing
+user-provided local artifacts with `eosa` and `eosa-mcp`. It selects the route
+supported by the supplied inputs, enforces honest exit-status reporting
+(`"not recorded"` when unavailable), and reports observed results and limits.
+It is separate from the developer-only `eosa-preflight` skill.
 
-You can ask an agent to read that file directly from a checkout. To make it
-available in another project, copy the `skills/eosa-review` folder into
-that agent's skills location ([Codex](https://learn.chatgpt.com/docs/build-skills),
-[Claude Code](https://code.claude.com/docs/en/skills)). For example, from this
-checkout, choose one destination:
-
-Codex:
+Install it from the installed `eosa` CLI without cloning this repository:
 
 ```sh
-skill_target="/absolute/path/to/your-project/.agents/skills/eosa-review"
+# Inspect packaged files and SHA-256 digests (read-only)
+eosa skill list --json
+
+# Codex, Antigravity, and OpenCode (.agents/skills/eosa-review)
+eosa skill install --target agents --project /absolute/path/to/your-project
+
+# Claude Code (.claude/skills/eosa-review)
+eosa skill install --target claude --project /absolute/path/to/your-project
+
+# Both .agents/skills/eosa-review and .claude/skills/eosa-review
+eosa skill install --target all --project /absolute/path/to/your-project
+
+# Export into a custom existing non-symlink directory (<DIR>/eosa-review)
+eosa skill install --dest /absolute/path/to/custom-skills
+
+# Remove an installed eosa-review skill directory safely
+eosa skill remove --target agents --project /absolute/path/to/your-project
 ```
 
-Claude Code:
+Target aliases `--target codex`, `--target antigravity`, and `--target opencode`
+all resolve to `<project>/.agents/skills/eosa-review`. By default, `install`
+leaves an existing destination untouched (`SKILL_TARGET_EXISTS`); pass `--force`
+only to replace an existing non-symlink `eosa-review` directory. Symlinks and
+`..` path segments are always refused. `eosa skill` never installs `eosa`
+itself, registers MCP servers, adds hooks, or modifies `AGENTS.md` or
+`CLAUDE.md`.
 
-```sh
-skill_target="/absolute/path/to/your-project/.claude/skills/eosa-review"
-```
+### Client skill paths and `eosa-mcp` setup
 
-Then, for either destination:
+| Coding agent | Skill path | `eosa-mcp` config |
+| --- | --- | --- |
+| **Claude Code** | `.claude/skills/eosa-review` | `.mcp.json`: `{"mcpServers": {"eosa": {"command": "eosa-mcp"}}}` |
+| **Codex** | `.agents/skills/eosa-review` | `.codex/config.toml` or `~/.codex/config.toml`: `[mcp_servers.eosa]` with `command = "eosa-mcp"` |
+| **Antigravity** | `.agents/skills/eosa-review` | `mcp_config.json`: `{"mcpServers": {"eosa": {"command": "eosa-mcp"}}}` |
+| **OpenCode** | `.agents/skills/eosa-review` | `opencode.json`: `{"mcp": {"eosa": {"type": "local", "command": ["eosa-mcp"], "enabled": true}}}` |
 
-```sh
-mkdir -p "$(dirname "$skill_target")"
-if [ ! -e "$skill_target" ] && [ ! -L "$skill_target" ]; then
-  cp -R skills/eosa-review "$skill_target"
-fi
-```
-
-An existing destination is left untouched. Copying the skill does not install
-eosa or add commands absent from the selected installed package.
-Provide the installed CLI or a prepared source checkout; the skill checks command
-availability instead of assuming capabilities from the package version alone.
-No global configuration, hook, MCP registration, telemetry, or model execution
-is installed by this recipe. Once installed, the agent may select the skill for
-matching requests; it is not a background process.
+`eosa-mcp` stdio responses and `eosa skill` install/remove/list behavior are
+tested locally by this repository's automated suite; live client auto-discovery
+depends on each client and is not verified inside eosa's tests. If a client does
+not detect a newly installed skill, restart its session or point it directly at
+the installed `SKILL.md`.
 
 Example request (replace paths with your own):
 
 ```text
 Use the eosa-review skill to review /absolute/path/to/case.json.
 It is an artifact_case.v1 manifest for a Promptfoo 0.123.0 export.
-Use the prepared checkout at /absolute/path/to/eosa and save reports in
+Check eosa capabilities --schema-version v2 --json and save reports in
 /absolute/path/to/new-review-output. Explain whether the reported counts agree
-with the supplied rows, which facts remain unknown, and the relevant next step.
+with the supplied rows, which facts remain unknown, the recorded exit status
+(or "not recorded" if unavailable), and the relevant next step.
 ```
-
-If the agent does not see a newly copied skill, refresh its session or ask it to
-read the copied `SKILL.md` directly.
 
 The skill is guidance for an agent, not an additional validator or authority.
 The examples below exercise constructed or sanitized inputs; they do not prove

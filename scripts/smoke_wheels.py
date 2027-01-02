@@ -5275,6 +5275,128 @@ def _trajectory_record_v4_summary_pilot(
     )
 
 
+def _skill_cli_pilot(cli: Path, work: Path) -> None:
+    """Installed wheels carry eosa-review and install/remove it safely without a checkout."""
+    contract = json.loads((wheel.ROOT / "contracts/skill_operation.v1.schema.json").read_bytes())
+    validator = Draft202012Validator(contract)
+    source_root = wheel.ROOT / "skills/eosa-review"
+    expected_bytes = {
+        path.relative_to(source_root).as_posix(): path.read_bytes()
+        for path in sorted(source_root.rglob("*"))
+        if path.is_file()
+    }
+    listed = _cli_json(cli, ["skill", "list"], work / "skill-list.json", work)
+    wheel.require(
+        validator.is_valid(cast(Any, listed)),  # pyright: ignore[reportUnknownMemberType]
+        "installed skill list broke skill_operation.v1",
+    )
+    wheel.require(
+        [row["path"] for row in cast(list[dict[str, object]], listed["files"])]
+        == sorted(expected_bytes),
+        "installed skill list file set drifted from skills/eosa-review",
+    )
+
+    project = work / "agent-project"
+    project.mkdir()
+    agents_md = project / "AGENTS.md"
+    claude_md = project / "CLAUDE.md"
+    agents_md.write_text("# untouched agents\n", encoding="utf-8")
+    claude_md.write_text("# untouched claude\n", encoding="utf-8")
+
+    installed_all = _cli_json(
+        cli,
+        ["skill", "install", "--target", "all", "--project", str(project)],
+        work / "skill-install.json",
+        work,
+    )
+    wheel.require(
+        validator.is_valid(cast(Any, installed_all)),  # pyright: ignore[reportUnknownMemberType]
+        "installed skill install broke skill_operation.v1",
+    )
+    for subdir in (".agents/skills/eosa-review", ".claude/skills/eosa-review"):
+        for rel, content in expected_bytes.items():
+            target_file = project / subdir / rel
+            wheel.require(
+                target_file.is_file()
+                and not target_file.is_symlink()
+                and target_file.read_bytes() == content,
+                f"installed skill file mismatch at {subdir}/{rel}",
+            )
+    wheel.require(
+        agents_md.read_text(encoding="utf-8") == "# untouched agents\n"
+        and claude_md.read_text(encoding="utf-8") == "# untouched claude\n",
+        "skill install modified user instruction files",
+    )
+
+    collision = wheel.command(
+        [str(cli), "skill", "install", "--target", "agents", "--project", str(project), "--json"],
+        work,
+    )
+    wheel.require(
+        collision.returncode == EVIDENCE_ERROR_EXIT
+        and collision.stdout == ""
+        and json.loads(collision.stderr)["reason"] == "SKILL_TARGET_EXISTS",
+        "installed skill install overwrote existing files without --force",
+    )
+
+    linked = work / "linked-project"
+    linked.symlink_to(project)
+    symlink_refusal = wheel.command(
+        [str(cli), "skill", "install", "--target", "agents", "--project", str(linked), "--json"],
+        work,
+    )
+    wheel.require(
+        symlink_refusal.returncode == EVIDENCE_ERROR_EXIT
+        and symlink_refusal.stdout == ""
+        and json.loads(symlink_refusal.stderr)["reason"] == "SKILL_SYMLINK_REJECTED",
+        "installed skill install accepted a symlinked project directory",
+    )
+
+    ancestor_sub = linked / "sub"
+    (project / "sub").mkdir()
+    ancestor_refusal = wheel.command(
+        [str(cli), "skill", "install", "--dest", str(ancestor_sub), "--json"],
+        work,
+    )
+    wheel.require(
+        ancestor_refusal.returncode == EVIDENCE_ERROR_EXIT
+        and ancestor_refusal.stdout == ""
+        and json.loads(ancestor_refusal.stderr)["reason"] == "SKILL_SYMLINK_REJECTED",
+        "installed skill install accepted an ancestor symlink",
+    )
+
+    escape_refusal = wheel.command(
+        [
+            str(cli),
+            "skill",
+            "install",
+            "--dest",
+            str(project / ".." / "escaped-dir"),
+            "--json",
+        ],
+        work,
+    )
+    wheel.require(
+        escape_refusal.returncode == EVIDENCE_ERROR_EXIT
+        and escape_refusal.stdout == ""
+        and json.loads(escape_refusal.stderr)["reason"] == "SKILL_PATH_INVALID",
+        "installed skill install accepted a path traversal",
+    )
+
+    removed = _cli_json(
+        cli,
+        ["skill", "remove", "--target", "all", "--project", str(project)],
+        work / "skill-remove.json",
+        work,
+    )
+    wheel.require(
+        validator.is_valid(cast(Any, removed))  # pyright: ignore[reportUnknownMemberType]
+        and not (project / ".agents/skills/eosa-review").exists()
+        and not (project / ".claude/skills/eosa-review").exists(),
+        "installed skill remove failed to clean up skill directories",
+    )
+
+
 def _baseline_measurement_pilots(cli: Path, fixtures: Path, work: Path) -> None:
     """These pilots read each other's records, so they share one directory and stay in order."""
     _baseline_event_pilot(cli, fixtures, work)
@@ -5378,6 +5500,7 @@ def _smoke(dist: Path) -> None:
             (
                 lambda own: wheel.stale_core_upgrade(own, wheels),
                 lambda own: _legacy_usage_pilot(cli, own),
+                lambda own: _skill_cli_pilot(cli, own),
                 lambda own: _mcp_surface_pilot(cli, own),
                 lambda own: _evidence_pilots(cli, fixtures, own),
                 lambda own: _statistics_common_pilot(cli, own),

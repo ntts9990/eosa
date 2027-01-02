@@ -48,9 +48,9 @@ PY
 자동 입력은 입력 구조에서 지원되는 reader를 고르므로 생성 도구 버전을 추측하지 않고,
 현재 결과 계약을 반환합니다.
 
-설치된 배포물에는 실행 코드와 스키마가 들어 있습니다. 이 안내서, 합성 fixture,
-선택형 에이전트 스킬, 기여 도구는 GitHub 저장소에 있으며 실행하려면 체크아웃이
-필요합니다.
+설치된 배포물에는 실행 코드, JSON 스키마, 그리고 패키지된 `eosa-review` 에이전트
+스킬(`eosa skill install`로 배치)이 들어 있습니다. 이 안내서, 합성 fixture, 기여
+도구는 GitHub 저장소에 있으며 실행하려면 체크아웃이 필요합니다.
 
 ### 개발 체크아웃
 
@@ -608,13 +608,30 @@ eosa는 서로 다른 종류의 근거를 구분합니다.
 > 다음 확인 작업을 보고하세요.
 > 생성 도구를 다시 실행하거나 종료 코드 `0`을 일치 또는 승인으로 해석하지 마세요.
 
-선택형 [eosa-review 스킬](../skills/eosa-review/SKILL.md)은 스킬 지원 에이전트
-(예: Codex, Claude Code)에서 재사용할 수 있는 지침을 제공하며, 터미널이나 MCP
-클라이언트를 쓰는 모든 에이전트(Claude Code, Codex, agy, Pi 등)는 LLM 의존성이나
-인증 정보 없이 `eosa`와 `eosa-mcp`를 직접 호출할 수 있습니다. [설정과 사용
-안내](../AGENT_USAGE.md#optional-artifact-review-skill)에 따라 사용하며, 스킬은 PyPI
-패키지가 아니라 저장소에 있습니다. 스킬이 CLI를 설치하거나 백그라운드 서비스를 추가하지는
+선택형 [eosa-review 스킬](../skills/eosa-review/SKILL.md)은 PyPI 패키지에 함께
+들어 있으므로 저장소를 클론하지 않고도 설치된 CLI로 프로젝트에 배치할 수 있습니다.
+
+```sh
+# Codex, Antigravity, OpenCode 공용 (.agents/skills/eosa-review)
+eosa skill install --target agents --project /path/to/your-project
+
+# Claude Code (.claude/skills/eosa-review)
+eosa skill install --target claude --project /path/to/your-project
+```
+
+두 위치 모두에 배치하려면 `--target all`, 기존 지정 폴더에 내보내려면 `--dest DIR`,
+파일 해시 확인은 `eosa skill list --json`, 안전한 제거는 `eosa skill remove`를
+사용하세요. `eosa skill`은 심볼릭 링크, 경로 탈출, `--force` 없는 기존 파일
+덮어쓰기를 차단하며 `AGENTS.md`, `CLAUDE.md`나 MCP 클라이언트 설정을 수정하지
 않습니다.
+
+`eosa-mcp` 클라이언트 설정은 Claude Code(`.mcp.json`)와 Antigravity(`mcp_config.json`)에서는
+JSON `mcpServers`, Codex(`.codex/config.toml` 또는 `~/.codex/config.toml`)에서는 TOML
+`[mcp_servers.eosa]`(`command = "eosa-mcp"`), OpenCode(`opencode.json`)에서는
+`"mcp": {"eosa": {"type": "local", "command": ["eosa-mcp"], "enabled": true}}` 형식을
+사용합니다. 자세한 내용은 [설정과 사용 안내](../AGENT_USAGE.md#optional-artifact-review-skill)를
+참고하세요. 이 저장소의 자동 테스트는 `eosa-mcp` stdio 프로토콜과 `eosa skill` CLI를
+로컬에서 검증하며, 각 클라이언트 앱의 실제 자동 로드 동작은 검증 범위에 포함되지 않습니다.
 
 ## CLI
 

@@ -188,7 +188,16 @@ use, and see the [user guide](https://github.com/ntts9990/eosa/blob/main/docs/GU
 `eosa-mcp` is a read-only local stdio MCP server that ships with the package. Your
 MCP client starts it; there is no daemon, listener or automatic client registration.
 Each of its 22 tools returns the JSON contract of a matching CLI command, usually
-its summary or bounded view. A typical client entry:
+its summary or bounded view.
+
+| Coding agent | Project skill path | `eosa-mcp` config |
+| --- | --- | --- |
+| **Claude Code** | `.claude/skills/eosa-review` | `.mcp.json` (`mcpServers`) |
+| **Codex** | `.agents/skills/eosa-review` | `.codex/config.toml` or `~/.codex/config.toml` (`[mcp_servers.eosa]`) |
+| **Antigravity** | `.agents/skills/eosa-review` | `mcp_config.json` (`mcpServers`) |
+| **OpenCode** | `.agents/skills/eosa-review` | `opencode.json` (`mcp.eosa`, `"type": "local"`) |
+
+Claude Code / Antigravity (JSON):
 
 ```json
 {
@@ -198,17 +207,62 @@ its summary or bounded view. A typical client entry:
 }
 ```
 
-Agents with a terminal or MCP client (such as Claude Code, Codex, agy, or Pi) can use
-`eosa` and `eosa-mcp` directly with no LLM dependency or provider credentials. A task
-you can hand over:
+Codex (TOML):
 
-> Review `/absolute/path/to/test_run.json` with eosa. Check `eosa capabilities --json`
-> and the command's `--help`, then use the supported accounting route. Report evaluator
-> errors, unscored metrics, missing evidence, interpretation limits and the next useful
-> check. Do not rerun the producer or treat exit `0` as approval.
+```toml
+[mcp_servers.eosa]
+command = "eosa-mcp"
+```
+
+OpenCode (`opencode.json`):
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "eosa": {
+      "type": "local",
+      "command": ["eosa-mcp"],
+      "enabled": true
+    }
+  }
+}
+```
 
 The optional [eosa-review skill](https://github.com/ntts9990/eosa/blob/main/skills/eosa-review/SKILL.md)
-packages this workflow for skill-aware agents (such as Codex and Claude Code).
+ships inside the PyPI package, so you can install it into a project directly from
+the installed CLI without cloning this repository:
+
+```sh
+# Codex, Antigravity, and OpenCode (.agents/skills/eosa-review)
+eosa skill install --target agents --project /path/to/your-project
+
+# Claude Code (.claude/skills/eosa-review)
+eosa skill install --target claude --project /path/to/your-project
+
+# Both locations at once, or export into a custom existing directory
+eosa skill install --target all --project /path/to/your-project
+eosa skill install --dest /path/to/custom-skills
+```
+
+`eosa skill` refuses symlinks, path traversal, and overwriting existing files unless
+`--force` is passed, and never modifies `AGENTS.md`, `CLAUDE.md`, or client MCP
+configuration. Use `eosa skill list --json` to inspect packaged file hashes or
+`eosa skill remove` to remove an installed skill directory. Automated tests verify
+the `eosa-mcp` stdio server and `eosa skill` CLI locally; live skill/MCP discovery
+behavior inside each client app is client-owned and not tested by eosa's suite.
+
+Agents with a terminal or MCP client (such as Claude Code, Codex, Antigravity, or
+OpenCode) can use `eosa` and `eosa-mcp` directly with no LLM dependency or provider
+credentials. A task you can hand over:
+
+> Review `/absolute/path/to/test_run.json` with eosa. Check
+> `eosa capabilities --schema-version v2 --json` and the command's `--help`, then
+> use the supported accounting route. Report evaluator errors, unscored metrics,
+> missing evidence, interpretation limits, the recorded exit status (or `"not recorded"`
+> if unavailable), and the next useful check. Do not rerun the producer or treat exit
+> `0` as approval.
+
 [Agent usage](https://github.com/ntts9990/eosa/blob/main/AGENT_USAGE.md)
 lists every MCP tool and CLI route with its limits.
 
