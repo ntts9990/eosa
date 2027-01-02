@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:eosa:contract:skill_operation.v1",
+  "title": "skill_operation.v1",
+  "description": "Typed result for listing, installing, or removing a packaged eosa agent skill.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "action",
+    "skill",
+    "status",
+    "files",
+    "destinations",
+    "next_actions",
+    "limitations"
+  ],
+  "properties": {
+    "schema": {"const": "skill_operation.v1"},
+    "action": {"enum": ["list", "install", "remove"]},
+    "skill": {"const": "eosa-review"},
+    "status": {"const": "ok"},
+    "files": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/file_entry"},
+      "maxItems": 32,
+      "uniqueItems": true
+    },
+    "destinations": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/destination"},
+      "maxItems": 8,
+      "uniqueItems": true
+    },
+    "next_actions": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/code"},
+      "maxItems": 8,
+      "uniqueItems": true
+    },
+    "limitations": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/code"},
+      "maxItems": 8,
+      "uniqueItems": true
+    }
+  },
+  "$defs": {
+    "code": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Z][A-Z0-9_]*\\Z"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}\\Z"
+    },
+    "relative_path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*\\Z"
+    },
+    "file_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256", "bytes"],
+      "properties": {
+        "path": {"$ref": "#/$defs/relative_path"},
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "bytes": {"type": "integer", "minimum": 0}
+      }
+    },
+    "destination": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["target", "path", "files"],
+      "properties": {
+        "target": {
+          "enum": ["agents", "claude", "dest"]
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "files": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/relative_path"},
+          "maxItems": 32,
+          "uniqueItems": true
+        }
+      }
+    }
+  }
+}

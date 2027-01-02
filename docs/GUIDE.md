@@ -49,9 +49,10 @@ PY
 Automatic intake selects a supported reader from the input shape without guessing a
 producer release and returns the current result contracts.
 
-The installed distributions contain runtime code and schemas. This guide, the
-synthetic fixtures, the optional agent skill and contributor tools live in the GitHub
-repository and need a checkout to run.
+The installed distributions contain runtime code, JSON schemas, and the packaged
+`eosa-review` agent skill (installed via `eosa skill install`). This guide, the
+synthetic fixtures, and contributor tools live in the GitHub repository and need
+a checkout to run.
 
 ### Development checkout
 
@@ -631,13 +632,32 @@ A fuller task for an agent with terminal access:
 > interpretation limits, and the next useful check. Do not rerun the producer or
 > treat exit `0` as agreement or approval.
 
-The optional [eosa-review skill](../skills/eosa-review/SKILL.md) provides reusable
-guidance for skill-aware agents (such as Codex and Claude Code), while any terminal
-agent or MCP client (including Claude Code, Codex, agy, or Pi) can call `eosa` or
-`eosa-mcp` directly with no LLM dependency or credentials. [Setup and
-usage](../AGENT_USAGE.md#optional-artifact-review-skill) are explicit: the skill lives
-in the repository, not the PyPI package, and does not install the CLI or add a
-background service.
+The optional [eosa-review skill](../skills/eosa-review/SKILL.md) ships inside the
+PyPI package and can be installed directly from the installed CLI without cloning
+this repository:
+
+```sh
+# Codex, Antigravity, and OpenCode (.agents/skills/eosa-review)
+eosa skill install --target agents --project /path/to/your-project
+
+# Claude Code (.claude/skills/eosa-review)
+eosa skill install --target claude --project /path/to/your-project
+```
+
+Use `--target all` for both paths, `--dest DIR` to export into a custom existing
+directory, `eosa skill list --json` to inspect file hashes, or `eosa skill remove`
+to remove it safely. `eosa skill` refuses symlinks, path traversal, and overwriting
+existing files unless `--force` is given, and never modifies `AGENTS.md`,
+`CLAUDE.md`, or MCP client configuration.
+
+For `eosa-mcp` client configuration, use JSON `mcpServers` in `.mcp.json` (Claude
+Code) or `mcp_config.json` (Antigravity), TOML `[mcp_servers.eosa]` with
+`command = "eosa-mcp"` in `.codex/config.toml` or `~/.codex/config.toml` (Codex),
+or `"mcp": {"eosa": {"type": "local", "command": ["eosa-mcp"], "enabled": true}}`
+in `opencode.json` (OpenCode). See
+[Setup and usage](../AGENT_USAGE.md#optional-artifact-review-skill) for details;
+only the `eosa-mcp` stdio protocol and `eosa skill` CLI are verified locally by
+this repository's tests, not live auto-loading inside each client app.
 
 ## CLI
 

@@ -49,6 +49,7 @@ from eosa.cli import (
     review_artifacts,
     review_claim,
     review_pair,
+    skill,
     statistics_bounds,
     statistics_cost,
     statistics_judge,
@@ -1256,6 +1257,18 @@ COMMAND_DESCRIPTORS: tuple[CommandDescriptor, ...] = (
                 ("cli_result.v1",),
             ),
         ),
+    ),
+    CommandDescriptor(
+        "skill",
+        "List, install, or remove the packaged eosa-review agent skill.",
+        skill.configure,
+        (
+            profile("list", (), (), (skill.RESULT_SCHEMA,)),
+            profile("install", ("target|dest",), (), (skill.RESULT_SCHEMA,)),
+            profile("remove", ("target|dest",), (), (skill.RESULT_SCHEMA,)),
+        ),
+        _standalone(skill.main),
+        v2_only=True,
     ),
     CommandDescriptor(
         "capabilities",
