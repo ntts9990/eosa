@@ -201,6 +201,7 @@ dev = [
     "pyright",
     "import-linter",
     "deptry",
+    "mcp==2.4.1",
     "readme-renderer[md]==46.0",
     "scipy-stubs==1.18.1.1",
 ]

@@ -17,6 +17,8 @@ TARGET = ROOT / "contracts/langfuse_accounting_summary.v1.schema.json"
 
 def _branch(source: dict[str, Any]) -> dict[str, Any]:
     branch = deepcopy(source)
+    if branch.pop("type", None) != "object":
+        raise ValueError("LANGFUSE_BRANCH_TYPE_CHANGED")
     properties = cast(dict[str, Any], branch["properties"])
     required = cast(list[str], branch["required"])
     for name in ("observations", "scores"):
@@ -59,6 +61,7 @@ def build_schema() -> dict[str, Any]:
             "Observation and score rows are omitted; collection windows and "
             "completeness remain unknown."
         ),
+        "type": "object",
         "if": deepcopy(full["if"]),
         "then": _branch(cast(dict[str, Any], full["then"])),
         "else": _branch(cast(dict[str, Any], full["else"])),

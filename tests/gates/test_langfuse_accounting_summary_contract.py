@@ -22,6 +22,7 @@ def test_generated_summary_is_installed_and_both_branches_follow_owner() -> None
     assert packaged.read_bytes() == expected
     source = json.loads(builder.SOURCE.read_bytes())
     summary = json.loads(expected)
+    assert summary["type"] == "object"
     assert summary["if"] == source["if"]
     old, new = builder.SUMMARY_LINKABILITY
     for side in ("then", "else"):
