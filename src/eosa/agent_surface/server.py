@@ -6,6 +6,7 @@ import io
 import json
 import math
 import sys
+import unicodedata
 from collections.abc import Callable
 from contextlib import redirect_stderr, redirect_stdout
 from importlib.metadata import version
@@ -32,20 +33,49 @@ from eosa.cli import (
 from eosa.cli.evidence import EvidenceError, usage_error
 
 PROTOCOL_VERSION = "2025-11-25"
+MODERN_PROTOCOL_VERSION = "2026-07-28"
+MODERN_PROTOCOL_VERSIONS = (MODERN_PROTOCOL_VERSION,)
+SUPPORTED_PROTOCOL_VERSIONS = (MODERN_PROTOCOL_VERSION, PROTOCOL_VERSION)
+PROTOCOL_VERSION_META_KEY = "io.modelcontextprotocol/protocolVersion"
+CLIENT_CAPABILITIES_META_KEY = "io.modelcontextprotocol/clientCapabilities"
+CLIENT_INFO_META_KEY = "io.modelcontextprotocol/clientInfo"
+LOG_LEVEL_META_KEY = "io.modelcontextprotocol/logLevel"
+SERVER_INFO_META_KEY = "io.modelcontextprotocol/serverInfo"
+UNSUPPORTED_PROTOCOL_VERSION_CODE = -32022
+_LOG_LEVELS = frozenset(
+    {"debug", "info", "notice", "warning", "error", "critical", "alert", "emergency"}
+)
+MAX_PROTOCOL_VERSION_CHARS = 64
 MAX_REQUEST_BYTES = 64 * 1024
 MAX_SAFE_ID = (1 << 53) - 1
 
 
-def _error(request_id: str | int | None, code: int, message: str) -> dict[str, object]:
-    return {
-        "jsonrpc": "2.0",
-        "id": request_id,
-        "error": {"code": code, "message": message},
-    }
+def _error(
+    request_id: str | int | None,
+    code: int,
+    message: str,
+    data: dict[str, object] | None = None,
+) -> dict[str, object]:
+    error: dict[str, object] = {"code": code, "message": message}
+    if data is not None:
+        error["data"] = data
+    return {"jsonrpc": "2.0", "id": request_id, "error": error}
 
 
 def _response(request_id: str | int, result: dict[str, object]) -> dict[str, object]:
     return {"jsonrpc": "2.0", "id": request_id, "result": result}
+
+
+def _server_info() -> dict[str, object]:
+    return {"name": "eosa", "version": version("eosa")}
+
+
+def _modern_result(result: dict[str, object]) -> dict[str, object]:
+    return {
+        **result,
+        "resultType": "complete",
+        "_meta": {SERVER_INFO_META_KEY: _server_info()},
+    }
 
 
 def _safe_id(value: object) -> TypeGuard[str | int]:
@@ -155,29 +185,38 @@ def _valid_task_requests(value: object) -> bool:
     )
 
 
+def _valid_mapping_of_objects(value: object) -> bool:
+    return value is None or (
+        isinstance(value, dict)
+        and all(isinstance(item, dict) for item in cast(dict[str, object], value).values())
+    )
+
+
 def _valid_client_capabilities(value: object) -> bool:
     if not isinstance(value, dict):
         return False
     capabilities = cast(dict[str, object], value)
     roots = capabilities.get("roots")
-    experimental = capabilities.get("experimental")
     tasks = capabilities.get("tasks")
     requests = cast(dict[str, object], tasks).get("requests") if isinstance(tasks, dict) else None
     return (
         all(
             field not in capabilities or isinstance(capabilities[field], dict)
-            for field in ("experimental", "roots", "sampling", "elicitation", "tasks")
+            for field in (
+                "experimental",
+                "extensions",
+                "roots",
+                "sampling",
+                "elicitation",
+                "tasks",
+            )
         )
+        and _valid_mapping_of_objects(capabilities.get("experimental"))
+        and _valid_mapping_of_objects(capabilities.get("extensions"))
         and (
             not isinstance(roots, dict)
             or "listChanged" not in roots
             or type(cast(dict[str, object], roots)["listChanged"]) is bool
-        )
-        and (
-            not isinstance(experimental, dict)
-            or all(
-                isinstance(item, dict) for item in cast(dict[str, object], experimental).values()
-            )
         )
         and all(
             field not in capabilities or _object_members(capabilities[field], members)
@@ -188,6 +227,88 @@ def _valid_client_capabilities(value: object) -> bool:
             )
         )
         and _valid_task_requests(requests)
+    )
+
+
+def _valid_protocol_version_token(value: object) -> TypeGuard[str]:
+    if type(value) is not str or not 0 < len(value) <= MAX_PROTOCOL_VERSION_CHARS:
+        return False
+    if has_text_controls(value) or unicodedata.normalize("NFC", value) != value:
+        return False
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
+def _has_modern_envelope(params: object) -> bool:
+    if not isinstance(params, dict):
+        return False
+    metadata = cast(dict[str, object], params).get("_meta")
+    return isinstance(metadata, dict) and PROTOCOL_VERSION_META_KEY in cast(
+        dict[str, object], metadata
+    )
+
+
+def _valid_modern_meta_fields(meta: dict[str, object]) -> bool:
+    if not _valid_client_capabilities(meta[CLIENT_CAPABILITIES_META_KEY]):
+        return False
+    if CLIENT_INFO_META_KEY in meta and not _valid_client_info(meta[CLIENT_INFO_META_KEY]):
+        return False
+    if LOG_LEVEL_META_KEY in meta:
+        level = meta[LOG_LEVEL_META_KEY]
+        if type(level) is not str or level not in _LOG_LEVELS:
+            return False
+    return True
+
+
+def _modern_meta(params: object) -> dict[str, object] | None:
+    if not _valid_params(params) or not isinstance(params, dict):
+        return None
+    metadata = cast(dict[str, object], params).get("_meta")
+    if not isinstance(metadata, dict):
+        return None
+    meta = cast(dict[str, object], metadata)
+    if PROTOCOL_VERSION_META_KEY not in meta or CLIENT_CAPABILITIES_META_KEY not in meta:
+        return None
+    return meta
+
+
+def _validate_modern_envelope(
+    request_id: str | int,
+    params: object,
+    supported: tuple[str, ...],
+) -> dict[str, object] | None:
+    meta = _modern_meta(params)
+    if meta is None:
+        return _error(request_id, -32602, "Invalid params")
+    requested = meta[PROTOCOL_VERSION_META_KEY]
+    if not _valid_protocol_version_token(requested):
+        return _error(request_id, -32602, "Invalid params")
+    if requested not in MODERN_PROTOCOL_VERSIONS:
+        return _error(
+            request_id,
+            UNSUPPORTED_PROTOCOL_VERSION_CODE,
+            "Unsupported protocol version",
+            {"supported": list(supported), "requested": requested},
+        )
+    if not _valid_modern_meta_fields(meta):
+        return _error(request_id, -32602, "Invalid params")
+    return None
+
+
+def _initialize_after_modern_error(request_id: str | int, params: object) -> dict[str, object]:
+    data: dict[str, object] = {"supported": list(MODERN_PROTOCOL_VERSIONS)}
+    if isinstance(params, dict):
+        requested = cast(dict[str, object], params).get("protocolVersion")
+        if _valid_protocol_version_token(requested):
+            data["requested"] = requested
+    return _error(
+        request_id,
+        UNSUPPORTED_PROTOCOL_VERSION_CODE,
+        "Unsupported protocol version",
+        data,
     )
 
 
@@ -267,7 +388,7 @@ def _inspect_result_result(
 
 
 class Session:
-    """The minimal 2025-11-25 lifecycle for read-only stdio tools."""
+    """Dual-era 2026-07-28 and 2025-11-25 lifecycle for read-only stdio tools."""
 
     def __init__(self) -> None:
         self.phase = "new"
@@ -300,17 +421,78 @@ class Session:
             return _error(request_id, -32603, "Internal error")
 
     def _dispatch(self, request_id: str | int, method: str, params: object) -> dict[str, object]:
+        if self.phase == "modern":
+            return self._dispatch_modern(request_id, method, params)
+        if self.phase == "new" and _has_modern_envelope(params) and method != "initialize":
+            return self._enter_modern(request_id, method, params)
+        if self.phase == "new" and method == "server/discover":
+            return _error(request_id, -32602, "Invalid params")
+        return self._dispatch_legacy(request_id, method, params)
+
+    def _enter_modern(
+        self, request_id: str | int, method: str, params: object
+    ) -> dict[str, object]:
+        rejection = _validate_modern_envelope(request_id, params, SUPPORTED_PROTOCOL_VERSIONS)
+        if rejection is not None:
+            return rejection
+        self.phase = "modern"
+        return self._dispatch_modern_method(request_id, method, params)
+
+    def _dispatch_modern(
+        self, request_id: str | int, method: str, params: object
+    ) -> dict[str, object]:
+        if method == "initialize":
+            return _initialize_after_modern_error(request_id, params)
+        rejection = _validate_modern_envelope(request_id, params, MODERN_PROTOCOL_VERSIONS)
+        if rejection is not None:
+            return rejection
+        return self._dispatch_modern_method(request_id, method, params)
+
+    def _dispatch_modern_method(
+        self, request_id: str | int, method: str, params: object
+    ) -> dict[str, object]:
+        if method == "server/discover":
+            return self._discover(request_id)
+        if method == "ping":
+            return _response(request_id, _modern_result({}))
+        if method == "tools/list":
+            return self._list(request_id, params, modern=True)
+        if method == "tools/call":
+            return self._call(request_id, params, modern=True)
+        return _error(request_id, -32601, "Method not found")
+
+    def _dispatch_legacy(
+        self, request_id: str | int, method: str, params: object
+    ) -> dict[str, object]:
         if method == "initialize":
             return self._initialize(request_id, params)
+        if self.phase != "new" and _has_modern_envelope(params):
+            return _error(request_id, -32600, "Invalid Request")
         if method == "ping":
             return self._ping(request_id, params)
         if self.phase != "ready":
             return _error(request_id, -32000, "Not initialized")
         if method == "tools/list":
-            return self._list(request_id, params)
-        if method == "tools/call":
-            return self._call(request_id, params)
-        return _error(request_id, -32601, "Method not found")
+            result = self._list(request_id, params)
+        elif method == "tools/call":
+            result = self._call(request_id, params)
+        else:
+            result = _error(request_id, -32601, "Method not found")
+        return result
+
+    @staticmethod
+    def _discover(request_id: str | int) -> dict[str, object]:
+        return _response(
+            request_id,
+            _modern_result(
+                {
+                    "supportedVersions": list(SUPPORTED_PROTOCOL_VERSIONS),
+                    "capabilities": {"tools": {"listChanged": False}},
+                    "cacheScope": "private",
+                    "ttlMs": 0,
+                }
+            ),
+        )
 
     @staticmethod
     def _ping(request_id: str | int, params: object) -> dict[str, object]:
@@ -319,9 +501,16 @@ class Session:
         return _response(request_id, {})
 
     @staticmethod
-    def _list(request_id: str | int, params: object) -> dict[str, object]:
+    def _list(
+        request_id: str | int, params: object, *, modern: bool = False
+    ) -> dict[str, object]:
         if not _valid_params(params) or isinstance(params, dict) and "cursor" in params:
             return _error(request_id, -32602, "Invalid params")
+        if modern:
+            return _response(
+                request_id,
+                _modern_result({"tools": catalog(), "cacheScope": "private", "ttlMs": 0}),
+            )
         return _response(request_id, {"tools": catalog()})
 
     def _initialize(self, request_id: str | int, params: object) -> dict[str, object]:
@@ -338,18 +527,19 @@ class Session:
             payload.get("clientInfo")
         ):
             return _error(request_id, -32602, "Invalid params")
-        server_version = version("eosa")
         self.phase = "initializing"
         return _response(
             request_id,
             {
                 "protocolVersion": PROTOCOL_VERSION,
                 "capabilities": {"tools": {"listChanged": False}},
-                "serverInfo": {"name": "eosa", "version": server_version},
+                "serverInfo": _server_info(),
             },
         )
 
-    def _call(self, request_id: str | int, params: object) -> dict[str, object]:
+    def _call(
+        self, request_id: str | int, params: object, *, modern: bool = False
+    ) -> dict[str, object]:
         if not _valid_params(params) or not isinstance(params, dict):
             return _error(request_id, -32602, "Invalid params")
         payload = cast(dict[str, object], params)
@@ -357,13 +547,19 @@ class Session:
         tools = catalog()
         if type(name) is not str or name not in {tool["name"] for tool in tools}:
             return _error(request_id, -32602, "Unknown tool")
-        if "task" in payload:
+        if "task" in payload or "inputResponses" in payload or "requestState" in payload:
             return _error(request_id, -32602, "Invalid params")
         arguments = payload.get("arguments", {})
         if type(arguments) is not dict:
             return _error(request_id, -32602, "Invalid params")
         selected = cast(dict[str, object], arguments)
-        return self._invoke_tool(request_id, name, selected)
+        response = self._invoke_tool(request_id, name, selected)
+        if modern and "result" in response:
+            return _response(
+                request_id,
+                _modern_result(cast(dict[str, object], response["result"])),
+            )
+        return response
 
     def _invoke_tool(
         self, request_id: str | int, name: str, selected: dict[str, object]
